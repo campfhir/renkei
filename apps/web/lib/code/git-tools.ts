@@ -21,6 +21,7 @@ import {
   STASH_MAX_INDEX,
 } from '@renkei/connector-sandbox';
 import {
+  sbWorkspaceDelete,
   sbWorkspaceGitBranch,
   sbWorkspaceGitClean,
   sbWorkspaceGitFetch,
@@ -30,6 +31,7 @@ import {
   sbWorkspaceGitReset,
   sbWorkspaceGitSparseCheckout,
   sbWorkspaceGitStash,
+  sbWorkspaceGitStatus,
   type SandboxClientError,
   type SandboxTarget,
   type WireGitOperationOutcome,
@@ -42,6 +44,11 @@ import {
 } from '@/lib/chat/local-tools';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { commitAuthorFor, resolveWorkspaceGitAccess } from '@/lib/sandbox/workspace-git';
+import { getProjectRow } from '@/lib/chat/projects';
+import { recordAuditEvent } from '@/lib/audit-events';
+import { hostAdapterFor } from './repo-host';
+import { chatBranchName } from './projects';
+import { cleanupRefusal, deleteRemoteBranch } from './branch-cleanup';
 
 export interface GitToolDeps {
   target: SandboxTarget;
@@ -507,6 +514,118 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
             ? `Sparse checkout on; the working tree keeps:\n${sparse.val.patterns.map((pattern) => `  ${pattern}`).join('\n')}`
             : 'Sparse checkout is off: the working tree is the whole repository.'
         );
+      },
+    },
+    {
+      def: {
+        name: 'code_git_cleanup_branch',
+        description:
+          'Clean up a branch once its work is done — merged, or abandoned: delete it on the ' +
+          'remote and here. Only this chat’s own branches can be cleaned up: its branch ' +
+          '(renkei/ and the last 12 characters of the chat’s id — code_git_status names it) and ' +
+          'branches named after it with a dash and a suffix, which is how sub-agents’ branches ' +
+          'are named and how you should name any branch you create (e.g. renkei/1a2b3c4d5e6f-fix-login). ' +
+          'A branch with an open pull request is refused (deleting it would close the pull ' +
+          'request). Cleaning up the chat’s own branch also removes this chat’s worktree: do it ' +
+          'last, after everything is merged and pushed — any later code_* call starts a fresh ' +
+          'worktree from the project’s branch — and it is refused while the worktree has ' +
+          'uncommitted changes. Set remote false to keep the remote branch.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            branch: { type: 'string', maxLength: 250 },
+            remote: { type: 'boolean', description: 'Delete it on the remote too (default true).' },
+          },
+          required: ['branch'],
+        },
+      },
+      async execute(input, context) {
+        if (context.readOnly) return errorResult('The organization is in read-only mode.');
+        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        const branch = str(input.branch).trim();
+        const project = await getProjectRow(context.projectId);
+        const adapter = hostAdapterFor(deps.repoProvider, {
+          subject: context.subject,
+          origin: deps.origin,
+        });
+        if (!adapter) return errorResult('This project’s host is not supported.');
+        const open = await adapter.listPullRequests(deps.repoFullName, { state: 'open', max: 100 });
+        if (!open.ok) {
+          return errorResult(
+            `Its open pull requests could not be read, so nothing was deleted: ${open.error}`
+          );
+        }
+        const refusal = cleanupRefusal({
+          branch,
+          chatId: context.chatId,
+          baseBranch: project?.repo?.branch ?? null,
+          openPullRequestBranches: open.pullRequests.map((pr) => pr.sourceBranch),
+        });
+        if (refusal) return errorResult(refusal);
+        const own = branch === chatBranchName(context.chatId);
+        if (own) {
+          const status = await sbWorkspaceGitStatus(target, { id: ref.id });
+          if (!status.ok) return failed(status.err);
+          if (status.val.changes) {
+            return errorResult(
+              'The worktree has uncommitted changes; commit and push them (or discard them) before cleaning up its branch.'
+            );
+          }
+        }
+        const notes: string[] = [];
+        if (input.remote !== false) {
+          const deleted = await deleteRemoteBranch({
+            provider: deps.repoProvider,
+            repoFullName: deps.repoFullName,
+            branch,
+            subject: context.subject,
+            origin: deps.origin,
+          });
+          if (!deleted.ok) {
+            return errorResult(
+              `The remote branch was not deleted, and nothing else was: ${deleted.error}`
+            );
+          }
+          notes.push(
+            deleted.existed
+              ? `Deleted ${branch} on the remote.`
+              : `${branch} was not on the remote.`
+          );
+        }
+        if (own) {
+          const removed = await sbWorkspaceDelete(target, ref.id);
+          notes.push(
+            removed.ok
+              ? 'Removed this chat’s worktree; the next code_* call starts a fresh one from the project’s branch.'
+              : 'This chat’s worktree could not be removed now; the sandbox removes it when it expires.'
+          );
+        } else {
+          const local = await sbWorkspaceGitBranch(target, {
+            id: ref.id,
+            action: 'delete',
+            name: branch,
+            force: true,
+          });
+          notes.push(
+            local.ok
+              ? `Deleted the local branch ${branch}.`
+              : `The local branch ${branch} was left (${local.err.kind === 'op' ? (local.err.message ?? local.err.type) : 'the sandbox could not be reached'}).`
+          );
+        }
+        recordAuditEvent({
+          actorSubject: context.subject,
+          action: 'code.branch_cleaned_up',
+          targetKind: 'code_project',
+          targetLabel: deps.repoFullName,
+          details: {
+            projectId: context.projectId,
+            chatId: context.chatId,
+            branch,
+            remote: input.remote !== false,
+            worktree: own,
+          },
+        });
+        return textResult(notes.join(' '));
       },
     },
   ];

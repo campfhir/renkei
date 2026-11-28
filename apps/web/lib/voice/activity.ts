@@ -104,6 +104,7 @@ const OWN: Record<string, string> = {
   code_ci_blocks: 'Reading the building blocks',
   code_pipeline_propose: 'Proposing the pipeline',
   code_ci_block_draft: 'Drafting a building block',
+  code_git_cleanup_branch: 'Cleaning up a branch',
   code_pr_subscribe: 'Subscribing to the pull request',
   code_pr_unsubscribe: 'Unsubscribing from the pull request',
   code_pr_status: 'Checking the pull request',

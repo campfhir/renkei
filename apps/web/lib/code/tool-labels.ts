@@ -59,6 +59,7 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_ci_blocks: { label: 'Building blocks' },
   code_pipeline_propose: { label: 'Propose pipeline' },
   code_ci_block_draft: { label: 'Draft building block' },
+  code_git_cleanup_branch: { label: 'Clean up branch' },
   code_pr_subscribe: { label: 'Watch pull request' },
   code_pr_unsubscribe: { label: 'Stop watching pull request' },
   code_pr_status: { label: 'Pull request status' },

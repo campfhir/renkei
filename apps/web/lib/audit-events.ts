@@ -183,6 +183,8 @@ export type AuditAction =
   | 'code.commit'
   | 'code.push'
   | 'code.branch_switch'
+  /** A chat cleaned up one of its own branches: on the remote, here, and its worktree with its own (details: branch, remote, worktree). */
+  | 'code.branch_cleaned_up'
   /** Every uncommitted change on the checkout discarded (git reset --hard + clean -fd). */
   | 'code.discard_changes'
   /** A CI building block's draft published as its next version (Organization → Building blocks). */

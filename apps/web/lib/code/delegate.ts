@@ -108,6 +108,9 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   // with the person's builder page: the orchestrator writes them.
   'code_pipeline_propose',
   'code_ci_block_draft',
+  // Deleting a branch on the remote (and the chat's worktree with its own)
+  // is the orchestrator's last step, once everything is merged.
+  'code_git_cleanup_branch',
   // The secrets card is put in front of the person: the orchestrator's.
   'code_pipeline_request_secrets',
   'code_pr_subscribe',
