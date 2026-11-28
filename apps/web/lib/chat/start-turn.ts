@@ -1127,7 +1127,10 @@ async function executeTurnBody(
         localContext,
         readOnlyTools: new Set([...surface.readOnlyTools, ...localTools.readOnlyNames()]),
         concurrentTools: new Set(localTools.concurrentNames()),
-        widgetResourceUris: surface.widgetResourceUris,
+        widgetResourceUris: new Map([
+          ...surface.widgetResourceUris,
+          ...localTools.widgetResourceUris(),
+        ]),
         discoverableTools: discoverable.map((entry) => entry.def),
         // Every call is decided by the layers (tool-decision.ts): blocked
         // ones refused, the organization's locked ones asked, then this

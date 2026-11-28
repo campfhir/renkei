@@ -14,10 +14,12 @@
  * and the Webhook secret they set to match the GitHub connector's own
  * (admin/connectors/forms/github-form.tsx).
  *
- * Only `workflow_run` deliveries are useful to this feature (a
- * completed Actions run, possibly attached to a pull request) — every
- * other event type this shared App-level webhook necessarily also
- * receives is acknowledged and dropped without enqueueing.
+ * Two event types are useful to this feature: `workflow_run` (a
+ * completed Actions run, possibly attached to a pull request) and
+ * `pull_request_review` (a review submitted on one) — every other event
+ * type this shared App-level webhook necessarily also receives is
+ * acknowledged and dropped without enqueueing. The App's registration
+ * must subscribe to both ("Workflow runs", "Pull request reviews").
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -110,10 +112,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Malformed webhook payload' }, { status: 400 });
   }
 
-  // Only workflow_run deliveries feed the pipeline-subscription feature;
-  // every other event type this App-level webhook also receives is
-  // acknowledged without being queued.
-  if (eventType !== 'workflow_run') {
+  // Only these feed pull-request subscriptions; every other event type
+  // this App-level webhook also receives is acknowledged without being
+  // queued.
+  if (eventType !== 'workflow_run' && eventType !== 'pull_request_review') {
     return NextResponse.json({ accepted: true, ignored: eventType ?? 'unknown' });
   }
 
@@ -126,7 +128,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // trusted data.
   const enqueued = await eventsQueue.producer.enqueue({
     source: 'github',
-    type: 'workflow_run',
+    type: eventType,
     payload: body,
     orderingKey: repoFullName ? `github/${repoFullName}` : null,
   });

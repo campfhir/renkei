@@ -16,6 +16,8 @@ import { createZoomTranscriptHandler, createZoomSummaryHandler } from './handler
 import {
   createGitHubPrPipelineHandler,
   createBitbucketPrPipelineHandler,
+  createGitHubPrReviewHandler,
+  createBitbucketPrReviewHandler,
 } from './handlers/pr-pipeline-events';
 import { DEPLOYMENTS_SOURCE, DEPLOYMENT_CHANGED, HEALTH_CHANGED } from '@renkei/ci-blocks';
 import { createDeploymentsChangeHandler } from './deployments/changes';
@@ -38,16 +40,20 @@ export function registerConnectorHandlers(): void {
   registerHandler('microsoft', 'message-override', createMicrosoftMessageOverrideHandler());
   registerHandler('zoom', 'recording.transcript_completed', createZoomTranscriptHandler());
   registerHandler('zoom', 'meeting.summary_completed', createZoomSummaryHandler());
-  // A subscribed pull request's pipeline outcome (app/api/webhooks/
-  // github|bitbucket/[tenantId]/route.ts in apps/web) — matched against
-  // pr_subscriptions, recorded, and acted on per that subscription's own
-  // auto_merge/auto_fix (handlers/pr-pipeline-events.ts).
+  // A subscribed pull request's pipeline outcome or review (app/api/
+  // webhooks/github|bitbucket/route.ts in apps/web) — matched against
+  // pr_subscriptions, recorded, merged on green when asked, and marked
+  // to wake the chat that subscribed (handlers/pr-pipeline-events.ts).
   registerHandler('github', 'workflow_run', createGitHubPrPipelineHandler());
+  registerHandler('github', 'pull_request_review', createGitHubPrReviewHandler());
   registerHandler(
     'atlassian-bitbucket',
     'repo:commit_status_updated',
     createBitbucketPrPipelineHandler()
   );
+  const bitbucketReviews = createBitbucketPrReviewHandler();
+  registerHandler('atlassian-bitbucket', 'pullrequest:approved', bitbucketReviews);
+  registerHandler('atlassian-bitbucket', 'pullrequest:changes_request_created', bitbucketReviews);
   // Async Outlook bulk mail actions — submitted by the MCP tool as a bare
   // {jobId} pointer; the mail_bulk_jobs row is the source of truth.
   registerHandler('mailjobs', 'bulk-action', createMailBulkJobHandler());

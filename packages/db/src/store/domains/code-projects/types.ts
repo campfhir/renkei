@@ -44,9 +44,48 @@ export interface PrSubscriptionRecord {
   projectId: string;
   chatId: string | null;
   watchPipelines: boolean;
-  autoFix: boolean;
+  watchReviews: boolean;
+  wakeChat: boolean;
   autoMerge: boolean;
+  /** What the person told the chat to do with an outcome, sealed under the chat's key; null when none. */
+  instructionSealed: string | null;
   status: string;
+}
+
+/**
+ * How many failed pipelines on one pull request wake the chat subscribed
+ * to it; past that it gets a note instead (the worker records, the web
+ * app wakes — both read this).
+ */
+export const PR_MAX_FAILURE_WAKES = 3;
+
+/** What a pull request's pipeline or reviews can bring. */
+export type PrEventKind = 'pipeline' | 'review';
+
+/** Whether an event is to wake its chat, and how that went. */
+export type PrWakeState = 'pending' | 'woken' | 'skipped';
+
+/** One thing that arrived for a subscription, as the chat's tools read it back. */
+export interface PrEventRecord {
+  id: string;
+  kind: PrEventKind;
+  conclusion: string;
+  actionTaken: string | null;
+  wakeState: PrWakeState | null;
+  /** What a person reads about it (a review's reviewer, state and words; a run's link). */
+  detail: Record<string, unknown>;
+  observedAt: Date;
+}
+
+/** An event waiting to wake its chat, with what the wake needs to say. */
+export interface PendingPrWakeRecord extends PrEventRecord {
+  subscriptionId: string;
+  chatId: string | null;
+  subscriberSubject: string;
+  instructionSealed: string | null;
+  provider: string;
+  repoFullName: string;
+  prNumber: number;
 }
 
 export interface CodeProjectStore {
@@ -103,35 +142,46 @@ export interface CodeProjectStore {
   listLanguageGaps(): Promise<CodeLanguageGapRecord[]>;
   /** The subscriber's active subscription to one pull request, or null. */
   getActivePrSubscription(key: PrSubscriptionKey): Promise<PrSubscriptionRecord | null>;
-  /** The newest pipeline outcome observed for a subscription (ties by id), or null. */
-  latestPrPipelineEvent(
-    subscriptionId: string
-  ): Promise<{ conclusion: string; actionTaken: string | null; observedAt: Date } | null>;
-  /** Subscribe (or re-subscribe, replacing the settings) as active. */
+  /** A subscription's newest events first (ties by id), at most `limit`. */
+  listPrEvents(subscriptionId: string, limit: number): Promise<PrEventRecord[]>;
+  /** Subscribe (or re-subscribe, replacing the settings and the chat) as active. */
   savePrSubscription(
     subscription: PrSubscriptionKey & {
       projectId: string;
       chatId: string | null;
       watchPipelines: boolean;
-      autoFix: boolean;
+      watchReviews: boolean;
+      wakeChat: boolean;
       autoMerge: boolean;
+      instructionSealed: string | null;
     }
   ): Promise<void>;
   /** Cancel the subscriber's subscription to one pull request, if any. */
   cancelPrSubscription(key: PrSubscriptionKey): Promise<void>;
   /**
-   * The active subscriptions watching pipelines on a repository — one pull
-   * request's when `prNumber` is given — by pull request then id.
+   * The active subscriptions on a repository watching its pipelines or its
+   * reviews — one pull request's when `prNumber` is given — by pull
+   * request then id.
    */
-  listPipelineSubscriptions(
+  listWatchingSubscriptions(
     provider: string,
     repoFullName: string,
+    watching: PrEventKind,
     prNumber?: number
   ): Promise<PrPipelineSubscriptionRecord[]>;
-  /** Whether this provider run was already recorded for the subscription (a redelivery). */
+  /** Whether this provider run (or review) was already recorded for the subscription (a redelivery). */
   hasPrPipelineEvent(subscriptionId: string, providerRunId: string): Promise<boolean>;
-  /** Record one pipeline outcome observed for a subscription, observed now. */
+  /** Record one event observed for a subscription, observed now. */
   recordPrPipelineEvent(event: PrPipelineEventInput): Promise<void>;
+  /** How many of a subscription's events of this kind and conclusion woke, or are to wake, its chat. */
+  countPrWakes(subscriptionId: string, kind: PrEventKind, conclusion: string): Promise<number>;
+  /** Events waiting to wake their chat, oldest first (ties by id), at most `limit`. */
+  listPendingPrWakes(limit: number): Promise<PendingPrWakeRecord[]>;
+  /**
+   * Move an event's wake from one state to another; false when it was not
+   * in `from` (another process claimed it first).
+   */
+  movePrWake(eventId: string, from: PrWakeState, to: PrWakeState): Promise<boolean>;
 }
 
 /** A subscription as the pipeline-event handler acts on it. */
@@ -139,7 +189,7 @@ export interface PrPipelineSubscriptionRecord {
   id: string;
   chatId: string | null;
   subscriberSubject: string;
-  autoFix: boolean;
+  wakeChat: boolean;
   autoMerge: boolean;
   repoFullName: string;
   prNumber: number;
@@ -152,4 +202,10 @@ export interface PrPipelineEventInput {
   /** The webhook payload as received; stored as JSON. */
   rawPayload: unknown;
   actionTaken: string | null;
+  /** Absent: 'pipeline'. */
+  kind?: PrEventKind;
+  /** Absent: none. */
+  detail?: Record<string, unknown>;
+  /** Absent: the chat is not woken. */
+  wakeState?: PrWakeState | null;
 }

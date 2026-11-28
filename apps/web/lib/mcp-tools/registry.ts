@@ -47,6 +47,7 @@ import { registerAgentTools, AGENTS_CONNECTOR } from '@/lib/mcp-tools/agents';
 import { registerLogTools, LOGS_CONNECTOR } from '@/lib/mcp-tools/logs';
 import { registerUserMemoryTools, USER_MEMORY_CONNECTOR } from '@/lib/mcp-tools/user-memory';
 import { registerDeploymentsTools, DEPLOYMENTS_CONNECTOR } from '@/lib/mcp-tools/deployments';
+import { registerPipelineSecretsTools } from '@/lib/mcp-tools/pipeline-secrets';
 import { registerUploadStatusTool } from '@/lib/mcp-tools/upload-slots';
 import { registerResolveDateTool } from '@/lib/mcp-tools/resolve-date';
 import { registerWebexUserTools, WEBEX_USER_MCP_CONNECTOR } from '@/lib/mcp-tools/webex';
@@ -875,6 +876,12 @@ export async function registerRenkeiTools(
     // How the caller's code projects stand — deployments reported, health
     // check-ins — from Renkei's own rows, for someone with a code host.
     registerDeploymentsTools(
+      withCapabilityGate(server, projection, DEPLOYMENTS_CONNECTOR),
+      context
+    );
+    // The pipeline-secrets card's Save (app-only): a value the person types
+    // there goes to the host from here, never through a model.
+    registerPipelineSecretsTools(
       withCapabilityGate(server, projection, DEPLOYMENTS_CONNECTOR),
       context
     );

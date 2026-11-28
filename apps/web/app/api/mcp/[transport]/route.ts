@@ -293,8 +293,17 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // anyone, and its owner still has Renkei's own tools — cards, agents,
     // the sandbox — which the tool catalog offers them with nothing
     // connected: serving the pointer instead left an agent built with
-    // card_create unable to call it ("not available to this agent").
-    if (grants.length === 0 && !anyOtherConnector && tokenRecord.application !== 'agent') {
+    // card_create unable to call it ("not available to this agent"). Nor
+    // does a card's confirm token (application 'widget'): the card it
+    // answers was put on screen by a tool the person has, and a person with
+    // only a code host connected — which this list does not name — got the
+    // pointer instead, and every card's Save failed as "tool not found".
+    if (
+      grants.length === 0 &&
+      !anyOtherConnector &&
+      tokenRecord.application !== 'agent' &&
+      !widgetCaller
+    ) {
       // Nothing connected at all — serve only the jira_connect pointer.
       const mcpHandler = createMcpHandler(
         async (server: McpServer) => {

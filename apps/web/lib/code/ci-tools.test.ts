@@ -1,0 +1,186 @@
+/**
+ * The code_ci_* tools on the memory store: the published blocks read as a
+ * list with their secrets marked; a proposed pipeline saved to the
+ * builder for its branch, or sent back with what to fix; and a block
+ * drafted for the catalogue by an operator only, never published.
+ */
+
+jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/ci/environments', () => ({ projectEnvironments: jest.fn() }));
+jest.mock('@/lib/ci/pipeline-builder', () => ({
+  ...jest.requireActual('@/lib/ci/pipeline-builder'),
+  builderTargets: jest.fn(async () => []),
+}));
+jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+
+import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { resourceCipher } from '@/lib/chat/content-crypto';
+import type { LocalToolContext } from '@/lib/chat/local-tools';
+import { ROLE_OPERATOR } from '@/lib/access';
+import { createBlock, listBlocks, parseBlockPayload, publishBlock } from '@/lib/ci/blocks';
+import { ciTools } from './ci-tools';
+
+const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
+const environments = jest.requireMock<{ projectEnvironments: jest.Mock }>('@/lib/ci/environments');
+
+const PROJECT = '00000000-0000-4000-8000-000000000100';
+const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
+  subject: 'ann',
+  roles: [],
+  chatId: 'chat-1',
+  cipher: resourceCipher({ id: '00000000-0000-4000-8000-00000000c1fe', key: Buffer.alloc(32, 7) }),
+  projectId: PROJECT,
+  readOnly: false,
+  ...extra,
+});
+
+const tool = (name: string) => {
+  const found = ciTools({
+    repoProvider: 'github',
+    repoFullName: 'acme/site',
+    origin: 'https://r.example',
+  }).find((entry) => entry.def.name === name);
+  if (!found) throw new Error(name);
+  return found;
+};
+const text = (result: { content: Array<{ text?: string }> }) => result.content[0]?.text ?? '';
+
+async function publish(key: string, kind: string, definition: Record<string, unknown>) {
+  const parsed = parseBlockPayload({ key, name: key, kind, definition }, { create: true });
+  if ('error' in parsed) throw new Error(parsed.error);
+  const created = await createBlock(parsed, 'ada@example.com');
+  if (!created.ok) throw new Error('taken');
+  await publishBlock(created.id, 'ada@example.com');
+}
+
+const hosted = {
+  runsOn: { type: 'hosted', image: 'node:22' },
+  inputs: [],
+  consumes: [],
+  produces: [],
+  caches: [],
+};
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  registerDataStore(createMemoryDataStore());
+  projects.getProjectRow.mockResolvedValue({
+    id: PROJECT,
+    name: 'Site',
+    kind: 'code',
+    repo: { provider: 'github', fullName: 'acme/site', branch: 'main' },
+  });
+  environments.projectEnvironments.mockResolvedValue([
+    { name: 'production', production: true, branches: ['main'] },
+  ]);
+  await publish('node-test', 'check', { ...hosted, variables: [], commands: 'npm test' });
+  await publish('npm-publish', 'deploy', {
+    ...hosted,
+    variables: [
+      { name: 'NPM_TOKEN', secured: true },
+      { name: 'REGISTRY', secured: false },
+    ],
+    commands: 'npm publish',
+  });
+});
+afterEach(() => resetDataStore());
+
+describe('code_ci_blocks', () => {
+  it('lists the published blocks with what they read, secrets marked', async () => {
+    const listed = text(await tool('code_ci_blocks').execute({}, context()));
+    expect(listed).toContain('node-test v1 — node-test [check, runs on image node:22]');
+    expect(listed).toContain('Reads: NPM_TOKEN (secret), REGISTRY');
+  });
+
+  it('shows one block in full, and says when there is none of that key', async () => {
+    expect(text(await tool('code_ci_blocks').execute({ key: 'npm-publish' }, context()))).toContain(
+      '"commands": "npm publish"'
+    );
+    expect((await tool('code_ci_blocks').execute({ key: 'nope' }, context())).isError).toBe(true);
+  });
+});
+
+describe('code_pipeline_propose', () => {
+  it('saves the branch’s pipeline to the builder and names the secrets it reads', async () => {
+    const result = await tool('code_pipeline_propose').execute(
+      {
+        branch: 'main',
+        summary: 'Test every pull request; publish on merge.',
+        checks: [{ block: 'node-test', version: 1, inputs: {} }],
+        steps: [{ block: 'npm-publish', version: 1, inputs: {} }],
+      },
+      context()
+    );
+    expect(result.isError).toBe(false);
+    expect(text(result)).toContain('It reads these secrets: NPM_TOKEN.');
+    expect(text(result)).toContain('https://r.example/code/');
+    const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
+    expect(saved?.spec).toMatchObject({
+      checks: [{ block: 'node-test', version: 1 }],
+      environments: [{ name: 'production', branch: 'main', steps: [{ block: 'npm-publish' }] }],
+    });
+  });
+
+  it('sends a pipeline that does not read back with what to fix, saving nothing', async () => {
+    const result = await tool('code_pipeline_propose').execute(
+      {
+        branch: 'main',
+        checks: [{ block: 'npm-publish', version: 1, inputs: {} }],
+        steps: [{ block: 'ghost', version: 1, inputs: {} }],
+      },
+      context()
+    );
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('nothing deploys on a pull request');
+    expect(text(result)).toContain('there is no block ghost');
+    expect(await getDataStore().ciPipelines.get(PROJECT, 'main')).toBeNull();
+  });
+
+  it('refuses a branch with no environment', async () => {
+    const result = await tool('code_pipeline_propose').execute(
+      { branch: 'feature', checks: [], steps: [] },
+      context()
+    );
+    expect(text(result)).toContain('not assigned to an environment');
+  });
+});
+
+describe('code_ci_block_draft', () => {
+  const block = {
+    key: 'go-test',
+    name: 'Go tests',
+    description: 'Runs go test.',
+    definition: {
+      kind: 'check',
+      ...hosted,
+      runsOn: { type: 'hosted', image: 'golang:1.23' },
+      variables: [],
+      commands: 'go test ./...',
+    },
+  };
+
+  it('is for operators only', async () => {
+    const result = await tool('code_ci_block_draft').execute(block, context());
+    expect(text(result)).toContain('Only an operator');
+  });
+
+  it('saves the block as a draft, unpublished', async () => {
+    const result = await tool('code_ci_block_draft').execute(
+      block,
+      context({ roles: [ROLE_OPERATOR] })
+    );
+    expect(result.isError).toBe(false);
+    expect((await listBlocks()).find((entry) => entry.key === 'go-test')).toMatchObject({
+      latestVersion: 0,
+      hasDraft: true,
+    });
+  });
+
+  it('refuses a key the catalogue already has', async () => {
+    const result = await tool('code_ci_block_draft').execute(
+      { ...block, key: 'node-test' },
+      context({ roles: [ROLE_OPERATOR] })
+    );
+    expect(text(result)).toContain('choose another key');
+  });
+});

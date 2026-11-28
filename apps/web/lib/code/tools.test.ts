@@ -58,6 +58,14 @@ jest.mock('@/lib/sandbox/workspace-git', () => ({
   }),
 }));
 
+jest.mock('./repo-host', () => ({ hostAdapterFor: jest.fn() }));
+jest.mock('./branch-cleanup', () => ({
+  ...jest.requireActual('./branch-cleanup'),
+  deleteRemoteBranch: jest.fn(),
+}));
+jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+
 import {
   EXEC_TOOL_TIMEOUT_MS,
   MAX_CHECKOUT_RECOVERIES_PER_TURN,
@@ -128,6 +136,8 @@ describe('the set', () => {
   it('names every verb and marks the reads', () => {
     const set = tools();
     expect([...set.keys()].sort()).toEqual([
+      'code_ci_block_draft',
+      'code_ci_blocks',
       'code_clone',
       'code_delegate',
       'code_delete_file',
@@ -136,6 +146,7 @@ describe('the set', () => {
       'code_find',
       'code_git_branch',
       'code_git_clean',
+      'code_git_cleanup_branch',
       'code_git_commit',
       'code_git_fetch',
       'code_git_log',
@@ -150,8 +161,14 @@ describe('the set', () => {
       'code_grep',
       'code_ls',
       'code_move_file',
+      'code_pipeline_propose',
+      'code_pipeline_request_secrets',
       'code_pipeline_set_variables',
       'code_pipeline_variables',
+      'code_pr_merge',
+      'code_pr_status',
+      'code_pr_subscribe',
+      'code_pr_unsubscribe',
       'code_preview_logs',
       'code_preview_start',
       'code_preview_stop',
@@ -1156,5 +1173,90 @@ describe('a sub-agent’s own worktree', () => {
     expect(result.content.map((block) => block.text).join('\n')).toContain(
       'not on a branch right now'
     );
+  });
+});
+
+describe('code_git_cleanup_branch', () => {
+  const host = jest.requireMock<{ hostAdapterFor: jest.Mock }>('./repo-host');
+  const cleanup = jest.requireMock<{ deleteRemoteBranch: jest.Mock }>('./branch-cleanup');
+  const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
+  // The context's chat is chat-1, so its own branch is renkei/chat-1.
+  const openPullRequests = (sourceBranches: string[]) =>
+    host.hostAdapterFor.mockReturnValue({
+      listPullRequests: jest.fn().mockResolvedValue({
+        ok: true,
+        pullRequests: sourceBranches.map((sourceBranch) => ({ sourceBranch })),
+        hasMore: false,
+      }),
+    });
+  const run = (input: Record<string, unknown>, extra: Partial<LocalToolContext> = {}) =>
+    tools()
+      .get('code_git_cleanup_branch')!
+      .execute(input, { ...context, ...extra });
+  const textOf = (result: { content: { type: string; text?: string }[] }) =>
+    result.content.map((block) => block.text ?? '').join('');
+
+  beforeEach(() => {
+    projects.getProjectRow.mockResolvedValue({ id: 'p1', repo: { branch: 'main' } });
+    openPullRequests([]);
+    cleanup.deleteRemoteBranch.mockResolvedValue({ ok: true, existed: true });
+    client.sbWorkspaceGitBranch.mockResolvedValue({
+      ok: true,
+      val: { branch: 'renkei/chat-1', output: '' },
+    });
+    client.sbWorkspaceGitStatus.mockResolvedValue({ ok: true, val: { changes: false } });
+    client.sbWorkspaceDelete.mockResolvedValue({ ok: true, val: null });
+  });
+
+  it("deletes a sub-agent's branch on the remote and here, leaving the chat's worktree", async () => {
+    const result = await run({ branch: 'renkei/chat-1-sub-1a2b3c4d' });
+    expect(result.isError).toBe(false);
+    expect(cleanup.deleteRemoteBranch).toHaveBeenCalledWith(
+      expect.objectContaining({ branch: 'renkei/chat-1-sub-1a2b3c4d', subject: 'auth0|alice' })
+    );
+    expect(client.sbWorkspaceGitBranch).toHaveBeenCalledWith(TARGET, {
+      id: WS_ID,
+      action: 'delete',
+      name: 'renkei/chat-1-sub-1a2b3c4d',
+      force: true,
+    });
+    expect(client.sbWorkspaceDelete).not.toHaveBeenCalled();
+    expect(textOf(result)).toContain('Deleted renkei/chat-1-sub-1a2b3c4d on the remote.');
+  });
+
+  it("deletes the chat's own branch with its worktree, and keeps the remote one when asked", async () => {
+    const result = await run({ branch: 'renkei/chat-1', remote: false });
+    expect(cleanup.deleteRemoteBranch).not.toHaveBeenCalled();
+    expect(client.sbWorkspaceDelete).toHaveBeenCalledWith(TARGET, WS_ID);
+    expect(textOf(result)).toContain('Removed this chat’s worktree');
+  });
+
+  it("refuses the chat's own branch while its worktree has uncommitted changes", async () => {
+    client.sbWorkspaceGitStatus.mockResolvedValue({ ok: true, val: { changes: true } });
+    const result = await run({ branch: 'renkei/chat-1' });
+    expect(result.isError).toBe(true);
+    expect(cleanup.deleteRemoteBranch).not.toHaveBeenCalled();
+    expect(client.sbWorkspaceDelete).not.toHaveBeenCalled();
+  });
+
+  it("refuses another chat's branch, the base branch and one with an open pull request, touching nothing", async () => {
+    expect(textOf(await run({ branch: 'renkei/ffffff000000' }))).toContain('not this chat’s');
+    expect(textOf(await run({ branch: 'main' }))).toContain('base branch');
+    openPullRequests(['renkei/chat-1-fix']);
+    expect(textOf(await run({ branch: 'renkei/chat-1-fix' }))).toContain('open pull request');
+    expect(cleanup.deleteRemoteBranch).not.toHaveBeenCalled();
+    expect(client.sbWorkspaceGitBranch).not.toHaveBeenCalled();
+  });
+
+  it('stops before anything local when the remote refuses', async () => {
+    cleanup.deleteRemoteBranch.mockResolvedValue({ ok: false, error: 'GitHub API 403' });
+    const result = await run({ branch: 'renkei/chat-1-fix' });
+    expect(result.isError).toBe(true);
+    expect(client.sbWorkspaceGitBranch).not.toHaveBeenCalled();
+  });
+
+  it('is refused in read-only mode, and kept from sub-agents', async () => {
+    expect((await run({ branch: 'renkei/chat-1-fix' }, { readOnly: true })).isError).toBe(true);
+    expect(WITHHELD_FROM_SUBAGENTS.has('code_git_cleanup_branch')).toBe(true);
   });
 });

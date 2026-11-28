@@ -33,6 +33,7 @@
  */
 
 import { fireDueTaskWaits } from './tasks/wake';
+import { firePendingPrWakes } from '@/lib/code/pr-wakes';
 import { getDataStore } from '@renkei/db';
 import { resolveAgentLlm, type LlmContentBlock } from '@renkei/agent-llm';
 import { getOrgSettings } from '@renkei/settings';
@@ -362,9 +363,13 @@ export function startTurnRecovery(intervalMs = RECOVERY_SWEEP_MS): () => void {
       // Chats suspended on their tasks whose wait timed out (tasks/wake.ts):
       // this process's own timer is gone if it restarted since.
       await fireDueTaskWaits();
+      // Code chats subscribed to a pull request with something waiting to
+      // wake them (lib/code/pr-wakes.ts): the worker that recorded it
+      // cannot open a turn.
+      await firePendingPrWakes();
     } catch (error) {
       logger.error(
-        'the chat turn recovery sweep failed; orphaned turns and due task waits wait for the next pass: {message}',
+        'the chat turn recovery sweep failed; orphaned turns, due task waits and pull request updates wait for the next pass: {message}',
         {
           component: 'chat/turn-recovery',
           message: error instanceof Error ? error.message : String(error),

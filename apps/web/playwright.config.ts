@@ -60,7 +60,6 @@ const DARK_SPECS = [
   'branch-switcher.spec.ts',
   'code-file-management.spec.ts',
   'code-notebook.spec.ts',
-  'pr-subscriptions.spec.ts',
   'project-pulls-commits.spec.ts',
 ];
 

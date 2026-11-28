@@ -7,7 +7,6 @@
 import type { HostPullRequest } from '@/lib/code/repo-host';
 import {
   initialPulls,
-  offersSubscribe,
   pullBranches,
   pullStatePill,
   pullTitle,
@@ -63,11 +62,5 @@ describe('a row', () => {
     expect(pullStatePill('merged')).toEqual({ tone: 'purple', label: 'Merged' });
     expect(pullStatePill('declined')).toEqual({ tone: 'gray', label: 'Closed' });
     expect(pullStatePill('closed')).toEqual({ tone: 'gray', label: 'Closed' });
-  });
-
-  it('offers a subscription only on an open one', () => {
-    expect(offersSubscribe({ state: 'open' })).toBe(true);
-    expect(offersSubscribe({ state: 'merged' })).toBe(false);
-    expect(offersSubscribe({ state: 'declined' })).toBe(false);
   });
 });

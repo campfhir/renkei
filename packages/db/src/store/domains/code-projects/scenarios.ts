@@ -111,7 +111,12 @@ const subscription = (id: string, extra: Record<string, unknown>) => ({
 const prFixture = {
   ...chatWorld(),
   pr_subscriptions: [
-    subscription(PR.ann, { chat_id: CHAT.annCode, auto_fix: true }),
+    subscription(PR.ann, {
+      chat_id: CHAT.annCode,
+      wake_chat: true,
+      watch_reviews: true,
+      instruction_sealed: 'sealed-ann',
+    }),
     subscription(PR.bob, { subscriber_subject: BOB, auto_merge: true }),
     subscription(PR.annOld, { pr_number: 8, status: 'canceled', watch_pipelines: false }),
   ],
@@ -138,6 +143,32 @@ const prFixture = {
       conclusion: 'failure',
       observed_at: at(4),
     },
+  ],
+};
+
+const wakeEvent = (id: string, extra: Record<string, unknown>) => ({
+  id,
+  subscription_id: PR.ann,
+  provider_run_id: `run-${id.slice(-4)}`,
+  conclusion: 'failure',
+  observed_at: at(6),
+  ...extra,
+});
+const prWakeFixture = {
+  ...prFixture,
+  pr_pipeline_events: [
+    wakeEvent(uid(1311), { wake_state: 'pending', observed_at: at(7) }),
+    wakeEvent(uid(1312), { wake_state: 'woken' }),
+    wakeEvent(uid(1313), { wake_state: 'skipped' }),
+    wakeEvent(uid(1314), { wake_state: null }),
+    wakeEvent(uid(1315), {
+      kind: 'review',
+      conclusion: 'changes_requested',
+      detail: { reviewer: 'carol' },
+      wake_state: 'pending',
+    }),
+    wakeEvent(uid(1316), { conclusion: 'success', wake_state: 'pending', observed_at: at(6) }),
+    wakeEvent(uid(1317), { subscription_id: PR.bob, wake_state: 'pending', observed_at: at(8) }),
   ],
 };
 
@@ -325,13 +356,14 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
-    method: 'codeProjects.latestPrPipelineEvent',
-    name: 'newest outcome, ties by id',
+    method: 'codeProjects.listPrEvents',
+    name: 'newest first, ties by id, at most the limit',
     fixture: prFixture,
     run: async (store) => [
-      await store.codeProjects.latestPrPipelineEvent(PR.ann),
-      await store.codeProjects.latestPrPipelineEvent(PR.bob),
-      await store.codeProjects.latestPrPipelineEvent(uid(999)),
+      await store.codeProjects.listPrEvents(PR.ann, 10),
+      await store.codeProjects.listPrEvents(PR.ann, 1),
+      await store.codeProjects.listPrEvents(PR.bob, 10),
+      await store.codeProjects.listPrEvents(uid(999), 10),
     ],
   },
   {
@@ -343,8 +375,10 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         projectId: PROJECT.annCode,
         chatId: CHAT.annCode,
         watchPipelines: true,
-        autoFix: true,
+        watchReviews: true,
+        wakeChat: true,
         autoMerge: false,
+        instructionSealed: 'sealed-merge-on-green',
       };
       await store.codeProjects.savePrSubscription({ ...prKey, prNumber: 9, ...settings });
       await store.codeProjects.savePrSubscription({
@@ -352,8 +386,10 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         prNumber: 8,
         ...settings,
         chatId: null,
-        autoFix: false,
+        watchReviews: false,
+        wakeChat: false,
         autoMerge: true,
+        instructionSealed: null,
       });
       const strip = (row: { id: string } | null) => row && { ...row, id: undefined };
       return [
@@ -376,28 +412,35 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
     },
   },
   {
-    method: 'codeProjects.listPipelineSubscriptions',
-    name: 'active pipeline watchers of a repository, one pull request when named',
+    method: 'codeProjects.listWatchingSubscriptions',
+    name: 'active watchers of pipelines or of reviews, one pull request when named',
     fixture: {
       ...prFixture,
       pr_subscriptions: [
         ...prFixture.pr_subscriptions,
-        subscription(uid(1204), { pr_number: 3, subscriber_subject: BOB }),
+        subscription(uid(1204), { pr_number: 3, subscriber_subject: BOB, watch_reviews: true }),
         subscription(uid(1205), {
           pr_number: 7,
           subscriber_subject: 'carol',
           watch_pipelines: false,
+          watch_reviews: true,
         }),
         subscription(uid(1206), { repo_full_name: 'acme/gamma', subscriber_subject: 'dan' }),
         subscription(uid(1207), { provider: 'atlassian-bitbucket', subscriber_subject: 'erin' }),
       ],
     },
     run: async (store) => [
-      await store.codeProjects.listPipelineSubscriptions('github', 'acme/beta'),
-      await store.codeProjects.listPipelineSubscriptions('github', 'acme/beta', 7),
-      await store.codeProjects.listPipelineSubscriptions('github', 'acme/beta', 8),
-      await store.codeProjects.listPipelineSubscriptions('atlassian-bitbucket', 'acme/beta'),
-      await store.codeProjects.listPipelineSubscriptions('github', 'acme/none'),
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/beta', 'pipeline'),
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/beta', 'pipeline', 7),
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/beta', 'pipeline', 8),
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/beta', 'review'),
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/beta', 'review', 7),
+      await store.codeProjects.listWatchingSubscriptions(
+        'atlassian-bitbucket',
+        'acme/beta',
+        'pipeline'
+      ),
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/none', 'pipeline'),
     ],
   },
   {
@@ -423,12 +466,62 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         rawPayload: { workflow_run: { id: 77 } },
         actionTaken: null,
       });
-      const latest = await store.codeProjects.latestPrPipelineEvent(PR.bob);
+      await store.codeProjects.recordPrPipelineEvent({
+        subscriptionId: PR.bob,
+        providerRunId: 'review-5',
+        conclusion: 'changes_requested',
+        rawPayload: { review: { id: 5 } },
+        actionTaken: null,
+        kind: 'review',
+        detail: { reviewer: 'carol', body: 'Rename it.' },
+        wakeState: 'pending',
+      });
+      const events = await store.codeProjects.listPrEvents(PR.bob, 10);
       return {
         seen: await store.codeProjects.hasPrPipelineEvent(PR.bob, 'run-77'),
         elsewhere: await store.codeProjects.hasPrPipelineEvent(PR.ann, 'run-77'),
-        latest: latest && { conclusion: latest.conclusion, actionTaken: latest.actionTaken },
+        events: events
+          .map(({ kind, conclusion, actionTaken, wakeState, detail }) => ({
+            kind,
+            conclusion,
+            actionTaken,
+            wakeState,
+            detail,
+          }))
+          .sort((a, b) => a.kind.localeCompare(b.kind)),
       };
     },
+  },
+  {
+    method: 'codeProjects.countPrWakes',
+    name: 'pending and woken ones of that kind and conclusion',
+    fixture: prWakeFixture,
+    run: async (store) => [
+      await store.codeProjects.countPrWakes(PR.ann, 'pipeline', 'failure'),
+      await store.codeProjects.countPrWakes(PR.ann, 'pipeline', 'success'),
+      await store.codeProjects.countPrWakes(PR.ann, 'review', 'failure'),
+      await store.codeProjects.countPrWakes(PR.bob, 'pipeline', 'failure'),
+    ],
+  },
+  {
+    method: 'codeProjects.listPendingPrWakes',
+    name: 'pending ones oldest first with their subscription, at most the limit',
+    fixture: prWakeFixture,
+    run: async (store) => [
+      await store.codeProjects.listPendingPrWakes(10),
+      await store.codeProjects.listPendingPrWakes(1),
+    ],
+  },
+  {
+    method: 'codeProjects.movePrWake',
+    name: 'only from the state named; the loser of a race is told so',
+    fixture: prWakeFixture,
+    run: async (store) => [
+      await store.codeProjects.movePrWake(uid(1311), 'pending', 'woken'),
+      await store.codeProjects.movePrWake(uid(1311), 'pending', 'woken'),
+      await store.codeProjects.movePrWake(uid(1312), 'woken', 'skipped'),
+      await store.codeProjects.movePrWake(uid(999), 'pending', 'woken'),
+      (await store.codeProjects.listPendingPrWakes(10)).map((wake) => wake.id),
+    ],
   },
 ];

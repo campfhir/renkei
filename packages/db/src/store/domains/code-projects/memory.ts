@@ -1,6 +1,6 @@
 import { orderBy, page } from '../../memory/order';
 import { toJson, type MemoryTables, type Row } from '../../memory/tables';
-import { sizeRequestFromRow } from './postgres';
+import { prEventFromRow, sizeRequestFromRow } from './postgres';
 import type { CodeProjectStore, PrSubscriptionKey } from './types';
 
 function matchesKey(row: Row<'pr_subscriptions'>, key: PrSubscriptionKey): boolean {
@@ -174,50 +174,49 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
             projectId: row.project_id,
             chatId: row.chat_id,
             watchPipelines: row.watch_pipelines,
-            autoFix: row.auto_fix,
+            watchReviews: row.watch_reviews,
+            wakeChat: row.wake_chat,
             autoMerge: row.auto_merge,
+            instructionSealed: row.instruction_sealed,
             status: row.status,
           }
         : null;
     },
-    async latestPrPipelineEvent(subscriptionId) {
+    async listPrEvents(subscriptionId, limit) {
       const id = subscriptionId;
-      const [row] = orderBy(
+      return orderBy(
         tables.select('pr_pipeline_events', (r) => r.subscription_id === id),
         [(r) => r.observed_at, 'desc'],
         [(r) => r.id]
-      );
-      return row
-        ? { conclusion: row.conclusion, actionTaken: row.action_taken, observedAt: row.observed_at }
-        : null;
+      )
+        .slice(0, limit)
+        .map(prEventFromRow);
     },
     async savePrSubscription(subscription) {
+      const settings = {
+        chat_id: subscription.chatId,
+        watch_pipelines: subscription.watchPipelines,
+        watch_reviews: subscription.watchReviews,
+        wake_chat: subscription.wakeChat,
+        auto_merge: subscription.autoMerge,
+        instruction_sealed: subscription.instructionSealed,
+        status: 'active',
+        project_id: subscription.projectId,
+      };
       tables.upsert(
         'pr_subscriptions',
         {
-          project_id: subscription.projectId,
-          chat_id: subscription.chatId,
+          ...settings,
           subscriber_subject: subscription.subscriberSubject,
           provider: subscription.provider,
           repo_full_name: subscription.repoFullName,
           pr_number: subscription.prNumber,
-          watch_pipelines: subscription.watchPipelines,
-          auto_fix: subscription.autoFix,
-          auto_merge: subscription.autoMerge,
-          status: 'active',
           id: globalThis.crypto.randomUUID(),
           created_at: new Date(),
           updated_at: new Date(),
         },
         ['provider', 'repo_full_name', 'pr_number', 'subscriber_subject'],
-        {
-          chat_id: subscription.chatId,
-          watch_pipelines: subscription.watchPipelines,
-          auto_fix: subscription.autoFix,
-          auto_merge: subscription.autoMerge,
-          status: 'active',
-          updated_at: new Date(),
-        }
+        { ...settings, updated_at: new Date() }
       );
     },
     async cancelPrSubscription(key) {
@@ -226,21 +225,21 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
         updated_at: new Date(),
       });
     },
-    async listPipelineSubscriptions(provider, repoFullName, prNumber) {
+    async listWatchingSubscriptions(provider, repoFullName, watching, prNumber) {
       const rows = tables.select(
         'pr_subscriptions',
         (r) =>
           r.provider === provider &&
           r.repo_full_name === repoFullName &&
           r.status === 'active' &&
-          r.watch_pipelines &&
+          (watching === 'review' ? r.watch_reviews : r.watch_pipelines) &&
           (prNumber === undefined || r.pr_number === prNumber)
       );
       return orderBy(rows, [(r) => r.pr_number], [(r) => r.id]).map((row) => ({
         id: row.id,
         chatId: row.chat_id,
         subscriberSubject: row.subscriber_subject,
-        autoFix: row.auto_fix,
+        wakeChat: row.wake_chat,
         autoMerge: row.auto_merge,
         repoFullName: row.repo_full_name,
         prNumber: row.pr_number,
@@ -262,9 +261,54 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
         conclusion: event.conclusion,
         raw_payload: toJson(event.rawPayload),
         action_taken: event.actionTaken,
+        kind: event.kind ?? 'pipeline',
+        detail: toJson(event.detail ?? {}),
+        wake_state: event.wakeState ?? null,
         id: globalThis.crypto.randomUUID(),
         observed_at: new Date(),
       });
+    },
+    async countPrWakes(subscriptionId, kind, conclusion) {
+      const id = subscriptionId;
+      return tables.select(
+        'pr_pipeline_events',
+        (r) =>
+          r.subscription_id === id &&
+          r.kind === kind &&
+          r.conclusion === conclusion &&
+          (r.wake_state === 'pending' || r.wake_state === 'woken')
+      ).length;
+    },
+    async listPendingPrWakes(limit) {
+      const pending = orderBy(
+        tables.select('pr_pipeline_events', (r) => r.wake_state === 'pending'),
+        [(r) => r.observed_at],
+        [(r) => r.id]
+      );
+      const out = [];
+      for (const row of pending) {
+        if (out.length >= limit) break;
+        const subscription = tables.first('pr_subscriptions', (s) => s.id === row.subscription_id);
+        if (!subscription) continue;
+        out.push({
+          ...prEventFromRow(row),
+          subscriptionId: row.subscription_id,
+          chatId: subscription.chat_id,
+          subscriberSubject: subscription.subscriber_subject,
+          instructionSealed: subscription.instruction_sealed,
+          provider: subscription.provider,
+          repoFullName: subscription.repo_full_name,
+          prNumber: subscription.pr_number,
+        });
+      }
+      return out;
+    },
+    async movePrWake(eventId, from, to) {
+      return (
+        tables.update('pr_pipeline_events', (r) => r.id === eventId && r.wake_state === from, {
+          wake_state: to,
+        }).length > 0
+      );
     },
   };
 }

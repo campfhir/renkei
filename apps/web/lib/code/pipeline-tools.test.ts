@@ -14,6 +14,10 @@ jest.mock('./access', () => ({
 jest.mock('./github-browse', () => ({ githubAuthOf: jest.fn() }));
 jest.mock('./bitbucket-browse', () => ({ bitbucketAuthOf: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
+jest.mock('./pipeline-secrets', () => ({
+  ...jest.requireActual('./pipeline-secrets'),
+  projectEnvironmentNamed: jest.fn(),
+}));
 
 import { pipelineVariableTools } from './pipeline-tools';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
@@ -23,6 +27,7 @@ const access = jest.requireMock<{ grantScopes: jest.Mock }>('./access');
 const github = jest.requireMock<{ githubAuthOf: jest.Mock }>('./github-browse');
 const bitbucket = jest.requireMock<{ bitbucketAuthOf: jest.Mock }>('./bitbucket-browse');
 const audit = jest.requireMock<{ recordAuditEvent: jest.Mock }>('@/lib/audit-events');
+const secrets = jest.requireMock<{ projectEnvironmentNamed: jest.Mock }>('./pipeline-secrets');
 
 const context: LocalToolContext = {
   subject: 'auth0|alice',
@@ -253,4 +258,59 @@ it('offers nothing for a host with no pipelines', () => {
   expect(
     pipelineVariableTools({ repoProvider: 'gitlab', repoFullName: 'a/b', origin: '' })
   ).toEqual([]);
+});
+
+describe('code_pipeline_request_secrets', () => {
+  const answers = {
+    'GET /repos/acme/demo/actions/variables': { variables: [] },
+    'GET /repos/acme/demo/actions/secrets': { secrets: [{ name: 'DEPLOY_TOKEN' }] },
+    'GET /repos/acme/demo/environments': { environments: [] },
+  };
+
+  it('answers with the card: the names asked for, which ones replace a secret, and no way to a value', async () => {
+    access.grantScopes.mockResolvedValue(['actions:configure']);
+    const auth = host(answers);
+    github.githubAuthOf.mockReturnValue(auth);
+    const request = tool('github', 'code_pipeline_request_secrets');
+    expect(request.uiResourceUri).toMatch(/^ui:\/\/widget\/secrets-request\./);
+    const result = await request.execute(
+      {
+        secrets: [
+          { name: 'DEPLOY_TOKEN', why: 'The deploy step logs in with it.' },
+          { name: 'SENTRY_DSN' },
+        ],
+      },
+      context
+    );
+    expect(result.isError).toBe(false);
+    expect(text(result)).toContain('you will not see the values');
+    expect(result.structuredContent).toMatchObject({
+      projectId: 'p1',
+      repository: 'acme/demo',
+      host: 'github',
+      environment: null,
+      confirmTool: 'code_pipeline_secrets_confirm',
+      secrets: [
+        { key: 'DEPLOY_TOKEN', why: 'The deploy step logs in with it.', exists: true },
+        { key: 'SENTRY_DSN', why: '', exists: false },
+      ],
+    });
+    expect(auth.calls.every((call) => call.method === 'GET')).toBe(true);
+  });
+
+  it('refuses a name that is not a variable name, a repeated one, and an unknown environment', async () => {
+    access.grantScopes.mockResolvedValue(['actions:configure']);
+    github.githubAuthOf.mockReturnValue(host(answers));
+    const request = tool('github', 'code_pipeline_request_secrets');
+    expect(text(await request.execute({ secrets: [{ name: '1BAD' }] }, context))).toContain(
+      'is not a variable name'
+    );
+    expect(
+      text(await request.execute({ secrets: [{ name: 'A' }, { name: 'A' }] }, context))
+    ).toContain('named twice');
+    secrets.projectEnvironmentNamed.mockResolvedValue(null);
+    expect(
+      text(await request.execute({ secrets: [{ name: 'A' }], environment: 'moon' }, context))
+    ).toContain('no environment named “moon”');
+  });
 });

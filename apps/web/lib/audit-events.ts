@@ -153,6 +153,11 @@ export type AuditAction =
   | 'code.actions.disabled'
   | 'code.actions.variables.replaced'
   | 'code.actions.file.committed'
+  /** A chat subscribed to, or stopped watching, a pull request's pipelines and reviews (details: projectId, chatId, number). */
+  | 'code.pr.subscribed'
+  | 'code.pr.unsubscribed'
+  /** A pull request merged from a chat, past the merge gate (details: projectId, chatId, number, headSha). */
+  | 'code.pr.merged'
   /** A service container started or stopped from a code project's Services page. */
   | 'code.services.started'
   | 'code.services.stopped'
@@ -178,6 +183,8 @@ export type AuditAction =
   | 'code.commit'
   | 'code.push'
   | 'code.branch_switch'
+  /** A chat cleaned up one of its own branches: on the remote, here, and its worktree with its own (details: branch, remote, worktree). */
+  | 'code.branch_cleaned_up'
   /** Every uncommitted change on the checkout discarded (git reset --hard + clean -fd). */
   | 'code.discard_changes'
   /** A CI building block's draft published as its next version (Organization → Building blocks). */

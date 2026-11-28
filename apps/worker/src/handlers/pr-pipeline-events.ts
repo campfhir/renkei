@@ -1,11 +1,13 @@
 /**
- * A GitHub or Bitbucket webhook delivery, matched against pr_subscriptions
- * and turned into a recorded pr_pipeline_events row plus, per that
- * subscription's own opt-ins, an automatic merge or a note in the chat
- * that pushed the PR. Never trusts the delivery's own conclusion — it
- * re-fetches the run/pipeline under the SUBSCRIBER's own token before
- * acting, the same rationale every other webhook handler in this app
- * follows (see e.g. handlers/zoom-events.ts's header comment).
+ * A GitHub or Bitbucket webhook delivery — a pipeline outcome or a review
+ * on a pull request — matched against pr_subscriptions and recorded as a
+ * pr_pipeline_events row, then acted on per that subscription: an
+ * automatic merge on a green pipeline when it asked for one, and, when it
+ * asked to wake its chat, the row marked to wake it. Never trusts the
+ * delivery's own contents — it re-reads the run, the commit's statuses or
+ * the review under the SUBSCRIBER's own token before acting, the same
+ * rationale every other webhook handler in this app follows (see e.g.
+ * handlers/zoom-events.ts's header comment).
  *
  * GitHub's `workflow_run` payload names the exact PR(s) a run belongs
  * to, so matching narrows to those PR numbers. Bitbucket has no single
@@ -14,16 +16,25 @@
  * commit, not a PR — so the Bitbucket path instead re-checks every
  * active subscription for the repository directly (bounded: a repo
  * rarely has more than a handful of subscribed PRs at once), reading
- * each PR's current head commit's build statuses.
+ * each PR's current head commit's build statuses. A review names its
+ * pull request on both hosts.
  *
- * "Auto-fix" does not restart the agent unattended — this worker has no
- * way to start a new chat turn (see chat-note.ts's header comment for
- * why). On a failing, auto-fix-opted-in subscription it posts a note
- * into the chat instead, naming the failure, ready for whoever opens
- * the chat next.
+ * This worker does not open the chat's turn itself: a turn runs in the
+ * web app (apps/web/lib/chat/start-turn.ts), so the row is left with
+ * wake_state 'pending' and the web app's sweep opens it
+ * (apps/web/lib/code/pr-wakes.ts). A chat that has been woken for
+ * MAX_FAILURE_WAKES failed pipelines on one pull request is not woken for
+ * another: it gets a note saying so instead (chat-note.ts), so a fix that
+ * keeps failing cannot spend turns without end.
  */
 
-import { getDataStore, type PrPipelineSubscriptionRecord } from '@renkei/db';
+import {
+  PR_MAX_FAILURE_WAKES,
+  getDataStore,
+  type PrEventKind,
+  type PrPipelineSubscriptionRecord,
+  type PrWakeState,
+} from '@renkei/db';
 import type { EventHandler } from '../handlers';
 import type { ClaimedEvent } from '../queue';
 import { logger } from '../logger';
@@ -32,10 +43,13 @@ import { GITHUB, ATLASSIAN_BITBUCKET } from '@renkei/provider-grants';
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { resolveGitHubSubjectAccess, resolveBitbucketSubjectAccess } from './repo-access';
 import {
-  getGitHubWorkflowRunConclusion,
+  readGitHubWorkflowRun,
+  getGitHubReview,
   mergeGitHubPullRequest,
   getBitbucketCommitStatusConclusion,
+  getBitbucketReview,
   mergeBitbucketPullRequest,
+  type HostReview,
   type PipelineConclusion,
 } from './repo-host-lite';
 import { insertChatNote } from './chat-note';
@@ -51,16 +65,31 @@ function arr(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-type ActionTaken = 'merged' | 'merge_failed' | 'fix_started' | 'fix_failed' | null;
+type ActionTaken = 'merged' | 'merge_failed' | null;
 
 type SubscriptionRow = PrPipelineSubscriptionRecord;
+
+/** How many failed pipelines on one pull request wake its chat before it is only told. */
+export const MAX_FAILURE_WAKES = PR_MAX_FAILURE_WAKES;
+
+/** The review states that wake a chat; a dismissed or pending review does not. */
+const WAKING_REVIEW_STATES = new Set(['approved', 'changes_requested', 'commented']);
+
+/** The longest review text kept with the event (the chat can read the rest on the host). */
+const REVIEW_BODY_MAX = 4_000;
 
 function activeSubscriptions(
   provider: string,
   repoFullName: string,
+  watching: PrEventKind,
   prNumber?: number
 ): Promise<SubscriptionRow[]> {
-  return getDataStore().codeProjects.listPipelineSubscriptions(provider, repoFullName, prNumber);
+  return getDataStore().codeProjects.listWatchingSubscriptions(
+    provider,
+    repoFullName,
+    watching,
+    prNumber
+  );
 }
 
 /** A redelivery (both GitHub and Bitbucket retry) is a no-op, not a second action. */
@@ -68,27 +97,11 @@ function alreadyRecorded(subscriptionId: string, providerRunId: string): Promise
   return getDataStore().codeProjects.hasPrPipelineEvent(subscriptionId, providerRunId);
 }
 
-function recordEvent(
-  subscriptionId: string,
-  providerRunId: string,
-  conclusion: PipelineConclusion,
-  rawPayload: unknown,
-  actionTaken: ActionTaken
-): Promise<void> {
-  return getDataStore().codeProjects.recordPrPipelineEvent({
-    subscriptionId,
-    providerRunId,
-    conclusion,
-    rawPayload,
-    actionTaken,
-  });
-}
-
-function fixNote(repoFullName: string, prNumber: number): string {
+function capNote(repoFullName: string, prNumber: number): string {
   return (
-    `Pipeline failed for pull request #${prNumber} on ${repoFullName}. This chat is subscribed ` +
-    `to this PR's pipeline outcome with auto-fix on — open the failing run to see what broke, ` +
-    `then continue here to have the agent look at it.`
+    `The pipeline failed again for pull request #${prNumber} on ${repoFullName}. This chat has ` +
+    `been woken for ${MAX_FAILURE_WAKES} failed pipelines on it already, so it was not woken for ` +
+    `this one — look at the failing run, then ask here to carry on.`
   );
 }
 
@@ -97,16 +110,72 @@ export function isTerminal(conclusion: PipelineConclusion): boolean {
   return conclusion === 'success' || conclusion === 'failure';
 }
 
+/**
+ * Whether a recorded event is to wake its chat: never for a subscription
+ * that did not ask or has no chat, nor for a pipeline still running; a
+ * failed pipeline past the cap is 'skipped' (and the chat told).
+ */
+async function wakeFor(
+  subscription: SubscriptionRow,
+  kind: PrEventKind,
+  conclusion: string
+): Promise<PrWakeState | null> {
+  if (!subscription.wakeChat || !subscription.chatId) return null;
+  if (kind === 'pipeline' && conclusion === 'failure') {
+    const woken = await getDataStore().codeProjects.countPrWakes(
+      subscription.id,
+      'pipeline',
+      'failure'
+    );
+    return woken >= MAX_FAILURE_WAKES ? 'skipped' : 'pending';
+  }
+  return 'pending';
+}
+
+async function tellCapReached(subscription: SubscriptionRow): Promise<void> {
+  if (!subscription.chatId) return;
+  try {
+    await insertChatNote(
+      subscription.chatId,
+      capNote(subscription.repoFullName, subscription.prNumber)
+    );
+  } catch (error) {
+    logger.warn(
+      "pull request #{pr} on {repo} failed its pipeline again past the wake limit, and the note saying so was not posted into {actor}'s chat; nobody was told: {error}",
+      {
+        component: COMPONENT,
+        ...(await whoIs(subscription.subscriberSubject)),
+        pr: subscription.prNumber,
+        repo: subscription.repoFullName,
+        chatId: subscription.chatId,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    );
+  }
+}
+
 async function actOnSubscription(
   provider: typeof GITHUB | typeof ATLASSIAN_BITBUCKET,
   subscription: SubscriptionRow,
   providerRunId: string,
   conclusion: PipelineConclusion,
-  rawPayload: unknown
+  rawPayload: unknown,
+  detail: Record<string, unknown>
 ): Promise<void> {
   if (await alreadyRecorded(subscription.id, providerRunId)) return;
+  const record = (actionTaken: ActionTaken, wakeState: PrWakeState | null) =>
+    getDataStore().codeProjects.recordPrPipelineEvent({
+      subscriptionId: subscription.id,
+      providerRunId,
+      conclusion,
+      rawPayload,
+      actionTaken,
+      kind: 'pipeline',
+      detail,
+      wakeState,
+    });
   if (!isTerminal(conclusion)) {
-    await recordEvent(subscription.id, providerRunId, conclusion, rawPayload, null);
+    await record(null, null);
     return;
   }
 
@@ -142,27 +211,38 @@ async function actOnSubscription(
         { ...about, error: merged.error }
       );
     }
-  } else if (conclusion === 'failure' && subscription.autoFix && subscription.chatId) {
-    try {
-      await insertChatNote(
-        subscription.chatId,
-        fixNote(subscription.repoFullName, subscription.prNumber)
-      );
-      actionTaken = 'fix_started';
-    } catch (error) {
-      actionTaken = 'fix_failed';
-      logger.warn(
-        "the pipeline-failure note for pull request #{pr} on {repo} was not posted into {actor}'s chat; nobody was told: {error}",
-        {
-          ...about,
-          chatId: subscription.chatId,
-          error: error instanceof Error ? error.message : String(error),
-        }
-      );
-    }
   }
 
-  await recordEvent(subscription.id, providerRunId, conclusion, rawPayload, actionTaken);
+  const wakeState = await wakeFor(subscription, 'pipeline', conclusion);
+  await record(actionTaken, wakeState);
+  if (wakeState === 'skipped') await tellCapReached(subscription);
+}
+
+/** Record a review a subscription watches, read back from the host, and mark its chat to wake. */
+async function actOnReview(
+  subscription: SubscriptionRow,
+  providerReviewId: string,
+  review: HostReview,
+  rawPayload: unknown
+): Promise<void> {
+  if (await alreadyRecorded(subscription.id, providerReviewId)) return;
+  const wakeState = WAKING_REVIEW_STATES.has(review.state)
+    ? await wakeFor(subscription, 'review', review.state)
+    : null;
+  await getDataStore().codeProjects.recordPrPipelineEvent({
+    subscriptionId: subscription.id,
+    providerRunId: providerReviewId,
+    conclusion: review.state,
+    rawPayload,
+    actionTaken: null,
+    kind: 'review',
+    detail: {
+      reviewer: review.reviewer,
+      ...(review.body ? { body: review.body.slice(0, REVIEW_BODY_MAX) } : {}),
+      ...(review.url ? { url: review.url } : {}),
+    },
+    wakeState,
+  });
 }
 
 export function parseGitHubWorkflowRun(
@@ -187,7 +267,9 @@ export function createGitHubPrPipelineHandler(): EventHandler {
 
     const candidates = (
       await Promise.all(
-        parsed.prNumbers.map((number) => activeSubscriptions(GITHUB, parsed.repoFullName, number))
+        parsed.prNumbers.map((number) =>
+          activeSubscriptions(GITHUB, parsed.repoFullName, 'pipeline', number)
+        )
       )
     ).flat();
     if (candidates.length === 0) return 'skipped';
@@ -195,13 +277,16 @@ export function createGitHubPrPipelineHandler(): EventHandler {
     for (const subscription of candidates) {
       const access = await resolveGitHubSubjectAccess(subscription.subscriberSubject);
       if (!access) continue;
-      const conclusion = await getGitHubWorkflowRunConclusion(
+      const run = await readGitHubWorkflowRun(
         access.auth,
         { fullName: parsed.repoFullName },
         parsed.runId
       );
-      if (!conclusion) continue;
-      await actOnSubscription(GITHUB, subscription, parsed.runId, conclusion, event.payload);
+      if (!run) continue;
+      await actOnSubscription(GITHUB, subscription, parsed.runId, run.conclusion, event.payload, {
+        ...(run.name ? { workflow: run.name } : {}),
+        ...(run.url ? { url: run.url } : {}),
+      });
     }
   };
 }
@@ -232,7 +317,7 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
     const repoFullName = parseBitbucketRepoFullName(rec(event.payload));
     if (!repoFullName) return 'skipped';
 
-    const candidates = await activeSubscriptions(ATLASSIAN_BITBUCKET, repoFullName);
+    const candidates = await activeSubscriptions(ATLASSIAN_BITBUCKET, repoFullName, 'pipeline');
     if (candidates.length === 0) return 'skipped';
 
     for (const subscription of candidates) {
@@ -249,7 +334,100 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
       // The PR's current head commit stands in for a "run id": a later
       // commit on the same PR is treated as a new run, since Bitbucket
       // gives this path no single pipeline-run identifier to key off.
-      await actOnSubscription(ATLASSIAN_BITBUCKET, subscription, head, conclusion, event.payload);
+      await actOnSubscription(ATLASSIAN_BITBUCKET, subscription, head, conclusion, event.payload, {
+        commit: head,
+      });
+    }
+  };
+}
+
+/** The repository, pull request and review a GitHub `pull_request_review` delivery names. */
+export function parseGitHubReview(
+  payload: Record<string, unknown>
+): { repoFullName: string; prNumber: number; reviewId: string } | null {
+  if (payload.action !== 'submitted') return null;
+  const repoFullName = rec(payload.repository).full_name;
+  const prNumber = rec(payload.pull_request).number;
+  const reviewId = rec(payload.review).id;
+  if (typeof repoFullName !== 'string' || !repoFullName) return null;
+  if (typeof prNumber !== 'number' || typeof reviewId !== 'number') return null;
+  return { repoFullName, prNumber, reviewId: String(reviewId) };
+}
+
+export function createGitHubPrReviewHandler(): EventHandler {
+  return async (event: ClaimedEvent) => {
+    const parsed = parseGitHubReview(rec(event.payload));
+    if (!parsed) return 'skipped';
+    const candidates = await activeSubscriptions(
+      GITHUB,
+      parsed.repoFullName,
+      'review',
+      parsed.prNumber
+    );
+    if (candidates.length === 0) return 'skipped';
+    for (const subscription of candidates) {
+      const access = await resolveGitHubSubjectAccess(subscription.subscriberSubject);
+      if (!access) continue;
+      const review = await getGitHubReview(
+        access.auth,
+        { fullName: parsed.repoFullName },
+        parsed.prNumber,
+        parsed.reviewId
+      );
+      if (!review) continue;
+      await actOnReview(subscription, `review:${parsed.reviewId}`, review, event.payload);
+    }
+  };
+}
+
+/**
+ * The repository, pull request and reviewer a Bitbucket review delivery
+ * (pullrequest:approved, pullrequest:changes_request_created) names, and
+ * when — Bitbucket gives a review no id, so the reviewer and that moment
+ * stand in for one.
+ */
+export function parseBitbucketReview(
+  payload: Record<string, unknown>
+): { repoFullName: string; prNumber: number; reviewerUuid: string; at: string } | null {
+  const repoFullName = rec(payload.repository).full_name;
+  const prNumber = rec(payload.pullrequest).id;
+  const review = isRecord(payload.approval) ? payload.approval : rec(payload.changes_request);
+  const reviewerUuid = rec(review.user).uuid ?? rec(payload.actor).uuid;
+  const at = review.date;
+  if (typeof repoFullName !== 'string' || !repoFullName) return null;
+  if (typeof prNumber !== 'number' || typeof reviewerUuid !== 'string' || !reviewerUuid) {
+    return null;
+  }
+  return { repoFullName, prNumber, reviewerUuid, at: typeof at === 'string' ? at : '' };
+}
+
+export function createBitbucketPrReviewHandler(): EventHandler {
+  return async (event: ClaimedEvent) => {
+    const parsed = parseBitbucketReview(rec(event.payload));
+    if (!parsed) return 'skipped';
+    const candidates = await activeSubscriptions(
+      ATLASSIAN_BITBUCKET,
+      parsed.repoFullName,
+      'review',
+      parsed.prNumber
+    );
+    if (candidates.length === 0) return 'skipped';
+    for (const subscription of candidates) {
+      const access = await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
+      if (!access) continue;
+      const review = await getBitbucketReview(
+        access.auth,
+        { fullName: parsed.repoFullName },
+        parsed.prNumber,
+        parsed.reviewerUuid
+      );
+      if (!review) continue;
+      await actOnReview(
+        subscription,
+        `review:${parsed.reviewerUuid}:${review.state}:${parsed.at}`,
+        review,
+        event.payload
+      );
     }
   };
 }

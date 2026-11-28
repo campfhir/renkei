@@ -34,11 +34,26 @@ const GITHUB_HEADERS: Record<string, string> = {
   'X-GitHub-Api-Version': '2022-11-28',
 };
 
-export async function getGitHubWorkflowRunConclusion(
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function runConclusion(status: string, conclusion: string): PipelineConclusion {
+  if (status && status !== 'completed') return 'running';
+  if (conclusion === 'success') return 'success';
+  if (conclusion === 'failure' || conclusion === 'timed_out' || conclusion === 'action_required') {
+    return 'failure';
+  }
+  if (!conclusion) return 'pending';
+  return 'other';
+}
+
+/** A workflow run as GitHub reports it: its conclusion, the workflow's name and the run's page. */
+export async function readGitHubWorkflowRun(
   auth: AuthedFetch,
   target: RepoTarget,
   runId: string
-): Promise<PipelineConclusion | null> {
+): Promise<{ conclusion: PipelineConclusion; name: string; url: string } | null> {
   const response = await auth(
     `https://api.github.com/repos/${target.fullName}/actions/runs/${runId}`,
     {
@@ -48,15 +63,50 @@ export async function getGitHubWorkflowRunConclusion(
   if (!response.ok) return null;
   const body: unknown = await response.json().catch(() => null);
   const record = rec(body);
-  const status = typeof record.status === 'string' ? record.status : '';
-  const conclusion = typeof record.conclusion === 'string' ? record.conclusion : '';
-  if (status && status !== 'completed') return 'running';
-  if (conclusion === 'success') return 'success';
-  if (conclusion === 'failure' || conclusion === 'timed_out' || conclusion === 'action_required') {
-    return 'failure';
-  }
-  if (!conclusion) return 'pending';
-  return 'other';
+  return {
+    conclusion: runConclusion(text(record.status), text(record.conclusion)),
+    name: text(record.name),
+    url: text(record.html_url),
+  };
+}
+
+export async function getGitHubWorkflowRunConclusion(
+  auth: AuthedFetch,
+  target: RepoTarget,
+  runId: string
+): Promise<PipelineConclusion | null> {
+  return (await readGitHubWorkflowRun(auth, target, runId))?.conclusion ?? null;
+}
+
+/** A review as the host keeps it: lower-cased state (approved, changes_requested, commented, …). */
+export interface HostReview {
+  state: string;
+  reviewer: string;
+  body: string;
+  url: string;
+}
+
+/** One submitted review of a pull request, read back from GitHub rather than taken from a delivery. */
+export async function getGitHubReview(
+  auth: AuthedFetch,
+  target: RepoTarget,
+  prNumber: number,
+  reviewId: string
+): Promise<HostReview | null> {
+  const response = await auth(
+    `https://api.github.com/repos/${target.fullName}/pulls/${prNumber}/reviews/${encodeURIComponent(reviewId)}`,
+    { headers: GITHUB_HEADERS }
+  );
+  if (!response.ok) return null;
+  const record = rec(await response.json().catch(() => null));
+  const state = text(record.state).toLowerCase();
+  if (!state) return null;
+  return {
+    state,
+    reviewer: text(rec(record.user).login),
+    body: text(record.body),
+    url: text(record.html_url),
+  };
 }
 
 export async function mergeGitHubPullRequest(
@@ -124,4 +174,40 @@ export async function mergeBitbucketPullRequest(
     return { ok: false, error: `Bitbucket API ${response.status}: ${text.slice(0, 300)}` };
   }
   return { ok: true, url: `https://bitbucket.org/${target.fullName}/pull-requests/${prNumber}` };
+}
+
+/**
+ * Where one reviewer stands on a Bitbucket pull request, from the pull
+ * request's own participants (Bitbucket keeps no review object): approved,
+ * changes_requested, or null when they are not (or no longer) either.
+ */
+export async function getBitbucketReview(
+  auth: AuthedFetch,
+  target: RepoTarget,
+  prNumber: number,
+  reviewerUuid: string
+): Promise<HostReview | null> {
+  const response = await auth(
+    `https://api.bitbucket.org/2.0/repositories/${target.fullName}/pullrequests/${prNumber}`,
+    { headers: BITBUCKET_HEADERS }
+  );
+  if (!response.ok) return null;
+  const record = rec(await response.json().catch(() => null));
+  const participant = arr(record.participants)
+    .map(rec)
+    .find((entry) => text(rec(entry.user).uuid) === reviewerUuid);
+  if (!participant) return null;
+  const state =
+    participant.approved === true
+      ? 'approved'
+      : text(participant.state) === 'changes_requested'
+        ? 'changes_requested'
+        : '';
+  if (!state) return null;
+  return {
+    state,
+    reviewer: text(rec(participant.user).display_name),
+    body: '',
+    url: text(rec(rec(record.links).html).href),
+  };
 }
