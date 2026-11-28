@@ -91,7 +91,7 @@ export interface DictationSetup {
 
 export type { ComposerSubmit, QueuedComposerItem };
 
-const MAX_ROWS = 10;
+const MAX_ROWS = 5;
 
 const DROP_CHOICE_KEY = (projectId: string) => `renkei.artifact-drop.${projectId}`;
 
@@ -342,12 +342,20 @@ export default function Composer({
   }, [queue.length]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // One line when empty (a wrapping placeholder must not size the box), then
+  // grows with the text up to MAX_ROWS lines and scrolls past that.
   const grow = useCallback(() => {
     const element = textareaRef.current;
     if (!element) return;
+    const style = getComputedStyle(element);
+    const line = Number.parseFloat(style.lineHeight) || 20;
+    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const oneLine = line + padding;
+    const maxHeight = line * MAX_ROWS + padding;
     element.style.height = 'auto';
-    const line = 24;
-    element.style.height = `${Math.min(element.scrollHeight, line * MAX_ROWS + 16)}px`;
+    const wanted = element.value ? element.scrollHeight : oneLine;
+    element.style.height = `${Math.min(Math.max(wanted, oneLine), maxHeight)}px`;
+    element.style.overflowY = wanted > maxHeight ? 'auto' : 'hidden';
   }, []);
   useEffect(grow, [text, grow]);
 
