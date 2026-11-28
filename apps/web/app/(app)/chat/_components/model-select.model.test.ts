@@ -9,6 +9,7 @@ import {
   closedModelSelect,
   enterPicks,
   matchingModels,
+  MENU_GAP,
   MENU_MARGIN,
   MENU_MAX_HEIGHT,
   MENU_MIN_HEIGHT,
@@ -72,7 +73,7 @@ describe('the menu', () => {
       { type: 'toggled' },
       { type: 'toggled' },
     ]);
-    expect(searched).toEqual({ open: true, query: '', activeId: null });
+    expect(searched).toEqual({ ...closedModelSelect, open: true });
   });
 
   it('closes on a pick, unless the model has a thinking switch to set next', () => {
@@ -83,6 +84,49 @@ describe('the menu', () => {
 
   it('closes when dismissed', () => {
     expect(run([{ type: 'toggled' }, { type: 'dismissed' }])).toEqual(closedModelSelect);
+  });
+});
+
+describe('the settings card, in a narrow composer', () => {
+  const card = run([{ type: 'toggled', narrow: true }]);
+
+  it('opens on the settings, with the roster one level in and a way back', () => {
+    expect(card.level).toBe('settings');
+    const models = run([{ type: 'modelsOpened' }], card);
+    expect(models.level).toBe('models');
+    expect(run([{ type: 'backToSettings' }], models).level).toBe('settings');
+  });
+
+  it('a pick goes back to the settings, which name the model, whatever the model takes', () => {
+    const models = run([{ type: 'modelsOpened' }], card);
+    for (const supportsThinking of [true, false]) {
+      const picked = run([{ type: 'picked', supportsThinking }], models);
+      expect(picked).toMatchObject({ open: true, level: 'settings' });
+    }
+  });
+
+  it('going back forgets the search', () => {
+    const searched = run(
+      [{ type: 'modelsOpened' }, { type: 'searched', query: 'gpt', models: roster }],
+      card
+    );
+    expect(run([{ type: 'backToSettings' }], searched)).toMatchObject({
+      query: '',
+      activeId: null,
+    });
+  });
+
+  it('a wide composer opens straight on the roster', () => {
+    expect(run([{ type: 'toggled' }]).level).toBe('models');
+    expect(run([{ type: 'toggled', narrow: false }]).level).toBe('models');
+  });
+
+  it('closes on a second press and opens on the settings again', () => {
+    const reopened = run(
+      [{ type: 'modelsOpened' }, { type: 'toggled' }, { type: 'toggled', narrow: true }],
+      card
+    );
+    expect(reopened.level).toBe('settings');
   });
 });
 
@@ -124,7 +168,12 @@ describe('placement', () => {
   const desktop = { buttonLeft: 400, buttonTop: 800, viewportWidth: 1280, contentTop: 56 };
 
   it('opens from the button at full size when there is room', () => {
-    expect(placeMenu(desktop)).toEqual({ width: MENU_WIDTH, left: 0, maxHeight: MENU_MAX_HEIGHT });
+    expect(placeMenu(desktop)).toEqual({
+      width: MENU_WIDTH,
+      left: 0,
+      maxHeight: MENU_MAX_HEIGHT,
+      lift: MENU_GAP,
+    });
   });
 
   it('is pulled left on a phone, so it ends inside the right edge', () => {
@@ -146,5 +195,21 @@ describe('placement', () => {
 
   it('keeps a usable height when the button is near the top', () => {
     expect(placeMenu({ ...desktop, buttonTop: 100 }).maxHeight).toBe(MENU_MIN_HEIGHT);
+  });
+
+  it('in a narrow composer it is a card as wide as the box, sitting just above it', () => {
+    const box = { left: 16, top: 700, width: 358 };
+    const placed = placeMenu({
+      buttonLeft: 180,
+      buttonTop: 760,
+      viewportWidth: 390,
+      contentTop: 56,
+      box,
+    });
+    expect(placed.width).toBe(358);
+    expect(180 + placed.left).toBe(16);
+    // Its bottom edge clears the top of the box, not just the button.
+    expect(760 - placed.lift).toBe(700 - MENU_MARGIN);
+    expect(placed.maxHeight).toBe(MENU_MAX_HEIGHT);
   });
 });

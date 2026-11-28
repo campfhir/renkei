@@ -110,10 +110,15 @@ test('chat: the model picker searches a long roster and stays inside a phone scr
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 
-  // On a short phone screen the menu ends inside the screen on every
+  // On a short phone screen the picker opens the chat's settings, with
+  // the roster one level in: the menu ends inside the screen on every
   // side, and the roster scrolls inside it.
   await page.setViewportSize({ width: 390, height: 600 });
   await modelButton(page).click();
+  await page
+    .getByRole('menu', { name: 'Chat settings' })
+    .getByRole('menuitem', { name: /Model/ })
+    .click();
   await expect(menu).toBeVisible();
   const box = await menu.boundingBox();
   expect(box).not.toBeNull();

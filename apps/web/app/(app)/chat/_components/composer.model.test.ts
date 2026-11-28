@@ -31,6 +31,7 @@ import {
   rememberedLabel,
   sendButton,
   sendStep,
+  stopBesideSend,
   sizeOf,
   stagingRow,
   type ComposerAction,
@@ -479,6 +480,13 @@ describe('the send slot', () => {
     });
     const emptied = run([{ type: 'typed', text: '' }], typed);
     expect(sendButton(emptied, { running: true, disabled: false }).kind).toBe('stop');
+  });
+
+  it('Stop stays within reach while typing over a reply: it moves left of the blue button', () => {
+    expect(stopBesideSend(typed, { running: true })).toBe(true);
+    // With the box empty Stop is the slot itself, and with nothing running there is nothing to stop.
+    expect(stopBesideSend(idle, { running: true })).toBe(false);
+    expect(stopBesideSend(typed, { running: false })).toBe(false);
   });
 
   it('queueing waits for uploads to finish', () => {

@@ -159,9 +159,16 @@ test.describe('code project concurrent chats', () => {
     await expect(page).toHaveURL(new RegExp(`/chat/[0-9a-f-]{36}$`), { timeout: 30_000 });
     expect(page.url().split('/').pop()).not.toBe(ids.firstChatId);
 
-    const autoToggle = page.getByRole('button', { name: 'Auto mode on' });
-    await expect(autoToggle).toBeVisible({ timeout: 30_000 });
-    await expect(autoToggle).toHaveAttribute('aria-pressed', 'true');
+    // Auto is its own chip where the composer has room; beside the code
+    // pane it is named on the model picker, whose settings hold the switch.
+    const picker = page.getByRole('button', { name: 'Model', exact: true });
+    await expect(picker).toBeVisible({ timeout: 30_000 });
+    await expect(
+      picker
+        .getByText('· Auto')
+        .or(page.getByRole('button', { name: 'Auto mode on' }))
+        .filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByTestId('chat-history-notice')).toHaveCount(0);
 
     // The first chat is still there to continue, mid-reply and all.

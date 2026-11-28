@@ -6,8 +6,7 @@
  */
 
 import {
-  buttonLabel,
-  buttonPress,
+  foldsTools,
   initialToolsMenu,
   menuItems,
   shownLevel,
@@ -39,25 +38,20 @@ describe('the tools button', () => {
     expect(shownLevel(reopened, true)).toBe('tools');
   });
 
-  it('Prompt libraries and Dictate act at once and close the menu', () => {
+  it('Attach a file and Prompt libraries act at once and close the menu', () => {
     expect(shownLevel(run([{ type: 'toggled' }, { type: 'closed' }]), true)).toBe('none');
   });
 
-  it('while dictating the button is the microphone: a tap stops it, nothing opens', () => {
-    expect(buttonPress(true)).toBe('stopDictating');
-    expect(buttonLabel(true)).toBe('Stop dictating');
-    expect(buttonPress(false)).toBe('toggle');
-    expect(buttonLabel(false)).toBe('Prompts and voice');
+  it('lists Attach only where files are taken and Voice only with a speaker menu', () => {
+    expect(menuItems({ canAttach: true, hasVoice: true })).toEqual(['attach', 'prompts', 'voice']);
+    expect(menuItems({ canAttach: false, hasVoice: true })).toEqual(['prompts', 'voice']);
+    expect(menuItems({ canAttach: true, hasVoice: false })).toEqual(['attach', 'prompts']);
   });
 
-  it('lists Dictate only with a microphone and Voice only with a speaker menu', () => {
-    expect(menuItems({ canDictate: true, hasVoice: true })).toEqual([
-      'prompts',
-      'dictate',
-      'voice',
-    ]);
-    expect(menuItems({ canDictate: false, hasVoice: true })).toEqual(['prompts', 'voice']);
-    expect(menuItems({ canDictate: true, hasVoice: false })).toEqual(['prompts', 'dictate']);
+  it('does not fold when the prompt picker is all there is to hold', () => {
+    expect(foldsTools({ canAttach: false, hasVoice: false })).toBe(false);
+    expect(foldsTools({ canAttach: true, hasVoice: false })).toBe(true);
+    expect(foldsTools({ canAttach: false, hasVoice: true })).toBe(true);
   });
 
   it('shows no voice level when there is no voice panel to show', () => {

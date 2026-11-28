@@ -23,6 +23,8 @@ export interface MeterView {
   tone: MeterTone;
   /** "Context: 42k of 200k tokens (21%)" */
   title: string;
+  /** The same counts without the heading, for under a "Context" label: "42k of 200k tokens (21%)" */
+  detail: string;
 }
 
 export function meterView(tokens: number | null, contextWindow: number | null): MeterView | null {
@@ -30,10 +32,6 @@ export function meterView(tokens: number | null, contextWindow: number | null): 
   const fraction = Math.min(tokens / contextWindow, 1);
   const percent = Math.round(fraction * 100);
   const tone: MeterTone = fraction >= 0.9 ? 'full' : fraction >= 0.75 ? 'warning' : 'normal';
-  return {
-    fraction,
-    percent,
-    tone,
-    title: `Context: ${compact(tokens)} of ${compact(contextWindow)} tokens (${percent}%)`,
-  };
+  const detail = `${compact(tokens)} of ${compact(contextWindow)} tokens (${percent}%)`;
+  return { fraction, percent, tone, title: `Context: ${detail}`, detail };
 }

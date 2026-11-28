@@ -83,7 +83,6 @@ import {
 } from './chat-thread.model';
 import MessageList from './message-list';
 import ModelSelect from './model-select';
-import ContextMeter from './context-meter';
 import ToolsDialog from './tools-dialog';
 import ShareModal from './share-modal';
 import {
@@ -253,6 +252,8 @@ export default function ChatThread({
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
   const running = activeTurnId !== null;
+  // A chat can be made temporary only before its first message, and never in a project.
+  const temporaryOffered = !chat.projectId && state.messages.length === 0 && !running;
   const wasRunning = useRef(running);
   useEffect(() => {
     if (wasRunning.current && !running) void refreshModels();
@@ -1550,17 +1551,32 @@ export default function ChatThread({
                 }
                 onStop={stop}
                 modelControl={
-                  <>
-                    <ModelSelect
-                      models={models}
-                      value={modelId}
-                      onChange={changeModel}
-                      thinking={thinking}
-                      onThinking={changeThinking}
-                      hasHistory={state.messages.length > 0}
-                    />
-                    <ContextMeter tokens={initialChat.contextTokens} model={currentModel} />
-                  </>
+                  <ModelSelect
+                    models={models}
+                    value={modelId}
+                    onChange={changeModel}
+                    thinking={thinking}
+                    onThinking={changeThinking}
+                    hasHistory={state.messages.length > 0}
+                    contextTokens={initialChat.contextTokens}
+                    onCompact={state.messages.length > 0 ? () => void queueOrCompact() : null}
+                    mode={
+                      codeProjectId
+                        ? {
+                            kind: 'auto',
+                            on: autoMode,
+                            onChange: (on) => void changeAutoMode(on),
+                            disabled: models.length === 0,
+                          }
+                        : temporaryOffered
+                          ? {
+                              kind: 'temporary',
+                              on: chat.temporary,
+                              onChange: (on) => void changeTemporary(on),
+                            }
+                          : null
+                    }
+                  />
                 }
                 modeControl={
                   codeProjectId ? (
@@ -1569,7 +1585,7 @@ export default function ChatThread({
                       onChange={changeAutoMode}
                       disabled={models.length === 0}
                     />
-                  ) : !chat.projectId && state.messages.length === 0 && !running ? (
+                  ) : temporaryOffered ? (
                     <TemporaryChatToggle on={chat.temporary} onChange={changeTemporary} />
                   ) : null
                 }

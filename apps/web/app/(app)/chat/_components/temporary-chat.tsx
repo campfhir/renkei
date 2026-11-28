@@ -41,7 +41,7 @@ export function TemporaryChatToggle({
           ? `${TEMPORARY_NOTICE} Click to keep it as an ordinary chat.`
           : 'Temporary chat: no memories read or saved, and deleted 24 hours after its last activity. Only before the first message.'
       }
-      className={`flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium disabled:opacity-50 ${
+      className={`flex h-8 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium disabled:opacity-50 ${
         on
           ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/40'
           : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800'
