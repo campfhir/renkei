@@ -1,0 +1,138 @@
+/**
+ * The sweep that wakes a code chat for what arrived on a pull request it
+ * subscribed to, on the memory store with the turn opener faked: one turn
+ * per chat for all its waiting events, the instruction opened under the
+ * chat's key, a running chat keeping its events for later, and a chat
+ * that is gone marking them skipped.
+ */
+
+jest.mock('@/lib/chat/chat-keys', () => ({
+  chatCipherById: jest.fn(async () =>
+    jest.requireActual('@/lib/chat/content-crypto').resourceCipher({
+      id: '00000000-0000-4000-8000-00000000c1fe',
+      key: Buffer.alloc(32, 7),
+    })
+  ),
+}));
+jest.mock('@/lib/chat/start-turn', () => ({ startChatTurn: jest.fn() }));
+
+import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { resourceCipher } from '@/lib/chat/content-crypto';
+import type { OpenWakeTurn } from '@/lib/chat/tasks/wake';
+import { firePendingPrWakes } from './pr-wakes';
+
+const cipher = resourceCipher({
+  id: '00000000-0000-4000-8000-00000000c1fe',
+  key: Buffer.alloc(32, 7),
+});
+const ANN = 'ann';
+const PROJECT = '00000000-0000-4000-8000-000000000100';
+
+beforeEach(() => registerDataStore(createMemoryDataStore()));
+afterEach(() => resetDataStore());
+
+async function chatOf(owner: string): Promise<string> {
+  return getDataStore().chats.create({
+    ownerSubject: owner,
+    projectId: PROJECT,
+    llmModelId: null,
+    toolConfig: null,
+    thinkingEnabled: false,
+    autoMode: false,
+  });
+}
+
+/** Subscribe the chat to pull request `prNumber`, as code_pr_subscribe does; the subscription's id. */
+async function subscribe(chatId: string | null, prNumber: number, instruction: string | null) {
+  const key = {
+    provider: 'github',
+    repoFullName: 'acme/site',
+    prNumber,
+    subscriberSubject: ANN,
+  };
+  const sealed = instruction ? cipher.seal(instruction) : null;
+  await getDataStore().codeProjects.savePrSubscription({
+    ...key,
+    projectId: PROJECT,
+    chatId,
+    watchPipelines: true,
+    watchReviews: true,
+    wakeChat: true,
+    autoMerge: false,
+    instructionSealed: sealed && sealed.ok ? sealed.val : null,
+  });
+  return (await getDataStore().codeProjects.getActivePrSubscription(key))!.id;
+}
+
+async function arrive(
+  subscriptionId: string,
+  runId: string,
+  kind: 'pipeline' | 'review',
+  conclusion: string
+) {
+  await getDataStore().codeProjects.recordPrPipelineEvent({
+    subscriptionId,
+    providerRunId: runId,
+    conclusion,
+    rawPayload: {},
+    actionTaken: null,
+    kind,
+    detail: kind === 'review' ? { reviewer: 'erin' } : { workflow: 'CI' },
+    wakeState: 'pending',
+  });
+}
+
+function opener(answer: Awaited<ReturnType<OpenWakeTurn>> = { ok: true }) {
+  const calls: Parameters<OpenWakeTurn>[0][] = [];
+  const open: OpenWakeTurn = async (input) => {
+    calls.push(input);
+    return answer;
+  };
+  return { open, calls };
+}
+
+describe('firePendingPrWakes', () => {
+  it('wakes a chat once for everything waiting on it, as its owner, with the instruction', async () => {
+    const chatId = await chatOf(ANN);
+    const subscription = await subscribe(chatId, 42, 'Fix it when red.');
+    await arrive(subscription, 'run-1', 'pipeline', 'failure');
+    await arrive(subscription, 'review-1', 'review', 'changes_requested');
+    const { open, calls } = opener();
+
+    expect(await firePendingPrWakes(open)).toBe(1);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ chatId, session: { subject: ANN, roles: [] } });
+    expect(calls[0]!.text).toContain('The pipeline “CI” failed.');
+    expect(calls[0]!.text).toContain('erin requested changes.');
+    expect(calls[0]!.text).toContain('“Fix it when red.”');
+    expect(calls[0]!.text).toContain('1 of 3');
+    expect(await getDataStore().codeProjects.listPendingPrWakes(10)).toEqual([]);
+    expect(await firePendingPrWakes(open)).toBe(0);
+  });
+
+  it('keeps the events waiting while the chat is still answering something else', async () => {
+    const chatId = await chatOf(ANN);
+    const subscription = await subscribe(chatId, 42, null);
+    await arrive(subscription, 'run-1', 'pipeline', 'success');
+
+    expect(await firePendingPrWakes(opener({ ok: false, running: true }).open)).toBe(0);
+    expect(await getDataStore().codeProjects.listPendingPrWakes(10)).toHaveLength(1);
+
+    const { open, calls } = opener();
+    expect(await firePendingPrWakes(open)).toBe(1);
+    expect(calls[0]!.text).toContain('No instruction was given');
+  });
+
+  it('skips the events of a subscription whose chat is gone', async () => {
+    const subscription = await subscribe('00000000-0000-4000-8000-00000000dead', 42, null);
+    await arrive(subscription, 'run-1', 'pipeline', 'failure');
+    const { open, calls } = opener();
+
+    expect(await firePendingPrWakes(open)).toBe(0);
+
+    expect(calls).toHaveLength(0);
+    const [event] = await getDataStore().codeProjects.listPrEvents(subscription, 1);
+    expect(event!.wakeState).toBe('skipped');
+  });
+});

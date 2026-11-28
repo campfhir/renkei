@@ -85,6 +85,7 @@ import {
 import { moreGitTools } from './git-tools';
 import { previewTools } from './preview-tools';
 import { pipelineVariableTools } from './pipeline-tools';
+import { pullRequestTools } from './pr-tools';
 import { salesforcePipelineTools } from './salesforce-pipeline';
 import { salesforcePullTools } from './salesforce-pull';
 import { DIFF_FENCE_CLOSE, DIFF_FENCE_OPEN } from './diff';
@@ -1234,6 +1235,11 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       failed,
     }),
     ...pipelineVariableTools({
+      repoProvider: binding.repoProvider,
+      repoFullName: binding.repoFullName,
+      origin: binding.origin,
+    }),
+    ...pullRequestTools({
       repoProvider: binding.repoProvider,
       repoFullName: binding.repoFullName,
       origin: binding.origin,

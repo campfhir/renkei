@@ -1377,19 +1377,22 @@ export interface OperatorSessions {
 export interface PrPipelineEvents {
   action_taken: string | null;
   conclusion: string;
+  detail: Generated<Json>;
   id: Generated<string>;
+  kind: Generated<string>;
   observed_at: Generated<Timestamp>;
   provider_run_id: string;
   raw_payload: Generated<Json>;
   subscription_id: string;
+  wake_state: string | null;
 }
 
 export interface PrSubscriptions {
-  auto_fix: Generated<boolean>;
   auto_merge: Generated<boolean>;
   chat_id: string | null;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
+  instruction_sealed: string | null;
   pr_number: number;
   project_id: string;
   provider: string;
@@ -1397,7 +1400,9 @@ export interface PrSubscriptions {
   status: Generated<string>;
   subscriber_subject: string;
   updated_at: Generated<Timestamp>;
+  wake_chat: Generated<boolean>;
   watch_pipelines: Generated<boolean>;
+  watch_reviews: Generated<boolean>;
 }
 
 export interface PendingOidcSignin {

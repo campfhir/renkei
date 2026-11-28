@@ -1,8 +1,8 @@
 /**
  * The pure parsing/classification helpers directly, and the GitHub
- * handler's full flow (matching → re-fetch → act → record) against a
- * stubbed db and stubbed host access/merge, mirroring
- * agent-run-failed.test.ts's stubDb pattern.
+ * handlers' full flow (matching → re-read from the host → act → record,
+ * marked to wake the chat or not) on the memory store, with host access,
+ * the host's reads and the merge stubbed.
  */
 
 jest.mock('./repo-access', () => ({
@@ -10,9 +10,11 @@ jest.mock('./repo-access', () => ({
   resolveBitbucketSubjectAccess: jest.fn(),
 }));
 jest.mock('./repo-host-lite', () => ({
-  getGitHubWorkflowRunConclusion: jest.fn(),
+  readGitHubWorkflowRun: jest.fn(),
+  getGitHubReview: jest.fn(),
   mergeGitHubPullRequest: jest.fn(),
   getBitbucketCommitStatusConclusion: jest.fn(),
+  getBitbucketReview: jest.fn(),
   mergeBitbucketPullRequest: jest.fn(),
 }));
 jest.mock('./chat-note', () => ({ insertChatNote: jest.fn() }));
@@ -27,10 +29,14 @@ import {
   type MemoryDataStore,
 } from '@renkei/db';
 import {
+  MAX_FAILURE_WAKES,
   createGitHubPrPipelineHandler,
+  createGitHubPrReviewHandler,
   isTerminal,
-  parseGitHubWorkflowRun,
   parseBitbucketRepoFullName,
+  parseBitbucketReview,
+  parseGitHubReview,
+  parseGitHubWorkflowRun,
 } from './pr-pipeline-events';
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
@@ -41,11 +47,24 @@ const auth = authedFetch(async () => new Response(), 'github:tenant-1:alice');
 const { resolveGitHubSubjectAccess: mockResolveGitHub } = jest.requireMock<{
   resolveGitHubSubjectAccess: jest.Mock;
 }>('./repo-access');
-const { getGitHubWorkflowRunConclusion: mockConclusion, mergeGitHubPullRequest: mockMerge } =
-  jest.requireMock<{
-    getGitHubWorkflowRunConclusion: jest.Mock;
-    mergeGitHubPullRequest: jest.Mock;
-  }>('./repo-host-lite');
+const {
+  readGitHubWorkflowRun: mockRun,
+  getGitHubReview: mockReview,
+  mergeGitHubPullRequest: mockMerge,
+} = jest.requireMock<{
+  readGitHubWorkflowRun: jest.Mock;
+  getGitHubReview: jest.Mock;
+  mergeGitHubPullRequest: jest.Mock;
+}>('./repo-host-lite');
+
+/** GitHub reports the run with this conclusion. */
+function runIs(conclusion: string): void {
+  mockRun.mockResolvedValue({
+    conclusion,
+    name: 'CI',
+    url: 'https://github.com/acme/site/actions/runs/999',
+  });
+}
 const { insertChatNote: mockInsertChatNote } = jest.requireMock<{ insertChatNote: jest.Mock }>(
   './chat-note'
 );
@@ -101,6 +120,65 @@ describe('parseBitbucketRepoFullName', () => {
   });
 });
 
+describe('parseGitHubReview', () => {
+  it('reads the repository, pull request and review id of a submitted review', () => {
+    expect(
+      parseGitHubReview({
+        action: 'submitted',
+        repository: { full_name: 'acme/site' },
+        pull_request: { number: 42 },
+        review: { id: 5 },
+      })
+    ).toEqual({ repoFullName: 'acme/site', prNumber: 42, reviewId: '5' });
+  });
+
+  it('is null for an edited or dismissed review, or one missing a part', () => {
+    expect(
+      parseGitHubReview({
+        action: 'dismissed',
+        repository: { full_name: 'acme/site' },
+        pull_request: { number: 42 },
+        review: { id: 5 },
+      })
+    ).toBeNull();
+    expect(
+      parseGitHubReview({ action: 'submitted', repository: { full_name: 'acme/site' } })
+    ).toBeNull();
+  });
+});
+
+describe('parseBitbucketReview', () => {
+  it('reads an approval: the reviewer and when stand in for an id', () => {
+    expect(
+      parseBitbucketReview({
+        repository: { full_name: 'acme/site' },
+        pullrequest: { id: 42 },
+        approval: { date: '2026-11-28T10:00:00Z', user: { uuid: '{u1}' } },
+      })
+    ).toEqual({
+      repoFullName: 'acme/site',
+      prNumber: 42,
+      reviewerUuid: '{u1}',
+      at: '2026-11-28T10:00:00Z',
+    });
+  });
+
+  it('reads a change request, falling back to the actor for the reviewer', () => {
+    expect(
+      parseBitbucketReview({
+        repository: { full_name: 'acme/site' },
+        pullrequest: { id: 42 },
+        actor: { uuid: '{u2}' },
+        changes_request: { date: 'd' },
+      })
+    ).toMatchObject({ reviewerUuid: '{u2}', at: 'd' });
+  });
+
+  it('is null without a pull request', () => {
+    expect(parseBitbucketReview({ repository: { full_name: 'acme/site' } })).toBeNull();
+  });
+});
+
 function workflowRunEvent(prNumbers: number[]): ClaimedEvent {
   return {
     id: 'evt-1',
@@ -125,9 +203,10 @@ let store: MemoryDataStore;
 interface Subscription {
   chat_id: string | null;
   subscriber_subject: string;
-  auto_fix: boolean;
+  wake_chat: boolean;
   auto_merge: boolean;
   pr_number: number;
+  watch_reviews?: boolean;
   status?: string;
 }
 
@@ -142,6 +221,8 @@ async function seedSubscription(subscription: Subscription): Promise<void> {
         provider: 'github',
         repo_full_name: 'acme/site',
         watch_pipelines: true,
+        watch_reviews: false,
+        instruction_sealed: null,
         status: 'active',
         created_at: new Date(),
         updated_at: new Date(),
@@ -151,9 +232,10 @@ async function seedSubscription(subscription: Subscription): Promise<void> {
   });
 }
 
-/** What the handler recorded for the run, or null. */
+/** What the handler recorded last, or null. */
 async function recorded() {
-  return store.codeProjects.latestPrPipelineEvent(SUB);
+  const [latest] = await store.codeProjects.listPrEvents(SUB, 1);
+  return latest ?? null;
 }
 
 afterEach(() => {
@@ -170,7 +252,7 @@ describe('createGitHubPrPipelineHandler', () => {
   it('skips a run with no attached pull requests', async () => {
     const resolution = await createGitHubPrPipelineHandler()(workflowRunEvent([]));
     expect(resolution).toBe('skipped');
-    expect(mockConclusion).not.toHaveBeenCalled();
+    expect(mockRun).not.toHaveBeenCalled();
   });
 
   it('skips when no active subscription matches the PR', async () => {
@@ -178,7 +260,7 @@ describe('createGitHubPrPipelineHandler', () => {
     await seedSubscription({
       chat_id: null,
       subscriber_subject: 'alice@example.com',
-      auto_fix: false,
+      wake_chat: false,
       auto_merge: true,
       pr_number: 41,
     });
@@ -191,18 +273,23 @@ describe('createGitHubPrPipelineHandler', () => {
     await seedSubscription({
       chat_id: null,
       subscriber_subject: 'alice@example.com',
-      auto_fix: false,
+      wake_chat: false,
       auto_merge: true,
       pr_number: 42,
     });
     mockResolveGitHub.mockResolvedValue({ auth, login: 'alice' });
-    mockConclusion.mockResolvedValue('success');
+    runIs('success');
     mockMerge.mockResolvedValue({ ok: true, url: 'https://github.com/acme/site/pull/42' });
 
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
     expect(mockMerge).toHaveBeenCalledWith(auth, { fullName: 'acme/site' }, 42);
-    expect(await recorded()).toMatchObject({ conclusion: 'success', actionTaken: 'merged' });
+    expect(await recorded()).toMatchObject({
+      conclusion: 'success',
+      actionTaken: 'merged',
+      wakeState: null,
+      detail: { workflow: 'CI', url: 'https://github.com/acme/site/actions/runs/999' },
+    });
     expect(await store.codeProjects.hasPrPipelineEvent(SUB, '999')).toBe(true);
   });
 
@@ -210,7 +297,7 @@ describe('createGitHubPrPipelineHandler', () => {
     await seedSubscription({
       chat_id: null,
       subscriber_subject: 'alice@example.com',
-      auto_fix: false,
+      wake_chat: false,
       auto_merge: true,
       pr_number: 42,
     });
@@ -228,46 +315,202 @@ describe('createGitHubPrPipelineHandler', () => {
       ],
     });
     mockResolveGitHub.mockResolvedValue({ auth, login: 'alice' });
-    mockConclusion.mockResolvedValue('success');
+    runIs('success');
 
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
     expect(mockMerge).not.toHaveBeenCalled();
   });
 
-  it('posts a chat note, not a merge, when the subscribed pipeline fails and auto_fix is on', async () => {
+  it('marks the chat to wake, without a merge or a note, when a watched pipeline fails', async () => {
     await seedSubscription({
       chat_id: CHAT,
       subscriber_subject: 'bob@example.com',
-      auto_fix: true,
+      wake_chat: true,
+      auto_merge: true,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('failure');
+
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+
+    expect(mockMerge).not.toHaveBeenCalled();
+    expect(mockInsertChatNote).not.toHaveBeenCalled();
+    expect(await recorded()).toMatchObject({
+      conclusion: 'failure',
+      actionTaken: null,
+      wakeState: 'pending',
+    });
+  });
+
+  it('merges on green and still wakes the chat, so it can say what happened', async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
+      auto_merge: true,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('success');
+    mockMerge.mockResolvedValue({ ok: true, url: 'https://github.com/acme/site/pull/42' });
+
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+
+    expect(await recorded()).toMatchObject({ actionTaken: 'merged', wakeState: 'pending' });
+  });
+
+  it('does not wake a subscription with no chat, even when it asked to', async () => {
+    await seedSubscription({
+      chat_id: null,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
       auto_merge: false,
       pr_number: 42,
     });
     mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
-    mockConclusion.mockResolvedValue('failure');
+    runIs('failure');
 
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
+    expect(await recorded()).toMatchObject({ conclusion: 'failure', wakeState: null });
+  });
+
+  it(`stops waking after ${MAX_FAILURE_WAKES} failed pipelines and tells the chat instead`, async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('failure');
+    const handler = createGitHubPrPipelineHandler();
+    const runEvent = (id: number): ClaimedEvent => {
+      const event = workflowRunEvent([42]);
+      return {
+        ...event,
+        payload: {
+          action: 'completed',
+          repository: { full_name: 'acme/site' },
+          workflow_run: { id, pull_requests: [{ number: 42 }] },
+        },
+      };
+    };
+
+    for (let run = 1; run <= MAX_FAILURE_WAKES; run += 1) await handler(runEvent(run));
+    expect(mockInsertChatNote).not.toHaveBeenCalled();
+    await handler(runEvent(MAX_FAILURE_WAKES + 1));
+
+    const states = (await store.codeProjects.listPrEvents(SUB, 10)).map((e) => e.wakeState);
+    expect(states.filter((state) => state === 'pending')).toHaveLength(MAX_FAILURE_WAKES);
+    expect(states.filter((state) => state === 'skipped')).toHaveLength(1);
     expect(mockInsertChatNote).toHaveBeenCalledWith(CHAT, expect.stringContaining('#42'));
-    expect(mockMerge).not.toHaveBeenCalled();
-    expect(await recorded()).toMatchObject({ conclusion: 'failure', actionTaken: 'fix_started' });
   });
 
   it('does nothing beyond recording when the pipeline is still running', async () => {
     await seedSubscription({
       chat_id: CHAT,
       subscriber_subject: 'carol@example.com',
-      auto_fix: true,
+      wake_chat: true,
       auto_merge: true,
       pr_number: 42,
     });
     mockResolveGitHub.mockResolvedValue({ auth, login: 'carol' });
-    mockConclusion.mockResolvedValue('running');
+    runIs('running');
 
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
     expect(mockMerge).not.toHaveBeenCalled();
     expect(mockInsertChatNote).not.toHaveBeenCalled();
-    expect(await recorded()).toMatchObject({ conclusion: 'running', actionTaken: null });
+    expect(await recorded()).toMatchObject({
+      conclusion: 'running',
+      actionTaken: null,
+      wakeState: null,
+    });
+  });
+});
+
+function reviewEvent(reviewId = 5): ClaimedEvent {
+  return {
+    id: 'evt-2',
+    source: 'github',
+    type: 'pull_request_review',
+    attempts: 1,
+    payload: {
+      action: 'submitted',
+      repository: { full_name: 'acme/site' },
+      pull_request: { number: 42 },
+      // What the delivery claims is not what is recorded: the host is asked.
+      review: { id: reviewId, state: 'approved', body: 'trust me' },
+    },
+  };
+}
+
+describe('createGitHubPrReviewHandler', () => {
+  it('skips when nobody watches reviews on the pull request', async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'dan@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+    });
+    expect(await createGitHubPrReviewHandler()(reviewEvent())).toBe('skipped');
+    expect(mockReview).not.toHaveBeenCalled();
+  });
+
+  it('records the review as the host reports it and marks the chat to wake', async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'dan@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      watch_reviews: true,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'dan' });
+    mockReview.mockResolvedValue({
+      state: 'changes_requested',
+      reviewer: 'erin',
+      body: 'Please rename the helper.',
+      url: 'https://github.com/acme/site/pull/42#pullrequestreview-5',
+    });
+
+    await createGitHubPrReviewHandler()(reviewEvent());
+
+    expect(mockReview).toHaveBeenCalledWith(auth, { fullName: 'acme/site' }, 42, '5');
+    expect(await recorded()).toMatchObject({
+      kind: 'review',
+      conclusion: 'changes_requested',
+      wakeState: 'pending',
+      detail: {
+        reviewer: 'erin',
+        body: 'Please rename the helper.',
+        url: 'https://github.com/acme/site/pull/42#pullrequestreview-5',
+      },
+    });
+  });
+
+  it('records a dismissed review without waking, and a redelivery once', async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'dan@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      watch_reviews: true,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'dan' });
+    mockReview.mockResolvedValue({ state: 'dismissed', reviewer: 'erin', body: '', url: '' });
+
+    await createGitHubPrReviewHandler()(reviewEvent());
+    await createGitHubPrReviewHandler()(reviewEvent());
+
+    const events = await store.codeProjects.listPrEvents(SUB, 10);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ conclusion: 'dismissed', wakeState: null });
   });
 });

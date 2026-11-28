@@ -102,6 +102,11 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   // Changing the host's pipeline variables reaches past the checkout; the
   // orchestrator makes that call with the person. A sub-agent may read them.
   'code_pipeline_set_variables',
+  // Watching a pull request wakes the orchestrator's chat, and merging one
+  // is the person's ask made to the orchestrator. A sub-agent may read one.
+  'code_pr_subscribe',
+  'code_pr_unsubscribe',
+  'code_pr_merge',
   // Reading a Salesforce org is on the person's own connection and lands a
   // whole tree of files: the orchestrator's call, made where the person sees it.
   'code_salesforce_pull',

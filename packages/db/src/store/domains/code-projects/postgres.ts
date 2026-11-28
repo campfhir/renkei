@@ -1,6 +1,7 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import type { DB, SandboxSizeRequests } from '../../../db.types';
-import type { CodeProjectStore, SizeRequestRecord } from './types';
+import { isRecord } from '@renkei/guards';
+import type { CodeProjectStore, PrEventRecord, SizeRequestRecord } from './types';
 
 export function sizeRequestFromRow(row: Selectable<SandboxSizeRequests>): SizeRequestRecord {
   return {
@@ -175,8 +176,10 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
           'project_id',
           'chat_id',
           'watch_pipelines',
-          'auto_fix',
+          'watch_reviews',
+          'wake_chat',
           'auto_merge',
+          'instruction_sealed',
           'status',
         ])
         .where('provider', '=', key.provider)
@@ -191,52 +194,51 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
             projectId: row.project_id,
             chatId: row.chat_id,
             watchPipelines: row.watch_pipelines,
-            autoFix: row.auto_fix,
+            watchReviews: row.watch_reviews,
+            wakeChat: row.wake_chat,
             autoMerge: row.auto_merge,
+            instructionSealed: row.instruction_sealed,
             status: row.status,
           }
         : null;
     },
-    async latestPrPipelineEvent(subscriptionId) {
-      const row = await db()
+    async listPrEvents(subscriptionId, limit) {
+      const rows = await db()
         .selectFrom('pr_pipeline_events')
-        .select(['conclusion', 'action_taken', 'observed_at'])
+        .select(['id', 'kind', 'conclusion', 'action_taken', 'wake_state', 'detail', 'observed_at'])
         .where('subscription_id', '=', subscriptionId)
         .orderBy('observed_at', 'desc')
         .orderBy('id')
-        .executeTakeFirst();
-      return row
-        ? {
-            conclusion: row.conclusion,
-            actionTaken: row.action_taken,
-            observedAt: new Date(row.observed_at),
-          }
-        : null;
+        .limit(limit)
+        .execute();
+      return rows.map(prEventFromRow);
     },
     async savePrSubscription(subscription) {
+      const settings = {
+        chat_id: subscription.chatId,
+        watch_pipelines: subscription.watchPipelines,
+        watch_reviews: subscription.watchReviews,
+        wake_chat: subscription.wakeChat,
+        auto_merge: subscription.autoMerge,
+        instruction_sealed: subscription.instructionSealed,
+        status: 'active',
+      };
       await db()
         .insertInto('pr_subscriptions')
         .values({
+          ...settings,
           project_id: subscription.projectId,
-          chat_id: subscription.chatId,
           subscriber_subject: subscription.subscriberSubject,
           provider: subscription.provider,
           repo_full_name: subscription.repoFullName,
           pr_number: subscription.prNumber,
-          watch_pipelines: subscription.watchPipelines,
-          auto_fix: subscription.autoFix,
-          auto_merge: subscription.autoMerge,
-          status: 'active',
         })
         .onConflict((oc) =>
           oc
             .columns(['provider', 'repo_full_name', 'pr_number', 'subscriber_subject'])
             .doUpdateSet({
-              chat_id: subscription.chatId,
-              watch_pipelines: subscription.watchPipelines,
-              auto_fix: subscription.autoFix,
-              auto_merge: subscription.autoMerge,
-              status: 'active',
+              ...settings,
+              project_id: subscription.projectId,
               updated_at: new Date(),
             })
         )
@@ -252,14 +254,14 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
         .where('subscriber_subject', '=', key.subscriberSubject)
         .execute();
     },
-    async listPipelineSubscriptions(provider, repoFullName, prNumber) {
+    async listWatchingSubscriptions(provider, repoFullName, watching, prNumber) {
       let query = db()
         .selectFrom('pr_subscriptions')
         .select([
           'id',
           'chat_id',
           'subscriber_subject',
-          'auto_fix',
+          'wake_chat',
           'auto_merge',
           'repo_full_name',
           'pr_number',
@@ -267,14 +269,14 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
         .where('provider', '=', provider)
         .where('repo_full_name', '=', repoFullName)
         .where('status', '=', 'active')
-        .where('watch_pipelines', '=', true);
+        .where(watching === 'review' ? 'watch_reviews' : 'watch_pipelines', '=', true);
       if (prNumber !== undefined) query = query.where('pr_number', '=', prNumber);
       const rows = await query.orderBy('pr_number').orderBy('id').execute();
       return rows.map((row) => ({
         id: row.id,
         chatId: row.chat_id,
         subscriberSubject: row.subscriber_subject,
-        autoFix: row.auto_fix,
+        wakeChat: row.wake_chat,
         autoMerge: row.auto_merge,
         repoFullName: row.repo_full_name,
         prNumber: row.pr_number,
@@ -298,8 +300,91 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
           conclusion: event.conclusion,
           raw_payload: JSON.stringify(event.rawPayload),
           action_taken: event.actionTaken,
+          kind: event.kind ?? 'pipeline',
+          detail: JSON.stringify(event.detail ?? {}),
+          wake_state: event.wakeState ?? null,
         })
         .execute();
     },
+    async countPrWakes(subscriptionId, kind, conclusion) {
+      const row = await db()
+        .selectFrom('pr_pipeline_events')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('subscription_id', '=', subscriptionId)
+        .where('kind', '=', kind)
+        .where('conclusion', '=', conclusion)
+        .where('wake_state', 'in', ['pending', 'woken'])
+        .executeTakeFirstOrThrow();
+      return Number(row.count);
+    },
+    async listPendingPrWakes(limit) {
+      const rows = await db()
+        .selectFrom('pr_pipeline_events as e')
+        .innerJoin('pr_subscriptions as s', 's.id', 'e.subscription_id')
+        .select([
+          'e.id',
+          'e.kind',
+          'e.conclusion',
+          'e.action_taken',
+          'e.wake_state',
+          'e.detail',
+          'e.observed_at',
+          'e.subscription_id',
+          's.chat_id',
+          's.subscriber_subject',
+          's.instruction_sealed',
+          's.provider',
+          's.repo_full_name',
+          's.pr_number',
+        ])
+        .where('e.wake_state', '=', 'pending')
+        .orderBy('e.observed_at')
+        .orderBy('e.id')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        ...prEventFromRow(row),
+        subscriptionId: row.subscription_id,
+        chatId: row.chat_id,
+        subscriberSubject: row.subscriber_subject,
+        instructionSealed: row.instruction_sealed,
+        provider: row.provider,
+        repoFullName: row.repo_full_name,
+        prNumber: row.pr_number,
+      }));
+    },
+    async movePrWake(eventId, from, to) {
+      const result = await db()
+        .updateTable('pr_pipeline_events')
+        .set({ wake_state: to })
+        .where('id', '=', eventId)
+        .where('wake_state', '=', from)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+  };
+}
+
+/** An event row as the chat's tools read it (both stores). */
+export function prEventFromRow(row: {
+  id: string;
+  kind: string;
+  conclusion: string;
+  action_taken: string | null;
+  wake_state: string | null;
+  detail: unknown;
+  observed_at: Date | string;
+}): PrEventRecord {
+  return {
+    id: row.id,
+    kind: row.kind === 'review' ? 'review' : 'pipeline',
+    conclusion: row.conclusion,
+    actionTaken: row.action_taken,
+    wakeState:
+      row.wake_state === 'pending' || row.wake_state === 'woken' || row.wake_state === 'skipped'
+        ? row.wake_state
+        : null,
+    detail: isRecord(row.detail) ? row.detail : {},
+    observedAt: new Date(row.observed_at),
   };
 }
