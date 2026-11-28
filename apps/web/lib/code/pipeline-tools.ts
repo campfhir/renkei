@@ -53,6 +53,8 @@ import {
 } from './pipeline-variable-plan';
 import { arr, ghJson, rec, str } from '@/lib/mcp-tools/github/client';
 import type { VariablesApplied } from './bitbucket-pipelines';
+import { SECRETS_REQUEST_URI, newPreviewId } from '@/lib/mcp-tools/widgets';
+import { MAX_REQUESTED_SECRETS, SECRET_KEY, projectEnvironmentNamed } from './pipeline-secrets';
 
 export interface PipelineToolDeps {
   /** ATLASSIAN_BITBUCKET or GITHUB — the project's host. */
@@ -322,6 +324,104 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
           });
         }
         return textResult(renderWriteOutcome(plan, applied));
+      },
+    },
+    {
+      def: {
+        name: 'code_pipeline_request_secrets',
+        description:
+          `Ask the person for the secrets this project’s ${hostName} runs need — a deploy token, ` +
+          'an API key, a password — on a card where they type each value. The values go from the ' +
+          'card to the host as secrets; you never see them, and they never pass through this chat. ' +
+          'Use it whenever a pipeline you drafted reads a secret that code_pipeline_variables does ' +
+          'not list (or that should be replaced), instead of asking for a value in words. Give each ' +
+          'name with one line on why the pipeline needs it. Pass environment for a deployment ' +
+          'environment’s secrets (one of the project’s environments); omit it for the repository’s ' +
+          'own. Then say what the card is for and stop; the person’s choice comes back as a message ' +
+          'naming the secrets that were set.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            secrets: {
+              type: 'array',
+              maxItems: MAX_REQUESTED_SECRETS,
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string', maxLength: 128 },
+                  why: { type: 'string', maxLength: 300 },
+                },
+                required: ['name'],
+              },
+              description: 'The secrets to ask for.',
+            },
+            environment: environmentProperty,
+          },
+          required: ['secrets'],
+        },
+      },
+      uiResourceUri: SECRETS_REQUEST_URI,
+      readOnly: true,
+      async execute(input, context) {
+        if (context.readOnly) return errorResult('The organization is in read-only mode.');
+        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        const asked = (Array.isArray(input.secrets) ? input.secrets : []).map((raw) => ({
+          key: asText(rec(raw).name).trim(),
+          why: asText(rec(raw).why).trim().slice(0, 300),
+        }));
+        if (asked.length === 0) return errorResult('Name at least one secret.');
+        if (asked.length > MAX_REQUESTED_SECRETS) {
+          return errorResult(`Ask for at most ${MAX_REQUESTED_SECRETS} secrets on one card.`);
+        }
+        const bad = asked.find((secret) => !SECRET_KEY.test(secret.key));
+        if (bad) {
+          return errorResult(
+            `${bad.key || 'A name'} is not a variable name: letters, digits and underscores, not starting with a digit.`
+          );
+        }
+        if (new Set(asked.map((secret) => secret.key)).size !== asked.length) {
+          return errorResult('A secret is named twice.');
+        }
+        const environmentName = asText(input.environment).trim();
+        const environment = environmentName
+          ? await projectEnvironmentNamed(context.projectId, environmentName)
+          : null;
+        if (environmentName && !environment) {
+          return errorResult(`The project has no environment named “${environmentName}”.`);
+        }
+        const needs = missingScope(await grantScopes(context.subject, host), writeScope, host);
+        if (needs) return errorResult(needs);
+        // Which names the host already keeps, so the card says a value replaces one.
+        const read = await readSets(deps, context.subject);
+        const existing = new Set<string>();
+        if (read.ok) {
+          const set = environment
+            ? read.sets.environments.find(
+                (entry) => entry.name.toLowerCase() === environment.name.toLowerCase()
+              )
+            : null;
+          const current = environment
+            ? [...(set?.variables ?? []), ...(set?.secrets ?? [])]
+            : [...read.sets.repository, ...read.sets.repositorySecrets];
+          for (const variable of current) existing.add(variable.key);
+        }
+        const names = asked.map((secret) => secret.key).join(', ');
+        return {
+          ...textResult(
+            `A card now asks the person for ${names} (${environment ? `the ${environment.name} environment` : 'the repository'}). ` +
+              'What they type goes to the host as secrets; you will not see the values. Say what ' +
+              'the card is for and stop; their choice comes back as a message.'
+          ),
+          structuredContent: {
+            previewId: newPreviewId(),
+            projectId: context.projectId,
+            repository: deps.repoFullName,
+            host: host === GITHUB ? 'github' : 'bitbucket',
+            environment: environment?.name ?? null,
+            confirmTool: 'code_pipeline_secrets_confirm',
+            secrets: asked.map((secret) => ({ ...secret, exists: existing.has(secret.key) })),
+          },
+        };
       },
     },
   ];

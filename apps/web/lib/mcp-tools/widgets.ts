@@ -33,6 +33,10 @@ import {
   DIRECTORY_ACTION_PREVIEW_HTML,
   DIRECTORY_ACTION_PREVIEW_HASH,
 } from '@/lib/mcp-widgets/generated/directory-action-preview';
+import {
+  SECRETS_REQUEST_HTML,
+  SECRETS_REQUEST_HASH,
+} from '@/lib/mcp-widgets/generated/secrets-request';
 
 // The content hash in each URI is the cache-buster: hosts cache templates by
 // URI, and a stale template silently misrenders a newer data contract (a
@@ -46,6 +50,7 @@ export const ISSUE_PREVIEW_URI = `ui://widget/issue-preview.${ISSUE_PREVIEW_HASH
 export const ACT_PREVIEW_URI = `ui://widget/act-preview.${ACT_PREVIEW_HASH}.html`;
 export const RESULTS_LIST_URI = `ui://widget/results-list.${RESULTS_LIST_HASH}.html`;
 export const DIRECTORY_ACTION_PREVIEW_URI = `ui://widget/directory-action-preview.${DIRECTORY_ACTION_PREVIEW_HASH}.html`;
+export const SECRETS_REQUEST_URI = `ui://widget/secrets-request.${SECRETS_REQUEST_HASH}.html`;
 
 const WIDGET_MIME = 'text/html;profile=mcp-app';
 
@@ -174,6 +179,14 @@ const TEMPLATES: Array<{
       'application action (create/change an application, its app roles, who is assigned ' +
       'to them) — awaiting confirmation.',
     html: DIRECTORY_ACTION_PREVIEW_HTML,
+  },
+  {
+    name: 'secrets_request',
+    uri: SECRETS_REQUEST_URI,
+    description:
+      'A code project chat asking for the values of the secrets a pipeline needs; the person ' +
+      'types them in the card and they go to the code host as secrets, never to the model.',
+    html: SECRETS_REQUEST_HTML,
   },
 ];
 

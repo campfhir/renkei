@@ -128,6 +128,8 @@ describe('the set', () => {
   it('names every verb and marks the reads', () => {
     const set = tools();
     expect([...set.keys()].sort()).toEqual([
+      'code_ci_block_draft',
+      'code_ci_blocks',
       'code_clone',
       'code_delegate',
       'code_delete_file',
@@ -150,6 +152,8 @@ describe('the set', () => {
       'code_grep',
       'code_ls',
       'code_move_file',
+      'code_pipeline_propose',
+      'code_pipeline_request_secrets',
       'code_pipeline_set_variables',
       'code_pipeline_variables',
       'code_pr_merge',

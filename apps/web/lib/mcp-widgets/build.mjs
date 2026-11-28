@@ -30,6 +30,7 @@ const WIDGETS = [
     exportName: 'DIRECTORY_ACTION_PREVIEW_HTML',
     title: 'Directory action preview',
   },
+  { entry: 'secrets-request.ts', exportName: 'SECRETS_REQUEST_HTML', title: 'Pipeline secrets' },
 ];
 
 mkdirSync(join(here, 'generated'), { recursive: true });

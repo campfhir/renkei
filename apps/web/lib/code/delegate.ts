@@ -104,6 +104,12 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   'code_pipeline_set_variables',
   // Watching a pull request wakes the orchestrator's chat, and merging one
   // is the person's ask made to the orchestrator. A sub-agent may read one.
+  // The branch's saved pipeline and the organization's catalogue are shared
+  // with the person's builder page: the orchestrator writes them.
+  'code_pipeline_propose',
+  'code_ci_block_draft',
+  // The secrets card is put in front of the person: the orchestrator's.
+  'code_pipeline_request_secrets',
   'code_pr_subscribe',
   'code_pr_unsubscribe',
   'code_pr_merge',
