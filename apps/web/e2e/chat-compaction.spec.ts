@@ -188,7 +188,7 @@ test.describe('chat compaction', () => {
     }
   });
 
-  test('typing over a running reply swaps Stop for Queue; a queued pass survives a reload and drains on its own', async ({
+  test('typing over a running reply puts Queue in the send slot with Stop beside it; a queued pass survives a reload and drains on its own', async ({
     page,
     person: _person,
   }, testInfo) => {
@@ -214,25 +214,32 @@ test.describe('chat compaction', () => {
       await shot(page, testInfo, 'chat-queue-empty-shows-stop');
 
       const box = page.getByRole('textbox', { name: 'Message' });
-      // Typing swaps Stop out of the send slot for the blue queue button:
+      // Typing takes Stop out of the send slot for the blue queue button:
       // the one place a thumb goes to send must never stop the reply
-      // instead. Stop returns once the box is empty again. (Typed again
-      // until it takes: text filled before the page hydrates is lost.)
+      // instead. Stop moves one place to the left, and is the slot again
+      // once the box is empty. (Typed again until it takes: text filled
+      // before the page hydrates is lost.)
       const queueButton = page.getByRole('button', { name: 'Queue this message' });
       await expect(async () => {
         await box.fill('');
         await box.fill('Left this for when it is free.');
         await expect(queueButton).toBeVisible({ timeout: 1_000 });
       }).toPass({ timeout: 15_000 });
-      await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden();
+      const stop = page.getByRole('button', { name: 'Stop' });
+      const leftOfQueue = async () =>
+        ((await stop.boundingBox())?.x ?? Infinity) < ((await queueButton.boundingBox())?.x ?? 0);
+      await expect(stop).toBeVisible();
+      expect(await leftOfQueue()).toBe(true);
       await expect(queueButton).toHaveClass(/bg-blue-600/);
       await shot(page, testInfo, 'chat-queue-draft-swaps-stop');
 
-      // Phone width — where the mis-tap actually happened: the same swap,
-      // and the composer row still fits without a sideways scroll.
+      // Phone width — where the mis-tap actually happened: the blue button
+      // is still the rightmost, Stop to its left, and the composer row
+      // still fits without a sideways scroll.
       await page.setViewportSize({ width: 390, height: 844 });
-      await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden();
       await expect(queueButton).toBeVisible();
+      await expect(stop).toBeVisible();
+      expect(await leftOfQueue()).toBe(true);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth

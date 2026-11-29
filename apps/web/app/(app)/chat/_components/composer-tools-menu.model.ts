@@ -1,9 +1,7 @@
 /**
  * The composer's folded tools button (composer-tools-menu.tsx): closed, or
- * open on its first level (Prompt libraries, Dictate, Voice) or on its
- * second (the voice panel). While dictating, the button is the microphone
- * and a tap stops dictation instead of opening anything. Tested in
- * composer-tools-menu.model.test.ts.
+ * open on its first level (Attach a file, Prompt libraries, Voice) or on
+ * its second (the voice panel). Tested in composer-tools-menu.model.test.ts.
  */
 
 export interface ToolsMenuState {
@@ -14,7 +12,6 @@ export interface ToolsMenuState {
 export const initialToolsMenu: ToolsMenuState = { open: false, level: 'tools' };
 
 export type ToolsMenuAction =
-  /** The button was pressed while not dictating. */
   | { type: 'toggled' }
   /** Closed by an item, Escape, a click outside or the panel's own close. */
   | { type: 'closed' }
@@ -35,25 +32,26 @@ export function toolsMenuReducer(state: ToolsMenuState, action: ToolsMenuAction)
   }
 }
 
-/** What a press on the button does: stop dictating, or open/close the menu. */
-export function buttonPress(dictating: boolean): 'stopDictating' | 'toggle' {
-  return dictating ? 'stopDictating' : 'toggle';
-}
+/** The button's name, which is also its tooltip and the menu's name. */
+export const TOOLS_LABEL = 'Files, prompts and voice';
 
-/** The button's name, which is also its tooltip. */
-export function buttonLabel(dictating: boolean): string {
-  return dictating ? 'Stop dictating' : 'Prompts and voice';
-}
+export type ToolsMenuItem = 'attach' | 'prompts' | 'voice';
 
-export type ToolsMenuItem = 'prompts' | 'dictate' | 'voice';
-
-/** The first level's items, in order: Dictate only with a microphone, Voice only with a speaker menu. */
-export function menuItems(context: { canDictate: boolean; hasVoice: boolean }): ToolsMenuItem[] {
+/** The first level's items, in order: Attach only where files are taken, Voice only with a speaker menu. */
+export function menuItems(context: { canAttach: boolean; hasVoice: boolean }): ToolsMenuItem[] {
   return [
+    ...(context.canAttach ? (['attach'] as const) : []),
     'prompts',
-    ...(context.canDictate ? (['dictate'] as const) : []),
     ...(context.hasVoice ? (['voice'] as const) : []),
   ];
+}
+
+/**
+ * Whether the tools fold at all: with only the prompt picker to hold, a
+ * menu of one item would be a button with an extra tap.
+ */
+export function foldsTools(context: { canAttach: boolean; hasVoice: boolean }): boolean {
+  return context.canAttach || context.hasVoice;
 }
 
 /** Which level shows: none, the first, or the voice panel (only when there is one). */

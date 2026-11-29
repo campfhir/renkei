@@ -34,7 +34,9 @@ import { LevelEmitter } from '@/lib/voice/levels';
 import { voiceClient } from '@/lib/voice/client';
 import AttachmentListModal from './attachment-list-modal';
 import AttachmentChip from './attachment-chip';
+import { ICON_BUTTON, QUIET_BUTTON, ROW_HEIGHT } from './composer-row';
 import ComposerToolsMenu from './composer-tools-menu';
+import { foldsTools } from './composer-tools-menu.model';
 import PromptPicker from './prompt-picker';
 import PromptFormDialog from './prompt-form-dialog';
 import { parsePromptVariables } from '@/lib/chat/prompt-variables';
@@ -65,6 +67,7 @@ import {
   type ComposerSubmit,
   type DropDestination,
   type QueuedComposerItem,
+  stopBesideSend,
 } from './composer.model';
 
 /**
@@ -91,7 +94,11 @@ export interface DictationSetup {
 
 export type { ComposerSubmit, QueuedComposerItem };
 
-const MAX_ROWS = 10;
+const MAX_ROWS = 5;
+
+/** What waits behind the running reply, as a strip across the top of the box. */
+const QUEUE_STRIP =
+  'flex items-center gap-2 rounded-t-[11px] border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-950/40 dark:text-gray-400';
 
 const DROP_CHOICE_KEY = (projectId: string) => `renkei.artifact-drop.${projectId}`;
 
@@ -172,14 +179,18 @@ export default function Composer({
   onCompact: () => Promise<boolean>;
   onStop: () => Promise<void>;
   modelControl: ReactNode;
-  /** The Auto switch, in a code project's chat (auto-mode-toggle.tsx); nothing elsewhere. */
+  /**
+   * The chat's mode switch as its own chip: Auto in a code project
+   * (auto-mode-toggle.tsx), Temporary on a chat not yet begun. A narrow
+   * composer hides it, so the model picker in `modelControl` is given the
+   * same switch as its `mode`.
+   */
   modeControl?: ReactNode;
   /** The speaker menu, when the org has a voice service; nothing otherwise. */
   voiceControl?: ReactNode;
   /**
    * The same speaker menu as the tools menu's second level (composer-tools-menu.tsx),
-   * which stands in for the prompt, speaker and microphone buttons on a phone in a
-   * code project, where the row also holds the Auto switch.
+   * which stands in for the attach, prompt and speaker buttons in a narrow composer.
    */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
   onVoiceOpen?: () => void;
@@ -273,10 +284,11 @@ export default function Composer({
   const attachAnchor = useCoachAnchor('chat-attach');
   const promptAnchor = useCoachAnchor('chat-prompt');
   const voiceAnchor = useCoachAnchor('chat-voice');
-  // A code project's row runs out of room in a narrow column — a phone, or a
-  // chat beside the code pane — so the tools fold into one menu below 30rem of
-  // the composer's own width (a container query, not the window's).
-  const foldTools = Boolean(modeControl) && Boolean(dictation || voicePanel);
+  // The row runs out of room in a narrow column — a phone, or a chat beside
+  // the code pane — so attaching, prompts and the speaker fold into one "+"
+  // menu below 30rem of the composer's own width (a container query, not
+  // the window's).
+  const foldTools = foldsTools({ canAttach: uploads, hasVoice: Boolean(voicePanel) });
 
   // Dictation: one recorder while the microphone is on; each utterance
   // is transcribed and appended to whatever is in the box.
@@ -342,12 +354,20 @@ export default function Composer({
   }, [queue.length]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // One line when empty (a wrapping placeholder must not size the box), then
+  // grows with the text up to MAX_ROWS lines and scrolls past that.
   const grow = useCallback(() => {
     const element = textareaRef.current;
     if (!element) return;
+    const style = getComputedStyle(element);
+    const line = Number.parseFloat(style.lineHeight) || 20;
+    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const oneLine = line + padding;
+    const maxHeight = line * MAX_ROWS + padding;
     element.style.height = 'auto';
-    const line = 24;
-    element.style.height = `${Math.min(element.scrollHeight, line * MAX_ROWS + 16)}px`;
+    const wanted = element.value ? element.scrollHeight : oneLine;
+    element.style.height = `${Math.min(Math.max(wanted, oneLine), maxHeight)}px`;
+    element.style.overflowY = wanted > maxHeight ? 'auto' : 'hidden';
   }, []);
   useEffect(grow, [text, grow]);
 
@@ -595,37 +615,6 @@ export default function Composer({
           </button>
         </div>
       ) : null}
-      {queueRow(queue.length) === 'inline' ? (
-        <div className="mb-2 flex items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
-          <Icon path={ICONS.clock} className="h-3.5 w-3.5 shrink-0" />
-          <Icon
-            path={queue[0].isCompact ? ICONS.package : ICONS.chat}
-            className="h-3.5 w-3.5 shrink-0 text-gray-400"
-          />
-          <span className="flex-1 truncate">{queue[0].label}</span>
-          <span className="shrink-0 text-gray-400">queued</span>
-          <button
-            type="button"
-            onClick={() => onRemoveQueued(queue[0].id)}
-            aria-label={`Remove "${queue[0].label}" from the queue`}
-            className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-          >
-            <Icon path={ICONS.close} className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ) : queueRow(queue.length) === 'summary' ? (
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'queueOpened' })}
-          className="mb-2 flex w-full items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-left text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800"
-        >
-          <Icon path={ICONS.clock} className="h-3.5 w-3.5 shrink-0" />
-          <span className="flex-1">
-            {queue.length} queued — sent one at a time, automatically, once this finishes.
-          </span>
-          <span className="shrink-0 font-medium text-blue-600 dark:text-blue-400">View</span>
-        </button>
-      ) : null}
       {queueOpen ? (
         <Modal title={`Queued (${queue.length})`} onClose={() => dispatch({ type: 'queueClosed' })}>
           <p className="mb-2 text-xs text-gray-500">
@@ -693,6 +682,7 @@ export default function Composer({
       <div
         {...composerAnchor}
         ref={boxAndAnchorRef}
+        data-composer-box=""
         className={`transition ${
           bare
             ? `border-t py-2 ${
@@ -707,6 +697,42 @@ export default function Composer({
               }`
         }`}
       >
+        {queueRow(queue.length) === 'inline' ? (
+          <div className={QUEUE_STRIP}>
+            <Icon path={ICONS.clock} className="h-3.5 w-3.5 shrink-0" />
+            <Icon
+              path={queue[0].isCompact ? ICONS.package : ICONS.chat}
+              className="h-3.5 w-3.5 shrink-0 text-gray-400"
+            />
+            <span className="flex-1 truncate">{queue[0].label}</span>
+            <span className="shrink-0 text-gray-400">queued</span>
+            <button
+              type="button"
+              onClick={() => onRemoveQueued(queue[0].id)}
+              aria-label={`Remove "${queue[0].label}" from the queue`}
+              className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+            >
+              <Icon path={ICONS.close} className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : queueRow(queue.length) === 'summary' ? (
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'queueOpened' })}
+            className={`${QUEUE_STRIP} w-full text-left hover:bg-gray-100 dark:hover:bg-gray-800`}
+          >
+            <Icon path={ICONS.clock} className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1">
+              {queue.length} queued
+              <span className="@max-[30rem]:hidden">
+                {' '}
+                — sent one at a time, automatically, once this finishes.
+              </span>
+              <span className="@min-[30rem]:hidden"> — sent after this reply.</span>
+            </span>
+            <span className="shrink-0 font-medium text-blue-600 dark:text-blue-400">View</span>
+          </button>
+        ) : null}
         {pendingDrop && project ? (
           <div
             role="group"
@@ -884,13 +910,23 @@ export default function Composer({
               aria-label={`Dropped files go to ${rememberedLabel(remembered, project.name).where}. Ask me again next time.`}
               data-tip={`Dropped files go to ${rememberedLabel(remembered, project.name).where}. Click to be asked again next time.`}
               data-tip-start=""
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+              className={`inline-flex ${ROW_HEIGHT} shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800`}
             >
               <Icon path={ICONS.layers} className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
                 {rememberedLabel(remembered, project.name).short}
               </span>
             </button>
+          ) : null}
+          {foldTools ? (
+            <ComposerToolsMenu
+              disabled={disabled}
+              canAttach={uploads}
+              onAttach={() => fileInputRef.current?.click()}
+              onPrompts={() => dispatch({ type: 'promptsOpened' })}
+              voicePanel={voicePanel}
+              onVoiceOpen={onVoiceOpen}
+            />
           ) : null}
           {uploads ? (
             <button
@@ -900,7 +936,7 @@ export default function Composer({
               title="Attach a file"
               {...attachAnchor}
               disabled={disabled}
-              className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+              className={`${QUIET_BUTTON} ${foldTools ? '@max-[30rem]:hidden' : ''}`}
             >
               <Icon path={ICONS.paperclip} className="h-5 w-5" />
             </button>
@@ -922,32 +958,11 @@ export default function Composer({
             title="Prompt libraries"
             {...promptAnchor}
             disabled={disabled}
-            className={`rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 ${
-              foldTools ? '@max-[30rem]:hidden' : ''
-            }`}
+            className={`${QUIET_BUTTON} ${foldTools ? '@max-[30rem]:hidden' : ''}`}
           >
             <Icon path={ICONS.sparkle} className="h-5 w-5" />
           </button>
           {mention.button}
-          {foldTools ? (
-            <ComposerToolsMenu
-              disabled={disabled}
-              dictating={dictating}
-              wave={
-                dictation ? (
-                  <VoiceWaveIcon
-                    levels={hearing ? micLevels.current : null}
-                    accent={dictation.accent}
-                  />
-                ) : null
-              }
-              canDictate={Boolean(dictation)}
-              onPrompts={() => dispatch({ type: 'promptsOpened' })}
-              onToggleDictation={() => (dictating ? stopDictation() : void startDictation())}
-              voicePanel={voicePanel}
-              onVoiceOpen={onVoiceOpen}
-            />
-          ) : null}
           {foldTools ? (
             <div className="contents @max-[30rem]:hidden">{voiceControl}</div>
           ) : (
@@ -962,9 +977,7 @@ export default function Composer({
               {...voiceAnchor}
               title={dictating ? 'Stop dictating' : 'Dictate: speak into the box'}
               disabled={disabled}
-              className={`flex items-center justify-center rounded-md p-1.5 disabled:opacity-40 ${
-                foldTools ? '@max-[30rem]:hidden ' : ''
-              }${
+              className={`${ICON_BUTTON} disabled:opacity-40 ${
                 dictating
                   ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/40'
                   : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -980,49 +993,51 @@ export default function Composer({
               )}
             </button>
           ) : null}
-          <div className="flex min-w-0 flex-1 items-center gap-1">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+            {/* A narrow composer has no room for the mode's own chip: the model picker names the mode and holds its switch. */}
+            {modeControl ? <div className="contents @max-[30rem]:hidden">{modeControl}</div> : null}
             {modelControl}
-            {modeControl}
           </div>
-          {slot.kind === 'stop' ? (
-            // Stop lives in the send button's slot ONLY while there is
-            // nothing to send. The moment something is typed, that slot
-            // becomes the blue send button again, and pressing it queues.
-            // An earlier layout kept Stop in the slot and put a grey queue
+          {slot.kind === 'stop' || stopBesideSend(state, { running }) ? (
+            // Stop is the send slot ONLY while there is nothing to send.
+            // The moment something is typed, that slot is the blue button
+            // again, pressing it queues, and Stop sits to its left. An
+            // earlier layout kept Stop in the slot and put a grey queue
             // button beside it: thumbs trained on "the button on the right
             // sends" stopped the reply they meant to queue behind.
             <button
               type="button"
               onClick={() => void onStop()}
               aria-label="Stop"
-              className="rounded-md bg-gray-900 p-1.5 text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
+              className={`${ICON_BUTTON} border border-gray-300 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800`}
             >
-              <Icon path={ICONS.stop} className="h-5 w-5" />
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-current" />
             </button>
-          ) : slot.kind === 'queue' ? (
+          ) : null}
+          {slot.kind === 'queue' ? (
             <button
               type="button"
               onClick={() => void send()}
               aria-label="Queue this message"
               title={sendBlocked ?? 'Sends once the current reply finishes'}
               disabled={slot.disabled}
-              className="rounded-md bg-blue-600 p-1.5 text-white hover:bg-blue-700 disabled:opacity-40"
+              className={`${ICON_BUTTON} bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40`}
             >
               <Icon path={ICONS.send} className="h-5 w-5" />
             </button>
-          ) : (
+          ) : slot.kind === 'send' ? (
             <button
               type="button"
               onClick={() => void send()}
               aria-label="Send"
               title={sendBlocked ?? undefined}
               disabled={slot.disabled}
-              className="rounded-md bg-blue-600 p-1.5 text-white hover:bg-blue-700 disabled:opacity-40"
+              className={`${ICON_BUTTON} bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40`}
               {...sendAnchor}
             >
               <Icon path={ICONS.send} className="h-5 w-5" />
             </button>
-          )}
+          ) : null}
         </div>
       </div>
       {uploadError ? (

@@ -11,10 +11,19 @@
  * but cannot be chosen, with the reason and the reset under its name; when
  * it is the model already in use, the button itself is marked.
  *
+ * The button also carries the context ring, and the menu the counts
+ * behind it with a way to compact.
+ *
  * The menu never outgrows the screen: the roster scrolls inside it under
  * a search box (for a roster long enough to want one), with the thinking
- * switch and the note pinned below. What it decides is
- * model-select.model.ts; this measures, focuses and draws.
+ * switch, the context and the note pinned below.
+ *
+ * In a narrow composer (a phone, or a chat beside the code pane) the row
+ * has no room for the chat's mode switch (Auto, Temporary), so the button
+ * names the mode when it is on and the menu is a settings card over the
+ * composer: Model, thinking, the mode and the context, with the roster one
+ * level in. What it decides is model-select.model.ts; this measures,
+ * focuses and draws.
  */
 
 import { useCallback, useLayoutEffect, useReducer, useRef, useState } from 'react';
@@ -23,6 +32,9 @@ import { useDismiss } from '@/lib/use-dismiss';
 import type { ModelOption } from '@/lib/chat/views';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { modelPickable } from './chat-thread.model';
+import { ROW_HEIGHT } from './composer-row';
+import ContextMeter, { METER_TONE } from './context-meter';
+import { meterView, type MeterView } from './context-meter.model';
 import {
   closedModelSelect,
   enterPicks,
@@ -33,6 +45,74 @@ import {
   type MenuPlacement,
 } from './model-select.model';
 
+/** The chat's mode switch: Auto in a code project, Temporary on a chat not yet begun. */
+export interface ChatMode {
+  kind: 'auto' | 'temporary';
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}
+
+const MODE_TEXT = {
+  auto: {
+    name: 'Auto mode',
+    short: 'Auto',
+    note: 'Tools run without asking, and the chat keeps working until the task is done.',
+    tone: 'text-violet-700 dark:text-violet-300',
+  },
+  temporary: {
+    name: 'Temporary chat',
+    short: 'Temporary',
+    note: 'No memories read or saved, and deleted 24 hours after its last activity.',
+    tone: 'text-amber-700 dark:text-amber-300',
+  },
+} as const;
+
+const ROW =
+  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-800';
+
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative h-5 w-9 shrink-0 rounded-full ${
+        on ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white ${on ? 'left-4.5' : 'left-0.5'}`}
+      />
+    </span>
+  );
+}
+
+/** The counts behind the ring, a bar of the same, and Compact where there is something to compact. */
+function ContextRows({ view, onCompact }: { view: MeterView; onCompact: (() => void) | null }) {
+  return (
+    <div className="flex items-center gap-3 px-2 py-1.5">
+      <div className="min-w-0 flex-1">
+        <span className="block">Context</span>
+        <span className="block text-[11px] text-gray-500">{view.detail}</span>
+        <span className="mt-1 block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
+          <span
+            className={`block h-1.5 rounded-full bg-current ${METER_TONE[view.tone]}`}
+            style={{ width: `${view.percent}%` }}
+          />
+        </span>
+      </div>
+      {onCompact ? (
+        <button
+          type="button"
+          onClick={onCompact}
+          className="shrink-0 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+        >
+          Compact
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function ModelSelect({
   models,
   value,
@@ -40,6 +120,9 @@ export default function ModelSelect({
   thinking,
   onThinking,
   hasHistory,
+  contextTokens = null,
+  onCompact = null,
+  mode = null,
 }: {
   models: ModelOption[];
   value: string | null;
@@ -47,12 +130,20 @@ export default function ModelSelect({
   thinking: boolean;
   onThinking: (on: boolean) => void;
   hasHistory: boolean;
+  /** Tokens the next request will carry; with the model's window, the ring in the button. */
+  contextTokens?: number | null;
+  /** Compacts the conversation, from the menu; absent where there is nothing to compact. */
+  onCompact?: (() => void) | null;
+  /** The mode switch a narrow composer folds into this menu; the row draws it above 30rem. */
+  mode?: ChatMode | null;
 }) {
   const [state, dispatch] = useReducer(modelSelectReducer, closedModelSelect);
-  const { open, query, activeId } = state;
+  const { open, query, activeId, narrow, level } = state;
   const [placement, setPlacement] = useState<MenuPlacement | null>(null);
   const modelAnchor = useCoachAnchor('chat-model');
   const ref = useRef<HTMLDivElement>(null);
+  // Shown only in a narrow composer: how the button's press knows which menu to open.
+  const narrowRef = useRef<HTMLSpanElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'dismissed' }), []);
@@ -65,12 +156,16 @@ export default function ModelSelect({
     const place = () => {
       const button = ref.current?.getBoundingClientRect();
       if (!button) return;
+      const box = narrow
+        ? ref.current?.closest('[data-composer-box]')?.getBoundingClientRect()
+        : undefined;
       setPlacement(
         placeMenu({
           buttonLeft: button.left,
           buttonTop: button.top,
           viewportWidth: document.documentElement.clientWidth,
           contentTop: ref.current?.closest('main')?.getBoundingClientRect().top ?? 0,
+          box: box ? { left: box.left, top: box.top, width: box.width } : undefined,
         })
       );
     };
@@ -80,7 +175,7 @@ export default function ModelSelect({
     if (window.matchMedia('(pointer: fine)').matches) searchRef.current?.focus();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [open]);
+  }, [open, narrow, level]);
 
   // The row the keyboard is on stays in view as it moves.
   useLayoutEffect(() => {
@@ -94,6 +189,14 @@ export default function ModelSelect({
   if (models.length === 0) return null;
   const thinkingOn = thinking && current?.supportsThinking === true;
   const shown = matchingModels(models, query);
+  const meter = meterView(contextTokens, current?.contextWindow ?? null);
+  const modeText = mode ? MODE_TEXT[mode.kind] : null;
+  const compact = onCompact
+    ? () => {
+        close();
+        onCompact();
+      }
+    : null;
   const pick = (model: ModelOption) => {
     onChange(model.id);
     dispatch({ type: 'picked', supportsThinking: model.supportsThinking });
@@ -101,16 +204,29 @@ export default function ModelSelect({
 
   return (
     <div ref={ref} className="relative min-w-0">
+      <span ref={narrowRef} aria-hidden="true" className="hidden @max-[30rem]:block" />
       <button
         type="button"
-        onClick={() => dispatch({ type: 'toggled' })}
+        onClick={() =>
+          dispatch({
+            type: 'toggled',
+            narrow:
+              narrowRef.current !== null && getComputedStyle(narrowRef.current).display !== 'none',
+          })
+        }
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Model"
         {...modelAnchor}
-        className="flex max-w-[14rem] min-w-0 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+        className={`flex ${ROW_HEIGHT} max-w-[14rem] min-w-0 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 text-xs hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800`}
       >
+        {meter ? <ContextMeter view={meter} /> : null}
         <span className="truncate">{current?.label ?? 'Choose a model'}</span>
+        {mode?.on && modeText ? (
+          <span className={`hidden shrink-0 font-medium @max-[30rem]:inline ${modeText.tone}`}>
+            · {modeText.short}
+          </span>
+        ) : null}
         {current?.limitReached ? (
           <span
             title={current.limitReached}
@@ -129,16 +245,91 @@ export default function ModelSelect({
           className={`h-3.5 w-3.5 shrink-0 text-gray-400 ${open ? '-rotate-90' : 'rotate-90'}`}
         />
       </button>
-      {open && placement ? (
+      {open && placement && level === 'settings' ? (
+        <div
+          role="menu"
+          aria-label="Chat settings"
+          style={{
+            left: placement.left,
+            width: placement.width,
+            maxHeight: placement.maxHeight,
+            bottom: `calc(100% + ${placement.lift}px)`,
+          }}
+          className="absolute z-40 flex flex-col overflow-y-auto rounded-xl border border-gray-300 bg-white p-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            aria-haspopup="menu"
+            onClick={() => dispatch({ type: 'modelsOpened' })}
+            className={`${ROW} min-h-11`}
+          >
+            <span className="flex-1">Model</span>
+            <span className="min-w-0 truncate text-gray-500">
+              {current?.label ?? 'Choose a model'}
+            </span>
+            <Icon path={ICONS.chevron} className="h-4 w-4 shrink-0 text-gray-400" />
+          </button>
+          {current?.supportsThinking ? (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={thinking}
+              onClick={() => onThinking(!thinking)}
+              className={`${ROW} min-h-11`}
+            >
+              <span className="flex-1">Extended thinking</span>
+              <Switch on={thinking} />
+            </button>
+          ) : null}
+          {mode && modeText ? (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={mode.on}
+              disabled={mode.disabled}
+              onClick={() => mode.onChange(!mode.on)}
+              className={`${ROW} min-h-11`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block">{modeText.name}</span>
+                <span className="block text-[11px] text-gray-500">{modeText.note}</span>
+              </span>
+              <Switch on={mode.on} />
+            </button>
+          ) : null}
+          {meter ? <ContextRows view={meter} onCompact={compact} /> : null}
+        </div>
+      ) : null}
+      {open && placement && level === 'models' ? (
         <div
           role="menu"
           aria-label="Model"
-          style={{ left: placement.left, width: placement.width, maxHeight: placement.maxHeight }}
-          className="absolute bottom-full z-40 mb-1 flex flex-col rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+          style={{
+            left: placement.left,
+            width: placement.width,
+            maxHeight: placement.maxHeight,
+            bottom: `calc(100% + ${placement.lift}px)`,
+          }}
+          className={`absolute z-40 flex flex-col border bg-white p-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900 ${
+            narrow ? 'rounded-xl border-gray-300' : 'rounded-lg border-gray-200'
+          }`}
         >
-          <p className="shrink-0 px-2 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-            Model
-          </p>
+          {narrow ? (
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'backToSettings' })}
+              aria-label="Back to chat settings"
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1 text-left text-[11px] font-semibold tracking-wide text-gray-500 uppercase hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <Icon path={ICONS.chevron} className="h-4 w-4 rotate-180" />
+              Model
+            </button>
+          ) : (
+            <p className="shrink-0 px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-gray-500 uppercase">
+              Model
+            </p>
+          )}
           {showsSearch(models) ? (
             <div className="relative mx-1 mb-1 shrink-0">
               <Icon
@@ -219,7 +410,7 @@ export default function ModelSelect({
               </p>
             ) : null}
           </div>
-          {current?.supportsThinking ? (
+          {!narrow && current?.supportsThinking ? (
             <div className="shrink-0">
               <div className="my-1 border-t border-gray-200 dark:border-gray-800" />
               <button
@@ -241,6 +432,12 @@ export default function ModelSelect({
                   </span>
                 </span>
               </button>
+            </div>
+          ) : null}
+          {!narrow && meter ? (
+            <div className="shrink-0">
+              <div className="my-1 border-t border-gray-200 dark:border-gray-800" />
+              <ContextRows view={meter} onCompact={compact} />
             </div>
           ) : null}
           {hasHistory ? (

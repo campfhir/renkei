@@ -24,6 +24,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { useFloating } from '@/lib/floating';
 import { chatClient } from '@/lib/chat/client';
 import type { AskableAgent } from '@/lib/chat/agent-ask-view';
+import { QUIET_BUTTON } from './composer-row';
 import {
   activeOption,
   addresseeChip,
@@ -270,10 +271,9 @@ export function useAgentMention({
         aria-label="Ask an agent"
         aria-expanded={open}
         title="Ask one of your agents — hand it a task and it replies here"
-        className="inline-flex items-center gap-1 rounded-md px-1.5 py-1.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+        className={QUIET_BUTTON}
       >
         <Icon path={ICONS.agent} className="h-5 w-5" />
-        <span className="hidden sm:inline">Ask an agent</span>
       </button>
     ) : null;
 

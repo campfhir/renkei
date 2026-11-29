@@ -7,6 +7,7 @@ describe('the context ring', () => {
       percent: 21,
       tone: 'normal',
       title: 'Context: 42k of 200k tokens (21%)',
+      detail: '42k of 200k tokens (21%)',
     });
   });
 

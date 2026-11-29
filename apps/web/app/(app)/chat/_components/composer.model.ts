@@ -450,7 +450,8 @@ export function readyToSendAfterUpload(state: ComposerState): boolean {
  * there is nothing to send: the moment something is typed it is the blue
  * send button again, and pressing it queues — a thumb trained on "the
  * button on the right sends" must never stop the reply it meant to queue
- * behind.
+ * behind. Stop does not go away then: it moves one place to the left
+ * (`stopBesideSend`).
  */
 export type SendButton =
   { kind: 'stop' } | { kind: 'queue'; disabled: boolean } | { kind: 'send'; disabled: boolean };
@@ -466,6 +467,15 @@ export function sendButton(
   const busy = context.disabled || context.blocked === true || state.uploading > 0;
   if (context.running) return { kind: 'queue', disabled: busy };
   return { kind: 'send', disabled: busy || !draft };
+}
+
+/**
+ * Stop, drawn to the left of the blue button: while a reply runs and
+ * something is typed, so the reply can still be stopped without emptying
+ * the box first. The rightmost button stays the one that sends.
+ */
+export function stopBesideSend(state: ComposerState, context: { running: boolean }): boolean {
+  return context.running && hasDraft(state);
 }
 
 /** What the empty box says. */
@@ -543,7 +553,7 @@ export function ocrBatches(ids: string[], size: number = OCR_BATCH): string[][] 
   return batches;
 }
 
-/** How the queue shows above the box: one item inline, more as a summary that opens the list. */
+/** How the queue shows across the top of the box: one item inline, more as a summary that opens the list. */
 export function queueRow(length: number): 'none' | 'inline' | 'summary' {
   if (length === 0) return 'none';
   return length === 1 ? 'inline' : 'summary';

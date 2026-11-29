@@ -1,18 +1,19 @@
 /**
- * The composer row of a code project at phone width: prompt libraries, the
- * microphone and the speaker fold into one button with a two-level menu
- * (composer-tools-menu.tsx) so the model and Auto switch keep their room.
- * Here only what a browser shows: at phone width the one button stands in
- * for three and the row fits the screen, at desktop width the separate
- * buttons are back, the voice panel fits the phone, Escape closes the
- * menu, and one walk through the real menu — Voice and back, then Dictate
- * on Chromium's fake microphone, turning the button into the microphone
- * and one tap stopping it.
+ * The composer row of a code project at phone width: attaching a file,
+ * prompt libraries and the speaker fold into one "+" button with a
+ * two-level menu (composer-tools-menu.tsx), and the Auto switch folds into
+ * the model picker's settings card (model-select.tsx), so the row keeps
+ * room for the picker, Stop and Send. Here only what a browser shows: at
+ * phone width the one button stands in for three and the row fits the
+ * screen, at desktop width the separate buttons are back, the voice panel
+ * fits the phone, Escape closes the menu, one walk through the real menu —
+ * Voice and back — then Dictate from its own button on Chromium's fake
+ * microphone, and Auto mode switched from the settings card.
  *
  * The menu's rules are composer-tools-menu.model.test.ts's: which items the
  * first level lists, every press starting on the first level, an item
- * closing the menu, a tap while dictating stopping it; the box's
- * placeholder while dictating is composer.model.test.ts's. Opening the
+ * closing the menu; the settings card's are model-select.model.test.ts's;
+ * the box's placeholder while dictating is composer.model.test.ts's. Opening the
  * voice conversation from the panel is the voice specs'.
  *
  * "Phone width" is a resized Chromium viewport, not a device descriptor.
@@ -111,26 +112,29 @@ async function expectRowFits(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test('phone: prompts, dictation and voice fold into one two-level menu', async ({
+test('phone: attaching, prompts and voice fold into one two-level menu', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize(MOBILE_VIEWPORT);
   await openChat(page);
 
   // One button stands in for three; the separate ones are not on screen.
-  const tools = page.getByRole('button', { name: 'Prompts and voice' });
+  const tools = page.getByRole('button', { name: 'Files, prompts and voice' });
   await expect(tools).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Attach a file' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Voice', exact: true })).toBeHidden();
-  // The model and Auto switch are still there beside it.
-  await expect(page.getByRole('button', { name: /Auto/ })).toBeVisible();
+  // The microphone and the model picker are still there beside it; the
+  // Auto switch's own chip is not (it is in the picker's settings).
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Model', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Auto mode/ })).toBeHidden();
   await expectRowFits(page);
   await shot(page, testInfo, 'tools-menu-01-row', false);
 
   // First level, then the voice panel as the second, fitting the phone, and back.
   await tools.click();
-  const menu = page.getByRole('menu', { name: 'Prompts and voice' });
+  const menu = page.getByRole('menu', { name: 'Files, prompts and voice' });
   await expect(menu).toBeVisible();
   await shot(page, testInfo, 'tools-menu-02-first-level', false);
   await menu.getByRole('menuitem', { name: 'Voice' }).click();
@@ -140,22 +144,64 @@ test('phone: prompts, dictation and voice fold into one two-level menu', async (
   expect((panel?.x ?? 0) + (panel?.width ?? Infinity)).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
   await shot(page, testInfo, 'tools-menu-03-voice-level', false);
   await page.getByRole('button', { name: 'Back to tools' }).click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 
-  // Dictate: the button becomes the microphone, and one tap stops it.
-  await menu.getByRole('menuitem', { name: 'Dictate' }).click();
+  // Dictate, from its own button in the row: one tap starts it, one stops it.
+  await page.getByRole('button', { name: 'Dictate', exact: true }).click();
   await expect(composer(page)).toHaveAttribute('placeholder', /Speak, then pause/);
   const stop = page.getByRole('button', { name: 'Stop dictating' });
   await expect(stop).toBeVisible();
   await shot(page, testInfo, 'tools-menu-05-dictating', false);
   await stop.click();
-  await expect(page.getByRole('button', { name: 'Prompts and voice' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(composer(page)).not.toHaveAttribute('placeholder', /Speak, then pause/);
+});
+
+test('phone: the model picker opens the chat settings, and Auto mode switches there', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize(MOBILE_VIEWPORT);
+  await openChat(page);
+
+  const picker = page.getByRole('button', { name: 'Model', exact: true });
+  await picker.click();
+  const settings = page.getByRole('menu', { name: 'Chat settings' });
+  await expect(settings).toBeVisible();
+  // A card as wide as the composer's box, inside the screen.
+  const card = await settings.boundingBox();
+  expect(card?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((card?.x ?? 0) + (card?.width ?? Infinity)).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
+  await shot(page, testInfo, 'tools-menu-07-chat-settings', false);
+
+  // The switch saves on the chat, and the picker's button names the mode while it is on.
+  const auto = settings.getByRole('menuitemcheckbox', { name: /Auto mode/ });
+  const wasOn = (await auto.getAttribute('aria-checked')) === 'true';
+  const saved = page.waitForResponse(
+    (response) =>
+      /\/api\/chat\/chats\/[0-9a-f-]{36}$/.test(response.url()) &&
+      response.request().method() === 'PATCH'
+  );
+  await auto.click();
+  expect((await saved).request().postDataJSON()).toEqual({ autoMode: !wasOn });
+  await expect(auto).toHaveAttribute('aria-checked', String(!wasOn));
+  if (wasOn) await expect(picker).not.toContainText('Auto');
+  else await expect(picker).toContainText('Auto');
+
+  // The roster is one level in, with a way back.
+  await settings.getByRole('menuitem', { name: /Model/ }).click();
+  await expect(page.getByRole('menu', { name: 'Model' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to chat settings' }).click();
+  await expect(settings).toBeVisible();
+  // Leave the chat as it was found.
+  await settings.getByRole('menuitemcheckbox', { name: /Auto mode/ }).click();
+  await expect(auto).toHaveAttribute('aria-checked', String(wasOn));
 });
 
 test('phone: Escape closes the tools menu', async ({ page }) => {
   await page.setViewportSize(MOBILE_VIEWPORT);
   await openChat(page);
-  await page.getByRole('button', { name: 'Prompts and voice' }).click();
+  await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
@@ -170,6 +216,6 @@ test('desktop: the separate buttons stay, the merged one is not there', async ({
   await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Prompts and voice' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Files, prompts and voice' })).toBeHidden();
   await shot(page, testInfo, 'tools-menu-06-desktop-row', false);
 });
