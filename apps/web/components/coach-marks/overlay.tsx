@@ -54,6 +54,7 @@ import {
   type Box,
 } from './overlay.model';
 import { isVisible } from './visible';
+import { buttonClass } from '@renkei/ui';
 
 /** How long a step waits for its target to register before showing the card centred. */
 const LOOK_FOR_MS = 2000;
@@ -288,7 +289,7 @@ export default function CoachMarkOverlay({
           <button
             type="button"
             onClick={onNext}
-            className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+            className={`${buttonClass()} inline-flex items-center gap-1`}
           >
             {controls.primary}
             {controls.isLast ? null : <Icon path={ICONS.arrowRight} className="h-3.5 w-3.5" />}

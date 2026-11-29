@@ -15,6 +15,7 @@ import { formatIsGeneric } from '@renkei/redaction';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 interface DetectorInfo {
   key: string;
@@ -280,7 +281,7 @@ export default function RedactionForm() {
         )}
         <button
           type="button"
-          className="mt-2 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          className={`${buttonClass()} mt-2`}
           disabled={saving || !config.enabled}
           onClick={() =>
             void save({

@@ -64,6 +64,7 @@ import {
   type ActApprovalPolicy,
   type SaveResponse,
 } from './agent-builder.model';
+import { buttonClass } from '@renkei/ui';
 
 export interface AgentBuilderProps {
   tools: ToolDescriptor[];
@@ -394,7 +395,7 @@ export function AgentBuilder({
               type="button"
               disabled={!canDraft(state)}
               onClick={() => void draftFromProse()}
-              className="flex items-center gap-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className={`${buttonClass()} flex items-center gap-2`}
             >
               {drafting ? (
                 <>

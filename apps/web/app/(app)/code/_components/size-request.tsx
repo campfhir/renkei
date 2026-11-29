@@ -25,6 +25,7 @@ import {
   sendLabel,
   sizeRequestReducer,
 } from './size-request.model';
+import { buttonClass } from '@renkei/ui';
 
 const inputClass =
   'rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900';
@@ -124,7 +125,7 @@ export default function SizeRequest({
                 type="button"
                 disabled={!canSend(state)}
                 onClick={() => void submit()}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                className={buttonClass()}
               >
                 {sendLabel(state)}
               </button>

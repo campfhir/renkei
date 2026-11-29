@@ -15,6 +15,7 @@ import { Icon, ICONS } from '@/components/icons';
 import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { AttachmentView } from '@/lib/chat/views';
+import { buttonClass } from '@renkei/ui';
 
 interface Share {
   id: string;
@@ -142,7 +143,7 @@ export default function ArtifactModal({
               type="button"
               onClick={() => void copy()}
               disabled={busy || !shareId}
-              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={`${buttonClass()} inline-flex items-center justify-center gap-1.5`}
             >
               <Icon path={ICONS.copy} className="h-4 w-4" />
               {busy ? 'Copying…' : 'Copy'}

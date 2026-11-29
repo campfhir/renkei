@@ -15,6 +15,7 @@ import { listLiveRunCounts } from '@/lib/agents/runs-view';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { countOrgQueue } from '@/lib/agents/org-queue';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * Your agents — every signed-in user's own list (agents are per-user
@@ -83,10 +84,7 @@ export default async function AgentsPage({
         <div className="flex shrink-0 items-center gap-2">
           <ImportAgentButton />
           <CoachTarget name="agents-new" as="span" className="inline-flex shrink-0">
-            <Link
-              href={`/agents/new`}
-              className="shrink-0 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <Link href={`/agents/new`} className={`${buttonClass('primary', 'lg')} shrink-0`}>
               New agent
             </Link>
           </CoachTarget>

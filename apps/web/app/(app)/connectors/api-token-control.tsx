@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 export default function ApiTokenControl({ savedFor }: { savedFor: string | null }) {
   const router = useRouter();
@@ -175,11 +176,7 @@ export default function ApiTokenControl({ savedFor }: { savedFor: string | null 
               className="w-64 max-w-full rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
             />
           </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy} className={buttonClass()}>
             {busy ? 'Checking…' : 'Save API token'}
           </button>
         </form>

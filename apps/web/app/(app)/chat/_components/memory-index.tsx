@@ -14,6 +14,7 @@ import LocalTime from '@/components/local-time';
 import { Icon, ICONS } from '@/components/icons';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 const MEMORY_MAX_CHARS = 500;
 
@@ -208,11 +209,7 @@ export default function MemoryIndex({
             maxLength={MEMORY_MAX_CHARS}
             className={textareaClass}
           />
-          <button
-            type="submit"
-            disabled={busy || !note.trim()}
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy || !note.trim()} className={buttonClass()}>
             Add
           </button>
         </form>

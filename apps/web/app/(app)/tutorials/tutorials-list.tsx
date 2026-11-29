@@ -25,7 +25,7 @@ import {
 } from '@/lib/coach-marks/types';
 import LocalTime from '@/components/local-time';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 export interface TourListing {
   id: string;
@@ -159,7 +159,7 @@ export default function TutorialsList({
                       <button
                         type="button"
                         onClick={() => engine.startTour(tour.id)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                        className={`${buttonClass()} inline-flex shrink-0 items-center gap-1.5`}
                       >
                         <Icon path={ICONS.play} className="h-3.5 w-3.5" />
                         {taken ? 'Replay' : 'Start'}

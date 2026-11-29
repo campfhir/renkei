@@ -159,7 +159,7 @@ export default function CommitDialog({
               type="button"
               disabled={busy}
               onClick={() => void push()}
-              className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={`${buttonClass()} flex items-center gap-1.5`}
             >
               <Icon path={ICONS.gitPush} className="h-4 w-4" />
               {busy ? 'Pushing…' : 'Push branch'}

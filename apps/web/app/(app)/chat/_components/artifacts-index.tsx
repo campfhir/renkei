@@ -76,6 +76,7 @@ import {
   usedInNowhere,
   type IndexAction,
 } from './artifacts-index.model';
+import { buttonClass } from '@renkei/ui';
 
 /** How often the page is read again while an OCR run is in flight, to move its progress. */
 const OCR_POLL_MS = 3000;
@@ -657,7 +658,7 @@ export default function ArtifactsIndex({
               type="button"
               disabled={transfer !== null}
               onClick={() => fileInput.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={`${buttonClass()} inline-flex items-center gap-1.5`}
             >
               <Icon path={ICONS.upload} className="h-4 w-4" />
               {transfer !== null ? 'Uploading…' : 'Upload'}

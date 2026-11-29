@@ -26,7 +26,7 @@ import {
   saveLabel,
   type CodeModelOption,
 } from './code-model-form.model';
-import { cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 export type { CodeModelOption } from './code-model-form.model';
 
@@ -98,7 +98,7 @@ export default function CodeModelForm({
           type="button"
           onClick={() => void save()}
           disabled={!canSave(state)}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {saveLabel(state)}
         </button>

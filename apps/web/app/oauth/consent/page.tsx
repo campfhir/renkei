@@ -5,6 +5,7 @@ import { DEFAULT_ORG_SETTINGS, getOrgSettings } from '@renkei/settings';
 import RenkeiMark from '@/components/renkei-mark';
 import { getSessionFromCookies } from '@/lib/session';
 import { describeRedirectTarget } from '@/lib/oauth-redirect-uri';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The consent page of the MCP OAuth flow: the one screen between a
@@ -146,7 +147,7 @@ export default async function ConsentPage({
             type="submit"
             name="decision"
             value="allow"
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className={buttonClass('primary', 'lg')}
           >
             Allow
           </button>

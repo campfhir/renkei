@@ -13,6 +13,7 @@ import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { chatClient } from '@/lib/chat/client';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import { ModeToggle, sizeOf, TypeBadge, type Mode } from './artifact-bits';
+import { buttonClass } from '@renkei/ui';
 
 type Source = 'mine' | 'generated' | 'shared';
 
@@ -193,7 +194,7 @@ export default function AttachArtifactsModal({
             type="button"
             disabled={busy || chosen.size === 0}
             onClick={() => void attach()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={`${buttonClass()} inline-flex items-center gap-1.5`}
           >
             <Icon path={ICONS.paperclip} className="h-3.5 w-3.5" />
             {busy ? 'Attaching…' : `Attach ${chosen.size || ''}`.trim()}

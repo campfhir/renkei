@@ -36,7 +36,7 @@ import {
   speedLabel,
   voicePrefsFormReducer,
 } from './voice-form.model';
-import { cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 export default function VoiceForm({
   initial,
@@ -240,7 +240,7 @@ export default function VoiceForm({
           type="button"
           onClick={() => void save()}
           disabled={!canSave(form)}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {status === 'saving' ? 'Saving…' : 'Save'}
         </button>

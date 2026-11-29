@@ -15,6 +15,7 @@
  */
 
 import type { MintedApiKey } from '@/lib/agents/store';
+import { buttonClass } from '@renkei/ui';
 
 export interface SaveConfirmPanelProps {
   stage: 'confirm' | 'keys';
@@ -62,12 +63,7 @@ export function SaveConfirmPanel({
               >
                 Keep editing
               </button>
-              <button
-                type="button"
-                onClick={onSave}
-                disabled={saving}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
+              <button type="button" onClick={onSave} disabled={saving} className={buttonClass()}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
@@ -89,11 +85,7 @@ export function SaveConfirmPanel({
               ))}
             </div>
             <div className="mt-5 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={onDone}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white"
-              >
+              <button type="button" onClick={onDone} className={buttonClass()}>
                 Done
               </button>
             </div>

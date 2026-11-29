@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { chatClient } from '@/lib/chat/client';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 interface ChatToolOption {
   key: string;
@@ -119,7 +119,7 @@ export default function DefaultToolsForm({
           type="button"
           onClick={() => void save()}
           disabled={status === 'saving' || connectors.length === 0}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {status === 'saving' ? 'Saving…' : 'Save default'}
         </button>

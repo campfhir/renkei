@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendJsonFull } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 interface Suggestion {
   category: string;
@@ -77,7 +78,7 @@ export default function SuggestRulesPanel() {
           type="button"
           disabled={busy}
           onClick={() => void suggest()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+          className={buttonClass()}
         >
           {busy ? 'Thinking…' : suggestions ? 'Suggest again' : '✨ Suggest rules'}
         </button>

@@ -31,11 +31,10 @@ import {
   showsPreview,
   yourDataReducer,
 } from './your-data.model';
-import { cardClass, fieldClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 const IMPORT_URL = '/api/account/import';
-const BUTTON =
-  'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
+const BUTTON = buttonClass();
 const CARD = cardClass();
 const LINK_BUTTON =
   'inline-flex items-center rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 aria-disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';

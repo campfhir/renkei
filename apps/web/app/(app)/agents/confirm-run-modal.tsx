@@ -8,6 +8,7 @@
  */
 
 import Modal from '@/components/modal';
+import { buttonClass } from '@renkei/ui';
 
 export default function ConfirmRunModal({
   agentName,
@@ -37,12 +38,7 @@ export default function ConfirmRunModal({
         >
           Cancel
         </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={busy}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-        >
+        <button type="button" onClick={onConfirm} disabled={busy} className={buttonClass()}>
           {busy ? 'Queuing…' : 'Queue anyway'}
         </button>
       </div>

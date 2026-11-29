@@ -6,6 +6,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listSchedules } from '@renkei/batch-jobs-store';
 import LocalTime from '@/components/local-time';
+import { buttonClass } from '@renkei/ui';
 
 /** Your recurring batch-job schedules — the agent triggers list's precedent, applied to batch jobs. */
 export default async function BatchJobSchedulesPage(): Promise<React.ReactNode> {
@@ -25,7 +26,7 @@ export default async function BatchJobSchedulesPage(): Promise<React.ReactNode> 
         </div>
         <Link
           href={`/batch-jobs/schedules/new`}
-          className="shrink-0 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className={`${buttonClass('primary', 'lg')} shrink-0`}
         >
           New schedule
         </Link>

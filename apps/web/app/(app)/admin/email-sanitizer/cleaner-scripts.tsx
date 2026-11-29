@@ -7,7 +7,7 @@ import { CONTENT_KINDS, describeKinds } from '@/lib/email-sanitizer/content-kind
 import type { CleanerScriptKind } from '@renkei/email-sanitizer';
 import { LoadingLine } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * Monaco is a few megabytes and touches `window` on import, so it is loaded
@@ -426,7 +426,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
             type="button"
             disabled={saving || !name.trim() || !source.trim()}
             onClick={() => void save()}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            className={buttonClass()}
           >
             {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add script'}
           </button>
