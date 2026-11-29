@@ -49,11 +49,6 @@ export function pullStatePill(state: HostPullRequest['state']): { tone: PillTone
   return { tone: 'green', label: 'Open' };
 }
 
-/** Only an open pull request can be subscribed to: a merged or closed one has no pipeline to come. */
-export function offersSubscribe(pr: Pick<HostPullRequest, 'state'>): boolean {
-  return pr.state === 'open';
-}
-
 /** A pull request's link text: its number and title. */
 export function pullTitle(pr: Pick<HostPullRequest, 'number' | 'title'>): string {
   return `#${pr.number} ${pr.title}`;

@@ -9,14 +9,12 @@
  * own key, not unlocked) cannot take the note: the error says so and the
  * caller records that no note landed.
  *
- * This worker cannot start a new chat turn — a turn's execution is
- * bound to the Next.js request that started it
- * (apps/web/lib/chat/start-turn.ts; see docs/RENKEI dev notes for why),
- * with no background/queue path today. A pipeline-failure "auto fix"
- * therefore lands as this note, not as the agent unattended re-engaging
- * the work: the note is what pr-pipeline-events.ts posts when a
- * subscription's auto_fix is on and the pipeline failed, ready for
- * whoever opens the chat next.
+ * This worker does not start chat turns — a turn runs in the web app
+ * (apps/web/lib/chat/start-turn.ts), which opens the ones a pull request
+ * subscription asks for from rows this worker marks
+ * (pr-pipeline-events.ts, apps/web/lib/code/pr-wakes.ts). A note is what
+ * a chat gets when it is NOT to be woken: a pipeline that has failed past
+ * the wake limit.
  */
 
 import { getDataStore } from '@renkei/db';

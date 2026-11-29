@@ -2,10 +2,9 @@
 
 /**
  * The Pulls card on a code project's page: how many pull requests are
- * open, and the one most recently updated — with its own condensed
- * pipeline-subscribe row (pr-subscribe.tsx's `compact` layout), so
- * subscribing to the PR that's actually current doesn't require a trip
- * to the full Pulls page. Read once on open, with the person's own
+ * open, and the one most recently updated. (Watching a pull request's
+ * pipelines and reviews is the chat's job — code_pr_subscribe,
+ * lib/code/pr-tools.ts — not a switch on this card.) Read once on open, with the person's own
  * grant on whichever host the repository is on (repo-host.ts) — on no
  * usable token or an API failure, the card stays and shows the reason
  * (an error-surfacing card, not
@@ -21,7 +20,6 @@ import { Icon, ICONS } from '@/components/icons';
 import ExternalLink from '@/components/external-link';
 import { getJson } from '@/lib/fetch-json';
 import Pill from './pill';
-import PrSubscribe from './pr-subscribe';
 import {
   initialPullsSummary,
   openCountPill,
@@ -91,12 +89,6 @@ export default function PullsSummary({
             </span>
             <LocalTime at={summary.mostRecent.updatedAt} className="text-xs text-gray-500" />
           </p>
-          <PrSubscribe
-            compact
-            projectId={projectId}
-            prNumber={summary.mostRecent.number}
-            prUrl={summary.mostRecent.url}
-          />
         </div>
       ) : (
         <p className="text-sm text-gray-500">No open pull requests.</p>

@@ -17,11 +17,19 @@
  * GitHub's zero-registration App webhook — call it out to whoever sets
  * a repository up for pipeline subscriptions.
  *
- * Only repo:commit_status_updated deliveries are useful to this
- * feature (a build/pipeline status changed on some commit) — every
+ * Useful to this feature: repo:commit_status_updated (a build/pipeline
+ * status changed on some commit) and a review on a pull request
+ * (pullrequest:approved, pullrequest:changes_request_created) — every
  * other event a repository's webhook might be configured to send is
  * acknowledged and dropped without enqueueing.
  */
+
+/** The event keys queued for the worker. */
+const QUEUED_EVENT_KEYS = new Set([
+  'repo:commit_status_updated',
+  'pullrequest:approved',
+  'pullrequest:changes_request_created',
+]);
 
 import { NextRequest, NextResponse } from 'next/server';
 import { webhookEventsQueue } from '@renkei/queue';
@@ -118,7 +126,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Malformed webhook payload' }, { status: 400 });
   }
 
-  if (eventKey !== 'repo:commit_status_updated') {
+  if (!eventKey || !QUEUED_EVENT_KEYS.has(eventKey)) {
     return NextResponse.json({ accepted: true, ignored: eventKey ?? 'unknown' });
   }
 
@@ -127,7 +135,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const enqueued = await eventsQueue.producer.enqueue({
     source: 'atlassian-bitbucket',
-    type: 'repo:commit_status_updated',
+    type: eventKey,
     payload: body,
     orderingKey: repoFullName ? `bitbucket/${repoFullName}` : null,
   });

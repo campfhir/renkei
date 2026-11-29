@@ -170,6 +170,13 @@ export interface LocalTool {
    * every request. Absent, the tool is offered on every turn.
    */
   deferred?: boolean;
+  /**
+   * The card (a `ui://` widget template, lib/mcp-tools/widgets.ts) its
+   * result is drawn with, the way an MCP tool's `_meta.ui.resourceUri`
+   * binds one: the result's structuredContent is the card's data. Absent,
+   * the result is text only.
+   */
+  uiResourceUri?: string;
   execute(input: Record<string, unknown>, context: LocalToolContext): Promise<McpToolResult>;
 }
 
@@ -181,6 +188,8 @@ export interface LocalToolSet {
   readOnlyNames(): string[];
   /** The names of the acting tools whose calls may run beside each other. */
   concurrentNames(): string[];
+  /** The tools whose results are drawn as a card, by name, with the card's template URI. */
+  widgetResourceUris(): Array<readonly [string, string]>;
   /** This tool's own timeout override, or null when the turn's own limit applies. */
   timeoutMsFor(name: string): number | null;
   run(name: string, input: unknown, context: LocalToolContext): Promise<McpToolResult>;
@@ -218,6 +227,10 @@ export function createLocalToolSet(tools: LocalTool[]): LocalToolSet {
       [...byName.values()]
         .filter((tool) => tool.concurrent === true && tool.readOnly !== true)
         .map((tool) => tool.def.name),
+    widgetResourceUris: () =>
+      [...byName.values()].flatMap((tool) =>
+        tool.uiResourceUri ? [[tool.def.name, tool.uiResourceUri] as const] : []
+      ),
     timeoutMsFor: (name) => byName.get(name)?.timeoutMs ?? null,
     async run(name, input, context) {
       const tool = byName.get(name);

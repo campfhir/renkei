@@ -19,8 +19,7 @@
  * server. The phone pass runs in desktop-light only (the spec is in
  * DARK_SPECS for that reason).
  *
- * Where its rules went: the count pill, the state pills, which rows offer
- * a subscription, the badge's tone, how far Load more asks and when it
+ * Where its rules went: the count pill, the state pills, the badge's tone, how far Load more asks and when it
  * goes, what a failed read leaves on screen —
  * app/(app)/code/_components/{pulls-summary,pulls-page,chat-pr-badge,
  * commits-page}.model.test.ts; what the pulls and commits routes ask the

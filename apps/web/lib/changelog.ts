@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-11-28',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Card buttons for people with only a code host connected',
+        detail:
+          'Confirming a card — saving secrets, merging, sending — no longer fails with "tool not found" for someone whose only connection is Bitbucket or GitHub.',
+      },
+      {
+        kind: 'added',
+        title: 'Pipelines from building blocks, and secrets on a card',
+        detail:
+          "Code chats can read the organization's building blocks and save a branch's pipeline to the builder for you to review and open as a pull request; operators can have one drafted into the catalogue. When a pipeline needs a token or key, the chat shows a card where you type it: the value goes straight to GitHub or Bitbucket as a secret, and the chat only learns which names were set. Chats can also clean up their own branches, on the remote too, once the work is merged.",
+      },
+      {
+        kind: 'changed',
+        title: 'Code chats watch pull requests for you',
+        detail:
+          "Tell a code chat what to do when a pull request's pipeline finishes or it is reviewed — merge it when it passes, fix it when it fails, answer the review — and it subscribes and is woken with each outcome, instead of you ticking boxes on the Pulls page (they are gone). A chat only merges a pull request that is open, clean, not blocked by a review and green on every check, and stops being woken after three failed pipelines in a row. GitHub reviews need the GitHub App subscribed to pull request review events; Bitbucket repositories need approval and changes-requested events on their webhook.",
+      },
+      {
         kind: 'added',
         title: 'Building blocks: optional variables and Docker',
         detail:
