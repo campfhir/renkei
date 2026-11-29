@@ -66,10 +66,16 @@ const DARK_SPECS = [
 // The tour walk (every tour, every step, a screenshot each) is a standalone
 // review run, not part of the suite or CI: `pnpm --filter renkei e2e:tours`.
 const TOURS = Boolean(process.env.E2E_TOURS);
+// The before/after capture of the high-use screens (ab-screens.spec.ts) is
+// the same: a review run, started with `E2E_AB=before` or `E2E_AB=after`.
+const AB = Boolean(process.env.E2E_AB);
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: TOURS ? [] : ['coach-marks-walk.spec.ts'],
+  testIgnore: [
+    ...(TOURS ? [] : ['coach-marks-walk.spec.ts']),
+    ...(AB ? [] : ['ab-screens.spec.ts']),
+  ],
   outputDir: 'test-results',
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   timeout: 60_000,
