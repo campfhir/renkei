@@ -541,7 +541,16 @@ async function attach(
   file: { name: string; mimeType: string; buffer: Buffer }
 ): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Attach a file' }).filter({ visible: true }).click();
+  // A narrow composer (a phone) folds Attach into its "+" menu.
+  const tools = page
+    .getByRole('button', { name: 'Files, prompts and voice' })
+    .filter({ visible: true });
+  if (await tools.isVisible()) {
+    await tools.click();
+    await page.getByRole('menuitem', { name: 'Attach a file' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Attach a file' }).filter({ visible: true }).click();
+  }
   await (await chooser).setFiles(file);
 }
 
