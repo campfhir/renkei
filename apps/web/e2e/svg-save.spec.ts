@@ -98,6 +98,17 @@ test.afterEach(async ({ page }, testInfo) => {
   if (testInfo.project.name === 'desktop-light') await removeModel(page.request, modelId);
 });
 
+/**
+ * The chat, once the page has hydrated: the composer sizes its box in an
+ * effect on mount (composer.tsx's grow). The cards are server-rendered, so
+ * a Save pressed before that reaches no handler and nothing downloads.
+ */
+async function openChat(page: Page): Promise<void> {
+  await page.goto(`/chat/${ids.chatId}`);
+  const box = page.getByRole('textbox', { name: 'Message' }).filter({ visible: true });
+  await expect.poll(() => box.evaluate((element) => element.style.height), COLD).toMatch(/px$/);
+}
+
 async function readDownload(download: Download): Promise<Buffer> {
   const file = await download.path();
   return readFile(file);
@@ -112,7 +123,7 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
 test('a fenced svg block saves as a PNG or an .svg file; a broken SVG does not', async ({
   page,
 }, testInfo) => {
-  await page.goto(`/chat/${ids.chatId}`);
+  await openChat(page);
   const blocks = page.locator('.chat-code');
   await expect(blocks).toHaveCount(3, COLD);
   const [badge, broken, plain] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
@@ -150,7 +161,7 @@ test('a fenced svg block saves as a PNG or an .svg file; a broken SVG does not',
 test('an svg mockup saves from its card and from the fullscreen viewer', async ({
   page,
 }, testInfo) => {
-  await page.goto(`/chat/${ids.chatId}`);
+  await openChat(page);
   const card = page.locator('figure:visible', { hasText: 'Renkei logo' });
   await expect(card).toBeVisible(COLD);
 
@@ -174,7 +185,7 @@ test('an svg mockup saves from its card and from the fullscreen viewer', async (
 
 test('the save buttons fit at phone width', async ({ page }, testInfo) => {
   await page.setViewportSize(MOBILE_VIEWPORT);
-  await page.goto(`/chat/${ids.chatId}`);
+  await openChat(page);
   const card = page.locator('figure:visible', { hasText: 'Renkei logo' });
   await expect(card).toBeVisible(COLD);
   await expect(
