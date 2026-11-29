@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
 import { Spinner, SkeletonCards } from '@/components/skeleton';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The "Show archived"/"Hide archived" toggle, the pager beneath the feed,
@@ -23,7 +24,12 @@ import { Spinner, SkeletonCards } from '@/components/skeleton';
  * Every href stays real (plain left-click intercepted, everything else —
  * a modifier click, a middle click, "copy link" — left to the browser).
  */
-export default function ActionableFeed({ showArchived, page, hasMore, children }: {
+export default function ActionableFeed({
+  showArchived,
+  page,
+  hasMore,
+  children,
+}: {
   showArchived: boolean;
   /** 1-based — the page this render's `children` came from. */
   page: number;
@@ -91,7 +97,7 @@ export default function ActionableFeed({ showArchived, page, hasMore, children }
               href={prevHref}
               onClick={handleClick(prevHref)}
               aria-disabled={pending}
-              className="flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} flex items-center gap-1`}
             >
               <Icon path={ICONS.chevronLeft} className="h-3.5 w-3.5" />
               Prev
@@ -105,7 +111,7 @@ export default function ActionableFeed({ showArchived, page, hasMore, children }
               href={nextHref}
               onClick={handleClick(nextHref)}
               aria-disabled={pending}
-              className="flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} flex items-center gap-1`}
             >
               Next
               <Icon path={ICONS.chevron} className="h-3.5 w-3.5" />

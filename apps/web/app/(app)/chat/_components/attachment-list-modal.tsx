@@ -6,6 +6,7 @@ import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { AttachmentView } from '@/lib/chat/views';
 import { extractStatusLabel, sizeOf } from './composer.model';
+import { buttonClass } from '@renkei/ui';
 
 /** Every file attached to the message being written, when there are too many for chips. */
 export default function AttachmentListModal({
@@ -83,11 +84,7 @@ export default function AttachmentListModal({
           })}
         </ul>
         <div className="mt-3 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
-          >
+          <button type="button" onClick={onClose} className={buttonClass('secondary')}>
             Done
           </button>
         </div>

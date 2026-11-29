@@ -24,14 +24,14 @@ const key = (classes: string) =>
 
 /** Each look, by its sorted class set → the call that makes it. */
 const LOOKS = new Map<string, string>();
-for (const variant of ['primary', 'secondary', 'danger'] as const) {
+for (const variant of ['primary', 'secondary', 'danger', 'dangerSolid'] as const) {
   for (const size of ['sm', 'md', 'lg'] as const) {
     LOOKS.set(key(buttonClass(variant, size)), `buttonClass('${variant}', '${size}')`);
   }
 }
 LOOKS.set(key(cardClass()), 'cardClass()');
 LOOKS.set(key(cardClass('none')), "cardClass('none')");
-for (const size of ['sm', 'md'] as const) {
+for (const size of ['xs', 'sm', 'md'] as const) {
   LOOKS.set(key(fieldClass(size)), `fieldClass('${size}')`);
   LOOKS.set(key(fieldClass(size, true)), `fieldClass('${size}', true)`);
 }

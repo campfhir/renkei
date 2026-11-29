@@ -13,6 +13,7 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /* ----------------------------------------------------------------------- */
 
@@ -324,8 +325,7 @@ function runSummary(run: ReindexRun | undefined, unit: string): string {
 
 type ReindexAction = 'start' | 'pause' | 'resume';
 
-const primaryButtonClass =
-  'rounded-md border border-gray-300 bg-white px-3 py-1 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800';
+const primaryButtonClass = `${buttonClass('secondary')} bg-white dark:bg-gray-900`;
 const secondaryButtonClass =
   'rounded-md px-3 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800';
 

@@ -89,6 +89,7 @@ import {
   workingLine,
   type VoiceActivity,
 } from './voice-mode.model';
+import { buttonClass } from '@renkei/ui';
 
 export type { VoiceActivity } from './voice-mode.model';
 
@@ -615,7 +616,7 @@ export default function VoiceMode({
                   type="button"
                   disabled={deciding !== null}
                   onClick={() => void decide('once')}
-                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className={buttonClass('primary', 'sm')}
                 >
                   {deciding === 'once' ? 'Allowing…' : 'Allow once'}
                 </button>
@@ -625,7 +626,7 @@ export default function VoiceMode({
                     type="button"
                     disabled={deciding !== null}
                     onClick={() => void decide('always')}
-                    className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+                    className={`${buttonClass('secondary', 'sm')} bg-white dark:bg-gray-900`}
                   >
                     {deciding === 'always' ? 'Allowing…' : 'Always allow'}
                   </button>

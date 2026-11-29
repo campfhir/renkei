@@ -104,11 +104,7 @@ export default function DownloadProjectModal({
         {ready ? (
           <ZipLink href={`/api/code/projects/${projectId}/archive`} filename={`${repoName}.zip`} />
         ) : (
-          <button
-            type="button"
-            disabled
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white opacity-50"
-          >
+          <button type="button" disabled className={`${buttonClass()} opacity-50`}>
             Download zip
           </button>
         )}
@@ -131,7 +127,7 @@ function ZipLink({ href, filename }: { href: string; filename: string }) {
       <button
         type="button"
         disabled
-        className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white opacity-70"
+        className={`${buttonClass()} flex items-center gap-1.5 opacity-70`}
       >
         <Spinner size={3.5} className="border-white/40 border-t-white" />
         Preparing…

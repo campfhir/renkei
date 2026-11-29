@@ -7,14 +7,15 @@
  *   E2E_AB=before npx playwright test ab-screens.spec.ts --project=desktop-light
  *   E2E_AB=after  npx playwright test ab-screens.spec.ts --project=desktop-light
  *
- * Each run writes test-results/ab/<label>/<theme>/<screen>.png, light and
- * dark. What the screens show is staged the same on every run — fixed
+ * Each run writes test-results/ab/<label>/<width>-<theme>/<screen>.png: a
+ * desktop and a phone width, each light and dark. What the screens show is staged the same on every run — fixed
  * names, the stand-in model's fixed reply — so the two sets differ only
  * where the look did.
  *
  * The screens: a chat with the menu beside it, the Artifacts and Memory
- * pages, the agents list, a new agent's setup and an existing agent, the
- * Code index, a code project and a code chat.
+ * pages, the agents list, a new agent's setup, an existing agent and its
+ * editor, the Code index, a code project and a code chat, Home, Connectors,
+ * Preferences and the chat projects.
  */
 
 import path from 'node:path';
@@ -26,7 +27,12 @@ import { setUpCode, stageCodeProject } from './support/code-host';
 import { settled } from './support/settle';
 
 // Adding a model to the roster, and connecting a code host for the org, are an operator's.
-test.use({ roles: ['renkei-user', 'renkei-operator'], viewport: { width: 1440, height: 900 } });
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+const WIDTHS = [
+  { name: 'desktop', viewport: { width: 1440, height: 900 } },
+  { name: 'phone', viewport: { width: 390, height: 844 } },
+];
 
 const LABEL = process.env.E2E_AB || 'after';
 const OUT = path.join(import.meta.dirname, '..', 'test-results', 'ab', LABEL);
@@ -40,22 +46,43 @@ interface Screen {
   ready: (page: Page) => ReturnType<Page['getByRole']>;
 }
 
-async function capture(page: Page, screens: Screen[]): Promise<void> {
-  for (const theme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    for (const screen of screens) {
-      await page.goto(screen.path);
-      await expect(screen.ready(page).first()).toBeVisible(COLD);
+/**
+ * The page as it will stay: a screen that sends the person on (Home to
+ * their landing page) navigates under the first look, so that look is
+ * taken again once the navigation has landed.
+ */
+async function drawn(page: Page): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await page.waitForLoadState('load');
       // The dev server's own badge is not the app's.
       await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
       await settled(page);
-      await page.screenshot({
-        path: path.join(OUT, theme, `${screen.name}.png`),
-        fullPage: true,
-        // A clock time on the page differs between two runs and is not the look.
-        mask: [page.getByText(/expires .*\d{1,2}:\d{2}/)],
-        maskColor: '#9ca3af',
-      });
+      return;
+    } catch (error) {
+      if (attempt >= 3) throw error;
+    }
+  }
+}
+
+async function capture(page: Page, screens: Screen[]): Promise<void> {
+  for (const width of WIDTHS) {
+    await page.setViewportSize(width.viewport);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      for (const screen of screens) {
+        await page.goto(screen.path);
+        await expect(screen.ready(page).first()).toBeVisible(COLD);
+        // The dev server's own badge is not the app's.
+        await drawn(page);
+        await page.screenshot({
+          path: path.join(OUT, `${width.name}-${theme}`, `${screen.name}.png`),
+          fullPage: true,
+          // A clock time on the page differs between two runs and is not the look.
+          mask: [page.getByText(/expires .*\d{1,2}:\d{2}/)],
+          maskColor: '#9ca3af',
+        });
+      }
     }
   }
 }
@@ -103,5 +130,10 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
       path: `/chat/${chatIds[0]}`,
       ready: (p) => p.getByRole('textbox', { name: 'Message' }),
     },
+    { name: '10-home', path: '/home', ready: (p) => p.getByRole('main') },
+    { name: '11-connectors', path: '/connectors', ready: heading('Connectors') },
+    { name: '12-preferences', path: '/preferences', ready: (p) => p.getByRole('main') },
+    { name: '13-chat-projects', path: '/chat/projects', ready: (p) => p.getByRole('main') },
+    { name: '14-agent-edit', path: `/agents/${agentId}/edit`, ready: (p) => p.getByRole('main') },
   ]);
 });

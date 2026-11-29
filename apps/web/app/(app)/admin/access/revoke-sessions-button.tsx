@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The administrator's non-destructive containment on the Access page: end
@@ -10,7 +11,10 @@ import { reportFetchFailure } from '@/lib/fetch-json';
  * of theirs is removed — they sign in again — so one confirmation is
  * enough, unlike the key shred beside it.
  */
-export default function RevokeSessionsButton({ subject, displayName }: {
+export default function RevokeSessionsButton({
+  subject,
+  displayName,
+}: {
   subject: string;
   displayName: string;
 }) {
@@ -76,7 +80,7 @@ export default function RevokeSessionsButton({ subject, displayName }: {
         type="button"
         onClick={() => void revoke()}
         disabled={busy || pending}
-        className="rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+        className={buttonClass('secondary', 'sm')}
         title="End every browser session and MCP client token this person holds"
         data-testid={`revoke-sessions-${subject}`}
       >

@@ -29,6 +29,7 @@ import {
   stopLabel,
   subagentModalReducer,
 } from './subagent-modal.model';
+import { buttonClass } from '@renkei/ui';
 
 const POLL_MS = 3_000;
 
@@ -199,7 +200,7 @@ export default function SubagentModal({
                 data-subagent-stop
                 onClick={() => void stop()}
                 disabled={!canStop(state, isOwner)}
-                className="ml-auto rounded-md border border-red-300 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40"
+                className={`${buttonClass('danger', 'sm')} ml-auto`}
               >
                 {stopLabel(state)}
               </button>

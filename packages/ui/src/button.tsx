@@ -1,7 +1,8 @@
 /**
  * Buttons. One primary action per place (blue), secondary beside it
- * (outlined), danger for what cannot be taken back (red outline), quiet
- * for an action in a row that should not shout.
+ * (outlined), danger for what cannot be taken back (red outline) and
+ * dangerSolid for the last press that does it (filled red, in a confirm
+ * dialog), quiet for an action in a row that should not shout.
  *
  * `buttonClass` is the look alone, for something that is not a <button>
  * but reads as one — a link that starts a flow, a <summary>. `Button` is
@@ -11,7 +12,7 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { cx } from './cx';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'quiet';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerSolid' | 'quiet';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const SIZE: Record<ButtonSize, string> = {
@@ -25,6 +26,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: 'border border-gray-300 hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900',
   danger:
     'border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40',
+  dangerSolid: 'bg-red-600 font-medium text-white hover:bg-red-700',
   quiet:
     'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100',
 };

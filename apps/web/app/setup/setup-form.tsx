@@ -3,7 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { SETUP_SECRET_HEADER } from '@/lib/setup-secret-header';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { labelClass } from '@renkei/ui';
+import { buttonClass, labelClass } from '@renkei/ui';
 
 interface Fields {
   discoveryEndpoint: string;
@@ -94,7 +94,7 @@ export default function SetupForm() {
         </p>
         <a
           href="/api/auth/oidc/login"
-          className="mt-3 inline-block rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+          className={`${buttonClass('primary', 'lg')} mt-3 inline-block`}
         >
           Sign in
         </a>
@@ -231,11 +231,7 @@ export default function SetupForm() {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700 disabled:bg-blue-400"
-      >
+      <button type="submit" disabled={saving} className={buttonClass('primary', 'lg')}>
         {saving ? 'Saving…' : 'Save and continue'}
       </button>
     </form>

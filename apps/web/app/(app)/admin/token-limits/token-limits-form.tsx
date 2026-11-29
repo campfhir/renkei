@@ -196,7 +196,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                   { exempt: !person.exempt }
                 )
               }
-              className="rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary', 'sm')}
             >
               {person.exempt ? 'Apply limits' : 'Make unlimited'}
             </button>
@@ -208,7 +208,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                   open ? { type: 'boostClosed' } : { type: 'boostOpened', subject: person.subject }
                 )
               }
-              className="rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary', 'sm')}
             >
               {open ? 'Cancel' : 'Grant boost'}
             </button>

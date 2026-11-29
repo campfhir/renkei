@@ -554,7 +554,7 @@ export default function ProjectView({
                             ? 'Have a model rewrite these instructions — you review it before anything is saved'
                             : 'Write some instructions first'
                         }
-                        className="flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                        className={`${buttonClass('secondary', 'sm')} flex shrink-0 items-center gap-1`}
                       >
                         <Icon path={ICONS.sparkles} className="h-3.5 w-3.5" />
                         Refine

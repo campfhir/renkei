@@ -147,7 +147,7 @@ export default function MemoryIndex({
                       type="button"
                       disabled={busy || !editValue.trim()}
                       onClick={() => void saveEdit(entry.id)}
-                      className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                      className={buttonClass('primary', 'sm')}
                     >
                       Save
                     </button>
@@ -155,7 +155,7 @@ export default function MemoryIndex({
                       type="button"
                       disabled={busy}
                       onClick={cancelEdit}
-                      className="rounded-md border border-gray-300 px-3 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                      className={buttonClass('secondary', 'sm')}
                     >
                       Cancel
                     </button>

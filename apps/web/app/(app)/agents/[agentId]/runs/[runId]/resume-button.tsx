@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { resumeAgentRun } from '@/lib/agents/invoke-client';
 import ConfirmRunModal from '../../../confirm-run-modal';
+import { buttonClass } from '@renkei/ui';
 
 const GUIDANCE_MAX = 2_000;
 
@@ -108,7 +109,7 @@ export default function ResumeButton({
               type="button"
               onClick={() => void resume()}
               disabled={busy}
-              className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+              className={buttonClass('primary', 'sm')}
             >
               {busy ? 'Resuming…' : 'Resume run'}
             </button>

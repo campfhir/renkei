@@ -79,7 +79,7 @@ export default function ApprovalActions({ itemId }: { itemId: string }): React.R
         <button
           onClick={() => void decide('decline')}
           disabled={busy || pending}
-          className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+          className={buttonClass('danger')}
         >
           Decline
         </button>

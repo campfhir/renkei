@@ -21,6 +21,7 @@ import type {
   FindingSeverity,
   OptimizationFinding,
 } from '@/lib/agents/optimization-report';
+import { buttonClass } from '@renkei/ui';
 
 const POLL_MS = 3_000;
 
@@ -73,7 +74,10 @@ function Finding({ finding }: { finding: OptimizationFinding }) {
 
 type DraftState = 'queued' | 'running' | 'succeeded' | 'failed' | null;
 
-export default function ImprovePanel({ agentId, initial }: {
+export default function ImprovePanel({
+  agentId,
+  initial,
+}: {
   agentId: string;
   initial: AgentOptimization | null;
 }) {
@@ -182,7 +186,7 @@ export default function ImprovePanel({ agentId, initial }: {
           type="button"
           disabled={starting || inFlight}
           onClick={() => void start()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {inFlight ? 'Analyzing…' : starting ? 'Starting…' : analyzeLabel}
         </button>
@@ -264,7 +268,7 @@ export default function ImprovePanel({ agentId, initial }: {
                       </p>
                       <Link
                         href={`/agents/${agentId}/edit`}
-                        className="mt-1.5 inline-block rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700"
+                        className={`${buttonClass()} mt-1.5 inline-block`}
                       >
                         Review in the builder
                       </Link>

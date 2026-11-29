@@ -28,6 +28,7 @@ import {
   shareIntro,
   shareReducer,
 } from './share-modal.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function ShareModal({
   kind,
@@ -155,7 +156,7 @@ export default function ShareModal({
               type="button"
               disabled={!canShare(state)}
               onClick={() => void add()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Share
             </button>

@@ -29,8 +29,7 @@ interface EntryView {
 }
 
 const primaryButton = buttonClass();
-const secondaryButton =
-  'rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-900';
+const secondaryButton = buttonClass('secondary');
 
 interface Crumb {
   name: string;

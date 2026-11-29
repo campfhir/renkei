@@ -33,7 +33,7 @@ import {
   type ModelRow,
   type ModelUsage,
 } from './model-forms.model';
-import { cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 const inputClass = fieldClass();
 /** The same categories @renkei/agent-llm's PROVIDER_RETENTIONS names (kept local: this is a client component). */
@@ -271,7 +271,7 @@ export default function ModelForms() {
                 type="button"
                 onClick={() => dispatch({ type: 'removeCancelled' })}
                 disabled={state.removing.sending}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -279,7 +279,7 @@ export default function ModelForms() {
                 type="button"
                 onClick={() => void remove()}
                 disabled={!removal.canConfirm}
-                className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={buttonClass('dangerSolid')}
               >
                 {removal.confirmLabel}
               </button>
@@ -834,11 +834,7 @@ export default function ModelForms() {
             ) : null}
 
             <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
+              <button type="submit" disabled={saving} className={buttonClass()}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
               <button

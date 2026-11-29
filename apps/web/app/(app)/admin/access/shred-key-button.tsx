@@ -13,6 +13,7 @@ import {
   removeKeyPath,
   shredReducer,
 } from './shred-key-button.model';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The administrator's one irreversible act on the Access page: removing a
@@ -69,7 +70,7 @@ export default function ShredKeyButton({
         type="button"
         onClick={() => void shred()}
         disabled={state.busy || pending}
-        className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20"
+        className={buttonClass('danger', 'sm')}
         title="Remove this person's encryption key; nothing of theirs can be read again"
         data-testid={`shred-key-${subject}`}
       >

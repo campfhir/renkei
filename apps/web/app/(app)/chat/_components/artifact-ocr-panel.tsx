@@ -61,7 +61,7 @@ export default function OcrPanel({
                 setBusy(true);
                 void onStart(item).finally(() => setBusy(false));
               }}
-              className="mt-2 rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} mt-2`}
             >
               Start it again
             </button>

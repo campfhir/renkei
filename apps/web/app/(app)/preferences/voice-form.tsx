@@ -248,7 +248,7 @@ export default function VoiceForm({
           type="button"
           onClick={() => sample.preview(prefs.voice, locale)}
           title={playing ? 'Stop the sample' : `A sentence in ${localeLabel(locale)}`}
-          className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+          className={buttonClass('secondary')}
         >
           {playing ? 'Stop' : 'Preview'}
         </button>

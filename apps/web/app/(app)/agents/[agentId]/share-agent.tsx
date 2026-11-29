@@ -5,6 +5,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The owner's sharing control, opened from the overview header's Share
@@ -184,7 +185,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
           type="button"
           disabled={busy || !pickedSubject}
           onClick={() => void grant()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           Grant access
         </button>
@@ -235,11 +236,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
     </div>
   );
 }
-export default function ShareAgentButton({
-  agentId,
-}: {
-  agentId: string;
-}) {
+export default function ShareAgentButton({ agentId }: { agentId: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -257,7 +254,7 @@ export default function ShareAgentButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+        className={`${buttonClass('secondary')} inline-flex items-center gap-1.5`}
         {...shareAnchor}
       >
         <Icon path={ICONS.share} />

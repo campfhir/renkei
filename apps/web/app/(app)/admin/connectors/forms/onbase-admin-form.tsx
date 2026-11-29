@@ -294,7 +294,7 @@ export function OnBaseAdminForm({ origin }: { origin: string | null }) {
             type="button"
             onClick={() => void testConnection()}
             disabled={testing || !apiBaseUrl.trim() || !idpIssuer.trim()}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={buttonClass('secondary', 'lg')}
           >
             {testing ? 'Testing…' : 'Test connection'}
           </button>

@@ -435,7 +435,7 @@ export function AgentBuilder({
               <button
                 type="button"
                 onClick={() => void loadPendingDraft()}
-                className="rounded-md bg-blue-600 px-2 py-1 font-medium text-white hover:bg-blue-700"
+                className={buttonClass('primary', 'sm')}
               >
                 Load it
               </button>
@@ -693,7 +693,7 @@ export function AgentBuilder({
                 type="button"
                 onClick={handleSave}
                 disabled={saveDisabled}
-                className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                className={buttonClass()}
                 {...saveAnchor}
               >
                 {saveLabel(state)}
@@ -832,7 +832,7 @@ export function AgentBuilder({
               type="button"
               onClick={handleSave}
               disabled={saveDisabled}
-              className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className={buttonClass()}
             >
               {saveLabel(state)}
             </button>

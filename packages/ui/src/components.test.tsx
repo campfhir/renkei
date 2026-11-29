@@ -46,6 +46,8 @@ describe('a button', () => {
     expect(buttonClass('secondary')).toContain('dark:border-gray-700');
     expect(buttonClass('danger')).toContain('text-red-700');
     expect(buttonClass('danger')).toContain('dark:text-red-300');
+    // The press that does it, in a confirm dialog, is filled.
+    expect(buttonClass('dangerSolid')).toContain('bg-red-600');
   });
 
   it('does not submit a form unless it is asked to', () => {
@@ -97,6 +99,7 @@ describe('form fields', () => {
     expect(fieldClass()).toBe(
       'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900'
     );
+    expect(fieldClass('xs')).toContain('px-2 py-1 text-xs');
     expect(html(<Input />)).toContain(`class="${fieldClass()}"`);
     expect(html(<Select />)).toContain(`class="${fieldClass()}"`);
   });

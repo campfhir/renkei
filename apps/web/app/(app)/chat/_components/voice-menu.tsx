@@ -46,6 +46,7 @@ import {
   effectiveLocale,
   localesOnOffer,
 } from './voice-picker.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function VoiceMenu({
   prefs,
@@ -303,7 +304,7 @@ export default function VoiceMenu({
                   onClick={() => sample.preview(prefs.voice, locale)}
                   aria-pressed={hearing}
                   title={hearing ? 'Stop the sample' : `Hear a sample in ${localeLabel(locale)}`}
-                  className="mt-0.5 flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+                  className={`${buttonClass('secondary', 'sm')} mt-0.5 flex shrink-0 items-center gap-1`}
                 >
                   <Icon path={hearing ? ICONS.stop : ICONS.play} className="h-3.5 w-3.5" />
                   {hearing ? 'Stop' : 'Hear'}

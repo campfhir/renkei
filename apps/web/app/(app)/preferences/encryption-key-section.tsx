@@ -120,8 +120,7 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
   }
 
   const automationOn = automationOnFor(status);
-  const button =
-    'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
+  const button = buttonClass('secondary');
   const primary = buttonClass();
 
   return (

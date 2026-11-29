@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import { buttonClass } from '@renkei/ui';
 
 export default function CopyDebugButton({ text }: { text: string }): React.ReactNode {
   const [copied, setCopied] = useState(false);
@@ -30,11 +31,7 @@ export default function CopyDebugButton({ text }: { text: string }): React.React
   };
 
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
-    >
+    <button type="button" onClick={copy} className={buttonClass('secondary', 'sm')}>
       {copied ? 'Copied ✓' : 'Copy for debugging'}
     </button>
   );

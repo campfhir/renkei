@@ -93,8 +93,7 @@ const PATH = '/chat/artifacts';
 
 const pagerButton =
   'flex h-7 w-7 items-center justify-center rounded-md border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900';
-const smallButton =
-  'rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900';
+const smallButton = buttonClass('secondary', 'sm');
 
 export default function ArtifactsIndex({
   page,

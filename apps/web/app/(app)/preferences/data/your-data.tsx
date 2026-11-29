@@ -36,8 +36,7 @@ import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 const IMPORT_URL = '/api/account/import';
 const BUTTON = buttonClass();
 const CARD = cardClass();
-const LINK_BUTTON =
-  'inline-flex items-center rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 aria-disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
+const LINK_BUTTON = `${buttonClass('secondary')} inline-flex items-center aria-disabled:opacity-50`;
 
 export default function YourData() {
   const [state, dispatch] = useReducer(yourDataReducer, undefined, initYourData);

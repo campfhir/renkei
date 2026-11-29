@@ -351,7 +351,7 @@ export default function AdManagerList({
                       setOpenId(null);
                       setError(null);
                     }}
-                    className="rounded-md border border-gray-200 px-2.5 py-1 text-xs hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-900"
+                    className={buttonClass('secondary', 'sm')}
                   >
                     Cancel
                   </button>

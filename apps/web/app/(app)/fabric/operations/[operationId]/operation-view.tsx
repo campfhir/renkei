@@ -25,6 +25,7 @@ import {
   readPart,
   selectedPart,
 } from './operation-view.model';
+import { buttonClass } from '@renkei/ui';
 
 function save(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
@@ -127,7 +128,7 @@ export default function OperationView({ initial }: { initial: FabricOperationVie
               <button
                 type="button"
                 onClick={() => save(downloadName(state, part.path), part.text ?? '')}
-                className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary', 'sm')}
               >
                 Download
               </button>

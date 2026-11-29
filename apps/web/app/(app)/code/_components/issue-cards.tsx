@@ -17,12 +17,13 @@ import ExternalLink from '@/components/external-link';
 import { getJson } from '@/lib/fetch-json';
 import Pill from './pill';
 import { cardLine, issueCardsOf, type IssueCard } from './issue-cards.model';
+import { buttonClass } from '@renkei/ui';
 
 function Card({ icon, card }: { icon: string; card: IssueCard }) {
   return (
     <ExternalLink
       href={card.url}
-      className="flex min-w-0 items-center gap-2 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900"
+      className={`${buttonClass('secondary')} flex min-w-0 items-center gap-2`}
     >
       <Icon path={icon} className="h-4 w-4 shrink-0 text-gray-400" />
       <span className="min-w-0 flex-1">

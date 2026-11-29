@@ -573,7 +573,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'envRemoved', index })}
-                className="rounded-md border border-gray-300 px-2 py-2 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary', 'sm')}
                 aria-label={`Remove variable ${row.name || index + 1}`}
               >
                 Remove
@@ -607,7 +607,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
           type="button"
           onClick={() => void test()}
           disabled={!canTest(state)}
-          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary', 'lg')}
         >
           {testLabel(state)}
         </button>
@@ -616,7 +616,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
             type="button"
             onClick={() => void cancelTest()}
             disabled={!canCancelTest(state)}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={buttonClass('secondary', 'lg')}
           >
             {cancelTestLabel(state)}
           </button>

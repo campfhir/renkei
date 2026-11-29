@@ -116,7 +116,7 @@ export default function ShareConfigForm({ shareId }: { shareId: string }) {
           type="button"
           disabled={busy}
           onClick={() => void remove()}
-          className="ml-auto rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+          className={`${buttonClass('danger')} ml-auto`}
         >
           Delete share
         </button>

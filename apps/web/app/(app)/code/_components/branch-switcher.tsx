@@ -44,6 +44,7 @@ import {
   initialBranch,
   type HostBranch,
 } from './branch-switcher.model';
+import { buttonClass } from '@renkei/ui';
 
 /** The branch list + switch mechanics behind the modal picker. */
 function useBranchSwitch(base: string, discardBase: string, branch: string | null) {
@@ -121,7 +122,7 @@ function SwitchBlockedNotice({
             type="button"
             onClick={onDiscard}
             disabled={discarding}
-            className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            className={buttonClass('dangerSolid', 'sm')}
           >
             {notice.discard}
           </button>

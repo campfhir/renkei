@@ -193,7 +193,7 @@ export default function ToolsDialog({
           aria-label="Tools"
           title="Which tools the assistant may use"
           {...toolsAnchor}
-          className="flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+          className={`${buttonClass('secondary', 'sm')} flex items-center gap-1.5`}
         >
           <Icon path={ICONS.tool} className="h-4 w-4" />
           <span className="hidden sm:inline">Tools</span>

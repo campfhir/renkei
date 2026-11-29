@@ -1474,7 +1474,7 @@ export default function ChatThread({
                 <button
                   type="button"
                   onClick={() => lastPrompt.current && void submit(lastPrompt.current)}
-                  className="rounded-md border border-gray-300 px-3 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={buttonClass('secondary', 'sm')}
                 >
                   Retry
                 </button>

@@ -168,7 +168,7 @@ export default function StorageForm({ initial }: { initial: StorageView | null }
           type="button"
           onClick={() => void test()}
           disabled={busy !== null}
-          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary', 'lg')}
         >
           {busy === 'test' ? 'Testing…' : 'Test connection'}
         </button>

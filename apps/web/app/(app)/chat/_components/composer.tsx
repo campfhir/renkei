@@ -69,6 +69,7 @@ import {
   type QueuedComposerItem,
   stopBesideSend,
 } from './composer.model';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * Dictation, when the org has a voice service: a microphone beside the
@@ -772,11 +773,7 @@ export default function Composer({
               </span>
             </label>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <button
-                type="button"
-                onClick={confirmDrop}
-                className="rounded bg-blue-600 px-2.5 py-1 font-medium text-white hover:bg-blue-700"
-              >
+              <button type="button" onClick={confirmDrop} className={buttonClass('primary', 'sm')}>
                 Add
               </button>
               <button

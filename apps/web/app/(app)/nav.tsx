@@ -16,6 +16,7 @@ import { shouldRefreshOnReturn, type ReturnEvent } from './chat/_components/chat
 import { OmniSearch, type OmniPage } from './omni-search';
 import { GlobalShortcuts } from './global-shortcuts';
 import { scrollToHash } from '@/lib/hash-scroll';
+import { buttonClass } from '@renkei/ui';
 
 interface NavProps {
   /** Display name from the identity spine, falling back to email/subject. */
@@ -402,7 +403,7 @@ export default function AppNav({
                       prefetch={false}
                       aria-label={item.plus.label}
                       title={item.plus.label}
-                      className="flex items-center gap-0.5 rounded-md border border-gray-300 px-1.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+                      className={`${buttonClass('secondary', 'sm')} flex items-center gap-0.5`}
                     >
                       <Icon path={ICONS.plus} className="h-3.5 w-3.5" strokeWidth={2.4} />
                       New

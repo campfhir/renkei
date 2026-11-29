@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 const OPTIONS = [
   { days: 7, label: '1 week' },
@@ -56,7 +57,7 @@ export function RetentionForm({ current }: { current: number }) {
               setState('saved');
             }
           }}
-          className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white disabled:opacity-50"
+          className={buttonClass()}
         >
           {state === 'saving' ? 'Saving…' : 'Save'}
         </button>

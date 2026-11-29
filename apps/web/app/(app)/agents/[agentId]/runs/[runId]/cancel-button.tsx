@@ -11,6 +11,7 @@ import { useReducer } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { canPress, cancelLabel, cancelReducer, initialCancelState } from './cancel-button.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function CancelButton({ agentId, runId }: { agentId: string; runId: string }) {
   const { refresh, pending } = useRefresh();
@@ -38,7 +39,7 @@ export default function CancelButton({ agentId, runId }: { agentId: string; runI
         onClick={() => void cancel()}
         disabled={!canPress(state) || pending}
         title="Stop this run — it will not go any further"
-        className="rounded-md border border-red-300 px-2 py-0.5 text-xs font-medium text-red-700 hover:border-red-500 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+        className={buttonClass('danger', 'sm')}
       >
         {cancelLabel(state)}
       </button>

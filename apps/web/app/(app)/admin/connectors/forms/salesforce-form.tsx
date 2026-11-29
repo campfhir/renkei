@@ -39,6 +39,7 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The Salesforce connectors — one per Salesforce org the organization works
@@ -155,7 +156,7 @@ function SalesforceConnectorsForm({
         <button
           type="button"
           onClick={() => setEditing('__new__')}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary')}
         >
           {addButtonLabel(kind, connectors.length)}
         </button>
@@ -204,7 +205,7 @@ function ConnectorSummary({
         type="button"
         onClick={onEdit}
         aria-label={`Edit ${connector.name}`}
-        className="mt-3 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
+        className={`${buttonClass('secondary')} mt-3`}
       >
         Edit
       </button>
@@ -447,7 +448,7 @@ function ConnectorEditor({
                 <button
                   type="button"
                   onClick={() => void remove()}
-                  className="rounded-md bg-red-600 px-2 py-1 text-white"
+                  className={buttonClass('dangerSolid', 'sm')}
                 >
                   Yes, remove
                 </button>

@@ -3,9 +3,9 @@
  * label above one and the hint under it. `Field` puts the three together
  * and ties the label to its control.
  *
- * Two sizes, the two the app already uses: `md` in a form that is the
- * page (a connector's settings), `sm` in a dense one (a row editor, a
- * filter bar).
+ * Three sizes: `md` in a form that is the page (a connector's settings),
+ * `sm` in a dense one (a row editor, a dialog), `xs` in a toolbar or a
+ * table cell, where the text is small too.
  */
 
 import {
@@ -17,9 +17,13 @@ import {
 } from 'react';
 import { cx } from './cx';
 
-export type FieldSize = 'sm' | 'md';
+export type FieldSize = 'xs' | 'sm' | 'md';
 
-const PAD: Record<FieldSize, string> = { sm: 'px-2 py-1.5', md: 'px-3 py-2' };
+const PAD: Record<FieldSize, string> = {
+  xs: 'px-2 py-1 text-xs',
+  sm: 'px-2 py-1.5 text-sm',
+  md: 'px-3 py-2 text-sm',
+};
 
 /** A control's classes; full width unless `fit`. */
 export function fieldClass(size: FieldSize = 'md', fit = false): string {
@@ -27,7 +31,7 @@ export function fieldClass(size: FieldSize = 'md', fit = false): string {
     !fit && 'w-full',
     'rounded-md border border-gray-300 bg-white',
     PAD[size],
-    'text-sm dark:border-gray-700 dark:bg-gray-900'
+    'dark:border-gray-700 dark:bg-gray-900'
   );
 }
 

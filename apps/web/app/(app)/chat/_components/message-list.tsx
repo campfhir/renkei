@@ -109,6 +109,7 @@ import { isAskFormAnswers } from '@/lib/chat/ask-form';
 import { formLaterOf, type AskFormLater } from './ask-form-card.model';
 import WidgetCard from './widget-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 /** A call's line as the model words it: a sentence, or a verb and the tool's name. */
 function CallLineText({ line, name }: { line: CallLine; name: string }) {
@@ -996,7 +997,7 @@ function SubagentCard({
           <button
             type="button"
             onClick={() => onShow(step.block.id)}
-            className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+            className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
           >
             <Icon path={ICONS.history} className="h-3.5 w-3.5" />
             {view.transcriptLabel}
@@ -1154,7 +1155,7 @@ function MilestoneCard({
               <button
                 type="button"
                 onClick={() => code.onShowCommit(commit.sha)}
-                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
               >
                 <Icon path={ICONS.diff} className="h-3.5 w-3.5" />
                 View diff
@@ -1163,7 +1164,7 @@ function MilestoneCard({
             {view.link ? (
               <ExternalLink
                 href={view.link.url}
-                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
               >
                 <Icon path={ICONS.externalLink} className="h-3.5 w-3.5" />
                 {view.link.label}

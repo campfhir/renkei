@@ -23,7 +23,7 @@ import { Icon, ICONS } from '@/components/icons';
 import type { AfterProcessingValue } from '@/lib/batch-jobs/pipeline-form-value';
 import FolderPicker from './new/folder-picker';
 import { LoadingLine } from '@/components/skeleton';
-import { fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export type GroupingStrategy = 'whole-file' | 'filename-pattern';
 
@@ -201,7 +201,7 @@ export default function SourceFields({
             type="button"
             disabled={!selectedShare}
             onClick={() => setPickerOpen('source')}
-            className="flex shrink-0 items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary', 'lg')} flex shrink-0 items-center gap-1.5`}
           >
             <Icon path={ICONS.folder} className="h-4 w-4" />
             Browse…
@@ -407,7 +407,7 @@ export default function SourceFields({
                 type="button"
                 disabled={!destinationShare}
                 onClick={() => setPickerOpen('destination')}
-                className="flex shrink-0 items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={`${buttonClass('secondary', 'lg')} flex shrink-0 items-center gap-1.5`}
               >
                 <Icon path={ICONS.folder} className="h-4 w-4" />
                 Browse…

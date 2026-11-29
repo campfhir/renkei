@@ -32,6 +32,7 @@ import SharedWithPanel from './shared-with-panel';
 import ImprovePanel from './improve-panel';
 import { latestOptimization } from '@/lib/agents/optimization-store';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 const TOOL_USAGE_WINDOW_DAYS = 30;
 
@@ -133,7 +134,7 @@ export default async function AgentOverviewPage({
       <CoachTarget name="agent-edit" as="span" className="inline-flex">
         <Link
           href={`/agents/${agentId}/edit`}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700"
+          className={`${buttonClass()} inline-flex items-center gap-1.5`}
         >
           <Icon path={ICONS.pencil} />
           Edit
@@ -219,7 +220,7 @@ export default async function AgentOverviewPage({
                   <Link
                     href={`/chat/new?agent=${encodeURIComponent(agentId)}`}
                     title={`Start a chat addressed to ${agent.name}: it takes the task and replies there`}
-                    className="rounded-md border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                    className={buttonClass('secondary', 'sm')}
                   >
                     Ask in a chat
                   </Link>

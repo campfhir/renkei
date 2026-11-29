@@ -55,6 +55,7 @@ import {
   visibleRows,
   type NotificationCard,
 } from './notifications-list.model';
+import { buttonClass } from '@renkei/ui';
 
 export type { NotificationCard } from './notifications-list.model';
 
@@ -282,7 +283,7 @@ export default function NotificationsList({
             disabled={state.markingAll}
             onClick={() => void markAllRead()}
             {...markAllAnchor}
-            className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary')} flex items-center gap-1.5`}
           >
             <Icon path={ICONS.check} className="h-4 w-4" />
             {state.markingAll ? 'Marking…' : 'Mark all as read'}
@@ -626,7 +627,7 @@ export default function NotificationsList({
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'selectNone' })}
-                  className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={`${buttonClass('secondary')} flex items-center gap-1.5`}
                 >
                   <Icon path={ICONS.checkbox} className="h-4 w-4" />
                   Select none
@@ -635,7 +636,7 @@ export default function NotificationsList({
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'selectAll', ids: visible.map((row) => row.id) })}
-                  className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={`${buttonClass('secondary')} flex items-center gap-1.5`}
                 >
                   <Icon path={ICONS.checkboxChecked} className="h-4 w-4" />
                   Select all
@@ -675,7 +676,7 @@ export default function NotificationsList({
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'deleteAsked', ids: [...selected] })}
-                className="flex items-center justify-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+                className={`${buttonClass('dangerSolid')} flex items-center justify-center gap-1.5`}
               >
                 <Icon path={ICONS.trash} className="h-4 w-4" />
                 Delete
@@ -709,7 +710,7 @@ export default function NotificationsList({
                 type="button"
                 disabled={busy}
                 onClick={() => dispatch({ type: 'deleteCancelled' })}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -717,7 +718,7 @@ export default function NotificationsList({
                 type="button"
                 disabled={busy}
                 onClick={() => void deleteIds(confirming)}
-                className="flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={`${buttonClass('dangerSolid')} flex items-center gap-1.5`}
               >
                 <Icon path={ICONS.trash} className="h-4 w-4" />
                 {busy ? 'Deleting…' : 'Delete'}

@@ -254,7 +254,7 @@ export default function LibraryView({
                 <button
                   type="button"
                   onClick={() => copy(prompt)}
-                  className="rounded border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={buttonClass('secondary', 'sm')}
                 >
                   {copied === prompt.id ? 'Copied' : 'Copy'}
                 </button>

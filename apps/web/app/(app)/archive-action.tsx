@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * Archive/unarchive control for one decided card. Archiving only changes
@@ -54,7 +55,7 @@ export default function ArchiveAction({
       <button
         onClick={() => void toggle()}
         disabled={busy || pending}
-        className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-900"
+        className={buttonClass('secondary', 'sm')}
       >
         {archived ? 'Unarchive' : 'Archive'}
       </button>

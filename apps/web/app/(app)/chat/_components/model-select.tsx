@@ -44,6 +44,7 @@ import {
   showsSearch,
   type MenuPlacement,
 } from './model-select.model';
+import { buttonClass } from '@renkei/ui';
 
 /** The chat's mode switch: Auto in a code project, Temporary on a chat not yet begun. */
 export interface ChatMode {
@@ -104,7 +105,7 @@ function ContextRows({ view, onCompact }: { view: MeterView; onCompact: (() => v
         <button
           type="button"
           onClick={onCompact}
-          className="shrink-0 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+          className={`${buttonClass('secondary', 'sm')} shrink-0`}
         >
           Compact
         </button>

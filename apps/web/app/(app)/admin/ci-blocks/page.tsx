@@ -23,10 +23,7 @@ export default async function AdminCiBlocksPage(): Promise<React.ReactNode> {
             uses the same catalogue.
           </p>
         </div>
-        <Link
-          href="/admin/ci-blocks/new?draft=ai"
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <Link href="/admin/ci-blocks/new?draft=ai" className={buttonClass('secondary')}>
           Draft a block with AI
         </Link>
         <Link href="/admin/ci-blocks/new" className={buttonClass()}>

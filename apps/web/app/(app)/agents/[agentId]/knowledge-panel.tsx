@@ -137,7 +137,7 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
                   type="button"
                   disabled={busy}
                   onClick={() => void removeMany(true)}
-                  className="rounded-md bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                  className={buttonClass('dangerSolid', 'sm')}
                 >
                   Really delete all {notes.length}
                 </button>

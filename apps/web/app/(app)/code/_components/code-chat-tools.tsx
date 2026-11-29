@@ -291,8 +291,7 @@ export function ChangesBadge({ tools }: { tools: CodeChatToolsHandle }) {
   );
 }
 
-const toolButtonClass =
-  'flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900';
+const toolButtonClass = `${buttonClass('secondary', 'sm')} flex items-center gap-1.5`;
 
 /** The three buttons as the wide title bar shows them. */
 export function CodeChatButtons({

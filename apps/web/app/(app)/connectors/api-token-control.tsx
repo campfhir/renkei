@@ -124,23 +124,20 @@ export default function ApiTokenControl({ savedFor }: { savedFor: string | null 
               <button
                 onClick={() => void remove()}
                 disabled={busy}
-                className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={buttonClass('dangerSolid')}
               >
                 {busy ? 'Removing…' : 'Yes, remove it'}
               </button>
               <button
                 onClick={() => setConfirming(false)}
                 disabled={busy}
-                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                className={buttonClass('secondary')}
               >
                 Keep it
               </button>
             </>
           ) : (
-            <button
-              onClick={() => setConfirming(true)}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-            >
+            <button onClick={() => setConfirming(true)} className={buttonClass('secondary')}>
               Remove API token
             </button>
           )}

@@ -19,6 +19,7 @@ import {
   partitionRequests,
   rowReducer,
 } from './size-requests.model';
+import { buttonClass } from '@renkei/ui';
 
 function Row({ item }: { item: SizeRequestView }) {
   const router = useRouter();
@@ -79,7 +80,7 @@ function Row({ item }: { item: SizeRequestView }) {
           type="button"
           disabled={state.busy}
           onClick={() => void decide('approved')}
-          className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white disabled:opacity-50"
+          className={buttonClass()}
         >
           Approve
         </button>

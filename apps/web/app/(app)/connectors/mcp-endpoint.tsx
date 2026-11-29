@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
-import { cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 /**
  * The MCP endpoint URL with a copy button — the artifact a user pastes into
@@ -75,7 +75,7 @@ export default function McpEndpoint() {
           <button
             onClick={() => void copy()}
             disabled={!url}
-            className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary')} shrink-0`}
           >
             {copied ? 'Copied' : 'Copy'}
           </button>

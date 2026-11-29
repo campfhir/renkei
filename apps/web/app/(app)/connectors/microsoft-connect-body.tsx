@@ -185,7 +185,7 @@ export default function MicrosoftConnectBody({
               <button
                 onClick={() => void disconnect()}
                 disabled={state.busy}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={`${buttonClass('dangerSolid', 'lg')} flex-1`}
               >
                 {state.busy ? 'Disconnecting…' : 'Yes, disconnect'}
               </button>
@@ -216,7 +216,7 @@ export default function MicrosoftConnectBody({
               </a>
               <button
                 onClick={() => dispatch({ type: 'disconnectAsked' })}
-                className="rounded-lg border border-red-300 px-4 py-2 text-sm text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20"
+                className={buttonClass('danger', 'lg')}
               >
                 Disconnect
               </button>

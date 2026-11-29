@@ -13,6 +13,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { useDismiss } from '@/lib/use-dismiss';
 import type { AttachmentView } from '@/lib/chat/views';
 import ArtifactModal from './artifact-modal';
+import { buttonClass } from '@renkei/ui';
 
 function iconFor(contentType: string): string {
   if (contentType.startsWith('image/')) return ICONS.fileImage;
@@ -27,11 +28,7 @@ function sizeOf(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function ArtifactsMenu({
-  artifacts,
-}: {
-  artifacts: AttachmentView[];
-}) {
+export default function ArtifactsMenu({ artifacts }: { artifacts: AttachmentView[] }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<AttachmentView | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -48,7 +45,7 @@ export default function ArtifactsMenu({
         aria-expanded={open}
         aria-label={`Artifacts (${artifacts.length})`}
         title="Files the assistant produced"
-        className="flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+        className={`${buttonClass('secondary', 'sm')} flex items-center gap-1.5`}
       >
         <Icon path={ICONS.file} className="h-4 w-4" />
         <span className="hidden sm:inline">Artifacts</span>
@@ -91,9 +88,7 @@ export default function ArtifactsMenu({
           </ul>
         </div>
       ) : null}
-      {chosen ? (
-        <ArtifactModal artifact={chosen} onClose={() => setChosen(null)} />
-      ) : null}
+      {chosen ? <ArtifactModal artifact={chosen} onClose={() => setChosen(null)} /> : null}
     </div>
   );
 }

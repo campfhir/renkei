@@ -29,10 +29,8 @@ import { buttonClass } from '@renkei/ui';
 const inputClass =
   'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
 const primaryButton = buttonClass();
-const dangerButton =
-  'rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50';
-const secondaryButton =
-  'rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-900';
+const dangerButton = buttonClass('dangerSolid');
+const secondaryButton = buttonClass('secondary');
 
 interface ShareView {
   id: string;

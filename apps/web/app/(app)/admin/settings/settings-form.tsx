@@ -26,7 +26,7 @@ import {
   type EditableSettings,
   type NumericSetting,
 } from './settings-form.model';
-import { cardClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 export type { EditableSettings } from './settings-form.model';
 
@@ -705,7 +705,7 @@ export function SettingsForm({
             type="button"
             disabled={!canSave(state)}
             onClick={() => void save()}
-            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            className={buttonClass()}
           >
             {saveLabel(state)}
           </button>

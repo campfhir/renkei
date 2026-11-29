@@ -38,10 +38,7 @@ export default async function BatchJobsPage({
         <h1 className="min-w-0 truncate text-xl font-bold">Batch Jobs</h1>
         <div className="flex shrink-0 items-center gap-2">
           <CoachTarget name="batch-jobs-schedules" as="span" className="inline-flex">
-            <Link
-              href={`/batch-jobs/schedules`}
-              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-            >
+            <Link href={`/batch-jobs/schedules`} className={buttonClass('secondary', 'lg')}>
               Schedules
             </Link>
           </CoachTarget>

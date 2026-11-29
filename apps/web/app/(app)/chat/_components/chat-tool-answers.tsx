@@ -52,8 +52,7 @@ function tagClass(row: ChatToolAnswerRow): string {
   return TONE_CLASSES[row.tag.tone];
 }
 
-const smallButton =
-  'inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800';
+const smallButton = `${buttonClass('secondary', 'sm')} inline-flex shrink-0 items-center gap-1`;
 
 /**
  * A tip floating beside its anchor, drawn at <body> so the list's own
@@ -195,7 +194,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
         <button
           type="button"
           onClick={() => dispatch({ type: 'picker-opened' })}
-          className="ml-auto inline-flex items-center gap-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+          className={`${buttonClass('secondary', 'sm')} ml-auto inline-flex items-center gap-1`}
         >
           <Icon path={ICONS.plus} className="h-3.5 w-3.5" />
           Set a tool
