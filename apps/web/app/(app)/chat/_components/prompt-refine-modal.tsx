@@ -26,6 +26,7 @@ import {
   type PromptEditorAction,
   type PromptEditorState,
 } from './prompt-editor.model';
+import { buttonClass } from '@renkei/ui';
 
 const columnText =
   'h-64 overflow-auto rounded-md border p-3 font-sans text-sm whitespace-pre-wrap break-words sm:h-[40vh]';
@@ -205,7 +206,7 @@ export default function PromptRefineModal({
           type="button"
           disabled={!canAccept(state)}
           onClick={() => dispatch({ type: 'proposalAccepted' })}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           Accept
         </button>

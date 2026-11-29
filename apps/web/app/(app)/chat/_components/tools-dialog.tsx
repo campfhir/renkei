@@ -46,9 +46,9 @@ import {
   triggerCount,
   type ToolsDialogProps,
 } from './tools-dialog.model';
+import { buttonClass } from '@renkei/ui';
 
-const footerButton =
-  'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
+const footerButton = buttonClass('secondary');
 
 export default function ToolsDialog({
   selected,
@@ -345,11 +345,7 @@ export default function ToolsDialog({
                     {foot.save.label}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                >
+                <button type="button" onClick={() => setOpen(false)} className={buttonClass()}>
                   Done
                 </button>
               </span>

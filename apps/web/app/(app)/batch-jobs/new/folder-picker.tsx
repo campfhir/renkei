@@ -20,6 +20,7 @@ import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson } from '@/lib/fetch-json';
 import { LoadingLine } from '@/components/skeleton';
+import { buttonClass } from '@renkei/ui';
 
 interface EntryView {
   name: string;
@@ -27,8 +28,7 @@ interface EntryView {
   kind: 'file' | 'dir';
 }
 
-const primaryButton =
-  'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
+const primaryButton = buttonClass();
 const secondaryButton =
   'rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-900';
 

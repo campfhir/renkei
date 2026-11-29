@@ -23,13 +23,13 @@ import {
   type Person,
   type TokenLimitsView,
 } from './token-limits.model';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 const inputClass =
   'w-28 rounded-md border bg-white px-2 py-1 text-sm tabular-nums dark:bg-gray-900';
 const borderOf = (valid: boolean) =>
   valid ? 'border-gray-300 dark:border-gray-700' : 'border-red-500';
-const sectionClass =
-  'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+const sectionClass = cardClass();
 const headingClass = 'mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500';
 
 function AmountInput({
@@ -321,11 +321,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                 className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
               />
             </label>
-            <button
-              type="submit"
-              disabled={!canGrant(state)}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <button type="submit" disabled={!canGrant(state)} className={buttonClass()}>
               Grant
             </button>
             {!boostHasEffect(view.policy, state.boost.period) && (

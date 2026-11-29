@@ -27,6 +27,7 @@ import {
   type ChangeAction,
   type ChangeActionsProps,
 } from './change-actions.model';
+import { buttonClass } from '@renkei/ui';
 
 export function RefreshWhileRunning({ running }: { running: boolean }) {
   const router = useRouter();
@@ -124,7 +125,7 @@ export default function ChangeActions({
           <button
             onClick={() => void act('apply')}
             disabled={view.approve.disabled}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={buttonClass('primary', 'lg')}
           >
             {view.approve.label}
           </button>
@@ -133,7 +134,7 @@ export default function ChangeActions({
           <button
             onClick={() => dispatch({ type: 'startDecline' })}
             disabled={view.decline.disabled}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={buttonClass('secondary', 'lg')}
           >
             Decline it
           </button>
@@ -142,7 +143,7 @@ export default function ChangeActions({
           <button
             onClick={() => void act('cancel')}
             disabled={view.send.disabled}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={buttonClass('secondary', 'lg')}
           >
             {view.send.label}
           </button>

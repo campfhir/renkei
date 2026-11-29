@@ -3,13 +3,17 @@ import Link from 'next/link';
 import LocalTime from '@/components/local-time';
 import { statusLabel, errorSummary } from '@/lib/agents/run-labels';
 import type { RunSummary } from '@/lib/agents/runs-view';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The overview's glance at run history: date + what happened, nothing else —
  * the full story (filters, durations, timelines) lives on the runs page the
  * button below leads to. Purely presentational; the page does the fetch.
  */
-export default function RecentRuns({ agentId, runs }: {
+export default function RecentRuns({
+  agentId,
+  runs,
+}: {
   agentId: string;
   runs: RunSummary[];
 }): React.ReactNode {
@@ -47,7 +51,7 @@ export default function RecentRuns({ agentId, runs }: {
       )}
       <Link
         href={`/agents/${agentId}/runs`}
-        className="mt-2 inline-block rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+        className={`${buttonClass('secondary')} mt-2 inline-block`}
       >
         View all runs →
       </Link>

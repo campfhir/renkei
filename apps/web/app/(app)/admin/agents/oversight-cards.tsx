@@ -23,6 +23,7 @@ import { modelLabel } from '@/lib/agents/model-label';
 import AdminAgentToggle from './[agentId]/admin-agent-toggle';
 import { sortAgentRows, type OversightSortKey } from './oversight-sort';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { cardClass } from '@renkei/ui';
 
 export type RunBuckets = UsageBuckets;
 
@@ -36,9 +37,19 @@ const SORTS: { key: OversightSortKey; label: string }[] = [
 
 const number = (value: number) => value.toLocaleString('en-US');
 
-const CARD = 'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+const CARD = cardClass();
 
-export default function OversightCards({ agents, runsByAgent, failuresByAgent, tokensByAgent, totals, failureTotals, tokenTotals, tokensByModel, dailyCap }: {
+export default function OversightCards({
+  agents,
+  runsByAgent,
+  failuresByAgent,
+  tokensByAgent,
+  totals,
+  failureTotals,
+  tokenTotals,
+  tokensByModel,
+  dailyCap,
+}: {
   agents: AdminAgentRow[];
   runsByAgent: Record<string, RunBuckets>;
   failuresByAgent: Record<string, RunBuckets>;

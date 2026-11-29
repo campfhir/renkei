@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: "Previews can use Renkei's own components, and follow dark mode",
+        detail:
+          'A preview the chat draws can now be built from the same buttons, cards, badges and form fields the app itself uses, so what it shows looks like Renkei. Those previews, and any that say how they look in the dark, are drawn in your theme; a preview designed for a white page stays on one.',
+      },
+      {
+        kind: 'added',
         title: 'Power BI connector: reports, filters, dashboards, apps and the data behind them',
         detail:
           'Connect Power BI on its own card and ask about it from a chat or an agent: the reports and dashboards in a workspace or an installed app, what is on each report page, and the filters applied to a report, its pages and its visuals. Where an organization admin allows it, Renkei can also describe a semantic model and query its data with DAX, as you. Nothing in Power BI is changed.',

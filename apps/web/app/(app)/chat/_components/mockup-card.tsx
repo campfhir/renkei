@@ -19,7 +19,12 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import type { MockupRequest } from '@/lib/mockups/request';
-import { useFrameMessages, type FrameMessage } from './mockup-frame';
+import {
+  FRAME_BACKGROUND,
+  useFrameMessages,
+  useMockupTheme,
+  type FrameMessage,
+} from './mockup-frame';
 import { cardLayout, cardReducer, initCard } from './mockup-card.model';
 import MockupViewer from './mockup-viewer';
 import SvgSaveButtons from './svg-save-buttons';
@@ -60,7 +65,8 @@ export default function MockupCard({
   }, []);
 
   const { scale, frameHeight, shownHeight, cropped, left } = cardLayout(state);
-  const url = chatClient.mockupUrl(chatId, toolUseId);
+  const theme = useMockupTheme(request);
+  const url = chatClient.mockupUrl(chatId, toolUseId, theme);
 
   return (
     <figure className="my-2 max-w-2xl overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
@@ -111,7 +117,7 @@ export default function MockupCard({
               width: request.width,
               height: frameHeight,
               border: 0,
-              background: '#fff',
+              background: FRAME_BACKGROUND[theme],
               pointerEvents: 'none',
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
@@ -136,7 +142,12 @@ export default function MockupCard({
         </button>
       </div>
       {state.open ? (
-        <MockupViewer url={url} request={request} onClose={() => dispatch({ type: 'close' })} />
+        <MockupViewer
+          url={url}
+          background={FRAME_BACKGROUND[theme]}
+          request={request}
+          onClose={() => dispatch({ type: 'close' })}
+        />
       ) : null}
     </figure>
   );

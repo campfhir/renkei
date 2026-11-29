@@ -47,6 +47,7 @@ import {
   stateCounts,
   type ChatStates,
 } from './chat-nav.model';
+import { fieldClass } from '@renkei/ui';
 
 const rowClass =
   'group flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-900';
@@ -400,7 +401,7 @@ function ChatRow({
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={200}
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <DialogFooter
               busy={busy}

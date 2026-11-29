@@ -43,6 +43,7 @@ const nextConfig: NextConfig = {
     '@renkei/connector-zoom',
     '@renkei/settings',
     '@renkei/tool-outcomes',
+    '@renkei/ui',
     '@renkei/user-prefs',
     '@renkei/gates',
     '@renkei/guards',

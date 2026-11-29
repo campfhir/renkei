@@ -22,6 +22,7 @@ import {
   askFormSummary,
   type AskFormLater,
 } from './ask-form-card.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function AskFormCard({
   request,
@@ -98,11 +99,7 @@ export default function AskFormCard({
                 Leave any question blank to skip it.
               </p>
             ) : null}
-            <button
-              type="submit"
-              disabled={state.busy}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <button type="submit" disabled={state.busy} className={buttonClass()}>
               {ASK_FORM_SEND_LABEL}
             </button>
             {state.error ? (

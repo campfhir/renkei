@@ -38,6 +38,7 @@ import {
   renameRequest,
   sharedWithLine,
 } from './artifact-dialogs.model';
+import { fieldClass } from '@renkei/ui';
 
 function PersonPicker({
   value,
@@ -289,7 +290,7 @@ export function CopyArtifactModal({
             onChange={(event) => dispatch({ type: 'named', filename: event.target.value })}
             maxLength={255}
             required
-            className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </label>
         {projects.length > 0 ? (
@@ -300,7 +301,7 @@ export function CopyArtifactModal({
               onChange={(event) =>
                 dispatch({ type: 'projectChosen', projectId: event.target.value })
               }
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             >
               <option value="">Nowhere yet</option>
               {projects.map((project) => (
@@ -361,7 +362,7 @@ export function RenameArtifactModal({
             maxLength={255}
             required
             aria-label="File name"
-            className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </div>
         <p className="text-xs text-gray-500">Everyone who uses it sees the new name.</p>

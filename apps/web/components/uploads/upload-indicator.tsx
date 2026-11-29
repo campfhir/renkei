@@ -18,6 +18,7 @@ import { Spinner } from '@/components/skeleton';
 import UploadTable, { type UploadFilter } from './upload-table';
 import { useOptionalUploadQueue } from './upload-queue';
 import { indicatorView, isBatchFinished, type UploadBatch } from './upload-queue.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function UploadIndicator({
   className = '',
@@ -98,11 +99,7 @@ function UploadsModal({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <button type="button" onClick={onClose} className={buttonClass('secondary')}>
           Done
         </button>
       </div>

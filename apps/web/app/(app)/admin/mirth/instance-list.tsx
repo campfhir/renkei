@@ -13,6 +13,7 @@ import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import InstanceConfigFields, { draftPayload, emptyDraft } from './instance-config-fields';
 import type { InstanceDraft } from './instance-config-fields';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 interface InstanceRow {
   id: string;
@@ -153,7 +154,7 @@ export default function InstanceList() {
               type="button"
               disabled={busy || !draft.name.trim() || !draft.baseUrl.trim()}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Create instance
             </button>
@@ -161,7 +162,7 @@ export default function InstanceList() {
               type="button"
               disabled={busy || !draft.baseUrl.trim()}
               onClick={() => void test()}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               {busy ? 'Testing…' : 'Test reachability'}
             </button>
@@ -171,7 +172,7 @@ export default function InstanceList() {
                 setDraft(null);
                 setProbe(null);
               }}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

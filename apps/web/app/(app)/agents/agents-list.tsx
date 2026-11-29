@@ -23,6 +23,7 @@ import { triggerBadge, triggerSummary } from '@/lib/agents/trigger-summary';
 import AgentEnabledToggle from '@/components/agent-enabled-toggle';
 import ConfirmRunModal from './confirm-run-modal';
 import AccessCountBadge from './access-count-badge';
+import { cardClass } from '@renkei/ui';
 
 function IconButton({
   label,
@@ -133,7 +134,10 @@ export interface SharedAgentCard {
   expiresAt: string | null;
 }
 
-export function AgentsList({ agents, shared = [] }: {
+export function AgentsList({
+  agents,
+  shared = [],
+}: {
   agents: StoredAgent[];
   /** Someone else's agents this viewer holds access grants on. */
   shared?: SharedAgentCard[];
@@ -213,10 +217,7 @@ export function AgentsList({ agents, shared = [] }: {
       agent.triggers.length > 0 &&
       agent.triggers.every((trigger) => trigger.draft.kind === 'event');
     return (
-      <div
-        key={agent.id}
-        className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-      >
+      <div key={agent.id} className={cardClass()}>
         <div className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2">
             <Link
@@ -305,11 +306,7 @@ export function AgentsList({ agents, shared = [] }: {
               />
             ) : null}
             <IconButton label="Edit" icon="pencil" href={`/agents/${agent.id}/edit`} />
-            <IconButton
-              label="Run history"
-              icon="clock"
-              href={`/agents/${agent.id}/runs`}
-            />
+            <IconButton label="Run history" icon="clock" href={`/agents/${agent.id}/runs`} />
             {!sharedInfo ? (
               <IconButton
                 label="Delete"

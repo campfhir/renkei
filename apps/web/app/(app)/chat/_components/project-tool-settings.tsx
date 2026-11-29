@@ -19,6 +19,7 @@ import {
   projectToolRows,
   projectToolSettingsReducer,
 } from './project-tool-settings.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const GLYPHS = { check: ICONS.check, question: ICONS.question, lock: ICONS.lock } as const;
 const TONES = {
@@ -134,7 +135,7 @@ export default function ProjectToolSettings({
               aria-label="Search tools"
               autoComplete="off"
               autoFocus
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <div
               role="radiogroup"
@@ -215,7 +216,7 @@ export default function ProjectToolSettings({
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'picker-closed' })}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -227,7 +228,7 @@ export default function ProjectToolSettings({
                   const rule = state.picker.rule;
                   if (tool && rule) void change(tool, rule);
                 }}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className={buttonClass()}
               >
                 {save.label}
               </button>

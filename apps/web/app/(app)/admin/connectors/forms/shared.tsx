@@ -2,6 +2,7 @@
 
 import { ReactNode, useEffect, useState } from 'react';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { Badge, Button, Card as UiCard, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 /**
  * What every connector form shares. The forms (one file each, beside this
@@ -85,33 +86,15 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
-      <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 className="font-semibold">{title}</h2>
-        {status}
-      </div>
+    <UiCard title={title} actions={status}>
       {children}
-    </div>
+    </UiCard>
   );
 }
 
 export function StatusPill({ configured, enabled }: { configured: boolean; enabled: boolean }) {
-  if (!configured) {
-    return (
-      <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-        Not configured
-      </span>
-    );
-  }
-  return enabled ? (
-    <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
-      Enabled
-    </span>
-  ) : (
-    <span className="rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">
-      Disabled
-    </span>
-  );
+  if (!configured) return <Badge>Not configured</Badge>;
+  return enabled ? <Badge tone="green">Enabled</Badge> : <Badge tone="yellow">Disabled</Badge>;
 }
 
 /**
@@ -132,10 +115,8 @@ export function CallbackUrl({ origin }: { origin: string | null }) {
   );
 }
 
-export const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-export const labelClass = 'block text-sm font-medium mb-1';
-export const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
+export const inputClass = fieldClass();
+export { labelClass, hintClass };
 
 export function SaveRow({
   busy,
@@ -148,13 +129,9 @@ export function SaveRow({
 }) {
   return (
     <div className="mt-4 flex items-center gap-3">
-      <button
-        type="submit"
-        disabled={busy}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-      >
+      <Button type="submit" size="lg" disabled={busy}>
         {busy ? 'Saving…' : 'Save'}
-      </button>
+      </Button>
       {notice && <span className="text-sm text-green-700 dark:text-green-300">{notice}</span>}
       {error && <span className="text-sm text-red-700 dark:text-red-300">{error}</span>}
     </div>

@@ -57,6 +57,7 @@ export default {
     '^@renkei/connector-config$': '<rootDir>/../../packages/connector-config/src/index.ts',
     '^@renkei/settings$': '<rootDir>/../../packages/settings/src/index.ts',
     '^@renkei/tool-outcomes$': '<rootDir>/../../packages/tool-outcomes/src/index.ts',
+    '^@renkei/ui$': '<rootDir>/../../packages/ui/src/index.ts',
     '^@renkei/user-prefs$': '<rootDir>/../../packages/user-prefs/src/index.ts',
     '^@renkei/user-prefs/prefs$': '<rootDir>/../../packages/user-prefs/src/prefs.ts',
     '^@renkei/gates$': '<rootDir>/../../packages/gates/src/index.ts',

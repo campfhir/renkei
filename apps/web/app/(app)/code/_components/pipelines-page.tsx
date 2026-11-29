@@ -48,6 +48,7 @@ import {
   type RunDraft,
   type Setup,
 } from './pipelines-page.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function PipelinesPage({
   projectId,
@@ -159,7 +160,7 @@ export default function PipelinesPage({
       type="button"
       disabled={busy || setup === null}
       onClick={() => void reload()}
-      className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+      className={buttonClass('secondary', 'sm')}
     >
       Refresh
     </button>
@@ -347,15 +348,11 @@ export default function PipelinesPage({
                       <button
                         type="button"
                         onClick={() => dispatch({ type: 'fileCancelled' })}
-                        className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                        className={buttonClass('secondary')}
                       >
                         Cancel
                       </button>
-                      <button
-                        type="submit"
-                        disabled={!canCommit(state)}
-                        className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-                      >
+                      <button type="submit" disabled={!canCommit(state)} className={buttonClass()}>
                         {busy ? 'Committing…' : 'Commit'}
                       </button>
                     </div>
@@ -483,15 +480,11 @@ function RunsCard({
             <button
               type="button"
               onClick={() => dispatch({ type: 'runCancelled' })}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={!canStart}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <button type="submit" disabled={!canStart} className={buttonClass()}>
               {busy ? 'Starting…' : 'Start run'}
             </button>
           </div>

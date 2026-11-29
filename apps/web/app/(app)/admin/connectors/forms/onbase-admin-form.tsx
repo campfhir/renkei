@@ -15,6 +15,7 @@ import type { OnBaseConfig, OnBaseTestResult } from './onbase-form';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { clientLogger } from '@/lib/client-logger';
+import { buttonClass } from '@renkei/ui';
 
 /* ----------------------------------------------------------------------- */
 
@@ -286,11 +287,7 @@ export function OnBaseAdminForm({ origin }: { origin: string | null }) {
           Enabled
         </label>
         <div className="mt-4 flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy} className={buttonClass('primary', 'lg')}>
             {busy ? 'Saving…' : 'Save'}
           </button>
           <button

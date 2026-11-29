@@ -32,6 +32,7 @@ import {
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/mirth/instance-config-fields';
+import { buttonClass } from '@renkei/ui';
 
 export interface MirthConnectionView {
   username: string;
@@ -160,11 +161,11 @@ export default function MirthList({
   const connect = async (instance: ConnectableMirthInstanceView) => {
     setBusy(true);
     setError(null);
-    const saveError = await sendJson(
-      `/api/mirth/${instance.id}/connection`,
-      'POST',
-      { username: draft.username, password: draft.password, permissions: draft.permissions }
-    );
+    const saveError = await sendJson(`/api/mirth/${instance.id}/connection`, 'POST', {
+      username: draft.username,
+      password: draft.password,
+      permissions: draft.permissions,
+    });
     setBusy(false);
     if (saveError) {
       setError(saveError);
@@ -184,11 +185,9 @@ export default function MirthList({
     // Controlled checkboxes must flip on click; an error rolls back.
     patchInstance(instance.id, { ...previous, permissions });
     setError(null);
-    const saveError = await sendJson(
-      `/api/mirth/${instance.id}/connection`,
-      'POST',
-      { permissions }
-    );
+    const saveError = await sendJson(`/api/mirth/${instance.id}/connection`, 'POST', {
+      permissions,
+    });
     if (saveError) {
       setError(saveError);
       patchInstance(instance.id, previous);
@@ -205,10 +204,7 @@ export default function MirthList({
     }
     setBusy(true);
     setError(null);
-    const saveError = await sendJson(
-      `/api/mirth/${instance.id}/connection`,
-      'DELETE'
-    );
+    const saveError = await sendJson(`/api/mirth/${instance.id}/connection`, 'DELETE');
     setBusy(false);
     if (saveError) {
       setError(saveError);
@@ -265,7 +261,7 @@ export default function MirthList({
                     setDraft(emptyDraft());
                     setError(null);
                   }}
-                  className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className={`${buttonClass('primary', 'sm')} shrink-0`}
                 >
                   Connect
                 </button>
@@ -353,7 +349,7 @@ export default function MirthList({
                     type="button"
                     disabled={busy || !draft.username || !draft.password}
                     onClick={() => void connect(instance)}
-                    className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                    className={buttonClass('primary', 'sm')}
                   >
                     {busy ? 'Checking credentials…' : 'Connect'}
                   </button>

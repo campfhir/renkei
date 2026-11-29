@@ -6,6 +6,7 @@ import { humanizeSystemName } from '@/lib/email-sanitizer-display';
 import CoachTarget from '@/components/coach-marks/anchor';
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 import { getJson, sendJson } from '@/lib/fetch-json';
+import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 /**
  * Content-free admin surface: a rule is a sender/domain/subject pattern
@@ -42,11 +43,7 @@ interface TemplateHealthRow {
   needsReviewCount: number;
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-
+const inputClass = fieldClass();
 function Card({
   title,
   anchor,
@@ -57,8 +54,7 @@ function Card({
   anchor?: CoachAnchor;
   children: React.ReactNode;
 }) {
-  const className =
-    'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+  const className = cardClass();
   const body = (
     <>
       <h2 className="mb-3 font-semibold">{title}</h2>
@@ -370,11 +366,7 @@ function RulesCard() {
           </label>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy} className={buttonClass('primary', 'lg')}>
             {busy ? 'Saving…' : editingId ? 'Save changes' : 'Add rule'}
           </button>
           {editingId && (

@@ -3,13 +3,17 @@
 import { useState } from 'react';
 import { saveDisabledConnectors } from './availability-client';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { cardClass } from '@renkei/ui';
 
 /**
  * The off switches for one connector's capability keys, on its own page.
  * Same dial as the catalog list's checkboxes, same explanation: this hides
  * the tools org-wide and immediately, touching nobody's connection.
  */
-export default function AvailabilityToggles({ initialDisabled, products }: {
+export default function AvailabilityToggles({
+  initialDisabled,
+  products,
+}: {
   initialDisabled: string[];
   products: Array<{ capabilityKey: string; label: string; toolPrefix: string }>;
 }) {
@@ -35,10 +39,7 @@ export default function AvailabilityToggles({ initialDisabled, products }: {
   const availabilityAnchor = useCoachAnchor('admin-connector-availability');
 
   return (
-    <section
-      {...availabilityAnchor}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section {...availabilityAnchor} className={cardClass()}>
       <h2 className="font-semibold">Offered to everyone</h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
         Switch off to stop these tools being offered to anyone in the organization, immediately.

@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { SETUP_SECRET_HEADER } from '@/lib/setup-secret-header';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { labelClass } from '@renkei/ui';
 
 interface Fields {
   discoveryEndpoint: string;
@@ -28,8 +29,6 @@ const EMPTY: Fields = {
 
 const inputClass =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white';
-const labelClass = 'block text-sm font-medium mb-1';
-
 export default function SetupForm() {
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [saving, setSaving] = useState(false);
@@ -63,7 +62,10 @@ export default function SetupForm() {
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => null);
         const message =
-          typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+          typeof body === 'object' &&
+          body !== null &&
+          'error' in body &&
+          typeof body.error === 'string'
             ? body.error
             : `Saving failed (${response.status})`;
         reportFetchFailure('POST', '/api/oidc', response.status, message);
@@ -152,8 +154,8 @@ export default function SetupForm() {
         <legend className="px-1 text-sm font-semibold">Who is an operator</legend>
         <p className="text-xs text-gray-600 dark:text-gray-400">
           Sign-in reads one claim from the id_token and matches its values: people carrying the
-          operator value administer Renkei, people carrying the user value use it. Leave the
-          claim empty to let everyone who can sign in use Renkei as a user.
+          operator value administer Renkei, people carrying the user value use it. Leave the claim
+          empty to let everyone who can sign in use Renkei as a user.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
@@ -209,7 +211,9 @@ export default function SetupForm() {
       <div>
         <label htmlFor="setupSecret" className={labelClass}>
           Setup secret{' '}
-          <span className="font-normal text-gray-500">(SETUP_SECRET in the app&apos;s environment)</span>
+          <span className="font-normal text-gray-500">
+            (SETUP_SECRET in the app&apos;s environment)
+          </span>
         </label>
         <input
           id="setupSecret"

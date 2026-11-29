@@ -38,6 +38,7 @@ import {
   selectionSummary,
   type ScopeSelectionContext,
 } from './scope-connect-panel.model';
+import { buttonClass } from '@renkei/ui';
 
 /** The selection both panels hold (scope-connect-panel.model.ts decides it). */
 function useScopeSelection(context: ScopeSelectionContext) {
@@ -142,7 +143,7 @@ export function ConnectScopePanel({
         <a
           {...linkAnchor}
           href={authorizeUrl}
-          className="inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className={`${buttonClass('primary', 'lg')} inline-block`}
         >
           {connectLabel}
         </a>

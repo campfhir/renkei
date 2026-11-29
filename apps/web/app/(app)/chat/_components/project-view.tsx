@@ -51,6 +51,7 @@ import {
   shouldAskNow,
   type RefineProposal,
 } from './project-about.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /** Chats a row bothers asking for a PR badge — the rest just don't show one. */
 const PR_BADGE_ROW_LIMIT = 10;
@@ -68,8 +69,7 @@ interface ProjectTokenUsage {
 }
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 export default function ProjectView({
   initial,
@@ -468,7 +468,7 @@ export default function ProjectView({
             type="button"
             onClick={() => void startNewChat()}
             disabled={startingChat}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={buttonClass()}
           >
             New chat
           </button>
@@ -477,7 +477,7 @@ export default function ProjectView({
             href={`/chat/new?project=${project.id}`}
             // Opening it creates a chat in the project; only a click may do that.
             prefetch={false}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+            className={buttonClass()}
           >
             New chat
           </Link>
@@ -597,7 +597,7 @@ export default function ProjectView({
                       type="button"
                       disabled={!canSave(about)}
                       onClick={() => void save()}
-                      className="ml-auto rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                      className={`${buttonClass()} ml-auto`}
                     >
                       {saving ? 'Saving…' : 'Save'}
                     </button>
@@ -704,7 +704,7 @@ export default function ProjectView({
                   <button
                     type="submit"
                     disabled={busy || !note.trim()}
-                    className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                    className={buttonClass('secondary')}
                   >
                     Add
                   </button>
@@ -722,7 +722,7 @@ export default function ProjectView({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+                  className={buttonClass('danger')}
                 >
                   Delete project
                 </button>

@@ -20,11 +20,9 @@ import {
   type McpServerView,
   type ToolView,
 } from './mcp-servers-list.model';
+import { buttonClass } from '@renkei/ui';
 
 export type { McpServerView } from './mcp-servers-list.model';
-
-const buttonClass =
-  'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900';
 
 function ServerRow({ initial }: { initial: McpServerView }) {
   const [state, dispatch] = useReducer(reducer, initial, init);
@@ -104,7 +102,7 @@ function ServerRow({ initial }: { initial: McpServerView }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void toggle()}
-                className={buttonClass}
+                className={buttonClass('secondary')}
               >
                 {buttons.toolsLabel}
               </button>
@@ -112,7 +110,7 @@ function ServerRow({ initial }: { initial: McpServerView }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void refresh()}
-                className={buttonClass}
+                className={buttonClass('secondary')}
               >
                 {buttons.refreshLabel}
               </button>
@@ -121,17 +119,14 @@ function ServerRow({ initial }: { initial: McpServerView }) {
                   type="button"
                   disabled={busy}
                   onClick={() => void disconnect()}
-                  className={buttonClass}
+                  className={buttonClass('secondary')}
                 >
                   Disconnect
                 </button>
               ) : null}
             </>
           ) : (
-            <a
-              href={buttons.href}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <a href={buttons.href} className={buttonClass()}>
               Connect
             </a>
           )}

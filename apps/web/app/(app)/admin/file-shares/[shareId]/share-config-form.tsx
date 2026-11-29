@@ -19,6 +19,7 @@ import {
   shareFormReducer,
   type StoredShare,
 } from './share-config-form.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function ShareConfigForm({ shareId }: { shareId: string }) {
   const router = useRouter();
@@ -108,12 +109,7 @@ export default function ShareConfigForm({ shareId }: { shareId: string }) {
         Enabled — disabling hides the share from everyone immediately
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="button" disabled={busy} onClick={() => void save()} className={buttonClass()}>
           Save
         </button>
         <button

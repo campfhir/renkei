@@ -31,18 +31,17 @@ import {
   statusOf,
   type BlockDetailView,
 } from './block-editor.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /** A field sized by its row; `input` fills its column. */
-const field =
-  'rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const field = fieldClass('sm', true);
 const input = `w-full ${field}`;
 const label = 'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
 /** A cache's field, named above it on every row: rows stack at a phone's width. */
 const cacheLabel = 'flex flex-col gap-0.5 text-xs font-normal text-gray-500';
 const secondary =
   'rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
-const primary =
-  'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
+const primary = buttonClass();
 const cell = 'border-b border-gray-100 px-1.5 py-1 align-top dark:border-gray-900';
 const removeButton =
   'rounded px-1.5 py-1 text-xs text-gray-500 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-900';

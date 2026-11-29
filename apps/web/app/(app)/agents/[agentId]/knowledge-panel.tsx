@@ -27,9 +27,9 @@ import {
   selectAllBox,
   type NoteRow,
 } from './knowledge-panel.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass();
 
 export default function KnowledgePanel({ agentId }: { agentId: string }) {
   const [state, dispatch] = useReducer(knowledgeReducer, initialKnowledge);
@@ -237,14 +237,14 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
               type="button"
               disabled={!canSave(state)}
               onClick={() => void save()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               {draft.noteId ? 'Save note' : 'Add note'}
             </button>
             <button
               type="button"
               onClick={() => dispatch({ type: 'draftCancelled' })}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

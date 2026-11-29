@@ -28,6 +28,7 @@ import {
   saveLabel,
   type ImageModelOption,
 } from './image-model-form.model';
+import { cardClass } from '@renkei/ui';
 
 export type { ImageModelOption } from './image-model-form.model';
 
@@ -66,10 +67,7 @@ export default function ImageModelForm({
   }
 
   return (
-    <section
-      aria-labelledby="image-model-heading"
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="image-model-heading" className={cardClass()}>
       <h3 id="image-model-heading" className="font-semibold">
         Image generation
       </h3>

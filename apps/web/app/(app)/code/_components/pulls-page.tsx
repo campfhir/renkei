@@ -22,6 +22,7 @@ import {
   pullsReducer,
   pullsView,
 } from './pulls-page.model';
+import { buttonClass } from '@renkei/ui';
 
 function StatePill({ state }: { state: HostPullRequest['state'] }) {
   const { tone, label } = pullStatePill(state);
@@ -72,7 +73,7 @@ export default function PullsPage({
           type="button"
           disabled={busy}
           onClick={() => void reload()}
-          className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary', 'sm')}
         >
           Refresh
         </button>

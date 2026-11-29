@@ -12,8 +12,16 @@ import {
   type CodeIndexView,
 } from './code-index.model';
 import CodeSearch from './code-search';
+import { buttonClass } from '@renkei/ui';
 
-export default function CodeIndex({ projects, query, view, enabled, canCreate, accessNotice }: {
+export default function CodeIndex({
+  projects,
+  query,
+  view,
+  enabled,
+  canCreate,
+  accessNotice,
+}: {
   /** Every project the person can open (what the search and pages slice). */
   projects: ProjectListItem[];
   query: CodeIndexQuery;
@@ -31,11 +39,7 @@ export default function CodeIndex({ projects, query, view, enabled, canCreate, a
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
         <h1 className="flex-1 text-sm font-semibold">Code</h1>
         {enabled && canCreate ? (
-          <Link
-            href={`/code/new`}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-            {...newAnchor}
-          >
+          <Link href={`/code/new`} className={buttonClass()} {...newAnchor}>
             New code project
           </Link>
         ) : null}
@@ -88,7 +92,14 @@ export default function CodeIndex({ projects, query, view, enabled, canCreate, a
 }
 
 /** One table of projects with its own pager: mine, or the ones shared with me (with their owner). */
-function ProjectTable({ title, label, group, showOwner, empty, hrefFor }: {
+function ProjectTable({
+  title,
+  label,
+  group,
+  showOwner,
+  empty,
+  hrefFor,
+}: {
   title: string;
   /** The frame's accessible name; the pager's is "<label> pages". */
   label: string;

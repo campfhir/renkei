@@ -1,7 +1,8 @@
 /**
  * chat_show_mockup — the model's way to show how something would look:
  * a screen, a component, a layout, an email, a diagram drawn by hand. It
- * writes the design as code — a React component styled with Tailwind, plain
+ * writes the design as code — a React component styled with Tailwind (and,
+ * if it likes, built from the app's own components, packages/ui), plain
  * HTML and CSS, or an SVG — and the thread draws it inline as a card the
  * person can click to open full screen and zoom (mockup-card.tsx).
  *
@@ -47,13 +48,22 @@ export function mockupTools(): LocalTool[] {
           'it again for another screen or a revised version (a second call replaces nothing, it ' +
           'adds a card). ' +
           'Formats: "react" — one file whose default export is a component, styled with Tailwind ' +
-          'utility classes; hooks work, so tabs, toggles and menus can really work; the only ' +
-          'import available is "react". "html" — plain HTML (a fragment, or a whole document) ' +
+          'utility classes; hooks work, so tabs, toggles and menus can really work. Two imports ' +
+          'are available: "react", and "@renkei/ui" — this app’s own components, which look ' +
+          'like the app in light and dark: Card (title, actions), Button (variant primary | ' +
+          'secondary | danger | quiet; size sm | md | lg), Badge (tone neutral | green | yellow ' +
+          '| red | blue; variant soft | outline), Field (label, hint, error; its child is ' +
+          '(id) => the control), Input, Select, Textarea, Notice (tone error | warning | success ' +
+          '| info). Prefer them to styling a button or a card by hand. ' +
+          '"html" — plain HTML (a fragment, or a whole document) ' +
           'with Tailwind classes and your own css; inline <script> works. "svg" — an <svg> ' +
           'element, for an illustration, icon, logo or hand-drawn diagram. ' +
           'The preview has no network: no remote images, fonts, CDNs or fetches. Draw with ' +
           'Tailwind, CSS gradients and shapes, inline SVG and emoji; use realistic content, not ' +
-          'lorem ipsum. Links and forms do not navigate. Design for the width you set: ' +
+          'lorem ipsum. Links and forms do not navigate. A mockup that imports "@renkei/ui" or ' +
+          'uses Tailwind’s dark: classes is drawn in the person’s own theme, so give every ' +
+          'colour of your own its dark: counterpart; any other is drawn on a white page. ' +
+          'Design for the width you set: ' +
           `${MOCKUP_WIDTH_DEFAULT} for a desktop page (default), 768 for a tablet, 390 for a phone.`,
         inputSchema: {
           type: 'object',

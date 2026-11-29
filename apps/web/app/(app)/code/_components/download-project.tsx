@@ -19,6 +19,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingLine, Spinner } from '@/components/skeleton';
 import { getJson } from '@/lib/fetch-json';
 import type { CodeProjectView } from '@/lib/code/project-view';
+import { buttonClass } from '@renkei/ui';
 
 function bytes(value: number): string {
   if (value < 1_048_576) return `${Math.max(1, Math.round(value / 1024))} KB`;
@@ -97,11 +98,7 @@ export default function DownloadProjectModal({
         )}
       </div>
       <div className="mt-4 flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <button type="button" onClick={onClose} className={buttonClass('secondary')}>
           Done
         </button>
         {ready ? (

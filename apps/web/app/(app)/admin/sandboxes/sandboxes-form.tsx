@@ -28,13 +28,10 @@ import {
   type CheckJob,
   usesServicePrincipal,
 } from './sandboxes-form.model';
+import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-const sectionClass =
-  'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+const inputClass = fieldClass();
+const sectionClass = cardClass();
 
 const BADGE_CLASS = {
   Enabled: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
@@ -587,7 +584,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
         <button
           type="button"
           onClick={() => dispatch({ type: 'envAdded' })}
-          className="mt-3 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={`${buttonClass('secondary')} mt-3`}
         >
           Add a variable
         </button>
@@ -603,11 +600,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
       </label>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={!canSubmit(state)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="submit" disabled={!canSubmit(state)} className={buttonClass('primary', 'lg')}>
           {saveLabel(state)}
         </button>
         <button

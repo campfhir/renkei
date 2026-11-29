@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 export default function ImportAgentButton() {
   const router = useRouter();
@@ -97,7 +98,7 @@ export default function ImportAgentButton() {
                 type="button"
                 disabled={busy || !markdown.trim()}
                 onClick={submit}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className={buttonClass()}
               >
                 {busy ? 'Importing…' : 'Import'}
               </button>

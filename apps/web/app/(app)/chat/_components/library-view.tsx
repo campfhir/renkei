@@ -42,6 +42,7 @@ import {
   LIBRARY_DESCRIPTION_LIMIT,
   LIBRARY_NAME_LIMIT,
 } from './library-settings.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 interface PromptItem {
   id: string;
@@ -50,8 +51,7 @@ interface PromptItem {
   updatedAt: string;
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 export default function LibraryView({
   library,
@@ -222,7 +222,7 @@ export default function LibraryView({
           <button
             type="button"
             onClick={() => open('new')}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+            className={buttonClass()}
             {...newPromptAnchor}
           >
             New prompt
@@ -294,7 +294,7 @@ export default function LibraryView({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
+              className={buttonClass('danger')}
             >
               Delete library
             </button>

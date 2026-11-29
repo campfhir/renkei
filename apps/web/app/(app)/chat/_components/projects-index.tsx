@@ -9,8 +9,12 @@ import { sendJsonFull } from '@/lib/fetch-json';
 import type { ProjectListItem } from '@/lib/chat/sidebar';
 import { DialogFooter } from './chat-nav';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
-export default function ProjectsIndex({ projects, openNew }: {
+export default function ProjectsIndex({
+  projects,
+  openNew,
+}: {
   projects: ProjectListItem[];
   openNew: boolean;
 }) {
@@ -25,11 +29,10 @@ export default function ProjectsIndex({ projects, openNew }: {
   const create = async () => {
     setBusy(true);
     setError(null);
-    const result = await sendJsonFull<{ projectId: string }>(
-      `/api/chat/projects`,
-      'POST',
-      { name: name.trim(), description: description.trim() || null }
-    );
+    const result = await sendJsonFull<{ projectId: string }>(`/api/chat/projects`, 'POST', {
+      name: name.trim(),
+      description: description.trim() || null,
+    });
     setBusy(false);
     if (result.error || !result.data) {
       setError(result.error ?? 'The project could not be created.');
@@ -49,7 +52,7 @@ export default function ProjectsIndex({ projects, openNew }: {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+          className={buttonClass()}
           {...newAnchor}
         >
           New project
@@ -111,7 +114,11 @@ export default function ProjectsIndex({ projects, openNew }: {
   );
 }
 
-function ProjectGroup({ title, projects, empty }: {
+function ProjectGroup({
+  title,
+  projects,
+  empty,
+}: {
   title: string;
   projects: ProjectListItem[];
   empty: string;

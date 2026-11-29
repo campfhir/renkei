@@ -16,6 +16,8 @@
 import { useEffect, type RefObject } from 'react';
 import { isRecord } from '@renkei/guards';
 import { MOCKUP_MESSAGE_SOURCE } from '@/lib/mockups/message';
+import { followsTheme, type MockupRequest, type MockupTheme } from '@/lib/mockups/request';
+import { useMonacoDark } from '@/lib/monaco/use-dark-theme';
 
 export type FrameMessage =
   | { type: 'size'; height: number }
@@ -54,4 +56,17 @@ export function useFrameMessages(
     window.addEventListener('message', listener);
     return () => window.removeEventListener('message', listener);
   }, [frame, onMessage]);
+}
+
+/** The page behind a mockup's frame, per theme: the document's own background (lib/mockups/document.ts). */
+export const FRAME_BACKGROUND: Record<MockupTheme, string> = { light: '#fff', dark: '#0a0a0a' };
+
+/**
+ * The theme a mockup's frame is asked to draw in: the page's own, for a
+ * mockup that follows it, and light for one designed for a white page.
+ * Changes with the page's theme while the card is open.
+ */
+export function useMockupTheme(request: MockupRequest): MockupTheme {
+  const dark = useMonacoDark();
+  return dark && followsTheme(request) ? 'dark' : 'light';
 }

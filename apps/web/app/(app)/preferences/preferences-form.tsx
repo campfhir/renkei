@@ -44,6 +44,7 @@ import {
   type RunEvent,
   type DeploymentEvent,
 } from './preferences-form.model';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * What to be told about, and where.
@@ -1213,7 +1214,7 @@ export default function PreferencesForm({
               <button
                 type="button"
                 onClick={() => void retryPermission()}
-                className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                className={`${buttonClass('primary', 'sm')} shrink-0`}
               >
                 Allow notifications
               </button>

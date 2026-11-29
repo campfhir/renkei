@@ -44,10 +44,10 @@ import CommitsSummary from './commits-summary';
 import Pill from './pill';
 import { LoadingLine } from '@/components/skeleton';
 import SizeRequest from './size-request';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 const POLL_MS = 2_500;
 
 function bytes(value: number): string {
@@ -340,15 +340,11 @@ export function EnvironmentCard({
               <button
                 type="button"
                 onClick={() => setEnvOpen(false)}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={busy || !envText.trim()}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-              >
+              <button type="submit" disabled={busy || !envText.trim()} className={buttonClass()}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
             </div>

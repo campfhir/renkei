@@ -83,10 +83,13 @@ function ToolButton({
 
 export default function MockupViewer({
   url,
+  background,
   request,
   onClose,
 }: {
   url: string;
+  /** The page colour behind the frame while it loads: the mockup's own. */
+  background: string;
   request: MockupRequest;
   onClose: () => void;
 }) {
@@ -314,7 +317,7 @@ export default function MockupViewer({
               width: layout.frameWidth,
               height: layout.frameHeight,
               border: 0,
-              background: '#fff',
+              background,
               transform: `scale(${zoom})`,
               transformOrigin: 'top left',
               boxShadow: '0 1px 3px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.12)',

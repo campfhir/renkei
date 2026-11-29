@@ -5,6 +5,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { getDesktopNotificationsEnabled } from '@/lib/desktop-notifications-storage';
 import { ensurePushSubscription } from '@/lib/push-subscription';
 import { clientLogger } from '@/lib/client-logger';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * A card in the same corner pile as the arrival toasts, nudging someone to
@@ -114,7 +115,7 @@ export default function NotificationPermissionNudge() {
             <button
               type="button"
               onClick={() => void enable()}
-              className="mt-2 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+              className={`${buttonClass('primary', 'sm')} mt-2`}
             >
               Allow notifications
             </button>

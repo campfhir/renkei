@@ -36,6 +36,7 @@ import {
   speedLabel,
   voicePrefsFormReducer,
 } from './voice-form.model';
+import { cardClass } from '@renkei/ui';
 
 export default function VoiceForm({
   initial,
@@ -84,11 +85,7 @@ export default function VoiceForm({
 
   const anchor = useCoachAnchor('prefs-voice');
   return (
-    <section
-      aria-labelledby="voice-heading"
-      {...anchor}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="voice-heading" {...anchor} className={cardClass()}>
       <h3 id="voice-heading" className="font-semibold">
         Voice
       </h3>

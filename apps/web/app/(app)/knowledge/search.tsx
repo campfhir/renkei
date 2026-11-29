@@ -12,6 +12,7 @@ import { useDismiss } from '@/lib/use-dismiss';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import ExternalLink from '@/components/external-link';
 import { clientLogger } from '@/lib/client-logger';
+import { cardClass } from '@renkei/ui';
 
 const K_OPTIONS = [10, 20, 30];
 
@@ -295,7 +296,7 @@ function HitCard({ group, terms }: { group: DocumentGroup; terms: string[] }) {
     expanded || !needsTruncation ? hit.content : `${hit.content.slice(0, EXCERPT_CHARS)}…`;
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
+    <div className={cardClass()}>
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`rounded-full px-2 py-0.5 text-xs font-medium ${providerBadgeClass(hit.provider)}`}

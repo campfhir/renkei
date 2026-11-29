@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/file-shares/share-config-fields';
+import { buttonClass } from '@renkei/ui';
 
 export interface SecretView {
   id: string;
@@ -206,7 +207,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
               setError(null);
               setRevealed(null);
             }}
-            className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={`${buttonClass('primary', 'sm')} shrink-0`}
           >
             Add secret
           </button>
@@ -387,7 +388,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
               type="button"
               disabled={busy || !draft.name || !draft.hosts}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass('primary', 'sm')}
             >
               Store secret
             </button>
@@ -510,7 +511,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
                     type="button"
                     disabled={busy || !unlocking.passphrase}
                     onClick={() => void unlock()}
-                    className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                    className={buttonClass('primary', 'sm')}
                   >
                     Unlock
                   </button>

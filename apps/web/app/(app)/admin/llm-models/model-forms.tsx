@@ -33,12 +33,9 @@ import {
   type ModelRow,
   type ModelUsage,
 } from './model-forms.model';
+import { cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-
+const inputClass = fieldClass();
 /** The same categories @renkei/agent-llm's PROVIDER_RETENTIONS names (kept local: this is a client component). */
 const PROVIDER_RETENTION_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Unknown — not yet confirmed with the provider' },
@@ -167,10 +164,7 @@ export default function ModelForms() {
       {(models ?? []).map((row) => {
         const badges = rowView(row);
         return (
-          <div
-            key={row.id}
-            className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-          >
+          <div key={row.id} className={cardClass()}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">

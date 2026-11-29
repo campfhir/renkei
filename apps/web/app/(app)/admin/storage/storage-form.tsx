@@ -4,15 +4,10 @@ import { useState, type FormEvent } from 'react';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { StorageView } from '@/lib/storage-admin';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-
-export default function StorageForm({ initial }: {
-  initial: StorageView | null;
-}) {
+const inputClass = fieldClass();
+export default function StorageForm({ initial }: { initial: StorageView | null }) {
   const [view, setView] = useState<StorageView | null>(initial);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
   const [account, setAccount] = useState(initial?.account ?? '');
@@ -62,11 +57,7 @@ export default function StorageForm({ initial }: {
   const formAnchor = useCoachAnchor('admin-storage-form');
 
   return (
-    <form
-      {...formAnchor}
-      onSubmit={save}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <form {...formAnchor} onSubmit={save} className={cardClass()}>
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="font-semibold">Azure Blob Storage</h2>
         {view?.configured ? (
@@ -170,11 +161,7 @@ export default function StorageForm({ initial }: {
         </label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={busy !== null}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="submit" disabled={busy !== null} className={buttonClass('primary', 'lg')}>
           {busy === 'save' ? 'Saving…' : 'Save'}
         </button>
         <button

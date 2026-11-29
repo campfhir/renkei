@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { friendlyToolName } from '@/lib/tool-name';
+import { cardClass } from '@renkei/ui';
 
 /** The instructions split at their `## ` headings; text before the first is its own block. */
 function sectionsOf(instructions: string): { heading: string | null; body: string }[] {
@@ -30,10 +31,7 @@ export default function InstructionsView({
   const sections = sectionsOf(instructions);
   return (
     <div className="space-y-6">
-      <section
-        aria-label="Instructions"
-        className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-      >
+      <section aria-label="Instructions" className={cardClass()}>
         {sections.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">No instructions yet.</p>
         ) : (

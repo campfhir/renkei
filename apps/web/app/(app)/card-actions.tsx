@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * Approve/dismiss controls for one suggested card. Approval needs a Jira
@@ -68,12 +69,12 @@ export default function CardActions({
             value={projectKey}
             onChange={(e) => setProjectKey(e.target.value)}
             placeholder="Project key (e.g. SCRUM)"
-            className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm', true)}
           />
           <button
             onClick={() => void decide('approve')}
             disabled={busy || projectKey.trim().length === 0}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={buttonClass()}
           >
             Approve → create issue
           </button>
@@ -82,7 +83,7 @@ export default function CardActions({
       <button
         onClick={() => void decide('dismiss')}
         disabled={busy || pending}
-        className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+        className={buttonClass('secondary')}
       >
         Dismiss
       </button>

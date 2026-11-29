@@ -178,6 +178,27 @@ preview cards' bundles included. `isRecord` is an object that is not null
 and not an array. A local copy fails `packages/guards/src/no-copies.test.ts`;
 a new general guard goes into the package with a test, not into a module.
 
+# UI components: `@renkei/ui`
+
+The looks the app repeats — a button, a card, a badge, a form field, a
+notice — live in `@renkei/ui` (`packages/ui`): plain React styled with the
+Tailwind classes the app uses, light and dark, with no Next import. Use the
+component (`<Button variant="secondary">`, `<Card title=…>`, `<Badge
+tone="green">`, `<Field>`, `<Input>`, `<Notice tone="error">`), or its
+class helper where the element is not that component's — a link that reads
+as a button takes `className={buttonClass()}`, a `<section>` that is a
+card `cardClass()`, a control `fieldClass()`. A class string that spells
+one of these looks out again fails `packages/ui/src/no-copies.test.ts`; a
+look that differs on purpose is not a copy, and a new shared look goes into
+the package with a test, not into a component file. Tailwind finds the
+package's classes through the `@source` line in `app/globals.css`.
+
+The same package is what a chat mockup imports as `"@renkei/ui"`
+(`lib/mockups/document.ts` inlines it beside React, so nothing is
+fetched). A mockup built from it, or one with `dark:` classes, is drawn in
+the theme of the person looking at it; any other stays on a white page
+(`followsTheme`, `lib/mockups/request.ts`).
+
 # The data store seam: pages read through `getDataStore()`
 
 `@renkei/db` exposes a data store (`packages/db/src/store/`): domain-shaped

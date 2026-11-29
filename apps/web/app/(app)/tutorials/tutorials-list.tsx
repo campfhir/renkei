@@ -25,6 +25,7 @@ import {
 } from '@/lib/coach-marks/types';
 import LocalTime from '@/components/local-time';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { cardClass } from '@renkei/ui';
 
 export interface TourListing {
   id: string;
@@ -73,11 +74,7 @@ export default function TutorialsList({
 
   return (
     <div className="space-y-6">
-      <section
-        aria-labelledby="tutorials-auto-heading"
-        {...switchAnchor}
-        className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-      >
+      <section aria-labelledby="tutorials-auto-heading" {...switchAnchor} className={cardClass()}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="tutorials-auto-heading" className="font-semibold">
@@ -124,11 +121,7 @@ export default function TutorialsList({
                 const label = stateLabel(row, tour);
                 const taken = row !== undefined;
                 return (
-                  <li
-                    key={tour.id}
-                    data-testid={`tutorial-${tour.id}`}
-                    className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-                  >
+                  <li key={tour.id} data-testid={`tutorial-${tour.id}`} className={cardClass()}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">

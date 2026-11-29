@@ -44,6 +44,7 @@ import {
   unlistedDecisions,
 } from './tool-permissions-form.model';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 const RULES: readonly { rule: ToolPermissionRule; label: string; hint: string }[] = [
   { rule: 'ask', label: 'Ask', hint: 'The chat stops and asks each time.' },
@@ -82,11 +83,7 @@ export default function ToolPermissionsForm({
 
   const anchor = useCoachAnchor('prefs-permissions');
   return (
-    <section
-      aria-labelledby="tool-permissions-heading"
-      {...anchor}
-      className="rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="tool-permissions-heading" {...anchor} className={cardClass('none')}>
       <div className="p-4 pb-3">
         <h3 id="tool-permissions-heading" className="font-semibold">
           What a chat may do
@@ -248,7 +245,7 @@ export default function ToolPermissionsForm({
           type="button"
           onClick={() => void save()}
           disabled={!canSave(state)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'lg')}
         >
           {status === 'saving' ? 'Saving…' : 'Save'}
         </button>

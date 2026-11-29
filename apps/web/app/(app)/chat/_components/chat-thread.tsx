@@ -111,6 +111,7 @@ import { useCodePane } from '../../code/_components/use-code-pane';
 import UploadIndicator from '@/components/uploads/upload-indicator';
 import { clientLogger } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 interface ThreadProps {
   subject: string;
@@ -1504,10 +1505,7 @@ export default function ChatThread({
                   browser; if that does not happen within a moment, sign in again.
                 </p>
                 <div className="mt-2">
-                  <Link
-                    href={`/preferences/security`}
-                    className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                  >
+                  <Link href={`/preferences/security`} className={buttonClass()}>
                     Encryption key in Preferences
                   </Link>
                 </div>
@@ -1755,7 +1753,7 @@ export default function ChatThread({
               value={renameDraft}
               onChange={(event) => sendDispatch({ type: 'renameTyped', text: event.target.value })}
               maxLength={200}
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <DialogFooter
               busy={manageBusy}

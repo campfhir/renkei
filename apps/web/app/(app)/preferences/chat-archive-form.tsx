@@ -25,6 +25,7 @@ import {
   retentionNote,
   saveLabel,
 } from './chat-archive-form.model';
+import { cardClass } from '@renkei/ui';
 
 export default function ChatArchiveForm({
   initial,
@@ -66,10 +67,7 @@ export default function ChatArchiveForm({
   }
 
   return (
-    <section
-      aria-labelledby="chat-archive-heading"
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="chat-archive-heading" className={cardClass()}>
       <h3 id="chat-archive-heading" className="font-semibold">
         Archive old chats
       </h3>

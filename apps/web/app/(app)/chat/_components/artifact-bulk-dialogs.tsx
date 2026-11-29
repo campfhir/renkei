@@ -37,6 +37,7 @@ import {
   initialBulkDelete,
   splitByOwner,
 } from './artifact-bulk-dialogs.model';
+import { fieldClass } from '@renkei/ui';
 
 export function BulkAddModal({
   items,
@@ -88,7 +89,7 @@ export function BulkAddModal({
                 onChange={(event) =>
                   dispatch({ type: 'projectChosen', projectId: event.target.value })
                 }
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               >
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>
@@ -109,7 +110,7 @@ export function BulkAddModal({
                     mode: event.target.value === 'always' ? 'always' : 'on_demand',
                   })
                 }
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               >
                 <option value="on_demand">On demand — searched and read when asked</option>
                 <option value="always">Always — in full every turn, against the budget</option>

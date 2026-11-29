@@ -26,6 +26,7 @@ import {
   type EditableSettings,
   type NumericSetting,
 } from './settings-form.model';
+import { cardClass } from '@renkei/ui';
 
 export type { EditableSettings } from './settings-form.model';
 
@@ -86,8 +87,7 @@ function Section({
 }) {
   const shown = useContext(ShownParts);
   if (!shown.includes(title)) return null;
-  const className =
-    'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+  const className = cardClass();
   const body = (
     <>
       <h2

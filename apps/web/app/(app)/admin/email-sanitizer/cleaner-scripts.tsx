@@ -7,6 +7,7 @@ import { CONTENT_KINDS, describeKinds } from '@/lib/email-sanitizer/content-kind
 import type { CleanerScriptKind } from '@renkei/email-sanitizer';
 import { LoadingLine } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { fieldClass } from '@renkei/ui';
 
 /**
  * Monaco is a few megabytes and touches `window` on import, so it is loaded
@@ -74,9 +75,7 @@ function starterFor(kinds: readonly CleanerScriptKind[]): string {
  * unchanged and the error shows here. The test box runs the script in the
  * exact production sandbox before anything is saved or enabled.
  */
-export default function CleanerScripts({ canSuggest }: {
-  canSuggest: boolean;
-}) {
+export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) {
   const url = `/api/admin/email-sanitizer/scripts`;
   const [scripts, setScripts] = useState<CleanerScript[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -308,7 +307,7 @@ export default function CleanerScripts({ canSuggest }: {
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Script name (e.g. Strip signature blocks)"
-          className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className={fieldClass()}
         />
         <fieldset className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-800">
           <legend className="px-1 text-xs font-medium text-gray-600 dark:text-gray-400">

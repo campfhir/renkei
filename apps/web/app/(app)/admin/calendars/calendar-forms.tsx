@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BlackoutEntry } from '@renkei/agents';
 import { getJson, sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 const inputClass =
   'rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
@@ -188,10 +189,7 @@ export default function CalendarForms() {
   const remove = async (calendarId: string) => {
     setBusy(true);
     setError(null);
-    const removeError = await sendJson(
-      `/api/admin/schedule-calendars/${calendarId}`,
-      'DELETE'
-    );
+    const removeError = await sendJson(`/api/admin/schedule-calendars/${calendarId}`, 'DELETE');
     setBusy(false);
     if (removeError) {
       setError(removeError);
@@ -271,14 +269,14 @@ export default function CalendarForms() {
               type="button"
               disabled={busy || !draft.name.trim()}
               onClick={() => void save()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               {draft.id ? 'Save calendar' : 'Create calendar'}
             </button>
             <button
               type="button"
               onClick={() => setDraft(null)}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

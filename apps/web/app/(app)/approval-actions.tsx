@@ -9,6 +9,7 @@ import {
   approvalRequest,
   initialApproval,
 } from './approval-actions.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * The decision controls of an APPROVAL card — a batch of actions an agent
@@ -65,13 +66,13 @@ export default function ApprovalActions({ itemId }: { itemId: string }): React.R
         maxLength={10_000}
         placeholder="Add a note for the agent (optional)"
         aria-label="Comment"
-        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm')}
       />
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => void decide('approve')}
           disabled={busy || pending}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           Accept
         </button>

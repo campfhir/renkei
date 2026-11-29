@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
+import { cardClass } from '@renkei/ui';
 
 /**
  * The MCP endpoint URL with a copy button — the artifact a user pastes into
@@ -36,10 +37,7 @@ export default function McpEndpoint() {
   }
 
   return (
-    <div
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-      {...endpointAnchor}
-    >
+    <div className={cardClass()} {...endpointAnchor}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
         {/*
           The prose is the side that gives. It has `lg:flex-1` so it takes

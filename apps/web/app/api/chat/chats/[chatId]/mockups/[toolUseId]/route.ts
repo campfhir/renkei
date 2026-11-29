@@ -59,7 +59,10 @@ export async function GET(
       if (block.name !== MOCKUP_TOOL) return problem(404, 'That call is not a mockup.');
       const parsed = parseMockupRequest(block.input);
       if (!parsed.ok) return problem(422, parsed.message);
-      const built = await buildMockupDocument(parsed.request);
+      // The frame says which theme its page is in; only a mockup that
+      // follows the theme takes it up (lib/mockups/request.ts).
+      const theme = request.nextUrl.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
+      const built = await buildMockupDocument(parsed.request, theme);
       if (!built.ok) return problem(422, built.message);
       // A call's input never changes once stored, so a fetched document
       // is good for a while; the window only bounds how long a rebuilt

@@ -42,12 +42,12 @@ import {
   initialAddFiles,
   listedAs,
 } from './add-files-modal.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export type { AddFilesDestination } from './add-files-modal.model';
 export { checkoutPath } from './add-files-modal.model';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 /** Puts a file at `path` in the checkout behind `filesBase` (`…/files`). */
 export function checkoutSender(filesBase: string, path: string): UploadSender {
@@ -138,8 +138,7 @@ export default function AddFilesModal({
 
   const batch = batchId ? (queue.batches.find((entry) => entry.id === batchId) ?? null) : null;
 
-  const footerButton =
-    'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900';
+  const footerButton = buttonClass('secondary');
 
   if (batchId) {
     return (
@@ -171,11 +170,7 @@ export default function AddFilesModal({
             >
               Add more
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <button type="button" onClick={onClose} className={buttonClass()}>
               Done
             </button>
           </div>
@@ -300,12 +295,7 @@ export default function AddFilesModal({
           <button type="button" onClick={onClose} className={footerButton}>
             Cancel
           </button>
-          <button
-            type="button"
-            disabled={!canAdd(state)}
-            onClick={start}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="button" disabled={!canAdd(state)} onClick={start} className={buttonClass()}>
             {addLabel(state)}
           </button>
         </div>

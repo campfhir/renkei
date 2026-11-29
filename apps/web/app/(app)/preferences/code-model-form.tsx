@@ -26,6 +26,7 @@ import {
   saveLabel,
   type CodeModelOption,
 } from './code-model-form.model';
+import { cardClass } from '@renkei/ui';
 
 export type { CodeModelOption } from './code-model-form.model';
 
@@ -67,10 +68,7 @@ export default function CodeModelForm({
   }
 
   return (
-    <section
-      aria-labelledby="code-model-heading"
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="code-model-heading" className={cardClass()}>
       <h3 id="code-model-heading" className="font-semibold">
         Code project model
       </h3>

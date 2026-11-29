@@ -23,6 +23,7 @@ import {
   type InstanceRow,
   type ProbeResponse,
 } from './instance-list.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function InstanceList() {
   const [state, dispatch] = useReducer(instanceListReducer, initialInstanceList);
@@ -130,7 +131,7 @@ export default function InstanceList() {
               type="button"
               disabled={!canCreate(state)}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Create instance
             </button>
@@ -138,14 +139,14 @@ export default function InstanceList() {
               type="button"
               disabled={!canTest(state)}
               onClick={() => void test()}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               {busy ? 'Testing…' : 'Test reachability'}
             </button>
             <button
               type="button"
               onClick={() => dispatch({ type: 'cancel' })}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

@@ -6,6 +6,7 @@ import { isEmailCategory } from '@/lib/email-sanitizer-guards';
 import { humanizeSystemName } from '@/lib/email-sanitizer-display';
 import { LoadingRegion, SkeletonCards } from '@/components/skeleton';
 import { getJson, sendJson } from '@/lib/fetch-json';
+import { cardClass, fieldClass } from '@renkei/ui';
 
 type Category = 'human' | 'system_notification' | 'marketing';
 
@@ -33,10 +34,7 @@ interface MarkedField {
 // A spot check, not a browsable archive — the API caps at this too.
 const PAGE_SIZE = 5;
 
-const cardClass =
-  'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass();
 const buttonClass =
   'rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
 
@@ -171,13 +169,7 @@ function TeachTemplate({
   );
 }
 
-function ReviewCard({
-  item,
-  onChanged,
-}: {
-  item: ReviewItem;
-  onChanged: () => void;
-}) {
+function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => void }) {
   const [teaching, setTeaching] = useState(false);
   const [reclassifying, setReclassifying] = useState(false);
   const [reclassifyCategory, setReclassifyCategory] = useState<Category>('human');
@@ -211,7 +203,7 @@ function ReviewCard({
   }
 
   return (
-    <div className={cardClass}>
+    <div className={cardClass()}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm">
           <span className="font-medium">{categoryLabel(item.category)}</span>
@@ -338,9 +330,7 @@ export default function ReviewList() {
       items: ReviewItem[];
       totalCount: number;
       counts: CategoryCounts;
-    }>(
-      `/api/mail-review?category=${category}&page=${page}&pageSize=${PAGE_SIZE}`
-    );
+    }>(`/api/mail-review?category=${category}&page=${page}&pageSize=${PAGE_SIZE}`);
     if (err) {
       setError(err);
       return;
@@ -397,11 +387,7 @@ export default function ReviewList() {
         <>
           <div className="space-y-4">
             {items.map((item) => (
-              <ReviewCard
-                key={item.refId}
-                item={item}
-                onChanged={() => void reload()}
-              />
+              <ReviewCard key={item.refId} item={item} onChanged={() => void reload()} />
             ))}
           </div>
 

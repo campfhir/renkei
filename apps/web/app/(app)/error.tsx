@@ -15,6 +15,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { clientLogger } from '@/lib/client-logger';
+import { buttonClass } from '@renkei/ui';
 
 function digestOf(error: unknown): string | null {
   if (typeof error !== 'object' || error === null || !('digest' in error)) return null;
@@ -54,11 +55,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
           </p>
         ) : null}
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => retry()}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
+          <button type="button" onClick={() => retry()} className={buttonClass()}>
             Try again
           </button>
           <Link

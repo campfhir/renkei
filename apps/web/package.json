@@ -63,6 +63,7 @@
     "@renkei/sandbox-client": "workspace:*",
     "@renkei/settings": "workspace:*",
     "@renkei/tool-outcomes": "workspace:*",
+    "@renkei/ui": "workspace:*",
     "@renkei/user-keys": "workspace:*",
     "@renkei/user-prefs": "workspace:*",
     "@renkei/voice": "workspace:*",

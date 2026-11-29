@@ -31,6 +31,7 @@ import {
   type TagGlyph,
   type TagTone,
 } from './chat-tool-answers.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const GLYPHS: Record<TagGlyph, string> = {
   ban: ICONS.ban,
@@ -298,7 +299,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
               aria-label="Search tools"
               autoComplete="off"
               autoFocus
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <div
               role="listbox"
@@ -417,7 +418,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'picker-closed' })}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -425,7 +426,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                 type="button"
                 disabled={save.disabled}
                 onClick={() => void saveBlock()}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className={buttonClass()}
               >
                 {save.label}
               </button>

@@ -21,6 +21,7 @@ import {
   type AfterProcessingValue,
 } from '@/lib/batch-jobs/pipeline-form-value';
 import { ScheduleEditor, type CalendarOption } from '../../../agents/builder/schedule-picker';
+import { buttonClass } from '@renkei/ui';
 
 export interface SourceValue {
   shareId: string;
@@ -31,7 +32,15 @@ export interface SourceValue {
   afterProcessing: AfterProcessingValue;
 }
 
-export default function EditScheduleForm({ scheduleId, initialName, initialSource, initialScheduleConfig, initialEnabled, lastError, calendars }: {
+export default function EditScheduleForm({
+  scheduleId,
+  initialName,
+  initialSource,
+  initialScheduleConfig,
+  initialEnabled,
+  lastError,
+  calendars,
+}: {
   scheduleId: string;
   initialName: string;
   initialSource: SourceValue;
@@ -81,20 +90,16 @@ export default function EditScheduleForm({ scheduleId, initialName, initialSourc
       strategy === 'whole-file'
         ? { strategy: 'whole-file' as const }
         : { strategy: 'filename-pattern' as const, pattern };
-    const submitError = await sendJson(
-      `/api/batch-job-schedules/${scheduleId}`,
-      'PUT',
-      {
-        name: name.trim(),
-        shareId,
-        path: path.trim() || '/',
-        grouping,
-        skipProcessed,
-        afterProcessing: afterProcessingPayload(afterProcessing, shareId),
-        scheduleConfig,
-        enabled,
-      }
-    );
+    const submitError = await sendJson(`/api/batch-job-schedules/${scheduleId}`, 'PUT', {
+      name: name.trim(),
+      shareId,
+      path: path.trim() || '/',
+      grouping,
+      skipProcessed,
+      afterProcessing: afterProcessingPayload(afterProcessing, shareId),
+      scheduleConfig,
+      enabled,
+    });
     setBusy(false);
     if (submitError) {
       setError(submitError);
@@ -114,10 +119,7 @@ export default function EditScheduleForm({ scheduleId, initialName, initialSourc
     }
     setDeleting(true);
     setError(null);
-    const deleteError = await sendJson(
-      `/api/batch-job-schedules/${scheduleId}`,
-      'DELETE'
-    );
+    const deleteError = await sendJson(`/api/batch-job-schedules/${scheduleId}`, 'DELETE');
     setDeleting(false);
     if (deleteError) {
       setError(deleteError);
@@ -178,7 +180,7 @@ export default function EditScheduleForm({ scheduleId, initialName, initialSourc
         <button
           type="submit"
           disabled={busy || deleting || !ready}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'lg')}
         >
           {busy ? 'Saving…' : 'Save changes'}
         </button>

@@ -28,15 +28,14 @@ import {
   type HostKey,
   type TargetsPageData,
 } from './targets-page.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const input =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const input = fieldClass('sm');
 const label = 'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
 const hint = 'font-normal text-gray-500';
 const secondary =
   'rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
-const primary =
-  'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
+const primary = buttonClass();
 const tag =
   'inline-block rounded border border-gray-200 bg-gray-50 px-1.5 py-px font-mono text-[11px] text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
 const TONES = {

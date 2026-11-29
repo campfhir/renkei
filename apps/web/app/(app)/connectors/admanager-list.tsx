@@ -34,6 +34,7 @@ import {
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/admanager/instance-config-fields';
+import { buttonClass } from '@renkei/ui';
 
 export interface AdManagerConnectionView {
   technicianName: string;
@@ -160,15 +161,11 @@ export default function AdManagerList({
   const connect = async (instance: ConnectableAdManagerInstanceView) => {
     setBusy(true);
     setError(null);
-    const saveError = await sendJson(
-      `/api/admanager/${instance.id}/connection`,
-      'POST',
-      {
-        technicianName: draft.technicianName,
-        authToken: draft.authToken,
-        permissions: draft.permissions,
-      }
-    );
+    const saveError = await sendJson(`/api/admanager/${instance.id}/connection`, 'POST', {
+      technicianName: draft.technicianName,
+      authToken: draft.authToken,
+      permissions: draft.permissions,
+    });
     setBusy(false);
     if (saveError) {
       setError(saveError);
@@ -191,11 +188,9 @@ export default function AdManagerList({
     // Controlled checkboxes must flip on click; an error rolls back.
     patchInstance(instance.id, { ...previous, permissions });
     setError(null);
-    const saveError = await sendJson(
-      `/api/admanager/${instance.id}/connection`,
-      'POST',
-      { permissions }
-    );
+    const saveError = await sendJson(`/api/admanager/${instance.id}/connection`, 'POST', {
+      permissions,
+    });
     if (saveError) {
       setError(saveError);
       patchInstance(instance.id, previous);
@@ -212,10 +207,7 @@ export default function AdManagerList({
     }
     setBusy(true);
     setError(null);
-    const saveError = await sendJson(
-      `/api/admanager/${instance.id}/connection`,
-      'DELETE'
-    );
+    const saveError = await sendJson(`/api/admanager/${instance.id}/connection`, 'DELETE');
     setBusy(false);
     if (saveError) {
       setError(saveError);
@@ -272,7 +264,7 @@ export default function AdManagerList({
                     setDraft(emptyDraft());
                     setError(null);
                   }}
-                  className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className={`${buttonClass('primary', 'sm')} shrink-0`}
                 >
                   Connect
                 </button>
@@ -367,7 +359,7 @@ export default function AdManagerList({
                     type="button"
                     disabled={busy || !draft.technicianName || !draft.authToken}
                     onClick={() => void connect(instance)}
-                    className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                    className={buttonClass('primary', 'sm')}
                   >
                     {busy ? 'Checking authtoken…' : 'Connect'}
                   </button>

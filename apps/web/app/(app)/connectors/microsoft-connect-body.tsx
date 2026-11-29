@@ -31,6 +31,7 @@ import {
   selectionSummary,
   shownProducts,
 } from './microsoft-connect-body.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function MicrosoftConnectBody({
   connected,
@@ -164,7 +165,7 @@ export default function MicrosoftConnectBody({
             <a
               {...connectAnchor}
               href={href}
-              className="inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              className={`${buttonClass('primary', 'lg')} inline-block`}
             >
               Connect Microsoft 365
             </a>

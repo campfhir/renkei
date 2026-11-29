@@ -51,6 +51,7 @@ import {
   previewMenuItems,
   type PreviewMenuItem,
 } from './code-chat-previews.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 interface DiffFileStat {
   path: string;
@@ -93,8 +94,7 @@ const CONTEXTS = [3, 10, 25, 100] as const;
 export const PULL_REQUEST_ASK =
   'Commit the current changes on a new branch with a clear message, push it, and open a pull request that says what changed and why.';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 /** What the title bar renders for a code chat, wherever it puts the buttons. */
 export interface CodeChatToolsHandle {
@@ -291,7 +291,7 @@ export function ChangesBadge({ tools }: { tools: CodeChatToolsHandle }) {
   );
 }
 
-const buttonClass =
+const toolButtonClass =
   'flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900';
 
 /** The three buttons as the wide title bar shows them. */
@@ -309,7 +309,7 @@ export function CodeChatButtons({
         onClick={tools.openEnvironment}
         aria-label="Environment"
         title="The project's environment variables"
-        className={buttonClass}
+        className={toolButtonClass}
       >
         <Icon path={ICONS.chip} className="h-4 w-4" />
         <span>Environment</span>
@@ -320,7 +320,7 @@ export function CodeChatButtons({
           onClick={tools.openFiles}
           aria-label="Add files"
           title="Add files to the repository's checkout"
-          className={buttonClass}
+          className={toolButtonClass}
         >
           <Icon path={ICONS.upload} className="h-4 w-4" />
           <span>Add files</span>
@@ -331,7 +331,7 @@ export function CodeChatButtons({
         onClick={() => tools.openChanges()}
         aria-label="Changes"
         title="What this chat changed: uncommitted changes in the checkout, and the commits it made"
-        className={buttonClass}
+        className={toolButtonClass}
       >
         <Icon path={ICONS.diff} className="h-4 w-4" />
         <span>Changes</span>
@@ -518,7 +518,7 @@ function ChangesModal({
               setAsking(true);
               void onAsk().finally(() => setAsking(false));
             }}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={buttonClass()}
           >
             Ask the chat to open a pull request
           </button>
@@ -800,15 +800,11 @@ function EnvironmentModal({
               <button
                 type="button"
                 onClick={() => setPasting(false)}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={busy || !text.trim()}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-              >
+              <button type="submit" disabled={busy || !text.trim()} className={buttonClass()}>
                 {busy ? 'Saving…' : 'Replace'}
               </button>
             </div>
@@ -818,7 +814,7 @@ function EnvironmentModal({
             <button
               type="button"
               onClick={() => setPasting(true)}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               {variables && variables.length > 0 ? 'Replace .env' : 'Add .env'}
             </button>

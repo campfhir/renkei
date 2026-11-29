@@ -18,6 +18,7 @@ import {
   type ShareDraft,
 } from './share-config-fields.model';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 interface ShareRow {
   id: string;
@@ -122,14 +123,14 @@ export default function ShareList() {
               type="button"
               disabled={!canCreate(draft, busy)}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Create share
             </button>
             <button
               type="button"
               onClick={() => setDraft(null)}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

@@ -43,9 +43,9 @@ import {
   showsTemplates,
   type RepoProvider,
 } from './new-code-project.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 export default function NewCodeProject({
   bitbucketConnected,
@@ -325,11 +325,7 @@ export default function NewCodeProject({
           >
             Cancel
           </Link>
-          <button
-            type="submit"
-            disabled={!canCreate(state, hosts)}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={!canCreate(state, hosts)} className={buttonClass()}>
             {busy ? 'Creating…' : 'Create project'}
           </button>
         </div>
@@ -699,7 +695,7 @@ function CreateRepository({
           type="button"
           onClick={() => void create()}
           disabled={busy || !enabled || !plan.canCreate}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {busy ? 'Creating…' : 'Create repository'}
         </button>

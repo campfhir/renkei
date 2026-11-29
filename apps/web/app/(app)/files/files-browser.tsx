@@ -24,11 +24,11 @@ import DownloadLink from '@/components/download-link';
 import { useDismiss } from '@/lib/use-dismiss';
 import { LoadingRegion, SkeletonHeading, SkeletonTable } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 const inputClass =
   'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
-const primaryButton =
-  'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
+const primaryButton = buttonClass();
 const dangerButton =
   'rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50';
 const secondaryButton =
@@ -303,31 +303,26 @@ export default function FilesBrowser() {
 
   useEffect(() => {
     void (async () => {
-      const { data, error: loadError } = await getJson<{ shares: ShareView[] }>(
-        `/api/fileshares`
-      );
+      const { data, error: loadError } = await getJson<{ shares: ShareView[] }>(`/api/fileshares`);
       if (loadError) setError(loadError);
       else setShares(data?.shares ?? []);
     })();
   }, []);
 
-  const loadFolder = useCallback(
-    async (target: ShareView, folderPath: string) => {
-      setLoading(true);
-      setError(null);
-      const { data, error: loadError } = await getJson<{ entries: EntryView[] }>(
-        `/api/fileshares/${target.id}/folder?path=${encodeURIComponent(folderPath)}`
-      );
-      setLoading(false);
-      if (loadError || !data) {
-        setError(loadError ?? 'Could not open the folder');
-        setEntries([]);
-        return;
-      }
-      setEntries(data.entries);
-    },
-    []
-  );
+  const loadFolder = useCallback(async (target: ShareView, folderPath: string) => {
+    setLoading(true);
+    setError(null);
+    const { data, error: loadError } = await getJson<{ entries: EntryView[] }>(
+      `/api/fileshares/${target.id}/folder?path=${encodeURIComponent(folderPath)}`
+    );
+    setLoading(false);
+    if (loadError || !data) {
+      setError(loadError ?? 'Could not open the folder');
+      setEntries([]);
+      return;
+    }
+    setEntries(data.entries);
+  }, []);
 
   const open = (target: ShareView, folderPath: string) => {
     setShare(target);
@@ -625,27 +620,13 @@ export default function FilesBrowser() {
         )}
 
         {modal?.kind === 'newFolder' ? (
-          <NewFolderModal
-            share={share}
-            path={path}
-            onClose={() => setModal(null)}
-            onDone={done}
-          />
+          <NewFolderModal share={share} path={path} onClose={() => setModal(null)} onDone={done} />
         ) : null}
         {modal?.kind === 'upload' ? (
-          <UploadModal
-            share={share}
-            path={path}
-            onClose={() => setModal(null)}
-            onDone={done}
-          />
+          <UploadModal share={share} path={path} onClose={() => setModal(null)} onDone={done} />
         ) : null}
         {modal?.kind === 'details' ? (
-          <DetailsModal
-            share={share}
-            entry={modal.entry}
-            onClose={() => setModal(null)}
-          />
+          <DetailsModal share={share} entry={modal.entry} onClose={() => setModal(null)} />
         ) : null}
         {modal?.kind === 'rename' ? (
           <RenameModal
@@ -770,11 +751,9 @@ function NewFolderModal({
     if (!name.trim()) return;
     setBusy(true);
     setError(null);
-    const createError = await sendJson(
-      `/api/fileshares/${share.id}/folders`,
-      'POST',
-      { path: childOf(path, name.trim()) }
-    );
+    const createError = await sendJson(`/api/fileshares/${share.id}/folders`, 'POST', {
+      path: childOf(path, name.trim()),
+    });
     setBusy(false);
     if (createError) {
       setError(createError);
@@ -1023,11 +1002,11 @@ function RenameModal({
     if (!trimmed || trimmed === entry.name) return;
     setBusy(true);
     setError(null);
-    const opError = await sendJson(
-      `/api/fileshares/${share.id}/entries`,
-      'POST',
-      { op: 'rename', from: entry.path, newName: trimmed }
-    );
+    const opError = await sendJson(`/api/fileshares/${share.id}/entries`, 'POST', {
+      op: 'rename',
+      from: entry.path,
+      newName: trimmed,
+    });
     setBusy(false);
     if (opError) {
       setError(opError);
@@ -1095,11 +1074,11 @@ function MoveModal({
     if (!trimmed) return;
     setBusy(true);
     setError(null);
-    const opError = await sendJson(
-      `/api/fileshares/${share.id}/entries`,
-      'POST',
-      { op: 'move', from: entry.path, toFolder: trimmed }
-    );
+    const opError = await sendJson(`/api/fileshares/${share.id}/entries`, 'POST', {
+      op: 'move',
+      from: entry.path,
+      toFolder: trimmed,
+    });
     setBusy(false);
     if (opError) {
       setError(opError);

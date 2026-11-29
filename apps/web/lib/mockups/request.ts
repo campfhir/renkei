@@ -92,3 +92,20 @@ export function parseMockupRequest(input: unknown): MockupParse {
     },
   };
 }
+
+/** The module a react mockup imports Renkei's own components from (packages/ui). */
+export const MOCKUP_UI_MODULE = '@renkei/ui';
+
+export type MockupTheme = 'light' | 'dark';
+
+/**
+ * Whether a mockup is drawn in the theme of the person looking at it. One
+ * built from Renkei's components, or one that says what it looks like in
+ * the dark (`dark:` classes), is; any other was designed for a white page
+ * and stays on one — on a dark page its dark text would vanish.
+ */
+export function followsTheme(request: MockupRequest): boolean {
+  if (request.format === 'svg') return false;
+  if (request.format === 'react' && request.source.includes(MOCKUP_UI_MODULE)) return true;
+  return /(^|[\s"'`:])dark:/.test(`${request.source} ${request.css}`);
+}

@@ -26,6 +26,7 @@ import {
   saveLabel,
   type ChatModelOption,
 } from './chat-model-form.model';
+import { cardClass } from '@renkei/ui';
 
 export type { ChatModelOption } from './chat-model-form.model';
 
@@ -64,10 +65,7 @@ export default function ChatModelForm({
   }
 
   return (
-    <section
-      aria-labelledby="chat-model-heading"
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="chat-model-heading" className={cardClass()}>
       <h3 id="chat-model-heading" className="font-semibold">
         Chat model
       </h3>

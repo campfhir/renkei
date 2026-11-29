@@ -9,6 +9,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 export interface IdentityClaimsValues {
   roleClaim: string;
@@ -17,11 +18,7 @@ export interface IdentityClaimsValues {
   groupsClaim: string;
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-
+const inputClass = fieldClass('sm');
 export default function IdentityForm({
   initial,
   observedGroups,
