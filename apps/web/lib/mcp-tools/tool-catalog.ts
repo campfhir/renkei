@@ -271,6 +271,7 @@ export async function listAvailableTools(
       ? availability.entraDeveloperScopes
       : undefined,
     fabricScopes: availability.fabricAvailable ? availability.fabricScopes : undefined,
+    powerbiScopes: availability.powerbiAvailable ? availability.powerbiScopes : undefined,
     bitbucketScopes: availability.bitbucketAvailable ? availability.bitbucketScopes : undefined,
     salesforceScopes: availability.salesforceAvailable ? availability.salesforceScopes : undefined,
     salesforceAdminScopes: availability.salesforceAdminAvailable

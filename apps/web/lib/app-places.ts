@@ -174,8 +174,13 @@ const CONNECTOR_CARDS: {
   {
     title: 'Microsoft Fabric',
     card: 'fabric',
-    keywords: 'fabric power bi lakehouse warehouse notebook pipeline data factory onelake',
+    keywords: 'fabric lakehouse warehouse notebook pipeline data factory onelake',
     page: { href: '/fabric', where: 'Fabric · workspaces, notebooks and pipelines' },
+  },
+  {
+    title: 'Power BI',
+    card: 'powerbi',
+    keywords: 'power bi powerbi reports dashboards filters semantic model dataset dax',
   },
   {
     title: 'File shares',

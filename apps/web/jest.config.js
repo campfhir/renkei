@@ -32,6 +32,7 @@ export default {
     '^@renkei/provider-grants$': '<rootDir>/../../packages/provider-grants/src/index.ts',
     '^@renkei/capability-registry$': '<rootDir>/../../packages/capability-registry/src/index.ts',
     '^@renkei/connector-fabric$': '<rootDir>/../../packages/connector-fabric/src/index.ts',
+    '^@renkei/connector-powerbi$': '<rootDir>/../../packages/connector-powerbi/src/index.ts',
     '^@renkei/connector-fabric/readable$': '<rootDir>/../../packages/connector-fabric/src/readable.ts',
     '^@renkei/connector-webex$': '<rootDir>/../../packages/connector-webex/src/index.ts',
     '^@renkei/connector-fileshares$': '<rootDir>/../../packages/connector-fileshares/src/index.ts',

@@ -34,6 +34,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   microsoft: 'Microsoft 365',
   'entra-developer': 'Entra Developer',
   fabric: 'Microsoft Fabric',
+  powerbi: 'Power BI',
   webex: 'WebEx',
   zoom: 'Zoom',
   github: 'GitHub',

@@ -34,6 +34,7 @@ const PROVIDER_ICON_KEY: Record<string, string> = {
   microsoft: 'microsoft',
   'entra-developer': 'entra-developer',
   fabric: 'fabric',
+  powerbi: 'powerbi',
   webex: 'webex',
   zoom: 'zoom',
   onbase: 'onbase',

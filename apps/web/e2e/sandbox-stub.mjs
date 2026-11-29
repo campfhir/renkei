@@ -10,8 +10,8 @@
  * Started by playwright.config.ts as a second webServer, on the port the
  * app's SANDBOX_WORKER_URL names (see the repo-root .env.development).
  * The same process also stands in for Bitbucket, Jira administration's
- * option endpoints, Microsoft Fabric (handleFabric) and Mistral OCR
- * (handleMistralOcr below).
+ * option endpoints, Microsoft Fabric (handleFabric), Power BI
+ * (handlePowerBi) and Mistral OCR (handleMistralOcr below).
  */
 
 /* global process, Buffer, setTimeout, URL, URLSearchParams, console */
@@ -3659,6 +3659,187 @@ function handleFabric(request, url, response) {
   return json(response, 404, { errorCode: 'EntityNotFound', message: 'Not found.' });
 }
 
+/**
+ * Power BI, stood in for (the app is pointed at /powerbi with
+ * POWERBI_API_BASE_URL; the connect flow is the in-memory app's own fake
+ * OAuth). Stateless and the same for everyone: one workspace, Finance,
+ * holding the report Revenue (one page, a card of [Total Revenue], and a
+ * report filter keeping Sales[Region] to North), a dashboard with one tile
+ * from it, and the semantic model both sit on; and one installed app. The
+ * report exports as a .pbix whose layout says all that. A DAX query is
+ * answered the JSON way only (the Arrow call is refused, as Power BI
+ * refuses it for a model that does not support it), with the same two
+ * rows whatever was asked.
+ */
+const POWERBI_WORKSPACE = '0b0b0b0b-0000-4000-8000-00000000b001';
+const POWERBI_REPORT = '0b0b0b0b-0000-4000-8000-00000000b002';
+const POWERBI_MODEL = '0b0b0b0b-0000-4000-8000-00000000b003';
+const POWERBI_DASHBOARD = '0b0b0b0b-0000-4000-8000-00000000b004';
+const POWERBI_APP = '0b0b0b0b-0000-4000-8000-00000000b005';
+const POWERBI_REPORT_BODY = {
+  id: POWERBI_REPORT,
+  name: 'Revenue',
+  reportType: 'PowerBIReport',
+  datasetId: POWERBI_MODEL,
+  webUrl: `https://app.powerbi.com/groups/${POWERBI_WORKSPACE}/reports/${POWERBI_REPORT}`,
+};
+const POWERBI_MODEL_BODY = {
+  id: POWERBI_MODEL,
+  name: 'Sales model',
+  configuredBy: 'dana@contoso.com',
+};
+const POWERBI_TILES = [
+  { id: 'tile-1', title: 'Total revenue', reportId: POWERBI_REPORT, datasetId: POWERBI_MODEL },
+];
+const powerbiRegion = (source) => ({
+  Column: { Expression: { SourceRef: source }, Property: 'Region' },
+});
+const POWERBI_LAYOUT = {
+  filters: JSON.stringify([
+    {
+      expression: powerbiRegion({ Entity: 'Sales' }),
+      type: 'Categorical',
+      filter: {
+        Version: 2,
+        From: [{ Name: 's', Entity: 'Sales', Type: 0 }],
+        Where: [
+          {
+            Condition: {
+              In: {
+                Expressions: [powerbiRegion({ Source: 's' })],
+                Values: [[{ Literal: { Value: "'North'" } }]],
+              },
+            },
+          },
+        ],
+      },
+    },
+  ]),
+  sections: [
+    {
+      name: 'ReportSection1',
+      displayName: 'Overview',
+      ordinal: 0,
+      filters: '[]',
+      visualContainers: [
+        {
+          config: JSON.stringify({
+            name: 'card-1',
+            singleVisual: {
+              visualType: 'card',
+              projections: { Values: [{ queryRef: 'Sales.Total Revenue' }] },
+              prototypeQuery: {
+                From: [{ Name: 's', Entity: 'Sales' }],
+                Select: [
+                  {
+                    Measure: {
+                      Expression: { SourceRef: { Source: 's' } },
+                      Property: 'Total Revenue',
+                    },
+                    Name: 'Sales.Total Revenue',
+                  },
+                ],
+              },
+            },
+          }),
+          filters: '[]',
+        },
+      ],
+    },
+  ],
+};
+
+async function powerbiReportFile() {
+  const zip = new JSZip();
+  zip.file('Report/Layout', Buffer.from(JSON.stringify(POWERBI_LAYOUT), 'utf16le'));
+  return zip.generateAsync({ type: 'nodebuffer' });
+}
+
+function handlePowerBi(request, url, response) {
+  const path = url.pathname.replace(/^\/powerbi\/v1\.0\/myorg/, '');
+  const list = (value) => json(response, 200, { value });
+  if (!request.headers.authorization) {
+    return json(response, 401, { error: { code: 'TokenExpired', message: 'No token.' } });
+  }
+  const workspace = `/groups/${POWERBI_WORKSPACE}`;
+  const dataset = `${workspace}/datasets/${POWERBI_MODEL}`;
+  if (request.method === 'POST' && path === `${dataset}/executeDaxQueries`) {
+    return json(response, 400, {
+      error: { code: 'NotSupported', message: 'This model does not take Arrow queries.' },
+    });
+  }
+  if (request.method === 'POST' && path === `${dataset}/executeQueries`) {
+    return powerbiRows(response);
+  }
+  if (request.method !== 'GET') {
+    return json(response, 405, { error: { code: 'MethodNotAllowed', message: 'Read-only.' } });
+  }
+  if (path === '/groups') {
+    return list([{ id: POWERBI_WORKSPACE, name: 'Finance', isOnDedicatedCapacity: true }]);
+  }
+  if (path === `${workspace}/reports`) return list([POWERBI_REPORT_BODY]);
+  if (path === `${workspace}/reports/${POWERBI_REPORT}`) {
+    return json(response, 200, POWERBI_REPORT_BODY);
+  }
+  if (path === `${workspace}/reports/${POWERBI_REPORT}/pages`) {
+    return list([{ name: 'ReportSection1', displayName: 'Overview', order: 0 }]);
+  }
+  if (path === `${workspace}/reports/${POWERBI_REPORT}/Export`) {
+    void powerbiReportFile().then((file) => {
+      response.writeHead(200, {
+        'content-type': 'application/zip',
+        'content-length': file.length,
+      });
+      response.end(file);
+    });
+    return;
+  }
+  if (path === `${workspace}/dashboards`) {
+    return list([{ id: POWERBI_DASHBOARD, displayName: 'Executive' }]);
+  }
+  if (path === `${workspace}/dashboards/${POWERBI_DASHBOARD}`) {
+    return json(response, 200, { id: POWERBI_DASHBOARD, displayName: 'Executive' });
+  }
+  if (path === `${workspace}/dashboards/${POWERBI_DASHBOARD}/tiles`) return list(POWERBI_TILES);
+  if (path === `${workspace}/datasets`) return list([POWERBI_MODEL_BODY]);
+  if (path === dataset) return json(response, 200, POWERBI_MODEL_BODY);
+  if (path === `${dataset}/refreshes`) {
+    return list([{ status: 'Completed', endTime: '2026-11-28T04:00:00Z' }]);
+  }
+  if (path === `${dataset}/parameters`) return list([]);
+  if (path === '/apps') {
+    return list([
+      { id: POWERBI_APP, name: 'Finance app', publishedBy: 'Dana', workspaceId: POWERBI_WORKSPACE },
+    ]);
+  }
+  if (path === `/apps/${POWERBI_APP}/reports`) return list([POWERBI_REPORT_BODY]);
+  if (path === `/apps/${POWERBI_APP}/dashboards`) {
+    return list([{ id: POWERBI_DASHBOARD, displayName: 'Executive' }]);
+  }
+  if (path === `/apps/${POWERBI_APP}/dashboards/${POWERBI_DASHBOARD}/tiles`) {
+    return list(POWERBI_TILES);
+  }
+  return json(response, 404, { error: { code: 'ItemNotFound', message: 'Not found.' } });
+}
+
+/** The stand-in model's rows: revenue by region, whatever the query. */
+function powerbiRows(response) {
+  return json(response, 200, {
+    results: [
+      {
+        tables: [
+          {
+            rows: [
+              { 'Sales[Region]': 'North', '[Total Revenue]': 1250000 },
+              { 'Sales[Region]': 'South', '[Total Revenue]': 830000 },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://stub.internal');
   // The worker's /health names what it can do (apps/worker-sandbox
@@ -3736,6 +3917,8 @@ const server = createServer((request, response) => {
   if (url.pathname.startsWith('/automation/')) return handleAutomation(request, url, response);
   // Microsoft Fabric, stood in for: see handleFabric.
   if (url.pathname.startsWith('/fabric/v1/')) return handleFabric(request, url, response);
+  // Power BI, stood in for: see handlePowerBi.
+  if (url.pathname.startsWith('/powerbi/v1.0/myorg/')) return handlePowerBi(request, url, response);
   if (request.headers.authorization !== `Bearer ${API_KEY}`) {
     return error(response, 401, 'unauthorized');
   }

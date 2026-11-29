@@ -33,6 +33,7 @@ export const LOGO_FILE: Record<string, string> = {
   // same reasoning the enterprise-directory panel gives for 'microsoft'.
   'entra-developer': 'microsoft',
   fabric: 'microsoft',
+  powerbi: 'microsoft',
   // The WebEx bot is a second registration of the same product.
   'webex-bot': 'webex',
   // Salesforce Admin is a separate connector/capability key from

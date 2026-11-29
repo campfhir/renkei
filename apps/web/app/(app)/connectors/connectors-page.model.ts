@@ -23,6 +23,7 @@ import {
   MICROSOFT,
   ONBASE,
   ONBASE_ADMIN,
+  POWERBI,
   WEBEX_USER,
   ZOOM,
 } from '@renkei/provider-grants';
@@ -132,6 +133,7 @@ export function anyConnectorCard(shown: ReadonlySet<string>, mcpServerCount: num
     microsoftShownKeys(shown).length > 0 ||
     shown.has('entra-developer') ||
     shown.has('fabric') ||
+    shown.has('powerbi') ||
     shown.has('zoom') ||
     shown.has('github') ||
     shown.has('salesforce') ||
@@ -198,6 +200,7 @@ export type SingleCardKey =
   | 'microsoft'
   | 'entra-developer'
   | 'fabric'
+  | 'powerbi'
   | 'zoom'
   | 'github'
   | 'hyland'
@@ -254,6 +257,7 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   if (microsoftShownKeys(shown).length > 0) single('microsoft', missing(MICROSOFT));
   if (shown.has('entra-developer')) single('entra-developer', missing(ENTRA_DEVELOPER));
   if (shown.has('fabric')) single('fabric', missing(FABRIC));
+  if (shown.has('powerbi')) single('powerbi', missing(POWERBI));
   if (shown.has('zoom')) single('zoom', missing(ZOOM));
   if (shown.has('github')) single('github', missing(GITHUB));
 

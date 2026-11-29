@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-11-29',
     entries: [
       {
+        kind: 'added',
+        title: 'Power BI connector: reports, filters, dashboards, apps and the data behind them',
+        detail:
+          'Connect Power BI on its own card and ask about it from a chat or an agent: the reports and dashboards in a workspace or an installed app, what is on each report page, and the filters applied to a report, its pages and its visuals. Where an organization admin allows it, Renkei can also describe a semantic model and query its data with DAX, as you. Nothing in Power BI is changed.',
+      },
+      {
         kind: 'changed',
         title: "A tidier message box, with one chip for the chat's settings",
         detail:

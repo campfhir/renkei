@@ -9,6 +9,7 @@ import {
   FABRIC,
   GITHUB,
   MICROSOFT,
+  POWERBI,
   SALESFORCE,
   SALESFORCE_ADMIN,
   type ProviderGrant,
@@ -63,6 +64,27 @@ describe('the Fabric grant', () => {
     };
     expect(tokenEndpointFor(fabric, config)).toBe(
       'https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token'
+    );
+  });
+});
+
+describe('the Power BI grant', () => {
+  const powerbi = providerSpec(POWERBI);
+  const fabric = providerSpec(FABRIC);
+  if (!powerbi || !fabric) throw new Error('powerbi or fabric spec missing');
+
+  it("reaches Power BI's API and neither Graph nor Fabric; a Fabric token never reaches Power BI", () => {
+    expect(
+      hostAllowed(powerbi, new URL('https://api.powerbi.com/v1.0/myorg/groups'), POWERBI)
+    ).toBe(true);
+    expect(hostAllowed(powerbi, new URL('https://graph.microsoft.com/v1.0/me'), POWERBI)).toBe(
+      false
+    );
+    expect(
+      hostAllowed(powerbi, new URL('https://api.fabric.microsoft.com/v1/workspaces'), POWERBI)
+    ).toBe(false);
+    expect(hostAllowed(fabric, new URL('https://api.powerbi.com/v1.0/myorg/groups'), FABRIC)).toBe(
+      false
     );
   });
 });
@@ -227,8 +249,8 @@ describe('standInViolations', () => {
     );
     expect(standInViolations({ NODE_ENV: 'production' })).toEqual([]);
     // Jira Administration and JSM share one, the Jira gateway's.
-    expect(Object.values(STAND_IN_ENV)).toHaveLength(7);
-    expect(new Set(Object.values(STAND_IN_ENV)).size).toBe(6);
+    expect(Object.values(STAND_IN_ENV)).toHaveLength(8);
+    expect(new Set(Object.values(STAND_IN_ENV)).size).toBe(7);
   });
 });
 

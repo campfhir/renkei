@@ -277,6 +277,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
       availability.jiraAdminAvailable ||
       availability.entraDeveloperAvailable ||
       availability.fabricAvailable ||
+      availability.powerbiAvailable ||
       availability.filesharesAvailable ||
       availability.mirthAvailable ||
       availability.onbaseAvailable ||
@@ -424,6 +425,8 @@ const handler = async (request: NextRequest): Promise<Response> => {
       entraDeveloperScopes,
       fabricAvailable,
       fabricScopes,
+      powerbiAvailable,
+      powerbiScopes,
       bitbucketAvailable,
       bitbucketScopes,
       salesforceAvailable,
@@ -517,6 +520,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
               jiraAdminTokenAvailable: availability.jiraAdminTokenAvailable,
               entraDeveloperScopes: entraDeveloperAvailable ? entraDeveloperScopes : undefined,
               fabricScopes: fabricAvailable ? fabricScopes : undefined,
+              powerbiScopes: powerbiAvailable ? powerbiScopes : undefined,
               bitbucketScopes: bitbucketAvailable ? bitbucketScopes : undefined,
               salesforceScopes: salesforceAvailable ? salesforceScopes : undefined,
               salesforceAdminScopes: salesforceAdminAvailable ? salesforceAdminScopes : undefined,

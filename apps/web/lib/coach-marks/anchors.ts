@@ -217,6 +217,12 @@ export const COACH_ANCHORS = [
   'fabric-scopes',
   /** Connect Microsoft Fabric. */
   'fabric-connect',
+  /** The Power BI card. */
+  'card-powerbi',
+  /** Its scope picker ("What Renkei may do"). */
+  'powerbi-scopes',
+  /** Connect Power BI. */
+  'powerbi-connect',
   /** The Salesforce card. */
   'card-salesforce',
   /** Its capability picker ("What Renkei may do"). */

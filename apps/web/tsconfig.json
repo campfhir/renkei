@@ -30,6 +30,7 @@
       "@renkei/provider-grants": ["../../packages/provider-grants/src/index.ts"],
       "@renkei/capability-registry": ["../../packages/capability-registry/src/index.ts"],
       "@renkei/connector-fabric": ["../../packages/connector-fabric/src/index.ts"],
+      "@renkei/connector-powerbi": ["../../packages/connector-powerbi/src/index.ts"],
       "@renkei/connector-fabric/readable": ["../../packages/connector-fabric/src/readable.ts"],
       "@renkei/connector-webex": ["../../packages/connector-webex/src/index.ts"],
       "@renkei/connector-fileshares": ["../../packages/connector-fileshares/src/index.ts"],

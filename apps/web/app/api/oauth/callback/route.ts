@@ -26,6 +26,7 @@ import { getWebexUserApp } from '@/lib/webex-app';
 import { getMicrosoftApp, type MicrosoftApp } from '@/lib/microsoft-app';
 import { getEntraDeveloperApp } from '@/lib/entra-developer-app';
 import { getFabricApp } from '@/lib/fabric-app';
+import { getPowerBiApp } from '@/lib/powerbi-app';
 import { getZoomApp } from '@/lib/zoom-app';
 import { getDataStore, type ActorFields } from '@renkei/db';
 import { webhookEventsQueue } from '@renkei/queue';
@@ -39,6 +40,7 @@ import {
   MICROSOFT,
   ENTRA_DEVELOPER,
   FABRIC,
+  POWERBI,
   ZOOM,
   ONBASE,
   ONBASE_ADMIN,
@@ -178,6 +180,8 @@ function connectorLabel(provider: string | null): string {
       return 'Entra Developer';
     case FABRIC:
       return 'Microsoft Fabric';
+    case POWERBI:
+      return 'Power BI';
     case ZOOM:
       return 'Zoom';
     case 'onbase':
@@ -468,7 +472,24 @@ async function handleCallback(
       // A THIRD Entra app registration (lib/fabric-app.ts), whose token is
       // for Fabric's API alone: the same exchange, identified from the
       // id_token only, since the token cannot read Graph's /me.
-      return handleFabricCallback(request, pendingSignIn.subject, code, pendingSignIn.scopes);
+      return handleEntraResourceCallback(
+        FABRIC_APP,
+        request,
+        pendingSignIn.subject,
+        code,
+        pendingSignIn.scopes
+      );
+    }
+    if (pendingSignIn.provider === POWERBI) {
+      // A FOURTH (lib/powerbi-app.ts), for Power BI's API alone: Fabric's
+      // arrangement exactly, on its own registration and grant.
+      return handleEntraResourceCallback(
+        POWERBI_APP,
+        request,
+        pendingSignIn.subject,
+        code,
+        pendingSignIn.scopes
+      );
     }
     const salesforceKind = salesforceKindOfProvider(pendingSignIn.provider ?? '');
     if (salesforceKind) {
@@ -1749,14 +1770,31 @@ async function handleEntraDeveloperCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
+/** An Entra app registration whose token is for one API that is not Graph. */
+interface EntraResourceApp {
+  /** The connector as a person and a log line name it. */
+  label: string;
+  /** Its grant provider, and the audit trail's label for it. */
+  provider: string;
+  app: (origin: string) => Promise<MicrosoftApp | null>;
+}
+
+const FABRIC_APP: EntraResourceApp = {
+  label: 'Microsoft Fabric',
+  provider: FABRIC,
+  app: getFabricApp,
+};
+const POWERBI_APP: EntraResourceApp = { label: 'Power BI', provider: POWERBI, app: getPowerBiApp };
+
 /**
- * Complete the OAuth flow for the Microsoft Fabric app — the THIRD Entra
- * app registration (lib/fabric-app.ts). Same exchange as the other two,
- * identified from the id_token alone (the token is for Fabric, not Graph),
- * stored under its own grant provider; no `grant.connected` event, since
- * nothing is indexed.
+ * Complete the OAuth flow for the Microsoft Fabric app or the Power BI app
+ * — the THIRD and FOURTH Entra app registrations (lib/fabric-app.ts,
+ * lib/powerbi-app.ts). Same exchange as the other two, identified from the
+ * id_token alone (the token is for that API, not Graph), stored under its
+ * own grant provider; no `grant.connected` event, since nothing is indexed.
  */
-async function handleFabricCallback(
+async function handleEntraResourceCallback(
+  { label, provider, app: readApp }: EntraResourceApp,
   request: NextRequest,
   subject: string | null,
   code: string,
@@ -1764,30 +1802,30 @@ async function handleFabricCallback(
 ): Promise<NextResponse> {
   if (!subject) {
     logger.error(
-      'a Microsoft Fabric connect callback arrived on a pending row that names no person; no grant can be owned, so the person was sent to sign in again',
-      { component: 'auth/oauth' }
+      'a {connector} connect callback arrived on a pending row that names no person; no grant can be owned, so the person was sent to sign in again',
+      { component: 'auth/oauth', connector: label }
     );
     return NextResponse.json(
-      { error: 'Sign in again before connecting Microsoft Fabric' },
+      { error: `Sign in again before connecting ${label}` },
       { status: 400 }
     );
   }
   const actor = await whoIs(subject);
 
   const originResult = await getOrigin(request);
-  if (!originResult.ok) return originFailed('Microsoft Fabric', actor, originResult.err);
-  const app = await getFabricApp(originResult.val);
+  if (!originResult.ok) return originFailed(label, actor, originResult.err);
+  const app = await readApp(originResult.val);
   if (!app) {
     return NextResponse.json(
-      { error: 'Microsoft Fabric integration not configured for this organization' },
+      { error: `${label} integration not configured for this organization` },
       { status: 503 }
     );
   }
 
   const exchanged = await exchangeMicrosoftCode(
-    'Microsoft Fabric',
+    label,
     app,
-    FABRIC,
+    provider,
     code,
     requestedScopes,
     actor,
@@ -1797,7 +1835,7 @@ async function handleFabricCallback(
   const { handle, oid, tid, upn, displayName, email } = exchanged;
 
   const stored = await delegateGrants().commit({
-    provider: FABRIC,
+    provider,
     handle,
     subject,
     accountId: oid,
@@ -1808,11 +1846,12 @@ async function handleFabricCallback(
     // person on the card and in the tools' "connected as" line.
     metadata: { tid, upn, email: email ?? null },
   });
-  if (!stored.ok) return storeFailed('Microsoft Fabric', actor, stored.err);
+  if (!stored.ok) return storeFailed(label, actor, stored.err);
 
-  logger.info('{actor} connected Microsoft Fabric as {upn}; sent back to the connectors page', {
+  logger.info('{actor} connected {connector} as {upn}; sent back to the connectors page', {
     component: 'auth/oauth',
     ...actor,
+    connector: label,
     accountId: oid,
     tid,
     upn,
@@ -1822,7 +1861,7 @@ async function handleFabricCallback(
     actorSubject: subject,
     action: 'connector.connected',
     targetKind: 'connector',
-    targetLabel: FABRIC,
+    targetLabel: provider,
   });
   invalidateToolCatalogCache(subject);
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));

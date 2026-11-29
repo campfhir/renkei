@@ -38,6 +38,7 @@ import { WebexBotForm } from '@/app/(app)/admin/connectors/forms/webex-bot-form'
 import { MicrosoftForm } from '@/app/(app)/admin/connectors/forms/microsoft-form';
 import { EntraDeveloperForm } from '@/app/(app)/admin/connectors/forms/entra-developer-form';
 import { FabricForm } from '@/app/(app)/admin/connectors/forms/fabric-form';
+import { PowerBiForm } from '@/app/(app)/admin/connectors/forms/powerbi-form';
 import { ZoomForm } from '@/app/(app)/admin/connectors/forms/zoom-form';
 import { OnBaseForm } from '@/app/(app)/admin/connectors/forms/onbase-form';
 import { OnBaseAdminForm } from '@/app/(app)/admin/connectors/forms/onbase-admin-form';
@@ -79,6 +80,7 @@ const FORMS: Record<string, ComponentType<AdminFormProps>> = {
   microsoft: MicrosoftForm,
   'entra-developer': EntraDeveloperForm,
   fabric: FabricForm,
+  powerbi: PowerBiForm,
   zoom: ZoomForm,
   onbase: OnBaseForm,
   'onbase-admin': OnBaseAdminForm,
