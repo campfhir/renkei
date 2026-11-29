@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-11-29',
+    entries: [
+      {
+        kind: 'changed',
+        title: "A tidier message box, with one chip for the chat's settings",
+        detail:
+          'The message box starts at one line and grows to five. The context ring now sits inside the model picker, whose menu shows the counts and a Compact button; on a phone the picker also holds Auto mode and Temporary, and attaching, prompts and voice share one + menu. Stop stays beside Send while you type over a reply, and queued messages show across the top of the box.',
+      },
+    ],
+  },
+  {
     date: '2026-11-28',
     entries: [
       {
