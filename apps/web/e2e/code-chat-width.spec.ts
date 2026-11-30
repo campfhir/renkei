@@ -31,6 +31,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const SCREENS = path.join(import.meta.dirname, '..', 'test-results', 'screens');
 
 let chatId = '';
+let projectId = '';
 let modelId = '';
 
 test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
@@ -59,7 +60,7 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
     .toBe(true);
   // A model with a window and one measured reply, so the context ring shows.
   modelId = await addStubModel(page.request, tag, { contextWindow: 200_000 });
-  const { chatIds } = await stageCodeProject(page.request, {
+  const staged = await stageCodeProject(page.request, {
     name: `Tools menu service (${tag})`,
     description: 'A code project.',
     repository: 'acme/chat-width',
@@ -67,7 +68,8 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
     chats: [`Which endpoint posts refunds? (${tag})`],
     llmModelId: modelId,
   });
-  chatId = chatIds[0];
+  projectId = staged.projectId;
+  chatId = staged.chatIds[0];
   await askAndWait(page.request, chatId, {
     text: 'Which endpoint posts refunds?',
     llmModelId: modelId,
@@ -87,8 +89,19 @@ for (const width of [1024, 1280, 1440, 1920]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
+    // The browser remembers where dropped files go, so the row carries that
+    // control too: its words show only where the composer has room for them.
+    await page.addInitScript(
+      (key) => localStorage.setItem(key, 'message'),
+      `renkei.artifact-drop.${projectId}`
+    );
     await page.goto(`/chat/${chatId}`);
-    await expect(page.getByLabel('Message').filter({ visible: true })).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Dropped files go to/ }).filter({ visible: true })
+    ).toBeVisible();
     await expect(page.getByTestId('context-meter').filter({ visible: true })).toBeVisible();
     // The server-rendered page assumes a split; the real layout lands once the
     // client has measured the frame.
