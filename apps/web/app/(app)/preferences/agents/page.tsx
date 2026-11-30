@@ -8,6 +8,7 @@ import { listAgents } from '@/lib/agents/store';
 import { Icon, ICONS } from '@/components/icons';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { PreferencesSectionBody } from '../section-body';
+import { cardClass } from '@renkei/ui';
 
 /**
  * Preferences › Agents: each agent of yours, and how many of its actions
@@ -39,10 +40,7 @@ export default async function AgentsPreferencesPage(): Promise<React.ReactNode> 
         </p>
       ) : null}
       <CoachTarget name="prefs-high-risk">
-        <section
-          aria-labelledby="agents-allowed-heading"
-          className="rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section aria-labelledby="agents-allowed-heading" className={cardClass('none')}>
           <h3 id="agents-allowed-heading" className="px-4 pt-4 pb-2 font-semibold">
             Runs without asking
           </h3>

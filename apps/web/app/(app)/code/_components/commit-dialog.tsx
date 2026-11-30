@@ -39,12 +39,12 @@ import {
   whoTag,
   type Committed,
 } from './commit-dialog.model';
+import { buttonClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 export const PUSH_AND_PR_ASK =
   'Push the current branch and open a pull request that says what changed and why.';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 export default function CommitDialog({
   base,
@@ -159,7 +159,7 @@ export default function CommitDialog({
               type="button"
               disabled={busy}
               onClick={() => void push()}
-              className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={`${buttonClass()} flex items-center gap-1.5`}
             >
               <Icon path={ICONS.gitPush} className="h-4 w-4" />
               {busy ? 'Pushing…' : 'Push branch'}
@@ -174,7 +174,7 @@ export default function CommitDialog({
                   if (sent) onClose();
                 });
               }}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               {askLabel(state)}
             </button>
@@ -299,7 +299,7 @@ export default function CommitDialog({
                     onClick={() => dispatch({ type: 'diff', path: file.path })}
                     aria-label={`Show the diff of ${file.path}`}
                     aria-expanded={diffOpen === file.path}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-900 dark:hover:text-gray-200"
+                    className={iconButtonClass('sm')}
                   >
                     <Icon path={ICONS.diff} className="h-3.5 w-3.5" />
                   </button>
@@ -348,18 +348,10 @@ export default function CommitDialog({
             Authored as {personName ?? 'you'}. Nothing leaves the sandbox until you push.
           </span>
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-            >
+            <button type="button" onClick={onClose} className={buttonClass('secondary')}>
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={button.disabled}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <button type="submit" disabled={button.disabled} className={buttonClass()}>
               {button.label}
             </button>
           </div>

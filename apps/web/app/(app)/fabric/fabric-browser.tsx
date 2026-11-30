@@ -23,6 +23,7 @@ import {
   type TableRow,
   type WorkspaceRow,
 } from './fabric-browser.model';
+import { buttonClass } from '@renkei/ui';
 
 const FILTERS: { key: ItemFilter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -62,9 +63,6 @@ function listOf<T>(body: Record<string, unknown>, key: string): T[] {
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   return Array.isArray(value) ? (value as T[]) : [];
 }
-
-const buttonClass =
-  'rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
 
 export default function FabricBrowser() {
   const [state, dispatch] = useReducer(fabricBrowserReducer, initialFabricBrowser);
@@ -236,7 +234,7 @@ export default function FabricBrowser() {
                       {definitionKindOf(item) && (
                         <button
                           type="button"
-                          className={buttonClass}
+                          className={buttonClass('secondary', 'sm')}
                           disabled={!canFetchDefinition(state, item)}
                           onClick={() => void fetchDefinition(item)}
                         >
@@ -246,7 +244,7 @@ export default function FabricBrowser() {
                       {item.type === 'Lakehouse' && (
                         <button
                           type="button"
-                          className={buttonClass}
+                          className={buttonClass('secondary', 'sm')}
                           aria-expanded={state.tables?.lakehouseId === item.id}
                           onClick={() =>
                             state.tables?.lakehouseId === item.id

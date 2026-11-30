@@ -19,6 +19,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingLine, Spinner } from '@/components/skeleton';
 import { getJson } from '@/lib/fetch-json';
 import type { CodeProjectView } from '@/lib/code/project-view';
+import { buttonClass } from '@renkei/ui';
 
 function bytes(value: number): string {
   if (value < 1_048_576) return `${Math.max(1, Math.round(value / 1024))} KB`;
@@ -97,21 +98,13 @@ export default function DownloadProjectModal({
         )}
       </div>
       <div className="mt-4 flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <button type="button" onClick={onClose} className={buttonClass('secondary')}>
           Done
         </button>
         {ready ? (
           <ZipLink href={`/api/code/projects/${projectId}/archive`} filename={`${repoName}.zip`} />
         ) : (
-          <button
-            type="button"
-            disabled
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white opacity-50"
-          >
+          <button type="button" disabled className={`${buttonClass()} opacity-50`}>
             Download zip
           </button>
         )}
@@ -134,7 +127,7 @@ function ZipLink({ href, filename }: { href: string; filename: string }) {
       <button
         type="button"
         disabled
-        className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white opacity-70"
+        className={`${buttonClass()} flex items-center gap-1.5 opacity-70`}
       >
         <Spinner size={3.5} className="border-white/40 border-t-white" />
         Preparing…
@@ -145,7 +138,7 @@ function ZipLink({ href, filename }: { href: string; filename: string }) {
     <DownloadLink
       href={href}
       filename={filename}
-      className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+      className={`${buttonClass()} flex items-center gap-1.5`}
     >
       <Icon path={ICONS.download} className="h-4 w-4" />
       Download zip

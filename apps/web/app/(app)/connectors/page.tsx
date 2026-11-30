@@ -13,6 +13,7 @@ import WebexUserConnector from './webex-user-connector';
 import MicrosoftConnector from './microsoft-connector';
 import EntraDeveloperConnector from './entra-developer-connector';
 import FabricConnector from './fabric-connector';
+import PowerBiConnector from './powerbi-connector';
 import ZoomConnector from './zoom-connector';
 import GitHubConnector from './github-connector';
 import SalesforceConnector, { SalesforceOrphanedConnections } from './salesforce-connector';
@@ -46,6 +47,7 @@ import {
   MICROSOFT,
   ENTRA_DEVELOPER,
   FABRIC,
+  POWERBI,
   ZOOM,
   ONBASE,
   ONBASE_ADMIN,
@@ -55,6 +57,7 @@ import { WEBEX_USER_CONNECTOR } from '@/lib/webex-app';
 import { MICROSOFT_CONNECTOR } from '@/lib/microsoft-app';
 import { ENTRA_DEVELOPER_CONNECTOR } from '@/lib/entra-developer-app';
 import { FABRIC_CONNECTOR } from '@/lib/fabric-app';
+import { POWERBI_CONNECTOR } from '@/lib/powerbi-app';
 import { ZOOM_CONNECTOR } from '@/lib/zoom-app';
 import { GITHUB_CONNECTOR } from '@/lib/github-app';
 import { listSalesforceConnectors } from '@/lib/salesforce-app';
@@ -70,6 +73,7 @@ import { DEFAULT_WEBEX_USER_SCOPES } from '@/lib/webex-scopes';
 import { DEFAULT_MICROSOFT_SCOPES } from '@/lib/microsoft-scopes';
 import { DEFAULT_ENTRA_DEVELOPER_SCOPES } from '@/lib/entra-developer-scopes';
 import { DEFAULT_FABRIC_SCOPES } from '@/lib/fabric-scopes';
+import { DEFAULT_POWERBI_SCOPES } from '@/lib/powerbi-scopes';
 import { DEFAULT_ZOOM_SCOPES } from '@/lib/zoom-scopes';
 import { DEFAULT_GITHUB_SCOPES } from '@/lib/github-scopes';
 import {
@@ -240,6 +244,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     DEFAULT_ENTRA_DEVELOPER_SCOPES
   );
   const fabricCeiling = ceilingFrom(settingsOf(FABRIC_CONNECTOR), DEFAULT_FABRIC_SCOPES);
+  const powerbiCeiling = ceilingFrom(settingsOf(POWERBI_CONNECTOR), DEFAULT_POWERBI_SCOPES);
   const zoomCeiling = ceilingFrom(settingsOf(ZOOM_CONNECTOR), DEFAULT_ZOOM_SCOPES);
   const githubCeiling = ceilingFrom(settingsOf(GITHUB_CONNECTOR), DEFAULT_GITHUB_SCOPES);
   // One card per Salesforce connector (org) the admin switched on, each
@@ -285,6 +290,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const microsoftGrant = grants.get(MICROSOFT);
   const entraDeveloperGrant = grants.get(ENTRA_DEVELOPER);
   const fabricGrant = grants.get(FABRIC);
+  const powerbiGrant = grants.get(POWERBI);
   const zoomGrant = grants.get(ZOOM);
   const githubGrant = grants.get(GITHUB);
   const onbaseGrant = grants.get(ONBASE);
@@ -510,6 +516,20 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
               priorScopes={fabricGrant?.requestedScopes ?? null}
             />
             <RemovableProducts products={removable(['fabric'])} />
+          </>
+        );
+      case 'powerbi':
+        // Its own card: a fourth Entra app registration whose token is for
+        // Power BI's API alone (powerbi-connector.tsx).
+        return (
+          <>
+            <PowerBiConnector
+              connected={powerbiGrant !== undefined}
+              displayName={powerbiGrant?.displayName ?? null}
+              ceiling={powerbiCeiling}
+              priorScopes={powerbiGrant?.requestedScopes ?? null}
+            />
+            <RemovableProducts products={removable(['powerbi'])} />
           </>
         );
       case 'zoom':

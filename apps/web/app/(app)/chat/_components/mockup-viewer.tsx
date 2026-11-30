@@ -83,12 +83,18 @@ function ToolButton({
 
 export default function MockupViewer({
   url,
+  background,
   request,
   onClose,
+  onAsk,
 }: {
   url: string;
+  /** The page colour behind the frame while it loads: the mockup's own. */
+  background: string;
   request: MockupRequest;
   onClose: () => void;
+  /** Hears a question the mockup offers the chat; without it the offer goes nowhere. */
+  onAsk?: (question: string) => void;
 }) {
   const [mounted, setMounted] = useState(false);
   const [state, dispatch] = useReducer(viewerReducer, request, initViewer);
@@ -149,6 +155,12 @@ export default function MockupViewer({
         onClose();
         return;
       }
+      if (command.type === 'ask') {
+        // The question goes to the message box, which is under this viewer.
+        onAsk?.(command.text);
+        onClose();
+        return;
+      }
       const stage = stageRef.current;
       if (stage && movesZoom(command)) {
         const offset = frameOffset(stage);
@@ -159,7 +171,7 @@ export default function MockupViewer({
       }
       dispatch(command);
     },
-    [frameOffset, onClose]
+    [frameOffset, onAsk, onClose]
   );
 
   useLayoutEffect(() => {
@@ -314,7 +326,7 @@ export default function MockupViewer({
               width: layout.frameWidth,
               height: layout.frameHeight,
               border: 0,
-              background: '#fff',
+              background,
               transform: `scale(${zoom})`,
               transformOrigin: 'top left',
               boxShadow: '0 1px 3px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.12)',

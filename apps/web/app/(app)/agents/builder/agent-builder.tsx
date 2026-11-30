@@ -64,6 +64,7 @@ import {
   type ActApprovalPolicy,
   type SaveResponse,
 } from './agent-builder.model';
+import { buttonClass, fieldClass as plainFieldClass, insetClass } from '@renkei/ui';
 
 export interface AgentBuilderProps {
   tools: ToolDescriptor[];
@@ -387,14 +388,14 @@ export function AgentBuilder({
             maxLength={8000}
             aria-label="Describe the agent"
             placeholder="e.g. When someone emails me about a broken login, find or file the Jira ticket, comment with what they said, and reply to them with the ticket number."
-            className="mt-2 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${plainFieldClass()} mt-2`}
           />
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button
               type="button"
               disabled={!canDraft(state)}
               onClick={() => void draftFromProse()}
-              className="flex items-center gap-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className={`${buttonClass()} flex items-center gap-2`}
             >
               {drafting ? (
                 <>
@@ -434,7 +435,7 @@ export function AgentBuilder({
               <button
                 type="button"
                 onClick={() => void loadPendingDraft()}
-                className="rounded-md bg-blue-600 px-2 py-1 font-medium text-white hover:bg-blue-700"
+                className={buttonClass('primary', 'sm')}
               >
                 Load it
               </button>
@@ -452,7 +453,9 @@ export function AgentBuilder({
               <summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                 What was sent (content redacted)
               </summary>
-              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-white p-2 font-mono text-[11px] dark:border-gray-800 dark:bg-gray-950">
+              <pre
+                className={`${insetClass()} mt-1 max-h-48 overflow-auto whitespace-pre-wrap p-2 font-mono text-[11px]`}
+              >
                 {draftDetail}
               </pre>
             </details>
@@ -692,7 +695,7 @@ export function AgentBuilder({
                 type="button"
                 onClick={handleSave}
                 disabled={saveDisabled}
-                className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                className={buttonClass()}
                 {...saveAnchor}
               >
                 {saveLabel(state)}
@@ -831,7 +834,7 @@ export function AgentBuilder({
               type="button"
               onClick={handleSave}
               disabled={saveDisabled}
-              className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className={buttonClass()}
             >
               {saveLabel(state)}
             </button>

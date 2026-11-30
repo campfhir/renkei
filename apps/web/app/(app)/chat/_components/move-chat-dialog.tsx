@@ -18,6 +18,7 @@ import {
   moveEmptyNote,
   moveTargets,
 } from './move-chat-dialog.model';
+import { menuItemClass } from '@renkei/ui';
 
 export default function MoveChatDialog({
   chatId,
@@ -77,7 +78,7 @@ export default function MoveChatDialog({
             disabled={target.disabled}
             aria-current={target.current ? 'true' : undefined}
             onClick={() => void move(target.projectId)}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-800"
+            className={`${menuItemClass()} flex w-full items-center gap-2 text-sm`}
           >
             <span className="min-w-0 flex-1 truncate">{target.label}</span>
             {target.current ? (

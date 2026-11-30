@@ -21,6 +21,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { CONNECTOR_CATEGORY_LABELS, type ConnectorCategory } from '@/lib/connector-catalog';
 import { saveDisabledConnectors } from './availability-client';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { badgeClass, cardClass, iconButtonClass, type BadgeTone } from '@renkei/ui';
 
 export interface ConnectorRow {
   configKey: string;
@@ -46,18 +47,8 @@ export interface ConnectorRow {
   }>;
 }
 
-function Pill({ tone, children }: { tone: 'green' | 'yellow' | 'gray' | 'red'; children: string }) {
-  const tones = {
-    green: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-    yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-    gray: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-    red: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  };
-  return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>
-      {children}
-    </span>
-  );
+function Pill({ tone, children }: { tone: BadgeTone; children: string }) {
+  return <span className={badgeClass(tone)}>{children}</span>;
 }
 
 function matches(row: ConnectorRow, query: string): boolean {
@@ -79,7 +70,10 @@ function matches(row: ConnectorRow, query: string): boolean {
   return words.every((word) => haystack.includes(word));
 }
 
-export default function ConnectorList({ rows, initialDisabled }: {
+export default function ConnectorList({
+  rows,
+  initialDisabled,
+}: {
   rows: ConnectorRow[];
   initialDisabled: string[];
 }) {
@@ -139,7 +133,7 @@ export default function ConnectorList({ rows, initialDisabled }: {
             <h2 className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">
               {CONNECTOR_CATEGORY_LABELS[category]}
             </h2>
-            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white dark:divide-gray-900 dark:border-gray-800 dark:bg-gray-950">
+            <ul className={`${cardClass('none')} divide-y divide-gray-100 dark:divide-gray-900`}>
               {list.map((row) => {
                 const href = row.manageHref ?? `/admin/connectors/${row.configKey}`;
                 const allOff =
@@ -170,20 +164,20 @@ export default function ConnectorList({ rows, initialDisabled }: {
                         </Link>
                         {row.configurable ? (
                           !row.configured ? (
-                            <Pill tone="gray">Not configured</Pill>
+                            <Pill tone="neutral">Not configured</Pill>
                           ) : row.enabled ? (
                             <Pill tone="green">Enabled</Pill>
                           ) : (
-                            <Pill tone="yellow">Disabled</Pill>
+                            <Pill tone="amber">Disabled</Pill>
                           )
                         ) : row.manageHref ? (
-                          <Pill tone="gray">Managed separately</Pill>
+                          <Pill tone="neutral">Managed separately</Pill>
                         ) : (
-                          <Pill tone="gray">Built in</Pill>
+                          <Pill tone="neutral">Built in</Pill>
                         )}
                         {allOff && <Pill tone="red">Off</Pill>}
                         {row.products.some((product) => product.audienceGroups > 0) && (
-                          <Pill tone="yellow">Restricted</Pill>
+                          <Pill tone="amber">Restricted</Pill>
                         )}
                       </div>
                       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -225,7 +219,7 @@ export default function ConnectorList({ rows, initialDisabled }: {
                     <Link
                       href={href}
                       aria-label={`Open ${row.label}`}
-                      className="shrink-0 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                      className={`${iconButtonClass('sm')} shrink-0`}
                     >
                       <Icon path={ICONS.chevron} />
                     </Link>

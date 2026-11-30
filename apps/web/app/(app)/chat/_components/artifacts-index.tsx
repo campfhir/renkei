@@ -76,6 +76,7 @@ import {
   usedInNowhere,
   type IndexAction,
 } from './artifacts-index.model';
+import { badgeClass, buttonClass, chipClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 /** How often the page is read again while an OCR run is in flight, to move its progress. */
 const OCR_POLL_MS = 3000;
@@ -92,8 +93,7 @@ const PATH = '/chat/artifacts';
 
 const pagerButton =
   'flex h-7 w-7 items-center justify-center rounded-md border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900';
-const smallButton =
-  'rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900';
+const smallButton = buttonClass('secondary', 'sm');
 
 export default function ArtifactsIndex({
   page,
@@ -337,7 +337,7 @@ export default function ArtifactsIndex({
             type="button"
             onClick={() => select(null)}
             aria-label="Close details"
-            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass()}
           >
             <Icon path={ICONS.close} className="h-4 w-4" />
           </button>
@@ -366,7 +366,7 @@ export default function ArtifactsIndex({
                       filter({ query: keyword });
                     }}
                     title={`Search for “${keyword}”`}
-                    className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                    className={chipClass()}
                   >
                     {keyword}
                   </button>
@@ -417,7 +417,7 @@ export default function ArtifactsIndex({
                   onClick={() => void detach(current, project.id)}
                   disabled={detaching === `${current.id}:${project.id}`}
                   aria-label={`Detach from ${project.name}`}
-                  className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-900"
+                  className={iconButtonClass('sm')}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>
@@ -657,7 +657,7 @@ export default function ArtifactsIndex({
               type="button"
               disabled={transfer !== null}
               onClick={() => fileInput.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={`${buttonClass()} inline-flex items-center gap-1.5`}
             >
               <Icon path={ICONS.upload} className="h-4 w-4" />
               {transfer !== null ? 'Uploading…' : 'Upload'}
@@ -700,7 +700,7 @@ export default function ArtifactsIndex({
             onChange={(event) => filter({ query: event.target.value })}
             placeholder={digests ? 'Search names and contents…' : 'Search names…'}
             aria-label="Search artifacts"
-            className="w-64 max-w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} w-64 max-w-full`}
           />
           <div
             className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
@@ -717,7 +717,7 @@ export default function ArtifactsIndex({
               value={filters.projectId ?? ''}
               onChange={(event) => filter({ projectId: event.target.value || null })}
               aria-label="Used in project"
-              className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('xs', true)}
             >
               <option value="">Any project</option>
               {projects.map((project) => (
@@ -932,7 +932,7 @@ export default function ArtifactsIndex({
                             {item.projects.length === 0 ? (
                               item.chat ? (
                                 <span
-                                  className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400"
+                                  className={`${badgeClass('neutral', 'outline')} inline-flex max-w-full items-center gap-1 truncate`}
                                   title={`In the chat “${item.chat.title ?? 'Untitled'}” only`}
                                 >
                                   <Icon path={ICONS.chat} className="h-3 w-3 shrink-0" />
@@ -945,14 +945,14 @@ export default function ArtifactsIndex({
                               shownProjects.named.map((project) => (
                                 <span
                                   key={project.id}
-                                  className="truncate rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                                  className={`${badgeClass('neutral', 'outline')} truncate`}
                                 >
                                   {project.name}
                                 </span>
                               ))
                             )}
                             {shownProjects.more > 0 ? (
-                              <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900">
+                              <span className={badgeClass('neutral', 'outline')}>
                                 +{shownProjects.more}
                               </span>
                             ) : null}

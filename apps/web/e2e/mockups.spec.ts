@@ -173,19 +173,19 @@ test('a reply’s mockups are drawn inline, each in its format, and a refused ca
   await expect(page.getByRole('heading', { level: 1, name: ids.title })).toBeVisible();
 
   // Three cards — the call the tool refused stays in the fold, no card for it.
-  await expect(page.locator('figure:visible')).toHaveCount(3, COLD);
+  await expect(page.locator('figure:visible')).toHaveCount(3);
   await expect(page.locator('figure:visible', { hasText: 'Broken try' })).toHaveCount(0);
 
   // React + Tailwind: the component mounted and Tailwind styled it.
   const settings = inlineFrame(page, 'Settings page');
   const heading = settings.getByRole('heading', { name: 'Notification settings' });
-  await expect(heading).toBeVisible(COLD);
+  await expect(heading).toBeVisible();
   await expect(heading).toHaveCSS('font-size', '24px');
   await expect(heading).toHaveCSS('font-weight', '600');
 
   // HTML: Tailwind's gradient utilities applied.
   const hero = inlineFrame(page, 'Mobile hero');
-  await expect(hero.getByRole('heading', { name: 'Ship it Friday' })).toBeVisible(COLD);
+  await expect(hero.getByRole('heading', { name: 'Ship it Friday' })).toBeVisible();
   await expect(hero.locator('section')).toHaveCSS('background-image', /linear-gradient/);
 
   // SVG: drawn as an image.
@@ -229,15 +229,14 @@ test('clicking a card opens it full screen, live, and Escape gives focus back to
 }, testInfo) => {
   await page.goto(`/chat/${ids.chatId}`);
   const opener = page.getByRole('button', { name: 'Open Settings page full screen' });
-  await expect(opener).toBeVisible(COLD);
+  await expect(opener).toBeVisible();
   await openerSettled(page, opener);
   await opener.click();
 
   const dialog = page.getByRole('dialog', { name: 'Mockup: Settings page' });
   await expect(dialog).toBeVisible();
   await expect(dialog.frameLocator('iframe').getByTestId('panel')).toContainText(
-    'Profile preferences',
-    COLD
+    'Profile preferences'
   );
   expect(await zoomPercent(page)).toBe(100);
   await shot(page, testInfo, 'mockups-viewer.png');
@@ -251,13 +250,13 @@ test('clicking a card opens it full screen, live, and Escape gives focus back to
 test('a zoom key and Escape pressed inside the live mockup reach the viewer', async ({ page }) => {
   await page.goto(`/chat/${ids.chatId}`);
   const opener = page.getByRole('button', { name: 'Open Settings page full screen' });
-  await expect(opener).toBeVisible(COLD);
+  await expect(opener).toBeVisible();
   await openerSettled(page, opener);
   await opener.click();
   const dialog = page.getByRole('dialog', { name: 'Mockup: Settings page' });
   const frame = dialog.frameLocator('iframe');
   const team = frame.getByRole('tab', { name: 'Team' });
-  await expect(team).toBeVisible(COLD);
+  await expect(team).toBeVisible();
   // Live: a click in the frame runs the component's own state. The frame
   // has just opened: until the browser routes the pointer into it, the
   // click lands on the page, and focus never goes into the frame.
@@ -280,7 +279,7 @@ test('a mockup’s document can neither reach the network nor read cookies, and 
   page,
 }) => {
   await page.goto(`/chat/${ids.chatId}`);
-  await expect(inlineFrame(page, 'Mobile hero').getByRole('heading')).toBeVisible(COLD);
+  await expect(inlineFrame(page, 'Mobile hero').getByRole('heading')).toBeVisible();
 
   const mockupFrame = page.frames().find((frame) => frame.url().includes('/mockups/'));
   if (!mockupFrame) throw new Error('No mockup frame on the page.');
@@ -313,7 +312,7 @@ test('at a phone’s width the cards fit the screen and the viewer stays reachab
 }, testInfo) => {
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/chat/${ids.chatId}`);
-  await expect(page.locator('figure:visible')).toHaveCount(3, COLD);
+  await expect(page.locator('figure:visible')).toHaveCount(3);
 
   // Frames load lazily, as they scroll near: bring each into view and wait for its design.
   for (const figure of await page.locator('figure:visible').all())
@@ -340,7 +339,7 @@ test('at a phone’s width the cards fit the screen and the viewer stays reachab
   await shot(page, testInfo, 'mockups-inline-mobile.png');
 
   const opener = page.getByRole('button', { name: 'Open Settings page full screen' });
-  await expect(opener).toBeVisible(COLD);
+  await expect(opener).toBeVisible();
   await openerSettled(page, opener);
   await opener.click();
   const dialog = page.getByRole('dialog', { name: 'Mockup: Settings page' });
@@ -356,7 +355,7 @@ test('at a phone’s width the cards fit the screen and the viewer stays reachab
   expect(await zoomPercent(page)).toBeLessThan(40);
   await expect(
     dialog.frameLocator('iframe').getByRole('heading', { name: 'Notification settings' })
-  ).toBeVisible(COLD);
+  ).toBeVisible();
   await expect(dialog.frameLocator('iframe').getByTestId('panel')).toBeVisible();
   await shot(page, testInfo, 'mockups-viewer-mobile.png');
   await dialog.getByRole('button', { name: 'Close' }).click();

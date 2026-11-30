@@ -37,7 +37,6 @@ import { pointerReaches } from './support/settle';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, sendForCards, widgetUri, type ToolCard } from './support/tool-cards';
 
-const COLD = { timeout: 30_000 };
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const EMAIL_COMPOSE_URI = widgetUri('email-compose.ts', 'email-compose');
 
@@ -90,7 +89,7 @@ async function openChat(page: Page, testInfo: TestInfo) {
   const title = `Email the vendor (${tag})`;
   const chatId = await createChat(page.request, { modelId, title });
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   return { modelId, chatId };
 }
 
@@ -108,7 +107,7 @@ async function mockGraph(page: Page): Promise<unknown[]> {
 async function expectEditable(page: Page, card: number, text: string): Promise<void> {
   const frame = page.frameLocator('iframe[title="Preview card"]').nth(card);
   const body = frame.locator('textarea');
-  await expect(body).toBeVisible(COLD);
+  await expect(body).toBeVisible();
   await expect(body).toBeEditable();
   await body.fill(text);
   await expect(body).toHaveValue(text);
@@ -136,23 +135,23 @@ test('a card already on the page stays editable after another card is discarded'
       cards: [emailCard(discarded), emailCard(draftFor('b'))],
     });
 
-    await expect(page.locator('iframe[title="Preview card"]')).toHaveCount(2, COLD);
+    await expect(page.locator('iframe[title="Preview card"]')).toHaveCount(2);
     const first = page.frameLocator('iframe[title="Preview card"]').first();
     const discard = first.getByRole('button', { name: 'Discard' });
-    await expect(discard).toBeEnabled(COLD);
+    await expect(discard).toBeEnabled();
     // The card has just opened and sized itself to its form: until Chrome
     // routes the pointer to the button as drawn now, a press can land on
     // what was there before and the card never hears it (AGENTS.md, "Pitfalls").
     await pointerReaches(page, discard);
     await discard.click();
-    await expect(first.locator('.done-headline')).toHaveText('Discarded', COLD);
+    await expect(first.locator('.done-headline')).toHaveText('Discarded');
     expect(calls).toEqual([
       expect.objectContaining({
         name: 'outlook_discard_draft_confirm',
         arguments: { draftId: discarded.draftId },
       }),
     ]);
-    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible(COLD);
+    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible();
 
     await expectEditable(page, 1, 'Typed after the other card was discarded.');
   } finally {
@@ -180,7 +179,7 @@ test('a reply card is a live form in the browser — recipients, subject and tex
     const frame = page.frameLocator('iframe[title="Preview card"]').first();
     await expect(
       frame.getByText('The quoted thread below your text is included on send.')
-    ).toBeVisible(COLD);
+    ).toBeVisible();
     await frame.locator('input').first().fill('vendor@example.com, ap@example.com');
     await frame.locator('input').nth(1).fill('RE: Invoice 1042 — paid');
     const body = frame.locator('textarea');

@@ -31,13 +31,12 @@ import {
   showsPreview,
   yourDataReducer,
 } from './your-data.model';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 const IMPORT_URL = '/api/account/import';
-const BUTTON =
-  'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
-const CARD = 'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
-const LINK_BUTTON =
-  'inline-flex items-center rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 aria-disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
+const BUTTON = buttonClass();
+const CARD = cardClass();
+const LINK_BUTTON = `${buttonClass('secondary')} inline-flex items-center aria-disabled:opacity-50`;
 
 export default function YourData() {
   const [state, dispatch] = useReducer(yourDataReducer, undefined, initYourData);
@@ -177,7 +176,7 @@ export default function YourData() {
               value={state.pasted}
               placeholder={'- I live in Denver\n- I prefer short answers'}
               onChange={(event) => dispatch({ type: 'pasted', text: event.target.value })}
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               Tip: ask another assistant &ldquo;List everything you know about me as bullet

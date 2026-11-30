@@ -21,18 +21,14 @@ import { getJson, reportFetchFailure, sendJson } from '@/lib/fetch-json';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import DownloadLink from '@/components/download-link';
-import { useDismiss } from '@/lib/use-dismiss';
 import { LoadingRegion, SkeletonHeading, SkeletonTable } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, fieldClass, iconButtonClass, menuClass, useMenu } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
-const primaryButton =
-  'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
-const dangerButton =
-  'rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50';
-const secondaryButton =
-  'rounded-md border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-900';
+const inputClass = fieldClass('sm');
+const primaryButton = buttonClass();
+const dangerButton = buttonClass('dangerSolid');
+const secondaryButton = buttonClass('secondary');
 
 interface ShareView {
   id: string;
@@ -190,7 +186,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
                 setEditing(false);
                 setError(null);
               }}
-              className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+              className={iconButtonClass('sm')}
             >
               <Icon path={ICONS.close} className="h-3.5 w-3.5" />
             </button>
@@ -200,7 +196,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
             // reflow around a validation message.
             <span
               role="alert"
-              className="absolute left-2 top-full z-30 mt-1 w-max rounded-md border border-red-200 bg-white px-2 py-1 text-xs text-red-600 shadow-lg dark:border-red-900 dark:bg-gray-950 dark:text-red-400"
+              className={`${menuClass()} absolute left-2 top-full z-30 mt-1 w-max border-red-200 px-2 py-1 text-xs text-red-600 dark:border-red-900 dark:text-red-400`}
             >
               {error}
             </span>
@@ -255,7 +251,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
           setDraft(path);
           setEditing(true);
         }}
-        className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={iconButtonClass('sm')}
       >
         <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
       </button>
@@ -303,31 +299,26 @@ export default function FilesBrowser() {
 
   useEffect(() => {
     void (async () => {
-      const { data, error: loadError } = await getJson<{ shares: ShareView[] }>(
-        `/api/fileshares`
-      );
+      const { data, error: loadError } = await getJson<{ shares: ShareView[] }>(`/api/fileshares`);
       if (loadError) setError(loadError);
       else setShares(data?.shares ?? []);
     })();
   }, []);
 
-  const loadFolder = useCallback(
-    async (target: ShareView, folderPath: string) => {
-      setLoading(true);
-      setError(null);
-      const { data, error: loadError } = await getJson<{ entries: EntryView[] }>(
-        `/api/fileshares/${target.id}/folder?path=${encodeURIComponent(folderPath)}`
-      );
-      setLoading(false);
-      if (loadError || !data) {
-        setError(loadError ?? 'Could not open the folder');
-        setEntries([]);
-        return;
-      }
-      setEntries(data.entries);
-    },
-    []
-  );
+  const loadFolder = useCallback(async (target: ShareView, folderPath: string) => {
+    setLoading(true);
+    setError(null);
+    const { data, error: loadError } = await getJson<{ entries: EntryView[] }>(
+      `/api/fileshares/${target.id}/folder?path=${encodeURIComponent(folderPath)}`
+    );
+    setLoading(false);
+    if (loadError || !data) {
+      setError(loadError ?? 'Could not open the folder');
+      setEntries([]);
+      return;
+    }
+    setEntries(data.entries);
+  }, []);
 
   const open = (target: ShareView, folderPath: string) => {
     setShare(target);
@@ -625,27 +616,13 @@ export default function FilesBrowser() {
         )}
 
         {modal?.kind === 'newFolder' ? (
-          <NewFolderModal
-            share={share}
-            path={path}
-            onClose={() => setModal(null)}
-            onDone={done}
-          />
+          <NewFolderModal share={share} path={path} onClose={() => setModal(null)} onDone={done} />
         ) : null}
         {modal?.kind === 'upload' ? (
-          <UploadModal
-            share={share}
-            path={path}
-            onClose={() => setModal(null)}
-            onDone={done}
-          />
+          <UploadModal share={share} path={path} onClose={() => setModal(null)} onDone={done} />
         ) : null}
         {modal?.kind === 'details' ? (
-          <DetailsModal
-            share={share}
-            entry={modal.entry}
-            onClose={() => setModal(null)}
-          />
+          <DetailsModal share={share} entry={modal.entry} onClose={() => setModal(null)} />
         ) : null}
         {modal?.kind === 'rename' ? (
           <RenameModal
@@ -689,7 +666,7 @@ function EntryMenu({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
-  useDismiss(menuOpen, ref, () => setMenuOpen(false));
+  useMenu(menuOpen, ref, () => setMenuOpen(false));
 
   const item = (
     label: string,
@@ -722,14 +699,14 @@ function EntryMenu({
         aria-label={`Actions for ${entry.name}`}
         disabled={disabled}
         onClick={() => setMenuOpen((current) => !current)}
-        className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={iconButtonClass()}
       >
         <Icon path={ICONS.more} />
       </button>
       {menuOpen ? (
         <div
           role="menu"
-          className="absolute right-0 top-full z-20 mt-1 flex w-max flex-col rounded-md border border-gray-200 bg-white py-1 text-left shadow-lg dark:border-gray-700 dark:bg-gray-950"
+          className={`${menuClass()} absolute right-0 top-full z-20 mt-1 flex w-max flex-col py-1 text-left`}
         >
           {item('Rename', ICONS.pencil, 'rename')}
           {item('Move', ICONS.arrowRight, 'move')}
@@ -770,11 +747,9 @@ function NewFolderModal({
     if (!name.trim()) return;
     setBusy(true);
     setError(null);
-    const createError = await sendJson(
-      `/api/fileshares/${share.id}/folders`,
-      'POST',
-      { path: childOf(path, name.trim()) }
-    );
+    const createError = await sendJson(`/api/fileshares/${share.id}/folders`, 'POST', {
+      path: childOf(path, name.trim()),
+    });
     setBusy(false);
     if (createError) {
       setError(createError);
@@ -1023,11 +998,11 @@ function RenameModal({
     if (!trimmed || trimmed === entry.name) return;
     setBusy(true);
     setError(null);
-    const opError = await sendJson(
-      `/api/fileshares/${share.id}/entries`,
-      'POST',
-      { op: 'rename', from: entry.path, newName: trimmed }
-    );
+    const opError = await sendJson(`/api/fileshares/${share.id}/entries`, 'POST', {
+      op: 'rename',
+      from: entry.path,
+      newName: trimmed,
+    });
     setBusy(false);
     if (opError) {
       setError(opError);
@@ -1095,11 +1070,11 @@ function MoveModal({
     if (!trimmed) return;
     setBusy(true);
     setError(null);
-    const opError = await sendJson(
-      `/api/fileshares/${share.id}/entries`,
-      'POST',
-      { op: 'move', from: entry.path, toFolder: trimmed }
-    );
+    const opError = await sendJson(`/api/fileshares/${share.id}/entries`, 'POST', {
+      op: 'move',
+      from: entry.path,
+      toFolder: trimmed,
+    });
     setBusy(false);
     if (opError) {
       setError(opError);

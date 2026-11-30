@@ -69,6 +69,7 @@ import {
   type QueuedComposerItem,
   stopBesideSend,
 } from './composer.model';
+import { badgeClass, buttonClass, chipClass, iconButtonClass } from '@renkei/ui';
 
 /**
  * Dictation, when the org has a voice service: a microphone beside the
@@ -148,6 +149,7 @@ export default function Composer({
   onVoiceOpen,
   dictation,
   editing,
+  offered = null,
   onCancelEdit,
   project = null,
   bare = false,
@@ -199,6 +201,12 @@ export default function Composer({
   /** An earlier prompt being rewritten: its text fills the box, Send resends it. */
   editing: { text: string } | null;
   onCancelEdit: () => void;
+  /**
+   * A question a chart or mockup in the thread offered, to put in the box
+   * for the person to send. A new object each time, so the same question
+   * offered twice arrives twice.
+   */
+  offered?: { text: string } | null;
   /**
    * The project the chat is in, when it is in one: a dropped file may then
    * be kept as a project artifact (every chat in the project reads it) or
@@ -338,6 +346,13 @@ export default function Composer({
     if (!ok) stopDictation();
   }, [dictation, stopDictation]);
   useEffect(() => () => recorder.current?.stop(), []);
+
+  // An offered question joins the box, which takes the keyboard so Enter sends it.
+  useEffect(() => {
+    if (!offered) return;
+    dispatch({ type: 'questionOffered', text: offered.text });
+    textareaRef.current?.focus();
+  }, [offered]);
 
   // Editing starts with the old text in the box and the cursor at its end.
   useEffect(() => {
@@ -646,7 +661,7 @@ export default function Composer({
                   type="button"
                   onClick={() => onRemoveQueued(item.id)}
                   aria-label={`Remove "${item.label}" from the queue`}
-                  className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                  className={`${iconButtonClass('sm')} shrink-0`}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>
@@ -710,7 +725,7 @@ export default function Composer({
               type="button"
               onClick={() => onRemoveQueued(queue[0].id)}
               aria-label={`Remove "${queue[0].label}" from the queue`}
-              className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+              className={iconButtonClass('sm')}
             >
               <Icon path={ICONS.close} className="h-3.5 w-3.5" />
             </button>
@@ -772,11 +787,7 @@ export default function Composer({
               </span>
             </label>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <button
-                type="button"
-                onClick={confirmDrop}
-                className="rounded bg-blue-600 px-2.5 py-1 font-medium text-white hover:bg-blue-700"
-              >
+              <button type="button" onClick={confirmDrop} className={buttonClass('primary', 'sm')}>
                 Add
               </button>
               <button
@@ -835,7 +846,7 @@ export default function Composer({
                 type="button"
                 onClick={() => dispatch({ type: 'listOpened' })}
                 aria-label={`Show all ${attachments.length} attached files`}
-                className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                className={`${chipClass()} inline-flex items-center gap-1`}
               >
                 <Icon path={ICONS.paperclip} className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                 {staging.counter}
@@ -849,16 +860,8 @@ export default function Composer({
                 />
               ))
             )}
-            {staging.uploading ? (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
-                {staging.uploading}
-              </span>
-            ) : null}
-            {staging.ocr ? (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
-                {staging.ocr}
-              </span>
-            ) : null}
+            {staging.uploading ? <span className={badgeClass()}>{staging.uploading}</span> : null}
+            {staging.ocr ? <span className={badgeClass()}>{staging.ocr}</span> : null}
           </div>
         ) : null}
         {listOpen ? (

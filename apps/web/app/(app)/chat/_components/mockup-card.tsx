@@ -8,6 +8,10 @@
  * events go to the click target above it — so scrolling the thread past a
  * card never gets caught in a mockup; the viewer is where it is live.
  *
+ * A chart or a small tool (`request.interactive`) is the other kind: its
+ * frame is laid out at the card's own width and takes the pointer where
+ * it sits, as tall as its content so there is nothing in it to scroll.
+ *
  * The frame loads the route's document (lib/mockups/document.ts), which is
  * laid out at the width the model designed for and measures itself; this
  * scales it by the card's own width, and fits its height to the report.
@@ -19,19 +23,28 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import type { MockupRequest } from '@/lib/mockups/request';
-import { useFrameMessages, type FrameMessage } from './mockup-frame';
+import {
+  FRAME_BACKGROUND,
+  useFrameMessages,
+  useMockupTheme,
+  type FrameMessage,
+} from './mockup-frame';
 import { cardLayout, cardReducer, initCard } from './mockup-card.model';
 import MockupViewer from './mockup-viewer';
 import SvgSaveButtons from './svg-save-buttons';
+import { iconButtonClass } from '@renkei/ui';
 
 export default function MockupCard({
   chatId,
   toolUseId,
   request,
+  onAsk,
 }: {
   chatId: string;
   toolUseId: string;
   request: MockupRequest;
+  /** Hears a question the mockup offers the chat (`renkei.ask`), to put in the message box. */
+  onAsk?: (question: string) => void;
 }) {
   const [state, dispatch] = useReducer(cardReducer, request, initCard);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -42,9 +55,13 @@ export default function MockupCard({
   // is set only once the listener is there.
   const [ready, setReady] = useState(false);
 
-  const onMessage = useCallback((message: FrameMessage) => {
-    if (message.type === 'size') dispatch({ type: 'frame-size', height: message.height });
-  }, []);
+  const onMessage = useCallback(
+    (message: FrameMessage) => {
+      if (message.type === 'size') dispatch({ type: 'frame-size', height: message.height });
+      if (message.type === 'ask') onAsk?.(message.text);
+    },
+    [onAsk]
+  );
   useFrameMessages(frameRef, onMessage);
   useEffect(() => setReady(true), []);
 
@@ -59,8 +76,10 @@ export default function MockupCard({
     return () => observer.disconnect();
   }, []);
 
-  const { scale, frameHeight, shownHeight, cropped, left } = cardLayout(state);
-  const url = chatClient.mockupUrl(chatId, toolUseId);
+  const { scale, frameWidth, frameHeight, shownHeight, cropped, left } = cardLayout(state);
+  const live = request.interactive;
+  const theme = useMockupTheme(request);
+  const url = chatClient.mockupUrl(chatId, toolUseId, theme);
 
   return (
     <figure className="my-2 max-w-2xl overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
@@ -69,9 +88,11 @@ export default function MockupCard({
         <span className="min-w-0 flex-1 truncate font-medium" title={request.title}>
           {request.title}
         </span>
-        <span className="shrink-0 text-gray-400">
-          {request.format} · {request.width}px
-        </span>
+        {live ? null : (
+          <span className="shrink-0 text-gray-400">
+            {request.format} · {request.width}px
+          </span>
+        )}
         {request.format === 'svg' ? (
           <SvgSaveButtons
             source={request.source}
@@ -85,7 +106,7 @@ export default function MockupCard({
           onClick={() => dispatch({ type: 'open' })}
           aria-label="Open full screen"
           title="Open full screen"
-          className="shrink-0 rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+          className={`${iconButtonClass('sm')} shrink-0`}
         >
           <Icon path={ICONS.expand} className="h-3.5 w-3.5" />
         </button>
@@ -100,19 +121,21 @@ export default function MockupCard({
             ref={frameRef}
             src={ready ? url : undefined}
             sandbox="allow-scripts"
-            title={`Mockup: ${request.title}`}
-            tabIndex={-1}
-            aria-hidden="true"
+            title={live ? request.title : `Mockup: ${request.title}`}
+            // A picture of a design is looked at, and opened to be used; a
+            // live card takes the pointer and the keyboard where it sits.
+            tabIndex={live ? 0 : -1}
+            aria-hidden={live ? undefined : 'true'}
             loading="lazy"
             style={{
               position: 'absolute',
               top: 0,
               left,
-              width: request.width,
+              width: frameWidth,
               height: frameHeight,
               border: 0,
-              background: '#fff',
-              pointerEvents: 'none',
+              background: FRAME_BACKGROUND[theme],
+              pointerEvents: live ? 'auto' : 'none',
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
             }}
@@ -124,19 +147,27 @@ export default function MockupCard({
             />
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => dispatch({ type: 'open' })}
-          aria-label={`Open ${request.title} full screen`}
-          className="group absolute inset-0 flex cursor-zoom-in items-end justify-center bg-transparent pb-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500"
-        >
-          <span className="rounded-full bg-gray-900/80 px-3 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            Click to expand
-          </span>
-        </button>
+        {live ? null : (
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'open' })}
+            aria-label={`Open ${request.title} full screen`}
+            className="group absolute inset-0 flex cursor-zoom-in items-end justify-center bg-transparent pb-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500"
+          >
+            <span className="rounded-full bg-gray-900/80 px-3 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+              Click to expand
+            </span>
+          </button>
+        )}
       </div>
       {state.open ? (
-        <MockupViewer url={url} request={request} onClose={() => dispatch({ type: 'close' })} />
+        <MockupViewer
+          url={url}
+          background={FRAME_BACKGROUND[theme]}
+          request={request}
+          onClose={() => dispatch({ type: 'close' })}
+          onAsk={onAsk}
+        />
       ) : null}
     </figure>
   );

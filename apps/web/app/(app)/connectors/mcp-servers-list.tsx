@@ -20,11 +20,9 @@ import {
   type McpServerView,
   type ToolView,
 } from './mcp-servers-list.model';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 export type { McpServerView } from './mcp-servers-list.model';
-
-const buttonClass =
-  'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900';
 
 function ServerRow({ initial }: { initial: McpServerView }) {
   const [state, dispatch] = useReducer(reducer, initial, init);
@@ -81,13 +79,11 @@ function ServerRow({ initial }: { initial: McpServerView }) {
         <div className="min-w-0">
           <p className="text-sm font-medium">
             {server.name}
-            <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-600 dark:border-gray-700 dark:text-gray-400">
+            <span className={`${badgeClass('neutral', 'outline')} ml-2`}>
               {transportLabel(server)}
             </span>
             {badge ? (
-              <span className="ml-2 rounded-full border border-green-300 px-2 py-0.5 text-xs font-normal text-green-700 dark:border-green-800 dark:text-green-400">
-                {badge}
-              </span>
+              <span className={`${badgeClass('green', 'outline')} ml-2`}>{badge}</span>
             ) : null}
           </p>
           <p className="mt-0.5 truncate font-mono text-xs text-gray-500 dark:text-gray-400">
@@ -104,7 +100,7 @@ function ServerRow({ initial }: { initial: McpServerView }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void toggle()}
-                className={buttonClass}
+                className={buttonClass('secondary')}
               >
                 {buttons.toolsLabel}
               </button>
@@ -112,7 +108,7 @@ function ServerRow({ initial }: { initial: McpServerView }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void refresh()}
-                className={buttonClass}
+                className={buttonClass('secondary')}
               >
                 {buttons.refreshLabel}
               </button>
@@ -121,17 +117,14 @@ function ServerRow({ initial }: { initial: McpServerView }) {
                   type="button"
                   disabled={busy}
                   onClick={() => void disconnect()}
-                  className={buttonClass}
+                  className={buttonClass('secondary')}
                 >
                   Disconnect
                 </button>
               ) : null}
             </>
           ) : (
-            <a
-              href={buttons.href}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <a href={buttons.href} className={buttonClass()}>
               Connect
             </a>
           )}

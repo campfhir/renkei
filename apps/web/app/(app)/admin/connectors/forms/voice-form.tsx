@@ -22,6 +22,7 @@ import {
   voiceFormReducer,
   type VoiceConfigView,
 } from './voice-form.model';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The voice connector: the speech service that reads replies aloud and
@@ -217,7 +218,7 @@ export function VoiceForm() {
               type="button"
               onClick={() => void test()}
               disabled={!canTest(form, config ?? null)}
-              className="mt-4 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+              className={`${buttonClass('secondary', 'lg')} mt-4`}
             >
               {testing ? 'Testing…' : 'Test connection'}
             </button>

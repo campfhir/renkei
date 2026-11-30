@@ -14,10 +14,11 @@
 import { useEffect, useState } from 'react';
 import { getJson } from '@/lib/fetch-json';
 import { badgeOf, chatPullRequestOf, type ChatPullRequest } from './chat-pr-badge.model';
+import { badgeToneClass } from '@renkei/ui';
 
 const TONES = {
-  purple: 'bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300',
-  green: 'bg-green-100 text-green-800 dark:bg-green-950/50 dark:text-green-300',
+  purple: badgeToneClass('purple'),
+  green: badgeToneClass('green'),
 };
 
 export default function ChatPrBadge({ chatId }: { chatId: string }) {

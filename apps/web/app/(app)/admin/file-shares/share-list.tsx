@@ -18,6 +18,7 @@ import {
   type ShareDraft,
 } from './share-config-fields.model';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 interface ShareRow {
   id: string;
@@ -89,9 +90,7 @@ export default function ShareList() {
                   <p className="text-sm font-medium">
                     {share.name}
                     {!share.enabled ? (
-                      <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                        disabled
-                      </span>
+                      <span className={`${badgeClass('neutral', 'outline')} ml-2`}>disabled</span>
                     ) : null}
                   </p>
                   <p className="mt-1 truncate font-mono text-xs text-gray-500 dark:text-gray-400">
@@ -122,14 +121,14 @@ export default function ShareList() {
               type="button"
               disabled={!canCreate(draft, busy)}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Create share
             </button>
             <button
               type="button"
               onClick={() => setDraft(null)}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

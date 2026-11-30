@@ -14,6 +14,7 @@
 import { useState } from 'react';
 import { chatClient } from '@/lib/chat/client';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 interface ChatToolOption {
   key: string;
@@ -79,11 +80,7 @@ export default function DefaultToolsForm({
 
   const anchor = useCoachAnchor('prefs-default-tools');
   return (
-    <section
-      aria-labelledby={`default-tools-heading-${kind}`}
-      {...anchor}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby={`default-tools-heading-${kind}`} {...anchor} className={cardClass()}>
       <h3 id={`default-tools-heading-${kind}`} className="font-semibold">
         {kind === 'code' ? 'Default tools for new code projects' : 'Default tools for new chats'}
       </h3>
@@ -122,7 +119,7 @@ export default function DefaultToolsForm({
           type="button"
           onClick={() => void save()}
           disabled={status === 'saving' || connectors.length === 0}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {status === 'saving' ? 'Saving…' : 'Save default'}
         </button>

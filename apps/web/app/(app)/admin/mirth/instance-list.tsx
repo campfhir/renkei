@@ -13,6 +13,7 @@ import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import InstanceConfigFields, { draftPayload, emptyDraft } from './instance-config-fields';
 import type { InstanceDraft } from './instance-config-fields';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 interface InstanceRow {
   id: string;
@@ -114,16 +115,14 @@ export default function InstanceList() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
                     {instance.name}
-                    <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                    <span className={`${badgeClass('neutral', 'outline')} ml-2`}>
                       {instance.environment}
                     </span>
                     {!instance.enabled ? (
-                      <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                        disabled
-                      </span>
+                      <span className={`${badgeClass('neutral', 'outline')} ml-2`}>disabled</span>
                     ) : null}
                     {!instance.tlsVerify ? (
-                      <span className="ml-2 rounded-full border border-amber-300 px-2 py-0.5 text-xs font-normal text-amber-700 dark:border-amber-800 dark:text-amber-400">
+                      <span className={`${badgeClass('amber', 'outline')} ml-2`}>
                         TLS unverified
                       </span>
                     ) : null}
@@ -153,7 +152,7 @@ export default function InstanceList() {
               type="button"
               disabled={busy || !draft.name.trim() || !draft.baseUrl.trim()}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Create instance
             </button>
@@ -161,7 +160,7 @@ export default function InstanceList() {
               type="button"
               disabled={busy || !draft.baseUrl.trim()}
               onClick={() => void test()}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               {busy ? 'Testing…' : 'Test reachability'}
             </button>
@@ -171,7 +170,7 @@ export default function InstanceList() {
                 setDraft(null);
                 setProbe(null);
               }}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

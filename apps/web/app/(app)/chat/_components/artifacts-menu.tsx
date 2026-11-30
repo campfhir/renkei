@@ -10,9 +10,9 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
-import { useDismiss } from '@/lib/use-dismiss';
 import type { AttachmentView } from '@/lib/chat/views';
 import ArtifactModal from './artifact-modal';
+import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 function iconFor(contentType: string): string {
   if (contentType.startsWith('image/')) return ICONS.fileImage;
@@ -27,16 +27,12 @@ function sizeOf(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function ArtifactsMenu({
-  artifacts,
-}: {
-  artifacts: AttachmentView[];
-}) {
+export default function ArtifactsMenu({ artifacts }: { artifacts: AttachmentView[] }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<AttachmentView | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, ref, close);
+  useMenu(open, ref, close);
   if (artifacts.length === 0) return null;
 
   return (
@@ -48,7 +44,7 @@ export default function ArtifactsMenu({
         aria-expanded={open}
         aria-label={`Artifacts (${artifacts.length})`}
         title="Files the assistant produced"
-        className="flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+        className={`${buttonClass('secondary', 'sm')} flex items-center gap-1.5`}
       >
         <Icon path={ICONS.file} className="h-4 w-4" />
         <span className="hidden sm:inline">Artifacts</span>
@@ -57,7 +53,7 @@ export default function ArtifactsMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-1 w-80 max-w-[90vw] rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+          className={`${menuClass()} absolute right-0 z-40 mt-1 w-80 max-w-[90vw] p-1 text-sm`}
         >
           <p className="px-2 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
             Files the assistant produced
@@ -72,7 +68,7 @@ export default function ArtifactsMenu({
                     setOpen(false);
                     setChosen(artifact);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                  className={`${menuItemClass()} flex w-full items-center gap-2`}
                 >
                   <Icon
                     path={iconFor(artifact.contentType)}
@@ -91,9 +87,7 @@ export default function ArtifactsMenu({
           </ul>
         </div>
       ) : null}
-      {chosen ? (
-        <ArtifactModal artifact={chosen} onClose={() => setChosen(null)} />
-      ) : null}
+      {chosen ? <ArtifactModal artifact={chosen} onClose={() => setChosen(null)} /> : null}
     </div>
   );
 }

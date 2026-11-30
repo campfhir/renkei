@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import BlocksList from './blocks-list';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The organization's CI building blocks (lib/ci/blocks.ts): the steps code
@@ -22,16 +23,10 @@ export default async function AdminCiBlocksPage(): Promise<React.ReactNode> {
             uses the same catalogue.
           </p>
         </div>
-        <Link
-          href="/admin/ci-blocks/new?draft=ai"
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <Link href="/admin/ci-blocks/new?draft=ai" className={buttonClass('secondary')}>
           Draft a block with AI
         </Link>
-        <Link
-          href="/admin/ci-blocks/new"
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-        >
+        <Link href="/admin/ci-blocks/new" className={buttonClass()}>
           New block
         </Link>
       </div>

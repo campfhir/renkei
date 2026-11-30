@@ -31,6 +31,7 @@ import {
   type TagGlyph,
   type TagTone,
 } from './chat-tool-answers.model';
+import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
 
 const GLYPHS: Record<TagGlyph, string> = {
   ban: ICONS.ban,
@@ -42,17 +43,16 @@ const GLYPHS: Record<TagGlyph, string> = {
 };
 
 const TONE_CLASSES: Record<TagTone, string> = {
-  blocked: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300',
-  asks: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-  allowed: 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300',
+  blocked: badgeToneClass('red'),
+  asks: badgeToneClass('amber'),
+  allowed: badgeToneClass('green'),
 };
 
 function tagClass(row: ChatToolAnswerRow): string {
   return TONE_CLASSES[row.tag.tone];
 }
 
-const smallButton =
-  'inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800';
+const smallButton = `${buttonClass('secondary', 'sm')} inline-flex shrink-0 items-center gap-1`;
 
 /**
  * A tip floating beside its anchor, drawn at <body> so the list's own
@@ -194,7 +194,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
         <button
           type="button"
           onClick={() => dispatch({ type: 'picker-opened' })}
-          className="ml-auto inline-flex items-center gap-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+          className={`${buttonClass('secondary', 'sm')} ml-auto inline-flex items-center gap-1`}
         >
           <Icon path={ICONS.plus} className="h-3.5 w-3.5" />
           Set a tool
@@ -229,7 +229,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                       onFocus={() => setHovered(row.name)}
                       onBlur={() => setHovered(null)}
                       onClick={() => dispatch({ type: 'explain', tool: row.name })}
-                      className={`inline-flex shrink-0 cursor-help items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${tagClass(row)}`}
+                      className={`${badgeShapeClass()} ${tagClass(row)} inline-flex shrink-0 cursor-help items-center gap-1`}
                     >
                       <Icon
                         path={GLYPHS[row.tag.glyph]}
@@ -298,7 +298,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
               aria-label="Search tools"
               autoComplete="off"
               autoFocus
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <div
               role="listbox"
@@ -417,7 +417,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'picker-closed' })}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -425,7 +425,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                 type="button"
                 disabled={save.disabled}
                 onClick={() => void saveBlock()}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className={buttonClass()}
               >
                 {save.label}
               </button>

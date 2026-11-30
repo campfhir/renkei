@@ -29,6 +29,7 @@ import {
   visibleGroups,
   type HighRiskListKind,
 } from './high-risk-form.model';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 const COPY: Record<
   HighRiskListKind,
@@ -88,10 +89,7 @@ export default function HighRiskForm({
   }
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby={headingId} className={cardClass('none')}>
       <div className="p-4 pb-3">
         <h3 id={headingId} className="font-semibold">
           {copy.title}
@@ -116,7 +114,7 @@ export default function HighRiskForm({
           onChange={(event) => dispatch({ type: 'filter', text: event.target.value })}
           placeholder="Filter tools"
           aria-label="Filter tools"
-          className="h-8 min-w-0 flex-1 basis-48 rounded-lg border border-gray-300 bg-white px-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className={`${fieldClass('sm', true)} h-8 min-w-0 flex-1 basis-48`}
         />
         <span className="text-sm text-gray-600 dark:text-gray-400" aria-live="polite">
           <span className="font-semibold text-amber-700 dark:text-amber-400">
@@ -259,7 +257,7 @@ export default function HighRiskForm({
           type="button"
           onClick={() => void save()}
           disabled={!canSave(state)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'lg')}
         >
           {state.status === 'saving' ? 'Saving…' : 'Save'}
         </button>

@@ -27,9 +27,9 @@ import {
   type ScheduleConfig,
   type Weekday,
 } from '@renkei/agents';
+import { badgeClass, badgeToneClass, fieldClass } from '@renkei/ui';
 
-const selectClass =
-  'rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900';
+const selectClass = fieldClass('sm', true);
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const WEEKDAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -269,7 +269,7 @@ function BlackoutEditor({
         {blackouts.map((entry, index) => (
           <span
             key={`${describeBlackout(entry)}-${index}`}
-            className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            className={`${badgeClass('amber')} inline-flex items-center gap-1`}
           >
             {describeBlackout(entry)}
             <button
@@ -405,7 +405,7 @@ function ActiveHoursEditor({
         {windows.map((window, index) => (
           <span
             key={`${window.start}-${window.end}-${(window.weekdays ?? []).join('')}-${index}`}
-            className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300"
+            className={`${badgeClass('blue')} inline-flex items-center gap-1`}
           >
             {describeWindow(window)}
             <button
@@ -457,9 +457,7 @@ function ActiveHoursEditor({
                   aria-label={WEEKDAYS[weekday]}
                   onClick={() => toggleDay(day)}
                   className={`rounded px-1.5 py-0.5 text-xs font-medium ${
-                    active
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+                    active ? 'bg-sky-600 text-white' : badgeToneClass()
                   }`}
                 >
                   {label}

@@ -1,3 +1,5 @@
+import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
+
 /**
  * Human wording and color for batch_jobs/batch_job_items statuses — the
  * batch-jobs twin of @/lib/agents/run-labels.ts and the agents run
@@ -32,26 +34,24 @@ export function batchStatusLabel(status: string): string {
 function statusTone(status: string): string {
   switch (status) {
     case 'succeeded':
-      return 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300';
+      return badgeToneClass('green');
     case 'partial':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+      return badgeToneClass('amber');
     case 'failed':
-      return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+      return badgeToneClass('red');
     case 'running':
     case 'discovering':
     case 'processing':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300';
+      return badgeToneClass('blue');
     default:
       // queued, pending, canceled
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400';
+      return badgeToneClass();
   }
 }
 
 export function BatchStatusPill({ status }: { status: string }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusTone(status)}`}>
-      {batchStatusLabel(status)}
-    </span>
+    <span className={`${badgeShapeClass()} ${statusTone(status)}`}>{batchStatusLabel(status)}</span>
   );
 }
 

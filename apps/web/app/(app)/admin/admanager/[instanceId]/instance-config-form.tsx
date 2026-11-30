@@ -19,6 +19,7 @@ import {
   instanceFormReducer,
   type StoredInstance,
 } from './instance-config-form.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function InstanceConfigForm({ instanceId }: { instanceId: string }) {
   const router = useRouter();
@@ -113,19 +114,14 @@ export default function InstanceConfigForm({ instanceId }: { instanceId: string 
         Enabled — disabling hides the instance from everyone immediately
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="button" disabled={busy} onClick={() => void save()} className={buttonClass()}>
           Save
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => void test()}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary')}
         >
           {busy ? 'Working…' : 'Test reachability'}
         </button>
@@ -133,7 +129,7 @@ export default function InstanceConfigForm({ instanceId }: { instanceId: string 
           type="button"
           disabled={busy}
           onClick={() => void remove()}
-          className="ml-auto rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+          className={`${buttonClass('danger')} ml-auto`}
         >
           Delete instance
         </button>

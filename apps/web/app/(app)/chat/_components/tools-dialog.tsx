@@ -46,9 +46,9 @@ import {
   triggerCount,
   type ToolsDialogProps,
 } from './tools-dialog.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const footerButton =
-  'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
+const footerButton = buttonClass('secondary');
 
 export default function ToolsDialog({
   selected,
@@ -193,7 +193,7 @@ export default function ToolsDialog({
           aria-label="Tools"
           title="Which tools the assistant may use"
           {...toolsAnchor}
-          className="flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+          className={`${buttonClass('secondary', 'sm')} flex items-center gap-1.5`}
         >
           <Icon path={ICONS.tool} className="h-4 w-4" />
           <span className="hidden sm:inline">Tools</span>
@@ -216,7 +216,7 @@ export default function ToolsDialog({
                 aria-label="Search connectors"
                 autoComplete="off"
                 autoFocus
-                className="mb-2 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={`${fieldClass('sm')} mb-2`}
               />
             ) : null}
             <div
@@ -345,11 +345,7 @@ export default function ToolsDialog({
                     {foot.save.label}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                >
+                <button type="button" onClick={() => setOpen(false)} className={buttonClass()}>
                   Done
                 </button>
               </span>

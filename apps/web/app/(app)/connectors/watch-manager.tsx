@@ -4,6 +4,7 @@ import RemoveButton from '@/components/remove-button';
 import { BackButton } from '@/components/back-link';
 import { useCallback, useEffect, useState } from 'react';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass, fieldClass, menuItemClass } from '@renkei/ui';
 
 /**
  * Add and remove the Jira projects / Confluence spaces / SharePoint document
@@ -84,11 +85,7 @@ function statusDotClass(watch: Watch): string {
   return 'bg-green-500';
 }
 
-export default function WatchManager({
-  provider,
-}: {
-  provider: WatchProvider;
-}) {
+export default function WatchManager({ provider }: { provider: WatchProvider }) {
   const noun = NOUN[provider];
   const [watches, setWatches] = useState<Watch[] | null>(null);
   const [options, setOptions] = useState<Option[] | null>(null);
@@ -284,9 +281,7 @@ export default function WatchManager({
     setNotice(null);
     try {
       const response = await fetch(
-        `/api/watches?provider=${provider}&scopeKey=${encodeURIComponent(
-          watch.scopeKey
-        )}`,
+        `/api/watches?provider=${provider}&scopeKey=${encodeURIComponent(watch.scopeKey)}`,
         { method: 'DELETE' }
       );
       if (!response.ok) {
@@ -324,10 +319,7 @@ export default function WatchManager({
           </span>
         </p>
         {!adding && (
-          <button
-            onClick={openPicker}
-            className="rounded border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
-          >
+          <button onClick={openPicker} className={buttonClass('secondary', 'sm')}>
             Add {noun}
           </button>
         )}
@@ -448,7 +440,7 @@ export default function WatchManager({
               <select
                 value={choice}
                 onChange={(event) => setChoice(event.target.value)}
-                className="min-w-48 rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                className={`${fieldClass('xs', true)} min-w-48`}
               >
                 <option value="">Choose a {noun}…</option>
                 {options.map((option) => (
@@ -476,7 +468,7 @@ export default function WatchManager({
                   value={manualKey}
                   onChange={(event) => setManualKey(event.target.value)}
                   placeholder={provider === 'jira' ? 'Project key, e.g. ENG' : 'Space key or id'}
-                  className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  className={fieldClass('xs', true)}
                 />
                 <button
                   onClick={() => add(manualKey.trim())}
@@ -530,31 +522,33 @@ function SitePicker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadSites = useCallback(
-    async (search: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await fetch(
-          `/api/watches/options?provider=sharepoint` +
-            (search ? `&q=${encodeURIComponent(search)}` : '')
+  const loadSites = useCallback(async (search: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/watches/options?provider=sharepoint` +
+          (search ? `&q=${encodeURIComponent(search)}` : '')
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        reportFetchFailure(
+          'GET',
+          '/api/watches/options',
+          response.status,
+          data.error ?? 'Could not list sites.'
         );
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          reportFetchFailure('GET', '/api/watches/options', response.status, data.error ?? 'Could not list sites.');
-          setError(data.error ?? 'Could not list sites.');
-          return;
-        }
-        setSites(Array.isArray(data.sites) ? data.sites : []);
-      } catch (error) {
-        reportFetchFailure('GET', '/api/watches/options', 0, 'Could not reach the server', error);
-        setError('Could not reach the server.');
-      } finally {
-        setLoading(false);
+        setError(data.error ?? 'Could not list sites.');
+        return;
       }
-    },
-    []
-  );
+      setSites(Array.isArray(data.sites) ? data.sites : []);
+    } catch (error) {
+      reportFetchFailure('GET', '/api/watches/options', 0, 'Could not reach the server', error);
+      setError('Could not reach the server.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   // The followed-sites list, once, when the picker opens.
   useEffect(() => {
@@ -569,9 +563,7 @@ function SitePicker({
     setError(null);
     try {
       const response = await fetch(
-        `/api/watches/options?provider=sharepoint&site=${encodeURIComponent(
-          chosen.id
-        )}`
+        `/api/watches/options?provider=sharepoint&site=${encodeURIComponent(chosen.id)}`
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -620,7 +612,7 @@ function SitePicker({
             <select
               value={choice}
               onChange={(event) => setChoice(event.target.value)}
-              className="min-w-48 rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} min-w-48`}
             >
               <option value="">Choose a library…</option>
               {libraries.map((library) => (
@@ -659,13 +651,9 @@ function SitePicker({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search sites by name"
-          className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+          className={fieldClass('xs', true)}
         />
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <button type="submit" disabled={loading} className={buttonClass('secondary', 'sm')}>
           Search
         </button>
       </form>
@@ -687,7 +675,7 @@ function SitePicker({
             <li key={entry.id}>
               <button
                 onClick={() => void chooseSite(entry)}
-                className="w-full truncate rounded px-1 py-0.5 text-left text-xs hover:bg-gray-100 dark:hover:bg-gray-900"
+                className={`${menuItemClass()} w-full truncate text-xs`}
                 title={entry.webUrl}
               >
                 {entry.name || entry.webUrl}

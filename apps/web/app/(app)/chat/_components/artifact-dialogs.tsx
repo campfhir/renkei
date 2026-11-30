@@ -38,6 +38,7 @@ import {
   renameRequest,
   sharedWithLine,
 } from './artifact-dialogs.model';
+import { fieldClass, menuClass, menuItemClass } from '@renkei/ui';
 
 function PersonPicker({
   value,
@@ -79,10 +80,10 @@ function PersonPicker({
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Name or email"
         aria-label={label}
-        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm')}
       />
       {suggestions.length > 0 ? (
-        <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
+        <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
           {suggestions.map((person) => (
             <li key={person.subject}>
               <button
@@ -91,7 +92,7 @@ function PersonPicker({
                   onChange(person);
                   setQuery('');
                 }}
-                className="block w-full px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                className={`${menuItemClass()} block w-full`}
               >
                 {person.displayName ?? person.email}
                 {person.displayName ? (
@@ -289,7 +290,7 @@ export function CopyArtifactModal({
             onChange={(event) => dispatch({ type: 'named', filename: event.target.value })}
             maxLength={255}
             required
-            className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </label>
         {projects.length > 0 ? (
@@ -300,7 +301,7 @@ export function CopyArtifactModal({
               onChange={(event) =>
                 dispatch({ type: 'projectChosen', projectId: event.target.value })
               }
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             >
               <option value="">Nowhere yet</option>
               {projects.map((project) => (
@@ -361,7 +362,7 @@ export function RenameArtifactModal({
             maxLength={255}
             required
             aria-label="File name"
-            className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </div>
         <p className="text-xs text-gray-500">Everyone who uses it sees the new name.</p>

@@ -574,9 +574,13 @@ export const chatClient = {
       `${base()}/people`
     ),
 
-  /** The HTML document of one chat_show_mockup call (mockup-card.tsx's iframe src). */
-  mockupUrl: (chatId: string, toolUseId: string) =>
-    `${base()}/chats/${chatId}/mockups/${encodeURIComponent(toolUseId)}`,
+  /**
+   * The HTML document of one chat_show_mockup call (mockup-card.tsx's iframe
+   * src), drawn for `theme` when the mockup follows one.
+   */
+  mockupUrl: (chatId: string, toolUseId: string, theme: 'light' | 'dark' = 'light') =>
+    `${base()}/chats/${chatId}/mockups/${encodeURIComponent(toolUseId)}` +
+    (theme === 'dark' ? '?theme=dark' : ''),
 
   /** Where a widget card's `ui://` resource HTML is served (widget-card.tsx's iframe src). */
   widgetResourceUrl: (resourceUri: string) =>

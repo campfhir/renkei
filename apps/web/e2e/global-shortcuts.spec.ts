@@ -183,21 +183,29 @@ test('closing quick chat without sending leaves no empty chat behind', async ({
   await page.goto(`/agents`);
   await keysReady(page, 'Win32');
   const dialog = page.getByRole('dialog', { name: 'New chat' });
-  // The chat the modal makes up front, as its own create call answers it.
-  const made = page.waitForResponse(
-    (response) =>
+  // Every chat the modal makes up front, as its own create calls answer
+  // them. A production build makes one; a dev server's React mounts the
+  // modal twice and discards the first mount's chat, in either order — so
+  // which one it holds is not this test's to guess. What it promises is
+  // the same for all of them: one exists while the modal is open, and none
+  // is left once it has closed.
+  const made: string[] = [];
+  page.on('response', (response) => {
+    if (
       response.request().method() === 'POST' &&
       new URL(response.url()).pathname === '/api/chat/chats'
-  );
+    ) {
+      void response.json().then((body: { chatId: string }) => made.push(body.chatId));
+    }
+  });
   await page.keyboard.press('c');
-  await expect(dialog.getByLabel('Message')).toBeVisible({ timeout: 20_000 });
-  const { chatId } = await (await made).json();
-  expect((await page.request.get(`/api/chat/chats/${chatId}`)).status()).toBe(200);
+  await expect(dialog.getByLabel('Message')).toBeVisible();
+  const statuses = () =>
+    Promise.all(made.map(async (id) => (await page.request.get(`/api/chat/chats/${id}`)).status()));
+  await expect.poll(statuses).toContain(200);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect
-    .poll(async () => (await page.request.get(`/api/chat/chats/${chatId}`)).status())
-    .toBe(404);
+  await expect.poll(async () => (await statuses()).every((status) => status === 404)).toBe(true);
 });
 
 test('chords use the Command and Option keys on a Mac, and quick chat works at phone width', async ({

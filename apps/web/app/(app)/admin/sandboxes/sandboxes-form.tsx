@@ -28,18 +28,23 @@ import {
   type CheckJob,
   usesServicePrincipal,
 } from './sandboxes-form.model';
+import {
+  badgeShapeClass,
+  badgeToneClass,
+  buttonClass,
+  cardClass,
+  fieldClass,
+  hintClass,
+  labelClass,
+} from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-const sectionClass =
-  'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+const inputClass = fieldClass();
+const sectionClass = cardClass();
 
 const BADGE_CLASS = {
-  Enabled: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  Disabled: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  'Not configured': 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+  Enabled: badgeToneClass('green'),
+  Disabled: badgeToneClass('amber'),
+  'Not configured': badgeToneClass(),
 } as const;
 
 const LINE_CLASS = {
@@ -228,9 +233,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
       <section className={sectionClass}>
         <div className="mb-3 flex items-center justify-between gap-4">
           <h2 className="font-semibold">Where sandboxes are made</h2>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_CLASS[shown]}`}>
-            {shown}
-          </span>
+          <span className={`${badgeShapeClass()} ${BADGE_CLASS[shown]}`}>{shown}</span>
         </div>
         <div className="space-y-4">
           <Field
@@ -576,7 +579,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'envRemoved', index })}
-                className="rounded-md border border-gray-300 px-2 py-2 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary', 'sm')}
                 aria-label={`Remove variable ${row.name || index + 1}`}
               >
                 Remove
@@ -587,7 +590,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
         <button
           type="button"
           onClick={() => dispatch({ type: 'envAdded' })}
-          className="mt-3 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={`${buttonClass('secondary')} mt-3`}
         >
           Add a variable
         </button>
@@ -603,18 +606,14 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
       </label>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={!canSubmit(state)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="submit" disabled={!canSubmit(state)} className={buttonClass('primary', 'lg')}>
           {saveLabel(state)}
         </button>
         <button
           type="button"
           onClick={() => void test()}
           disabled={!canTest(state)}
-          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary', 'lg')}
         >
           {testLabel(state)}
         </button>
@@ -623,7 +622,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
             type="button"
             onClick={() => void cancelTest()}
             disabled={!canCancelTest(state)}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={buttonClass('secondary', 'lg')}
           >
             {cancelTestLabel(state)}
           </button>

@@ -14,6 +14,7 @@ import { editableSettings } from '../editable-settings';
 import IdentityForm from '../identity-form';
 import { SettingsForm } from '../settings-form';
 import { SizeRequests } from '../size-requests';
+import { cardClass } from '@renkei/ui';
 
 /**
  * One group of Settings: the parts of the form the group holds, saved
@@ -105,7 +106,7 @@ async function Identity(): Promise<React.ReactNode> {
     <CoachTarget
       as="section"
       name="admin-settings-identity"
-      className="mt-4 rounded-lg border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-gray-950"
+      className={`${cardClass()} mt-4 text-sm`}
     >
       <h2
         id="settings-identity"

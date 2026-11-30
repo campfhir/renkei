@@ -36,6 +36,15 @@ export const ENTRA_DEVELOPER = 'entra-developer';
  * and refresh mechanics as the other two.
  */
 export const FABRIC = 'fabric';
+/**
+ * A fourth Entra app registration ("Renkei Power BI"): the Power BI REST
+ * API (api.powerbi.com) as the person — reports, dashboards, apps and the
+ * semantic models behind them. Its own resource in Entra too
+ * (https://analysis.windows.net/powerbi/api), so its own grant, and one an
+ * org admin can keep to the people who read reports without offering
+ * them Fabric's notebooks and pipelines.
+ */
+export const POWERBI = 'powerbi';
 
 export class MicrosoftAdapter implements ProviderAdapter {
   // The provider key is a parameter because every Entra app registration

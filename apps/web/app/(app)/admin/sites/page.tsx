@@ -7,6 +7,7 @@ import { readAtlassianMetadata } from '@renkei/provider-grants';
 import CoachTarget from '@/components/coach-marks/anchor';
 import ExternalLink from '@/components/external-link';
 import { isRecord } from '@renkei/guards';
+import { cardClass } from '@renkei/ui';
 
 /**
  * Every external place this org's Renkei reaches, in two kinds:
@@ -109,10 +110,7 @@ export default async function SitesPage(): Promise<React.ReactNode> {
         ) : (
           <div className="mb-8 space-y-3">
             {[...sites.values()].map((site) => (
-              <div
-                key={site.cloudId}
-                className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-              >
+              <div key={site.cloudId} className={cardClass()}>
                 <div className="flex flex-wrap items-center gap-2">
                   {site.siteUrl ? (
                     <ExternalLink
@@ -157,7 +155,7 @@ export default async function SitesPage(): Promise<React.ReactNode> {
             {watches.map((watch) => (
               <div
                 key={`${watch.provider}:${watch.scopeType}:${watch.scopeKey}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 dark:border-gray-800 dark:bg-gray-950"
+                className={`${cardClass('none')} flex flex-wrap items-center justify-between gap-2 px-4 py-2.5`}
               >
                 <div className="min-w-0">
                   <span className="font-medium">{watch.scopeLabel || watch.scopeKey}</span>

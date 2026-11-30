@@ -1,4 +1,5 @@
 import { LoadingRegion, Skeleton, SkeletonHeading } from '@/components/skeleton';
+import { cardClass } from '@renkei/ui';
 
 /** The Organization page: its sections of link tiles. */
 export default function AdminLoading() {
@@ -10,10 +11,7 @@ export default function AdminLoading() {
           <Skeleton className="mb-3 h-3 w-28" />
           <div className="grid gap-3 sm:grid-cols-2">
             {Array.from({ length: tiles }, (_, index) => (
-              <div
-                key={index}
-                className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-              >
+              <div key={index} className={cardClass()}>
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="mt-2 h-3.5 w-full" />
               </div>

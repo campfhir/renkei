@@ -17,6 +17,7 @@ import {
   memberNote,
   projectTeamReducer,
 } from './project-team.model';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 export default function ProjectTeamCard({
   className,
@@ -65,7 +66,7 @@ export default function ProjectTeamCard({
             type="button"
             onClick={() => dispatch({ type: 'pickerToggled' })}
             aria-expanded={state.picking}
-            className="flex items-center gap-1 rounded-md border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary', 'sm')} flex items-center gap-1`}
           >
             <Icon path={ICONS.plus} className="h-3.5 w-3.5" />
             Add an agent
@@ -81,7 +82,10 @@ export default function ProjectTeamCard({
               {state.candidates.length === 0 ? (
                 <>
                   You have no agents to add yet.{' '}
-                  <Link href="/agents/new" className="text-indigo-600 hover:underline dark:text-indigo-400">
+                  <Link
+                    href="/agents/new"
+                    className="text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
                     Make one
                   </Link>
                   .
@@ -141,7 +145,7 @@ export default function ProjectTeamCard({
                   disabled={state.busy !== null}
                   aria-label={`Take ${member.name} off the team`}
                   title="Take off the team"
-                  className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                  className={iconButtonClass('sm')}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>

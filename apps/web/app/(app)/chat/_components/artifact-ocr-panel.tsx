@@ -12,6 +12,7 @@ import DownloadLink, { useDownloadReady } from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import { ocrOffer, ocrProgress, textFilename } from './artifact-ocr-panel.model';
+import { buttonClass } from '@renkei/ui';
 
 export { canRunOcr, durationLabel } from './artifact-ocr-panel.model';
 
@@ -60,7 +61,7 @@ export default function OcrPanel({
                 setBusy(true);
                 void onStart(item).finally(() => setBusy(false));
               }}
-              className="mt-2 rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} mt-2`}
             >
               Start it again
             </button>
@@ -127,7 +128,7 @@ export default function OcrPanel({
             setBusy(true);
             void onStart(item).finally(() => setBusy(false));
           }}
-          className="mt-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={`${buttonClass()} mt-2`}
         >
           {offer.button}
         </button>

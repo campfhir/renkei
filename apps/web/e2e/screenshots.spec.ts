@@ -372,14 +372,22 @@ test('admin — cleaner script editor with types', async ({ page, sweep: _sweep 
   // for from a state whose count differs: a stale count can never pass.
   // insertText over the selection rather than type(): one edit, without
   // key events that race auto-closing brackets and completion.
+  //
+  // Underlined or not is what is asked, not how many pieces the underline
+  // is drawn in: the editor splits one error's underline across the tokens
+  // it covers, and how it has tokenized the line by then is not the test's.
   const squiggles = page.locator('.squiggly-error');
+  const underlined = async (expected: boolean) => {
+    if (expected) await expect(squiggles.first()).toBeVisible();
+    else await expect(squiggles).toHaveCount(0);
+  };
   const write = async (code: string, errors: number) => {
     await page.keyboard.press('Control+A');
     await page.keyboard.insertText(errors === 0 ? "const reset: number = '';" : '// reset');
-    await expect(squiggles).toHaveCount(errors === 0 ? 1 : 0);
+    await underlined(errors === 0);
     await page.keyboard.press('Control+A');
     await page.keyboard.insertText(code);
-    await expect(squiggles).toHaveCount(errors);
+    await underlined(errors > 0);
   };
 
   await write('function clean(email: CleanerEmail): string {\n  return email.nope;', 1);

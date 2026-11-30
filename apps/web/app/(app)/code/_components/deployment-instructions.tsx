@@ -11,6 +11,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { deploymentInstructions, type InstructionsInput } from './deployment-instructions.model';
 import { secondaryButtonClass } from './pipeline-parts';
+import { insetClass } from '@renkei/ui';
 
 const subscribe = () => () => {};
 const readOrigin = () => window.location.origin;
@@ -53,7 +54,9 @@ export default function DeploymentInstructions(props: Omit<InstructionsInput, 'o
             {copied ? 'Copied' : 'Copy the Markdown'}
           </button>
         </div>
-        <pre className="max-h-96 overflow-auto rounded-md border border-gray-200 bg-white p-2 font-mono text-xs leading-relaxed whitespace-pre-wrap dark:border-gray-700 dark:bg-gray-900">
+        <pre
+          className={`${insetClass()} max-h-96 overflow-auto p-2 font-mono text-xs leading-relaxed whitespace-pre-wrap`}
+        >
           {text}
         </pre>
       </div>

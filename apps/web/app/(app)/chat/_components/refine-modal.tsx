@@ -20,6 +20,7 @@ import {
   type AboutAction,
   type AboutState,
 } from './project-about.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const columnText =
   'h-72 overflow-auto rounded-md border p-3 font-sans text-sm whitespace-pre-wrap break-words sm:h-[50vh]';
@@ -122,7 +123,7 @@ export default function RefineModal({
               value={refine.modelId ?? ''}
               onChange={(event) => dispatch({ type: 'modelPicked', modelId: event.target.value })}
               disabled={working}
-              className="max-w-[12rem] rounded-md border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} max-w-[12rem]`}
             >
               {models.map((model) => (
                 <option key={model.id} value={model.id}>
@@ -147,7 +148,7 @@ export default function RefineModal({
           type="button"
           disabled={!canAccept(state)}
           onClick={() => dispatch({ type: 'proposalAccepted' })}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           Accept
         </button>

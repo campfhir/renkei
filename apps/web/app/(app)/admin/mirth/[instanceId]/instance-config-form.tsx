@@ -15,6 +15,7 @@ import type { InstanceDraft } from '../instance-config-fields';
 import { probeText } from '../instance-list';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { INSECURE_MODE_LABELS, insecureTransportModes } from '@/lib/insecure-transport-modes';
+import { buttonClass } from '@renkei/ui';
 
 interface InstanceResponse {
   instance: {
@@ -29,9 +30,7 @@ interface InstanceResponse {
   };
 }
 
-export default function InstanceConfigForm({ instanceId }: {
-  instanceId: string;
-}) {
+export default function InstanceConfigForm({ instanceId }: { instanceId: string }) {
   const router = useRouter();
   const [draft, setDraft] = useState<InstanceDraft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,9 +39,7 @@ export default function InstanceConfigForm({ instanceId }: {
   const [insecure, setInsecure] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    const { data, error } = await getJson<InstanceResponse>(
-      `/api/admin/mirth/${instanceId}`
-    );
+    const { data, error } = await getJson<InstanceResponse>(`/api/admin/mirth/${instanceId}`);
     if (error || !data) {
       setStatus({ kind: 'error', text: error ?? 'Could not load the instance' });
       return;
@@ -75,11 +72,7 @@ export default function InstanceConfigForm({ instanceId }: {
   const save = async () => {
     setBusy(true);
     setStatus(null);
-    const error = await sendJson(
-      `/api/admin/mirth/${instanceId}`,
-      'PATCH',
-      draftPayload(draft)
-    );
+    const error = await sendJson(`/api/admin/mirth/${instanceId}`, 'PATCH', draftPayload(draft));
     setBusy(false);
     if (error) {
       setStatus({ kind: 'error', text: error });
@@ -149,19 +142,14 @@ export default function InstanceConfigForm({ instanceId }: {
         Enabled — disabling hides the instance from everyone immediately
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="button" disabled={busy} onClick={() => void save()} className={buttonClass()}>
           Save
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => void test()}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary')}
         >
           {busy ? 'Working…' : 'Test reachability'}
         </button>
@@ -169,7 +157,7 @@ export default function InstanceConfigForm({ instanceId }: {
           type="button"
           disabled={busy}
           onClick={() => void remove()}
-          className="ml-auto rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+          className={`${buttonClass('danger')} ml-auto`}
         >
           Delete instance
         </button>

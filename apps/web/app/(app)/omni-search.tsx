@@ -37,6 +37,7 @@ import {
   showing as isShowing,
   type OmniPage,
 } from './omni-search.model';
+import { iconButtonClass, menuClass } from '@renkei/ui';
 
 export type { OmniPage };
 
@@ -222,7 +223,7 @@ export function OmniSearch({
             type="button"
             aria-label="Close search"
             onClick={closeSearch}
-            className="shrink-0 rounded-md p-1 text-gray-500 hover:bg-gray-100 sm:hidden dark:hover:bg-gray-800"
+            className={`${iconButtonClass('sm')} shrink-0 sm:hidden`}
           >
             <Icon path={ICONS.close} className="h-4 w-4" strokeWidth={2.4} />
           </button>
@@ -233,7 +234,7 @@ export function OmniSearch({
             id="omni-search-results"
             role="listbox"
             aria-label="Results"
-            className="absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-800 dark:bg-gray-950"
+            className={`${menuClass()} absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto p-1`}
           >
             {flat.length === 0 ? (
               <p className="px-2 py-3 text-sm text-gray-500">

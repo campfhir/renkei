@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
+import { iconButtonClass } from '@renkei/ui';
 
 export const TEMPORARY_NOTICE =
   'Temporary chat: it doesn’t read or save memories, and it is deleted 24 hours after its last activity.';
@@ -104,7 +105,7 @@ export function TemporaryChatMark({
         aria-label="Temporary chat"
         title={TEMPORARY_NOTICE}
         data-testid="temporary-chat-mark"
-        className="flex shrink-0 items-center rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={`${iconButtonClass('sm')} flex shrink-0 items-center`}
       >
         <Icon path={ICONS.ghost} className="h-5 w-5" />
       </button>

@@ -174,6 +174,8 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   | { type: 'promptsOpened' }
   | { type: 'promptsClosed' }
   | { type: 'promptPicked'; body: string }
+  /** A chart or mockup in the thread offered a question: it joins the box, for the person to send. */
+  | { type: 'questionOffered'; text: string }
   /** The picked prompt asks questions first: the picker closes and the form opens. */
   | { type: 'promptNeedsAnswers'; title: string; body: string; variables: PromptVariables }
   /** The form was filled in: its text goes in the box like a picked prompt. */
@@ -322,6 +324,9 @@ export function composerReducer<F extends NamedFile>(
       return { ...state, prompts: true };
     case 'promptsClosed':
       return { ...state, prompts: false };
+    case 'questionOffered':
+      // As a library prompt does: below what is typed, never over it.
+      return { ...state, text: insertPrompt(state.text, action.text) };
     case 'promptPicked':
       return {
         ...state,

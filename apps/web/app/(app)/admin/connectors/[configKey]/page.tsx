@@ -12,6 +12,7 @@ import AudienceControl from './audience-control';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcClaims } from '@/lib/tenant-operations';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { cardClass } from '@renkei/ui';
 
 /**
  * One connector's page: its credentials form, and the org-wide switches
@@ -86,7 +87,7 @@ export default async function AdminConnectorPage({
         {Form ? (
           <Form origin={origin} />
         ) : (
-          <section className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+          <section className={`${cardClass()} text-sm text-gray-600 dark:text-gray-400`}>
             Nothing to configure: Renkei provides this connector without credentials.
           </section>
         )}

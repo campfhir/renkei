@@ -23,6 +23,7 @@ import {
 import { searchConnectors } from '@/lib/connector-search';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /** What a catalog row needs — the entry, and where this person stands with it. */
 export interface CatalogItem {
@@ -177,7 +178,7 @@ export default function AddConnectorModal({
                           type="button"
                           onClick={() => void add(entry.capabilityKey)}
                           disabled={busy !== null}
-                          className="shrink-0 rounded-md border border-gray-300 px-3 py-1 text-xs font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                          className={`${buttonClass('secondary', 'sm')} shrink-0`}
                         >
                           {busy === entry.capabilityKey ? 'Adding…' : 'Add'}
                         </button>

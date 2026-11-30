@@ -18,6 +18,7 @@ import {
   promptFormNodes,
   promptFormResult,
 } from './prompt-form.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function PromptFormDialog({
   title,
@@ -92,17 +93,10 @@ export default function PromptFormDialog({
           >
             Let the assistant ask
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-          >
+          <button type="button" onClick={onClose} className={buttonClass('secondary')}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
+          <button type="submit" className={buttonClass()}>
             {PROMPT_FORM_SUBMIT_LABEL}
           </button>
         </div>

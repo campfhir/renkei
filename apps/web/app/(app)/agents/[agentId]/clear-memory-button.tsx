@@ -3,17 +3,14 @@
 import { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * "Start fresh": wipe this agent's memory (summary + entries). Two-click —
  * the first arms it — because the delete is immediate and unrecoverable,
  * and a confirm dialog would be heavier than the action deserves.
  */
-export default function ClearMemoryButton({
-  agentId,
-}: {
-  agentId: string;
-}) {
+export default function ClearMemoryButton({ agentId }: { agentId: string }) {
   const { refresh, pending } = useRefresh();
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,7 +40,7 @@ export default function ClearMemoryButton({
         type="button"
         disabled={busy || pending}
         onClick={() => void clear()}
-        className="rounded-md bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-700 disabled:opacity-50"
+        className={buttonClass('dangerSolid', 'sm')}
       >
         Really clear
       </button>

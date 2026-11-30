@@ -11,8 +11,7 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { getJson, sendJson } from '@/lib/fetch-json';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 import {
   canSave,
@@ -22,6 +21,7 @@ import {
   templatesReducer,
   type TemplateRow,
 } from './project-template-forms.model';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function ProjectTemplateForms() {
   const [state, dispatch] = useReducer(templatesReducer, initialTemplates);
@@ -146,14 +146,14 @@ export default function ProjectTemplateForms() {
               type="button"
               disabled={!canSave(state)}
               onClick={() => void save()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               {saveLabel(state)}
             </button>
             <button
               type="button"
               onClick={() => dispatch({ type: 'draftCancelled' })}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={buttonClass('secondary')}
             >
               Cancel
             </button>

@@ -101,6 +101,17 @@ describe('the box', () => {
     expect(picked.prompts).toBe(false);
   });
 
+  it('a question a chart offers fills an empty box, and goes below a draft without touching it', () => {
+    expect(run([{ type: 'questionOffered', text: 'Why did Q3 drop?' }]).text).toBe(
+      'Why did Q3 drop?'
+    );
+    const drafted = run([
+      { type: 'typed', text: 'Before that:' },
+      { type: 'questionOffered', text: 'Why did Q3 drop?' },
+    ]);
+    expect(drafted.text).toBe('Before that:\nWhy did Q3 drop?');
+  });
+
   describe('a library prompt that asks questions', () => {
     const RAW = 'Review {{file}}.\n\n```variables\nfile:\n  required: true\n```';
     const variables = {

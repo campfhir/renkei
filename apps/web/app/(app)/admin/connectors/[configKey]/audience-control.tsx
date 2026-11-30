@@ -28,6 +28,7 @@ import {
   savesOnChoose,
   type AudienceMode,
 } from './audience-control.model';
+import { cardClass } from '@renkei/ui';
 
 export default function AudienceControl({
   capabilityKey,
@@ -97,10 +98,7 @@ export default function AudienceControl({
   const audienceAnchor = useCoachAnchor('admin-connector-audience');
 
   return (
-    <section
-      {...audienceAnchor}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section {...audienceAnchor} className={cardClass()}>
       <h2 className="font-semibold">Who {label} is for</h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
         {hint.kind === 'no-claim' ? (

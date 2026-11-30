@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import RemoveButton from '@/components/remove-button';
 import { clientLogger } from '@/lib/client-logger';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * A list of values, entered as chips — the app's first multi-select.
@@ -212,7 +213,7 @@ export default function ChipListInput({
                 onChange(values.slice(0, -1));
               }
             }}
-            className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} min-w-0 flex-1`}
           />
         ) : null}
 
@@ -225,7 +226,7 @@ export default function ChipListInput({
               setBrowsing(next);
               if (next && options === null) void fetchOptions('');
             }}
-            className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary')} shrink-0`}
           >
             {browsing ? 'Done choosing' : (browseLabel ?? 'Choose…')}
           </button>
@@ -248,12 +249,9 @@ export default function ChipListInput({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={searchPlaceholder ?? 'Search…'}
               aria-label={`Search ${label}`}
-              className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} min-w-0 flex-1`}
             />
-            <button
-              type="submit"
-              className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
-            >
+            <button type="submit" className={`${buttonClass('secondary')} shrink-0`}>
               Search
             </button>
           </form>

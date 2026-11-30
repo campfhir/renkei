@@ -5,6 +5,7 @@ import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { AttachmentView } from '@/lib/chat/views';
 import { sizeOf } from './composer.model';
+import { badgeClass } from '@renkei/ui';
 
 export default function AttachmentChip({
   attachment,
@@ -14,7 +15,9 @@ export default function AttachmentChip({
   onRemove?: () => void;
 }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900">
+    <span
+      className={`${badgeClass('neutral', 'outline')} inline-flex max-w-full items-center gap-1`}
+    >
       <Icon path={ICONS.paperclip} className="h-3.5 w-3.5 shrink-0 text-gray-400" />
       <DownloadLink
         href={chatClient.attachmentUrl(attachment.id)}

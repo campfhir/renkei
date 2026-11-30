@@ -10,11 +10,9 @@
 import { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { sendJsonFull } from '@/lib/fetch-json';
+import { buttonClass } from '@renkei/ui';
 
-export default function ForceHaltButton({ agentId, runId }: {
-  agentId: string;
-  runId: string;
-}) {
+export default function ForceHaltButton({ agentId, runId }: { agentId: string; runId: string }) {
   const { refresh, pending } = useRefresh();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +47,7 @@ export default function ForceHaltButton({ agentId, runId }: {
         onClick={() => void forceHalt()}
         disabled={busy || pending}
         title="Force this run to a stop — for a run that is genuinely stuck and won't cancel on its own"
-        className="rounded-md border border-red-300 px-2 py-0.5 text-xs font-medium text-red-700 hover:border-red-500 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+        className={buttonClass('danger', 'sm')}
       >
         {busy || pending ? 'Halting…' : 'Force halt'}
       </button>

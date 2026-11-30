@@ -17,13 +17,14 @@ import {
   visibleRows,
   type BlockSummaryView,
 } from './blocks-list.model';
+import { badgeShapeClass, badgeToneClass, fieldClass } from '@renkei/ui';
 
 const KIND_TONES: Record<string, string> = {
-  Build: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-  Test: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-  Package: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
-  Deploy: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
-  Checks: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  Build: badgeToneClass('blue'),
+  Test: badgeToneClass('green'),
+  Package: badgeToneClass('purple'),
+  Deploy: badgeToneClass('orange'),
+  Checks: badgeToneClass(),
 };
 
 export default function BlocksList() {
@@ -55,7 +56,7 @@ export default function BlocksList() {
             value={state.query}
             onChange={(event) => dispatch({ type: 'query', query: event.target.value })}
             placeholder="Filter blocks"
-            className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </label>
         <div role="group" aria-label="Kind" className="flex flex-wrap gap-1.5">
@@ -118,7 +119,7 @@ export default function BlocksList() {
                   </td>
                   <td className="px-3 py-2.5">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${KIND_TONES[row.kind] ?? KIND_TONES.Checks}`}
+                      className={`${badgeShapeClass()} ${KIND_TONES[row.kind] ?? KIND_TONES.Checks}`}
                     >
                       {row.kind}
                     </span>

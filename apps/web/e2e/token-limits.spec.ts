@@ -20,8 +20,6 @@ import { createChat, send, startTurn, settled } from './support/chat';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-const COLD = { timeout: 30_000 };
-
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 test('a model limit stops new chat turns, shows on My usage, and an operator lifts it @smoke', async ({
@@ -38,7 +36,7 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     // The operator sets a weekly limit of 3K tokens on the model.
     await page.goto('/admin/token-limits');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'Token limits' })).toBeVisible(COLD);
+    await expect(main.getByRole('heading', { name: 'Token limits' })).toBeVisible();
     const save = main.getByRole('button', { name: 'Save limits' });
     await expect(save).toBeDisabled();
     // The resets' time zone is the organization's to choose. It is shared by
@@ -104,7 +102,7 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     // My usage shows the limit and where the person stands against it.
     await page.goto('/utilization');
     const limits = page.getByRole('main').getByRole('region', { name: 'Token limits' });
-    await expect(limits).toBeVisible(COLD);
+    await expect(limits).toBeVisible();
     const mine = limits.locator(`[data-limit-model="${label}"]`);
     await expect(mine.getByText('5K of 3K')).toBeVisible();
     await expect(mine.getByText(/Limit reached — resets .* UTC/)).toBeVisible();
@@ -122,7 +120,7 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await settled(page.request, chatId);
 
     await page.goto('/utilization');
-    await expect(limits.getByText('No token limit applies to you.')).toBeVisible(COLD);
+    await expect(limits.getByText('No token limit applies to you.')).toBeVisible();
 
     // Back under the limits; a boost is granted on the row, and taken back.
     await page.goto('/admin/token-limits');

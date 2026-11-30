@@ -66,13 +66,34 @@ const DARK_SPECS = [
 // The tour walk (every tour, every step, a screenshot each) is a standalone
 // review run, not part of the suite or CI: `pnpm --filter renkei e2e:tours`.
 const TOURS = Boolean(process.env.E2E_TOURS);
+// The before/after capture of the high-use screens (ab-screens.spec.ts) is
+// the same: a review run, started with `E2E_AB=before` or `E2E_AB=after`.
+const AB = Boolean(process.env.E2E_AB);
+
+/**
+ * How long a look may take is a fact about what answers it, so it is said
+ * once, here, not in every spec. `next dev` compiles a route the first
+ * time it is asked for one — seconds, more with four workers asking at
+ * once — where a production build answers a first hit in well under one.
+ * These are ceilings, not waits: an assertion returns the moment it holds,
+ * so a passing test is no slower for them; only a failing one takes
+ * longer to say so. A spec keeps a timeout of its own only for something
+ * that is slow whatever serves it (a model's turn, a checkout).
+ */
+const DEV_SERVER = !process.env.E2E_PREBUILT && !process.env.CI;
+const ASSERTION_TIMEOUT = DEV_SERVER ? 30_000 : 10_000;
+const TEST_TIMEOUT = DEV_SERVER ? 180_000 : 60_000;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: TOURS ? [] : ['coach-marks-walk.spec.ts'],
+  testIgnore: [
+    ...(TOURS ? [] : ['coach-marks-walk.spec.ts']),
+    ...(AB ? [] : ['ab-screens.spec.ts']),
+  ],
   outputDir: 'test-results',
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
-  timeout: 60_000,
+  timeout: TEST_TIMEOUT,
+  expect: { timeout: ASSERTION_TIMEOUT },
   fullyParallel: true,
   // The store is in-process memory with no IO: the box's four CPUs (a
   // GitHub ubuntu-latest runner has as many) keep four browsers busy.

@@ -24,6 +24,7 @@ import {
   toolGroups,
   toolKindLabel,
 } from './tool-picker.model';
+import { badgeToneClass, fieldClass } from '@renkei/ui';
 
 export function ToolPicker({
   tools,
@@ -70,7 +71,7 @@ export function ToolPicker({
         onChange={(event) => setFilter(event.target.value)}
         placeholder="Search tools…"
         aria-label="Search tools"
-        className="mt-3 w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={`${fieldClass('sm')} mt-3`}
       />
       {missing.length > 0 ? (
         <ul className="mt-2 space-y-1">
@@ -122,9 +123,7 @@ export function ToolPicker({
                       </span>
                       <span
                         className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                          tool.kind === 'read'
-                            ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                          tool.kind === 'read' ? badgeToneClass() : badgeToneClass('amber')
                         }`}
                       >
                         {toolKindLabel(tool.kind)}

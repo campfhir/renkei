@@ -19,11 +19,12 @@ import {
   projectToolRows,
   projectToolSettingsReducer,
 } from './project-tool-settings.model';
+import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
 
 const GLYPHS = { check: ICONS.check, question: ICONS.question, lock: ICONS.lock } as const;
 const TONES = {
-  asks: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-  allowed: 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300',
+  asks: badgeToneClass('amber'),
+  allowed: badgeToneClass('green'),
 } as const;
 
 export default function ProjectToolSettings({
@@ -69,7 +70,7 @@ export default function ProjectToolSettings({
           <button
             type="button"
             onClick={() => dispatch({ type: 'picker-opened' })}
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+            className={`${buttonClass('secondary', 'sm')} ml-auto inline-flex items-center gap-1`}
           >
             <Icon path={ICONS.plus} className="h-3.5 w-3.5" />
             Set a tool
@@ -93,7 +94,7 @@ export default function ProjectToolSettings({
               </span>
               <span
                 title={row.tag.meaning}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${TONES[row.tag.tone]}`}
+                className={`${badgeShapeClass()} ${TONES[row.tag.tone]} inline-flex shrink-0 items-center gap-1`}
               >
                 <Icon path={GLYPHS[row.tag.glyph]} className="h-3.5 w-3.5" />
                 {row.tag.text}
@@ -104,7 +105,7 @@ export default function ProjectToolSettings({
                   disabled={row.disabled}
                   onClick={() => void change(row.name, 'clear')}
                   aria-label={`Reset ${row.label} (${row.name})`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                  className={`${buttonClass('secondary', 'sm')} inline-flex shrink-0 items-center gap-1`}
                 >
                   <Icon path={ICONS.undo} className="h-3.5 w-3.5" />
                   Reset
@@ -134,7 +135,7 @@ export default function ProjectToolSettings({
               aria-label="Search tools"
               autoComplete="off"
               autoFocus
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <div
               role="radiogroup"
@@ -215,7 +216,7 @@ export default function ProjectToolSettings({
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'picker-closed' })}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -227,7 +228,7 @@ export default function ProjectToolSettings({
                   const rule = state.picker.rule;
                   if (tool && rule) void change(tool, rule);
                 }}
-                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                className={buttonClass()}
               >
                 {save.label}
               </button>

@@ -15,6 +15,7 @@ import CardActions from './card-actions';
 import ApprovalActions from './approval-actions';
 import QuestionActions from './question-actions';
 import ArchiveAction from './archive-action';
+import { badgeToneClass } from '@renkei/ui';
 
 /** One row of the feed query (page.tsx) — exactly what a card needs to render. */
 export interface ActionableItemRow {
@@ -254,9 +255,7 @@ function PauseKindChip({ kind }: { kind: 'approval' | 'question' }): React.React
   return (
     <span
       className={`mr-2 inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-xs font-medium ${
-        asking
-          ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
-          : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+        asking ? badgeToneClass('amber') : badgeToneClass('blue')
       }`}
     >
       <Icon path={asking ? ICONS.question : ICONS.approval} className="h-3.5 w-3.5" />

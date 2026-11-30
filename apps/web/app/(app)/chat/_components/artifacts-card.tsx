@@ -31,6 +31,7 @@ import {
   listedFiles,
   uploadLabel,
 } from './artifacts-card.model';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 export { ARTIFACTS_PAGE_SIZE } from './artifacts-card.model';
 
@@ -121,7 +122,7 @@ export default function ArtifactsCard({
             <button
               type="button"
               onClick={() => dispatch({ type: 'pickerOpened' })}
-              className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} inline-flex items-center gap-1`}
             >
               <Icon path={ICONS.layers} className="h-3.5 w-3.5" />
               Attach from library…
@@ -130,7 +131,7 @@ export default function ArtifactsCard({
               type="button"
               disabled={state.uploading > 0}
               onClick={() => fileInput.current?.click()}
-              className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} inline-flex items-center gap-1`}
             >
               <Icon path={ICONS.upload} className="h-3.5 w-3.5" />
               {uploadLabel(state)}
@@ -213,7 +214,7 @@ export default function ArtifactsCard({
                     onClick={() => void detach(file)}
                     aria-label={`Remove ${file.filename} from ${projectName}`}
                     data-tip="Detach from this project. The file stays in its owner’s artifacts."
-                    className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-900"
+                    className={iconButtonClass()}
                   >
                     <Icon path={ICONS.close} className="h-4 w-4" />
                   </button>

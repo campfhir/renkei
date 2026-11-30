@@ -37,17 +37,18 @@ import {
   waitSummary,
   type TaskAction,
 } from './tasks-dialog.model';
+import { badgeShapeClass, badgeToneClass, buttonClass } from '@renkei/ui';
 
 const POLL_MS = 4_000;
 
 const STATE_STYLE: Record<TaskDisplayState, string> = {
-  in_progress: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
-  waiting: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  blocked: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  pending: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  completed: 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300',
-  failed: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300',
-  cancelled: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+  in_progress: badgeToneClass('indigo'),
+  waiting: badgeToneClass('amber'),
+  blocked: badgeToneClass('amber'),
+  pending: badgeToneClass(),
+  completed: badgeToneClass('green'),
+  failed: badgeToneClass('red'),
+  cancelled: badgeToneClass(),
 };
 
 const ACTION_LABEL: Record<TaskAction, string> = {
@@ -199,7 +200,7 @@ export default function TasksDialog({
                 <button
                   type="button"
                   onClick={() => void copy()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                  className={`${buttonClass('secondary', 'sm')} inline-flex items-center gap-1.5`}
                 >
                   <Icon path={state.copied ? ICONS.check : ICONS.copy} className="h-3.5 w-3.5" />
                   {state.copied ? 'Copied' : 'Copy Markdown'}
@@ -207,7 +208,7 @@ export default function TasksDialog({
                 <DownloadLink
                   href={chatClient.tasksMarkdownUrl(chatId)}
                   filename="tasks.md"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                  className={`${buttonClass('secondary', 'sm')} inline-flex items-center gap-1.5`}
                 >
                   <Icon path={ICONS.download} className="h-3.5 w-3.5" />
                   Download .md
@@ -305,9 +306,7 @@ function TaskRow({
             <span className="block h-full bg-indigo-500" style={{ width: `${progress}%` }} />
           </span>
         ) : null}
-        <span
-          className={`shrink-0 rounded-full px-1.5 text-[10px] font-medium leading-4 ${STATE_STYLE[state]}`}
-        >
+        <span className={`${badgeShapeClass('xs')} ${STATE_STYLE[state]} shrink-0`}>
           {progress !== null ? `${progress}%` : STATE_LABELS[state]}
         </span>
         {actions.length > 0 ? (

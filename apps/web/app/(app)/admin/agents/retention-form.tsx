@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const OPTIONS = [
   { days: 7, label: '1 week' },
@@ -32,7 +33,7 @@ export function RetentionForm({ current }: { current: number }) {
           aria-label="Retention window"
           value={value}
           onChange={(event) => setValue(Number(event.target.value))}
-          className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className={fieldClass('sm', true)}
         >
           {OPTIONS.map((option) => (
             <option key={option.days} value={option.days}>
@@ -56,7 +57,7 @@ export function RetentionForm({ current }: { current: number }) {
               setState('saved');
             }
           }}
-          className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white disabled:opacity-50"
+          className={buttonClass()}
         >
           {state === 'saving' ? 'Saving…' : 'Save'}
         </button>

@@ -31,6 +31,7 @@ import {
   selectionSummary,
   shownProducts,
 } from './microsoft-connect-body.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function MicrosoftConnectBody({
   connected,
@@ -164,7 +165,7 @@ export default function MicrosoftConnectBody({
             <a
               {...connectAnchor}
               href={href}
-              className="inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              className={`${buttonClass('primary', 'lg')} inline-block`}
             >
               Connect Microsoft 365
             </a>
@@ -184,7 +185,7 @@ export default function MicrosoftConnectBody({
               <button
                 onClick={() => void disconnect()}
                 disabled={state.busy}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={`${buttonClass('dangerSolid', 'lg')} flex-1`}
               >
                 {state.busy ? 'Disconnecting…' : 'Yes, disconnect'}
               </button>
@@ -215,7 +216,7 @@ export default function MicrosoftConnectBody({
               </a>
               <button
                 onClick={() => dispatch({ type: 'disconnectAsked' })}
-                className="rounded-lg border border-red-300 px-4 py-2 text-sm text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20"
+                className={buttonClass('danger', 'lg')}
               >
                 Disconnect
               </button>

@@ -5,6 +5,7 @@ import ScopePicker from '@/components/scope-picker';
 import AuthorizedPermissions from '@/components/authorized-permissions';
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 import { productPanel } from './microsoft-product-card.model';
+import { badgeClass, insetClass } from '@renkei/ui';
 
 /**
  * One Microsoft product, as a panel NESTED inside the Microsoft 365 card —
@@ -80,20 +81,12 @@ export default function MicrosoftProductCard({
           {title}
         </ConnectorHeading>
         <div className="flex items-center gap-2">
-          {panel.pending && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-              Not approved yet
-            </span>
-          )}
+          {panel.pending && <span className={badgeClass('amber')}>Not approved yet</span>}
           {panel.badge &&
             (panel.badge.kind === 'on' ? (
-              <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
-                {panel.badge.text}
-              </span>
+              <span className={badgeClass('green')}>{panel.badge.text}</span>
             ) : (
-              <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                {panel.badge.text}
-              </span>
+              <span className={badgeClass()}>{panel.badge.text}</span>
             ))}
         </div>
       </div>
@@ -101,7 +94,7 @@ export default function MicrosoftProductCard({
       <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">{summary}</p>
 
       {!connected && (
-        <details className="mt-2 rounded-md border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-gray-950">
+        <details className={`${insetClass()} mt-2 p-2`}>
           <summary className="cursor-pointer text-xs font-medium">{panel.pickerSummary}</summary>
           <div className="mt-3">
             <ScopePicker

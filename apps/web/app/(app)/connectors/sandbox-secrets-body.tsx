@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/file-shares/share-config-fields';
+import { badgeToneClass, buttonClass } from '@renkei/ui';
 
 export interface SecretView {
   id: string;
@@ -206,7 +207,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
               setError(null);
               setRevealed(null);
             }}
-            className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={`${buttonClass('primary', 'sm')} shrink-0`}
           >
             Add secret
           </button>
@@ -387,7 +388,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
               type="button"
               disabled={busy || !draft.name || !draft.hosts}
               onClick={() => void create()}
-              className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass('primary', 'sm')}
             >
               Store secret
             </button>
@@ -424,9 +425,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
                   <span className="font-mono">{secret.name}</span>
                   <span
                     className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                      unlocked
-                        ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
-                        : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                      unlocked ? badgeToneClass('green') : badgeToneClass()
                     }`}
                   >
                     {unlocked ? `Unlocked until ${when(secret.unlockedUntil!)}` : 'Locked'}
@@ -510,7 +509,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
                     type="button"
                     disabled={busy || !unlocking.passphrase}
                     onClick={() => void unlock()}
-                    className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                    className={buttonClass('primary', 'sm')}
                   >
                     Unlock
                   </button>

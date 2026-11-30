@@ -38,6 +38,7 @@ import {
   selectionSummary,
   type ScopeSelectionContext,
 } from './scope-connect-panel.model';
+import { buttonClass } from '@renkei/ui';
 
 /** The selection both panels hold (scope-connect-panel.model.ts decides it). */
 function useScopeSelection(context: ScopeSelectionContext) {
@@ -132,7 +133,7 @@ export function ConnectScopePanel({
             {...linkAnchor}
             type="button"
             disabled
-            className="inline-block cursor-not-allowed rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white opacity-50"
+            className={`${buttonClass('primary', 'lg')} inline-block cursor-not-allowed opacity-50`}
           >
             {connectLabel}
           </button>
@@ -142,7 +143,7 @@ export function ConnectScopePanel({
         <a
           {...linkAnchor}
           href={authorizeUrl}
-          className="inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className={`${buttonClass('primary', 'lg')} inline-block`}
         >
           {connectLabel}
         </a>
@@ -186,10 +187,7 @@ export function ReconnectScopePanel({
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{blocked}</p>
         </>
       ) : (
-        <a
-          href={authorizeUrl}
-          className="mt-3 inline-block rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <a href={authorizeUrl} className={`${buttonClass('secondary')} mt-3 inline-block`}>
           {approveLabel}
         </a>
       )}

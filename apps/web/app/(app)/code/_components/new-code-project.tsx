@@ -43,9 +43,9 @@ import {
   showsTemplates,
   type RepoProvider,
 } from './new-code-project.model';
+import { buttonClass, fieldClass, iconButtonClass, menuItemClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 export default function NewCodeProject({
   bitbucketConnected,
@@ -97,7 +97,7 @@ export default function NewCodeProject({
           href={`/code`}
           aria-label="Back to Code"
           title="Back to Code"
-          className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+          className={iconButtonClass('sm')}
         >
           <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
         </Link>
@@ -325,11 +325,7 @@ export default function NewCodeProject({
           >
             Cancel
           </Link>
-          <button
-            type="submit"
-            disabled={!canCreate(state, hosts)}
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={!canCreate(state, hosts)} className={buttonClass()}>
             {busy ? 'Creating…' : 'Create project'}
           </button>
         </div>
@@ -554,7 +550,7 @@ function RepositoryBrowser({
               <button
                 type="button"
                 onClick={() => onChoose(repo)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                className={`${menuItemClass()} flex w-full items-center gap-3 text-sm`}
               >
                 <Icon path={ICONS.branch} className="h-4 w-4 shrink-0 text-gray-400" />
                 <span className="min-w-0 flex-1">
@@ -699,7 +695,7 @@ function CreateRepository({
           type="button"
           onClick={() => void create()}
           disabled={busy || !enabled || !plan.canCreate}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {busy ? 'Creating…' : 'Create repository'}
         </button>

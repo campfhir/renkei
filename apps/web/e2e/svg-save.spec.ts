@@ -125,7 +125,7 @@ test('a fenced svg block saves as a PNG or an .svg file; a broken SVG does not',
 }, testInfo) => {
   await openChat(page);
   const blocks = page.locator('.chat-code');
-  await expect(blocks).toHaveCount(3, COLD);
+  await expect(blocks).toHaveCount(3);
   const [badge, broken, plain] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
 
   // The SVG block offers to save; the JS block (lib/svg-image.test.ts) has just Copy.
@@ -163,7 +163,7 @@ test('an svg mockup saves from its card and from the fullscreen viewer', async (
 }, testInfo) => {
   await openChat(page);
   const card = page.locator('figure:visible', { hasText: 'Renkei logo' });
-  await expect(card).toBeVisible(COLD);
+  await expect(card).toBeVisible();
 
   const fromCard = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Save as PNG' }).click();
@@ -187,7 +187,7 @@ test('the save buttons fit at phone width', async ({ page }, testInfo) => {
   await page.setViewportSize(MOBILE_VIEWPORT);
   await openChat(page);
   const card = page.locator('figure:visible', { hasText: 'Renkei logo' });
-  await expect(card).toBeVisible(COLD);
+  await expect(card).toBeVisible();
   await expect(
     page.locator('.chat-code').first().getByRole('button', { name: 'Save as PNG' })
   ).toBeVisible();

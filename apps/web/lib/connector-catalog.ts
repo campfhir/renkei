@@ -334,6 +334,38 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
+    // A fourth Entra app registration and its own grant: Power BI's API is
+    // a resource of its own, and reading reports is for more people than
+    // Fabric's notebooks and pipelines are.
+    capabilityKey: 'powerbi',
+    configKey: 'powerbi',
+    label: 'Power BI',
+    summary:
+      'Read Power BI as yourself: reports and what is on each page, the filters applied to a ' +
+      'report, its pages and visuals, dashboards and their tiles, and the apps you have ' +
+      'installed. Where your organization allows it, describe a semantic model and query its ' +
+      'data with DAX. Nothing in Power BI is changed.',
+    toolPrefix: 'powerbi_*',
+    category: 'microsoft',
+    keywords: [
+      'power bi',
+      'powerbi',
+      'report',
+      'dashboard',
+      'filter',
+      'slicer',
+      'semantic model',
+      'dataset',
+      'dax',
+      'measure',
+      'analytics',
+      'app',
+    ],
+    grantProviders: ['powerbi'],
+    userConnectable: true,
+    togglable: true,
+  },
+  {
     // The org's own Salesforce org, on an External Client App it creates
     // there; each person connects with their own Salesforce login, and
     // Salesforce's own permissions decide every call.

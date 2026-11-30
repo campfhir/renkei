@@ -10,6 +10,7 @@ import {
   type TriggerMatch,
 } from '@renkei/agents';
 import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
+import { fieldClass } from '@renkei/ui';
 
 /**
  * "Only run when…" — the deterministic layer, given a surface of its own.
@@ -194,7 +195,7 @@ export default function TriggerFilterPanel({
                   placeholder={field.placeholder}
                   maxLength={field.maxLength}
                   onChange={(event) => set(field, event.target.value)}
-                  className="mt-1.5 w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                  className={`${fieldClass('sm')} mt-1.5`}
                 />
               </div>
             );

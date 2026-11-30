@@ -129,6 +129,21 @@ screenshot, a phone-width pass); its form's rules are
   `settled`/`painted`/`steady` (`e2e/support/settle.ts`). A model reply
   that must stay in flight while the test looks holds `until` a key the
   test lets go with `releaseStub`, rather than a long `delayMs`.
+- **How long a look may take is said once**, in `playwright.config.ts`,
+  by what the suite runs against: a dev server compiles a route the first
+  time it is asked for one, a production build does not. A spec does not
+  carry a "cold" allowance of its own on a page assertion; it gives a
+  timeout only to something slow whatever serves it (a model's turn, a
+  background job it polls). The ceilings are not waits — an assertion
+  returns the moment it holds.
+- **The first press after a navigation waits for `hydrated(page)`**
+  (`e2e/support/settle.ts`): a server-rendered page shows its buttons
+  before their handlers are attached, and a press in that gap does
+  nothing and says nothing. Look for a fact that stays (the request's
+  answer, the page as it ends up), not a label shown for a moment before
+  the page redraws; and for a thing the app may make twice on a dev
+  server (React mounts a component twice there), assert on all of them,
+  not on the first.
 - **No motion to wait out.** The suite runs with the OS's reduce-motion
   on (`reducedMotion` in `playwright.config.ts`), and the app ends every
   transition and animation at once under it (`app/globals.css`), so a
@@ -177,6 +192,71 @@ from `@renkei/guards` (`packages/guards`), in every app and package, the
 preview cards' bundles included. `isRecord` is an object that is not null
 and not an array. A local copy fails `packages/guards/src/no-copies.test.ts`;
 a new general guard goes into the package with a test, not into a module.
+
+# UI components: `@renkei/ui`
+
+The looks the app repeats live in `@renkei/ui` (`packages/ui`): plain React
+styled with the Tailwind classes the app uses, light and dark, with no Next
+import. Use the component, or its class helper where the element is not
+that component's (a link that reads as a button takes
+`className={buttonClass()}`):
+
+- **Buttons** — `Button` / `buttonClass(variant, size)`: primary,
+  secondary, danger (red outline), dangerSolid (the confirming press),
+  quiet. `IconButton` / `iconButtonClass(size)` for a press with no words;
+  it requires a `label`. `chipClass()` for a pill that is pressed.
+- **Fields** — `Input`, `Select`, `Textarea`, `Field` / `fieldClass(size, fit)`.
+- **Surfaces** — `Card` / `cardClass(padding)`; `menuClass()` for a
+  dropdown or popover and `MenuItem` / `menuItemClass()` for its rows;
+  `dialogClass()` for a modal's panel; `insetClass()` for a small box
+  inside a card. A menu's behaviour is `useMenu(open, root, onClose)`: a
+  press outside and Escape close it, Escape gives the focus back to its
+  button, and the arrow keys walk its `menuitem`s (`menu.model.ts` says
+  which key does what). A dialog is the app's `Modal`
+  (`components/modal.tsx`), never an overlay drawn by hand.
+- **Badges** — `Badge` / `badgeClass(tone, variant, size)`. Nine tones, one
+  spelling each: neutral, green, blue, amber and red say a state and mean
+  the same everywhere; purple, indigo, orange and teal only tell kinds
+  apart. A map from a state to a look holds `badgeToneClass(tone)`, not
+  colour classes of its own. `Count` / `countClass(tone)` is a number on a
+  solid dot.
+- **Notices** — `Notice` / `noticeClass(tone)`.
+- **Charts and data** — `BarChart` (side by side or `stacked`),
+  `LineChart` (`area` for a wash under it), `HorizontalBarChart`,
+  `ShareBar` and `DonutChart` (one whole in a handful of parts),
+  `Stat` and `Sparkline`, `Legend`, and `DataTable` (sorts, searches,
+  pages). They take `{ categories, series }` and draw one value axis;
+  where the marks sit is `chart.model.ts`, and the table's rules are
+  `table.model.ts`. Series colours are given out in a fixed order that
+  was checked for colour-blind readers in both themes: add or reorder
+  one only with a palette check. `ChartView` draws a whole chart
+  request (`chart-spec.ts`: a kind, columns, rows) with its switch to a
+  table. Code with no React to hand — a tool checking a request —
+  imports the models and the request from `@renkei/ui/pure`.
+
+A class string that spells one of these looks out again fails
+`packages/ui/src/no-copies.test.ts`; a look that differs on purpose is not
+a copy, and a new shared look goes into the package with a test, not into
+a component file. Tailwind finds the package's classes through the
+`@source` line in `app/globals.css`.
+
+The same package is what a chat mockup imports as `"@renkei/ui"`
+(`lib/mockups/document.ts` inlines it beside React, so nothing is
+fetched). A mockup built from it, or one with `dark:` classes, is drawn in
+the theme of the person looking at it; any other stays on a white page
+(`followsTheme`, `lib/mockups/request.ts`).
+
+A chart in a chat (`chat_show_chart`) is such a mockup with the code
+written by the app: one line handing the request to `ChartView`, the rows
+in it as data (`lib/mockups/chart.ts`). Its card, like any mockup that
+says `interactive`, is live in the thread at the thread's width; a design
+to look at stays a scaled picture that opens full screen. A preview's one
+way to speak to the chat is `renkei.ask(question)` (`askChat` in the
+package): the question is put in the person's message box, never sent. A
+tool that fetches the rows itself (`powerbi_show_visual`) answers with the
+chart request in its result's `structuredContent.chart` and is named in
+`CHART_RESULT_TOOLS`, so the data goes from the service to the card
+without the model retyping it.
 
 # The data store seam: pages read through `getDataStore()`
 

@@ -23,6 +23,7 @@ import {
   loadMoreButton,
   shortSha,
 } from './commits-page.model';
+import { buttonClass } from '@renkei/ui';
 
 export default function CommitsPage({
   projectId,
@@ -71,7 +72,7 @@ export default function CommitsPage({
           type="button"
           disabled={busy}
           onClick={() => void reload(max)}
-          className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={buttonClass('secondary', 'sm')}
         >
           Refresh
         </button>

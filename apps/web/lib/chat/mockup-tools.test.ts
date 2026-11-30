@@ -66,3 +66,48 @@ describe('chat_show_mockup', () => {
     expect(result.isError).toBe(true);
   });
 });
+
+describe('chat_show_chart', () => {
+  const sales = {
+    kind: 'bar',
+    title: 'Sales by quarter',
+    columns: ['Quarter', 'North'],
+    rows: [
+      ['Q1', 10],
+      ['Q2', 20],
+    ],
+  };
+
+  it('is offered, and read-only so it never asks', () => {
+    expect(set.has('chat_show_chart')).toBe(true);
+    expect(set.readOnlyNames()).toContain('chat_show_chart');
+  });
+
+  it('answers a chart that can be drawn with what the person can do with it', async () => {
+    const result = await set.run('chat_show_chart', sales, context);
+    expect(result.isError).toBe(false);
+    const text = result.content.map((block) => ('text' in block ? block.text : '')).join('');
+    expect(text).toContain('Sales by quarter');
+    expect(text).toContain('live in the chat');
+  });
+
+  it('says what is wrong with a request it cannot draw', async () => {
+    const result = await set.run('chat_show_chart', { ...sales, series: ['West'] }, context);
+    expect(result.isError).toBe(true);
+    const text = result.content.map((block) => ('text' in block ? block.text : '')).join('');
+    expect(text).toMatch(/series must name value columns/);
+  });
+});
+
+describe('a mockup the person uses where it sits', () => {
+  it('is told to the model as live in the thread', async () => {
+    const result = await set.run(
+      'chat_show_mockup',
+      { title: 'Tip calculator', format: 'html', source: '<input class="p-2">', interactive: true },
+      context
+    );
+    const text = result.content.map((block) => ('text' in block ? block.text : '')).join('');
+    expect(text).toContain('live in the thread');
+    expect(text).not.toContain('full screen');
+  });
+});

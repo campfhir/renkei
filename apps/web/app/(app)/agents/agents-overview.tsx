@@ -8,6 +8,7 @@ import {
   type OverviewRow,
   type OverviewState,
 } from './agents-overview.model';
+import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
 /**
  * "In flight" — every agent's queued, running and waiting runs at a
@@ -24,17 +25,15 @@ const STATE_LABEL: Record<OverviewState, string> = {
 };
 
 const STATE_TONE: Record<OverviewState, string> = {
-  stuck: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-  'needs-you': 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  busy: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-  idle: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+  stuck: badgeToneClass('red'),
+  'needs-you': badgeToneClass('amber'),
+  busy: badgeToneClass('blue'),
+  idle: badgeToneClass(),
 };
 
 function StateBadge({ state }: { state: OverviewState }) {
   return (
-    <span
-      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATE_TONE[state]}`}
-    >
+    <span className={`${badgeShapeClass()} ${STATE_TONE[state]} whitespace-nowrap`}>
       {STATE_LABEL[state]}
     </span>
   );

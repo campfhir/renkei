@@ -22,6 +22,7 @@ import {
   afterProcessingPayload,
   type AfterProcessingValue,
 } from '@/lib/batch-jobs/pipeline-form-value';
+import { buttonClass } from '@renkei/ui';
 
 export default function NewBatchJobForm() {
   const router = useRouter();
@@ -112,11 +113,7 @@ export default function NewBatchJobForm() {
       />
 
       <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={busy || !ready}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button type="submit" disabled={busy || !ready} className={buttonClass('primary', 'lg')}>
           {busy ? 'Starting…' : 'Start batch job'}
         </button>
         {error && <span className="text-sm text-red-700 dark:text-red-300">{error}</span>}

@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { Icon, ICONS } from '@/components/icons';
 import { BackButton } from '@/components/back-link';
+import { iconButtonClass } from '@renkei/ui';
 
 export function EditorPanel({
   title,
@@ -57,7 +58,7 @@ export function EditorPanel({
         type="button"
         aria-label="Close editor"
         onClick={onClose}
-        className="shrink-0 rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={`${iconButtonClass()} shrink-0`}
       >
         <Icon path={ICONS.close} />
       </button>

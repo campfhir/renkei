@@ -28,6 +28,7 @@ import {
   shareIntro,
   shareReducer,
 } from './share-modal.model';
+import { buttonClass, fieldClass, menuClass, menuItemClass } from '@renkei/ui';
 
 export default function ShareModal({
   kind,
@@ -104,16 +105,16 @@ export default function ShareModal({
                 value={state.query}
                 onChange={(event) => dispatch({ type: 'typed', query: event.target.value })}
                 placeholder="Name or email"
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               />
               {suggestions.length > 0 ? (
-                <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
+                <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
                   {suggestions.map((person) => (
                     <li key={person.subject}>
                       <button
                         type="button"
                         onClick={() => dispatch({ type: 'chosen', person })}
-                        className="block w-full px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                        className={`${menuItemClass()} block w-full`}
                       >
                         {person.displayName ?? person.email}
                         {person.displayName ? (
@@ -136,7 +137,7 @@ export default function ShareModal({
                     role: event.target.value === 'editor' ? 'editor' : 'viewer',
                   })
                 }
-                className="rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
               >
                 <option value="viewer">Can view</option>
                 <option value="editor">Can edit</option>
@@ -149,13 +150,13 @@ export default function ShareModal({
                 dispatch({ type: 'expiryChanged', expiresAt: event.target.value })
               }
               aria-label="Expires"
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm', true)}
             />
             <button
               type="button"
               disabled={!canShare(state)}
               onClick={() => void add()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className={buttonClass()}
             >
               Share
             </button>

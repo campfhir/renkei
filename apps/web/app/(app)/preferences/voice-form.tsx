@@ -36,6 +36,7 @@ import {
   speedLabel,
   voicePrefsFormReducer,
 } from './voice-form.model';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 export default function VoiceForm({
   initial,
@@ -84,11 +85,7 @@ export default function VoiceForm({
 
   const anchor = useCoachAnchor('prefs-voice');
   return (
-    <section
-      aria-labelledby="voice-heading"
-      {...anchor}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="voice-heading" {...anchor} className={cardClass()}>
       <h3 id="voice-heading" className="font-semibold">
         Voice
       </h3>
@@ -243,7 +240,7 @@ export default function VoiceForm({
           type="button"
           onClick={() => void save()}
           disabled={!canSave(form)}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {status === 'saving' ? 'Saving…' : 'Save'}
         </button>
@@ -251,7 +248,7 @@ export default function VoiceForm({
           type="button"
           onClick={() => sample.preview(prefs.voice, locale)}
           title={playing ? 'Stop the sample' : `A sentence in ${localeLabel(locale)}`}
-          className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+          className={buttonClass('secondary')}
         >
           {playing ? 'Stop' : 'Preview'}
         </button>

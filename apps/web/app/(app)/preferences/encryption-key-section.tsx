@@ -39,6 +39,7 @@ import {
   keySectionReducer,
   whenText,
 } from './encryption-key-section.model';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export default function EncryptionKeySection({ initial }: { initial: KeyStatusView }) {
   const router = useRouter();
@@ -119,17 +120,11 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
   }
 
   const automationOn = automationOnFor(status);
-  const button =
-    'rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
-  const primary =
-    'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
+  const button = buttonClass('secondary');
+  const primary = buttonClass();
 
   return (
-    <section
-      id="encryption-key"
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-      data-testid="encryption-key"
-    >
+    <section id="encryption-key" className={cardClass()} data-testid="encryption-key">
       <h2 className="text-sm font-semibold">Encryption key</h2>
       {!status.enrolled ? (
         <p
@@ -160,7 +155,7 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
               </label>
               <select
                 id="automation-days"
-                className="rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
                 value={status.automationDays}
                 disabled={!canChangeWindow(state)}
                 onChange={(event) => void setWindow(Number(event.target.value))}

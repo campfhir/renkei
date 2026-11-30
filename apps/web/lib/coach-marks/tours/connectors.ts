@@ -281,6 +281,41 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
     ],
   },
   {
+    id: 'connect-powerbi',
+    area: 'Connectors',
+    version: 1,
+    title: 'Connecting Power BI',
+    description:
+      'Reports, dashboards, apps and the semantic models behind them, on a connection of its own.',
+    startPath: '/connectors',
+    autoStart: false,
+    requires: ['card-powerbi'],
+    audience: 'everyone',
+    steps: [
+      {
+        id: 'card',
+        title: 'Your Power BI reports',
+        target: 'card-powerbi',
+        placement: 'auto',
+        body: 'Ask about a report or a dashboard from a chat: what is on each page, which filters are applied, what an app holds. Power BI is its own API in Microsoft’s sign-in, so it connects separately from Microsoft 365 and Fabric — and your access in Power BI still decides what you see.',
+      },
+      {
+        id: 'scopes',
+        title: 'What Renkei may do',
+        target: 'powerbi-scopes',
+        placement: 'auto',
+        body: 'Reports, their visuals and filters, dashboards and apps are separate permissions; leave out what you will not use. Querying the data in a semantic model is offered only where your organization allows it. Nothing in Power BI is ever changed.',
+      },
+      {
+        id: 'connect',
+        title: 'Connect',
+        target: 'powerbi-connect',
+        placement: 'auto',
+        body: 'Approve on Microsoft’s screen and come back connected. Then ask in a chat — “what filters are on the Sales report?”',
+      },
+    ],
+  },
+  {
     id: 'connect-salesforce',
     area: 'Connectors',
     version: 1,

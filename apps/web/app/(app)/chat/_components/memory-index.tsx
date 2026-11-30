@@ -14,11 +14,11 @@ import LocalTime from '@/components/local-time';
 import { Icon, ICONS } from '@/components/icons';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const MEMORY_MAX_CHARS = 500;
 
-const textareaClass =
-  'w-full resize-y rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const textareaClass = `${fieldClass('sm')} resize-y`;
 
 export interface UserMemoryEntryView {
   id: string;
@@ -146,7 +146,7 @@ export default function MemoryIndex({
                       type="button"
                       disabled={busy || !editValue.trim()}
                       onClick={() => void saveEdit(entry.id)}
-                      className="rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                      className={buttonClass('primary', 'sm')}
                     >
                       Save
                     </button>
@@ -154,7 +154,7 @@ export default function MemoryIndex({
                       type="button"
                       disabled={busy}
                       onClick={cancelEdit}
-                      className="rounded-md border border-gray-300 px-3 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                      className={buttonClass('secondary', 'sm')}
                     >
                       Cancel
                     </button>
@@ -208,11 +208,7 @@ export default function MemoryIndex({
             maxLength={MEMORY_MAX_CHARS}
             className={textareaClass}
           />
-          <button
-            type="submit"
-            disabled={busy || !note.trim()}
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+          <button type="submit" disabled={busy || !note.trim()} className={buttonClass()}>
             Add
           </button>
         </form>

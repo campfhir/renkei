@@ -28,6 +28,7 @@ import {
   visibleRows,
   type PickerPrompt,
 } from './prompt-picker.model';
+import { fieldClass, menuItemClass } from '@renkei/ui';
 
 const COMPACT_COMMAND = {
   title: 'Compact this conversation',
@@ -102,7 +103,7 @@ export default function PromptPicker({
           aria-expanded="true"
           aria-controls="prompt-picker-list"
           aria-activedescendant={active ? `prompt-option-${active.id}` : undefined}
-          className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className={`${fieldClass('sm', true)} min-w-0 flex-1`}
         />
         {showLibraryFilter(state) ? (
           <select
@@ -111,7 +112,7 @@ export default function PromptPicker({
               dispatch({ type: 'libraryChosen', libraryId: event.target.value || null })
             }
             aria-label="Library"
-            className="max-w-[40%] rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} max-w-[40%]`}
           >
             <option value="">All libraries</option>
             {libraries.map((library) => (
@@ -133,7 +134,7 @@ export default function PromptPicker({
           <button
             type="button"
             onClick={onCompact}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+            className={`${menuItemClass()} flex w-full items-center gap-2`}
           >
             <Icon path={ICONS.package} className="h-4 w-4 shrink-0 text-gray-500" />
             <span className="min-w-0">

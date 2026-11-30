@@ -26,6 +26,7 @@ import {
   saveLabel,
   type CodeModelOption,
 } from './code-model-form.model';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export type { CodeModelOption } from './code-model-form.model';
 
@@ -67,10 +68,7 @@ export default function CodeModelForm({
   }
 
   return (
-    <section
-      aria-labelledby="code-model-heading"
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="code-model-heading" className={cardClass()}>
       <h3 id="code-model-heading" className="font-semibold">
         Code project model
       </h3>
@@ -85,7 +83,7 @@ export default function CodeModelForm({
         id="code-model-select"
         value={pickerValue(state)}
         onChange={(event) => dispatch({ type: 'picked', value: event.target.value })}
-        className="mt-1 w-full max-w-md rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={`${fieldClass('sm')} mt-1 max-w-md`}
       >
         {pickerOptions(models, chatModelId).map((option) => (
           <option key={option.value} value={option.value}>
@@ -100,7 +98,7 @@ export default function CodeModelForm({
           type="button"
           onClick={() => void save()}
           disabled={!canSave(state)}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {saveLabel(state)}
         </button>

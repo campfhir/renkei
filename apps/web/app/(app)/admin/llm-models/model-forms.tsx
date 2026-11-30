@@ -33,12 +33,9 @@ import {
   type ModelRow,
   type ModelUsage,
 } from './model-forms.model';
+import { badgeClass, buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-
+const inputClass = fieldClass();
 /** The same categories @renkei/agent-llm's PROVIDER_RETENTIONS names (kept local: this is a client component). */
 const PROVIDER_RETENTION_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Unknown — not yet confirmed with the provider' },
@@ -167,32 +164,21 @@ export default function ModelForms() {
       {(models ?? []).map((row) => {
         const badges = rowView(row);
         return (
-          <div
-            key={row.id}
-            className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-          >
+          <div key={row.id} className={cardClass()}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                   {row.label}
-                  {badges.isDefault ? (
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                      Default
-                    </span>
-                  ) : null}
+                  {badges.isDefault ? <span className={badgeClass('blue')}>Default</span> : null}
                   {badges.imageGeneration ? (
                     <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-300">
                       Image generation
                     </span>
                   ) : null}
-                  {badges.disabled ? (
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                      Disabled
-                    </span>
-                  ) : null}
+                  {badges.disabled ? <span className={badgeClass()}>Disabled</span> : null}
                   {badges.warning ? (
                     <span
-                      className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                      className={badgeClass('amber')}
                       title="Data handling: the organization has not recorded a BAA and a retention term for this model. Fill them in under Edit → Data handling."
                     >
                       ⚠ {badges.warning}
@@ -277,7 +263,7 @@ export default function ModelForms() {
                 type="button"
                 onClick={() => dispatch({ type: 'removeCancelled' })}
                 disabled={state.removing.sending}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                className={buttonClass('secondary')}
               >
                 Cancel
               </button>
@@ -285,7 +271,7 @@ export default function ModelForms() {
                 type="button"
                 onClick={() => void remove()}
                 disabled={!removal.canConfirm}
-                className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={buttonClass('dangerSolid')}
               >
                 {removal.confirmLabel}
               </button>
@@ -840,11 +826,7 @@ export default function ModelForms() {
             ) : null}
 
             <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
+              <button type="submit" disabled={saving} className={buttonClass()}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
               <button

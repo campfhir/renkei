@@ -18,6 +18,7 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { logFailedResponse } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
 import { announcePreferencesChanged } from '@/lib/preferences-events';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 const THEME_MODES: readonly { value: ThemeMode; label: string; hint: string }[] = [
   { value: 'auto', label: 'Auto', hint: 'Matches your system, and follows it if it changes.' },
@@ -69,11 +70,7 @@ export default function ThemeForm({ initial }: { initial: ThemePrefs }) {
 
   const anchor = useCoachAnchor('prefs-appearance');
   return (
-    <section
-      aria-labelledby="appearance-heading"
-      {...anchor}
-      className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-labelledby="appearance-heading" {...anchor} className={cardClass()}>
       <h3 id="appearance-heading" className="font-semibold">
         Appearance
       </h3>
@@ -126,7 +123,7 @@ export default function ThemeForm({ initial }: { initial: ThemePrefs }) {
             status === 'saving' ||
             (prefs.mode === saved.mode && prefs.codeLineNumbers === saved.codeLineNumbers)
           }
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           {status === 'saving' ? 'Saving…' : 'Save'}
         </button>

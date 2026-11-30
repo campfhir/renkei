@@ -9,8 +9,10 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { fieldClass } from '@renkei/ui';
+import { runsSearchHref } from './[agentId]/runs/runs-page.model';
 
 export default function RunsSearch({
   basePath,
@@ -26,25 +28,15 @@ export default function RunsSearch({
   const router = useRouter();
   const [value, setValue] = useState(initialQ);
   const searchAnchor = useCoachAnchor('runs-search');
-  const first = useRef(true);
 
   useEffect(() => {
-    // Skip the mount: replacing the URL with what it already says would
-    // only add a history-adjacent no-op on every page load.
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    const handle = setTimeout(() => {
-      const params = new URLSearchParams();
-      if (status) params.set('status', status);
-      const q = value.trim();
-      if (q) params.set('q', q);
-      const query = params.toString();
-      router.replace(query ? `${basePath}?${query}` : basePath);
-    }, 300);
+    // Nothing to do when the URL already says what the box holds
+    // (runsSearchHref): a page load, or text typed back to the search.
+    const href = runsSearchHref(basePath, { status, typed: value, inUrl: initialQ });
+    if (href === null) return;
+    const handle = setTimeout(() => router.replace(href), 300);
     return () => clearTimeout(handle);
-  }, [value, status, basePath, router]);
+  }, [value, status, basePath, initialQ, router]);
 
   return (
     <input
@@ -54,7 +46,7 @@ export default function RunsSearch({
       placeholder="Search runs — trigger text, error, or a run id"
       aria-label="Search runs"
       {...searchAnchor}
-      className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 sm:max-w-xs"
+      className={`${fieldClass()} sm:max-w-xs`}
     />
   );
 }

@@ -60,13 +60,12 @@ import {
   structureLocked,
 } from './notebook-view.model';
 import type { CodePaneFile } from './use-code-pane';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const toolbarButton =
-  'flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-gray-300 px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800';
+const toolbarButton = `${buttonClass('secondary', 'sm')} flex h-7 shrink-0 items-center gap-1.5`;
 const runButton =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50';
-const stopButton =
-  'flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-red-600 px-3 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60';
+const stopButton = `${buttonClass('dangerSolid', 'sm')} flex h-7 shrink-0 items-center gap-1.5`;
 const cellButton =
   'flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-200 hover:text-gray-800 disabled:opacity-40 dark:hover:bg-gray-700 dark:hover:text-gray-100';
 
@@ -390,7 +389,7 @@ export default function NotebookView({
               disabled={state.packages.installing}
               spellCheck={false}
               autoCapitalize="none"
-              className="h-8 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 font-mono text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} h-8 min-w-0 flex-1 font-mono`}
             />
             <button
               type="submit"
@@ -537,8 +536,7 @@ function AddRow({
   /** Shown without hovering: the end of the notebook, a touch screen. */
   always: boolean;
 }) {
-  const button =
-    'flex h-5 items-center gap-1 rounded border border-gray-300 bg-white px-1.5 text-[11px] font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800';
+  const button = `${buttonClass('secondary')} flex h-5 items-center gap-1 bg-white text-[11px] dark:bg-gray-900`;
   return (
     <div
       className={`flex h-6 items-center justify-center gap-2 ${

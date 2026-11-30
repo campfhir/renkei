@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { SETUP_SECRET_HEADER } from '@/lib/setup-secret-header';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass, cardClass, fieldClass, labelClass } from '@renkei/ui';
 
 interface Fields {
   discoveryEndpoint: string;
@@ -26,10 +27,7 @@ const EMPTY: Fields = {
   setupSecret: '',
 };
 
-const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white';
-const labelClass = 'block text-sm font-medium mb-1';
-
+const inputClass = `${fieldClass()} focus:outline-none focus:ring-2 focus:ring-blue-500`;
 export default function SetupForm() {
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [saving, setSaving] = useState(false);
@@ -63,7 +61,10 @@ export default function SetupForm() {
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => null);
         const message =
-          typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+          typeof body === 'object' &&
+          body !== null &&
+          'error' in body &&
+          typeof body.error === 'string'
             ? body.error
             : `Saving failed (${response.status})`;
         reportFetchFailure('POST', '/api/oidc', response.status, message);
@@ -92,7 +93,7 @@ export default function SetupForm() {
         </p>
         <a
           href="/api/auth/oidc/login"
-          className="mt-3 inline-block rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+          className={`${buttonClass('primary', 'lg')} mt-3 inline-block`}
         >
           Sign in
         </a>
@@ -102,7 +103,7 @@ export default function SetupForm() {
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <fieldset className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
+      <fieldset className={`${cardClass()} space-y-3`}>
         <legend className="px-1 text-sm font-semibold">Identity provider</legend>
         <div>
           <label htmlFor="discoveryEndpoint" className={labelClass}>
@@ -148,12 +149,12 @@ export default function SetupForm() {
         </div>
       </fieldset>
 
-      <fieldset className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
+      <fieldset className={`${cardClass()} space-y-3`}>
         <legend className="px-1 text-sm font-semibold">Who is an operator</legend>
         <p className="text-xs text-gray-600 dark:text-gray-400">
           Sign-in reads one claim from the id_token and matches its values: people carrying the
-          operator value administer Renkei, people carrying the user value use it. Leave the
-          claim empty to let everyone who can sign in use Renkei as a user.
+          operator value administer Renkei, people carrying the user value use it. Leave the claim
+          empty to let everyone who can sign in use Renkei as a user.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
@@ -209,7 +210,9 @@ export default function SetupForm() {
       <div>
         <label htmlFor="setupSecret" className={labelClass}>
           Setup secret{' '}
-          <span className="font-normal text-gray-500">(SETUP_SECRET in the app&apos;s environment)</span>
+          <span className="font-normal text-gray-500">
+            (SETUP_SECRET in the app&apos;s environment)
+          </span>
         </label>
         <input
           id="setupSecret"
@@ -227,11 +230,7 @@ export default function SetupForm() {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700 disabled:bg-blue-400"
-      >
+      <button type="submit" disabled={saving} className={buttonClass('primary', 'lg')}>
         {saving ? 'Saving…' : 'Save and continue'}
       </button>
     </form>

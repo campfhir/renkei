@@ -22,6 +22,7 @@ import {
   askFormSummary,
   type AskFormLater,
 } from './ask-form-card.model';
+import { buttonClass, cardClass, menuItemClass } from '@renkei/ui';
 
 export default function AskFormCard({
   request,
@@ -61,10 +62,7 @@ export default function AskFormCard({
   };
 
   return (
-    <section
-      aria-label="Questions for you"
-      className="my-3 max-w-md rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-label="Questions for you" className={`${cardClass('none')} my-3 max-w-md p-3`}>
       <h3 className="mb-1 text-xs font-semibold tracking-wide text-gray-500 uppercase">
         Questions for you
       </h3>
@@ -98,11 +96,7 @@ export default function AskFormCard({
                 Leave any question blank to skip it.
               </p>
             ) : null}
-            <button
-              type="submit"
-              disabled={state.busy}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
+            <button type="submit" disabled={state.busy} className={buttonClass()}>
               {ASK_FORM_SEND_LABEL}
             </button>
             {state.error ? (
@@ -128,16 +122,13 @@ function AnsweredCard({ answers }: { answers: AskFormAnswers }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   return (
-    <section
-      aria-label="Questions for you"
-      className="my-3 max-w-md rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-    >
+    <section aria-label="Questions for you" className={`${cardClass('none')} my-3 max-w-md`}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+        className={`${menuItemClass()} flex w-full items-center gap-2 text-sm`}
       >
         <span className="min-w-0 flex-1 font-medium">{askFormSummary(answers)}</span>
         <span className="text-xs text-gray-500">{open ? 'Hide' : 'Show'}</span>

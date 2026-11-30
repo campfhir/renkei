@@ -55,6 +55,7 @@ import LocalTime from '@/components/local-time';
 import { LoadingLine } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
+import { badgeClass, fieldClass } from '@renkei/ui';
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -107,10 +108,7 @@ function PersonCard({ subject, person }: { subject: string; person: PersonProfil
           ) : (
             <ul className="flex flex-wrap gap-1.5">
               {person.idpGroups.map((group) => (
-                <li
-                  key={group}
-                  className="rounded-full border border-gray-200 px-2.5 py-0.5 font-mono text-xs dark:border-gray-800"
-                >
+                <li key={group} className={`${badgeClass('neutral', 'outline')} font-mono`}>
                   {group}
                 </li>
               ))}
@@ -286,7 +284,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
             value={subject ?? ''}
             disabled={pending}
             onChange={(event) => refresh({ kind: 'person', subject: event.target.value })}
-            className="max-w-xs rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm disabled:opacity-50 dark:border-gray-700 dark:bg-gray-950"
+            className={`${fieldClass('sm', true)} max-w-xs`}
           >
             <option value="">Everyone</option>
             {pickerPeople.map((person) => (

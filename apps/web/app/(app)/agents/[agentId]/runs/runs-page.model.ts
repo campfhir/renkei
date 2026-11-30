@@ -58,3 +58,19 @@ export function runsPageHref(
   const search = params.toString();
   return search ? `${basePath}?${search}` : basePath;
 }
+
+/**
+ * Where the search box sends the page for what is typed in it — or null
+ * when the URL already says so. A page that has just loaded, and text
+ * typed back to what was searched, change nothing: replacing the URL with
+ * itself is not only a wasted request, it lands in the middle of whatever
+ * the person does next and takes a click on a run away from them.
+ */
+export function runsSearchHref(
+  basePath: string,
+  search: { status?: string; typed: string; inUrl: string }
+): string | null {
+  const q = search.typed.trim();
+  if (q === search.inUrl.trim()) return null;
+  return runsPageHref(basePath, { status: search.status, q: q || undefined, page: 1 });
+}

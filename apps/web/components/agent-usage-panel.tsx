@@ -24,8 +24,9 @@ import type {
   AgentToolUsageRow,
   ModelTokenUsage,
 } from '@/lib/agents/agent-usage';
+import { cardClass } from '@renkei/ui';
 
-const CARD = 'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+const CARD = cardClass();
 const CARD_TITLE = 'text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
 
 function connectorLabel(key: string | null): string {

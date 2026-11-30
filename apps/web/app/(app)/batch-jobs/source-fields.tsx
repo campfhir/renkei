@@ -23,6 +23,7 @@ import { Icon, ICONS } from '@/components/icons';
 import type { AfterProcessingValue } from '@/lib/batch-jobs/pipeline-form-value';
 import FolderPicker from './new/folder-picker';
 import { LoadingLine } from '@/components/skeleton';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export type GroupingStrategy = 'whole-file' | 'filename-pattern';
 
@@ -36,8 +37,7 @@ interface ShareView {
   } | null;
 }
 
-export const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900';
+export const inputClass = fieldClass();
 export const labelClass = 'block text-sm font-medium mb-1';
 export const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
 
@@ -67,7 +67,21 @@ function removalRefusal(share: ShareView | null): string | null {
   return null;
 }
 
-export default function SourceFields({ shareId, path, strategy, pattern, skipProcessed, afterProcessing, onShareIdChange, onPathChange, onStrategyChange, onPatternChange, onSkipProcessedChange, onAfterProcessingChange, onReadyChange }: {
+export default function SourceFields({
+  shareId,
+  path,
+  strategy,
+  pattern,
+  skipProcessed,
+  afterProcessing,
+  onShareIdChange,
+  onPathChange,
+  onStrategyChange,
+  onPatternChange,
+  onSkipProcessedChange,
+  onAfterProcessingChange,
+  onReadyChange,
+}: {
   shareId: string;
   path: string;
   strategy: GroupingStrategy;
@@ -89,9 +103,7 @@ export default function SourceFields({ shareId, path, strategy, pattern, skipPro
 
   useEffect(() => {
     void (async () => {
-      const { data, error: fetchError } = await getJson<{ shares: ShareView[] }>(
-        `/api/fileshares`
-      );
+      const { data, error: fetchError } = await getJson<{ shares: ShareView[] }>(`/api/fileshares`);
       if (fetchError) setLoadError(fetchError);
       else setShares(data?.shares ?? []);
     })();
@@ -136,10 +148,7 @@ export default function SourceFields({ shareId, path, strategy, pattern, skipPro
         ) : connectedShares.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">
             You have not connected a file share yet. Connect one on the{' '}
-            <Link
-              href={`/connectors`}
-              className="text-blue-600 hover:underline dark:text-blue-400"
-            >
+            <Link href={`/connectors`} className="text-blue-600 hover:underline dark:text-blue-400">
               Connectors page
             </Link>{' '}
             first.
@@ -192,7 +201,7 @@ export default function SourceFields({ shareId, path, strategy, pattern, skipPro
             type="button"
             disabled={!selectedShare}
             onClick={() => setPickerOpen('source')}
-            className="flex shrink-0 items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary', 'lg')} flex shrink-0 items-center gap-1.5`}
           >
             <Icon path={ICONS.folder} className="h-4 w-4" />
             Browse…
@@ -355,10 +364,7 @@ export default function SourceFields({ shareId, path, strategy, pattern, skipPro
         {removalBlocked && selectedShare ? (
           <p className={hintClass}>
             {removalBlocked}{' '}
-            <Link
-              href={`/connectors`}
-              className="text-blue-600 hover:underline dark:text-blue-400"
-            >
+            <Link href={`/connectors`} className="text-blue-600 hover:underline dark:text-blue-400">
               Open Connectors
             </Link>
           </p>
@@ -401,7 +407,7 @@ export default function SourceFields({ shareId, path, strategy, pattern, skipPro
                 type="button"
                 disabled={!destinationShare}
                 onClick={() => setPickerOpen('destination')}
-                className="flex shrink-0 items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={`${buttonClass('secondary', 'lg')} flex shrink-0 items-center gap-1.5`}
               >
                 <Icon path={ICONS.folder} className="h-4 w-4" />
                 Browse…

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import RenkeiMark from '@/components/renkei-mark';
@@ -16,6 +16,7 @@ import { shouldRefreshOnReturn, type ReturnEvent } from './chat/_components/chat
 import { OmniSearch, type OmniPage } from './omni-search';
 import { GlobalShortcuts } from './global-shortcuts';
 import { scrollToHash } from '@/lib/hash-scroll';
+import { buttonClass, countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 interface NavProps {
   /** Display name from the identity spine, falling back to email/subject. */
@@ -126,23 +127,8 @@ export default function AppNav({
   useEffect(() => setMenuOpen(false), [pathname]);
   // A deep link into a page (a setting, a connector) lands on its element.
   useEffect(() => scrollToHash(), [pathname]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    const onClick = (e: MouseEvent) => {
-      if (menuRef.current && e.target instanceof Node && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onClick);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onClick);
-    };
-  }, [menuOpen]);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useMenu(menuOpen, menuRef, closeMenu);
 
   // Whether the column stays open on a wide screen is this browser's
   // choice; read after mount, as the server cannot know it.
@@ -389,7 +375,7 @@ export default function AppNav({
                         data-testid="nav-badge"
                         aria-label={item.badge.label}
                         title={item.badge.label}
-                        className="ml-auto shrink-0 rounded-full bg-blue-600 px-1.5 text-[11px] leading-[18px] font-semibold text-white dark:bg-blue-500"
+                        className={`${countClass()} ml-auto shrink-0`}
                       >
                         {item.badge.count > 99 ? '99+' : item.badge.count}
                       </span>
@@ -402,7 +388,7 @@ export default function AppNav({
                       prefetch={false}
                       aria-label={item.plus.label}
                       title={item.plus.label}
-                      className="flex items-center gap-0.5 rounded-md border border-gray-300 px-1.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+                      className={`${buttonClass('secondary', 'sm')} flex items-center gap-0.5`}
                     >
                       <Icon path={ICONS.plus} className="h-3.5 w-3.5" strokeWidth={2.4} />
                       New
@@ -491,10 +477,7 @@ export default function AppNav({
             ) : null}
 
             {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-10 z-40 w-60 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-800 dark:bg-gray-950"
-              >
+              <div role="menu" className={`${menuClass()} absolute right-0 top-10 z-40 w-60 py-1`}>
                 <div className="border-b border-gray-200 px-4 py-2 dark:border-gray-800">
                   <p className="truncate text-sm font-medium" title={userName}>
                     {userName}
@@ -517,7 +500,7 @@ export default function AppNav({
                         key={item.href}
                         href={item.href}
                         role="menuitem"
-                        className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-900"
+                        className={`${menuItemClass()} flex w-full items-center gap-2.5 text-sm`}
                         {...(item.coach ? anchors[item.coach] : {})}
                       >
                         <Icon
@@ -539,7 +522,7 @@ export default function AppNav({
                   role="menuitem"
                   onClick={() => void signOut()}
                   disabled={signingOut}
-                  className="flex w-full items-center gap-2.5 border-t border-gray-200 px-4 py-2 text-left text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-800 dark:hover:bg-gray-900"
+                  className={`${menuItemClass()} flex w-full items-center gap-2.5 border-t border-gray-200 text-sm dark:border-gray-800`}
                 >
                   <Icon
                     path={ICONS.signOut}

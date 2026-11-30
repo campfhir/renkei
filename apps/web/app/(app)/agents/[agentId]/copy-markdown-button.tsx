@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
+import { buttonClass } from '@renkei/ui';
 
 export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
   const [copied, setCopied] = useState(false);
@@ -43,7 +44,7 @@ export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
           URL.revokeObjectURL(url);
         }
       }}
-      className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+      className={`${buttonClass('secondary')} inline-flex items-center gap-1.5`}
     >
       <Icon path={copied ? ICONS.check : ICONS.copy} />
       {copied ? 'Copied' : 'Copy as Markdown'}

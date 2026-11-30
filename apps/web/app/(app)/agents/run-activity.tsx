@@ -2,6 +2,7 @@ import React from 'react';
 import { friendlyToolName } from '@/lib/tool-name';
 import { activityHeadline, runActivity } from '@/lib/agents/run-actions';
 import type { RunDetail } from '@/lib/agents/runs-view';
+import { badgeToneClass } from '@renkei/ui';
 
 /**
  * "What it did" — everything the run touched, in order, above the timeline:
@@ -48,9 +49,7 @@ export default function RunActivitySection({ run }: { run: RunDetail }): React.R
               <p className="flex flex-wrap items-center gap-1.5 text-sm">
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                    action.kind === 'change'
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                    action.kind === 'change' ? badgeToneClass('amber') : badgeToneClass()
                   }`}
                 >
                   {action.kind === 'change' ? 'change' : 'read'}

@@ -111,6 +111,7 @@ import { useCodePane } from '../../code/_components/use-code-pane';
 import UploadIndicator from '@/components/uploads/upload-indicator';
 import { clientLogger } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
+import { buttonClass, countClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 interface ThreadProps {
   subject: string;
@@ -207,6 +208,8 @@ export default function ChatThread({
     initialChat.activeTurn?.status === 'running' ? initialChat.activeTurn.id : null
   );
   const [sending, setSending] = useState(false);
+  // A question a chart or mockup in the thread offered, on its way to the message box.
+  const [offered, setOffered] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [share, setShare] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -1262,7 +1265,7 @@ export default function ChatThread({
               href={backHref}
               aria-label="Back to project"
               title="Back to the project"
-              className="shrink-0 rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+              className={`${iconButtonClass('sm')} shrink-0`}
             >
               <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
             </Link>
@@ -1320,7 +1323,7 @@ export default function ChatThread({
                     {!compact ? <span>{which === 'chat' ? 'Chat' : 'Code'}</span> : null}
                     {which === 'code' && pane.dirtyPaths.length > 0 ? (
                       <span
-                        className="rounded-full bg-amber-500 px-1.5 text-[10px] leading-4 text-white"
+                        className={countClass('amber')}
                         title={`${pane.dirtyPaths.length} file${pane.dirtyPaths.length === 1 ? '' : 's'} with unsaved edits`}
                       >
                         {pane.dirtyPaths.length}
@@ -1443,6 +1446,7 @@ export default function ChatThread({
               onReplyToAgent={agentsOffered ? addressAgent : null}
               onWidgetDecision={isOwner ? beginWidgetTurn : null}
               onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}
+              onAskFromMockup={isOwner ? (text) => setOffered({ text }) : null}
               speech={
                 voice && speechQueue
                   ? {
@@ -1473,7 +1477,7 @@ export default function ChatThread({
                 <button
                   type="button"
                   onClick={() => lastPrompt.current && void submit(lastPrompt.current)}
-                  className="rounded-md border border-gray-300 px-3 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={buttonClass('secondary', 'sm')}
                 >
                   Retry
                 </button>
@@ -1504,10 +1508,7 @@ export default function ChatThread({
                   browser; if that does not happen within a moment, sign in again.
                 </p>
                 <div className="mt-2">
-                  <Link
-                    href={`/preferences/security`}
-                    className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                  >
+                  <Link href={`/preferences/security`} className={buttonClass()}>
                     Encryption key in Preferences
                   </Link>
                 </div>
@@ -1530,6 +1531,7 @@ export default function ChatThread({
                 onSubmit={onComposerSubmit}
                 onCompact={queueOrCompact}
                 editing={editing ? { text: promptTextOf(editing) } : null}
+                offered={offered}
                 onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
                 project={
                   chat.projectId
@@ -1755,7 +1757,7 @@ export default function ChatThread({
               value={renameDraft}
               onChange={(event) => sendDispatch({ type: 'renameTyped', text: event.target.value })}
               maxLength={200}
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <DialogFooter
               busy={manageBusy}

@@ -8,6 +8,7 @@ import { BatchStatusPill, batchStatusLabel, batchProgress } from './batch-status
 import LocalTime from '@/components/local-time';
 import AutoRefresh from '@/components/auto-refresh';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { buttonClass } from '@renkei/ui';
 
 const STATUS_TABS = ['running', 'succeeded', 'partial', 'failed'] as const;
 
@@ -37,18 +38,12 @@ export default async function BatchJobsPage({
         <h1 className="min-w-0 truncate text-xl font-bold">Batch Jobs</h1>
         <div className="flex shrink-0 items-center gap-2">
           <CoachTarget name="batch-jobs-schedules" as="span" className="inline-flex">
-            <Link
-              href={`/batch-jobs/schedules`}
-              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-            >
+            <Link href={`/batch-jobs/schedules`} className={buttonClass('secondary', 'lg')}>
               Schedules
             </Link>
           </CoachTarget>
           <CoachTarget name="batch-jobs-new" as="span" className="inline-flex">
-            <Link
-              href={`/batch-jobs/new`}
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <Link href={`/batch-jobs/new`} className={buttonClass('primary', 'lg')}>
               New batch job
             </Link>
           </CoachTarget>

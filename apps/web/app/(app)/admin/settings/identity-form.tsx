@@ -9,6 +9,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 export interface IdentityClaimsValues {
   roleClaim: string;
@@ -17,11 +18,7 @@ export interface IdentityClaimsValues {
   groupsClaim: string;
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
-const labelClass = 'block text-sm font-medium mb-1';
-const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-
+const inputClass = fieldClass('sm');
 export default function IdentityForm({
   initial,
   observedGroups,
@@ -134,7 +131,7 @@ export default function IdentityForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md border border-gray-300 bg-white px-3 py-1 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+          className={`${buttonClass('secondary')} bg-white dark:bg-gray-900`}
         >
           {busy ? 'Saving…' : 'Save claims'}
         </button>

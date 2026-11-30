@@ -5,6 +5,8 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
+import { buttonClass, fieldClass } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 /**
  * The owner's sharing control, opened from the overview header's Share
@@ -159,7 +161,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
           aria-label="Colleague to share with"
           value={pickedSubject}
           onChange={(event) => setPickedSubject(event.target.value)}
-          className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 sm:w-auto sm:min-w-0 sm:flex-1 dark:border-gray-700 dark:bg-gray-950"
+          className={`${fieldClass('sm')} sm:w-auto sm:min-w-0 sm:flex-1`}
         >
           <option value="">Choose a colleague…</option>
           {pickablePeople.map((person) => (
@@ -172,7 +174,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
           aria-label="Access expiry"
           value={expiry}
           onChange={(event) => setExpiry(event.target.value)}
-          className="rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-950"
+          className={fieldClass('sm', true)}
         >
           {EXPIRY_CHOICES.map((choice) => (
             <option key={choice.value} value={choice.value}>
@@ -184,7 +186,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
           type="button"
           disabled={busy || !pickedSubject}
           onClick={() => void grant()}
-          className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass()}
         >
           Grant access
         </button>
@@ -235,11 +237,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
     </div>
   );
 }
-export default function ShareAgentButton({
-  agentId,
-}: {
-  agentId: string;
-}) {
+export default function ShareAgentButton({ agentId }: { agentId: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -257,7 +255,7 @@ export default function ShareAgentButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+        className={`${buttonClass('secondary')} inline-flex items-center gap-1.5`}
         {...shareAnchor}
       >
         <Icon path={ICONS.share} />
@@ -265,42 +263,19 @@ export default function ShareAgentButton({
       </button>
 
       {open ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Share this agent"
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-        >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Sharing</h2>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setOpen(false)}
-                className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-              >
-                <Icon path={ICONS.close} />
-              </button>
-            </div>
-
-            {/* Copy links are gone: the markdown export IS the share. It
+        <Modal title="Sharing" label="Share this agent" onClose={() => setOpen(false)}>
+          {/* Copy links are gone: the markdown export IS the share. It
                 carries the whole definition, needs no standing URL to
                 revoke, and imports on the other side as a disabled agent
                 on THEIR connections. */}
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              To give someone a copy of this agent, use{' '}
-              <span className="font-medium">Copy as Markdown</span> in the header and send them the
-              document — they import it from the agents page and get their own disabled copy,
-              running on their connections.
-            </p>
-            <PeopleWithAccess agentId={agentId} />
-          </div>
-        </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            To give someone a copy of this agent, use{' '}
+            <span className="font-medium">Copy as Markdown</span> in the header and send them the
+            document — they import it from the agents page and get their own disabled copy, running
+            on their connections.
+          </p>
+          <PeopleWithAccess agentId={agentId} />
+        </Modal>
       ) : null}
     </>
   );

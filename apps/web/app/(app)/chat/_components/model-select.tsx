@@ -44,6 +44,7 @@ import {
   showsSearch,
   type MenuPlacement,
 } from './model-select.model';
+import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
 
 /** The chat's mode switch: Auto in a code project, Temporary on a chat not yet begun. */
 export interface ChatMode {
@@ -104,7 +105,7 @@ function ContextRows({ view, onCompact }: { view: MeterView; onCompact: (() => v
         <button
           type="button"
           onClick={onCompact}
-          className="shrink-0 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+          className={`${buttonClass('secondary', 'sm')} shrink-0`}
         >
           Compact
         </button>
@@ -255,7 +256,7 @@ export default function ModelSelect({
             maxHeight: placement.maxHeight,
             bottom: `calc(100% + ${placement.lift}px)`,
           }}
-          className="absolute z-40 flex flex-col overflow-y-auto rounded-xl border border-gray-300 bg-white p-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+          className={`${menuClass()} absolute z-40 flex flex-col overflow-y-auto p-1 text-sm`}
         >
           <button
             type="button"
@@ -418,7 +419,7 @@ export default function ModelSelect({
                 role="menuitemcheckbox"
                 aria-checked={thinking}
                 onClick={() => onThinking(!thinking)}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                className={`${menuItemClass()} flex w-full items-center gap-2`}
               >
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center text-blue-600 dark:text-blue-400">
                   {thinking ? (

@@ -44,6 +44,7 @@ import {
   type RunEvent,
   type DeploymentEvent,
 } from './preferences-form.model';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /**
  * What to be told about, and where.
@@ -259,7 +260,7 @@ function GroupSave({
         type="button"
         onClick={() => void onSave(group)}
         disabled={!canSaveGroup(state, group)}
-        className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        className={buttonClass()}
       >
         {view.label}
       </button>
@@ -448,10 +449,7 @@ export default function PreferencesForm({
           </p>
         </div>
 
-        <section
-          id="notify-runs"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-runs" className={`${cardClass('none')} scroll-mt-28`}>
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Runs</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
@@ -516,10 +514,7 @@ export default function PreferencesForm({
           <GroupSave group="runs" state={state} onSave={saveGroup} inset />
         </section>
 
-        <section
-          id="notify-batch-jobs"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-batch-jobs" className={`${cardClass('none')} scroll-mt-28`}>
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Batch jobs</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
@@ -591,7 +586,7 @@ export default function PreferencesForm({
             id="notify-deployments"
 
             aria-labelledby="deployments-notifications-heading"
-            className="scroll-mt-28 rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
+            className={`${cardClass('none')} scroll-mt-28`}
           >
             <div className="p-4 pb-3">
               <h3 id="deployments-notifications-heading" className="font-semibold">
@@ -664,10 +659,7 @@ export default function PreferencesForm({
             <GroupSave group="deployments" state={state} onSave={saveGroup} inset />
           </section>
         ) : (
-          <section
-            id="notify-deployments"
-            className="scroll-mt-28 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-          >
+          <section id="notify-deployments" className={`${cardClass()} scroll-mt-28`}>
             <h3 className="font-semibold">Deployments</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
               Connect Bitbucket or GitHub under Connectors to be told when a deployment of yours
@@ -676,10 +668,7 @@ export default function PreferencesForm({
           </section>
         )}
 
-        <section
-          id="notify-sharing"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-sharing" className={`${cardClass('none')} scroll-mt-28`}>
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Sharing</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
@@ -743,10 +732,7 @@ export default function PreferencesForm({
           <GroupSave group="sharing" state={state} onSave={saveGroup} inset />
         </section>
 
-        <section
-          id="notify-approvals"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-approvals" className={`${cardClass('none')} scroll-mt-28`}>
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Approvals &amp; questions</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
@@ -802,10 +788,7 @@ export default function PreferencesForm({
           <GroupSave group="pauses" state={state} onSave={saveGroup} inset />
         </section>
 
-        <section
-          id="notify-overrides"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-overrides" className={`${cardClass()} scroll-mt-28`}>
           <h3 className="font-semibold">Agent overrides</h3>
           <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
             Everything above is your general preference. Pick one of your own agents to set its own
@@ -827,7 +810,7 @@ export default function PreferencesForm({
                     onChange={(event) =>
                       dispatch({ type: 'overrideAgentPicked', agentId: event.target.value })
                     }
-                    className="min-w-0 max-w-xs flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                    className={`${fieldClass('sm', true)} min-w-0 max-w-xs flex-1`}
                   >
                     {agents.map((agent) => (
                       <option key={agent.id} value={agent.id}>
@@ -989,10 +972,7 @@ export default function PreferencesForm({
           <GroupSave group="overrides" state={state} onSave={saveGroup} />
         </section>
 
-        <section
-          id="notify-acts"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-acts" className={`${cardClass()} scroll-mt-28`}>
           <h3 className="font-semibold">Things your agents do</h3>
           <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
             Only actions that change something are ever offered here — reading is never announced.
@@ -1127,10 +1107,7 @@ export default function PreferencesForm({
           <GroupSave group="acts" state={state} onSave={saveGroup} />
         </section>
 
-        <section
-          id="notify-popups"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-popups" className={`${cardClass()} scroll-mt-28`}>
           <h3 className="font-semibold">Pop-ups</h3>
           <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
             The cards that appear in a corner while you are using Renkei. Turning them off does not
@@ -1175,10 +1152,7 @@ export default function PreferencesForm({
           <GroupSave group="popups" state={state} onSave={saveGroup} />
         </section>
 
-        <section
-          id="notify-browser"
-          className="scroll-mt-28 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-        >
+        <section id="notify-browser" className={`${cardClass()} scroll-mt-28`}>
           <h3 className="font-semibold">Browser notifications</h3>
           <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
             The other half of pop-ups: your system&rsquo;s own notifications, shown when Renkei is
@@ -1213,7 +1187,7 @@ export default function PreferencesForm({
               <button
                 type="button"
                 onClick={() => void retryPermission()}
-                className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                className={`${buttonClass('primary', 'sm')} shrink-0`}
               >
                 Allow notifications
               </button>

@@ -7,6 +7,7 @@ import { viewGate } from '@/lib/jira-admin/apply';
 import { componentsText, listSpaceTemplates } from '@/lib/jira-admin/space-templates';
 import { SCHEME_KEYS, SCHEME_LABELS } from '@/lib/jira-admin/space-config';
 import LocalTime from '@/components/local-time';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The organization's Jira space templates (migration 124), read-only:
@@ -28,10 +29,7 @@ export default async function JiraAdminTemplatesPage(): Promise<React.ReactNode>
     <div className="mx-auto max-w-3xl">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 truncate text-xl font-bold">Space templates</h1>
-        <Link
-          href={`/jira-admin/changes`}
-          className="shrink-0 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
-        >
+        <Link href={`/jira-admin/changes`} className={`${buttonClass('secondary', 'lg')} shrink-0`}>
           Proposed changes
         </Link>
       </div>

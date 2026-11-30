@@ -10,9 +10,9 @@
  */
 
 import { parseBaseUrl } from '@renkei/connector-mirth/pure';
+import { fieldClass } from '@renkei/ui';
 
-export const inputClass =
-  'rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+export const inputClass = fieldClass('sm', true);
 
 export interface InstanceDraft {
   name: string;

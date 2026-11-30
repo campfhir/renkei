@@ -26,11 +26,11 @@ import {
   type EditableSettings,
   type NumericSetting,
 } from './settings-form.model';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export type { EditableSettings } from './settings-form.model';
 
-const inputClass =
-  'w-28 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm tabular-nums dark:border-gray-700 dark:bg-gray-900';
+const inputClass = `${fieldClass('sm', true)} w-28 tabular-nums`;
 
 /**
  * A byte count typed with a unit ("70MB", "2GB") or as bare bytes. While the
@@ -86,8 +86,7 @@ function Section({
 }) {
   const shown = useContext(ShownParts);
   if (!shown.includes(title)) return null;
-  const className =
-    'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+  const className = cardClass();
   const body = (
     <>
       <h2
@@ -204,7 +203,7 @@ export function SettingsForm({
         onChange={(event) => {
           if (isLogLevel(event.target.value)) set('logLevel', event.target.value);
         }}
-        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm', true)}
       >
         {LOG_LEVELS.map((level) => (
           <option key={level} value={level}>
@@ -225,7 +224,7 @@ export function SettingsForm({
             set('agentActStepsRequireApproval', event.target.value);
           }
         }}
-        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm', true)}
       >
         {ACT_APPROVAL_POLICIES.map((policy) => (
           <option key={policy.value} value={policy.value}>
@@ -266,7 +265,7 @@ export function SettingsForm({
               maxLength={80}
               value={values.organizationName}
               onChange={(event) => set('organizationName', event.target.value)}
-              className="w-56 rounded border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} w-56`}
             />
           </Row>
         </Section>
@@ -674,7 +673,7 @@ export function SettingsForm({
               maxLength={80}
               value={values.admanagerProductName}
               onChange={(event) => set('admanagerProductName', event.target.value)}
-              className="w-56 rounded border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} w-56`}
             />
           </Row>
         </Section>
@@ -705,7 +704,7 @@ export function SettingsForm({
             type="button"
             disabled={!canSave(state)}
             onClick={() => void save()}
-            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            className={buttonClass()}
           >
             {saveLabel(state)}
           </button>

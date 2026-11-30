@@ -29,6 +29,7 @@ import {
   MICROSOFT,
   ENTRA_DEVELOPER,
   FABRIC,
+  POWERBI,
   ZOOM,
   ONBASE,
   ONBASE_ADMIN,
@@ -73,6 +74,9 @@ import { oauthEntraAuth } from '@/lib/mcp-tools/entra-developer/entra-auth';
 import { registerFabricTools, FABRIC_MCP_CONNECTOR } from '@/lib/mcp-tools/fabric';
 import { oauthFabricAuth } from '@/lib/mcp-tools/fabric/fabric-auth';
 import { shortFabricScope } from '@/lib/fabric-scopes';
+import { registerPowerBiTools, POWERBI_MCP_CONNECTOR } from '@/lib/mcp-tools/powerbi';
+import { oauthPowerBiAuth } from '@/lib/mcp-tools/powerbi/powerbi-auth';
+import { shortPowerBiScope } from '@/lib/powerbi-scopes';
 import { registerBitbucketTools, BITBUCKET_MCP_CONNECTOR } from '@/lib/mcp-tools/bitbucket';
 import { oauthBitbucketAuth } from '@/lib/mcp-tools/bitbucket/bitbucket-auth';
 import { registerGitHubTools, GITHUB_MCP_CONNECTOR } from '@/lib/mcp-tools/github';
@@ -149,6 +153,9 @@ export interface ConnectorAvailability {
   /** A SEPARATE connector/grant again — the third Entra app registration, Fabric's API alone. */
   fabricAvailable: boolean;
   fabricScopes: string[];
+  /** And again — the fourth Entra app registration, Power BI's API alone. */
+  powerbiAvailable: boolean;
+  powerbiScopes: string[];
   zoomAvailable: boolean;
   zoomScopes: string[];
   confluenceAvailable: boolean;
@@ -296,6 +303,14 @@ export async function resolveConnectorAvailability(
   const fabricAvailable = fabricGrantRow !== undefined;
   const fabricScopes = fabricGrantRow
     ? (fabricGrantRow.granted_scopes ?? fabricGrantRow.requested_scopes).map(shortFabricScope)
+    : [];
+
+  // Power BI: the fourth Entra app registration, on Fabric's rule exactly —
+  // its own grant, a token for Power BI's API alone, scopes named short.
+  const powerbiGrantRow = await grantRow(POWERBI, subject);
+  const powerbiAvailable = powerbiGrantRow !== undefined;
+  const powerbiScopes = powerbiGrantRow
+    ? (powerbiGrantRow.granted_scopes ?? powerbiGrantRow.requested_scopes).map(shortPowerBiScope)
     : [];
 
   // Zoom inverts the rule: the token ALWAYS carries the Marketplace app's
@@ -459,6 +474,8 @@ export async function resolveConnectorAvailability(
     entraDeveloperScopes,
     fabricAvailable,
     fabricScopes,
+    powerbiAvailable,
+    powerbiScopes,
     zoomAvailable,
     zoomScopes,
     confluenceAvailable,
@@ -529,6 +546,7 @@ export function provisionedConnectorsFor(availability: ConnectorAvailability): s
     ...(availability.jiraAdminAvailable ? [JIRA_ADMIN_MCP_CONNECTOR] : []),
     ...(availability.entraDeveloperAvailable ? [ENTRA_DEVELOPER_MCP_CONNECTOR] : []),
     ...(availability.fabricAvailable ? [FABRIC_MCP_CONNECTOR] : []),
+    ...(availability.powerbiAvailable ? [POWERBI_MCP_CONNECTOR] : []),
     ...(availability.bitbucketAvailable ? [BITBUCKET_MCP_CONNECTOR] : []),
     ...(availability.githubAvailable ? [GITHUB_MCP_CONNECTOR] : []),
     ...(availability.salesforceAvailable ? [SALESFORCE_MCP_CONNECTOR] : []),
@@ -573,6 +591,7 @@ export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
   JIRA_ADMIN_MCP_CONNECTOR,
   ENTRA_DEVELOPER_MCP_CONNECTOR,
   FABRIC_MCP_CONNECTOR,
+  POWERBI_MCP_CONNECTOR,
   BITBUCKET_MCP_CONNECTOR,
   GITHUB_MCP_CONNECTOR,
   SALESFORCE_MCP_CONNECTOR,
@@ -631,6 +650,7 @@ export async function registerRenkeiTools(
     jiraAdminAvailable,
     entraDeveloperAvailable,
     fabricAvailable,
+    powerbiAvailable,
     bitbucketAvailable,
     githubAvailable,
     salesforceAvailable,
@@ -870,6 +890,15 @@ export async function registerRenkeiTools(
       withCapabilityGate(server, projection, FABRIC_MCP_CONNECTOR),
       context,
       oauthFabricAuth(context)
+    );
+  }
+  if (powerbiAvailable) {
+    // The fourth Entra app registration, whose token is for Power BI's API
+    // alone. Its scope gate sits inside registerPowerBiTools.
+    await registerPowerBiTools(
+      withCapabilityGate(server, projection, POWERBI_MCP_CONNECTOR),
+      context,
+      oauthPowerBiAuth(context)
     );
   }
   if (bitbucketAvailable || githubAvailable) {

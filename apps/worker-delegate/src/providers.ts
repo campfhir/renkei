@@ -28,6 +28,7 @@ import {
   BitbucketAdapter,
   ENTRA_DEVELOPER,
   FABRIC,
+  POWERBI,
   GenericOAuthAdapter,
   GITHUB,
   GitHubAdapter,
@@ -135,9 +136,9 @@ function atlassian(provider: string): ProviderSpec {
 /**
  * An Entra app registration. Every one refreshes at the directory's own
  * token endpoint; the resource API differs — Graph for Microsoft 365 and
- * Entra Developer, Fabric's own API for Fabric (Entra mints one token per
- * resource, so a Fabric token is never sent to Graph, nor a Graph one to
- * Fabric).
+ * Entra Developer, Fabric's own API for Fabric and Power BI's for Power BI
+ * (Entra mints one token per resource, so a Fabric token is never sent to
+ * Graph, nor a Graph one to Fabric).
  */
 function microsoft(provider: string, apiHosts: string[] = ['graph.microsoft.com']): ProviderSpec {
   return {
@@ -249,6 +250,7 @@ export const PROVIDERS: Readonly<Record<string, ProviderSpec>> = {
   [MICROSOFT]: microsoft(MICROSOFT),
   [ENTRA_DEVELOPER]: microsoft(ENTRA_DEVELOPER),
   [FABRIC]: microsoft(FABRIC, ['api.fabric.microsoft.com']),
+  [POWERBI]: microsoft(POWERBI, ['api.powerbi.com']),
   [WEBEX_USER]: {
     connector: 'webex-user',
     tokenEndpoint: 'https://webexapis.com/v1/access_token',
@@ -342,7 +344,7 @@ export function providerSpec(provider: string): ProviderSpec | null {
  * point the web app's clients at a local stub (`GITHUB_API_BASE_URL`,
  * `BITBUCKET_API_BASE_URL`, `JIRA_ADMIN_API_BASE_URL`,
  * `JIRA_AUTOMATION_API_BASE_URL`, `ENTRA_DEVELOPER_API_BASE_URL`,
- * `FABRIC_API_BASE_URL`): the
+ * `FABRIC_API_BASE_URL`, `POWERBI_API_BASE_URL`): the
  * delegate honors the same variables,
  * so a request to that origin may carry the provider's token too. Unset
  * in production, where only the provider's own hosts are allowed.
@@ -359,6 +361,7 @@ export const STAND_IN_ENV: Readonly<Record<string, string>> = {
   [ATLASSIAN_ADMIN_TOKEN]: 'JIRA_AUTOMATION_API_BASE_URL',
   [ENTRA_DEVELOPER]: 'ENTRA_DEVELOPER_API_BASE_URL',
   [FABRIC]: 'FABRIC_API_BASE_URL',
+  [POWERBI]: 'POWERBI_API_BASE_URL',
 };
 
 /**

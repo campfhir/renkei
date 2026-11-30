@@ -50,6 +50,7 @@
  * there to resume it at all.
  */
 
+import { isChartResultTool } from '@/lib/mockups/chart';
 import {
   streamOrComplete,
   maskCredentialHeaders,
@@ -1792,7 +1793,9 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
             ),
             ...(outcome.isError ? { isError: true } : {}),
             ...(resourceUri ? { uiResourceUri: resourceUri } : {}),
-            ...(resourceUri && 'structuredContent' in outcome
+            // Kept for a card to draw from: a widget's data, or the chart a
+            // tool fetched the rows for (lib/mockups/chart.ts).
+            ...((resourceUri || isChartResultTool(use.name)) && 'structuredContent' in outcome
               ? { structuredContent: outcome.structuredContent }
               : {}),
             // A refused call never ran; its instant answer is not a duration.

@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/file-shares/share-config-fields';
+import { buttonClass } from '@renkei/ui';
 
 export interface ShareConnectionView {
   username: string;
@@ -132,19 +133,15 @@ export default function FileshareList({
   const connect = async (share: ConnectableShareView) => {
     setBusy(true);
     setError(null);
-    const saveError = await sendJson(
-      `/api/fileshares/${share.id}/connection`,
-      'POST',
-      {
-        username: draft.username,
-        password: draft.password,
-        ...(draft.domain ? { domain: draft.domain } : {}),
-        ...(draft.privateKey ? { privateKey: draft.privateKey } : {}),
-        ...(draft.passphrase ? { passphrase: draft.passphrase } : {}),
-        toolAccess: draft.write ? 'read_write' : 'read',
-        allowDelete: draft.write && draft.del,
-      }
-    );
+    const saveError = await sendJson(`/api/fileshares/${share.id}/connection`, 'POST', {
+      username: draft.username,
+      password: draft.password,
+      ...(draft.domain ? { domain: draft.domain } : {}),
+      ...(draft.privateKey ? { privateKey: draft.privateKey } : {}),
+      ...(draft.passphrase ? { passphrase: draft.passphrase } : {}),
+      toolAccess: draft.write ? 'read_write' : 'read',
+      allowDelete: draft.write && draft.del,
+    });
     setBusy(false);
     if (saveError) {
       setError(saveError);
@@ -169,11 +166,10 @@ export default function FileshareList({
       allowDelete: write && del,
     });
     setError(null);
-    const saveError = await sendJson(
-      `/api/fileshares/${share.id}/connection`,
-      'POST',
-      { toolAccess: write ? 'read_write' : 'read', allowDelete: write && del }
-    );
+    const saveError = await sendJson(`/api/fileshares/${share.id}/connection`, 'POST', {
+      toolAccess: write ? 'read_write' : 'read',
+      allowDelete: write && del,
+    });
     if (saveError) {
       setError(saveError);
       patchShare(share.id, previous);
@@ -190,10 +186,7 @@ export default function FileshareList({
     }
     setBusy(true);
     setError(null);
-    const saveError = await sendJson(
-      `/api/fileshares/${share.id}/connection`,
-      'DELETE'
-    );
+    const saveError = await sendJson(`/api/fileshares/${share.id}/connection`, 'DELETE');
     setBusy(false);
     if (saveError) {
       setError(saveError);
@@ -237,7 +230,7 @@ export default function FileshareList({
                     setDraft(EMPTY_DRAFT);
                     setError(null);
                   }}
-                  className="shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  className={`${buttonClass('primary', 'sm')} shrink-0`}
                 >
                   Connect
                 </button>
@@ -344,7 +337,7 @@ export default function FileshareList({
                         setOpenId(null);
                         setError(null);
                       }}
-                      className="rounded-md border border-gray-200 px-2.5 py-1 text-xs hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-900"
+                      className={buttonClass('secondary', 'sm')}
                     >
                       Cancel
                     </button>
@@ -352,7 +345,7 @@ export default function FileshareList({
                       type="button"
                       disabled={busy || !draft.username || (!draft.password && !draft.privateKey)}
                       onClick={() => void connect(share)}
-                      className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                      className={buttonClass('primary', 'sm')}
                     >
                       {busy ? 'Checking credentials…' : 'Connect'}
                     </button>

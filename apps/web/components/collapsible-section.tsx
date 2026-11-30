@@ -20,6 +20,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { Icon, ICONS } from '@/components/icons';
+import Modal from './modal';
 
 const SECTION_FRAME = 'mb-3 rounded-lg border border-gray-200 dark:border-gray-800';
 const SUMMARY_TEXT = 'text-sm font-medium';
@@ -75,31 +76,9 @@ export default function CollapsibleSection({
       </button>
 
       {modalOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          onClick={() => setModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-        >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">{title}</h2>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setModalOpen(false)}
-                className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-              >
-                <Icon path={ICONS.close} />
-              </button>
-            </div>
-            {children}
-          </div>
-        </div>
+        <Modal title={title} onClose={() => setModalOpen(false)}>
+          {children}
+        </Modal>
       ) : null}
     </div>
   );

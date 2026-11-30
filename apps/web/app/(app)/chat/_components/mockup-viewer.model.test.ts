@@ -41,7 +41,7 @@ const reset: ViewerAction = { type: 'zoom-step', direction: 0 };
 
 /** A key or frame message that asks for a change to the viewer (not to close it). */
 function actionOf(command: ViewerCommand | null): ViewerAction {
-  if (!command || command.type === 'close')
+  if (!command || command.type === 'close' || command.type === 'ask')
     throw new Error(`expected an action, got ${command?.type}`);
   return command;
 }
@@ -318,6 +318,13 @@ describe('messages forwarded from inside the mockup', () => {
 
   it('Escape from inside the mockup closes the viewer', () => {
     expect(commandForFrameMessage({ type: 'escape' })).toEqual({ type: 'close' });
+  });
+
+  it('a question the mockup offers is handed on to the chat', () => {
+    expect(commandForFrameMessage({ type: 'ask', text: 'Why did Q3 drop?' })).toEqual({
+      type: 'ask',
+      text: 'Why did Q3 drop?',
+    });
   });
 
   it('the document’s reported height sizes the frame', () => {

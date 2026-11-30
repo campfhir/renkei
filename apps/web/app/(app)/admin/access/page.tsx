@@ -11,6 +11,7 @@ import ShredKeyButton from './shred-key-button';
 import { removeKeyOffered } from './shred-key-button.model';
 import RevokeSessionsButton from './revoke-sessions-button';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { cardClass } from '@renkei/ui';
 
 /**
  * Access: who is connected to what — one table, a row per person and
@@ -34,6 +35,7 @@ const PROVIDER_ICON_KEY: Record<string, string> = {
   microsoft: 'microsoft',
   'entra-developer': 'entra-developer',
   fabric: 'fabric',
+  powerbi: 'powerbi',
   webex: 'webex',
   zoom: 'zoom',
   onbase: 'onbase',
@@ -141,7 +143,9 @@ export default async function AccessPage(): Promise<React.ReactNode> {
 
       <CoachTarget name="admin-access-table">
         {sorted.length === 0 ? (
-          <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+          <div
+            className={`${cardClass('lg')} text-center text-sm text-gray-600 dark:text-gray-400`}
+          >
             Nobody yet — people appear when they first sign in.
           </div>
         ) : (

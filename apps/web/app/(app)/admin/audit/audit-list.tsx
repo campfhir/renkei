@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { grantProviderLabel } from '@/lib/provider-labels';
+import { cardClass } from '@renkei/ui';
 
 export interface AuditEventRow {
   id: string;
@@ -107,7 +108,7 @@ export default function AuditList({ events }: { events: AuditEventRow[] }) {
       {[...byDay.entries()].map(([day, dayEvents]) => (
         <section key={day}>
           <h2 className="mb-2 text-sm font-semibold text-gray-500">{day}</h2>
-          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white dark:divide-gray-900 dark:border-gray-800 dark:bg-gray-950">
+          <ul className={`${cardClass('none')} divide-y divide-gray-100 dark:divide-gray-900`}>
             {dayEvents.map((event) => (
               <li
                 key={event.id}

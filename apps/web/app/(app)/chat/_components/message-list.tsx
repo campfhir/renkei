@@ -44,7 +44,6 @@ import ExternalLink from '@/components/external-link';
 import type { CompactionProgress, SubagentProgress } from '@/lib/chat/stream-events';
 import { segment, type Segment, type ToolResult, type WorkStep } from '@/lib/chat/segment';
 import { promptText } from '@/lib/chat/copy-text';
-import { useDismiss } from '@/lib/use-dismiss';
 import { imageArtifactFor } from '@/lib/chat/image-artifact';
 import type {
   AttachmentView,
@@ -109,6 +108,7 @@ import { isAskFormAnswers } from '@/lib/chat/ask-form';
 import { formLaterOf, type AskFormLater } from './ask-form-card.model';
 import WidgetCard from './widget-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 /** A call's line as the model words it: a sentence, or a verb and the tool's name. */
 function CallLineText({ line, name }: { line: CallLine; name: string }) {
@@ -179,6 +179,7 @@ export default function MessageList({
   onShowSubagent = null,
   onWidgetDecision = null,
   onAnswerForm = null,
+  onAskFromMockup = null,
   onReplyToAgent = null,
   artifacts = [],
 }: {
@@ -205,6 +206,8 @@ export default function MessageList({
   onWidgetDecision?: ((outcome: WidgetModelContextOutcome) => void) | null;
   /** Send a form's answers as the person's next message (chat_ask_form); null when they cannot send. */
   onAnswerForm?: ((text: string) => Promise<boolean>) | null;
+  /** A mockup or chart offered a follow-up question: it goes to the message box, unsent. */
+  onAskFromMockup?: ((question: string) => void) | null;
   /** The chat's files tools produced; an image call finds its picture among them. */
   artifacts?: AttachmentView[];
 }) {
@@ -280,6 +283,7 @@ export default function MessageList({
                 onReplyToAgent={onReplyToAgent}
                 onWidgetDecision={onWidgetDecision}
                 onAnswerForm={onAnswerForm}
+                onAskFromMockup={onAskFromMockup}
                 formLater={formLaterOf(promptTexts(turns[groupIndex + 1]))}
                 artifacts={artifacts}
                 resultRows={resultRows}
@@ -420,7 +424,7 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
   }, []);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'close-menu' }), []);
-  useDismiss(state.menuOpen, ref, close);
+  useMenu(state.menuOpen, ref, close);
   const menu = copyMenu(text, more);
   return (
     <div ref={ref} className="relative flex items-center">
@@ -449,7 +453,7 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
             // last thing above the composer.
             <div
               role="menu"
-              className="absolute bottom-full left-0 z-40 mb-1 w-56 rounded-lg border border-gray-200 bg-white p-1 text-sm text-gray-700 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              className={`${menuClass()} absolute bottom-full left-0 z-40 mb-1 w-56 p-1 text-sm text-gray-700 dark:text-gray-300`}
             >
               {menu.map((choice) => (
                 <button
@@ -460,7 +464,7 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
                     dispatch({ type: 'picked' });
                     copy(choice.text);
                   }}
-                  className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                  className={`${menuItemClass()} block w-full`}
                 >
                   {choice.label}
                 </button>
@@ -489,6 +493,7 @@ function Reply({
   onReplyToAgent,
   onWidgetDecision,
   onAnswerForm,
+  onAskFromMockup,
   formLater,
   artifacts,
   resultRows,
@@ -509,6 +514,7 @@ function Reply({
   onReplyToAgent: ((agent: AskableAgent) => void) | null;
   onWidgetDecision: ((outcome: WidgetModelContextOutcome) => void) | null;
   onAnswerForm: ((text: string) => Promise<boolean>) | null;
+  onAskFromMockup: ((question: string) => void) | null;
   /** What came after this reply's forms in the thread. */
   formLater: AskFormLater;
   artifacts: AttachmentView[];
@@ -635,6 +641,7 @@ function Reply({
                 chatId={chatId}
                 toolUseId={part.step.block.id}
                 request={part.request}
+                onAsk={onAskFromMockup ?? undefined}
               />
             );
           case 'widget': {
@@ -996,7 +1003,7 @@ function SubagentCard({
           <button
             type="button"
             onClick={() => onShow(step.block.id)}
-            className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+            className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
           >
             <Icon path={ICONS.history} className="h-3.5 w-3.5" />
             {view.transcriptLabel}
@@ -1154,7 +1161,7 @@ function MilestoneCard({
               <button
                 type="button"
                 onClick={() => code.onShowCommit(commit.sha)}
-                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
               >
                 <Icon path={ICONS.diff} className="h-3.5 w-3.5" />
                 View diff
@@ -1163,7 +1170,7 @@ function MilestoneCard({
             {view.link ? (
               <ExternalLink
                 href={view.link.url}
-                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-0.5 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
               >
                 <Icon path={ICONS.externalLink} className="h-3.5 w-3.5" />
                 {view.link.label}
@@ -1227,23 +1234,8 @@ function PermissionCard({
     // card away; nothing to reset here.
   };
   // An open menu shuts on Escape or a press anywhere outside the buttons.
-  useEffect(() => {
-    if (state.menu === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch({ type: 'close-menu' });
-    };
-    const onPointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !groupRef.current?.contains(event.target)) {
-        dispatch({ type: 'close-menu' });
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [state.menu]);
+  const closeMenu = useCallback(() => dispatch({ type: 'close-menu' }), []);
+  useMenu(state.menu !== null, groupRef, closeMenu);
   const cardAnchor = useCoachAnchor('chat-permission-card');
   const segment = 'px-3 py-1.5 text-xs font-medium disabled:cursor-default disabled:opacity-50';
   const tones = {
@@ -1332,7 +1324,7 @@ function PermissionCard({
                         id={menuId}
                         role="menu"
                         aria-label={button.side === 'allow' ? 'Allow' : 'Deny'}
-                        className="absolute bottom-full left-0 z-20 mb-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-800 dark:bg-gray-950"
+                        className={`${menuClass()} absolute bottom-full left-0 z-20 mb-1 w-56 py-1`}
                       >
                         {button.more.map((choice) => (
                           <button
@@ -1340,7 +1332,7 @@ function PermissionCard({
                             type="button"
                             role="menuitem"
                             onClick={() => void decide(choice.decision)}
-                            className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900"
+                            className={`${menuItemClass()} flex w-full items-start gap-2 focus-visible:bg-gray-100 dark:focus-visible:bg-gray-900`}
                           >
                             <Icon
                               path={GLYPHS[choice.glyph]}

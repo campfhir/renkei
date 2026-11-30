@@ -10,6 +10,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { codeIndexHref } from './code-index.model';
+import { fieldClass } from '@renkei/ui';
 
 export default function CodeSearch({ initialQ }: { initialQ: string }) {
   const router = useRouter();
@@ -34,7 +35,7 @@ export default function CodeSearch({ initialQ }: { initialQ: string }) {
       onChange={(event) => setValue(event.target.value)}
       placeholder="Search projects"
       aria-label="Search code projects"
-      className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 sm:max-w-xs"
+      className={`${fieldClass()} sm:max-w-xs`}
     />
   );
 }

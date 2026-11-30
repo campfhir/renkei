@@ -23,6 +23,7 @@ import { SALESFORCE_ADMIN_KIND } from '@/lib/salesforce-kinds';
 import LocalTime from '@/components/local-time';
 import { ChangeStatePill, ValidationPill, validationState } from '../change-status';
 import ChangeActions, { RefreshWhileRunning } from './change-actions';
+import { badgeToneClass } from '@renkei/ui';
 
 /** A component's Metadata API type, as the review page names it. */
 const TYPE_LABELS: Record<string, string> = {
@@ -342,7 +343,7 @@ export default async function SalesforceAdminChangePage({
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
                       component.action === 'delete'
-                        ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                        ? badgeToneClass('red')
                         : 'bg-gray-100 dark:bg-gray-800'
                     }`}
                   >

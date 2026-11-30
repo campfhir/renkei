@@ -19,6 +19,7 @@
 
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { openToolsDialog } from './support/tools-dialog';
 
 const SCREENS = path.join(import.meta.dirname, '..', 'test-results', 'screens');
 
@@ -43,7 +44,9 @@ test('a new chat in a project starts from the project’s toolset, not the perso
   await page.goto(`/chat/new?project=${projectId}`);
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
 
-  await page.getByRole('button', { name: 'Tools', exact: true }).click();
+  await openToolsDialog(page, () =>
+    page.getByRole('button', { name: 'Tools', exact: true }).click()
+  );
   const dialog = page.getByRole('dialog', { name: 'Tools' });
   await expect(page.getByRole('checkbox', { name: /Renkei agents/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Renkei cards/ })).not.toBeChecked();

@@ -19,6 +19,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
 import { chatTitleReducer, commitRename, initChatTitle } from './chat-title.model';
+import { iconButtonClass } from '@renkei/ui';
 
 export default function ChatTitle({
   title,
@@ -104,7 +105,7 @@ export default function ChatTitle({
               onClick={start}
               aria-label="Rename chat"
               title="Rename"
-              className="hidden shrink-0 rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 lg:inline-flex lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 dark:hover:bg-gray-900 dark:hover:text-gray-200"
+              className={`${iconButtonClass('sm')} hidden shrink-0 lg:inline-flex lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100`}
             >
               <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
             </button>

@@ -5,6 +5,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { loadVoiceAvailability } from '@/lib/voice/availability';
 import { PreferencesSectionBody } from '../section-body';
 import VoiceForm from '../voice-form';
+import { cardClass } from '@renkei/ui';
 
 /** Preferences › Voice: the voice that reads replies and the language it listens for. */
 export default async function VoicePage(): Promise<React.ReactNode> {
@@ -23,7 +24,7 @@ export default async function VoicePage(): Promise<React.ReactNode> {
           defaults={{ voice: voice.defaultVoice, locale: voice.defaultLocale }}
         />
       ) : (
-        <p className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+        <p className={`${cardClass()} text-sm text-gray-600 dark:text-gray-400`}>
           Your organization has no voice service set up, so there is nothing to choose here yet.
         </p>
       )}

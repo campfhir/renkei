@@ -18,6 +18,7 @@ import {
   showsSkipHint,
 } from './question-actions.model';
 import { FormNodeView } from './question-form';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * The decision controls of a QUESTION card — an `ask_person` call's form,
@@ -102,11 +103,7 @@ export default function QuestionActions({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => void submit()}
-          disabled={busy || pending}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
+        <button onClick={() => void submit()} disabled={busy || pending} className={buttonClass()}>
           {sendLabel(fields)}
         </button>
       </div>

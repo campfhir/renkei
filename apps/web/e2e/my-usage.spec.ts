@@ -18,8 +18,6 @@ import { createChat, send } from './support/chat';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-const COLD = { timeout: 30_000 };
-
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -51,7 +49,7 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
 
     await page.goto('/utilization');
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'My usage' })).toBeVisible(COLD);
+    await expect(main.getByRole('heading', { name: 'My usage' })).toBeVisible();
 
     // The org page's buckets, for me: the surface split, calendar, models, agents and tools.
     await expect(main.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();

@@ -15,7 +15,9 @@ import {
   type CardState,
 } from './mockup-card.model';
 
-const card = (width = 1024, height: number | null = null) => initCard({ width, height });
+const card = (width = 1024, height: number | null = null) =>
+  initCard({ width, height, interactive: false });
+const liveCard = () => initCard({ width: 720, height: null, interactive: true });
 const run = (actions: CardAction[], from: CardState = card()) => actions.reduce(cardReducer, from);
 
 describe('fitting the design into the card', () => {
@@ -106,5 +108,28 @@ describe('opening it full screen', () => {
     ]);
     const after = run([{ type: 'open' }, { type: 'close' }], before);
     expect(cardLayout(after)).toEqual(cardLayout(before));
+  });
+});
+
+describe('a live card (a chart, a small tool)', () => {
+  it('is laid out at the card’s own width, at full size', () => {
+    const state = run([{ type: 'measured', width: 500 }], liveCard());
+    expect(cardLayout(state)).toMatchObject({ scale: 1, frameWidth: 500, left: 0 });
+  });
+
+  it('is shown whole however tall it is: a crop would hide what is there to press', () => {
+    const state = run(
+      [
+        { type: 'measured', width: 500 },
+        { type: 'frame-size', height: 900 },
+      ],
+      liveCard()
+    );
+    expect(cardLayout(state)).toMatchObject({ shownHeight: 900, cropped: false });
+  });
+
+  it('a design to look at keeps the width it was designed at', () => {
+    const state = run([{ type: 'measured', width: 500 }]);
+    expect(cardLayout(state).frameWidth).toBe(1024);
   });
 });

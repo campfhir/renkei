@@ -69,7 +69,11 @@ export type ViewerAction =
   | { type: 'copy-reset' };
 
 /** What a key or a frame message asks of the viewer: an action, or to close. */
-export type ViewerCommand = ViewerAction | { type: 'close' };
+export type ViewerCommand =
+  | ViewerAction
+  | { type: 'close' }
+  /** The mockup offered the chat a question: it is handed on, and the viewer closes over the message box. */
+  | { type: 'ask'; text: string };
 
 export function initViewer(request: Pick<MockupRequest, 'width' | 'height'>): ViewerState {
   return {
@@ -157,6 +161,8 @@ export function commandForFrameMessage(message: FrameMessage): ViewerCommand {
       return { type: 'zoom-step', direction: message.direction };
     case 'escape':
       return { type: 'close' };
+    case 'ask':
+      return { type: 'ask', text: message.text };
   }
 }
 

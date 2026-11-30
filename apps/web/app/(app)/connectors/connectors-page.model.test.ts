@@ -77,6 +77,7 @@ describe('the connectors page sections', () => {
       'zoom',
       'entra-developer',
       'fabric',
+      'powerbi',
       'teams',
       'webex',
       'confluence',
@@ -99,6 +100,7 @@ describe('the connectors page sections', () => {
       'microsoft',
       'entra-developer',
       'fabric',
+      'powerbi',
       'zoom',
       'github',
       'hyland',
@@ -124,6 +126,15 @@ describe('the connectors page sections', () => {
     expect(sections({ shown: new Set(['fabric']), grants: new Set(['fabric']) }).settled).toEqual([
       'fabric',
     ]);
+  });
+
+  it('Power BI is its own consent too: neither Microsoft 365 nor Fabric settles it', () => {
+    expect(
+      sections({ shown: new Set(['fabric', 'powerbi']), grants: new Set(['microsoft', 'fabric']) })
+    ).toMatchObject({ needsSetup: ['powerbi'], settled: ['fabric'] });
+    expect(sections({ shown: new Set(['powerbi']), grants: new Set(['powerbi']) }).settled).toEqual(
+      ['powerbi']
+    );
   });
 
   it('the browser secrets card is never something to set up', () => {

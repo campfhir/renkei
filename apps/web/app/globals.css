@@ -1,6 +1,13 @@
 @import 'tailwindcss';
 
 /*
+ * The shared components (packages/ui) are styled with Tailwind classes
+ * too, and sit outside this app's directory, where Tailwind does not look
+ * on its own: without this line their classes would never be generated.
+ */
+@source '../../../packages/ui/src';
+
+/*
  * `dark:` normally follows `prefers-color-scheme` alone. A person's own
  * Appearance choice (see @renkei/user-prefs' theme preference) is applied
  * as `data-theme` on <html> by app/theme-script.tsx before first paint, so

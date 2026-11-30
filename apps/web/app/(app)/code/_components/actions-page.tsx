@@ -48,6 +48,7 @@ import {
   type ActionsPageSetup,
 } from './actions-page.model';
 import { textRows, type Committed } from './pipelines-page.model';
+import { buttonClass } from '@renkei/ui';
 
 const STATE_TONE: Record<HostPipelineRun['state'], PillTone> = {
   success: 'green',
@@ -165,7 +166,7 @@ export default function ActionsPage({
       type="button"
       disabled={busy || setup === null}
       onClick={() => void reload()}
-      className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+      className={buttonClass('secondary', 'sm')}
     >
       Refresh
     </button>

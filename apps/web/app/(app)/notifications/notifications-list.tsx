@@ -23,7 +23,7 @@
  *  - Any Delete           → modal confirmation before the API call.
  */
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ConnectorIcon from '@/components/connector-icon';
@@ -55,6 +55,8 @@ import {
   visibleRows,
   type NotificationCard,
 } from './notifications-list.model';
+import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 export type { NotificationCard } from './notifications-list.model';
 
@@ -93,29 +95,10 @@ export default function NotificationsList({
   const allSelected = allSelectedOf(state, rows);
   const isUnread = (row: NotificationCard) => isUnreadIn(state, row);
 
-  // One open menu at a time; outside click or Escape closes it — the same
-  // choreography as the nav's avatar menu.
-  useEffect(() => {
-    if (!menuFor) return;
-    const onDown = (event: MouseEvent) => {
-      if (
-        menuRef.current &&
-        event.target instanceof Node &&
-        !menuRef.current.contains(event.target)
-      ) {
-        dispatch({ type: 'menuClosed' });
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch({ type: 'menuClosed' });
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [menuFor]);
+  // One open menu at a time; a press outside or Escape closes it, and the
+  // arrow keys walk its items (useMenu).
+  const closeMenu = useCallback(() => dispatch({ type: 'menuClosed' }), []);
+  useMenu(Boolean(menuFor), menuRef, closeMenu);
 
   // Escape closes the confirm dialog (the reducer ignores it mid-delete).
   useEffect(() => {
@@ -282,7 +265,7 @@ export default function NotificationsList({
             disabled={state.markingAll}
             onClick={() => void markAllRead()}
             {...markAllAnchor}
-            className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+            className={`${buttonClass('secondary')} flex items-center gap-1.5`}
           >
             <Icon path={ICONS.check} className="h-4 w-4" />
             {state.markingAll ? 'Marking…' : 'Mark all as read'}
@@ -495,7 +478,7 @@ export default function NotificationsList({
                           ref={menuRef}
                           role="menu"
                           onClick={(event) => event.stopPropagation()}
-                          className="absolute right-0 top-8 z-40 w-44 rounded-lg border border-gray-200 bg-white py-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+                          className={`${menuClass()} absolute right-0 top-8 z-40 w-44 py-1 text-sm`}
                         >
                           {row.refUrl ? (
                             <a
@@ -541,7 +524,7 @@ export default function NotificationsList({
                               dispatch({ type: 'menuClosed' });
                               void setRead([row.id], unread);
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+                            className={`${menuItemClass()} flex w-full items-center gap-2`}
                           >
                             <Icon
                               path={unread ? ICONS.check : ICONS.unreadDot}
@@ -556,7 +539,7 @@ export default function NotificationsList({
                               dispatch({ type: 'menuClosed' });
                               toggle(row.id);
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+                            className={`${menuItemClass()} flex w-full items-center gap-2`}
                           >
                             <Icon path={ICONS.checkbox} className="h-4 w-4" />
                             Select
@@ -626,7 +609,7 @@ export default function NotificationsList({
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'selectNone' })}
-                  className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={`${buttonClass('secondary')} flex items-center gap-1.5`}
                 >
                   <Icon path={ICONS.checkbox} className="h-4 w-4" />
                   Select none
@@ -635,7 +618,7 @@ export default function NotificationsList({
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'selectAll', ids: visible.map((row) => row.id) })}
-                  className="flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                  className={`${buttonClass('secondary')} flex items-center gap-1.5`}
                 >
                   <Icon path={ICONS.checkboxChecked} className="h-4 w-4" />
                   Select all
@@ -675,7 +658,7 @@ export default function NotificationsList({
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'deleteAsked', ids: [...selected] })}
-                className="flex items-center justify-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700"
+                className={`${buttonClass('dangerSolid')} flex items-center justify-center gap-1.5`}
               >
                 <Icon path={ICONS.trash} className="h-4 w-4" />
                 Delete
@@ -687,44 +670,36 @@ export default function NotificationsList({
 
       {/* Delete confirmation — every delete path funnels through here. */}
       {confirming ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm delete"
-          onClick={() => {
-            dispatch({ type: 'deleteCancelled' });
-          }}
+        <Modal
+          title={wording.title}
+          label="Confirm delete"
+          size="sm"
+          dismissible={!busy}
+          onClose={() => dispatch({ type: 'deleteCancelled' })}
         >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-4 shadow-xl dark:border-gray-800 dark:bg-gray-950"
-          >
-            <h2 className="text-base font-semibold">{wording.title}</h2>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              {wording.body} from your feed for good. This doesn’t undo anything the agent did.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => dispatch({ type: 'deleteCancelled' })}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void deleteIds(confirming)}
-                className="flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                <Icon path={ICONS.trash} className="h-4 w-4" />
-                {busy ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {wording.body} from your feed for good. This doesn’t undo anything the agent did.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => dispatch({ type: 'deleteCancelled' })}
+              className={buttonClass('secondary')}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void deleteIds(confirming)}
+              className={`${buttonClass('dangerSolid')} flex items-center gap-1.5`}
+            >
+              <Icon path={ICONS.trash} className="h-4 w-4" />
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

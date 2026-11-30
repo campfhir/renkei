@@ -8,6 +8,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { DialogFooter } from './chat-nav';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export interface LibraryListItem {
   id: string;
@@ -54,7 +55,7 @@ export default function LibrariesIndex({ libraries }: { libraries: LibraryListIt
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+          className={buttonClass()}
           {...newAnchor}
         >
           New library
@@ -89,14 +90,14 @@ export default function LibrariesIndex({ libraries }: { libraries: LibraryListIt
               placeholder="Name"
               maxLength={200}
               required
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <input
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Description (optional)"
               maxLength={2000}
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm')}
             />
             <ScopeSelect value={scope} onChange={setScope} />
             <DialogFooter
@@ -174,7 +175,7 @@ export function ScopeSelect({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value === 'code' ? 'code' : 'any')}
-        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm')}
       >
         <option value="any">Every chat</option>
         <option value="code">Code projects only</option>

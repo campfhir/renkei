@@ -23,6 +23,7 @@ import { modelLabel } from '@/lib/agents/model-label';
 import AdminAgentToggle from './[agentId]/admin-agent-toggle';
 import { sortAgentRows, type OversightSortKey } from './oversight-sort';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { cardClass, fieldClass } from '@renkei/ui';
 
 export type RunBuckets = UsageBuckets;
 
@@ -36,9 +37,19 @@ const SORTS: { key: OversightSortKey; label: string }[] = [
 
 const number = (value: number) => value.toLocaleString('en-US');
 
-const CARD = 'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+const CARD = cardClass();
 
-export default function OversightCards({ agents, runsByAgent, failuresByAgent, tokensByAgent, totals, failureTotals, tokenTotals, tokensByModel, dailyCap }: {
+export default function OversightCards({
+  agents,
+  runsByAgent,
+  failuresByAgent,
+  tokensByAgent,
+  totals,
+  failureTotals,
+  tokenTotals,
+  tokensByModel,
+  dailyCap,
+}: {
   agents: AdminAgentRow[];
   runsByAgent: Record<string, RunBuckets>;
   failuresByAgent: Record<string, RunBuckets>;
@@ -78,7 +89,7 @@ export default function OversightCards({ agents, runsByAgent, failuresByAgent, t
               const chosen = SORTS.find((sort) => sort.key === event.target.value);
               if (chosen) setSortKey(chosen.key);
             }}
-            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+            className={fieldClass('xs', true)}
           >
             {SORTS.map((sort) => (
               <option key={sort.key} value={sort.key}>

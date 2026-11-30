@@ -8,7 +8,14 @@
  * SVG — and gets back a document that needs nothing from the network:
  * Tailwind's browser build and, for React, the React runtime are inlined,
  * so a mockup renders the same offline and behind the organization's
- * proxy, and nothing it loads can leave the page.
+ * proxy, and nothing it loads can leave the page. A React mockup may also
+ * import Renkei's own components (`@renkei/ui`, packages/ui), inlined the
+ * same way, so what it shows looks like the app.
+ *
+ * A mockup that follows the theme (request.ts's `followsTheme`) is drawn
+ * light or dark as the person's page is: the frame names the theme in its
+ * URL, and the document carries it as `data-theme`, which `dark:` classes
+ * answer to exactly as in the app.
  *
  * The document is untrusted code (the model wrote it, possibly from
  * text an attacker planted in a ticket), so it runs locked down twice
@@ -22,16 +29,19 @@
  * A small script the host controls rides inside every document
  * (`HOST_SCRIPT`): it reports the page's height so the card can fit it,
  * forwards zoom and Escape so the fullscreen viewer works while the
- * mockup has focus, and stops links and forms from navigating the frame.
+ * mockup has focus, stops links and forms from navigating the frame, and
+ * gives the mockup its one way to speak to the chat: `renkei.ask(question)`
+ * offers a follow-up, which the chat puts in the person's message box for
+ * them to send or not (lib/mockups/message.ts's `offeredQuestion`).
  */
 
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { build, type BuildFailure, type Message } from 'esbuild';
-import { MOCKUP_MESSAGE_SOURCE } from './message';
-import type { MockupRequest } from './request';
+import { build, type BuildFailure, type Message, type Plugin } from 'esbuild';
+import { ASK_MAX_CHARS, MOCKUP_MESSAGE_SOURCE } from './message';
+import { MOCKUP_UI_MODULE, followsTheme, type MockupRequest, type MockupTheme } from './request';
 
 export type MockupBuild = { ok: true; html: string } | { ok: false; message: string };
 
@@ -103,6 +113,15 @@ const HOST_SCRIPT = `
   }
   schedule();
 
+  // What a mockup may say to the chat: offer a question. The chat puts it
+  // in the person's message box; it is never sent from here.
+  window.renkei = {
+    ask: function (question) {
+      if (typeof question !== 'string') return;
+      send({ type: 'ask', text: question.slice(0, ${ASK_MAX_CHARS}) });
+    }
+  };
+
   document.addEventListener('click', function (event) {
     var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
     if (link && (link.getAttribute('href') || '').charAt(0) !== '#') event.preventDefault();
@@ -140,9 +159,23 @@ const HOST_SCRIPT = `
 })();
 `;
 
-/** Under Tailwind's own layers, on a white page: mockups are drawn for one, whatever the chat's theme. */
-const BASE_CSS =
-  ':root{color-scheme:light}html,body{margin:0;background:#fff;color:#111827}body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}';
+const FONT_CSS =
+  'body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}';
+
+/** Under Tailwind's own layers: the page a mockup is drawn on, white unless it follows a dark theme. */
+const BASE_CSS: Record<MockupTheme, string> = {
+  light: `:root{color-scheme:light}html,body{margin:0;background:#fff;color:#111827}${FONT_CSS}`,
+  // The app's own dark surface and text (app/globals.css).
+  dark: `:root{color-scheme:dark}html,body{margin:0;background:#0a0a0a;color:#ededed}${FONT_CSS}`,
+};
+
+/**
+ * `dark:` answers to `data-theme`, as in the app (app/globals.css), not to
+ * the system's setting: a mockup on a white page stays light on a machine
+ * set to dark.
+ */
+const DARK_VARIANT_CSS =
+  "@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));";
 
 const SVG_CSS = 'svg{display:block;max-width:100%;height:auto}';
 
@@ -152,6 +185,7 @@ const SVG_CSS = 'svg{display:block;max-width:100%;height:auto}';
 const HOST_GLOBAL = '__RENKEI_MOCKUP__';
 
 const HOST_MODULES: Record<string, string> = {
+  [MOCKUP_UI_MODULE]: `module.exports = window.${HOST_GLOBAL}.ui;`,
   react: `module.exports = window.${HOST_GLOBAL}.React;`,
   'react/jsx-runtime': `module.exports = window.${HOST_GLOBAL}.jsx;`,
   'react/jsx-dev-runtime': `module.exports = window.${HOST_GLOBAL}.jsx;`,
@@ -191,7 +225,72 @@ function reactRuntimeSource(): Promise<string> {
 }
 
 function notAvailable(path: string): string {
-  return `Cannot import "${path}": a mockup is one self-contained file and only "react" is available. Inline anything else — icons as SVG, data as constants.`;
+  return `Cannot import "${path}": a mockup is one self-contained file and only "react" and "${MOCKUP_UI_MODULE}" (Renkei's own components) are available. Inline anything else — icons as SVG, data as constants.`;
+}
+
+/** What a compiled file finds on the page instead of bundling: React, and Renkei's components. */
+const hostModules: Plugin = {
+  name: 'mockup-imports',
+  setup(hooks) {
+    // Only React and Renkei's components are on the page. Anything else — a
+    // package, another file, a URL — would be a network fetch or a file read
+    // the mockup has no business making, and is said so plainly.
+    hooks.onResolve({ filter: /.*/ }, (args) => {
+      if (args.kind === 'entry-point') return null;
+      if (args.path in HOST_MODULES) return { path: args.path, namespace: 'host' };
+      return { errors: [{ text: notAvailable(args.path) }] };
+    });
+    hooks.onLoad({ filter: /.*/, namespace: 'host' }, (args) => ({
+      contents: HOST_MODULES[args.path],
+      loader: 'js',
+    }));
+  },
+};
+
+let uiRuntime: Promise<string> | null = null;
+
+/**
+ * Renkei's components (packages/ui), once per process, on the page beside
+ * React and using the page's React rather than a second copy.
+ */
+function uiRuntimeSource(): Promise<string> {
+  uiRuntime ??= build({
+    stdin: {
+      contents: `import * as ui from '${MOCKUP_UI_MODULE}';\nwindow.${HOST_GLOBAL}.ui = ui;`,
+      resolveDir: process.cwd(),
+      sourcefile: 'mockup-ui.js',
+    },
+    bundle: true,
+    minify: true,
+    write: false,
+    format: 'iife',
+    platform: 'browser',
+    target: 'es2020',
+    jsx: 'automatic',
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'page-react',
+        setup(hooks) {
+          hooks.onResolve({ filter: /^react(\/jsx(-dev)?-runtime)?$/ }, (args) => ({
+            path: args.path,
+            namespace: 'host',
+          }));
+          hooks.onLoad({ filter: /.*/, namespace: 'host' }, (args) => ({
+            contents: HOST_MODULES[args.path],
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+  }).then(
+    (result) => result.outputFiles[0].text,
+    (error: unknown) => {
+      uiRuntime = null;
+      throw error;
+    }
+  );
+  return uiRuntime;
 }
 
 function describeMessage(message: Message): string {
@@ -203,13 +302,16 @@ function isBuildFailure(error: unknown): error is BuildFailure {
   return error instanceof Error && 'errors' in error && Array.isArray(error.errors);
 }
 
-const compiled = new Map<string, string>();
+const compiled = new Map<string, { js: string; ui: boolean }>();
 const COMPILED_KEEP = 40;
 
-/** The component's source as one script that defines `__mockup.default`, or what is wrong with it. */
+/**
+ * The component's source as one script that defines `__mockup.default`
+ * (and whether it uses Renkei's components), or what is wrong with it.
+ */
 async function compileComponent(
   source: string
-): Promise<{ ok: true; js: string } | { ok: false; message: string }> {
+): Promise<{ ok: true; js: string; ui: boolean } | { ok: false; message: string }> {
   if (!/\bexport\s+default\b/.test(source)) {
     return {
       ok: false,
@@ -219,7 +321,7 @@ async function compileComponent(
   }
   const key = createHash('sha256').update(source).digest('hex');
   const known = compiled.get(key);
-  if (known !== undefined) return { ok: true, js: known };
+  if (known !== undefined) return { ok: true, ...known };
   try {
     const result = await build({
       stdin: {
@@ -237,27 +339,7 @@ async function compileComponent(
       target: 'es2020',
       jsx: 'automatic',
       logLevel: 'silent',
-      plugins: [
-        {
-          name: 'mockup-imports',
-          setup(hooks) {
-            // Only React is on the page. Anything else — a package, another
-            // file, a URL — would be a network fetch or a file read the
-            // mockup has no business making, and is said so plainly.
-            hooks.onResolve({ filter: /.*/ }, (args) => {
-              if (args.kind === 'entry-point') return null;
-              if (args.path in HOST_MODULES) return { path: args.path, namespace: 'host' };
-              return {
-                errors: [{ text: notAvailable(args.path) }],
-              };
-            });
-            hooks.onLoad({ filter: /.*/, namespace: 'host' }, (args) => ({
-              contents: HOST_MODULES[args.path],
-              loader: 'js',
-            }));
-          },
-        },
-      ],
+      plugins: [hostModules],
     });
     // esbuild leaves a URL import (https://…) as an external import without
     // asking the resolver above; the page's CSP would refuse to load it, but a
@@ -266,13 +348,16 @@ async function compileComponent(
       const external = input.imports.find((entry) => entry.external === true);
       if (external) return { ok: false, message: notAvailable(external.path) };
     }
-    const js = result.outputFiles[0].text;
+    const built = {
+      js: result.outputFiles[0].text,
+      ui: `host:${MOCKUP_UI_MODULE}` in result.metafile.inputs,
+    };
     if (compiled.size >= COMPILED_KEEP) {
       const oldest = compiled.keys().next();
       if (!oldest.done) compiled.delete(oldest.value);
     }
-    compiled.set(key, js);
-    return { ok: true, js };
+    compiled.set(key, built);
+    return { ok: true, ...built };
   } catch (error) {
     if (isBuildFailure(error) && error.errors.length > 0) {
       return {
@@ -298,15 +383,18 @@ const MOUNT_SCRIPT = `
 
 // ── Assembly ─────────────────────────────────────────────────────────────
 
-function head(request: MockupRequest, extra = ''): string {
+function head(request: MockupRequest, theme: MockupTheme, extra = ''): string {
   const tailwind = request.format !== 'svg';
   return [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="color-scheme" content="light">',
+    `<meta name="color-scheme" content="${theme}">`,
+    // On <html>, whoever wrote that element: a whole document of the model's has its own.
+    `<script>document.documentElement.setAttribute('data-theme','${theme}')</script>`,
     `<title>${escapeText(request.title)}</title>`,
-    `<style>${BASE_CSS}${request.format === 'svg' ? SVG_CSS : ''}</style>`,
+    `<style>${BASE_CSS[theme]}${request.format === 'svg' ? SVG_CSS : ''}</style>`,
     tailwind ? `<script>${inlineScript(tailwindSource())}</script>` : '',
+    tailwind ? `<style type="text/tailwindcss">${DARK_VARIANT_CSS}</style>` : '',
     // Tailwind's browser build reads this: plain CSS passes through it, and
     // @apply, @theme and the rest of the directives work as in a project.
     request.css
@@ -321,8 +409,8 @@ function escapeText(text: string): string {
 }
 
 /** The document for an HTML source — a whole page, or just what would sit in its <body>. */
-function htmlDocument(request: MockupRequest): string {
-  const headHtml = head(request);
+function htmlDocument(request: MockupRequest, theme: MockupTheme): string {
+  const headHtml = head(request, theme);
   const tail = `<script>${inlineScript(HOST_SCRIPT)}</script>`;
   const { source } = request;
   if (/<html[\s>]/i.test(source)) {
@@ -336,18 +424,28 @@ function htmlDocument(request: MockupRequest): string {
   return `<!doctype html><html><head>${headHtml}</head><body>${source}${tail}</body></html>`;
 }
 
-export async function buildMockupDocument(request: MockupRequest): Promise<MockupBuild> {
+/**
+ * The document, drawn for `theme` — which only a mockup that follows the
+ * theme takes up; any other is on its white page whatever is asked.
+ */
+export async function buildMockupDocument(
+  request: MockupRequest,
+  asked: MockupTheme = 'light'
+): Promise<MockupBuild> {
+  const theme = followsTheme(request) ? asked : 'light';
   if (request.format === 'react') {
     const component = await compileComponent(request.source);
     if (!component.ok) return component;
     const runtime = await reactRuntimeSource();
+    const ui = component.ui ? `<script>${inlineScript(await uiRuntimeSource())}</script>` : '';
     return {
       ok: true,
       html:
-        `<!doctype html><html><head>${head(request)}</head>` +
+        `<!doctype html><html><head>${head(request, theme)}</head>` +
         `<body><div id="root"></div>` +
         `<script>${inlineScript(HOST_SCRIPT)}</script>` +
         `<script>${inlineScript(runtime)}</script>` +
+        ui +
         `<script>${inlineScript(component.js)}</script>` +
         `<script>${inlineScript(MOUNT_SCRIPT)}</script></body></html>`,
     };
@@ -356,9 +454,9 @@ export async function buildMockupDocument(request: MockupRequest): Promise<Mocku
     return {
       ok: true,
       html:
-        `<!doctype html><html><head>${head(request)}</head><body>${request.source}` +
+        `<!doctype html><html><head>${head(request, theme)}</head><body>${request.source}` +
         `<script>${inlineScript(HOST_SCRIPT)}</script></body></html>`,
     };
   }
-  return { ok: true, html: htmlDocument(request) };
+  return { ok: true, html: htmlDocument(request, theme) };
 }

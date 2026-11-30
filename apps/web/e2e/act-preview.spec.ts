@@ -216,7 +216,7 @@ async function openCommentChat(
       { text: 'Waiting on your decision.' },
     ],
   }).then(({ chatId }) => page.goto(`/chat/${chatId}`));
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   return { modelId, title };
 }
 
@@ -294,7 +294,7 @@ async function openGalleryChat(
     .filter((block) => JSON.stringify(block).includes('"isError":true'));
   expect(refused, JSON.stringify(refused)).toEqual([]);
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   return { modelId, title };
 }
 
@@ -363,7 +363,7 @@ test('a comment card shows the comment, takes the person’s rewrite, and confir
     ({ modelId } = await openCommentChat(page, testInfo));
 
     const frame = page.getByRole('main').frameLocator('iframe[title="Preview card"]');
-    await expect(frame.locator('.card-title')).toHaveText('Comment on PROJ-12', COLD);
+    await expect(frame.locator('.card-title')).toHaveText('Comment on PROJ-12');
     await expect(frame.locator('.a-verb')).toHaveText('Comment');
     await expect(frame.locator('.a-ref-label')).toHaveText('PROJ-12');
     // It is a comment bubble on the issue, not a list of arguments.
@@ -387,7 +387,7 @@ test('a comment card shows the comment, takes the person’s rewrite, and confir
     });
 
     // The decision opened a turn of its own, and the model answered it.
-    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible(COLD);
+    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible();
     // The decision row draws no line of its own: the card's receipt shows it.
     await expect(
       noteLine(page, 'The user confirmed "Comment on PROJ-12" on the preview card')
@@ -418,10 +418,10 @@ test('every kind of card draws, and none overflows a phone', async ({
     ({ modelId } = await openGalleryChat(page, request, testInfo, cards));
 
     const frames = page.locator('iframe[title="Preview card"]');
-    await expect(frames).toHaveCount(cards.length, COLD);
+    await expect(frames).toHaveCount(cards.length);
     for (const [index, seeded] of cards.entries()) {
       const frame = page.frameLocator('iframe[title="Preview card"]').nth(index);
-      await expect(frame.locator('.card-title')).toHaveText(seeded.title, COLD);
+      await expect(frame.locator('.card-title')).toHaveText(seeded.title);
       await expect(frame.locator('.a-verb')).toHaveText(seeded.verb);
       // Drawn by its own layout, not the "could not be prepared" fallback.
       await expect(frame.locator('.a-body')).toBeVisible();

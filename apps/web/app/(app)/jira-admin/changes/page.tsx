@@ -15,6 +15,7 @@ import {
 import LocalTime from '@/components/local-time';
 import { ChangeStatePill } from './change-status';
 import { RefreshWhileRunning } from './[changeId]/change-actions';
+import { buttonClass } from '@renkei/ui';
 
 /**
  * Jira admin change requests. An operator sees everyone's — those waiting
@@ -79,7 +80,7 @@ export default async function JiraAdminChangesPage(): Promise<React.ReactNode> {
         <h1 className="min-w-0 truncate text-xl font-bold">Jira admin changes</h1>
         <Link
           href={`/jira-admin/templates`}
-          className="shrink-0 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-900"
+          className={`${buttonClass('secondary', 'lg')} shrink-0`}
         >
           Space templates
         </Link>

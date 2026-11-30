@@ -45,7 +45,7 @@ import {
   type ResolveSubagentLlm,
   type SubagentModelChoice,
 } from './subagent';
-import { MOCKUP_TOOL } from '@/lib/mockups/request';
+import { drawsMockup } from '@/lib/mockups/chart';
 import { ASK_FORM_TOOL } from './ask-form';
 import type { ChatTaskView } from './tasks/graph';
 import { subagentTaskTools } from './tasks/tools';
@@ -132,8 +132,8 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       // What the chat itself reaches only through find_tools is not an errand's.
       tool.deferred !== true &&
       tool.def.name !== CHAT_DELEGATE_TOOL &&
-      // A sub-agent has no thread to draw the card in; its mockup would be seen by no one.
-      tool.def.name !== MOCKUP_TOOL &&
+      // A sub-agent has no thread to draw the card in; its mockup or chart would be seen by no one.
+      !drawsMockup(tool.def.name) &&
       // Nor a form: its answers go to the person's thread, which a sub-agent is not in.
       tool.def.name !== ASK_FORM_TOOL
   );

@@ -19,8 +19,11 @@ function request(overrides: Record<string, unknown>): MockupRequest {
   return parsed.request;
 }
 
-async function html(overrides: Record<string, unknown>): Promise<string> {
-  const built = await buildMockupDocument(request(overrides));
+async function html(
+  overrides: Record<string, unknown>,
+  theme: 'light' | 'dark' = 'light'
+): Promise<string> {
+  const built = await buildMockupDocument(request(overrides), theme);
   if (!built.ok) throw new Error(built.message);
   return built.html;
 }
@@ -111,7 +114,52 @@ describe('buildMockupDocument', () => {
     ],
   ])('refuses an import of %s', async (_name, source, mentioned) => {
     const message = await failure({ format: 'react', source });
-    expect(message).toContain('only "react" is available');
+    expect(message).toContain('only "react" and "@renkei/ui"');
     expect(message).toContain(mentioned);
+  });
+});
+
+describe("Renkei's components in a mockup", () => {
+  const source =
+    'import { Card, Button } from \'@renkei/ui\';\nexport default function M() { return <Card title="Revenue"><Button>Refresh</Button></Card>; }';
+
+  it('are importable, and inlined beside React only for a mockup that uses them', async () => {
+    const out = await html({ format: 'react', source });
+    // The library is on the page, with its classes for Tailwind to find…
+    expect(out).toContain('__RENKEI_MOCKUP__.ui');
+    expect(out).toContain('bg-blue-600');
+    // …and still nothing is fetched.
+    expect(out).not.toMatch(/<script[^>]*\ssrc=/);
+
+    const plain = await html({
+      format: 'react',
+      source: 'export default function M() { return <div className="p-4">hi</div>; }',
+    });
+    expect(plain).not.toContain('bg-blue-600');
+  });
+});
+
+describe('the theme a mockup is drawn in', () => {
+  const themed = '<p class="text-gray-900 dark:text-gray-100">hi</p>';
+
+  it('is the person’s for a mockup that says how it looks in the dark', async () => {
+    const dark = await html({ source: themed }, 'dark');
+    expect(dark).toContain("setAttribute('data-theme','dark')");
+    expect(dark).toContain('background:#0a0a0a');
+    expect(dark).toContain('<meta name="color-scheme" content="dark">');
+    const light = await html({ source: themed }, 'light');
+    expect(light).toContain("setAttribute('data-theme','light')");
+    expect(light).toContain('background:#fff');
+  });
+
+  it('stays light for one designed for a white page, whatever the page’s theme', async () => {
+    const out = await html({ source: '<p class="text-gray-900">hi</p>' }, 'dark');
+    expect(out).toContain("setAttribute('data-theme','light')");
+    expect(out).toContain('background:#fff');
+  });
+
+  it('makes dark: answer to that theme, not to the system’s setting', async () => {
+    const out = await html({ source: themed });
+    expect(out).toContain("@custom-variant dark (&:where([data-theme='dark']");
   });
 });

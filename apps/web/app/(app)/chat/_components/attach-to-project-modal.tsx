@@ -12,6 +12,7 @@ import { chatClient } from '@/lib/chat/client';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import { DialogFooter } from './chat-nav';
 import { ModeToggle, type Mode } from './artifact-bits';
+import { fieldClass } from '@renkei/ui';
 
 export default function AttachToProjectModal({
   item,
@@ -62,7 +63,7 @@ export default function AttachToProjectModal({
               <select
                 value={projectId}
                 onChange={(event) => setProjectId(event.target.value)}
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               >
                 {open.map((project) => (
                   <option key={project.id} value={project.id}>

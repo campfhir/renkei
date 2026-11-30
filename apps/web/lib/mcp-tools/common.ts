@@ -156,6 +156,13 @@ export interface MCPToolContext {
    */
   fabricScopes?: string[];
   /**
+   * Same, for the caller's grant on the Power BI app registration — a
+   * FOURTH Entra app (POWERBI), whose token is for Power BI's API alone:
+   * its delegated scopes as the token names them (short), for the
+   * registration-time gate in powerbi/index.ts.
+   */
+  powerbiScopes?: string[];
+  /**
    * Same, for the caller's Salesforce grant: Renkei's own capabilities the
    * person chose (lib/salesforce-scopes.ts) — Salesforce's `api` scope
    * cannot tell a read from a delete, so this is the registration-time

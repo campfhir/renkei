@@ -37,6 +37,7 @@ import {
   textAfterPick,
   type AgentMentionState,
 } from './agent-mention.model';
+import { menuClass } from '@renkei/ui';
 
 /** A request from outside the composer (an agent card's Reply) to address the next message. */
 export interface AddressRequest {
@@ -191,7 +192,7 @@ export function useAgentMention({
               width: width ?? undefined,
               visibility: box ? 'visible' : 'hidden',
             }}
-            className="z-40 max-h-72 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-900 dark:ring-white/10"
+            className={`${menuClass()} z-40 max-h-72 overflow-y-auto py-1 text-sm`}
           >
             <p className="px-3 pb-1 pt-0.5 text-[11px] text-gray-500">
               Hand a task to an agent — it works in the background and replies here.

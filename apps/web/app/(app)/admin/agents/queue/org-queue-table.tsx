@@ -29,6 +29,7 @@ import {
   selectAllState,
   type OrgQueueRow,
 } from './org-queue.model';
+import { buttonClass } from '@renkei/ui';
 
 interface HaltAnswer {
   halted: string[];
@@ -183,7 +184,7 @@ export default function OrgQueueTable({
                   dispatch({ type: state.allMatching ? 'clearAllMatching' : 'pickAllMatching' })
                 }
                 disabled={busy || (total === 0 && !state.allMatching)}
-                className="rounded-md border border-gray-300 px-3 py-1 font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+                className={buttonClass('secondary', 'sm')}
               >
                 {allLabel}
               </button>
@@ -195,7 +196,7 @@ export default function OrgQueueTable({
                   void (state.allMatching ? haltAll() : halt(haltRequest(state, rows).runs))
                 }
                 disabled={bulkLabel.startsWith('Halting…') || pending}
-                className="rounded-md bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className={buttonClass('dangerSolid', 'sm')}
               >
                 {bulkLabel}
               </button>
@@ -220,7 +221,7 @@ export default function OrgQueueTable({
               type="button"
               onClick={() => dispatch({ type: 'startSelecting' })}
               disabled={rows.length === 0}
-              className="ml-auto rounded-md border border-gray-300 px-3 py-1 font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900"
+              className={`${buttonClass('secondary', 'sm')} ml-auto`}
             >
               Select
             </button>

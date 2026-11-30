@@ -37,8 +37,6 @@ import { ISSUE_INPUT, preview, previewChat } from './support/preview-cards';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-/** First hits compile routes in `next dev`. */
-const COLD = { timeout: 30_000 };
 const ANSWER = 'Marked done on the card.';
 
 let modelId = '';
@@ -91,12 +89,12 @@ async function resolveFromTheComposer(
   });
   const previewId = previewIds[0] ?? '';
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
   // The card is live: its form, its Create button. Scoped to the main
   // column: a streamed render can hold a second, src-less copy outside it.
   const frame = page.getByRole('main').frameLocator('iframe[title="Preview card"]');
-  await expect(frame.locator('.card-title')).toHaveText('Create Jira issue', COLD);
+  await expect(frame.locator('.card-title')).toHaveText('Create Jira issue');
   await expect(frame.getByRole('button', { name: 'Create' })).toBeVisible();
   await expect(frame.locator('.done-headline')).toHaveCount(0);
   await shot(page, testInfo, screens.before);
@@ -118,7 +116,7 @@ async function resolveFromTheComposer(
   );
   await box.press('Enter');
   const ask = page.getByRole('group', { name: 'Permission needed' });
-  await expect(ask).toBeVisible(COLD);
+  await expect(ask).toBeVisible();
   await expect(page.getByText('chat_widget_resolve').first()).toBeVisible();
   await shot(page, testInfo, screens.ask);
   // Clicked again until it takes: a card that streamed in before the page
@@ -130,12 +128,12 @@ async function resolveFromTheComposer(
 
   // The tool ran: the card flips to the receipt in place — no reload, the
   // same iframe — and its buttons are gone.
-  await expect(frame.locator('.done-headline')).toHaveText('Created by hand in Jira', COLD);
+  await expect(frame.locator('.done-headline')).toHaveText('Created by hand in Jira');
   await expect(frame.locator('.done-detail')).toHaveText('OPS-123, filed from the Jira UI');
   await expect(frame.getByRole('button', { name: 'Create' })).toHaveCount(0);
   await expect(frame.locator('.card-title')).toHaveCount(0);
   // And the model's turn carried on to its reply.
-  await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible(COLD);
+  await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
   await shot(page, testInfo, screens.after);
 }
 
@@ -165,9 +163,9 @@ test('the live card at phone width', async ({ page }, testInfo) => {
     ],
   });
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   const frame = page.getByRole('main').frameLocator('iframe[title="Preview card"]');
-  await expect(frame.getByRole('button', { name: 'Create' })).toBeVisible(COLD);
+  await expect(frame.getByRole('button', { name: 'Create' })).toBeVisible();
   const bodyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(bodyWidth).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
   await shot(page, testInfo, 'widget-resolve-live-mobile.png');
