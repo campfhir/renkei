@@ -10,12 +10,14 @@
  */
 
 import { test, expect } from './fixtures';
+import { hydrated } from './support/settle';
 
 test('the account menu is walked with the arrows, and Escape hands the focus back', async ({
   page,
   person: _person,
 }) => {
   await page.goto('/home');
+  await hydrated(page);
   const button = page.getByRole('button', { name: 'Account menu' });
   const menu = page.getByRole('menu');
   const items = menu.getByRole('menuitem');

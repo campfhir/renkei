@@ -104,3 +104,15 @@ export async function pointerReaches(
     .toBe(true);
   await target.evaluate((element) => element.removeAttribute('data-e2e-pointer'));
 }
+
+/**
+ * The page has hydrated: its handlers are attached, so a press now lands.
+ * A server-rendered page shows its buttons before React has wired them,
+ * and on a dev server that gap is seconds — a click in it does nothing
+ * and nothing says so. The app marks the moment itself, when its shortcut
+ * keys start listening (`data-shortcuts` on <html>, app/(app)/global-shortcuts.tsx).
+ * For the first press after a navigation on a signed-in page.
+ */
+export async function hydrated(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-shortcuts', /.+/);
+}

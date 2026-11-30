@@ -39,6 +39,22 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
         { text: 'Working', until: hold, delayMs: 120_000 },
       ])}`,
     });
+    // The runs below are held for as long as this test looks at them, and
+    // every spec's agent runs wait behind them (one serial worker). The
+    // first sight of a page costs a dev server a compile, so the pages this
+    // test opens are seen once BEFORE the runs start: the hold is then as
+    // short on a dev server as on a production build.
+    const noRun = randomUUID();
+    for (const path of [
+      `/agents/${agentId}/runs/${noRun}`,
+      `/agents/${agentId}/runs`,
+      '/agents',
+      '/admin/agents/queue',
+      `/admin/agents/${agentId}/runs/${noRun}`,
+    ]) {
+      await page.goto(path);
+    }
+
     const runIds: string[] = [];
     for (let n = 0; n < 3; n += 1) {
       const started = await page.request.post(`/api/agents/${agentId}/invoke`, {
