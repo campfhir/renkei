@@ -11,7 +11,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass, dialogClass } from '@renkei/ui';
+import { buttonClass } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 export default function ImportAgentButton() {
   const router = useRouter();
@@ -63,48 +64,39 @@ export default function ImportAgentButton() {
         Import
       </button>
       {open ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => (busy ? null : setOpen(false))}
-        >
-          <div
-            className={`${dialogClass()} w-full max-w-2xl p-4`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 className="text-base font-semibold">Import an agent</h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-              Paste a document exported with “Copy as Markdown”. The definition block at its end is
-              what imports — the agent is created off, under a new name if the old one is taken, for
-              you to review and turn on.
-            </p>
-            <textarea
-              value={markdown}
-              onChange={(event) => setMarkdown(event.target.value)}
-              rows={12}
-              placeholder="# My agent … ```json renkei-agent … ```"
-              className="mt-3 w-full rounded-md border border-gray-300 bg-white p-2 font-mono text-xs dark:border-gray-700 dark:bg-gray-900"
-            />
-            {error ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-            <div className="mt-3 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setOpen(false)}
-                className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-900"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy || !markdown.trim()}
-                onClick={submit}
-                className={buttonClass()}
-              >
-                {busy ? 'Importing…' : 'Import'}
-              </button>
-            </div>
+        <Modal title="Import an agent" size="lg" dismissible={!busy} onClose={() => setOpen(false)}>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Paste a document exported with “Copy as Markdown”. The definition block at its end is
+            what imports — the agent is created off, under a new name if the old one is taken, for
+            you to review and turn on.
+          </p>
+          <textarea
+            value={markdown}
+            onChange={(event) => setMarkdown(event.target.value)}
+            rows={12}
+            placeholder="# My agent … ```json renkei-agent … ```"
+            className="mt-3 w-full rounded-md border border-gray-300 bg-white p-2 font-mono text-xs dark:border-gray-700 dark:bg-gray-900"
+          />
+          {error ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+              className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-900"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy || !markdown.trim()}
+              onClick={submit}
+              className={buttonClass()}
+            >
+              {busy ? 'Importing…' : 'Import'}
+            </button>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </>
   );

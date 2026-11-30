@@ -55,7 +55,8 @@ import {
   visibleRows,
   type NotificationCard,
 } from './notifications-list.model';
-import { buttonClass, dialogClass, menuClass, menuItemClass } from '@renkei/ui';
+import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 export type { NotificationCard } from './notifications-list.model';
 
@@ -688,44 +689,36 @@ export default function NotificationsList({
 
       {/* Delete confirmation — every delete path funnels through here. */}
       {confirming ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm delete"
-          onClick={() => {
-            dispatch({ type: 'deleteCancelled' });
-          }}
+        <Modal
+          title={wording.title}
+          label="Confirm delete"
+          size="sm"
+          dismissible={!busy}
+          onClose={() => dispatch({ type: 'deleteCancelled' })}
         >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className={`${dialogClass()} w-full max-w-sm p-4`}
-          >
-            <h2 className="text-base font-semibold">{wording.title}</h2>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              {wording.body} from your feed for good. This doesn’t undo anything the agent did.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => dispatch({ type: 'deleteCancelled' })}
-                className={buttonClass('secondary')}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void deleteIds(confirming)}
-                className={`${buttonClass('dangerSolid')} flex items-center gap-1.5`}
-              >
-                <Icon path={ICONS.trash} className="h-4 w-4" />
-                {busy ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {wording.body} from your feed for good. This doesn’t undo anything the agent did.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => dispatch({ type: 'deleteCancelled' })}
+              className={buttonClass('secondary')}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void deleteIds(confirming)}
+              className={`${buttonClass('dangerSolid')} flex items-center gap-1.5`}
+            >
+              <Icon path={ICONS.trash} className="h-4 w-4" />
+              {busy ? 'Deleting…' : 'Delete'}
+            </button>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

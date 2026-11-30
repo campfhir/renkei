@@ -5,7 +5,8 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass, dialogClass, fieldClass, iconButtonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 /**
  * The owner's sharing control, opened from the overview header's Share
@@ -262,42 +263,19 @@ export default function ShareAgentButton({ agentId }: { agentId: string }) {
       </button>
 
       {open ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Share this agent"
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-        >
-          <div
-            onClick={(event) => event.stopPropagation()}
-            className={`${dialogClass()} w-full max-w-lg p-5`}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Sharing</h2>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setOpen(false)}
-                className={iconButtonClass()}
-              >
-                <Icon path={ICONS.close} />
-              </button>
-            </div>
-
-            {/* Copy links are gone: the markdown export IS the share. It
+        <Modal title="Sharing" label="Share this agent" onClose={() => setOpen(false)}>
+          {/* Copy links are gone: the markdown export IS the share. It
                 carries the whole definition, needs no standing URL to
                 revoke, and imports on the other side as a disabled agent
                 on THEIR connections. */}
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              To give someone a copy of this agent, use{' '}
-              <span className="font-medium">Copy as Markdown</span> in the header and send them the
-              document — they import it from the agents page and get their own disabled copy,
-              running on their connections.
-            </p>
-            <PeopleWithAccess agentId={agentId} />
-          </div>
-        </div>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            To give someone a copy of this agent, use{' '}
+            <span className="font-medium">Copy as Markdown</span> in the header and send them the
+            document — they import it from the agents page and get their own disabled copy, running
+            on their connections.
+          </p>
+          <PeopleWithAccess agentId={agentId} />
+        </Modal>
       ) : null}
     </>
   );

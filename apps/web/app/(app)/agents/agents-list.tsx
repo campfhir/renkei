@@ -23,7 +23,8 @@ import { triggerBadge, triggerSummary } from '@/lib/agents/trigger-summary';
 import AgentEnabledToggle from '@/components/agent-enabled-toggle';
 import ConfirmRunModal from './confirm-run-modal';
 import AccessCountBadge from './access-count-badge';
-import { badgeClass, cardClass, chipClass, dialogClass, iconButtonClass } from '@renkei/ui';
+import { badgeClass, cardClass, chipClass } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 function IconButton({
   label,
@@ -78,52 +79,20 @@ function IconButton({
 const TRIGGER_CHIP_LIMIT = 2;
 
 function TriggersDialog({ agent, onClose }: { agent: StoredAgent; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Triggers of ${agent.name}`}
-      onClick={onClose}
-    >
-      <div
-        className={`${dialogClass()} w-full max-w-md p-5`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="font-semibold">Triggers — {agent.name}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className={iconButtonClass('sm')}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
-        </div>
-        <ul className="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-900">
-          {agent.triggers.map((trigger) => (
-            <li key={trigger.id} className="flex items-baseline justify-between gap-3 py-2">
-              <span className="break-words">{triggerSummary(trigger.draft)}</span>
-              <span className="shrink-0 text-xs text-gray-500">
-                {triggerBadge(trigger.draft.kind)}
-                {!trigger.enabled ? ' · off' : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <Modal title={`Triggers — ${agent.name}`} label={`Triggers of ${agent.name}`} onClose={onClose}>
+      <ul className="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-900">
+        {agent.triggers.map((trigger) => (
+          <li key={trigger.id} className="flex items-baseline justify-between gap-3 py-2">
+            <span className="break-words">{triggerSummary(trigger.draft)}</span>
+            <span className="shrink-0 text-xs text-gray-500">
+              {triggerBadge(trigger.draft.kind)}
+              {!trigger.enabled ? ' · off' : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Modal>
   );
 }
 

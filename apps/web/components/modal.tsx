@@ -26,8 +26,12 @@ import { createPortal } from 'react-dom';
 import { Icon, ICONS } from './icons';
 import { dialogClass, iconButtonClass } from '@renkei/ui';
 
+const WIDTH = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl', wide: 'max-w-6xl' };
+
 export default function Modal({
   title,
+  subtitle,
+  label,
   onClose,
   children,
   size = 'md',
@@ -35,10 +39,17 @@ export default function Modal({
   flush = false,
 }: {
   title: string;
+  /** A line under the title: what the thing is called underneath, where it came from. */
+  subtitle?: ReactNode;
+  /** What a screen reader calls the dialog, when that is not its title. */
+  label?: string;
   onClose: () => void;
   children: ReactNode;
-  /** 'lg' for a form with a list in it; 'wide' for content that needs the room — a diff side by side. */
-  size?: 'md' | 'lg' | 'wide';
+  /**
+   * 'sm' for a yes-or-no; 'lg' for a form with a list in it; 'wide' for
+   * content that needs the room — a diff side by side.
+   */
+  size?: 'sm' | 'md' | 'lg' | 'wide';
   /**
    * False for a dialog the person must answer (an encryption key shown
    * once): no close button, and the backdrop and Escape do nothing.
@@ -77,7 +88,7 @@ export default function Modal({
       ref={overlay}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={label ?? title}
       onClick={dismissible ? onClose : undefined}
       className="fixed inset-0 z-50 overflow-y-auto bg-black/40"
     >
@@ -87,10 +98,15 @@ export default function Modal({
       <div className="flex min-h-full items-center justify-center p-4">
         <div
           onClick={(event) => event.stopPropagation()}
-          className={`w-full ${size === 'wide' ? 'max-w-6xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-md'} ${dialogClass()} ${flush ? 'overflow-hidden' : 'p-5'}`}
+          className={`w-full ${WIDTH[size]} ${dialogClass()} ${flush ? 'overflow-hidden' : 'p-5'}`}
         >
-          <div className={`flex items-center justify-between ${flush ? 'px-5 py-3' : 'mb-3'}`}>
-            <h2 className="text-sm font-semibold">{title}</h2>
+          <div className={`flex items-start justify-between gap-3 ${flush ? 'px-5 py-3' : 'mb-3'}`}>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold">{title}</h2>
+              {subtitle ? (
+                <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
+              ) : null}
+            </div>
             {dismissible ? (
               <button
                 type="button"

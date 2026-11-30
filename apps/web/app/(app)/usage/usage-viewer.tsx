@@ -32,7 +32,8 @@ import { LoadingLine, LoadingRegion, SkeletonText } from '@/components/skeleton'
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
 import { scrollMotion } from '@/lib/hash-scroll';
-import { chipClass, dialogClass, iconButtonClass } from '@renkei/ui';
+import { chipClass } from '@renkei/ui';
+import Modal from '@/components/modal';
 
 const PERIODS = [
   { days: 1, label: '24 hours' },
@@ -282,119 +283,84 @@ function ToolDetailDialog({
     };
   }, [row.name, days, scope]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const stats = detail ?? row;
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label={friendlyToolName(row.name, row.title)}
-      onClick={onClose}
+    <Modal
+      title={friendlyToolName(row.name, row.title)}
+      subtitle={<span className="font-mono">{row.name}</span>}
+      onClose={onClose}
     >
-      <div
-        className={`${dialogClass()} w-full max-w-lg p-5`}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold">{friendlyToolName(row.name, row.title)}</h3>
-            <p className="font-mono text-xs text-gray-500">{row.name}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className={iconButtonClass('sm')}
+      {row.description && (
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{row.description}</p>
+      )}
+
+      <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
+        {(
+          [
+            ['Calls', stats.calls.toLocaleString()],
+            ['Failed', stats.errors.toLocaleString()],
+            ['Median', formatMs(stats.medianMs)],
+            ['p95', formatMs(stats.p95Ms)],
+          ] as const
+        ).map(([label, value]) => (
+          <div
+            key={label}
+            className="rounded-lg border border-gray-200 px-2 py-2 dark:border-gray-800"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
-        </div>
-
-        {row.description && (
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{row.description}</p>
-        )}
-
-        <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
-          {(
-            [
-              ['Calls', stats.calls.toLocaleString()],
-              ['Failed', stats.errors.toLocaleString()],
-              ['Median', formatMs(stats.medianMs)],
-              ['p95', formatMs(stats.p95Ms)],
-            ] as const
-          ).map(([label, value]) => (
-            <div
-              key={label}
-              className="rounded-lg border border-gray-200 px-2 py-2 dark:border-gray-800"
-            >
-              <dt className="text-[10px] uppercase tracking-wide text-gray-500">{label}</dt>
-              <dd className="text-sm font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        {!detail && (
-          <LoadingRegion label="Loading details…" className="mt-4">
-            <SkeletonText lines={3} />
-          </LoadingRegion>
-        )}
-        {detail?.error && (
-          <p className="mt-4 text-sm text-red-600 dark:text-red-400">{detail.error}</p>
-        )}
-
-        {detail && !detail.error && (
-          <div className="mt-4">
-            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Recent failures
-            </h4>
-            {detail.failures.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                No failed calls in the last {detail.days === 1 ? '24 hours' : `${detail.days} days`}
-                .
-              </p>
-            ) : (
-              <>
-                <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 text-sm dark:divide-gray-900 dark:border-gray-800">
-                  {detail.failures.map((failure) => (
-                    <li key={failure.at + (failure.by ?? '')} className="px-3 py-1.5">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="tabular-nums">
-                          {new Date(failure.at).toLocaleString()}
-                        </span>
-                        <span className="flex items-baseline gap-3 text-gray-500">
-                          {failure.by && <span className="truncate">{failure.by}</span>}
-                          <span className="tabular-nums">{formatMs(failure.durationMs)}</span>
-                        </span>
-                      </div>
-                      {failure.summary && (
-                        <p className="mt-0.5 break-words text-xs text-red-700 dark:text-red-400">
-                          {failure.summary}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-gray-500">
-                  {detail.scope === 'tenant'
-                    ? 'Error messages appear only on your own calls — each person sees theirs, to quote when asking for help. Arguments are never recorded.'
-                    : 'Quote the error message when reporting a problem. Only you can see it; arguments are never recorded.'}
-                </p>
-              </>
-            )}
+            <dt className="text-[10px] uppercase tracking-wide text-gray-500">{label}</dt>
+            <dd className="text-sm font-semibold tabular-nums">{value}</dd>
           </div>
-        )}
-      </div>
-    </div>
+        ))}
+      </dl>
+
+      {!detail && (
+        <LoadingRegion label="Loading details…" className="mt-4">
+          <SkeletonText lines={3} />
+        </LoadingRegion>
+      )}
+      {detail?.error && (
+        <p className="mt-4 text-sm text-red-600 dark:text-red-400">{detail.error}</p>
+      )}
+
+      {detail && !detail.error && (
+        <div className="mt-4">
+          <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Recent failures
+          </h4>
+          {detail.failures.length === 0 ? (
+            <p className="text-sm text-gray-500">
+              No failed calls in the last {detail.days === 1 ? '24 hours' : `${detail.days} days`}.
+            </p>
+          ) : (
+            <>
+              <ul className="max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 text-sm dark:divide-gray-900 dark:border-gray-800">
+                {detail.failures.map((failure) => (
+                  <li key={failure.at + (failure.by ?? '')} className="px-3 py-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="tabular-nums">{new Date(failure.at).toLocaleString()}</span>
+                      <span className="flex items-baseline gap-3 text-gray-500">
+                        {failure.by && <span className="truncate">{failure.by}</span>}
+                        <span className="tabular-nums">{formatMs(failure.durationMs)}</span>
+                      </span>
+                    </div>
+                    {failure.summary && (
+                      <p className="mt-0.5 break-words text-xs text-red-700 dark:text-red-400">
+                        {failure.summary}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-gray-500">
+                {detail.scope === 'tenant'
+                  ? 'Error messages appear only on your own calls — each person sees theirs, to quote when asking for help. Arguments are never recorded.'
+                  : 'Quote the error message when reporting a problem. Only you can see it; arguments are never recorded.'}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }
 
