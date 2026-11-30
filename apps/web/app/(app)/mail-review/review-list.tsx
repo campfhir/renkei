@@ -6,7 +6,7 @@ import { isEmailCategory } from '@/lib/email-sanitizer-guards';
 import { humanizeSystemName } from '@/lib/email-sanitizer-display';
 import { LoadingRegion, SkeletonCards } from '@/components/skeleton';
 import { getJson, sendJson } from '@/lib/fetch-json';
-import { badgeClass, cardClass, fieldClass } from '@renkei/ui';
+import { badgeClass, buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 type Category = 'human' | 'system_notification' | 'marketing';
 
@@ -35,8 +35,6 @@ interface MarkedField {
 const PAGE_SIZE = 5;
 
 const inputClass = fieldClass();
-const buttonClass =
-  'rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
 
 const TABS: Array<{ category: Category; label: string }> = [
   { category: 'human', label: 'Human correspondence' },
@@ -127,7 +125,7 @@ function TeachTemplate({
           placeholder="What is this? (e.g. ticket number)"
           className={`${inputClass} max-w-[220px]`}
         />
-        <button type="button" onClick={markSelection} className={buttonClass}>
+        <button type="button" onClick={markSelection} className={buttonClass('secondary', 'sm')}>
           Mark selection
         </button>
       </div>
@@ -158,7 +156,7 @@ function TeachTemplate({
           type="button"
           disabled={busy || fields.length === 0}
           onClick={() => void save()}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className={buttonClass('primary', 'sm')}
         >
           {busy ? 'Saving…' : 'Save'}
         </button>
@@ -238,7 +236,7 @@ function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => vo
           type="button"
           disabled={busy}
           onClick={() => setReclassifying((v) => !v)}
-          className={buttonClass}
+          className={buttonClass('secondary', 'sm')}
         >
           Reclassify…
         </button>
@@ -247,7 +245,7 @@ function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => vo
             type="button"
             disabled={busy}
             onClick={() => setTeaching((v) => !v)}
-            className={buttonClass}
+            className={buttonClass('secondary', 'sm')}
           >
             Teach this system&apos;s format
           </button>
@@ -280,7 +278,7 @@ function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => vo
             type="button"
             disabled={busy}
             onClick={() => void override('reclassify', reclassifyCategory, reclassifySystem)}
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className={buttonClass('primary', 'sm')}
           >
             Apply
           </button>
@@ -393,7 +391,7 @@ export default function ReviewList() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className={buttonClass}
+                className={buttonClass('secondary', 'sm')}
               >
                 Previous
               </button>
@@ -404,7 +402,7 @@ export default function ReviewList() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className={buttonClass}
+                className={buttonClass('secondary', 'sm')}
               >
                 Next
               </button>

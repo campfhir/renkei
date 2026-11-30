@@ -39,8 +39,7 @@ const input = `w-full ${field}`;
 const label = 'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
 /** A cache's field, named above it on every row: rows stack at a phone's width. */
 const cacheLabel = 'flex flex-col gap-0.5 text-xs font-normal text-gray-500';
-const secondary =
-  'rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-900';
+const secondary = buttonClass('secondary');
 const primary = buttonClass();
 const cell = 'border-b border-gray-100 px-1.5 py-1 align-top dark:border-gray-900';
 const removeButton =

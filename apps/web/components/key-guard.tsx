@@ -63,6 +63,7 @@ import {
   type EnrollAnswer,
   type FlowAnswer,
 } from './key-guard.model';
+import { buttonClass } from '@renkei/ui';
 
 const CHECK_MS = 60_000;
 const ASK_POLL_MS = 3_000;
@@ -263,8 +264,6 @@ export default function KeyGuard() {
 
   const bannerClass =
     'flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100';
-  const buttonClass =
-    'rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';
   const quietButtonClass =
     'rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-white/50 disabled:opacity-50 dark:border-gray-600';
   const open = dialogOpen(state);
@@ -289,7 +288,7 @@ export default function KeyGuard() {
         />
         <button
           type="button"
-          className={buttonClass}
+          className={buttonClass()}
           disabled={!canSubmitTypedKey(state)}
           data-testid="key-unlock-submit"
           onClick={() => void submitTypedKey()}
@@ -356,7 +355,7 @@ export default function KeyGuard() {
                 </button>
                 <button
                   type="button"
-                  className={buttonClass}
+                  className={buttonClass()}
                   data-testid="key-reveal-confirm"
                   onClick={() => void confirmWrittenDown()}
                 >
@@ -385,7 +384,7 @@ export default function KeyGuard() {
             <span className="font-medium">This device does not have your encryption key.</span> Your
             chats and connectors stay closed here until it does.
           </span>
-          <button type="button" className={buttonClass} onClick={reopen}>
+          <button type="button" className={buttonClass()} onClick={reopen}>
             Add my key
           </button>
         </div>
@@ -411,7 +410,7 @@ export default function KeyGuard() {
             />
             <button
               type="button"
-              className={buttonClass}
+              className={buttonClass()}
               disabled={!canSubmitPassphrase(state)}
               onClick={() => void submitPassphrase()}
             >
@@ -431,7 +430,7 @@ export default function KeyGuard() {
             <span className="font-medium">Finish setting up your encryption key.</span> Your earlier
             key was passphrase-protected; enter it once to move your data to the new key.
           </span>
-          <button type="button" className={buttonClass} onClick={reopen}>
+          <button type="button" className={buttonClass()} onClick={reopen}>
             Continue
           </button>
         </div>
@@ -469,7 +468,7 @@ export default function KeyGuard() {
                     />
                     <button
                       type="button"
-                      className={buttonClass}
+                      className={buttonClass()}
                       disabled={!canApprove(state, request.id)}
                       onClick={() => void decideAsk(request.id, true)}
                     >
@@ -500,7 +499,7 @@ export default function KeyGuard() {
           <span>
             <span className="font-medium">Another device is asking for your encryption key.</span>
           </span>
-          <button type="button" className={buttonClass} onClick={reopen}>
+          <button type="button" className={buttonClass()} onClick={reopen}>
             Review
           </button>
         </div>
@@ -528,7 +527,7 @@ export default function KeyGuard() {
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                className={buttonClass}
+                className={buttonClass()}
                 disabled={busy}
                 data-testid="key-trust-confirm"
                 onClick={() => void trustAndContinue(banner.unknown)}
@@ -548,7 +547,7 @@ export default function KeyGuard() {
             <span className="font-medium">Your key is not connected.</span> This browser has not
             confirmed the key service it would hand your key to.
           </span>
-          <button type="button" className={buttonClass} onClick={reopen}>
+          <button type="button" className={buttonClass()} onClick={reopen}>
             Review
           </button>
         </div>
