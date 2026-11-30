@@ -33,7 +33,7 @@ import {
   type ModelRow,
   type ModelUsage,
 } from './model-forms.model';
-import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
+import { badgeClass, buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 const inputClass = fieldClass();
 /** The same categories @renkei/agent-llm's PROVIDER_RETENTIONS names (kept local: this is a client component). */
@@ -169,24 +169,16 @@ export default function ModelForms() {
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                   {row.label}
-                  {badges.isDefault ? (
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                      Default
-                    </span>
-                  ) : null}
+                  {badges.isDefault ? <span className={badgeClass('blue')}>Default</span> : null}
                   {badges.imageGeneration ? (
                     <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-300">
                       Image generation
                     </span>
                   ) : null}
-                  {badges.disabled ? (
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                      Disabled
-                    </span>
-                  ) : null}
+                  {badges.disabled ? <span className={badgeClass()}>Disabled</span> : null}
                   {badges.warning ? (
                     <span
-                      className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                      className={badgeClass('amber')}
                       title="Data handling: the organization has not recorded a BAA and a retention term for this model. Fill them in under Edit → Data handling."
                     >
                       ⚠ {badges.warning}

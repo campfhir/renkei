@@ -17,6 +17,7 @@ import {
   visibleRows,
   type BlockSummaryView,
 } from './blocks-list.model';
+import { fieldClass } from '@renkei/ui';
 
 const KIND_TONES: Record<string, string> = {
   Build: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
@@ -55,7 +56,7 @@ export default function BlocksList() {
             value={state.query}
             onChange={(event) => dispatch({ type: 'query', query: event.target.value })}
             placeholder="Filter blocks"
-            className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </label>
         <div role="group" aria-label="Kind" className="flex flex-wrap gap-1.5">

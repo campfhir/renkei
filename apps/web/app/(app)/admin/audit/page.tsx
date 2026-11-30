@@ -5,6 +5,7 @@ import { getDataStore } from '@renkei/db';
 import AuditList, { type AuditEventRow } from './audit-list';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { isRecord } from '@renkei/guards';
+import { cardClass } from '@renkei/ui';
 
 export default async function AuditPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
@@ -44,7 +45,9 @@ export default async function AuditPage(): Promise<React.ReactNode> {
 
       <CoachTarget name="admin-audit-list">
         {events.length === 0 ? (
-          <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+          <div
+            className={`${cardClass('lg')} text-center text-sm text-gray-600 dark:text-gray-400`}
+          >
             Nothing yet — events appear as people sign in, connect accounts and build agents.
           </div>
         ) : (

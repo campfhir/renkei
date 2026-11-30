@@ -15,7 +15,7 @@ import { formatIsGeneric } from '@renkei/redaction';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 interface DetectorInfo {
   key: string;
@@ -89,8 +89,7 @@ function asConfig(value: unknown): Config | null {
   };
 }
 
-const inputClass =
-  'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950';
+const inputClass = fieldClass();
 
 export default function RedactionForm() {
   const [config, setConfig] = useState<Config | null>(null);

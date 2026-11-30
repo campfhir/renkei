@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { friendlyToolName } from '@/lib/tool-name';
-import { cardClass } from '@renkei/ui';
+import { badgeClass, cardClass } from '@renkei/ui';
 
 /** The instructions split at their `## ` headings; text before the first is its own block. */
 function sectionsOf(instructions: string): { heading: string | null; body: string }[] {
@@ -62,11 +62,7 @@ export default function InstructionsView({
         ) : (
           <ul className="flex flex-wrap gap-1.5">
             {tools.map((tool) => (
-              <li
-                key={tool}
-                title={tool}
-                className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs dark:border-gray-800 dark:bg-gray-900"
-              >
+              <li key={tool} title={tool} className={badgeClass()}>
                 {friendlyToolName(tool, null)}
               </li>
             ))}

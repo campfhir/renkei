@@ -7,6 +7,7 @@ import { listCoachMarkReport } from '@/lib/coach-marks/store';
 import LocalTime from '@/components/local-time';
 import CoachTarget from '@/components/coach-marks/anchor';
 import PersonTours, { type PersonTourRow } from './person-tours';
+import { cardClass } from '@renkei/ui';
 
 /**
  * The operator's view of the coach marks: per tour, how many people have
@@ -77,7 +78,7 @@ export default async function AdminTutorialsPage(): Promise<React.ReactNode> {
           By tour
         </h2>
         <CoachTarget name="admin-tutorials-tours">
-          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+          <div className={`${cardClass('none')} overflow-x-auto`}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800">
@@ -140,7 +141,7 @@ export default async function AdminTutorialsPage(): Promise<React.ReactNode> {
               Nobody has seen a tour yet.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+            <div className={`${cardClass('none')} overflow-x-auto`}>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800">

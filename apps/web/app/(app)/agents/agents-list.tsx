@@ -23,7 +23,7 @@ import { triggerBadge, triggerSummary } from '@/lib/agents/trigger-summary';
 import AgentEnabledToggle from '@/components/agent-enabled-toggle';
 import ConfirmRunModal from './confirm-run-modal';
 import AccessCountBadge from './access-count-badge';
-import { cardClass } from '@renkei/ui';
+import { badgeClass, cardClass } from '@renkei/ui';
 
 function IconButton({
   label,
@@ -233,7 +233,7 @@ export function AgentsList({
                     ? `Access until ${new Date(sharedInfo.expiresAt).toLocaleString()}`
                     : 'Open-ended access'
                 }
-                className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                className={`${badgeClass('blue')} shrink-0`}
               >
                 Shared by {sharedInfo.sharedBy}
               </span>
@@ -271,7 +271,7 @@ export function AgentsList({
                 <span
                   key={trigger.id}
                   title={summary}
-                  className="inline-block max-w-[16rem] truncate rounded-full border border-gray-300 px-2 py-0.5 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400"
+                  className={`${badgeClass('neutral', 'outline')} inline-block max-w-[16rem] truncate`}
                 >
                   {summary}
                 </span>
@@ -290,11 +290,7 @@ export function AgentsList({
                 +{agent.triggers.length - TRIGGER_CHIP_LIMIT} more
               </button>
             ) : null}
-            {ranNow === agent.id ? (
-              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                Run started
-              </span>
-            ) : null}
+            {ranNow === agent.id ? <span className={badgeClass('blue')}>Run started</span> : null}
           </p>
           <div className="flex shrink-0 items-center gap-0.5">
             {!eventOnly ? (

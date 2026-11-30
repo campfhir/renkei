@@ -32,7 +32,7 @@ import SharedWithPanel from './shared-with-panel';
 import ImprovePanel from './improve-panel';
 import { latestOptimization } from '@/lib/agents/optimization-store';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 const TOOL_USAGE_WINDOW_DAYS = 30;
 
@@ -127,7 +127,7 @@ export default async function AgentOverviewPage({
       {access.viewerIsOwner ? (
         <ShareAgentButton agentId={agentId} />
       ) : (
-        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+        <span className={badgeClass('blue')}>
           Shared by {ownerDisplay?.displayName || ownerDisplay?.email || 'a colleague'}
         </span>
       )}
@@ -235,7 +235,7 @@ export default async function AgentOverviewPage({
                     key={trigger.id}
                     className="break-words text-sm text-gray-800 dark:text-gray-200"
                   >
-                    <span className="mr-2 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    <span className={`${badgeClass()} mr-2 inline-block`}>
                       {triggerBadge(trigger.draft.kind)}
                     </span>
                     {triggerSummary(trigger.draft)}

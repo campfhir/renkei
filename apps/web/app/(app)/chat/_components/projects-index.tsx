@@ -9,7 +9,7 @@ import { sendJsonFull } from '@/lib/fetch-json';
 import type { ProjectListItem } from '@/lib/chat/sidebar';
 import { DialogFooter } from './chat-nav';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function ProjectsIndex({
   projects,
@@ -87,7 +87,7 @@ export default function ProjectsIndex({
                 onChange={(event) => setName(event.target.value)}
                 maxLength={200}
                 required
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               />
             </label>
             <label className="block text-sm">
@@ -98,7 +98,7 @@ export default function ProjectsIndex({
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={2000}
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               />
             </label>
             <DialogFooter

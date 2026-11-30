@@ -46,7 +46,7 @@ import {
   effectiveLocale,
   localesOnOffer,
 } from './voice-picker.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function VoiceMenu({
   prefs,
@@ -373,7 +373,7 @@ export default function VoiceMenu({
               <select
                 value={microphone ?? ''}
                 onChange={(event) => onMicrophone(event.target.value || null)}
-                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={`${fieldClass('sm')} mt-0.5`}
               >
                 <option value="">System default</option>
                 {deviceOptions(devices.microphones, microphone).map((device) => (
@@ -392,7 +392,7 @@ export default function VoiceMenu({
               <select
                 value={audioOutput ?? ''}
                 onChange={(event) => onAudioOutput(event.target.value || null)}
-                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={`${fieldClass('sm')} mt-0.5`}
               >
                 <option value="">System default</option>
                 {deviceOptions(devices.outputs, audioOutput).map((device) => (

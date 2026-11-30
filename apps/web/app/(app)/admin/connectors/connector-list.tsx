@@ -21,6 +21,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { CONNECTOR_CATEGORY_LABELS, type ConnectorCategory } from '@/lib/connector-catalog';
 import { saveDisabledConnectors } from './availability-client';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { cardClass } from '@renkei/ui';
 
 export interface ConnectorRow {
   configKey: string;
@@ -79,7 +80,10 @@ function matches(row: ConnectorRow, query: string): boolean {
   return words.every((word) => haystack.includes(word));
 }
 
-export default function ConnectorList({ rows, initialDisabled }: {
+export default function ConnectorList({
+  rows,
+  initialDisabled,
+}: {
   rows: ConnectorRow[];
   initialDisabled: string[];
 }) {
@@ -139,7 +143,7 @@ export default function ConnectorList({ rows, initialDisabled }: {
             <h2 className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">
               {CONNECTOR_CATEGORY_LABELS[category]}
             </h2>
-            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white dark:divide-gray-900 dark:border-gray-800 dark:bg-gray-950">
+            <ul className={`${cardClass('none')} divide-y divide-gray-100 dark:divide-gray-900`}>
               {list.map((row) => {
                 const href = row.manageHref ?? `/admin/connectors/${row.configKey}`;
                 const allOff =

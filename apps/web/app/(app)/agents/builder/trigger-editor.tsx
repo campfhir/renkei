@@ -21,9 +21,9 @@ import ChipListInput from '@/components/chip-list-input';
 import { ScheduleEditor, type CalendarOption } from './schedule-picker';
 import { providesOf, type AgentChoice, type BuilderTrigger } from './trigger-node';
 import TriggerFilterPanel from './trigger-filter-panel';
+import { fieldClass } from '@renkei/ui';
 
-const inputClass =
-  'rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm', true);
 
 function defaultTimezone(): string {
   try {

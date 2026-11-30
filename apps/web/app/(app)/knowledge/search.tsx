@@ -12,7 +12,7 @@ import { useDismiss } from '@/lib/use-dismiss';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import ExternalLink from '@/components/external-link';
 import { clientLogger } from '@/lib/client-logger';
-import { cardClass } from '@renkei/ui';
+import { badgeClass, cardClass, fieldClass } from '@renkei/ui';
 
 const K_OPTIONS = [10, 20, 30];
 
@@ -310,10 +310,7 @@ function HitCard({ group, terms }: { group: DocumentGroup; terms: string[] }) {
           </span>
         )}
         {isKeywordMatch(hit) && (
-          <span
-            className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300"
-            title="The query's words appear in this item"
-          >
+          <span className={badgeClass('yellow')} title="The query's words appear in this item">
             Keyword match
           </span>
         )}
@@ -516,7 +513,7 @@ export default function KnowledgeSearch() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search, or filter with reporter:… from:… space:…"
-            className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('md', true)} min-w-0 flex-1`}
           />
           <QueryHelpButton />
           <button
@@ -534,7 +531,7 @@ export default function KnowledgeSearch() {
           <select
             value={datePreset}
             onChange={(e) => setDatePreset(e.target.value)}
-            className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('md', true)} min-w-0 flex-1`}
           >
             {DATE_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
@@ -545,7 +542,7 @@ export default function KnowledgeSearch() {
           <select
             value={k}
             onChange={(e) => setK(Number(e.target.value))}
-            className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('md', true)} min-w-0 flex-1`}
           >
             {K_OPTIONS.map((option) => (
               <option key={option} value={option}>

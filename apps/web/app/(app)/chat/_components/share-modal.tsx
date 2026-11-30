@@ -28,7 +28,7 @@ import {
   shareIntro,
   shareReducer,
 } from './share-modal.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function ShareModal({
   kind,
@@ -105,7 +105,7 @@ export default function ShareModal({
                 value={state.query}
                 onChange={(event) => dispatch({ type: 'typed', query: event.target.value })}
                 placeholder="Name or email"
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               />
               {suggestions.length > 0 ? (
                 <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
@@ -137,7 +137,7 @@ export default function ShareModal({
                     role: event.target.value === 'editor' ? 'editor' : 'viewer',
                   })
                 }
-                className="rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
               >
                 <option value="viewer">Can view</option>
                 <option value="editor">Can edit</option>
@@ -150,7 +150,7 @@ export default function ShareModal({
                 dispatch({ type: 'expiryChanged', expiresAt: event.target.value })
               }
               aria-label="Expires"
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('sm', true)}
             />
             <button
               type="button"

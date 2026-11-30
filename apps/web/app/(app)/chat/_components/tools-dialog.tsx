@@ -46,7 +46,7 @@ import {
   triggerCount,
   type ToolsDialogProps,
 } from './tools-dialog.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const footerButton = buttonClass('secondary');
 
@@ -216,7 +216,7 @@ export default function ToolsDialog({
                 aria-label="Search connectors"
                 autoComplete="off"
                 autoFocus
-                className="mb-2 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={`${fieldClass('sm')} mb-2`}
               />
             ) : null}
             <div

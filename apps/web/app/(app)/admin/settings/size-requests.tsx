@@ -19,7 +19,7 @@ import {
   partitionRequests,
   rowReducer,
 } from './size-requests.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 function Row({ item }: { item: SizeRequestView }) {
   const router = useRouter();
@@ -62,7 +62,7 @@ function Row({ item }: { item: SizeRequestView }) {
             onChange={(event) =>
               dispatch({ type: 'approveGbChanged', gb: Number(event.target.value) })
             }
-            className="w-24 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} w-24`}
           />
         </label>
         <label className="flex min-w-40 flex-1 flex-col gap-1">
@@ -73,7 +73,7 @@ function Row({ item }: { item: SizeRequestView }) {
             maxLength={1000}
             value={state.note}
             onChange={(event) => dispatch({ type: 'noteChanged', note: event.target.value })}
-            className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={fieldClass('sm')}
           />
         </label>
         <button
@@ -101,10 +101,7 @@ function Row({ item }: { item: SizeRequestView }) {
 export function SizeRequests({ requests }: { requests: SizeRequestView[] }) {
   const { pending, decided } = partitionRequests(requests);
   return (
-    <section
-      className="mt-4 rounded-lg border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-gray-950"
-      data-testid="size-requests"
-    >
+    <section className={`${cardClass()} mt-4 text-sm`} data-testid="size-requests">
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Checkout size requests
       </h2>

@@ -7,7 +7,7 @@ import { CONTENT_KINDS, describeKinds } from '@/lib/email-sanitizer/content-kind
 import type { CleanerScriptKind } from '@renkei/email-sanitizer';
 import { LoadingLine } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /**
  * Monaco is a few megabytes and touches `window` on import, so it is loaded
@@ -238,10 +238,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
   }
 
   return (
-    <div
-      {...scriptsAnchor}
-      className="mt-6 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950"
-    >
+    <div {...scriptsAnchor} className={`${cardClass()} mt-6`}>
       <h2 className="text-sm font-semibold">Cleaner scripts</h2>
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Where all boilerplate removal happens: a function <code>(email) =&gt; string</code> that
@@ -363,7 +360,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
               onChange={(event) => set(event.target.value)}
               placeholder={label}
               aria-label={`Test ${label}`}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('xs', true)}
             />
           ))}
         </div>
@@ -373,7 +370,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
               value={instructions}
               onChange={(event) => setInstructions(event.target.value)}
               placeholder="Optional: what should the script do? (e.g. drop the signature block)"
-              className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} min-w-0 flex-1`}
             />
             <button
               type="button"
@@ -404,7 +401,7 @@ export default function CleanerScripts({ canSuggest }: { canSuggest: boolean }) 
                   if (chosen) setTestKind(chosen.id);
                 }}
                 aria-label="Content kind to test as"
-                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('xs', true)}
               >
                 {CONTENT_KINDS.filter((kind) => appliesTo.includes(kind.id)).map((kind) => (
                   <option key={kind.id} value={kind.id}>

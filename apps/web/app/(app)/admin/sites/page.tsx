@@ -155,7 +155,7 @@ export default async function SitesPage(): Promise<React.ReactNode> {
             {watches.map((watch) => (
               <div
                 key={`${watch.provider}:${watch.scopeType}:${watch.scopeKey}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 dark:border-gray-800 dark:bg-gray-950"
+                className={`${cardClass('none')} flex flex-wrap items-center justify-between gap-2 px-4 py-2.5`}
               >
                 <div className="min-w-0">
                   <span className="font-medium">{watch.scopeLabel || watch.scopeKey}</span>

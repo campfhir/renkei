@@ -38,6 +38,7 @@ import {
   type Group,
   type VoiceRow,
 } from './voice-picker.model';
+import { fieldClass } from '@renkei/ui';
 
 export type PickerSize = 'sm' | 'md';
 
@@ -169,7 +170,7 @@ function Combobox<T>({
               aria-controls={listId}
               aria-activedescendant={flat.length > 0 ? optionId(active) : undefined}
               placeholder={placeholder}
-              className="w-full rounded border border-gray-200 bg-white px-2 py-1 text-sm focus:ring-1 focus:ring-blue-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950"
+              className={`${fieldClass('sm')} focus:ring-1 focus:ring-blue-500 focus:outline-none`}
             />
           </div>
           <div

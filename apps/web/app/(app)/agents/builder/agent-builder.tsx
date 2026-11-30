@@ -64,7 +64,7 @@ import {
   type ActApprovalPolicy,
   type SaveResponse,
 } from './agent-builder.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass as plainFieldClass } from '@renkei/ui';
 
 export interface AgentBuilderProps {
   tools: ToolDescriptor[];
@@ -388,7 +388,7 @@ export function AgentBuilder({
             maxLength={8000}
             aria-label="Describe the agent"
             placeholder="e.g. When someone emails me about a broken login, find or file the Jira ticket, comment with what they said, and reply to them with the ticket number."
-            className="mt-2 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${plainFieldClass()} mt-2`}
           />
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button

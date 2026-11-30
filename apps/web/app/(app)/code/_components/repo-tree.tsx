@@ -92,6 +92,7 @@ import {
   type MenuAction,
   type Source,
 } from './repo-tree.model';
+import { fieldClass } from '@renkei/ui';
 
 export type { FileMark } from './repo-tree.model';
 export { canMoveInto } from './repo-tree.model';
@@ -660,7 +661,7 @@ const RepoTree = forwardRef<
               value={dialog.name}
               onChange={(event) => dispatch({ type: 'nameChanged', name: event.target.value })}
               maxLength={255}
-              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm')} font-mono`}
             />
             {dialog.kind === 'new-file' ? (
               <p className="text-xs text-gray-500">

@@ -11,10 +11,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BlackoutEntry } from '@renkei/agents';
 import { getJson, sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
 
-const inputClass =
-  'rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm', true);
 
 interface CalendarRow {
   id: string;
@@ -74,7 +73,7 @@ function EntryEditor({
         {dates.map((entry, index) => (
           <span
             key={`${describeEntry(entry)}-${index}`}
-            className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            className={`${badgeClass('amber')} inline-flex items-center gap-1`}
           >
             {describeEntry(entry)}
             <button

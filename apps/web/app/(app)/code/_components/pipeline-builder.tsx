@@ -73,6 +73,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from './pipeline-parts';
+import { badgeClass } from '@renkei/ui';
 
 const KIND_LABEL: Record<string, string> = {
   build: 'Build',
@@ -98,8 +99,7 @@ const CHECK_LOOK = {
     className: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
   },
 };
-const chip =
-  'inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
+const chip = `${badgeClass()} inline-flex items-center`;
 
 export default function PipelineBuilder({
   projectId,

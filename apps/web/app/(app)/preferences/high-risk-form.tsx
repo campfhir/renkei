@@ -29,7 +29,7 @@ import {
   visibleGroups,
   type HighRiskListKind,
 } from './high-risk-form.model';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 const COPY: Record<
   HighRiskListKind,
@@ -114,7 +114,7 @@ export default function HighRiskForm({
           onChange={(event) => dispatch({ type: 'filter', text: event.target.value })}
           placeholder="Filter tools"
           aria-label="Filter tools"
-          className="h-8 min-w-0 flex-1 basis-48 rounded-lg border border-gray-300 bg-white px-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className={`${fieldClass('sm', true)} h-8 min-w-0 flex-1 basis-48`}
         />
         <span className="text-sm text-gray-600 dark:text-gray-400" aria-live="polite">
           <span className="font-semibold text-amber-700 dark:text-amber-400">

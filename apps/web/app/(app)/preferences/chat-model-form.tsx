@@ -26,7 +26,7 @@ import {
   saveLabel,
   type ChatModelOption,
 } from './chat-model-form.model';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export type { ChatModelOption } from './chat-model-form.model';
 
@@ -80,7 +80,7 @@ export default function ChatModelForm({
         id="chat-model-select"
         value={pickerValue(state)}
         onChange={(event) => dispatch({ type: 'picked', value: event.target.value })}
-        className="mt-1 w-full max-w-md rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={`${fieldClass('sm')} mt-1 max-w-md`}
       >
         {pickerOptions(models).map((option) => (
           <option key={option.value} value={option.value}>

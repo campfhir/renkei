@@ -80,7 +80,7 @@ function PersonPicker({
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Name or email"
         aria-label={label}
-        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm')}
       />
       {suggestions.length > 0 ? (
         <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">

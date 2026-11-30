@@ -69,7 +69,7 @@ import {
   type QueuedComposerItem,
   stopBesideSend,
 } from './composer.model';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 /**
  * Dictation, when the org has a voice service: a microphone beside the
@@ -846,16 +846,8 @@ export default function Composer({
                 />
               ))
             )}
-            {staging.uploading ? (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
-                {staging.uploading}
-              </span>
-            ) : null}
-            {staging.ocr ? (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
-                {staging.ocr}
-              </span>
-            ) : null}
+            {staging.uploading ? <span className={badgeClass()}>{staging.uploading}</span> : null}
+            {staging.ocr ? <span className={badgeClass()}>{staging.ocr}</span> : null}
           </div>
         ) : null}
         {listOpen ? (

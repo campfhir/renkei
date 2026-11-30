@@ -5,7 +5,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * The owner's sharing control, opened from the overview header's Share
@@ -160,7 +160,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
           aria-label="Colleague to share with"
           value={pickedSubject}
           onChange={(event) => setPickedSubject(event.target.value)}
-          className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 sm:w-auto sm:min-w-0 sm:flex-1 dark:border-gray-700 dark:bg-gray-950"
+          className={`${fieldClass('sm')} sm:w-auto sm:min-w-0 sm:flex-1`}
         >
           <option value="">Choose a colleague…</option>
           {pickablePeople.map((person) => (
@@ -173,7 +173,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
           aria-label="Access expiry"
           value={expiry}
           onChange={(event) => setExpiry(event.target.value)}
-          className="rounded-md border border-gray-300 bg-white px-2 py-1.5 dark:border-gray-700 dark:bg-gray-950"
+          className={fieldClass('sm', true)}
         >
           {EXPIRY_CHOICES.map((choice) => (
             <option key={choice.value} value={choice.value}>

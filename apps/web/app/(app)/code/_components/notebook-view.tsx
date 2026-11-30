@@ -60,7 +60,7 @@ import {
   structureLocked,
 } from './notebook-view.model';
 import type { CodePaneFile } from './use-code-pane';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const toolbarButton = `${buttonClass('secondary', 'sm')} flex h-7 shrink-0 items-center gap-1.5`;
 const runButton =
@@ -389,7 +389,7 @@ export default function NotebookView({
               disabled={state.packages.installing}
               spellCheck={false}
               autoCapitalize="none"
-              className="h-8 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 font-mono text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} h-8 min-w-0 flex-1 font-mono`}
             />
             <button
               type="submit"

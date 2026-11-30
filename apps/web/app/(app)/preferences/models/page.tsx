@@ -7,6 +7,7 @@ import { listChatModels, listImageModels } from '@/lib/chat/models';
 import { PreferencesSectionBody } from '../section-body';
 import ChatModelForm from '../chat-model-form';
 import ImageModelForm from '../image-model-form';
+import { cardClass } from '@renkei/ui';
 
 /** Preferences › Models: which model a new chat starts on, and which one draws images. */
 export default async function ModelsPage(): Promise<React.ReactNode> {
@@ -30,7 +31,7 @@ export default async function ModelsPage(): Promise<React.ReactNode> {
       ) : null}
       {imageModels.length > 0 ? <ImageModelForm initial={imagePrefs} models={imageModels} /> : null}
       {chatModels.length === 0 && imageModels.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+        <p className={`${cardClass()} text-sm text-gray-600 dark:text-gray-400`}>
           Your organization has no models to choose between yet.
         </p>
       ) : null}

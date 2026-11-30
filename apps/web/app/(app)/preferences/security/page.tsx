@@ -5,6 +5,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { keyStatusView } from '@/lib/keys/status';
 import { PreferencesSectionBody } from '../section-body';
 import EncryptionKeySection from '../encryption-key-section';
+import { cardClass } from '@renkei/ui';
 
 /** Preferences › Security: the encryption key your chats and agents' credentials are sealed with. */
 export default async function SecurityPage(): Promise<React.ReactNode> {
@@ -20,7 +21,7 @@ export default async function SecurityPage(): Promise<React.ReactNode> {
       {keyStatus ? (
         <EncryptionKeySection initial={keyStatus} />
       ) : (
-        <p className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-400">
+        <p className={`${cardClass()} text-sm text-gray-600 dark:text-gray-400`}>
           Your key&rsquo;s status could not be read right now. Try again in a moment.
         </p>
       )}

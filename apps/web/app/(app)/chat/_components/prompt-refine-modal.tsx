@@ -26,7 +26,7 @@ import {
   type PromptEditorAction,
   type PromptEditorState,
 } from './prompt-editor.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const columnText =
   'h-64 overflow-auto rounded-md border p-3 font-sans text-sm whitespace-pre-wrap break-words sm:h-[40vh]';
@@ -181,7 +181,7 @@ export default function PromptRefineModal({
               value={refine.modelId ?? ''}
               onChange={(event) => dispatch({ type: 'modelPicked', modelId: event.target.value })}
               disabled={working}
-              className="max-w-[12rem] rounded-md border border-gray-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} max-w-[12rem]`}
             >
               {models.map((model) => (
                 <option key={model.id} value={model.id}>

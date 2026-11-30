@@ -10,6 +10,7 @@ import { getChatToolPermissionPrefs } from '@/lib/chat/permission-prefs';
 import { Icon, ICONS } from '@/components/icons';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { PREFERENCES_GROUPS, sectionHref, sectionSummaries } from './preferences-nav.model';
+import { cardClass } from '@renkei/ui';
 
 /**
  * Preferences: the sections, grouped, each with where it stands now. On a
@@ -48,7 +49,7 @@ export default async function PreferencesPage(): Promise<React.ReactNode> {
         <section
           key={group.label}
           aria-labelledby={`prefs-group-${group.label}`}
-          className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
+          className={`${cardClass('none')} overflow-hidden`}
         >
           <h2
             id={`prefs-group-${group.label}`}

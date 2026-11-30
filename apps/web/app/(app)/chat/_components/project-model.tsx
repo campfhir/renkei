@@ -18,6 +18,7 @@ import {
   requestBody,
   showsPicker,
 } from './project-model.model';
+import { fieldClass } from '@renkei/ui';
 
 export default function ProjectModel({
   project,
@@ -60,7 +61,7 @@ export default function ProjectModel({
         value={pickerValue(state)}
         disabled={state.saving}
         onChange={(event) => void pick(event.target.value)}
-        className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900"
+        className={fieldClass('sm')}
       >
         {pickerOptions(state).map((option) => (
           <option key={option.value} value={option.value}>

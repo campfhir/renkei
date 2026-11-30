@@ -11,6 +11,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { fieldClass } from '@renkei/ui';
 
 export default function RunsSearch({
   basePath,
@@ -54,7 +55,7 @@ export default function RunsSearch({
       placeholder="Search runs — trigger text, error, or a run id"
       aria-label="Search runs"
       {...searchAnchor}
-      className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 sm:max-w-xs"
+      className={`${fieldClass()} sm:max-w-xs`}
     />
   );
 }

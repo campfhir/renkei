@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { StorageView } from '@/lib/storage-admin';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
+import { badgeClass, buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 const inputClass = fieldClass();
 export default function StorageForm({ initial }: { initial: StorageView | null }) {
@@ -62,22 +62,14 @@ export default function StorageForm({ initial }: { initial: StorageView | null }
         <h2 className="font-semibold">Azure Blob Storage</h2>
         {view?.configured ? (
           view.enabled ? (
-            <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
-              Enabled
-            </span>
+            <span className={badgeClass('green')}>Enabled</span>
           ) : (
-            <span className="rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">
-              Disabled
-            </span>
+            <span className={badgeClass('yellow')}>Disabled</span>
           )
         ) : view?.environmentFallback ? (
-          <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
-            From the deployment
-          </span>
+          <span className={badgeClass('blue')}>From the deployment</span>
         ) : (
-          <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-            Not configured
-          </span>
+          <span className={badgeClass()}>Not configured</span>
         )}
       </div>
       {!view?.configured && view?.environmentFallback ? (

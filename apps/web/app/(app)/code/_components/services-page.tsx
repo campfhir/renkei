@@ -499,7 +499,7 @@ function LogsTail({
           aria-label="Show logs of"
           value={filter}
           onChange={(event) => dispatch({ type: 'filterChanged', filter: event.target.value })}
-          className="rounded-md border border-gray-300 bg-white px-1.5 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+          className={fieldClass('xs', true)}
         >
           <option value="">All services</option>
           {services.map((service) => (

@@ -39,7 +39,7 @@ import {
   keySectionReducer,
   whenText,
 } from './encryption-key-section.model';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export default function EncryptionKeySection({ initial }: { initial: KeyStatusView }) {
   const router = useRouter();
@@ -155,7 +155,7 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
               </label>
               <select
                 id="automation-days"
-                className="rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
                 value={status.automationDays}
                 disabled={!canChangeWindow(state)}
                 onChange={(event) => void setWindow(Number(event.target.value))}

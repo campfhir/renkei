@@ -25,10 +25,9 @@ import {
   sendLabel,
   sizeRequestReducer,
 } from './size-request.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const inputClass =
-  'rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm', true);
 
 export default function SizeRequest({
   projectId,

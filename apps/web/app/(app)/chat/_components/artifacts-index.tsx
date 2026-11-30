@@ -76,7 +76,7 @@ import {
   usedInNowhere,
   type IndexAction,
 } from './artifacts-index.model';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
 
 /** How often the page is read again while an OCR run is in flight, to move its progress. */
 const OCR_POLL_MS = 3000;
@@ -700,7 +700,7 @@ export default function ArtifactsIndex({
             onChange={(event) => filter({ query: event.target.value })}
             placeholder={digests ? 'Search names and contents…' : 'Search names…'}
             aria-label="Search artifacts"
-            className="w-64 max-w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} w-64 max-w-full`}
           />
           <div
             className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
@@ -717,7 +717,7 @@ export default function ArtifactsIndex({
               value={filters.projectId ?? ''}
               onChange={(event) => filter({ projectId: event.target.value || null })}
               aria-label="Used in project"
-              className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={fieldClass('xs', true)}
             >
               <option value="">Any project</option>
               {projects.map((project) => (
@@ -932,7 +932,7 @@ export default function ArtifactsIndex({
                             {item.projects.length === 0 ? (
                               item.chat ? (
                                 <span
-                                  className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400"
+                                  className={`${badgeClass('neutral', 'outline')} inline-flex max-w-full items-center gap-1 truncate`}
                                   title={`In the chat “${item.chat.title ?? 'Untitled'}” only`}
                                 >
                                   <Icon path={ICONS.chat} className="h-3 w-3 shrink-0" />
@@ -945,14 +945,14 @@ export default function ArtifactsIndex({
                               shownProjects.named.map((project) => (
                                 <span
                                   key={project.id}
-                                  className="truncate rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+                                  className={`${badgeClass('neutral', 'outline')} truncate`}
                                 >
                                   {project.name}
                                 </span>
                               ))
                             )}
                             {shownProjects.more > 0 ? (
-                              <span className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900">
+                              <span className={badgeClass('neutral', 'outline')}>
                                 +{shownProjects.more}
                               </span>
                             ) : null}

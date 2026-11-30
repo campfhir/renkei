@@ -3,7 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { SETUP_SECRET_HEADER } from '@/lib/setup-secret-header';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass, labelClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass, labelClass } from '@renkei/ui';
 
 interface Fields {
   discoveryEndpoint: string;
@@ -27,8 +27,7 @@ const EMPTY: Fields = {
   setupSecret: '',
 };
 
-const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white';
+const inputClass = `${fieldClass()} focus:outline-none focus:ring-2 focus:ring-blue-500`;
 export default function SetupForm() {
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [saving, setSaving] = useState(false);
@@ -104,7 +103,7 @@ export default function SetupForm() {
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <fieldset className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
+      <fieldset className={`${cardClass()} space-y-3`}>
         <legend className="px-1 text-sm font-semibold">Identity provider</legend>
         <div>
           <label htmlFor="discoveryEndpoint" className={labelClass}>
@@ -150,7 +149,7 @@ export default function SetupForm() {
         </div>
       </fieldset>
 
-      <fieldset className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
+      <fieldset className={`${cardClass()} space-y-3`}>
         <legend className="px-1 text-sm font-semibold">Who is an operator</legend>
         <p className="text-xs text-gray-600 dark:text-gray-400">
           Sign-in reads one claim from the id_token and matches its values: people carrying the

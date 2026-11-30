@@ -5,6 +5,7 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { Icon, ICONS } from '@/components/icons';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { SETTINGS_GROUPS, settingsGroupHref } from '../admin-nav.model';
+import { cardClass } from '@renkei/ui';
 
 /**
  * The org's operating settings — everything adjustable that has no more
@@ -34,7 +35,7 @@ export default async function SettingsPage(): Promise<React.ReactNode> {
       <CoachTarget
         as="section"
         name="admin-settings-groups"
-        className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
+        className={`${cardClass('none')} overflow-hidden`}
       >
         <nav aria-label="Settings groups">
           <ul>
@@ -65,7 +66,7 @@ export default async function SettingsPage(): Promise<React.ReactNode> {
         </nav>
       </CoachTarget>
 
-      <section className="mt-6 rounded-lg border border-gray-200 bg-white p-4 text-sm dark:border-gray-800 dark:bg-gray-950">
+      <section className={`${cardClass()} mt-6 text-sm`}>
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
           Elsewhere
         </h2>

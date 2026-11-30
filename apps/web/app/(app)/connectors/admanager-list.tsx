@@ -34,7 +34,7 @@ import {
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/admanager/instance-config-fields';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 export interface AdManagerConnectionView {
   technicianName: string;
@@ -239,7 +239,7 @@ export default function AdManagerList({
             <div className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate text-sm font-medium">
                 {instance.name}
-                <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                <span className={`${badgeClass('neutral', 'outline')} ml-2`}>
                   {instance.environment}
                 </span>
                 <span className="ml-2 font-mono text-xs font-normal text-gray-500 dark:text-gray-400">

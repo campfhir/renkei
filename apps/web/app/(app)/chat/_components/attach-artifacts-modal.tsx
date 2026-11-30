@@ -13,7 +13,7 @@ import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { chatClient } from '@/lib/chat/client';
 import type { LibraryItem } from '@/lib/chat/artifact-library';
 import { ModeToggle, sizeOf, TypeBadge, type Mode } from './artifact-bits';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 type Source = 'mine' | 'generated' | 'shared';
 
@@ -111,7 +111,7 @@ export default function AttachArtifactsModal({
             onChange={(event) => setFilter(event.target.value)}
             placeholder="Filter by name…"
             aria-label="Filter by name"
-            className="min-w-[12rem] flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} min-w-[12rem] flex-1`}
           />
         </div>
         <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-800">

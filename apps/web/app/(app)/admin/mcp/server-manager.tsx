@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
 
 interface ServerRow {
   id: string;
@@ -54,8 +54,7 @@ interface CheckResponse {
   server: ServerRow;
 }
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 const emptyDraft = (): Draft => ({
   id: null,
   name: '',
@@ -193,18 +192,14 @@ export default function ServerManager() {
                   <code className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal dark:bg-gray-800">
                     {row.slug}__*
                   </code>
-                  <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                  <span className={`${badgeClass('neutral', 'outline')} ml-2`}>
                     {row.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
                   </span>
                   {row.authMode === 'none' ? (
-                    <span className="ml-2 rounded-full border border-amber-300 px-2 py-0.5 text-xs font-normal text-amber-700 dark:border-amber-800 dark:text-amber-400">
-                      no sign-in
-                    </span>
+                    <span className={`${badgeClass('amber', 'outline')} ml-2`}>no sign-in</span>
                   ) : null}
                   {!row.enabled ? (
-                    <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                      off
-                    </span>
+                    <span className={`${badgeClass('neutral', 'outline')} ml-2`}>off</span>
                   ) : null}
                 </p>
                 <p className="mt-1 truncate font-mono text-xs text-gray-500 dark:text-gray-400">

@@ -24,10 +24,9 @@ import DownloadLink from '@/components/download-link';
 import { useDismiss } from '@/lib/use-dismiss';
 import { LoadingRegion, SkeletonHeading, SkeletonTable } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 const primaryButton = buttonClass();
 const dangerButton = buttonClass('dangerSolid');
 const secondaryButton = buttonClass('secondary');

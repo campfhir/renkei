@@ -25,7 +25,7 @@ import {
   retentionNote,
   saveLabel,
 } from './chat-archive-form.model';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export default function ChatArchiveForm({
   initial,
@@ -88,7 +88,7 @@ export default function ChatArchiveForm({
         placeholder="Never"
         value={state.input}
         onChange={(event) => dispatch({ type: 'typed', input: event.target.value })}
-        className="mt-1 w-full max-w-[10rem] rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+        className={`${fieldClass('sm')} mt-1 max-w-[10rem]`}
       />
       <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
         {retentionNote(retentionDays)}

@@ -11,8 +11,7 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { getJson, sendJson } from '@/lib/fetch-json';
 
-const inputClass =
-  'w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const inputClass = fieldClass('sm');
 
 import {
   canSave,
@@ -22,7 +21,7 @@ import {
   templatesReducer,
   type TemplateRow,
 } from './project-template-forms.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function ProjectTemplateForms() {
   const [state, dispatch] = useReducer(templatesReducer, initialTemplates);

@@ -18,7 +18,7 @@ import {
   type ShareDraft,
 } from './share-config-fields.model';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass } from '@renkei/ui';
 
 interface ShareRow {
   id: string;
@@ -90,9 +90,7 @@ export default function ShareList() {
                   <p className="text-sm font-medium">
                     {share.name}
                     {!share.enabled ? (
-                      <span className="ml-2 rounded-full border border-gray-300 px-2 py-0.5 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                        disabled
-                      </span>
+                      <span className={`${badgeClass('neutral', 'outline')} ml-2`}>disabled</span>
                     ) : null}
                   </p>
                   <p className="mt-1 truncate font-mono text-xs text-gray-500 dark:text-gray-400">

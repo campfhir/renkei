@@ -15,7 +15,7 @@ import { Icon, ICONS } from '@/components/icons';
 import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { AttachmentView } from '@/lib/chat/views';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 interface Share {
   id: string;
@@ -124,7 +124,7 @@ export default function ArtifactModal({
               value={shareId}
               onChange={(event) => setShareId(event.target.value)}
               aria-label="Share"
-              className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} min-w-0 flex-1`}
             >
               {connected.map((share) => (
                 <option key={share.id} value={share.id}>
@@ -137,7 +137,7 @@ export default function ArtifactModal({
               onChange={(event) => setPath(event.target.value)}
               aria-label="Folder on the share"
               placeholder="/"
-              className="min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm sm:w-40 dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} min-w-0 sm:w-40`}
             />
             <button
               type="button"

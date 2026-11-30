@@ -6,7 +6,7 @@ import { isEmailCategory } from '@/lib/email-sanitizer-guards';
 import { humanizeSystemName } from '@/lib/email-sanitizer-display';
 import { LoadingRegion, SkeletonCards } from '@/components/skeleton';
 import { getJson, sendJson } from '@/lib/fetch-json';
-import { cardClass, fieldClass } from '@renkei/ui';
+import { badgeClass, cardClass, fieldClass } from '@renkei/ui';
 
 type Category = 'human' | 'system_notification' | 'marketing';
 
@@ -212,11 +212,7 @@ function ReviewCard({ item, onChanged }: { item: ReviewItem; onChanged: () => vo
               from {humanizeSystemName(item.senderKey)}
             </span>
           )}
-          {item.needsReview && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-              Needs review
-            </span>
-          )}
+          {item.needsReview && <span className={badgeClass('amber')}>Needs review</span>}
         </div>
         <span className="text-xs text-gray-400">{new Date(item.createdAt).toLocaleString()}</span>
       </div>

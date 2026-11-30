@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { resumeAgentRun } from '@/lib/agents/invoke-client';
 import ConfirmRunModal from '../../../confirm-run-modal';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const GUIDANCE_MAX = 2_000;
 
@@ -90,7 +90,7 @@ export default function ResumeButton({
               onChange={(event) => setGuidance(event.target.value.slice(0, GUIDANCE_MAX))}
               rows={3}
               placeholder="e.g. The CIO project has no “Task” issue type — create it as a “Project” instead."
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
+              className={`${fieldClass('sm')} mt-1`}
             />
           </label>
           <div className="mt-2 flex items-center justify-end gap-2">

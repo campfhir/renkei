@@ -23,7 +23,7 @@ import {
   type Person,
   type TokenLimitsView,
 } from './token-limits.model';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 const inputClass =
   'w-28 rounded-md border bg-white px-2 py-1 text-sm tabular-nums dark:bg-gray-900';
@@ -284,7 +284,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                     patch: { period: event.target.value === 'month' ? 'month' : 'week' },
                   })
                 }
-                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
               >
                 <option value="week">This week</option>
                 <option value="month">This month</option>
@@ -318,7 +318,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                 onChange={(event) =>
                   dispatch({ type: 'boostChanged', patch: { note: event.target.value } })
                 }
-                className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm')}
               />
             </label>
             <button type="submit" disabled={!canGrant(state)} className={buttonClass()}>
@@ -387,7 +387,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                     patch: { weekResetDay: Number(event.target.value) },
                   })
                 }
-                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
               >
                 {WEEKDAYS.map((day, index) => (
                   <option key={day} value={index}>
@@ -402,7 +402,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
                 onChange={(event) =>
                   dispatch({ type: 'limitsChanged', patch: { weekResetTime: event.target.value } })
                 }
-                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass('sm', true)}
               />
             </span>
           </Row>
@@ -416,7 +416,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
               onChange={(event) =>
                 dispatch({ type: 'limitsChanged', patch: { timeZone: event.target.value } })
               }
-              className="max-w-[16rem] rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} max-w-[16rem]`}
             >
               {zones.map((name) => (
                 <option key={name} value={name}>
@@ -509,7 +509,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
             placeholder="Find a person"
             value={state.filter}
             onChange={(event) => dispatch({ type: 'filterChanged', filter: event.target.value })}
-            className="w-56 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className={`${fieldClass('sm', true)} w-56`}
           />
         </div>
         <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">

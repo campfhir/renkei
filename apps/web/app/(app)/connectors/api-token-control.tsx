@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 export default function ApiTokenControl({ savedFor }: { savedFor: string | null }) {
   const router = useRouter();
@@ -158,7 +158,7 @@ export default function ApiTokenControl({ savedFor }: { savedFor: string | null 
               autoComplete="off"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-64 max-w-full rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} w-64 max-w-full`}
             />
           </label>
           <label className="flex min-w-0 flex-col gap-1">
@@ -170,7 +170,7 @@ export default function ApiTokenControl({ savedFor }: { savedFor: string | null 
               autoComplete="off"
               value={token}
               onChange={(event) => setToken(event.target.value)}
-              className="w-64 max-w-full rounded-md border border-gray-300 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('sm', true)} w-64 max-w-full`}
             />
           </label>
           <button type="submit" disabled={busy} className={buttonClass()}>

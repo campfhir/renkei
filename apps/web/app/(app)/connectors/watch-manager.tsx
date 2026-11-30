@@ -4,7 +4,7 @@ import RemoveButton from '@/components/remove-button';
 import { BackButton } from '@/components/back-link';
 import { useCallback, useEffect, useState } from 'react';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * Add and remove the Jira projects / Confluence spaces / SharePoint document
@@ -440,7 +440,7 @@ export default function WatchManager({ provider }: { provider: WatchProvider }) 
               <select
                 value={choice}
                 onChange={(event) => setChoice(event.target.value)}
-                className="min-w-48 rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                className={`${fieldClass('xs', true)} min-w-48`}
               >
                 <option value="">Choose a {noun}…</option>
                 {options.map((option) => (
@@ -468,7 +468,7 @@ export default function WatchManager({ provider }: { provider: WatchProvider }) 
                   value={manualKey}
                   onChange={(event) => setManualKey(event.target.value)}
                   placeholder={provider === 'jira' ? 'Project key, e.g. ENG' : 'Space key or id'}
-                  className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+                  className={fieldClass('xs', true)}
                 />
                 <button
                   onClick={() => add(manualKey.trim())}
@@ -612,7 +612,7 @@ function SitePicker({
             <select
               value={choice}
               onChange={(event) => setChoice(event.target.value)}
-              className="min-w-48 rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className={`${fieldClass('xs', true)} min-w-48`}
             >
               <option value="">Choose a library…</option>
               {libraries.map((library) => (
@@ -651,7 +651,7 @@ function SitePicker({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search sites by name"
-          className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-700 dark:bg-gray-900"
+          className={fieldClass('xs', true)}
         />
         <button type="submit" disabled={loading} className={buttonClass('secondary', 'sm')}>
           Search

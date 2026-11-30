@@ -14,12 +14,11 @@ import LocalTime from '@/components/local-time';
 import { Icon, ICONS } from '@/components/icons';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, fieldClass } from '@renkei/ui';
 
 const MEMORY_MAX_CHARS = 500;
 
-const textareaClass =
-  'w-full resize-y rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900';
+const textareaClass = `${fieldClass('sm')} resize-y`;
 
 export interface UserMemoryEntryView {
   id: string;

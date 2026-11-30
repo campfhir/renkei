@@ -8,6 +8,7 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import { adminSections } from '@/lib/admin-areas';
 import { anchorId } from '@/lib/hash-scroll';
 import { Icon, ICONS } from '@/components/icons';
+import { cardClass } from '@renkei/ui';
 
 /**
  * The Organization page: the admin console's front door, and the only
@@ -37,7 +38,7 @@ export default async function AdminPage(): Promise<React.ReactNode> {
               <section
                 key={section.label}
                 aria-labelledby={`admin-group-${anchorId('list', section.label)}`}
-                className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950"
+                className={`${cardClass('none')} overflow-hidden`}
               >
                 <h2
                   id={`admin-group-${anchorId('list', section.label)}`}

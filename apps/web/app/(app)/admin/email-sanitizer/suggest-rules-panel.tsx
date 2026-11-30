@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendJsonFull } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, cardClass } from '@renkei/ui';
 
 interface Suggestion {
   category: string;
@@ -65,7 +65,7 @@ export default function SuggestRulesPanel() {
   }
 
   return (
-    <div className="mb-6 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950">
+    <div className={`${cardClass()} mb-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">Suggest rules with your org model</h2>
