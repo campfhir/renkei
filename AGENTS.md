@@ -194,7 +194,11 @@ that component's (a link that reads as a button takes
 - **Surfaces** — `Card` / `cardClass(padding)`; `menuClass()` for a
   dropdown or popover and `MenuItem` / `menuItemClass()` for its rows;
   `dialogClass()` for a modal's panel; `insetClass()` for a small box
-  inside a card.
+  inside a card. A menu's behaviour is `useMenu(open, root, onClose)`: a
+  press outside and Escape close it, Escape gives the focus back to its
+  button, and the arrow keys walk its `menuitem`s (`menu.model.ts` says
+  which key does what). A dialog is the app's `Modal`
+  (`components/modal.tsx`), never an overlay drawn by hand.
 - **Badges** — `Badge` / `badgeClass(tone, variant, size)`. Nine tones, one
   spelling each: neutral, green, blue, amber and red say a state and mean
   the same everywhere; purple, indigo, orange and teal only tell kinds

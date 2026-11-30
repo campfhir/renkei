@@ -22,15 +22,20 @@ export function menuItemClass(): string {
   return 'rounded-md px-2 py-1.5 text-left hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-800';
 }
 
-/** A row of a menu: full width, its content in a line. */
+/**
+ * A row of a menu: full width, its content in a line, and a `menuitem` to
+ * a screen reader and to the arrow keys (use-menu.ts).
+ */
 export function MenuItem({
   type = 'button',
+  role = 'menuitem',
   className,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type={type}
+      role={role}
       className={cx('flex w-full items-center gap-2', menuItemClass(), className)}
       {...rest}
     />

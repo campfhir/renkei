@@ -21,10 +21,9 @@ import { getJson, reportFetchFailure, sendJson } from '@/lib/fetch-json';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import DownloadLink from '@/components/download-link';
-import { useDismiss } from '@/lib/use-dismiss';
 import { LoadingRegion, SkeletonHeading, SkeletonTable } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, fieldClass, iconButtonClass, menuClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass, menuClass, useMenu } from '@renkei/ui';
 
 const inputClass = fieldClass('sm');
 const primaryButton = buttonClass();
@@ -667,7 +666,7 @@ function EntryMenu({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
-  useDismiss(menuOpen, ref, () => setMenuOpen(false));
+  useMenu(menuOpen, ref, () => setMenuOpen(false));
 
   const item = (
     label: string,

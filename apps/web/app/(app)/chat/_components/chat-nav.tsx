@@ -30,7 +30,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
 import Modal from '@/components/modal';
 import { TEMPORARY_NOTICE } from './temporary-chat';
-import { useDismiss } from '@/lib/use-dismiss';
 import { chatClient } from '@/lib/chat/client';
 import type { ChatSidebarData, ProjectListItem } from '@/lib/chat/sidebar';
 import type { ChatListItem } from '@/lib/chat/views';
@@ -47,7 +46,7 @@ import {
   stateCounts,
   type ChatStates,
 } from './chat-nav.model';
-import { fieldClass, iconButtonClass, menuClass, menuItemClass } from '@renkei/ui';
+import { fieldClass, iconButtonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 const rowClass =
   'group flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-900';
@@ -163,7 +162,7 @@ function StateFilter({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, ref, close);
+  useMenu(open, ref, close);
   const custom = isCustomFilter(states);
   const option = (key: 'active' | 'archived', label: string) => (
     <button
@@ -269,7 +268,7 @@ function ChatRow({
   const [error, setError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
-  useDismiss(menuOpen, menuRef, () => setMenuOpen(false));
+  useMenu(menuOpen, menuRef, () => setMenuOpen(false));
   // Measured before paint, so a menu that flips never shows in the wrong place.
   useLayoutEffect(() => {
     const panel = menuPanelRef.current;

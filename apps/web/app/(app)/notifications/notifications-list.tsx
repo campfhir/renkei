@@ -23,7 +23,7 @@
  *  - Any Delete           → modal confirmation before the API call.
  */
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ConnectorIcon from '@/components/connector-icon';
@@ -55,7 +55,7 @@ import {
   visibleRows,
   type NotificationCard,
 } from './notifications-list.model';
-import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
+import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 import Modal from '@/components/modal';
 
 export type { NotificationCard } from './notifications-list.model';
@@ -95,29 +95,10 @@ export default function NotificationsList({
   const allSelected = allSelectedOf(state, rows);
   const isUnread = (row: NotificationCard) => isUnreadIn(state, row);
 
-  // One open menu at a time; outside click or Escape closes it — the same
-  // choreography as the nav's avatar menu.
-  useEffect(() => {
-    if (!menuFor) return;
-    const onDown = (event: MouseEvent) => {
-      if (
-        menuRef.current &&
-        event.target instanceof Node &&
-        !menuRef.current.contains(event.target)
-      ) {
-        dispatch({ type: 'menuClosed' });
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch({ type: 'menuClosed' });
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [menuFor]);
+  // One open menu at a time; a press outside or Escape closes it, and the
+  // arrow keys walk its items (useMenu).
+  const closeMenu = useCallback(() => dispatch({ type: 'menuClosed' }), []);
+  useMenu(Boolean(menuFor), menuRef, closeMenu);
 
   // Escape closes the confirm dialog (the reducer ignores it mid-delete).
   useEffect(() => {

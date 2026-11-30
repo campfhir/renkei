@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-11-30',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Menus work from the keyboard, and dialogs behave alike',
+        detail:
+          "In the account menu, a chat's menu, the files menu and the others, the arrow keys now move through the items, and Escape closes the menu and puts you back on the button that opened it. Dialogs across the app now open, close and dismiss the same way.",
+      },
+    ],
+  },
+  {
     date: '2026-11-29',
     entries: [
       {

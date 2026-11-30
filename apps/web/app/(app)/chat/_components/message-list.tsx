@@ -44,7 +44,6 @@ import ExternalLink from '@/components/external-link';
 import type { CompactionProgress, SubagentProgress } from '@/lib/chat/stream-events';
 import { segment, type Segment, type ToolResult, type WorkStep } from '@/lib/chat/segment';
 import { promptText } from '@/lib/chat/copy-text';
-import { useDismiss } from '@/lib/use-dismiss';
 import { imageArtifactFor } from '@/lib/chat/image-artifact';
 import type {
   AttachmentView,
@@ -109,7 +108,7 @@ import { isAskFormAnswers } from '@/lib/chat/ask-form';
 import { formLaterOf, type AskFormLater } from './ask-form-card.model';
 import WidgetCard from './widget-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
+import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 /** A call's line as the model words it: a sentence, or a verb and the tool's name. */
 function CallLineText({ line, name }: { line: CallLine; name: string }) {
@@ -421,7 +420,7 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
   }, []);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'close-menu' }), []);
-  useDismiss(state.menuOpen, ref, close);
+  useMenu(state.menuOpen, ref, close);
   const menu = copyMenu(text, more);
   return (
     <div ref={ref} className="relative flex items-center">
@@ -1228,23 +1227,8 @@ function PermissionCard({
     // card away; nothing to reset here.
   };
   // An open menu shuts on Escape or a press anywhere outside the buttons.
-  useEffect(() => {
-    if (state.menu === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch({ type: 'close-menu' });
-    };
-    const onPointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !groupRef.current?.contains(event.target)) {
-        dispatch({ type: 'close-menu' });
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [state.menu]);
+  const closeMenu = useCallback(() => dispatch({ type: 'close-menu' }), []);
+  useMenu(state.menu !== null, groupRef, closeMenu);
   const cardAnchor = useCoachAnchor('chat-permission-card');
   const segment = 'px-3 py-1.5 text-xs font-medium disabled:cursor-default disabled:opacity-50';
   const tones = {

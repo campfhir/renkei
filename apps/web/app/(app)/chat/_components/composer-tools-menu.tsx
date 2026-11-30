@@ -17,7 +17,6 @@
 
 import { useCallback, useReducer, useRef, type ReactNode } from 'react';
 import { Icon, ICONS } from '@/components/icons';
-import { useDismiss } from '@/lib/use-dismiss';
 import { QUIET_BUTTON } from './composer-row';
 import {
   initialToolsMenu,
@@ -26,7 +25,7 @@ import {
   TOOLS_LABEL,
   toolsMenuReducer,
 } from './composer-tools-menu.model';
-import { menuClass } from '@renkei/ui';
+import { menuClass, useMenu } from '@renkei/ui';
 
 export default function ComposerToolsMenu({
   disabled,
@@ -48,7 +47,7 @@ export default function ComposerToolsMenu({
   const [state, dispatch] = useReducer(toolsMenuReducer, initialToolsMenu);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'closed' }), []);
-  useDismiss(state.open, ref, close);
+  useMenu(state.open, ref, close);
   const level = shownLevel(state, Boolean(voicePanel));
   const items = menuItems({ canAttach, hasVoice: Boolean(voicePanel) });
 

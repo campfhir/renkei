@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import RenkeiMark from '@/components/renkei-mark';
@@ -16,7 +16,7 @@ import { shouldRefreshOnReturn, type ReturnEvent } from './chat/_components/chat
 import { OmniSearch, type OmniPage } from './omni-search';
 import { GlobalShortcuts } from './global-shortcuts';
 import { scrollToHash } from '@/lib/hash-scroll';
-import { buttonClass, countClass, menuClass, menuItemClass } from '@renkei/ui';
+import { buttonClass, countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 interface NavProps {
   /** Display name from the identity spine, falling back to email/subject. */
@@ -127,23 +127,8 @@ export default function AppNav({
   useEffect(() => setMenuOpen(false), [pathname]);
   // A deep link into a page (a setting, a connector) lands on its element.
   useEffect(() => scrollToHash(), [pathname]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    const onClick = (e: MouseEvent) => {
-      if (menuRef.current && e.target instanceof Node && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onClick);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onClick);
-    };
-  }, [menuOpen]);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useMenu(menuOpen, menuRef, closeMenu);
 
   // Whether the column stays open on a wide screen is this browser's
   // choice; read after mount, as the server cannot know it.

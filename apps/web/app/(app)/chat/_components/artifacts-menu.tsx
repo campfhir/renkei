@@ -10,10 +10,9 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
-import { useDismiss } from '@/lib/use-dismiss';
 import type { AttachmentView } from '@/lib/chat/views';
 import ArtifactModal from './artifact-modal';
-import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
+import { buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 function iconFor(contentType: string): string {
   if (contentType.startsWith('image/')) return ICONS.fileImage;
@@ -33,7 +32,7 @@ export default function ArtifactsMenu({ artifacts }: { artifacts: AttachmentView
   const [chosen, setChosen] = useState<AttachmentView | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, ref, close);
+  useMenu(open, ref, close);
   if (artifacts.length === 0) return null;
 
   return (
