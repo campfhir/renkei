@@ -20,6 +20,7 @@ export const CHART_KINDS = [
   'line',
   'area',
   'share',
+  'donut',
   'stats',
   'table',
 ] as const;
@@ -38,6 +39,7 @@ export const CHART_MAX_CATEGORIES: Record<ChartKind, number> = {
   line: 500,
   area: 500,
   share: 6,
+  donut: MAX_SERIES,
   stats: 8,
   table: CHART_MAX_ROWS,
 };
@@ -186,10 +188,10 @@ export function parseChartSpec(input: unknown): ChartSpecParse {
       message: `${series.length} series is more than a chart tells apart (${MAX_SERIES}). Keep the largest and fold the rest into one "Other" column, or show a table.`,
     };
   }
-  if (kind === 'share' && series.length !== 1) {
+  if ((kind === 'share' || kind === 'donut') && series.length !== 1) {
     return {
       ok: false,
-      message: 'A share shows one whole: name the one value column in series.',
+      message: `A ${kind} shows one whole: name the one value column in series.`,
     };
   }
   const most = CHART_MAX_CATEGORIES[kind];
@@ -197,8 +199,8 @@ export function parseChartSpec(input: unknown): ChartSpecParse {
     return {
       ok: false,
       message:
-        kind === 'share'
-          ? `A share reads at a glance with at most ${most} parts; ${cells.length} were given. Fold the small ones into "Other", or use horizontal-bar to compare them.`
+        kind === 'share' || kind === 'donut'
+          ? `A ${kind} reads at a glance with at most ${most} parts; ${cells.length} were given. Fold the small ones into "Other", or use horizontal-bar to compare them.`
           : `${cells.length} rows is more than a ${kind} chart shows clearly (${most}). Group the data, or use ${kind === 'line' || kind === 'area' ? 'a table' : 'a line chart or a table'}.`,
     };
   }

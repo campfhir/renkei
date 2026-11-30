@@ -38,6 +38,17 @@ const SALES = {
   ],
 };
 
+const CHANNELS = {
+  kind: 'donut',
+  title: 'Orders by channel',
+  columns: ['Channel', 'Orders'],
+  rows: [
+    ['Web', 620],
+    ['Store', 280],
+    ['Phone', 100],
+  ],
+};
+
 const TREND = {
   kind: 'line',
   title: 'Orders per month',
@@ -87,6 +98,7 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
         tools: [
           { name: 'chat_show_chart', input: SALES },
           { name: 'chat_show_chart', input: TREND },
+          { name: 'chat_show_chart', input: CHANNELS },
         ],
       },
       { text: 'South overtook North in Q3.' },
@@ -113,6 +125,10 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
     const trend = frame(page, 'Orders per month');
     await expect(trend.getByRole('button', { name: 'Table', exact: true })).toBeVisible();
     await expect(trend.getByRole('button', { name: 'Orders', exact: true })).toHaveCount(0);
+    // And a donut: a segment per part, the total in its middle.
+    const channels = frame(page, 'Orders by channel');
+    await expect(channels.getByRole('button', { name: 'Web: 620, 62%' })).toBeVisible();
+    await expect(channels.getByText('1,000', { exact: true })).toBeVisible();
     await shot(page, testInfo, 'chart-01-light.png');
 
     // --- Hiding a series from the legend takes its bars away. ---
@@ -162,10 +178,13 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
     // --- A phone: the chart is laid out at the card's width, nothing spills. ---
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(sales.getByRole('button', { name: 'North, Q1: 120' })).toBeVisible();
-    const spill = await sales
-      .locator('html')
-      .evaluate((root) => root.scrollWidth - root.clientWidth);
-    expect(spill).toBeLessThanOrEqual(0);
+    // A frame off screen is not redrawn until it is looked at (and nothing
+    // inside it can be waited on meanwhile): bring the frame itself into
+    // view, and the chart redraws at the card's new width a frame or two later.
+    await page.locator('figure iframe[title="Sales by quarter"]:visible').scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => sales.locator('html').evaluate((root) => root.scrollWidth - root.clientWidth))
+      .toBeLessThanOrEqual(0);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );

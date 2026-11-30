@@ -105,6 +105,15 @@ describe('a request that cannot be drawn says why', () => {
     expect(refusal({ ...SALES, kind: 'share' })).toMatch(/one whole/);
   });
 
+  it('a donut is one whole too, of at most eight parts', () => {
+    const rows = Array.from({ length: 9 }, (_, index) => [`Part ${index}`, index + 1]);
+    expect(refusal({ kind: 'donut', columns: ['Part', 'Amount'], rows })).toMatch(
+      /at most 8 parts/
+    );
+    expect(refusal({ ...SALES, kind: 'donut' })).toMatch(/A donut shows one whole/);
+    expect(specOf({ ...SALES, kind: 'donut', series: ['North'] }).kind).toBe('donut');
+  });
+
   it('two columns of one name', () => {
     expect(refusal({ ...SALES, columns: ['Q', 'N', 'N', 'L'] })).toMatch(/same name/);
   });

@@ -3,8 +3,8 @@
 /**
  * Charts, drawn in SVG and plain HTML with the app's own classes, light
  * and dark: columns (side by side or stacked), horizontal bars, lines
- * (with a wash under them as an area), one whole split into parts, a row
- * of headline numbers and a sparkline. chart.model.ts works out where
+ * (with a wash under them as an area), one whole split into parts as a
+ * bar or a donut, a row of headline numbers and a sparkline. chart.model.ts works out where
  * everything sits; these draw it and answer the pointer and the keyboard.
  *
  * What every chart here does the same:
@@ -33,6 +33,7 @@ import {
   areaPathOf,
   axisIsCompact,
   barMarks,
+  donutArcs,
   formatNumber,
   formatShare,
   fractionOf,
@@ -775,6 +776,94 @@ export function ShareBar({ parts, onPick, picked, className }: ShareBarProps) {
             />
             <span>{part.name}</span>
             <span className={cx('tabular-nums', QUIET_TEXT)}>{formatNumber(part.value)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export interface DonutChartProps extends ShareBarProps {
+  /** The ring's width and height in pixels. */
+  size?: number;
+  /** What the number in the middle is called. */
+  totalLabel?: string;
+}
+
+/**
+ * One whole as a ring, the total in its middle and the parts listed
+ * beside it with their amounts and shares. For a handful of parts whose
+ * rough proportions matter; to compare close values, use horizontal bars.
+ */
+export function DonutChart({
+  parts,
+  size = 180,
+  totalLabel = 'Total',
+  onPick,
+  picked,
+  className,
+}: DonutChartProps) {
+  const [hover, setHover] = useState<number | null>(null);
+  const outer = size / 2;
+  const arcs = donutArcs(parts, outer, outer * 0.62);
+  const total = arcs.reduce((sum, arc) => sum + arc.value, 0);
+  // The middle names the part under the pointer, or the whole.
+  const shown = arcs.find((arc) => arc.index === hover) ?? { name: totalLabel, value: total };
+  return (
+    <div className={cx('flex flex-wrap items-center gap-x-6 gap-y-3', className)}>
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg width={size} height={size} role="img" aria-label="Donut chart">
+          <g transform={`translate(${outer} ${outer})`}>
+            {arcs.map((arc) => {
+              const pick = () => onPick?.(arc.index);
+              const label = `${arc.name}: ${formatNumber(arc.value)}, ${formatShare(arc.share)}`;
+              return (
+                <path
+                  key={arc.index}
+                  d={arc.path}
+                  tabIndex={0}
+                  role={onPick ? 'button' : 'img'}
+                  aria-label={label}
+                  className={cx(
+                    'outline-none',
+                    colourOf(arc.index).fill,
+                    onPick && 'cursor-pointer',
+                    hover === arc.index && 'opacity-80',
+                    picked === arc.index && 'stroke-gray-900 stroke-2 dark:stroke-white'
+                  )}
+                  onPointerEnter={() => setHover(arc.index)}
+                  onPointerLeave={() => setHover(null)}
+                  onFocus={() => setHover(arc.index)}
+                  onBlur={() => setHover(null)}
+                  onClick={pick}
+                  onKeyDown={(event) => onEnter(event, pick)}
+                >
+                  <title>{label}</title>
+                </path>
+              );
+            })}
+          </g>
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-xl leading-6 font-semibold">
+            {formatNumber(shown.value, shown.value >= 10_000)}
+          </span>
+          <span className={cx('max-w-[60%] truncate text-[11px]', QUIET_TEXT)}>{shown.name}</span>
+        </div>
+      </div>
+      {/* Wide enough to read: beside the ring where there is room, under it where not. */}
+      <ul className="min-w-44 flex-1 space-y-1 text-xs">
+        {arcs.map((arc) => (
+          <li key={arc.index} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={cx('inline-block h-2.5 w-2.5 shrink-0 rounded-sm', colourOf(arc.index).bg)}
+            />
+            <span className="min-w-0 flex-1 truncate">{arc.name}</span>
+            <span className="font-medium tabular-nums">{formatNumber(arc.value)}</span>
+            <span className={cx('w-9 text-right tabular-nums', QUIET_TEXT)}>
+              {formatShare(arc.share)}
+            </span>
           </li>
         ))}
       </ul>

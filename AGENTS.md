@@ -223,7 +223,7 @@ that component's (a link that reads as a button takes
 - **Notices** — `Notice` / `noticeClass(tone)`.
 - **Charts and data** — `BarChart` (side by side or `stacked`),
   `LineChart` (`area` for a wash under it), `HorizontalBarChart`,
-  `ShareBar` (one whole in six parts or fewer; there is no pie),
+  `ShareBar` and `DonutChart` (one whole in a handful of parts),
   `Stat` and `Sparkline`, `Legend`, and `DataTable` (sorts, searches,
   pages). They take `{ categories, series }` and draw one value axis;
   where the marks sit is `chart.model.ts`, and the table's rules are

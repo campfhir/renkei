@@ -345,6 +345,58 @@ export function formatShare(share: number): string {
   return `${Math.round(percent)}%`;
 }
 
+/** One part of a donut: its share as a ring segment. */
+export interface DonutArc extends SharePart {
+  /** The SVG path of the segment, round a centre at (0, 0). */
+  path: string;
+}
+
+/** A point on a circle of `radius`, `turn` of the way round from the top, clockwise. */
+function onCircle(radius: number, turn: number): string {
+  const angle = turn * 2 * Math.PI - Math.PI / 2;
+  return `${round(radius * Math.cos(angle))} ${round(radius * Math.sin(angle))}`;
+}
+
+/** A ring segment from `from` to `to` (turns, 0 to 1), between the two radii. */
+function ringSegment(from: number, to: number, outer: number, inner: number): string {
+  const large = to - from > 0.5 ? 1 : 0;
+  return (
+    `M${onCircle(outer, from)} A${outer} ${outer} 0 ${large} 1 ${onCircle(outer, to)} ` +
+    `L${onCircle(inner, to)} A${inner} ${inner} 0 ${large} 0 ${onCircle(inner, from)} Z`
+  );
+}
+
+/**
+ * The parts of one whole as the segments of a ring, clockwise from the
+ * top in the order given, the surface showing between neighbours. A part
+ * that is the whole is the full ring.
+ */
+export function donutArcs(
+  parts: readonly { name: string; value: ChartValue }[],
+  outer: number,
+  inner: number
+): DonutArc[] {
+  const shares = shareParts(parts);
+  // The gap, as a share of the way round at the ring's middle.
+  const gap = shares.length > 1 ? MARK_GAP / (Math.PI * (outer + inner)) : 0;
+  let at = 0;
+  return shares.map((part) => {
+    const from = at;
+    at += part.share;
+    if (shares.length === 1) {
+      // An arc cannot end where it starts: two halves make the ring.
+      return {
+        ...part,
+        path: `${ringSegment(0, 0.5, outer, inner)} ${ringSegment(0.5, 1, outer, inner)}`,
+      };
+    }
+    // A sliver thinner than the gap is still drawn, as a hairline.
+    const start = from + gap / 2;
+    const end = Math.max(start + 0.0005, at - gap / 2);
+    return { ...part, path: ringSegment(start, end, outer, inner) };
+  });
+}
+
 // ── The legend ───────────────────────────────────────────────────────────
 
 /**

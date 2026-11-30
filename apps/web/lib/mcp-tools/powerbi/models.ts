@@ -393,7 +393,8 @@ export async function registerModelTools(
         'is "Total" — use those names for x and series. Kinds: "bar" to compare categories; ' +
         '"stacked-bar" when each category’s parts add up; "horizontal-bar" for long names or ' +
         'ranking; "line" for a trend (order the rows by date), "area" for one series’ trend; ' +
-        '"share" for one whole in at most six parts; "stats" for headline numbers; "table" ' +
+        '"share" (a bar) or "donut" for one whole in a handful of parts; "stats" for headline ' +
+        'numbers; "table" ' +
         'for detail. One value axis: measures of different scale are separate views. To read ' +
         'rows yourself without showing them, use powerbi_query_semantic_model.',
       annotations: { readOnlyHint: true },

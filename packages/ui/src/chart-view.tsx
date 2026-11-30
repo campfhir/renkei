@@ -11,7 +11,15 @@ import { useState } from 'react';
 import { askChat, canAskChat } from './ask';
 import { Button } from './button';
 import { Card } from './card';
-import { BarChart, HorizontalBarChart, LineChart, ShareBar, Stat, type ChartPick } from './chart';
+import {
+  BarChart,
+  DonutChart,
+  HorizontalBarChart,
+  LineChart,
+  ShareBar,
+  Stat,
+  type ChartPick,
+} from './chart';
 import { formatNumber } from './chart.model';
 import { chartDataOf, followUpQuestion, statTilesOf, type ChartSpec } from './chart-spec';
 import { cx } from './cx';
@@ -85,6 +93,18 @@ export function ChartView({ spec, onAsk, frameless = false, className }: ChartVi
               name,
               value: data.series[0]?.values[index] ?? null,
             }))}
+            onPick={(index) => setPick({ category: index, series: 0 })}
+            picked={pick?.category ?? null}
+          />
+        );
+      case 'donut':
+        return (
+          <DonutChart
+            parts={data.categories.map((name, index) => ({
+              name,
+              value: data.series[0]?.values[index] ?? null,
+            }))}
+            totalLabel={data.series[0]?.name}
             onPick={(index) => setPick({ category: index, series: 0 })}
             picked={pick?.category ?? null}
           />

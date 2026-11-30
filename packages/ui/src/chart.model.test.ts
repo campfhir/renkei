@@ -9,6 +9,7 @@ import {
   areaPathOf,
   axisIsCompact,
   barMarks,
+  donutArcs,
   formatNumber,
   formatShare,
   labelEvery,
@@ -184,6 +185,59 @@ describe('parts of a whole', () => {
   it('a share is a whole percentage, and a sliver says it is one', () => {
     expect(formatShare(0.456)).toBe('46%');
     expect(formatShare(0.004)).toBe('<1%');
+  });
+});
+
+describe('a donut', () => {
+  const parts = [
+    { name: 'Web', value: 50 },
+    { name: 'Store', value: 25 },
+    { name: 'Phone', value: 25 },
+  ];
+
+  it('gives each part a segment, clockwise from the top in the order given', () => {
+    const arcs = donutArcs(parts, 100, 60);
+    expect(arcs.map((arc) => [arc.name, arc.share])).toEqual([
+      ['Web', 0.5],
+      ['Store', 0.25],
+      ['Phone', 0.25],
+    ]);
+    // The first starts just right of the top of the outer circle.
+    expect(arcs[0].path).toMatch(/^M1\.2 -100 A100 100 0 0 1 /);
+  });
+
+  it('leaves the surface showing between neighbours', () => {
+    const [web, store] = donutArcs(parts, 100, 60);
+    // Web ends short of the bottom; Store starts past it.
+    const endOfWeb = /A100 100 0 0 1 (-?[\d.]+) (-?[\d.]+)/.exec(web.path);
+    const startOfStore = /^M(-?[\d.]+) (-?[\d.]+)/.exec(store.path);
+    expect(Number(endOfWeb?.[1])).toBeGreaterThan(0);
+    expect(Number(startOfStore?.[1])).toBeLessThan(0);
+  });
+
+  it('a part over half the whole takes the long way round', () => {
+    const [big] = donutArcs(
+      [
+        { name: 'Most', value: 80 },
+        { name: 'Rest', value: 20 },
+      ],
+      100,
+      60
+    );
+    expect(big.path).toContain('A100 100 0 1 1');
+  });
+
+  it('one part alone is the whole ring; a part at zero is not drawn', () => {
+    const arcs = donutArcs(
+      [
+        { name: 'All', value: 7 },
+        { name: 'None', value: 0 },
+      ],
+      100,
+      60
+    );
+    expect(arcs).toHaveLength(1);
+    expect(arcs[0].path.match(/M/g)).toHaveLength(2);
   });
 });
 

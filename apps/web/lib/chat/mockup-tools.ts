@@ -65,7 +65,7 @@ export function mockupTools(): LocalTool[] {
           'a data table, for a dashboard or a small tool: BarChart (data, stacked), LineChart ' +
           '(data, area), HorizontalBarChart (data), where data is { categories: string[], ' +
           'series: { name, values: (number | null)[] }[] } and onPick hears a pressed mark; ' +
-          'ShareBar (parts: { name, value }[]), Stat (label, value, delta, deltaTone good | bad ' +
+          'ShareBar and DonutChart (parts: { name, value }[]), Stat (label, value, delta, deltaTone good | bad ' +
           '| neutral, deltaLabel, trend), Sparkline (values), Legend, DataTable (columns, rows ' +
           'of cells; sorts, searches, pages). Never draw a chart by hand when one of these ' +
           `fits; for a single chart or table of data, call ${CHART_TOOL} instead. ` +
@@ -164,8 +164,10 @@ export function mockupTools(): LocalTool[] {
           'across categories; "stacked-bar" when the parts of each category add up to a ' +
           'total worth reading; "horizontal-bar" for long category names or ranking the parts ' +
           'of a whole; "line" for a trend over time (rows in time order), "area" for one ' +
-          'series’ trend with its volume; "share" for one whole split into at most six parts, ' +
-          'read at a glance (there is no pie or donut); "stats" for a few headline numbers; ' +
+          'series’ trend with its volume; "share" (a bar) or "donut" (a ring with the total ' +
+          'in its middle) for one whole split into a handful of parts, read at a glance — to ' +
+          'compare parts that are close, use "horizontal-bar" instead; "stats" for a few ' +
+          'headline numbers; ' +
           '"table" when the detail matters more than the shape, or there are many columns. ' +
           'One value axis only: two measures of different scale are two charts. At most ' +
           `${MAX_SERIES} series; fold a long tail into one "Other" column yourself. Aggregate ` +

@@ -9,6 +9,7 @@ import {
   BarChart,
   ChartView,
   DataTable,
+  DonutChart,
   HorizontalBarChart,
   Legend,
   LineChart,
@@ -112,6 +113,27 @@ describe('ShareBar', () => {
     const markup = html(<ShareBar parts={parts} />);
     expect(markup).toContain('>Web<');
     expect(markup).toContain('>Store<');
+  });
+});
+
+describe('DonutChart', () => {
+  const parts = [
+    { name: 'Web', value: 60 },
+    { name: 'Store', value: 40 },
+  ];
+
+  it('draws a segment per part, named with its amount and share', () => {
+    const markup = html(<DonutChart parts={parts} />);
+    expect(count(markup, '<path')).toBe(2);
+    expect(markup).toContain('aria-label="Web: 60, 60%"');
+    expect(markup).toContain('aria-label="Store: 40, 40%"');
+  });
+
+  it('says the total in the middle, and lists the parts with their shares', () => {
+    const markup = html(<DonutChart parts={parts} totalLabel="Orders" />);
+    expect(markup).toContain('>100<');
+    expect(markup).toContain('>Orders<');
+    expect(markup).toContain('>40%<');
   });
 });
 
