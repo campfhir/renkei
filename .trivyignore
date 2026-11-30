@@ -16,4 +16,6 @@
 # bundle guava 33.7.1, so no jdtls build carries the fix yet. Bump
 # JDTLS_VERSION in docker/Dockerfile once a milestone ships guava >= 33.7.2
 # and delete this line. Not a pnpm dependency, so no auditConfig counterpart.
-CVE-2026-102554 exp:2026-11-30
+# Renewed 2026-11-30 for 30 days: 1.63.0 is still the latest milestone and
+# still bundles guava 33.7.1.
+CVE-2026-102554 exp:2026-12-30
