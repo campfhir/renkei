@@ -7,14 +7,15 @@
  * What the panel says in every state (held, retrying, not picked up,
  * moving, given up on) is queue-panel.model.test.ts's; the queued cancel's
  * rules are run-cancellation.test.ts's; the operator's queue view's picking
- * and halting rules are org-queue.model.test.ts's. The runs are short on purpose: the
- * memory server's agents worker is one serial loop every spec shares.
+ * and halting rules are org-queue.model.test.ts's. The runs wait on the test (a held
+ * reply, let go at the end), not on the clock; the memory server's agents worker is
+ * one serial loop every spec shares, so they are let go as soon as the test is done.
  */
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { createAgent } from './support/agents';
-import { addStubModel, removeModel, stubScript } from './support/stub-model';
+import { addStubModel, releaseStub, removeModel, stubScript } from './support/stub-model';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -26,12 +27,17 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
   test.setTimeout(90_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
+  const hold = `queue-${tag}`;
   try {
     const agentId = await createAgent(page.request, {
       name: `Queue ${tag}`,
       llmModelId: modelId,
-      // Each run's first model reply takes a few seconds, so the next ones queue.
-      instructions: `## Goal\n\nTake a moment.\n\n${stubScript([{ text: 'Working', delayMs: 8_000 }])}`,
+      // Each run's reply is held until this test lets it go, so the next ones
+      // queue for as long as the test looks at them — however long the pages
+      // take to load, where a reply timed in seconds was a race against them.
+      instructions: `## Goal\n\nTake a moment.\n\n${stubScript([
+        { text: 'Working', until: hold, delayMs: 120_000 },
+      ])}`,
     });
     const runIds: string[] = [];
     for (let n = 0; n < 3; n += 1) {
@@ -45,9 +51,17 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
     // The newest is still queued behind the other two: cancel it from its page.
     await page.goto(`/agents/${agentId}/runs/${runIds[2]}`);
     await expect(page.getByRole('main').getByText('Queued', { exact: true }).first()).toBeVisible();
+    const answered = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith(`/runs/${runIds[2]}/cancel`)
+    );
     await page.getByRole('button', { name: '✕ Cancel run' }).click();
-    // It had not started: canceled in the request, not "Canceling…" for minutes.
-    await expect(page.getByRole('button', { name: 'Canceled' })).toBeVisible();
+    // It had not started: canceled in the request itself, not at a later
+    // checkpoint. The button says so for the moment before the page redraws
+    // without it (cancel-button.model.test.ts) — too brief a state to look
+    // for; the answer is the fact.
+    expect(await (await answered).json()).toMatchObject({ ok: true, canceled: true });
     await page.reload();
     await expect(
       page.getByRole('main').getByText('Canceled', { exact: true }).first()
@@ -114,6 +128,8 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
     // Halted runs leave the queue: only the one being worked on (or next) is left.
     await expect(ours).toHaveCount(1);
   } finally {
+    // The worker is one serial loop every spec shares: let the held runs go.
+    await releaseStub(page.request, hold);
     await removeModel(page.request, modelId);
   }
 });

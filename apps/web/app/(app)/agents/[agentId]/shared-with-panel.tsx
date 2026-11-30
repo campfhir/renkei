@@ -12,11 +12,7 @@ interface Grant {
   expired: boolean;
 }
 
-export default function SharedWithPanel({
-  agentId,
-}: {
-  agentId: string;
-}) {
+export default function SharedWithPanel({ agentId }: { agentId: string }) {
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 

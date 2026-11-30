@@ -184,14 +184,22 @@ test('closing quick chat without sending leaves no empty chat behind', async ({
   await keysReady(page, 'Win32');
   const dialog = page.getByRole('dialog', { name: 'New chat' });
   // The chat the modal makes up front, as its own create call answers it.
-  const made = page.waitForResponse(
-    (response) =>
+  // The one it holds is the LAST made: a dev server's React mounts the modal
+  // twice, and the first mount's chat is discarded as this test's own
+  // subject is — taking the first was a race with that delete.
+  const made: string[] = [];
+  page.on('response', (response) => {
+    if (
       response.request().method() === 'POST' &&
       new URL(response.url()).pathname === '/api/chat/chats'
-  );
+    ) {
+      void response.json().then((body: { chatId: string }) => made.push(body.chatId));
+    }
+  });
   await page.keyboard.press('c');
-  await expect(dialog.getByLabel('Message')).toBeVisible({ timeout: 20_000 });
-  const { chatId } = await (await made).json();
+  await expect(dialog.getByLabel('Message')).toBeVisible();
+  await expect.poll(() => made.length).toBeGreaterThan(0);
+  const chatId = made[made.length - 1];
   expect((await page.request.get(`/api/chat/chats/${chatId}`)).status()).toBe(200);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

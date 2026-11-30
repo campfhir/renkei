@@ -16,7 +16,11 @@ import { useRouter } from 'next/navigation';
 import { rerunAgentRun } from '@/lib/agents/invoke-client';
 import ConfirmRunModal from '../../../confirm-run-modal';
 
-export default function RerunButton({ agentId, runId, agentName }: {
+export default function RerunButton({
+  agentId,
+  runId,
+  agentName,
+}: {
   agentId: string;
   runId: string;
   agentName: string;

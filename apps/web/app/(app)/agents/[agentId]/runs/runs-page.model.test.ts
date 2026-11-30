@@ -1,4 +1,11 @@
-import { PAGE_SIZE, pageFromParam, pageQuery, pageWindow, runsPageHref } from './runs-page.model';
+import {
+  PAGE_SIZE,
+  pageFromParam,
+  pageQuery,
+  pageWindow,
+  runsPageHref,
+  runsSearchHref,
+} from './runs-page.model';
 
 const runs = (n: number) => Array.from({ length: n }, (_, index) => `run-${index + 1}`);
 
@@ -52,5 +59,30 @@ describe('runs page links', () => {
     );
     expect(runsPageHref(base, { status: 'failed', page: 1 })).toBe('/agents/a1/runs?status=failed');
     expect(runsPageHref(base, { page: 1 })).toBe(base);
+  });
+});
+
+describe('the search box', () => {
+  const base = '/agents/a1/runs';
+
+  it('sends the page nowhere when the URL already says what is typed', () => {
+    // A page that has just loaded…
+    expect(runsSearchHref(base, { typed: '', inUrl: '' })).toBeNull();
+    expect(runsSearchHref(base, { status: 'waiting', typed: 'jira', inUrl: 'jira' })).toBeNull();
+    // …and spaces around the same words.
+    expect(runsSearchHref(base, { typed: ' jira ', inUrl: 'jira' })).toBeNull();
+  });
+
+  it('searches what is typed, under the tab that is open, from page 1', () => {
+    expect(runsSearchHref(base, { status: 'failed', typed: 'jira', inUrl: '' })).toBe(
+      '/agents/a1/runs?status=failed&q=jira'
+    );
+  });
+
+  it('clears the search when the box is emptied', () => {
+    expect(runsSearchHref(base, { status: 'failed', typed: '', inUrl: 'jira' })).toBe(
+      '/agents/a1/runs?status=failed'
+    );
+    expect(runsSearchHref(base, { typed: '  ', inUrl: 'jira' })).toBe(base);
   });
 });
