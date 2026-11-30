@@ -61,6 +61,7 @@
       "@renkei/worker-agents/embedded": ["../../apps/worker-agents/src/embedded.ts"],
       "@renkei/worker/embedded": ["../../apps/worker/src/embedded.ts"],
       "@renkei/ui": ["../../packages/ui/src/index.ts"],
+      "@renkei/ui/pure": ["../../packages/ui/src/pure.ts"],
       "@renkei/user-prefs": ["../../packages/user-prefs/src/index.ts"],
       "@renkei/user-prefs/prefs": ["../../packages/user-prefs/src/prefs.ts"],
       "@renkei/gates": ["../../packages/gates/src/index.ts"],

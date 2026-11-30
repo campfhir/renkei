@@ -18,7 +18,7 @@ import { resolveChatAccess } from '@/lib/chat/access';
 import { listMessages, toMessageView } from '@/lib/chat/messages';
 import { chatRequestContext } from '@/lib/chat/route-support';
 import { MOCKUP_CSP, buildMockupDocument } from '@/lib/mockups/document';
-import { MOCKUP_TOOL, parseMockupRequest } from '@/lib/mockups/request';
+import { mockupOfCall } from '@/lib/mockups/chart';
 
 function page(status: number, html: string, extra: Record<string, string> = {}): NextResponse {
   return new NextResponse(html, {
@@ -56,8 +56,8 @@ export async function GET(
   for (const message of messages) {
     for (const block of toMessageView(message).blocks) {
       if (block.type !== 'tool_use' || block.id !== toolUseId) continue;
-      if (block.name !== MOCKUP_TOOL) return problem(404, 'That call is not a mockup.');
-      const parsed = parseMockupRequest(block.input);
+      const parsed = mockupOfCall(block.name, block.input);
+      if (!parsed) return problem(404, 'That call is not a mockup.');
       if (!parsed.ok) return problem(422, parsed.message);
       // The frame says which theme its page is in; only a mockup that
       // follows the theme takes it up (lib/mockups/request.ts).

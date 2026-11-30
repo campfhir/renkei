@@ -149,6 +149,7 @@ export default function Composer({
   onVoiceOpen,
   dictation,
   editing,
+  offered = null,
   onCancelEdit,
   project = null,
   bare = false,
@@ -200,6 +201,12 @@ export default function Composer({
   /** An earlier prompt being rewritten: its text fills the box, Send resends it. */
   editing: { text: string } | null;
   onCancelEdit: () => void;
+  /**
+   * A question a chart or mockup in the thread offered, to put in the box
+   * for the person to send. A new object each time, so the same question
+   * offered twice arrives twice.
+   */
+  offered?: { text: string } | null;
   /**
    * The project the chat is in, when it is in one: a dropped file may then
    * be kept as a project artifact (every chat in the project reads it) or
@@ -339,6 +346,13 @@ export default function Composer({
     if (!ok) stopDictation();
   }, [dictation, stopDictation]);
   useEffect(() => () => recorder.current?.stop(), []);
+
+  // An offered question joins the box, which takes the keyboard so Enter sends it.
+  useEffect(() => {
+    if (!offered) return;
+    dispatch({ type: 'questionOffered', text: offered.text });
+    textareaRef.current?.focus();
+  }, [offered]);
 
   // Editing starts with the old text in the box and the cursor at its end.
   useEffect(() => {

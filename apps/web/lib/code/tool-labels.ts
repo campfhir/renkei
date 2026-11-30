@@ -74,6 +74,12 @@ const LABELS: Record<string, CodeToolLabel> = {
     done: 'Showed a mockup',
     failed: 'The mockup did not build',
   },
+  chat_show_chart: {
+    label: 'Show chart',
+    pending: 'Drawing a chart',
+    done: 'Showed a chart',
+    failed: 'The chart could not be drawn',
+  },
   bitbucket_create_pull_request: { label: 'Open pull request' },
   bitbucket_create_pull_request_preview: { label: 'Open pull request' },
   bitbucket_create_pull_request_confirm: { label: 'Open pull request' },

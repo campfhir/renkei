@@ -9,7 +9,8 @@ import { milestoneKindOf } from '@/lib/code/milestones';
 import { TASK_COMPLETE_TOOL } from './auto-mode';
 import { isSubagentTool } from './subagent-tools';
 import { CHAT_ASK_AGENT_TOOL } from './agent-ask-view';
-import { MOCKUP_TOOL, parseMockupRequest, type MockupRequest } from '@/lib/mockups/request';
+import { drawsMockup, mockupOfCall } from '@/lib/mockups/chart';
+import type { MockupRequest } from '@/lib/mockups/request';
 import { IMAGE_TOOL } from './image-size';
 import { ASK_FORM_TOOL, parseAskFormRequest, type AskFormRequest } from './ask-form';
 
@@ -184,9 +185,9 @@ export function segment(
             } else {
               work(message).steps.push(step);
             }
-          } else if (block.name === MOCKUP_TOOL && step.result && !step.result.isError) {
-            const parsed = parseMockupRequest(block.input);
-            if (parsed.ok) {
+          } else if (drawsMockup(block.name) && step.result && !step.result.isError) {
+            const parsed = mockupOfCall(block.name, block.input);
+            if (parsed?.ok) {
               const card: Extract<Segment, { kind: 'mockup' }> = {
                 kind: 'mockup',
                 step,

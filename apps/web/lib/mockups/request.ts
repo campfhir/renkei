@@ -32,6 +32,12 @@ export interface MockupRequest {
   width: number;
   /** A fixed viewport height, or null to let the page be as tall as its content. */
   height: number | null;
+  /**
+   * Whether the card in the thread is live: laid out at the card's own
+   * width and pressed where it sits, rather than a scaled-down picture of
+   * a design that opens full screen to be used.
+   */
+  interactive: boolean;
 }
 
 export type MockupParse = { ok: true; request: MockupRequest } | { ok: false; message: string };
@@ -50,9 +56,8 @@ export function parseMockupRequest(input: unknown): MockupParse {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return { ok: false, message: 'The mockup request must be an object.' };
   }
-  const { title, format, source, css, width, height }: Record<string, unknown> = Object.fromEntries(
-    Object.entries(input)
-  );
+  const { title, format, source, css, width, height, interactive }: Record<string, unknown> =
+    Object.fromEntries(Object.entries(input));
   if (!isFormat(format)) {
     return { ok: false, message: `format must be one of: ${MOCKUP_FORMATS.join(', ')}.` };
   }
@@ -89,6 +94,7 @@ export function parseMockupRequest(input: unknown): MockupParse {
       css: typeof css === 'string' ? css : '',
       width: wide ?? MOCKUP_WIDTH_DEFAULT,
       height: tall,
+      interactive: interactive === true,
     },
   };
 }

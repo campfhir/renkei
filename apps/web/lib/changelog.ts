@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-11-30',
     entries: [
       {
+        kind: 'added',
+        title: 'Charts and tables in chat',
+        detail:
+          'The assistant can show data as a live chart or table in the thread: hover a value, hide a series, switch to a sortable table, and press a value to put a follow-up question in your message box. Previews can also be small tools you use where they sit.',
+      },
+      {
         kind: 'changed',
         title: 'Menus work from the keyboard, and dialogs behave alike',
         detail:

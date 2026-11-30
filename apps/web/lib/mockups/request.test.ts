@@ -20,8 +20,16 @@ describe('parseMockupRequest', () => {
         css: '',
         width: 1024,
         height: null,
+        interactive: false,
       },
     });
+  });
+
+  it('is live in the thread only when it says so', () => {
+    const live = parseMockupRequest({ ...ok, interactive: true });
+    expect(live.ok && live.request.interactive).toBe(true);
+    const said = parseMockupRequest({ ...ok, interactive: 'yes' });
+    expect(said.ok && said.request.interactive).toBe(false);
   });
 
   it('names an untitled mockup rather than refusing it', () => {

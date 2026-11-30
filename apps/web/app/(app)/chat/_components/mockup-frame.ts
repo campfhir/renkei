@@ -4,9 +4,9 @@
  * What a mockup's document says to the page that frames it, and the one
  * hook that listens (lib/mockups/document.ts's HOST_SCRIPT is the other
  * end). The card and the fullscreen viewer each frame the same document,
- * and both need the same three things: how tall it is, and — while the
- * mockup has the keyboard or the trackpad — the zoom and Escape the
- * frame would otherwise swallow.
+ * and both need the same things: how tall it is, the zoom and Escape the
+ * frame would otherwise swallow while the mockup has the keyboard or the
+ * trackpad, and a question the mockup offers the chat.
  *
  * Every message is checked against `event.source`, so only the frame this
  * component holds can speak to it; the frame has an opaque origin, so its
@@ -15,7 +15,7 @@
 
 import { useEffect, type RefObject } from 'react';
 import { isRecord } from '@renkei/guards';
-import { MOCKUP_MESSAGE_SOURCE } from '@/lib/mockups/message';
+import { MOCKUP_MESSAGE_SOURCE, offeredQuestion } from '@/lib/mockups/message';
 import { followsTheme, type MockupRequest, type MockupTheme } from '@/lib/mockups/request';
 import { useMonacoDark } from '@/lib/monaco/use-dark-theme';
 
@@ -23,12 +23,14 @@ export type FrameMessage =
   | { type: 'size'; height: number }
   | { type: 'zoom'; deltaY: number }
   | { type: 'zoom-step'; direction: -1 | 0 | 1 }
-  | { type: 'escape' };
+  | { type: 'escape' }
+  /** The mockup offers the chat a question (`renkei.ask`), already made safe to show. */
+  | { type: 'ask'; text: string };
 
 /** How short and how tall a frame may be made to fit its document. */
 export function parseFrameMessage(data: unknown): FrameMessage | null {
   if (!isRecord(data)) return null;
-  const { source, type, height, deltaY, direction } = data;
+  const { source, type, height, deltaY, direction, text } = data;
   if (source !== MOCKUP_MESSAGE_SOURCE) return null;
   if (type === 'size' && typeof height === 'number' && Number.isFinite(height)) {
     return { type: 'size', height };
@@ -40,6 +42,10 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
     return { type: 'zoom-step', direction };
   }
   if (type === 'escape') return { type: 'escape' };
+  if (type === 'ask') {
+    const question = offeredQuestion(text);
+    return question === null ? null : { type: 'ask', text: question };
+  }
   return null;
 }
 

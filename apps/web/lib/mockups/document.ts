@@ -29,7 +29,10 @@
  * A small script the host controls rides inside every document
  * (`HOST_SCRIPT`): it reports the page's height so the card can fit it,
  * forwards zoom and Escape so the fullscreen viewer works while the
- * mockup has focus, and stops links and forms from navigating the frame.
+ * mockup has focus, stops links and forms from navigating the frame, and
+ * gives the mockup its one way to speak to the chat: `renkei.ask(question)`
+ * offers a follow-up, which the chat puts in the person's message box for
+ * them to send or not (lib/mockups/message.ts's `offeredQuestion`).
  */
 
 import { readFileSync } from 'node:fs';
@@ -37,7 +40,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { build, type BuildFailure, type Message, type Plugin } from 'esbuild';
-import { MOCKUP_MESSAGE_SOURCE } from './message';
+import { ASK_MAX_CHARS, MOCKUP_MESSAGE_SOURCE } from './message';
 import { MOCKUP_UI_MODULE, followsTheme, type MockupRequest, type MockupTheme } from './request';
 
 export type MockupBuild = { ok: true; html: string } | { ok: false; message: string };
@@ -109,6 +112,15 @@ const HOST_SCRIPT = `
     new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
   }
   schedule();
+
+  // What a mockup may say to the chat: offer a question. The chat puts it
+  // in the person's message box; it is never sent from here.
+  window.renkei = {
+    ask: function (question) {
+      if (typeof question !== 'string') return;
+      send({ type: 'ask', text: question.slice(0, ${ASK_MAX_CHARS}) });
+    }
+  };
 
   document.addEventListener('click', function (event) {
     var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;

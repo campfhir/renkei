@@ -179,6 +179,7 @@ export default function MessageList({
   onShowSubagent = null,
   onWidgetDecision = null,
   onAnswerForm = null,
+  onAskFromMockup = null,
   onReplyToAgent = null,
   artifacts = [],
 }: {
@@ -205,6 +206,8 @@ export default function MessageList({
   onWidgetDecision?: ((outcome: WidgetModelContextOutcome) => void) | null;
   /** Send a form's answers as the person's next message (chat_ask_form); null when they cannot send. */
   onAnswerForm?: ((text: string) => Promise<boolean>) | null;
+  /** A mockup or chart offered a follow-up question: it goes to the message box, unsent. */
+  onAskFromMockup?: ((question: string) => void) | null;
   /** The chat's files tools produced; an image call finds its picture among them. */
   artifacts?: AttachmentView[];
 }) {
@@ -280,6 +283,7 @@ export default function MessageList({
                 onReplyToAgent={onReplyToAgent}
                 onWidgetDecision={onWidgetDecision}
                 onAnswerForm={onAnswerForm}
+                onAskFromMockup={onAskFromMockup}
                 formLater={formLaterOf(promptTexts(turns[groupIndex + 1]))}
                 artifacts={artifacts}
                 resultRows={resultRows}
@@ -489,6 +493,7 @@ function Reply({
   onReplyToAgent,
   onWidgetDecision,
   onAnswerForm,
+  onAskFromMockup,
   formLater,
   artifacts,
   resultRows,
@@ -509,6 +514,7 @@ function Reply({
   onReplyToAgent: ((agent: AskableAgent) => void) | null;
   onWidgetDecision: ((outcome: WidgetModelContextOutcome) => void) | null;
   onAnswerForm: ((text: string) => Promise<boolean>) | null;
+  onAskFromMockup: ((question: string) => void) | null;
   /** What came after this reply's forms in the thread. */
   formLater: AskFormLater;
   artifacts: AttachmentView[];
@@ -635,6 +641,7 @@ function Reply({
                 chatId={chatId}
                 toolUseId={part.step.block.id}
                 request={part.request}
+                onAsk={onAskFromMockup ?? undefined}
               />
             );
           case 'widget': {

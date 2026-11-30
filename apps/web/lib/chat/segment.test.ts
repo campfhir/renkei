@@ -171,6 +171,23 @@ describe('segment', () => {
   describe('mockups', () => {
     const input = { title: 'Login', format: 'html', source: '<p>hi</p>' };
 
+    it('lifts a finished chat_show_chart call out as a live card', () => {
+      const chart = {
+        kind: 'line',
+        title: 'Orders',
+        columns: ['Month', 'Orders'],
+        rows: [
+          ['Jan', 3],
+          ['Feb', 5],
+        ],
+      };
+      const messages = [assistantMessage('m1', [toolUse('k1', 'chat_show_chart', chart)])];
+      const out = segment(messages, new Map([['k1', toolResult('k1', 'Showed it.')]]));
+      const cards = out.filter((part) => part.kind === 'mockup');
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toMatchObject({ request: { title: 'Orders', interactive: true } });
+    });
+
     it('lifts a finished chat_show_mockup call out of the fold as a card', () => {
       const messages = [assistantMessage('m1', [toolUse('k1', 'chat_show_mockup', input)])];
       const out = segment(messages, new Map([['k1', toolResult('k1', 'Showed it.')]]));

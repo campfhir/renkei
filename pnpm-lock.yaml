@@ -2111,6 +2111,10 @@ importers:
         version: 5.9.3
 
   packages/ui:
+    dependencies:
+      '@renkei/guards':
+        specifier: workspace:*
+        version: link:../guards
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0

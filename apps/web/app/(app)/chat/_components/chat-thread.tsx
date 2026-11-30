@@ -208,6 +208,8 @@ export default function ChatThread({
     initialChat.activeTurn?.status === 'running' ? initialChat.activeTurn.id : null
   );
   const [sending, setSending] = useState(false);
+  // A question a chart or mockup in the thread offered, on its way to the message box.
+  const [offered, setOffered] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [share, setShare] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -1444,6 +1446,7 @@ export default function ChatThread({
               onReplyToAgent={agentsOffered ? addressAgent : null}
               onWidgetDecision={isOwner ? beginWidgetTurn : null}
               onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}
+              onAskFromMockup={isOwner ? (text) => setOffered({ text }) : null}
               speech={
                 voice && speechQueue
                   ? {
@@ -1528,6 +1531,7 @@ export default function ChatThread({
                 onSubmit={onComposerSubmit}
                 onCompact={queueOrCompact}
                 editing={editing ? { text: promptTextOf(editing) } : null}
+                offered={offered}
                 onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
                 project={
                   chat.projectId

@@ -221,6 +221,18 @@ that component's (a link that reads as a button takes
   colour classes of its own. `Count` / `countClass(tone)` is a number on a
   solid dot.
 - **Notices** — `Notice` / `noticeClass(tone)`.
+- **Charts and data** — `BarChart` (side by side or `stacked`),
+  `LineChart` (`area` for a wash under it), `HorizontalBarChart`,
+  `ShareBar` (one whole in six parts or fewer; there is no pie),
+  `Stat` and `Sparkline`, `Legend`, and `DataTable` (sorts, searches,
+  pages). They take `{ categories, series }` and draw one value axis;
+  where the marks sit is `chart.model.ts`, and the table's rules are
+  `table.model.ts`. Series colours are given out in a fixed order that
+  was checked for colour-blind readers in both themes: add or reorder
+  one only with a palette check. `ChartView` draws a whole chart
+  request (`chart-spec.ts`: a kind, columns, rows) with its switch to a
+  table. Code with no React to hand — a tool checking a request —
+  imports the models and the request from `@renkei/ui/pure`.
 
 A class string that spells one of these looks out again fails
 `packages/ui/src/no-copies.test.ts`; a look that differs on purpose is not
@@ -233,6 +245,14 @@ The same package is what a chat mockup imports as `"@renkei/ui"`
 fetched). A mockup built from it, or one with `dark:` classes, is drawn in
 the theme of the person looking at it; any other stays on a white page
 (`followsTheme`, `lib/mockups/request.ts`).
+
+A chart in a chat (`chat_show_chart`) is such a mockup with the code
+written by the app: one line handing the request to `ChartView`, the rows
+in it as data (`lib/mockups/chart.ts`). Its card, like any mockup that
+says `interactive`, is live in the thread at the thread's width; a design
+to look at stays a scaled picture that opens full screen. A preview's one
+way to speak to the chat is `renkei.ask(question)` (`askChat` in the
+package): the question is put in the person's message box, never sent.
 
 # The data store seam: pages read through `getDataStore()`
 
