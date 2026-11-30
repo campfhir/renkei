@@ -130,6 +130,9 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
     await expect(channels.getByRole('button', { name: 'Web: 620, 62%' })).toBeVisible();
     await expect(channels.getByText('1,000', { exact: true })).toBeVisible();
     await shot(page, testInfo, 'chart-01-light.png');
+    await page.locator('figure iframe[title="Sales by quarter"]:visible').scrollIntoViewIfNeeded();
+    await shot(page, testInfo, 'chart-01-light-bars.png');
+    await page.locator('figure iframe[title="Orders by channel"]:visible').scrollIntoViewIfNeeded();
 
     // --- Hiding a series from the legend takes its bars away. ---
     await south.click();

@@ -852,7 +852,7 @@ export function DonutChart({
         </div>
       </div>
       {/* Wide enough to read: beside the ring where there is room, under it where not. */}
-      <ul className="min-w-44 flex-1 space-y-1 text-xs">
+      <ul className="max-w-xs min-w-44 flex-1 space-y-1 text-xs">
         {arcs.map((arc) => (
           <li key={arc.index} className="flex items-center gap-2">
             <span
