@@ -80,6 +80,12 @@ const LABELS: Record<string, CodeToolLabel> = {
     done: 'Showed a Power BI visual',
     failed: 'The Power BI visual could not be shown',
   },
+  mirth_show_statistics: {
+    label: 'Show Mirth statistics',
+    pending: 'Reading Mirth statistics for a chart',
+    done: 'Showed Mirth statistics',
+    failed: 'The Mirth statistics could not be shown',
+  },
   chat_show_chart: {
     label: 'Show chart',
     pending: 'Drawing a chart',

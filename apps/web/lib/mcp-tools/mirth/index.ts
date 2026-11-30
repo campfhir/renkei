@@ -82,6 +82,9 @@ import {
   type RefKind,
 } from './resolve';
 import { isRecord } from '@renkei/guards';
+import { readAt } from '@/lib/chart-data/table';
+import { chartToolResult } from '@/lib/mockups/chart';
+import { MIRTH_COUNTS, statisticsTable } from './statistics';
 import { connectorEndpointsOf, endpointLine, matchesEndpoint } from './endpoints';
 import {
   TESTABLE_TRANSPORTS,
@@ -1104,6 +1107,86 @@ export function registerMirthTools(
         return `${str(entry.channelId)} — received ${textOf(entry.received)}, filtered ${textOf(entry.filtered)}, queued ${textOf(entry.queued)}, sent ${textOf(entry.sent)}, error ${textOf(entry.error)}`;
       });
       return textResult(lines.filter(Boolean).join('\n') || 'No statistics were returned.');
+    }
+  );
+
+  gated('channels.read').registerTool(
+    'mirth_show_statistics',
+    {
+      title: 'Mirth · Read — Show message statistics as a chart',
+      description:
+        'Show the person the message counts of an instance’s channels as a live chart or table ' +
+        'in the chat: received, filtered, queued, sent and errored per channel, the busiest ' +
+        'first. They can hover a value, hide a series, switch to a sortable table, and press ' +
+        'a channel to ask about it. The counts go straight from Mirth into the view — you do ' +
+        'not copy them — and the view says which instance and when they were read; it is a ' +
+        'snapshot. Use it when someone asks which channels are busiest, where errors or ' +
+        'queues are building, or to see an instance at a glance. To read the counts yourself ' +
+        'without showing them, use mirth_channel_statistics.',
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object({
+        instanceId: instanceIdField,
+        channelIds: z.array(z.string().min(1)).optional().describe('Omit for all channels.'),
+        counts: z
+          .array(z.enum(MIRTH_COUNTS))
+          .min(1)
+          .optional()
+          .describe('Which counts to draw, one series each. Default: received, sent, error.'),
+        kind: z
+          .enum(['horizontal-bar', 'bar', 'stacked-bar', 'table'])
+          .optional()
+          .describe(
+            'horizontal-bar (default: channel names are long), bar, stacked-bar, or table.'
+          ),
+        top: z
+          .number()
+          .int()
+          .min(1)
+          .max(40)
+          .optional()
+          .describe('How many channels, by the first count, largest first. Default 15.'),
+        title: z.string().optional().describe('The view’s heading.'),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const instanceId = str(args.instanceId);
+      const ids = Array.isArray(args.channelIds) ? args.channelIds.map(String) : [];
+      const all = await getJson(instanceId, 'read the statistics', '/channels/statistics', {
+        // Mirth reads the repeatable channel filter from the singular key.
+        ...(ids.length ? { channelId: ids } : {}),
+        includeUndeployed: true,
+        aggregateStats: true,
+      });
+      if (!all.ok) return errText(all.message);
+      const names = await directory.entries(instanceId, 'channel', {}, true);
+      const nameOf = new Map(
+        typeof names === 'string' ? [] : names.map((entry) => [entry.id, entry.name])
+      );
+      const asked: unknown[] | null = Array.isArray(args.counts) ? args.counts : null;
+      const counts = asked
+        ? MIRTH_COUNTS.filter((name) => asked.includes(name))
+        : MIRTH_COUNTS.filter((name) => name === 'received' || name === 'sent' || name === 'error');
+      const table = statisticsTable(unwrapList(all.value), nameOf, counts, {
+        top: typeof args.top === 'number' ? args.top : 15,
+      });
+      if (table.rows.length === 0) return errText('No statistics were returned.');
+      const instance = await instanceLabel(instanceId);
+      const shown = chartToolResult(
+        {
+          kind: str(args.kind) || 'horizontal-bar',
+          title: str(args.title) || 'Messages by channel',
+          subtitle: table.cut ? `The ${table.rows.length} busiest of ${table.total} channels` : '',
+          columns: table.columns,
+          rows: table.rows,
+          note: `Mirth · ${instance} · read ${readAt(new Date())}`,
+        },
+        `Mirth instance "${instance}"`
+      );
+      if (!shown.ok) return errText(shown.message);
+      return {
+        content: [{ type: 'text' as const, text: shown.text }],
+        structuredContent: shown.structuredContent,
+      };
     }
   );
 

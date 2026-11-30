@@ -99,6 +99,31 @@ describe('chat_show_chart', () => {
   });
 });
 
+describe('chat_show_chart from a source', () => {
+  const view = { kind: 'bar', title: 'Sales' };
+
+  it('takes a source or rows of its own, not both', async () => {
+    const result = await set.run(
+      'chat_show_chart',
+      { ...view, source: { pasted: true }, columns: ['a'], rows: [[1]] },
+      context
+    );
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toBe('Give source, or columns and rows — not both.');
+  });
+
+  it('refuses a source that names no place, and a shape that is not one', async () => {
+    const nowhere = await set.run('chat_show_chart', { ...view, source: {} }, context);
+    expect(nowhere.content[0]?.text).toMatch(/source names one place/);
+    const shaped = await set.run(
+      'chat_show_chart',
+      { ...view, source: { pasted: true }, shape: { measures: [{ how: 'median' }] } },
+      context
+    );
+    expect(shaped.content[0]?.text).toMatch(/one of sum, average, count, min, max/);
+  });
+});
+
 describe('a mockup the person uses where it sits', () => {
   it('is told to the model as live in the thread', async () => {
     const result = await set.run(

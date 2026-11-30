@@ -18,7 +18,7 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted, type StubStep } from './support/stub-model';
-import { createChat, send } from './support/chat';
+import { createChat, readChat, send } from './support/chat';
 import { hydrated, pointerReaches } from './support/settle';
 
 // Adding a model to the roster is an operator's.
@@ -130,9 +130,11 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
     await expect(channels.getByRole('button', { name: 'Web: 620, 62%' })).toBeVisible();
     await expect(channels.getByText('1,000', { exact: true })).toBeVisible();
     await shot(page, testInfo, 'chart-01-light.png');
+    // The bars stay in view from here on: nothing inside a frame that is
+    // off screen can be pressed or waited on, since the browser stops
+    // drawing it.
     await page.locator('figure iframe[title="Sales by quarter"]:visible').scrollIntoViewIfNeeded();
     await shot(page, testInfo, 'chart-01-light-bars.png');
-    await page.locator('figure iframe[title="Orders by channel"]:visible').scrollIntoViewIfNeeded();
 
     // --- Hiding a series from the legend takes its bars away. ---
     await south.click();
@@ -193,6 +195,95 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
     );
     expect(overflow).toBeLessThanOrEqual(0);
     await shot(page, testInfo, 'chart-04-phone.png');
+  } finally {
+    await removeModel(page.request, modelId);
+  }
+});
+
+const ORDERS_CSV = [
+  'Region,Channel,Amount',
+  'North,Web,"1,200"',
+  'South,Web,400',
+  'North,Store,600',
+  'South,Store,100',
+  'North,Web,300',
+  '',
+].join('\n');
+
+const PASTED = ['Month\tOrders', 'Jan\t31', 'Feb\t28', 'Mar\t44'].join('\n');
+
+test('a chart is drawn from a CSV file of the chat, grouped on the server, and from a pasted table', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  test.slow();
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    const chatId = await createChat(page.request, {
+      llmModelId: modelId,
+      title: `Orders ${tag}`,
+    });
+    // The file, as the composer's attach button uploads it.
+    const uploaded = await page.request.put(
+      `/api/chat/attachments?chatId=${chatId}&filename=orders.csv&contentType=text/csv`,
+      { data: Buffer.from(ORDERS_CSV), headers: { 'content-type': 'text/csv' } }
+    );
+    expect(uploaded.ok(), await uploaded.text()).toBe(true);
+
+    const steps: StubStep[] = [
+      {
+        text: 'Charting both.',
+        tools: [
+          {
+            name: 'chat_show_chart',
+            input: {
+              kind: 'bar',
+              title: 'Amount by region',
+              source: { filename: 'orders.csv' },
+              shape: {
+                group_by: ['Region'],
+                measures: [{ column: 'Amount', how: 'sum', as: 'Amount' }],
+              },
+            },
+          },
+          {
+            name: 'chat_show_chart',
+            input: { kind: 'line', title: 'Orders pasted', source: { pasted: true } },
+          },
+        ],
+      },
+      { text: 'North leads.' },
+    ];
+    await send(
+      page.request,
+      chatId,
+      scripted(`Chart orders.csv by region, and this too:\n\n${PASTED}\n`, steps),
+      modelId
+    );
+
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+
+    // --- From the file: five rows read, two drawn, the quoted thousands a number. ---
+    const byRegion = frame(page, 'Amount by region');
+    await expect(byRegion.getByRole('button', { name: 'Amount, North: 2,100' })).toBeVisible();
+    await expect(byRegion.getByRole('button', { name: 'Amount, South: 500' })).toBeVisible();
+    await expect(byRegion.getByText('orders.csv · 5 rows read')).toBeVisible();
+
+    // --- From the paste: the table in the person's own message. ---
+    const pasted = frame(page, 'Orders pasted');
+    await expect(pasted.getByText('Pasted in the chat · 3 rows read')).toBeVisible();
+    await pasted.getByRole('button', { name: 'Table', exact: true }).click();
+    await expect(pasted.getByRole('row').nth(3)).toContainText('Mar');
+    await page.locator('figure iframe[title="Amount by region"]:visible').scrollIntoViewIfNeeded();
+    await shot(page, testInfo, 'chart-05-from-file.png');
+
+    // The model was told what was shown and its rows, and never sent them.
+    const { messages } = await readChat(page.request, chatId);
+    const thread = JSON.stringify(messages);
+    expect(thread).toContain('2 row(s) from orders.csv');
+    expect(thread).toContain('| North | 2100 |');
   } finally {
     await removeModel(page.request, modelId);
   }
