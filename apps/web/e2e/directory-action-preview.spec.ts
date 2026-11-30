@@ -95,7 +95,7 @@ async function openCardChat(page: Page, modelId: string, tag: string) {
   const title = `AD directory action (${tag})`;
   const chatId = await createChat(page.request, { modelId, title });
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await sendForCards(page, {
     chatId,
     modelId,
@@ -165,8 +165,7 @@ test('a long group list stays inside a bounded, scrollable pane, with every grou
 
     const frame = page.frameLocator('iframe[title="Preview card"]');
     await expect(frame.locator('.card-title')).toHaveText(
-      'Copy groups from Sam Source to Jane Doe',
-      COLD
+      'Copy groups from Sam Source to Jane Doe'
     );
     // The count is visible without scrolling, and every one of the 120
     // pills is drawn (nothing silently dropped to keep the card short)
@@ -204,7 +203,7 @@ test('a long group list stays inside a bounded, scrollable pane, with every grou
     });
 
     // The decision opened a turn of its own, and the model answered it.
-    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible(COLD);
+    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible();
     // The decision row draws no line of its own: the card's receipt shows it.
     await expect(
       noteLine(
@@ -230,11 +229,10 @@ test('the card still renders at phone width with a long group list', async ({
 
     const frame = page.frameLocator('iframe[title="Preview card"]');
     await expect(frame.locator('.card-title')).toHaveText(
-      'Copy groups from Sam Source to Jane Doe',
-      COLD
+      'Copy groups from Sam Source to Jane Doe'
     );
     await expect(frame.locator('.chip-row .chip')).toHaveCount(120);
-    await expect(frame.getByRole('button', { name: 'Copy groups' })).toBeVisible(COLD);
+    await expect(frame.getByRole('button', { name: 'Copy groups' })).toBeVisible();
     await waitForCardHeightAtLeast(page, 400);
     const bodyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(bodyWidth).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);

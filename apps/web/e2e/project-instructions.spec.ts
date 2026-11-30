@@ -28,9 +28,6 @@ import { addStubModel, removeModel, stubScript } from './support/stub-model';
 import { renameChat } from './support/chat';
 
 const PHONE = { width: 390, height: 844 };
-/** The refine route's first call compiles it on the dev server. */
-const COLD = { timeout: 30_000 };
-
 test.describe('project instructions', () => {
   // Putting the stand-in on the roster is an operator's.
   test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -87,7 +84,7 @@ test.describe('project instructions', () => {
       await expect(async () => {
         await field.fill(draft);
         await expect(field).toHaveValue(draft, { timeout: 1_000 });
-      }).toPass(COLD);
+      }).toPass();
 
       const refineRequest = () =>
         page.waitForRequest(
@@ -104,7 +101,7 @@ test.describe('project instructions', () => {
       const dialog = page.getByRole('dialog', { name: 'Refine instructions' });
       await expect(dialog.getByLabel('Original instructions')).toContainText('help w/ interviews');
       const recommended = dialog.getByLabel('Recommended instructions');
-      await expect(recommended).toHaveText(refined, COLD);
+      await expect(recommended).toHaveText(refined);
 
       // Try again sits in the prompt and sends what it says, on the model chosen.
       await dialog.getByLabel(/Anything to change/).fill('make it warmer');
@@ -143,7 +140,7 @@ test.describe('project instructions', () => {
       await page.setViewportSize(PHONE);
       // The saved text carries no script now: the stand-in answers its fixed reply.
       await page.getByRole('button', { name: 'Refine', exact: true }).click();
-      await expect(recommended).toBeVisible(COLD);
+      await expect(recommended).toBeVisible();
       const original = await dialog.getByLabel('Original instructions').boundingBox();
       const proposed = await recommended.boundingBox();
       expect((original?.x ?? 0) + (original?.width ?? 0)).toBeLessThanOrEqual(PHONE.width);

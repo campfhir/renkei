@@ -145,11 +145,11 @@ test('a preview tool renders its card, and confirming it runs the real tool call
   });
 
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
   // The card, not a folded raw-JSON block.
   const frame = cardFrame(page);
-  await expect(frame.locator('.card-title')).toHaveText('Create Jira issue', COLD);
+  await expect(frame.locator('.card-title')).toHaveText('Create Jira issue');
   await expect(frame.locator('.card-subtitle').first()).toHaveText('OPS · Task');
   await expect(frame.getByText('Priority')).toBeVisible();
   await expect(frame.locator('.field-value', { hasText: 'High' })).toBeVisible();
@@ -173,7 +173,7 @@ test('a preview tool renders its card, and confirming it runs the real tool call
   // the user row of a new turn, so the model answers the decision at once.
   // The row itself draws no line: the card's receipt above already shows
   // what was done.
-  await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible(COLD);
+  await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
   await expect(
     noteLine(page, 'The user confirmed "Create Jira issue" on the preview card')
   ).toHaveCount(0);
@@ -184,7 +184,7 @@ test('a preview tool renders its card, and confirming it runs the real tool call
   // The decision is durable (/widget/decision, a real write): a reload
   // shows the receipt instead of live buttons.
   await page.reload();
-  await expect(frame.locator('.done-headline')).toHaveText('Created issue OPS-99.', COLD);
+  await expect(frame.locator('.done-headline')).toHaveText('Created issue OPS-99.');
   await expect(frame.getByRole('link', { name: 'Open in Jira' })).toHaveAttribute(
     'href',
     'https://example.atlassian.net/browse/OPS-99'
@@ -204,9 +204,9 @@ test('a preview tool renders its card, and confirming it runs the real tool call
     await fresh.addCookies(cookies);
     const freshPage = await fresh.newPage();
     await freshPage.goto(`/chat/${chatId}`);
-    await expect(freshPage.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+    await expect(freshPage.getByRole('heading', { level: 1, name: title })).toBeVisible();
     const freshFrame = cardFrame(freshPage);
-    await expect(freshFrame.locator('.done-headline')).toHaveText('Created issue OPS-99.', COLD);
+    await expect(freshFrame.locator('.done-headline')).toHaveText('Created issue OPS-99.');
     await expect(freshFrame.getByRole('button', { name: 'Create' })).toHaveCount(0);
   } finally {
     await fresh.close();
@@ -217,8 +217,8 @@ test('the card still renders at phone width', async ({ page }, testInfo) => {
   const { chatId, title } = await oneCard(page);
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
-  await expect(cardFrame(page).locator('.card-title')).toHaveText('Create Jira issue', COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(cardFrame(page).locator('.card-title')).toHaveText('Create Jira issue');
   const bodyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(bodyWidth).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
   await shot(page, testInfo, 'widget-card-mobile.png');
@@ -227,8 +227,8 @@ test('the card still renders at phone width', async ({ page }, testInfo) => {
 test('ui/open-link opens https, mailto and webexteams links and nothing else', async ({ page }) => {
   const { chatId, title } = await oneCard(page);
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
-  await expect(cardFrame(page).locator('.card-title')).toHaveText('Create Jira issue', COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(cardFrame(page).locator('.card-title')).toHaveText('Create Jira issue');
 
   await page.evaluate(() => {
     const calls: string[] = [];

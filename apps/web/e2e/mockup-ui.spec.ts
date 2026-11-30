@@ -22,9 +22,6 @@ import { createChat, send } from './support/chat';
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** The first hit on a route compiles it (`next dev` builds lazily): the 5s default is not enough. */
-const COLD = { timeout: 30_000 };
-
 const REVENUE_SOURCE = `import { Badge, Button, Card } from '@renkei/ui';
 
 export default function Revenue() {
@@ -103,7 +100,7 @@ test('a mockup built from the app’s components follows the app’s theme; a pl
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto(`/chat/${chatId}`);
     const card = frame(page, 'Revenue card');
-    await expect(card.getByRole('heading', { name: 'Revenue' })).toBeVisible(COLD);
+    await expect(card.getByRole('heading', { name: 'Revenue' })).toBeVisible();
     await expect(card.getByText('Up 12%')).toBeVisible();
     const button = card.getByRole('button', { name: 'Refresh' });
     await expect(button).toBeVisible();
@@ -117,9 +114,9 @@ test('a mockup built from the app’s components follows the app’s theme; a pl
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(card.getByRole('heading', { name: 'Revenue' })).toBeVisible(COLD);
+    await expect(card.getByRole('heading', { name: 'Revenue' })).toBeVisible();
     await expect.poll(() => pageColour(page, 'Revenue card')).toBe(DARK);
-    await expect(frame(page, 'Plain note').getByTestId('plain')).toBeVisible(COLD);
+    await expect(frame(page, 'Plain note').getByTestId('plain')).toBeVisible();
     expect(await pageColour(page, 'Plain note')).toBe(WHITE);
     await shot(page, testInfo, 'mockup-ui-02-dark.png');
   } finally {

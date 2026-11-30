@@ -60,7 +60,7 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
 
     await page.goto(`/chat/${chatId}`);
     const card = page.frameLocator('iframe[title="Preview card"]').first();
-    await expect(card.getByText('DEPLOY_TOKEN', { exact: true })).toBeVisible(COLD);
+    await expect(card.getByText('DEPLOY_TOKEN', { exact: true })).toBeVisible();
     await expect(card.getByText('The deploy step logs in with it.')).toBeVisible();
     const value = card.locator('input[type="password"]');
     await value.fill(SECRET_VALUE);
@@ -76,7 +76,7 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
     );
     await save.click();
     expect((await confirmed).ok()).toBe(true);
-    await expect(card.locator('.done-headline')).toHaveText('Saved 1 secret to Bitbucket', COLD);
+    await expect(card.locator('.done-headline')).toHaveText('Saved 1 secret to Bitbucket');
 
     // On the host as a secret, by name only.
     const variables = await page.request.get(`/api/code/projects/${projectId}/variables`);

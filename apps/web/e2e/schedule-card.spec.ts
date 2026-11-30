@@ -16,7 +16,6 @@ import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, sendForCards, widgetUri, type ToolCard } from './support/tool-cards';
 
-const COLD = { timeout: 30_000 };
 const EMAIL_COMPOSE_URI = widgetUri('email-compose.ts', 'email-compose');
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -58,7 +57,7 @@ async function openChat(page: Page, testInfo: TestInfo, card: ToolCard): Promise
   const title = `Schedule (${tag})`;
   const chatId = await createChat(page.request, { modelId, title });
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await sendForCards(page, {
     modelId,
     chatId,
@@ -100,16 +99,16 @@ test('a time the model picked is pre-filled into Send later, and Schedule sends 
     const day = frame.locator('input[type="date"]');
     const clock = frame.locator('input[type="time"]');
     const parts = localParts(at.getTime());
-    await expect(day).toHaveValue(parts.day, COLD);
+    await expect(day).toHaveValue(parts.day);
     await expect(clock).toHaveValue(parts.clock);
-    await expect(frame.getByRole('button', { name: 'Schedule' })).toBeVisible(COLD);
+    await expect(frame.getByRole('button', { name: 'Schedule' })).toBeVisible();
     // Under 16px, iOS Safari zooms the page in when a field is focused.
     for (const input of [day, clock]) {
       expect(await input.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
     }
 
     await frame.getByRole('button', { name: 'Schedule' }).click();
-    await expect(frame.locator('.done-headline')).toHaveText('Scheduled', COLD);
+    await expect(frame.locator('.done-headline')).toHaveText('Scheduled');
     expect(calls).toHaveLength(1);
     expect(Date.parse(String(calls[0].arguments.sendAt))).toBe(at.getTime());
   } finally {
@@ -130,7 +129,7 @@ test('on a phone the card and its fields stay inside the screen, with no sideway
     card.structuredContent = { ...card.structuredContent, sendAt: at.toISOString() };
     modelId = await openChat(page, testInfo, card);
     const frame = page.frameLocator('iframe[title="Preview card"]').first();
-    await expect(frame.getByRole('button', { name: 'Schedule' })).toBeVisible(COLD);
+    await expect(frame.getByRole('button', { name: 'Schedule' })).toBeVisible();
 
     const fit = await frame.locator('html').evaluate((html) => {
       const cardEl = html.querySelector('.card');

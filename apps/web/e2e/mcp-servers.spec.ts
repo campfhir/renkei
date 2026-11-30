@@ -103,7 +103,7 @@ async function stubState(): Promise<{
 
 async function adminAddsTheServer(page: Page, testInfo: TestInfo) {
   await page.goto('/admin/mcp');
-  await expect(page.getByRole('heading', { name: 'MCP servers' })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { name: 'MCP servers' })).toBeVisible();
   await page.getByRole('button', { name: '+ Add MCP server' }).click();
   await page.getByLabel('Name', { exact: true }).fill(SERVER_NAME);
   await page.getByLabel('Server URL', { exact: true }).fill(`${STUB}/mcp`);
@@ -144,7 +144,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     // ── 2. A person connects it: the server signs them in ────────────────
     await page.goto('/connectors');
     const card = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
-    await expect(card).toBeVisible(COLD);
+    await expect(card).toBeVisible();
     await expect(card.getByText(CONTEXT)).toBeVisible();
     await expect(card.getByText('connected')).toHaveCount(0);
     await shot(page, testInfo, 'mcp-03-connect');
@@ -153,7 +153,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     // /api/oauth/callback → delegate exchange + commit → tool list → back.
     await page.waitForURL('**/connectors', COLD);
     const connected = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
-    await expect(connected.getByText('connected')).toBeVisible(COLD);
+    await expect(connected.getByText('connected')).toBeVisible();
     await expect(connected.getByRole('button', { name: 'Tools (2)' })).toBeVisible();
     const afterConnect = await stubState();
     // The registration from the admin's check was reused, not repeated.
@@ -161,7 +161,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     expect(afterConnect.tokensIssued).toBe(1);
 
     await connected.getByRole('button', { name: 'Tools (2)' }).click();
-    await expect(connected.getByText(`${SLUG}__lookup_policy`)).toBeVisible(COLD);
+    await expect(connected.getByText(`${SLUG}__lookup_policy`)).toBeVisible();
     await expect(connected.getByText(`${SLUG}__file_claim`)).toBeVisible();
     await expect(connected.getByText('Look up an insurance policy by number.')).toBeVisible();
     await shot(page, testInfo, 'mcp-04-connected-tools');
@@ -185,7 +185,7 @@ test('an admin lists a server, a person connects it through the server’s own s
         .getByRole('main')
         .getByTestId(`mcp-server-${SLUG}`)
         .getByRole('button', { name: 'Tools (3)' })
-    ).toBeVisible(COLD);
+    ).toBeVisible();
     await shot(page, testInfo, 'mcp-04b-list-changed');
     await fetch(`${STUB}/__reset`);
 
@@ -195,9 +195,9 @@ test('an admin lists a server, a person connects it through the server’s own s
     await page.goto('/agents/new');
     const picker = page.getByRole('region', { name: 'Tools' });
     await picker.getByRole('textbox', { name: 'Search tools' }).fill('lookup');
-    await expect(picker.getByText(`${SLUG} (MCP server)`)).toBeVisible(COLD);
+    await expect(picker.getByText(`${SLUG} (MCP server)`)).toBeVisible();
     const lookup = picker.getByRole('checkbox', { name: 'lookup_policy' });
-    await expect(lookup).toBeVisible(COLD);
+    await expect(lookup).toBeVisible();
     await expect(picker.getByRole('checkbox', { name: 'file_claim' })).toHaveCount(0);
     await lookup.check();
     await expect(picker.getByTestId('tool-count')).toContainText('1 of at most');
@@ -222,10 +222,10 @@ test('an admin lists a server, a person connects it through the server’s own s
       ])
     );
     await box.press('Enter');
-    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible(COLD);
+    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible();
     // The tool result is folded in the thread; it is in the page all the same.
     const found = page.locator('pre.chat-pre').filter({ hasText: `About ${SERVER_NAME}` });
-    await expect(found.first()).toBeAttached(COLD);
+    await expect(found.first()).toBeAttached();
     await expect(found.first()).toContainText(CONTEXT);
     await expect(found.first()).toContainText(`${SLUG}__lookup_policy`);
     await expect(found.first()).toContainText(`${SLUG}__file_claim`);
@@ -249,7 +249,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     );
     await box.press('Enter');
     const ask = page.getByRole('group', { name: 'Permission needed' });
-    await expect(ask).toBeVisible(COLD);
+    await expect(ask).toBeVisible();
     expect((await stubState()).calls.length).toBe(1);
     await ask.getByRole('button', { name: 'Allow once' }).click();
     await expect.poll(async () => (await stubState()).calls.length, { timeout: 30_000 }).toBe(2);
@@ -261,9 +261,9 @@ test('an admin lists a server, a person connects it through the server’s own s
     const again = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
     await again.getByRole('button', { name: 'Refresh tools' }).click();
     // Refreshed from the server (which is back to two tools): the list opens on them.
-    await expect(again.getByRole('listitem')).toHaveCount(2, COLD);
+    await expect(again.getByRole('listitem')).toHaveCount(2);
     await again.getByRole('button', { name: 'Disconnect' }).click();
-    await expect(again.getByRole('link', { name: 'Connect' })).toBeVisible(COLD);
+    await expect(again.getByRole('link', { name: 'Connect' })).toBeVisible();
     await expect(again.getByText('connected')).toHaveCount(0);
     await shot(page, testInfo, 'mcp-07-disconnected');
   } finally {
@@ -281,7 +281,7 @@ test('the admin list and the connect card at phone width', async ({
 
   await page.goto('/connectors');
   const card = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
-  await expect(card.getByRole('link', { name: 'Connect' })).toBeVisible(COLD);
+  await expect(card.getByRole('link', { name: 'Connect' })).toBeVisible();
   // No horizontal scroll at phone width.
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth

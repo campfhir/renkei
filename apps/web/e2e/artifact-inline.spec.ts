@@ -117,11 +117,11 @@ test('the files a reply produced are shown as pictures of their first page, each
     });
 
     await page.goto(`/chat/${chatId}`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Quarter files' })).toBeVisible(COLD);
+    await expect(page.getByRole('heading', { level: 1, name: 'Quarter files' })).toBeVisible();
 
     // One card per file, in the order the tool kept them.
     const cards = page.getByTestId('artifact-inline');
-    await expect(cards).toHaveCount(5, COLD);
+    await expect(cards).toHaveCount(5);
     const kinds = ['pdf', 'docx', 'sheet', 'text', 'pptx'];
     for (const [index, kind] of kinds.entries()) {
       await expect(cards.nth(index)).toHaveAttribute('data-kind', kind);
@@ -131,7 +131,7 @@ test('the files a reply produced are shown as pictures of their first page, each
     // The PDF: its first page painted, not blank.
     await pdf.scrollIntoViewIfNeeded();
     const pageOne = pdf.getByRole('img', { name: 'Page 1' });
-    await expect(pageOne).toBeVisible(COLD);
+    await expect(pageOne).toBeVisible();
     await expect
       .poll(
         () =>
@@ -158,14 +158,14 @@ test('the files a reply produced are shown as pictures of their first page, each
       page
         .frameLocator('[data-testid="artifact-inline-docx"]')
         .getByText('The frog has the nuggets.')
-    ).toBeVisible(COLD);
+    ).toBeVisible();
     const slide = page.frameLocator('[data-testid="artifact-inline-pptx"]');
-    await expect(slide.getByText('Roadmap for Q4')).toBeVisible(COLD);
+    await expect(slide.getByText('Roadmap for Q4')).toBeVisible();
     await expect(slide.getByText('Not drawn.')).toHaveCount(0);
 
     // The workbook: the first sheet's corner as a spreadsheet, the rest counted.
     await sheet.scrollIntoViewIfNeeded();
-    await expect(sheet.getByRole('columnheader', { name: 'A', exact: true })).toBeVisible(COLD);
+    await expect(sheet.getByRole('columnheader', { name: 'A', exact: true })).toBeVisible();
     await expect(sheet.getByRole('rowheader', { name: '1', exact: true })).toBeVisible();
     await expect(sheet.getByRole('cell', { name: 'Region' })).toBeVisible();
     await expect(sheet.getByRole('cell', { name: '1200' })).toHaveCSS('text-align', 'right');
@@ -175,7 +175,7 @@ test('the files a reply produced are shown as pictures of their first page, each
 
     // Markdown on a page.
     await notes.scrollIntoViewIfNeeded();
-    await expect(notes.getByRole('heading', { name: 'Release notes' })).toBeVisible(COLD);
+    await expect(notes.getByRole('heading', { name: 'Release notes' })).toBeVisible();
 
     // Shapes: a PDF keeps its own page's (A4, as the file tools make it), the
     // other pages are Letter-shaped, a slide is 16:9, and nothing is boxed in.

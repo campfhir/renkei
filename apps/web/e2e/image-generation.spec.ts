@@ -51,9 +51,6 @@ import { createPerson, type Person } from './support/person';
 import { MEMORY_BASE_URL } from './constants';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-/** The first hit on a route compiles it (`next dev` builds lazily). */
-const COLD = { timeout: 30_000 };
-
 // The roster and the image tool are an operator's to stage.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 test.describe.configure({ mode: 'serial' });
@@ -157,7 +154,7 @@ test('a picture the model drew is shown inline in its call, with its own icon, a
   await expect(page.getByRole('heading', { level: 1, name: 'Polar bear' })).toBeVisible();
 
   const cards = page.getByTestId('image-card').filter({ visible: true });
-  await expect(cards).toHaveCount(2, COLD);
+  await expect(cards).toHaveCount(2);
   const drawn = cards.nth(0);
   await expect(drawn).toHaveAttribute('data-state', 'done');
 
@@ -168,7 +165,7 @@ test('a picture the model drew is shown inline in its call, with its own icon, a
   await expect(drawn.getByTestId('image-card-picture')).toBeVisible();
   // Right under the picture, the same line as every file a reply made: name, size, Download.
   const caption = drawn.getByTestId('file-caption');
-  await expect(caption).toContainText('cute_polar_bear.png', COLD);
+  await expect(caption).toContainText('cute_polar_bear.png');
   const pictureBox = await drawn.getByTestId('image-card-picture').boundingBox();
   const captionBox = await caption.boundingBox();
   expect(captionBox?.y ?? 0).toBeGreaterThanOrEqual(
@@ -253,7 +250,7 @@ test('installed to the iOS home screen, Download opens the file over the app ins
   const chatUrl = `/chat/${chatId}`;
   await page.goto(chatUrl);
   const drawn = page.getByTestId('image-card').filter({ visible: true }).nth(0);
-  await expect(drawn).toHaveAttribute('data-state', 'done', COLD);
+  await expect(drawn).toHaveAttribute('data-state', 'done');
   await drawn.getByRole('button', { name: 'Preview image' }).click();
   const preview = page.getByTestId('image-preview');
   await expect(preview).toBeVisible();
@@ -309,7 +306,7 @@ test('installed to the iOS home screen with file sharing, Download opens the sha
   const chatUrl = `/chat/${chatId}`;
   await page.goto(chatUrl);
   const drawn = page.getByTestId('image-card').filter({ visible: true }).nth(0);
-  await expect(drawn).toHaveAttribute('data-state', 'done', COLD);
+  await expect(drawn).toHaveAttribute('data-state', 'done');
   await drawn.getByRole('button', { name: 'Preview image' }).click();
   const preview = page.getByTestId('image-preview');
   await expect(preview).toBeVisible();
@@ -395,7 +392,7 @@ test('a call waiting on permission is parked; once approved it is an outline dra
   await expect(
     page.getByRole('heading', { level: 1, name: 'Waiting for a picture' })
   ).toBeVisible();
-  await expect(card).toBeVisible(COLD);
+  await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-state', 'waiting');
   await expect(page.getByRole('group', { name: 'Permission needed' })).toBeVisible();
   await shot(page, testInfo, 'image-card-waiting-no-outline.png');
@@ -404,7 +401,7 @@ test('a call waiting on permission is parked; once approved it is an outline dra
   // Approved and being drawn: portrait pixels, so width over height is 2/3.
   const drawing = await waitingChat(page.request, chatModel, portrait, { parked: false });
   await page.goto(`/chat/${drawing.chatId}`);
-  await expect(card).toHaveAttribute('data-state', 'pending', COLD);
+  await expect(card).toHaveAttribute('data-state', 'pending');
   const skeleton = card.getByTestId('image-card-skeleton');
   await expect(skeleton).toBeVisible();
   await expect(card).toHaveAttribute('data-ratio', '0.667');
@@ -419,7 +416,7 @@ test('a call waiting on permission is parked; once approved it is an outline dra
   const phone = await waitingChat(page.request, chatModel, landscape, { parked: false });
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/chat/${phone.chatId}`);
-  await expect(card).toHaveAttribute('data-state', 'pending', COLD);
+  await expect(card).toHaveAttribute('data-state', 'pending');
   const narrow = await card.getByTestId('image-card-skeleton').boundingBox();
   expect(narrow?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
   expect((narrow?.width ?? 0) / (narrow?.height ?? 1)).toBeCloseTo(1.5, 1);
@@ -442,9 +439,9 @@ test('an animated GIF plays inline once it is made', async ({ page }, testInfo) 
   ]);
   await send(page.request, chatId, gif, chatModel, { allow: true });
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Bouncing ball' })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bouncing ball' })).toBeVisible();
   const card = page.getByTestId('image-card').filter({ visible: true });
-  await expect(card).toHaveAttribute('data-state', 'done', COLD);
+  await expect(card).toHaveAttribute('data-state', 'done');
   await expect(card).toHaveAttribute('data-kind', 'animation');
   const picture = card.getByRole('img', { name: 'ball.gif' });
   await expect(picture).toBeVisible();
@@ -496,7 +493,7 @@ test('Preferences offers the org’s image models, saves the person’s pick, an
   // No image model in the org: the section is not there.
   await model(page.request, { label: `Chatty ${tag}` });
   await page.goto(`/preferences/models`);
-  await expect(page.getByRole('heading', { name: 'Preferences', level: 1 })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { name: 'Preferences', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Image generation' })).toHaveCount(0);
 
   // Two image models: the picker, defaulting to the org's first by name (the
@@ -508,14 +505,14 @@ test('Preferences offers the org’s image models, saves the person’s pick, an
   await model(page.request, { label: 'Fox', image: { apiSurface: 'flux', model: 'FLUX.2-flex' } });
   await page.reload();
   const select = page.getByLabel('Preferred image model');
-  await expect(select).toBeVisible(COLD);
+  await expect(select).toBeVisible();
   await expect(select).toHaveValue('');
   await expect(select.locator('option').first()).toHaveText('Organization default (Fox)');
   const section = page.locator('section', { has: select });
 
   await select.selectOption({ label: 'Painter · gpt-image-1' });
   await section.getByRole('button', { name: 'Save' }).click();
-  await expect(section.getByText('Saved.')).toBeVisible(COLD);
+  await expect(section.getByText('Saved.')).toBeVisible();
   await shot(page, testInfo, 'preferences-image-model.png');
 
   // Saved: it survives a reload, and the stored preference is the model's id.
@@ -596,7 +593,7 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   // Mine: two pictures, 122 tokens in and 8.3k out.
   await page.goto(`/utilization`);
   const mine = page.getByRole('main').getByTestId('image-usage-card');
-  await expect(mine).toBeVisible(COLD);
+  await expect(mine).toBeVisible();
   await expect(mine.getByTestId('image-usage-count')).toHaveText('2');
   await expect(mine.getByTestId('image-usage-bytes')).toHaveText(/^[\d.]+ (KB|MB)$/);
   await expect(mine.getByTestId('image-usage-tokens')).toContainText('122 tokens in');
@@ -613,7 +610,7 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   // The organization: every picture this server drew, ours among them, and who has the most.
   await page.goto(`/admin/usage`);
   const org = page.getByRole('main').getByTestId('image-usage-card');
-  await expect(org).toBeVisible(COLD);
+  await expect(org).toBeVisible();
   expect(Number(await org.getByTestId('image-usage-count').innerText())).toBeGreaterThanOrEqual(3);
   await expect(org.getByTestId('image-usage-bytes')).toHaveText(/^[\d.]+ (KB|MB|GB)$/);
   // The tokens image models billed are a surface beside chat and agents, and part of the headline total.
@@ -652,7 +649,7 @@ test('the Tokens chart shows images by colour beside chat and agents, hour by ho
   const imageTitle = /Images [\d,]+ \(\d+ images?, [\d.]+ (KB|MB|GB)\)/;
 
   await page.goto(`/admin/usage`);
-  await expect(main.getByTestId('image-usage-card')).toBeVisible(COLD);
+  await expect(main.getByTestId('image-usage-card')).toBeVisible();
 
   // There is no switch for images: the chart's own switch is Tokens, Agent runs, Tool calls.
   await expect(main.getByRole('button', { name: 'Images', exact: true })).toHaveCount(0);
@@ -684,7 +681,7 @@ test('the Tokens chart shows images by colour beside chat and agents, hour by ho
   // My usage charts the same buckets, read for this person alone: today's
   // bar carries the pictures drawn for them, and there is still no Images switch.
   await page.goto(`/utilization`);
-  await expect(main.getByTestId('image-usage-card')).toBeVisible(COLD);
+  await expect(main.getByTestId('image-usage-card')).toBeVisible();
   await expect(main.getByRole('button', { name: 'Images', exact: true })).toHaveCount(0);
   await expect(imageBars).toHaveCount(1);
   await expect(imageBars).toHaveAttribute('title', imageTitle);
@@ -692,7 +689,7 @@ test('the Tokens chart shows images by colour beside chat and agents, hour by ho
   // Phone width.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/admin/usage`);
-  await expect(main.getByTestId('image-usage-card')).toBeVisible(COLD);
+  await expect(main.getByTestId('image-usage-card')).toBeVisible();
   await expect(imageBars).toHaveCount(1);
   await shot(page, testInfo, 'usage-tokens-chart-images-mobile.png');
 });

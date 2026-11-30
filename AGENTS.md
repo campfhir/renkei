@@ -129,6 +129,21 @@ screenshot, a phone-width pass); its form's rules are
   `settled`/`painted`/`steady` (`e2e/support/settle.ts`). A model reply
   that must stay in flight while the test looks holds `until` a key the
   test lets go with `releaseStub`, rather than a long `delayMs`.
+- **How long a look may take is said once**, in `playwright.config.ts`,
+  by what the suite runs against: a dev server compiles a route the first
+  time it is asked for one, a production build does not. A spec does not
+  carry a "cold" allowance of its own on a page assertion; it gives a
+  timeout only to something slow whatever serves it (a model's turn, a
+  background job it polls). The ceilings are not waits — an assertion
+  returns the moment it holds.
+- **The first press after a navigation waits for `hydrated(page)`**
+  (`e2e/support/settle.ts`): a server-rendered page shows its buttons
+  before their handlers are attached, and a press in that gap does
+  nothing and says nothing. Look for a fact that stays (the request's
+  answer, the page as it ends up), not a label shown for a moment before
+  the page redraws; and for a thing the app may make twice on a dev
+  server (React mounts a component twice there), assert on all of them,
+  not on the first.
 - **No motion to wait out.** The suite runs with the OS's reduce-motion
   on (`reducedMotion` in `playwright.config.ts`), and the app ends every
   transition and animation at once under it (`app/globals.css`), so a

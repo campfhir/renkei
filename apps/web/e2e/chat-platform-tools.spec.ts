@@ -22,7 +22,6 @@ import { createChat, readChat } from './support/chat';
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-const COLD = { timeout: 30_000 };
 const ANSWER = 'Dark mode is on, with line numbers.';
 
 test('the model changes a preference on the person’s word and the open page follows', async ({
@@ -53,7 +52,7 @@ test('the model changes a preference on the person’s word and the open page fo
 
     // Changing a preference acts: the thread asks before it runs.
     const ask = page.getByRole('group', { name: 'Permission needed' });
-    await expect(ask).toBeVisible(COLD);
+    await expect(ask).toBeVisible();
     await expect(html).toHaveAttribute('data-theme', 'light');
     await expect(async () => {
       await ask.getByRole('button', { name: 'Allow once' }).click({ timeout: 2_000 });
@@ -61,16 +60,16 @@ test('the model changes a preference on the person’s word and the open page fo
     }).toPass({ timeout: 20_000 });
 
     // The page follows as the tool returns: no reload, no navigation.
-    await expect(html).toHaveAttribute('data-theme', 'dark', COLD);
-    await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible(COLD);
-    await expect(page.getByRole('main').locator('.chat-code.line-numbers')).toBeVisible(COLD);
+    await expect(html).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole('main').locator('.chat-code.line-numbers')).toBeVisible();
 
     // It is the saved preference, not a look this tab put on.
     const saved = await page.request.get('/api/preferences');
     expect((await saved.json()).theme).toEqual({ mode: 'dark', codeLineNumbers: true });
     await page.reload();
     await expect(html).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByRole('main').locator('.chat-code.line-numbers')).toBeVisible(COLD);
+    await expect(page.getByRole('main').locator('.chat-code.line-numbers')).toBeVisible();
 
     // The link the model was handed starts where this browser reached the app.
     const origin = new URL(page.url()).origin;

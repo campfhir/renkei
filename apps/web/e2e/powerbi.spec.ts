@@ -37,7 +37,6 @@ import { test, expect } from './fixtures';
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-const COLD = { timeout: 30_000 };
 const ANSWER = 'Revenue is filtered to the North region: 1,250,000.';
 
 const RESOURCE = 'https://analysis.windows.net/powerbi/api/';
@@ -135,7 +134,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
       ])
     );
     await box.press('Enter');
-    await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible(COLD);
+    await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
     await shot(page, testInfo, 'powerbi-03-chat');
 
     // What the tools handed the model: the filter in words, and the rows.

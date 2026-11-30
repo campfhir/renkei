@@ -30,7 +30,6 @@ import { send } from './support/chat';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat } from './support/tool-cards';
 
-const COLD = { timeout: 30_000 };
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -89,7 +88,7 @@ async function openCard(page: Page, testInfo: TestInfo): Promise<string> {
     .filter((block) => JSON.stringify(block).includes('"isError":true'));
   expect(refused, JSON.stringify(refused)).toEqual([]);
   await page.goto(`/chat/${chatId}`);
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   return chatId;
 }
 
@@ -113,7 +112,7 @@ test('picking in labels on the card confirms the ids behind them', async ({
   await openCard(page, testInfo);
 
   const frame = cardFrame(page);
-  await expect(frame.locator('.card-title')).toHaveText('Create service desk request', COLD);
+  await expect(frame.locator('.card-title')).toHaveText('Create service desk request');
   const impact = frame.locator('.field', { hasText: 'Impact (required)' });
   await expect(impact.locator('option')).toHaveText(['—', 'Single user', 'Whole site']);
   // Scoped to the visible copy: a built card can hold a hidden twin of a field, and a
@@ -164,7 +163,7 @@ test('the card holds on a phone-width viewport', async ({ page, person: _person 
   await openCard(page, testInfo);
   await page.setViewportSize(MOBILE_VIEWPORT);
   const frame = cardFrame(page);
-  await expect(frame.locator('.field', { hasText: 'Impact (required)' })).toBeVisible(COLD);
+  await expect(frame.locator('.field', { hasText: 'Impact (required)' })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth
   );

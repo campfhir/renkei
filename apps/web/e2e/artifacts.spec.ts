@@ -358,7 +358,7 @@ test('the library: the real page lists what each person holds, and a file opens 
   const f = await stage(page, request, person, testInfo);
 
   await page.goto('/chat/artifacts');
-  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible(COLD);
+  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
   const list = page.getByRole('region', { name: 'Artifacts' });
   // Each kind of file, joined on the server to where it came from and whose it is.
   await expect(list.getByText(/generated in “Fix invoice rounding”/)).toBeVisible();
@@ -389,7 +389,7 @@ test('the library: the list scrolls in its own box, the filters and the pager st
   await page.goto('/chat/artifacts');
   const list = page.getByRole('region', { name: 'Artifacts' });
   const pager = list.getByRole('navigation', { name: 'Pages' });
-  await expect(pager.getByText('1–25 of 34')).toBeVisible(COLD);
+  await expect(pager.getByText('1–25 of 34')).toBeVisible();
 
   const rows = list.getByRole('list');
   const box = await rows.evaluate((element) => ({
@@ -442,7 +442,7 @@ test('the library: the list scrolls in its own box, the filters and the pager st
     .getByRole('list', { name: 'Bulk jobs' })
     .getByRole('alert')
     .filter({ hasText: '1 of 1 file could not be deleted' });
-  await expect(failed).toBeVisible(COLD);
+  await expect(failed).toBeVisible();
   await expect(failed.getByText('A file: No such file')).toBeVisible();
   await shot(page, testInfo, 'artifacts-19-bulk-job-failed');
   await failed.getByRole('button', { name: 'Dismiss' }).click();
@@ -468,7 +468,7 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
       buffer: Buffer.from('# API style guide\n\nMoney fields are snake_case and numeric.\n'),
     });
   const list = page.getByRole('region', { name: 'Artifacts' });
-  await expect(list.getByText('api-style-guide.md')).toBeVisible(COLD);
+  await expect(list.getByText('api-style-guide.md')).toBeVisible();
   // The upload stays on the table: the page does not turn to the file.
   await expect(page).toHaveURL(/\/chat\/artifacts(\?.*)?$/);
   await list.getByText('api-style-guide.md').click();
@@ -515,7 +515,7 @@ test('a project page: the Artifacts card, and attaching from the library', async
 
   await page.goto(`/chat/projects/${f.projectId}`);
   const card = page.getByRole('region', { name: 'Artifacts' });
-  await expect(card.getByText('schema-guide.md')).toBeVisible(COLD);
+  await expect(card.getByText('schema-guide.md')).toBeVisible();
   await expect(card.getByText('1 attached')).toBeVisible();
   await shot(page, testInfo, 'artifacts-05-project-card');
 
@@ -564,7 +564,7 @@ test('phone: the library and the project card fit the viewport', async ({
 
   await page.goto('/chat/artifacts');
   const list = page.getByRole('region', { name: 'Artifacts' });
-  await expect(list.getByText('schema-guide.md')).toBeVisible(COLD);
+  await expect(list.getByText('schema-guide.md')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
   await shot(page, testInfo, 'artifacts-07-phone-library');
 
@@ -601,7 +601,7 @@ test('phone: the library and the project card fit the viewport', async ({
 
   await page.goto(`/chat/projects/${f.projectId}`);
   const card = page.getByRole('region', { name: 'Artifacts' });
-  await expect(card.getByText('schema-guide.md')).toBeVisible(COLD);
+  await expect(card.getByText('schema-guide.md')).toBeVisible();
   await expect(card.getByRole('radio', { name: 'On demand' })).toBeVisible();
   await shot(page, testInfo, 'artifacts-08-phone-project');
   await card.getByRole('button', { name: 'Attach from library…' }).click();
@@ -614,7 +614,7 @@ test('phone: the library and the project card fit the viewport', async ({
   await page.goto(`/chat/${f.chatId}`);
   await expect(
     page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
-  ).toBeVisible(COLD);
+  ).toBeVisible();
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   // Add takes the chooser's first answer, the project: the upload says so.
   const kept = page.waitForRequest(
@@ -634,7 +634,7 @@ test('phone: the library and the project card fit the viewport', async ({
   const query = new URL((await kept).url()).searchParams;
   expect(query.get('keep')).toBe('1');
   expect(query.get('projectId')).toBe(f.projectId);
-  await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible(COLD);
+  await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
   const remembered = page
     .getByRole('button', { name: /Dropped files go to .* artifacts/ })
     .filter({ visible: true });
@@ -656,7 +656,7 @@ async function uploadScan(page: Page, name: string): Promise<void> {
       mimeType: 'image/png',
       buffer: Buffer.from(`SLOW ${name} invoice\n`),
     });
-  await expect(page.getByRole('region', { name: 'Artifacts' }).getByText(name)).toBeVisible(COLD);
+  await expect(page.getByRole('region', { name: 'Artifacts' }).getByText(name)).toBeVisible();
 }
 
 test('the library: OCR is asked for on a scan, its progress shows while it runs, and its text and summary land', async ({
@@ -678,7 +678,7 @@ test('the library: OCR is asked for on a scan, its progress shows while it runs,
   await expect(details.getByRole('button', { name: 'Run OCR' })).toBeVisible();
   await shot(page, testInfo, 'ocr-00-offered-in-details');
   await details.getByRole('button', { name: 'Run OCR' }).click();
-  await expect(details.getByText(/Reading the scan · \d+ s so far/)).toBeVisible(COLD);
+  await expect(details.getByText(/Reading the scan · \d+ s so far/)).toBeVisible();
   await expect(details.getByRole('progressbar', { name: 'OCR progress' })).toBeVisible();
   await shot(page, testInfo, 'ocr-01-running');
 
@@ -691,7 +691,7 @@ test('the library: OCR is asked for on a scan, its progress shows while it runs,
   const download = await page.request.get(textHref);
   expect(download.headers()['content-type']).toContain('text/plain');
   expect(await download.text()).toContain('Total due: 1,250.00');
-  await expect(details.getByText(/Stub summary/)).toBeVisible(COLD);
+  await expect(details.getByText(/Stub summary/)).toBeVisible();
   await shot(page, testInfo, 'ocr-02-done-with-summary');
 
   // Phone width: the panel opens over the list, and the page does not scroll sideways.
@@ -729,7 +729,7 @@ test('the library: a photo with no text is described from the picture, OCR finds
       mimeType: 'image/png',
       buffer: Buffer.from('NOTEXT a red car on a street\n'),
     });
-  await expect(list.getByText('car-street.png')).toBeVisible(COLD);
+  await expect(list.getByText('car-street.png')).toBeVisible();
   await list.getByText('car-street.png').click();
 
   // Described from the picture itself: no text, and not waiting for OCR.
@@ -746,14 +746,14 @@ test('the library: a photo with no text is described from the picture, OCR finds
 
   // OCR asked for: it reads nothing, which is a result, and the description stays.
   await details.getByRole('button', { name: 'Run OCR' }).click();
-  await expect(details.getByText('No text', { exact: true })).toBeVisible(COLD);
+  await expect(details.getByText('No text', { exact: true })).toBeVisible();
   await expect(details.getByText(LLM_STUB_PICTURE)).toBeVisible();
   await shot(page, testInfo, 'documents-02-ocr-finds-no-text');
 
   // The uploader's usage: one picture described, and the pages OCR read.
   await page.goto('/utilization');
   const card = page.getByTestId('document-usage-card').filter({ visible: true });
-  await expect(card).toBeVisible(COLD);
+  await expect(card).toBeVisible();
   await expect(page.getByTestId('document-usage-summaries').filter({ visible: true })).toHaveText(
     '1'
   );
@@ -800,7 +800,7 @@ test('the OCR text goes to the share sheet on the first tap in an iOS home-scree
   await list.getByText('scan-share.png').click();
   await details.getByRole('button', { name: 'Run OCR' }).click();
   const text = details.getByRole('link', { name: 'Download the text' });
-  await expect(text).toBeVisible(COLD);
+  await expect(text).toBeVisible();
   // The first tap, straight after the link appears: the text was prefetched when it appeared.
   await text.click();
   await expect.poll(() => page.evaluate(() => window.__shared)).toEqual(['scan-share.txt']);
