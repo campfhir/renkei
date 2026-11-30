@@ -1,5 +1,5 @@
 import { ARROW_QUERY_ERROR, ARROW_TWO_TABLES } from './dax.fixtures';
-import { daxTableText, readArrowAnswer, readJsonAnswer, runDax } from './dax';
+import { daxColumnLabels, daxTableText, readArrowAnswer, readJsonAnswer, runDax } from './dax';
 
 const bytes = (base64: string) => new Uint8Array(Buffer.from(base64, 'base64'));
 
@@ -201,5 +201,27 @@ describe('a table as text', () => {
         '|  | 2.5 |',
       ].join('\n')
     );
+  });
+});
+
+describe('column names as a person reads them', () => {
+  it('a column is its own name, without its table; a measure loses its brackets', () => {
+    expect(daxColumnLabels(['Sales[Region]', "'Order lines'[Product name]", '[Total]'])).toEqual([
+      'Region',
+      'Product name',
+      'Total',
+    ]);
+  });
+
+  it('two columns that would share a name both keep the one Power BI gave', () => {
+    expect(daxColumnLabels(['Sales[Region]', 'Returns[Region]', '[Total]'])).toEqual([
+      'Sales[Region]',
+      'Returns[Region]',
+      'Total',
+    ]);
+  });
+
+  it('a name with no brackets is left as it is', () => {
+    expect(daxColumnLabels(['a', ' Total '])).toEqual(['a', 'Total']);
   });
 });

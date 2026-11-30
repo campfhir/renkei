@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Power BI visuals in chat',
+        detail:
+          'With the Power BI data permission on, the assistant can run a query against a semantic model and show the result as a live chart or table in the thread, with a note of which model it came from and when it was read. It is a snapshot of the query, not a live report.',
+      },
+      {
+        kind: 'added',
         title: 'Charts and tables in chat',
         detail:
           'The assistant can show data as a live chart or table in the thread: hover a value, hide a series, switch to a sortable table, and press a value to put a follow-up question in your message box. Previews can also be small tools you use where they sit.',

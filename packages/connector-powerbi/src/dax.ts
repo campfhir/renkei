@@ -226,6 +226,22 @@ export async function runDax(
     : { ok: false, status: 400, code: 'QueryError', error: read.error };
 }
 
+/**
+ * A query's column names as a person reads them: `Sales[Region]` is
+ * "Region" and `[Total]` is "Total". Where two columns would then share a
+ * name (a Region in each of two tables), both keep the name Power BI gave.
+ */
+export function daxColumnLabels(columns: readonly string[]): string[] {
+  const short = columns.map((name) => {
+    const match = /\[([^\]]+)\]\s*$/.exec(name);
+    return match ? match[1].trim() : name.trim();
+  });
+  return short.map((label, index) => {
+    const shared = short.some((other, at) => at !== index && other === label);
+    return label === '' || shared ? columns[index] : label;
+  });
+}
+
 /** A table as text a model reads: a header row, then a row per line. */
 export function daxTableText(table: DaxTable): string {
   if (table.columns.length === 0) return '(no columns)';

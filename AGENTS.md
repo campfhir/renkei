@@ -252,7 +252,11 @@ in it as data (`lib/mockups/chart.ts`). Its card, like any mockup that
 says `interactive`, is live in the thread at the thread's width; a design
 to look at stays a scaled picture that opens full screen. A preview's one
 way to speak to the chat is `renkei.ask(question)` (`askChat` in the
-package): the question is put in the person's message box, never sent.
+package): the question is put in the person's message box, never sent. A
+tool that fetches the rows itself (`powerbi_show_visual`) answers with the
+chart request in its result's `structuredContent.chart` and is named in
+`CHART_RESULT_TOOLS`, so the data goes from the service to the card
+without the model retyping it.
 
 # The data store seam: pages read through `getDataStore()`
 

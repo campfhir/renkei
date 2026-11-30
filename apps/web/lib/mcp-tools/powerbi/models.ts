@@ -1,7 +1,9 @@
 /**
  * The powerbi_ reads of semantic models: which a workspace holds, what one
- * is made of (tables, columns, measures, relationships), and a DAX query
- * against it. Queries run as the person, so Power BI's row-level security
+ * is made of (tables, columns, measures, relationships), a DAX query
+ * against it, and a query shown to the person as a live chart
+ * (powerbi_show_visual: the rows ride in the result's structuredContent and
+ * the thread draws them, lib/mockups/chart.ts). Queries run as the person, so Power BI's row-level security
  * and their Build permission decide what comes back.
  *
  * These are the tools that return a model's DATA, to whatever AI model the
@@ -11,7 +13,14 @@
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { daxTableText, runDax, type DaxOutcome, type DaxTable } from '@renkei/connector-powerbi';
+import {
+  daxColumnLabels,
+  daxTableText,
+  runDax,
+  type DaxOutcome,
+  type DaxTable,
+} from '@renkei/connector-powerbi';
+import { CHART_KINDS, CHART_MAX_ROWS, parseChartSpec } from '@renkei/ui/pure';
 import type { MCPToolContext } from '../common';
 import type { PowerBiAuth } from './powerbi-auth';
 import {
@@ -46,6 +55,25 @@ const DEFAULT_ROWS = 100;
 const MAX_ROWS = 1000;
 /** The most text one answer carries; rows past it are cut and said to be. */
 const MAX_ANSWER_CHARS = 60_000;
+
+/** The rows of a shown visual the model is given back, to say what it shows. */
+const VISUAL_ROWS_TOLD = 20;
+
+/** When a visual's data was read, as its note says it: "30 Nov 2026, 14:05 UTC". */
+function readAt(now: Date): string {
+  const day = now.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const time = now.toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
+  return `${day}, ${time} UTC`;
+}
 
 const QUERY_HELP =
   'Querying needs the Power BI tenant setting "Dataset Execute Queries REST API" switched on, ' +
@@ -345,6 +373,108 @@ export async function registerModelTools(
         );
       }
       return textResult([`From "${model.name}" in "${workspace.name}":`, ...parts].join('\n\n'));
+    }
+  );
+
+  server.registerTool(
+    'powerbi_show_visual',
+    {
+      title: 'Power BI · Show a query as a chart',
+      description:
+        'Run one DAX query against a semantic model as you and show its rows to the person as ' +
+        'a live chart or table in the chat: they can hover a value, hide a series, switch to ' +
+        'a sortable table, and press a value to ask about it. The rows go straight from Power ' +
+        'BI into the view — you do not copy them — and the view says where they came from and ' +
+        'when; it is a snapshot, not a live report. Use it to show what a report’s visual ' +
+        'shows (its fields from powerbi_get_report_layout, grouped and filtered the same way), ' +
+        'or any figure worth seeing drawn. Write the query to return the few rows the view ' +
+        'needs: one row per category, a column per series (SUMMARIZECOLUMNS, TOPN). Columns ' +
+        'are named as a person reads them: `Sales[Region]` is "Region", a measure `[Total]` ' +
+        'is "Total" — use those names for x and series. Kinds: "bar" to compare categories; ' +
+        '"stacked-bar" when each category’s parts add up; "horizontal-bar" for long names or ' +
+        'ranking; "line" for a trend (order the rows by date), "area" for one series’ trend; ' +
+        '"share" for one whole in at most six parts; "stats" for headline numbers; "table" ' +
+        'for detail. One value axis: measures of different scale are separate views. To read ' +
+        'rows yourself without showing them, use powerbi_query_semantic_model.',
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object({
+        workspace: workspaceField,
+        model: modelField,
+        query: z.string().min(1).describe('The DAX query whose first table is shown.'),
+        kind: z.enum(CHART_KINDS).describe('The form of the view.'),
+        title: z.string().min(1).describe('What the view shows, as a heading.'),
+        subtitle: z
+          .string()
+          .optional()
+          .describe('A line under the title: the unit, the period, the filters applied.'),
+        x: z
+          .string()
+          .optional()
+          .describe('The column that names the categories. Default: the first column.'),
+        series: z
+          .array(z.string())
+          .optional()
+          .describe('The value columns to draw. Default: every column of numbers other than x.'),
+      }),
+    },
+    async ({ workspace: ref, model: modelRef, query: dax, kind, title, subtitle, x, series }) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const workspace = await resolveWorkspace(context, access, ref);
+      if (typeof workspace === 'string') return errText(workspace);
+      const model = await resolveItem(context, access, workspace, 'datasets', modelRef);
+      if (typeof model === 'string') return errText(model);
+
+      const outcome = await query(context, access, workspace, model, dax, CHART_MAX_ROWS);
+      if (!outcome.ok) {
+        return errText(
+          outcome.code === 'QueryError'
+            ? `Power BI could not run the query: ${outcome.error}`
+            : `The query of "${model.name}" was refused: ${outcome.error} ${QUERY_HELP}`
+        );
+      }
+      const table = outcome.tables[0];
+      if (!table || table.rows.length === 0) {
+        return errText('The query returned no rows, so there is nothing to show.');
+      }
+      if (outcome.truncated) {
+        return errText(
+          `The query returns more than ${CHART_MAX_ROWS} rows, more than one view holds. ` +
+            'Group or filter it (SUMMARIZECOLUMNS, TOPN) so it returns what the view needs.'
+        );
+      }
+      const columns = daxColumnLabels(table.columns);
+      const chart = {
+        kind,
+        title,
+        subtitle,
+        columns,
+        rows: table.rows,
+        x,
+        series,
+        note: `Power BI · ${model.name} in ${workspace.name} · read ${readAt(new Date())}`,
+      };
+      // The same check the page that draws it makes, so what is shown can be drawn.
+      const parsed = parseChartSpec(chart);
+      if (!parsed.ok) {
+        return errText(`${parsed.message} The query’s columns are: ${columns.join(', ')}.`);
+      }
+      const told = table.rows.slice(0, VISUAL_ROWS_TOLD);
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: [
+              `Showed “${parsed.spec.title}” to the person as a live ${kind === 'table' ? 'table' : `${kind} chart`} in the chat: ` +
+                `${table.rows.length} row(s) from "${model.name}" in "${workspace.name}". ` +
+                'Say in a sentence or two what it shows — the point of it, not a list of its numbers.',
+              table.rows.length > told.length ? `Its first ${told.length} rows:` : 'Its rows:',
+              daxTableText({ columns, rows: told }),
+            ].join('\n\n'),
+          },
+        ],
+        structuredContent: { chart: parsed.spec },
+      };
     }
   );
 }

@@ -74,6 +74,12 @@ const LABELS: Record<string, CodeToolLabel> = {
     done: 'Showed a mockup',
     failed: 'The mockup did not build',
   },
+  powerbi_show_visual: {
+    label: 'Show Power BI visual',
+    pending: 'Querying Power BI for a chart',
+    done: 'Showed a Power BI visual',
+    failed: 'The Power BI visual could not be shown',
+  },
   chat_show_chart: {
     label: 'Show chart',
     pending: 'Drawing a chart',

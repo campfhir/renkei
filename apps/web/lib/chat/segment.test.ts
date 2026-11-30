@@ -188,6 +188,26 @@ describe('segment', () => {
       expect(cards[0]).toMatchObject({ request: { title: 'Orders', interactive: true } });
     });
 
+    it('draws a Power BI visual from the rows in the tool’s result', () => {
+      const chart = {
+        kind: 'bar',
+        title: 'Sales by region',
+        columns: ['Region', 'Total'],
+        rows: [['North', 1200]],
+      };
+      const call = { workspace: 'Sales', model: 'Sales model', query: 'EVALUATE …' };
+      const messages = [assistantMessage('m1', [toolUse('k1', 'powerbi_show_visual', call)])];
+      const shown = { ...toolResult('k1', 'Showed it.'), structuredContent: { chart } };
+      const cards = segment(messages, new Map([['k1', shown]])).filter(
+        (part) => part.kind === 'mockup'
+      );
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toMatchObject({ request: { title: 'Sales by region', interactive: true } });
+      // A result with no chart in it stays an ordinary step in the fold.
+      const plain = segment(messages, new Map([['k1', toolResult('k1', 'Showed it.')]]));
+      expect(plain.some((part) => part.kind === 'mockup')).toBe(false);
+    });
+
     it('lifts a finished chat_show_mockup call out of the fold as a card', () => {
       const messages = [assistantMessage('m1', [toolUse('k1', 'chat_show_mockup', input)])];
       const out = segment(messages, new Map([['k1', toolResult('k1', 'Showed it.')]]));

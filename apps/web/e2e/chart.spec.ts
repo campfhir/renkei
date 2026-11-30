@@ -19,7 +19,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted, type StubStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
-import { hydrated } from './support/settle';
+import { hydrated, pointerReaches } from './support/settle';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -122,11 +122,19 @@ test('a chart in a chat is live: a pressed bar offers a question, and the data i
     await south.click();
 
     // --- A pressed bar is picked, and offers the chat a question about it. ---
-    await sales.getByRole('button', { name: 'South, Q3: 130' }).click();
+    const bar = sales.getByRole('button', { name: 'South, Q3: 130' });
+    await pointerReaches(page, bar);
+    await bar.click();
     await expect(sales.getByRole('status').filter({ hasText: 'Q3' })).toContainText('South: 130');
     const box = page.getByRole('main').getByRole('textbox', { name: 'Message' });
     await expect(box).toHaveValue('');
-    await sales.getByRole('button', { name: 'Ask about this' }).click();
+    // The button has just appeared inside the frame, and made the card
+    // taller: it may be below the fold of a thread that is not following.
+    // Bring it into view, then wait until a press reaches it.
+    const ask = sales.getByRole('button', { name: 'Ask about this' });
+    await ask.scrollIntoViewIfNeeded();
+    await pointerReaches(page, ask);
+    await ask.click();
     // In the box, for the person to send: nothing has gone.
     await expect(box).toHaveValue('In “Sales by quarter”, tell me more about South for Q3.');
     await expect(box).toBeFocused();

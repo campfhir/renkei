@@ -5,8 +5,10 @@
  * Microsoft for Power BI's own scopes and nothing of Graph; the person
  * connects for real from the Power BI card; and in a chat the model reads
  * a report's filters out of its exported file and queries the semantic
- * model behind it, the answers reaching the thread. A phone-width pass of
- * the card closes it.
+ * model behind it, the answers reaching the thread; the same query shown
+ * as a visual is a live chart drawn from Power BI's rows, and a pressed
+ * bar puts a question in the message box. A phone-width pass of the card
+ * closes it.
  *
  * Where the rules went: which tools a grant's scopes register and what
  * each tells the model is lib/mcp-tools/powerbi/tools.test.ts; reading a
@@ -32,6 +34,7 @@ import {
 } from './support/connectors';
 import { createChat, readChat } from './support/chat';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
+import { pointerReaches } from './support/settle';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -130,6 +133,13 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
           model: 'Sales model',
           query: 'EVALUATE SUMMARIZECOLUMNS(\'Sales\'[Region], "Total Revenue", [Total Revenue])',
         }),
+        toolStep('powerbi_show_visual', {
+          workspace: 'Finance',
+          model: 'Sales model',
+          query: 'EVALUATE SUMMARIZECOLUMNS(\'Sales\'[Region], "Total Revenue", [Total Revenue])',
+          kind: 'bar',
+          title: 'Revenue by region',
+        }),
         { text: ANSWER },
       ])
     );
@@ -143,6 +153,24 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
     expect(thread).toContain('Sales[Region] — Sales[Region] is \\"North\\" [Categorical]');
     expect(thread).toContain('Values: Sales[Total Revenue]');
     expect(thread).toContain('| North | 1250000 |');
+
+    // --- The same rows drawn: a live chart, bound from Power BI's answer. ---
+    const visual = page.frameLocator('figure iframe[title="Revenue by region"]:visible');
+    const north = visual.getByRole('button', { name: 'Total Revenue, North: 1,250,000' });
+    await expect(north).toBeVisible();
+    await expect(visual.getByText(/^Power BI · Sales model in Finance · read /)).toBeVisible();
+    await shot(page, testInfo, 'powerbi-05-visual');
+    // A pressed bar offers a question about it, in the box and unsent.
+    await pointerReaches(page, north);
+    await north.click();
+    // The button has just appeared inside the frame, and made the card
+    // taller: it may be below the fold of a thread that is not following.
+    // Bring it into view, then wait until a press reaches it.
+    const ask = visual.getByRole('button', { name: 'Ask about this' });
+    await ask.scrollIntoViewIfNeeded();
+    await pointerReaches(page, ask);
+    await ask.click();
+    await expect(box).toHaveValue('In “Revenue by region”, tell me more about North.');
   } finally {
     await removeModel(page.request, modelId);
   }

@@ -21,7 +21,11 @@ import type { MCPToolContext } from '../common';
 import { registerPowerBiTools } from './index';
 import type { PowerBiAuth } from './powerbi-auth';
 
-type ToolResult = { content: { type: string; text?: string }[]; isError?: boolean };
+type ToolResult = {
+  content: { type: string; text?: string }[];
+  isError?: boolean;
+  structuredContent?: unknown;
+};
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
 const BASE = 'https://powerbi.test/v1.0/myorg';
@@ -519,5 +523,101 @@ describe('the connection', () => {
     expect(text(result)).toContain('Connected to Power BI as dana@contoso.com.');
     expect(text(result)).toContain('✓ See dashboards and their tiles');
     expect(text(result)).toContain('✗ Describe semantic models and query their data');
+  });
+});
+
+describe('a query shown as a chart', () => {
+  const dataset = `/groups/${WS}/datasets/${MODEL}`;
+  const rows = (records: Record<string, unknown>[]) => {
+    powerbi[`POST ${dataset}/executeDaxQueries`] = { status: 400, body: {} };
+    powerbi[`POST ${dataset}/executeQueries`] = {
+      status: 200,
+      body: { results: [{ tables: [{ rows: records }] }] },
+    };
+  };
+  const show = (args: Record<string, unknown> = {}) =>
+    call('powerbi_show_visual', {
+      workspace: WS,
+      model: MODEL,
+      query: 'EVALUATE SUMMARIZECOLUMNS(Sales[Region], "Total", [Total Sales])',
+      kind: 'bar',
+      title: 'Sales by region',
+      ...args,
+    });
+
+  it('is a tool of the data scope: without it there is nothing that shows rows', async () => {
+    expect((await tools()).has('powerbi_show_visual')).toBe(true);
+    expect((await tools(CONTENT_SCOPES)).has('powerbi_show_visual')).toBe(false);
+  });
+
+  it('hands the thread the rows as Power BI gave them, columns named as a person reads them', async () => {
+    rows([
+      { 'Sales[Region]': 'North', '[Total]': 1200 },
+      { 'Sales[Region]': 'South', '[Total]': 800 },
+    ]);
+    const result = await show({ subtitle: 'This year' });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toMatchObject({
+      chart: {
+        kind: 'bar',
+        title: 'Sales by region',
+        subtitle: 'This year',
+        columns: ['Region', 'Total'],
+        rows: [
+          ['North', 1200],
+          ['South', 800],
+        ],
+        x: 'Region',
+        series: ['Total'],
+        note: expect.stringMatching(
+          /^Power BI · Sales model in Sales · read \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC$/
+        ),
+      },
+    });
+  });
+
+  it('tells the model what was shown, with the rows to speak about', async () => {
+    rows([
+      { 'Sales[Region]': 'North', '[Total]': 1200 },
+      { 'Sales[Region]': 'South', '[Total]': 800 },
+    ]);
+    const said = text(await show());
+    expect(said).toContain('Showed “Sales by region” to the person as a live bar chart');
+    expect(said).toContain('2 row(s) from "Sales model" in "Sales"');
+    expect(said).toContain('| North | 1200 |');
+  });
+
+  it('asks for as many rows as one view holds, and one more to know it was cut', async () => {
+    rows([{ 'Sales[Region]': 'North', '[Total]': 1200 }]);
+    await show();
+    const sent = requests.find((request) => request.path.endsWith('/executeDaxQueries'));
+    expect(sent?.body).toMatchObject({ resultSetRowCountLimit: 2001 });
+  });
+
+  it('a column the query does not return is refused, naming the ones it does', async () => {
+    rows([{ 'Sales[Region]': 'North', '[Total]': 1200 }]);
+    const result = await show({ series: ['Margin'] });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/series must name value columns/);
+    expect(text(result)).toContain('The query’s columns are: Region, Total.');
+    expect(result.structuredContent).toBeUndefined();
+  });
+
+  it('a query with no rows shows nothing, and says so', async () => {
+    rows([]);
+    const result = await show();
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/no rows/);
+  });
+
+  it('a query Power BI cannot run is its error, not an empty chart', async () => {
+    powerbi[`POST ${dataset}/executeDaxQueries`] = { status: 400, body: {} };
+    powerbi[`POST ${dataset}/executeQueries`] = {
+      status: 400,
+      body: { error: { code: 'DatasetExecuteQueriesError', message: 'Bad DAX.' } },
+    };
+    const result = await show();
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('Bad DAX.');
   });
 });

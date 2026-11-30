@@ -11,6 +11,7 @@
  * ever run.
  */
 
+import { isRecord } from '@renkei/guards';
 import { parseChartSpec, type ChartSpec } from '@renkei/ui/pure';
 import {
   MOCKUP_TOOL,
@@ -67,6 +68,25 @@ export function parseChartRequest(input: unknown): MockupParse {
     };
   }
   return { ok: true, request };
+}
+
+/**
+ * Tools whose RESULT is a chart: the tool fetched the rows itself (a Power
+ * BI query, as the person) and answers with the request in its result's
+ * `structuredContent.chart`, so the model never holds or copies the data.
+ * Named here, not discovered: only the app's own tools draw this way.
+ */
+export const CHART_RESULT_TOOLS: readonly string[] = ['powerbi_show_visual'];
+
+export function isChartResultTool(name: string): boolean {
+  return CHART_RESULT_TOOLS.includes(name);
+}
+
+/** The mockup a chart-result tool's stored result draws, or null when it holds none. */
+export function mockupOfResult(name: string, structuredContent: unknown): MockupParse | null {
+  if (!isChartResultTool(name) || !isRecord(structuredContent)) return null;
+  if (structuredContent.chart === undefined) return null;
+  return parseChartRequest(structuredContent.chart);
 }
 
 /** Whether a tool's calls are drawn as a card in the thread. */

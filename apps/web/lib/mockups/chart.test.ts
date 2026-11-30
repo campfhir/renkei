@@ -4,7 +4,15 @@
  */
 
 import { buildMockupDocument } from './document';
-import { CHART_TOOL, CHART_WIDTH, drawsMockup, mockupOfCall, parseChartRequest } from './chart';
+import {
+  CHART_TOOL,
+  CHART_WIDTH,
+  drawsMockup,
+  isChartResultTool,
+  mockupOfCall,
+  mockupOfResult,
+  parseChartRequest,
+} from './chart';
 import { followsTheme } from './request';
 import { offeredQuestion } from './message';
 
@@ -76,6 +84,24 @@ describe('which calls draw a card', () => {
     expect(drawsMockup('chat_ask_form')).toBe(false);
     expect(mockupOfCall('chat_ask_form', SALES)).toBeNull();
     expect(mockupOfCall(CHART_TOOL, SALES)).toMatchObject({ ok: true });
+  });
+});
+
+describe('a chart a tool fetched the rows for', () => {
+  it('is drawn from the tool’s result, for the tools named here and no other', () => {
+    expect(isChartResultTool('powerbi_show_visual')).toBe(true);
+    expect(mockupOfResult('powerbi_show_visual', { chart: SALES })).toMatchObject({
+      ok: true,
+      request: { title: 'Sales by quarter', interactive: true },
+    });
+    // Another tool's result is not a chart, whatever it holds.
+    expect(mockupOfResult('some_other_tool', { chart: SALES })).toBeNull();
+    expect(mockupOfCall('powerbi_show_visual', SALES)).toBeNull();
+  });
+
+  it('a result that holds no chart draws nothing', () => {
+    expect(mockupOfResult('powerbi_show_visual', undefined)).toBeNull();
+    expect(mockupOfResult('powerbi_show_visual', { rows: [] })).toBeNull();
   });
 });
 

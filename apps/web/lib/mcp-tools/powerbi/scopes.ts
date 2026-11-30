@@ -38,6 +38,7 @@ export function powerbiScopeFor(toolName: string): string[] {
     case 'powerbi_list_semantic_models':
     case 'powerbi_describe_semantic_model':
     case 'powerbi_query_semantic_model':
+    case 'powerbi_show_visual':
       return ['Workspace.Read.All', 'Dataset.Read.All'];
 
     default:

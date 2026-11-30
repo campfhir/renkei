@@ -133,6 +133,48 @@ test('a signed-out request is a 401 page, still under the mockup CSP', async () 
   expect(resolveChatAccess).not.toHaveBeenCalled();
 });
 
+test('a Power BI visual is drawn from the rows stored in its tool result', async () => {
+  const chart = {
+    kind: 'bar',
+    title: 'Sales by region',
+    columns: ['Region', 'Total'],
+    rows: [['Northern Isles', 1200]],
+  };
+  listMessages.mockResolvedValue([
+    assistant([
+      {
+        type: 'tool_use',
+        id: 'toolu_visual',
+        name: 'powerbi_show_visual',
+        input: { workspace: 'Sales', model: 'Sales model', query: 'EVALUATE …' },
+      },
+    ]),
+    {
+      ...assistant([
+        {
+          type: 'tool_result',
+          toolUseId: 'toolu_visual',
+          content: 'Showed it.',
+          structuredContent: { chart },
+        },
+      ]),
+      role: 'user',
+      kind: 'tool_results',
+    },
+  ]);
+  const response = await get('toolu_visual');
+  expect(response.status).toBe(200);
+  expectLockedDown(response);
+  expect(await response.text()).toContain('Northern Isles');
+});
+
+test('a Power BI call whose result holds no chart is not a mockup', async () => {
+  listMessages.mockResolvedValue([
+    assistant([{ type: 'tool_use', id: 'toolu_visual', name: 'powerbi_show_visual', input: {} }]),
+  ]);
+  expect((await get('toolu_visual')).status).toBe(404);
+});
+
 test('a stored mockup that does not build is a 422 page saying why', async () => {
   listMessages.mockResolvedValue([
     assistant([

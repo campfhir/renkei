@@ -18,7 +18,7 @@ import { resolveChatAccess } from '@/lib/chat/access';
 import { listMessages, toMessageView } from '@/lib/chat/messages';
 import { chatRequestContext } from '@/lib/chat/route-support';
 import { MOCKUP_CSP, buildMockupDocument } from '@/lib/mockups/document';
-import { mockupOfCall } from '@/lib/mockups/chart';
+import { isChartResultTool, mockupOfCall, mockupOfResult } from '@/lib/mockups/chart';
 
 function page(status: number, html: string, extra: Record<string, string> = {}): NextResponse {
   return new NextResponse(html, {
@@ -53,22 +53,30 @@ export async function GET(
   if (!access) return problem(404, 'No such chat.');
 
   const messages = await listMessages(chatId, access.cipher);
-  for (const message of messages) {
-    for (const block of toMessageView(message).blocks) {
-      if (block.type !== 'tool_use' || block.id !== toolUseId) continue;
-      const parsed = mockupOfCall(block.name, block.input);
-      if (!parsed) return problem(404, 'That call is not a mockup.');
-      if (!parsed.ok) return problem(422, parsed.message);
-      // The frame says which theme its page is in; only a mockup that
-      // follows the theme takes it up (lib/mockups/request.ts).
-      const theme = request.nextUrl.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
-      const built = await buildMockupDocument(parsed.request, theme);
-      if (!built.ok) return problem(422, built.message);
-      // A call's input never changes once stored, so a fetched document
-      // is good for a while; the window only bounds how long a rebuilt
-      // runtime (a deploy) takes to reach a frame already fetched.
-      return page(200, built.html, { 'cache-control': 'private, max-age=300' });
+  const blocks = messages.flatMap((message) => toMessageView(message).blocks);
+  const call = blocks.find((block) => block.type === 'tool_use' && block.id === toolUseId);
+  if (!call || call.type !== 'tool_use') return problem(404, 'No such mockup.');
+
+  // What the call draws: its own input (a mockup, a chart the model
+  // described) or, for a tool that fetched the rows itself, its result.
+  let parsed = mockupOfCall(call.name, call.input);
+  if (!parsed && isChartResultTool(call.name)) {
+    const result = blocks.find(
+      (block) => block.type === 'tool_result' && block.toolUseId === toolUseId
+    );
+    if (result?.type === 'tool_result' && !result.isError) {
+      parsed = mockupOfResult(call.name, result.structuredContent);
     }
   }
-  return problem(404, 'No such mockup.');
+  if (!parsed) return problem(404, 'That call is not a mockup.');
+  if (!parsed.ok) return problem(422, parsed.message);
+  // The frame says which theme its page is in; only a mockup that
+  // follows the theme takes it up (lib/mockups/request.ts).
+  const theme = request.nextUrl.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
+  const built = await buildMockupDocument(parsed.request, theme);
+  if (!built.ok) return problem(422, built.message);
+  // A call's input and result never change once stored, so a fetched
+  // document is good for a while; the window only bounds how long a
+  // rebuilt runtime (a deploy) takes to reach a frame already fetched.
+  return page(200, built.html, { 'cache-control': 'private, max-age=300' });
 }

@@ -102,8 +102,9 @@ export const POWERBI_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Describe semantic models and query their data',
     hint:
       'powerbi_list_semantic_models, powerbi_describe_semantic_model (tables, columns, measures, ' +
-      'relationships, parameters, last refresh) and powerbi_query_semantic_model (a DAX query, ' +
-      'as the person, with their row-level security). This one returns ROWS OF DATA to the ' +
+      'relationships, parameters, last refresh), powerbi_query_semantic_model (a DAX query, ' +
+      'as the person, with their row-level security) and powerbi_show_visual (a query shown in ' +
+      'the chat as a chart or table). This one returns ROWS OF DATA to the ' +
       'model the person is talking to, so it starts off. Needs the Power BI tenant setting ' +
       '“Dataset Execute Queries REST API” and Build permission on the semantic model.',
     userHint:
