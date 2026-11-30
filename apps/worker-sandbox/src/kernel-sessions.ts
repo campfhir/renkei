@@ -313,7 +313,15 @@ export class KernelSessions {
         });
       });
     };
-    child.on('exit', gone);
+    child.on('exit', (code, signal) => {
+      // A host that says why it cannot start and exits at once can be seen
+      // gone before its last words are read. While it is starting, wait for
+      // its pipes to close ('close' comes after everything it wrote), so a
+      // "no Python" is not reported as a kernel that did not start. Pipes a
+      // child of its own keeps open are cut short by the start timer.
+      if (kernel.state === 'starting') child.once('close', () => gone(code, signal));
+      else gone(code, signal);
+    });
     child.on('error', (error) => {
       kernel.stderrTail = `${kernel.stderrTail}\n${error.message}`.slice(-2_000);
       gone(null, null);
