@@ -58,7 +58,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'added',
         title: 'Charts and tables in chat',
         detail:
-          'The assistant can show data as a live chart or table in the thread: hover a value, hide a series, switch to a sortable table, and press a value to put a follow-up question in your message box. Previews can also be small tools you use where they sit.',
+          'The assistant can show any data it has as a live chart or table in the thread — figures from a spreadsheet or CSV you attached, a result it worked out, rows from a connected service. Bars, lines, areas, a donut, headline numbers or a table: hover a value, hide a series, switch to a sortable table, and press a value to put a follow-up question in your message box. Previews can also be small tools you use where they sit.',
       },
       {
         kind: 'changed',
