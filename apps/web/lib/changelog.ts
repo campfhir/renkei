@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Charts from your files, pasted tables and Mirth',
+        detail:
+          'Ask for a chart of an attached CSV, TSV or Excel sheet, or of a table you paste into a message, and the assistant draws it straight from the data, grouping and totalling a large file first rather than reading it row by row. Mirth channel statistics can be shown the same way: received, sent, queued and errored messages per channel, busiest first.',
+      },
+      {
+        kind: 'added',
         title: 'Power BI visuals in chat',
         detail:
           'With the Power BI data permission on, the assistant can run a query against a semantic model and show the result as a live chart or table in the thread, with a note of which model it came from and when it was read. It is a snapshot of the query, not a live report.',

@@ -253,10 +253,18 @@ says `interactive`, is live in the thread at the thread's width; a design
 to look at stays a scaled picture that opens full screen. A preview's one
 way to speak to the chat is `renkei.ask(question)` (`askChat` in the
 package): the question is put in the person's message box, never sent. A
-tool that fetches the rows itself (`powerbi_show_visual`) answers with the
-chart request in its result's `structuredContent.chart` and is named in
-`CHART_RESULT_TOOLS`, so the data goes from the service to the card
-without the model retyping it.
+chart's rows are the model's own (`columns` and `rows` in the call) or
+fetched by the tool, and then never pass through the model: the tool
+answers with `chartToolResult` (the request in its result's
+`structuredContent.chart`, and for the model a line on what was shown and
+its first rows) and is named in `CHART_RESULT_TOOLS` — the app's own tools
+only. `chat_show_chart` does this for a `source` (a CSV, TSV or Excel file
+of the chat, or the table the person pasted: `lib/chat/chart-source.ts`),
+shaped on the server in a few fixed steps — group and total, keep
+columns, sort, top N (`lib/chart-data/`, pure and tested);
+`powerbi_show_visual` for a DAX query; `mirth_show_statistics` for an
+instance's channel counts. A new source is a tool that builds a table and
+returns `chartToolResult`, plus its name in that list.
 
 # The data store seam: pages read through `getDataStore()`
 

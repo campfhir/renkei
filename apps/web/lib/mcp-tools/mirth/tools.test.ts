@@ -891,6 +891,40 @@ describe('events', () => {
 });
 
 describe('statistics', () => {
+  it('shown as a chart, hands the thread the counts by channel name, the busiest first', async () => {
+    mirthApi.mockResolvedValueOnce(
+      answer(200, {
+        list: {
+          channelStatistics: [
+            { channelId: 'c1', received: 120, sent: 118, error: 0 },
+            { channelId: 'c9', received: 900, sent: 880, error: 6 },
+          ],
+        },
+      })
+    );
+    const result = await register().get('mirth_show_statistics')!({ instanceId: INSTANCE_ID });
+    expect(result.isError).toBeUndefined();
+    const chart = result.structuredContent?.chart;
+    expect(chart).toMatchObject({
+      kind: 'horizontal-bar',
+      title: 'Messages by channel',
+      columns: ['Channel', 'Received', 'Sent', 'Errored'],
+      x: 'Channel',
+      series: ['Received', 'Sent', 'Errored'],
+      note: expect.stringMatching(/^Mirth · Prod · read /),
+    });
+    // The busier channel first, each by its name.
+    expect((chart as { rows: unknown[][] }).rows.map((row) => row[1])).toEqual([900, 120]);
+    expect(textOf(result)).toContain('2 row(s) from Mirth instance "Prod"');
+  });
+
+  it('shown as a chart, an instance with no statistics shows nothing and says so', async () => {
+    mirthApi.mockResolvedValueOnce(answer(200, { list: { channelStatistics: [] } }));
+    const result = await register().get('mirth_show_statistics')!({ instanceId: INSTANCE_ID });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe('No statistics were returned.');
+  });
+
   it("filters channels on Mirth's singular channelId key", async () => {
     mirthApi.mockResolvedValueOnce(answer(200, { list: { channelStatistics: [] } }));
     await register().get('mirth_channel_statistics')!({

@@ -9,8 +9,7 @@ import {
   CHART_WIDTH,
   drawsMockup,
   isChartResultTool,
-  mockupOfCall,
-  mockupOfResult,
+  mockupOfStep,
   parseChartRequest,
 } from './chart';
 import { followsTheme } from './request';
@@ -78,30 +77,44 @@ describe('a chart request', () => {
 });
 
 describe('which calls draw a card', () => {
-  it('a mockup and a chart do; any other tool does not', () => {
+  it('a mockup, a chart and the tools that fetch their own rows; any other tool does not', () => {
     expect(drawsMockup('chat_show_mockup')).toBe(true);
     expect(drawsMockup(CHART_TOOL)).toBe(true);
+    expect(drawsMockup('powerbi_show_visual')).toBe(true);
     expect(drawsMockup('chat_ask_form')).toBe(false);
-    expect(mockupOfCall('chat_ask_form', SALES)).toBeNull();
-    expect(mockupOfCall(CHART_TOOL, SALES)).toMatchObject({ ok: true });
+    expect(mockupOfStep('chat_ask_form', SALES, { chart: SALES })).toBeNull();
+  });
+
+  it('a chart the model gave the rows of is drawn from the call', () => {
+    expect(mockupOfStep(CHART_TOOL, SALES, undefined)).toMatchObject({
+      ok: true,
+      request: { title: 'Sales by quarter', interactive: true },
+    });
   });
 });
 
 describe('a chart a tool fetched the rows for', () => {
   it('is drawn from the tool’s result, for the tools named here and no other', () => {
     expect(isChartResultTool('powerbi_show_visual')).toBe(true);
-    expect(mockupOfResult('powerbi_show_visual', { chart: SALES })).toMatchObject({
+    expect(mockupOfStep('powerbi_show_visual', {}, { chart: SALES })).toMatchObject({
       ok: true,
       request: { title: 'Sales by quarter', interactive: true },
     });
     // Another tool's result is not a chart, whatever it holds.
-    expect(mockupOfResult('some_other_tool', { chart: SALES })).toBeNull();
-    expect(mockupOfCall('powerbi_show_visual', SALES)).toBeNull();
+    expect(mockupOfStep('some_other_tool', {}, { chart: SALES })).toBeNull();
+  });
+
+  it('the chat’s chart tool, given a file to read, is drawn from its result too', () => {
+    const call = { kind: 'bar', title: 'From a file', source: { filename: 'sales.csv' } };
+    expect(mockupOfStep(CHART_TOOL, call, { chart: SALES })).toMatchObject({
+      ok: true,
+      request: { title: 'Sales by quarter' },
+    });
   });
 
   it('a result that holds no chart draws nothing', () => {
-    expect(mockupOfResult('powerbi_show_visual', undefined)).toBeNull();
-    expect(mockupOfResult('powerbi_show_visual', { rows: [] })).toBeNull();
+    expect(mockupOfStep('powerbi_show_visual', SALES, undefined)).toBeNull();
+    expect(mockupOfStep('powerbi_show_visual', {}, { rows: [] })).toBeNull();
   });
 });
 

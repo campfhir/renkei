@@ -20,7 +20,9 @@ import {
   type DaxOutcome,
   type DaxTable,
 } from '@renkei/connector-powerbi';
-import { CHART_KINDS, CHART_MAX_ROWS, parseChartSpec } from '@renkei/ui/pure';
+import { CHART_KINDS, CHART_MAX_ROWS } from '@renkei/ui/pure';
+import { readAt } from '@/lib/chart-data/table';
+import { chartToolResult } from '@/lib/mockups/chart';
 import type { MCPToolContext } from '../common';
 import type { PowerBiAuth } from './powerbi-auth';
 import {
@@ -55,25 +57,6 @@ const DEFAULT_ROWS = 100;
 const MAX_ROWS = 1000;
 /** The most text one answer carries; rows past it are cut and said to be. */
 const MAX_ANSWER_CHARS = 60_000;
-
-/** The rows of a shown visual the model is given back, to say what it shows. */
-const VISUAL_ROWS_TOLD = 20;
-
-/** When a visual's data was read, as its note says it: "30 Nov 2026, 14:05 UTC". */
-function readAt(now: Date): string {
-  const day = now.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-  const time = now.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  });
-  return `${day}, ${time} UTC`;
-}
 
 const QUERY_HELP =
   'Querying needs the Power BI tenant setting "Dataset Execute Queries REST API" switched on, ' +
@@ -445,36 +428,26 @@ export async function registerModelTools(
         );
       }
       const columns = daxColumnLabels(table.columns);
-      const chart = {
-        kind,
-        title,
-        subtitle,
-        columns,
-        rows: table.rows,
-        x,
-        series,
-        note: `Power BI · ${model.name} in ${workspace.name} · read ${readAt(new Date())}`,
-      };
       // The same check the page that draws it makes, so what is shown can be drawn.
-      const parsed = parseChartSpec(chart);
-      if (!parsed.ok) {
-        return errText(`${parsed.message} The query’s columns are: ${columns.join(', ')}.`);
+      const shown = chartToolResult(
+        {
+          kind,
+          title,
+          subtitle,
+          columns,
+          rows: table.rows,
+          x,
+          series,
+          note: `Power BI · ${model.name} in ${workspace.name} · read ${readAt(new Date())}`,
+        },
+        `"${model.name}" in "${workspace.name}"`
+      );
+      if (!shown.ok) {
+        return errText(`${shown.message} The query’s columns are: ${columns.join(', ')}.`);
       }
-      const told = table.rows.slice(0, VISUAL_ROWS_TOLD);
       return {
-        content: [
-          {
-            type: 'text' as const,
-            text: [
-              `Showed “${parsed.spec.title}” to the person as a live ${kind === 'table' ? 'table' : `${kind} chart`} in the chat: ` +
-                `${table.rows.length} row(s) from "${model.name}" in "${workspace.name}". ` +
-                'Say in a sentence or two what it shows — the point of it, not a list of its numbers.',
-              table.rows.length > told.length ? `Its first ${told.length} rows:` : 'Its rows:',
-              daxTableText({ columns, rows: told }),
-            ].join('\n\n'),
-          },
-        ],
-        structuredContent: { chart: parsed.spec },
+        content: [{ type: 'text' as const, text: shown.text }],
+        structuredContent: shown.structuredContent,
       };
     }
   );
