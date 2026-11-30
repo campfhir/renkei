@@ -33,6 +33,7 @@ import { MEMORY_BASE_URL } from './constants';
 import { signIn, type Person } from './support/person';
 import { toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
+import { openToolsDialog } from './support/tools-dialog';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -208,7 +209,7 @@ test.describe('code projects', () => {
     await shot('code-project-menu.png');
     // Tools opens from the item, outliving the menu: the project's own
     // picker, Bitbucket locked on, dismissed with Escape.
-    await main.getByRole('menuitem', { name: 'Tools' }).click();
+    await openToolsDialog(page, () => main.getByRole('menuitem', { name: 'Tools' }).click());
     const toolsDialog = page.getByRole('dialog', { name: 'Tools' });
     await expect(
       toolsDialog.getByText(/Connectors chats in this project start with/)

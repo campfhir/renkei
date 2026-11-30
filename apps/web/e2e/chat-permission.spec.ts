@@ -27,6 +27,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, readChat, startTurn } from './support/chat';
+import { openToolPermissions } from './support/tools-dialog';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -191,7 +192,9 @@ test('Block in this chat refuses the call and keeps it out of the chat, until Re
     expect(await toolPermissions(page.request)).toEqual({ alwaysAllow: [], alwaysDeny: [] });
 
     // Taken back from the chat's Tools dialog: Reset sends "ask" for the tool.
-    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    await openToolPermissions(page, () =>
+      page.getByRole('button', { name: 'Tools', exact: true }).click()
+    );
     const decided = page.getByRole('region', { name: 'Permissions' });
     await expect(decided).toContainText('Blocked here');
     await shot(page, testInfo, 'chat-tools-decided.png');
@@ -247,7 +250,9 @@ test('a reading tool, which never asks, can be blocked from the chat’s Tools d
   try {
     const chatId = await createChat(page.request, { llmModelId: modelId, title: `Reads ${tag}` });
     await page.goto(`/chat/${chatId}`);
-    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    await openToolPermissions(page, () =>
+      page.getByRole('button', { name: 'Tools', exact: true }).click()
+    );
     const permissions = page.getByRole('region', { name: 'Permissions' });
     await expect(permissions).toContainText('Anything not listed asks first.');
 
