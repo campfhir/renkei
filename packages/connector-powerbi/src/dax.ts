@@ -232,9 +232,12 @@ export async function runDax(
  * name (a Region in each of two tables), both keep the name Power BI gave.
  */
 export function daxColumnLabels(columns: readonly string[]): string[] {
+  // Read by position, not by pattern: a name is whatever a query calls it.
   const short = columns.map((name) => {
-    const match = /\[([^\]]+)\]\s*$/.exec(name);
-    return match ? match[1].trim() : name.trim();
+    const trimmed = name.trim();
+    const open = trimmed.lastIndexOf('[');
+    if (open === -1 || !trimmed.endsWith(']')) return trimmed;
+    return trimmed.slice(open + 1, -1).trim();
   });
   return short.map((label, index) => {
     const shared = short.some((other, at) => at !== index && other === label);
@@ -246,7 +249,13 @@ export function daxColumnLabels(columns: readonly string[]): string[] {
 export function daxTableText(table: DaxTable): string {
   if (table.columns.length === 0) return '(no columns)';
   const cell = (value: DaxValue) =>
-    value === null ? '' : String(value).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    value === null
+      ? ''
+      : String(value)
+          // The backslash first, so one already in the value is not read as an escape.
+          .replace(/\\/g, '\\\\')
+          .replace(/\|/g, '\\|')
+          .replace(/\r?\n/g, ' ');
   return [
     `| ${table.columns.map(cell).join(' | ')} |`,
     `| ${table.columns.map(() => '---').join(' | ')} |`,

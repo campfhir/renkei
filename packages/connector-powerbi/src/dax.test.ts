@@ -221,7 +221,19 @@ describe('column names as a person reads them', () => {
     ]);
   });
 
+  it('a long run of brackets is read at once', () => {
+    const name = `${'[\\'.repeat(50_000)}[Total]`;
+    expect(daxColumnLabels([name, '[Other]'])).toEqual(['Total', 'Other']);
+  });
+
   it('a name with no brackets is left as it is', () => {
     expect(daxColumnLabels(['a', ' Total '])).toEqual(['a', 'Total']);
+  });
+});
+
+describe('a cell in a table as text', () => {
+  it('keeps a backslash and a bar apart from the table’s own', () => {
+    const text = daxTableText({ columns: ['Path'], rows: [['C:\\temp|x']] });
+    expect(text.split('\n')[2]).toBe('| C:\\\\temp\\|x |');
   });
 });
