@@ -5,6 +5,7 @@
  */
 
 import type { ChangeRequestState } from '@/lib/jira-admin/change-requests';
+import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
 const LABELS: Record<ChangeRequestState, string> = {
   pending: 'Waiting for review',
@@ -23,19 +24,19 @@ const LABELS: Record<ChangeRequestState, string> = {
 function tone(state: ChangeRequestState): string {
   switch (state) {
     case 'applied':
-      return 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300';
+      return badgeToneClass('green');
     case 'partial':
     case 'interrupted':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+      return badgeToneClass('amber');
     case 'failed':
-      return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+      return badgeToneClass('red');
     case 'pending':
     case 'queued':
     case 'applying':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300';
+      return badgeToneClass('blue');
     default:
       // cancelled, expired
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400';
+      return badgeToneClass();
   }
 }
 
@@ -45,10 +46,7 @@ export function changeStateLabel(state: ChangeRequestState): string {
 
 export function ChangeStatePill({ state }: { state: ChangeRequestState }) {
   return (
-    <span
-      data-testid="change-state"
-      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${tone(state)}`}
-    >
+    <span data-testid="change-state" className={`${badgeShapeClass()} ${tone(state)} shrink-0`}>
       {LABELS[state]}
     </span>
   );

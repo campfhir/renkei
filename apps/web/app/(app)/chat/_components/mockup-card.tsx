@@ -28,6 +28,7 @@ import {
 import { cardLayout, cardReducer, initCard } from './mockup-card.model';
 import MockupViewer from './mockup-viewer';
 import SvgSaveButtons from './svg-save-buttons';
+import { iconButtonClass } from '@renkei/ui';
 
 export default function MockupCard({
   chatId,
@@ -91,7 +92,7 @@ export default function MockupCard({
           onClick={() => dispatch({ type: 'open' })}
           aria-label="Open full screen"
           title="Open full screen"
-          className="shrink-0 rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+          className={`${iconButtonClass('sm')} shrink-0`}
         >
           <Icon path={ICONS.expand} className="h-3.5 w-3.5" />
         </button>

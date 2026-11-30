@@ -32,6 +32,7 @@ import { LoadingLine, LoadingRegion, SkeletonText } from '@/components/skeleton'
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
 import { scrollMotion } from '@/lib/hash-scroll';
+import { chipClass, dialogClass, iconButtonClass } from '@renkei/ui';
 
 const PERIODS = [
   { days: 1, label: '24 hours' },
@@ -299,7 +300,7 @@ function ToolDetailDialog({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
+        className={`${dialogClass()} w-full max-w-lg p-5`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -311,7 +312,7 @@ function ToolDetailDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass('sm')}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" />
@@ -773,7 +774,7 @@ export default function UsageViewer({
                     .getElementById(`connector-${label.replace(/[^A-Za-z0-9]+/g, '-')}`)
                     ?.scrollIntoView({ behavior: scrollMotion(), block: 'start' })
                 }
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+                className={`${chipClass()} flex shrink-0 items-center gap-1.5`}
               >
                 {key && <ConnectorIcon capabilityKey={key} label={label} size={14} />}
                 {label}

@@ -35,6 +35,7 @@ import { Spinner } from '@/components/skeleton';
 import { getJson } from '@/lib/fetch-json';
 import { codeProjectUrl } from '@/lib/code/urls';
 import { useFloating } from '@/lib/floating';
+import { menuClass } from '@renkei/ui';
 
 export interface PathCompletionScope {
   projectId: string;
@@ -242,7 +243,7 @@ export function usePathCompletions({
               width: width ?? undefined,
               visibility: box ? 'visible' : 'hidden',
             }}
-            className="z-40 max-h-64 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 text-sm shadow-lg ring-1 ring-black/5 dark:border-gray-700 dark:bg-gray-900 dark:ring-white/10"
+            className={`${menuClass()} z-40 max-h-64 overflow-y-auto py-1 text-sm`}
           >
             {items.length === 0 ? (
               <p className="flex items-center gap-2 px-3 py-1.5 text-xs text-gray-500">

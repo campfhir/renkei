@@ -73,7 +73,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from './pipeline-parts';
-import { badgeClass } from '@renkei/ui';
+import { badgeClass, badgeToneClass } from '@renkei/ui';
 
 const KIND_LABEL: Record<string, string> = {
   build: 'Build',
@@ -86,17 +86,17 @@ const CHECK_LOOK = {
   ok: {
     mark: '✓',
     label: 'Passes',
-    className: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
+    className: badgeToneClass('green'),
   },
   warn: {
     mark: '!',
     label: 'Warning',
-    className: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+    className: badgeToneClass('amber'),
   },
   fail: {
     mark: '×',
     label: 'Needs fixing',
-    className: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+    className: badgeToneClass('red'),
   },
 };
 const chip = `${badgeClass()} inline-flex items-center`;

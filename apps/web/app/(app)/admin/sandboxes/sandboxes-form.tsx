@@ -28,15 +28,23 @@ import {
   type CheckJob,
   usesServicePrincipal,
 } from './sandboxes-form.model';
-import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
+import {
+  badgeShapeClass,
+  badgeToneClass,
+  buttonClass,
+  cardClass,
+  fieldClass,
+  hintClass,
+  labelClass,
+} from '@renkei/ui';
 
 const inputClass = fieldClass();
 const sectionClass = cardClass();
 
 const BADGE_CLASS = {
-  Enabled: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  Disabled: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  'Not configured': 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+  Enabled: badgeToneClass('green'),
+  Disabled: badgeToneClass('amber'),
+  'Not configured': badgeToneClass(),
 } as const;
 
 const LINE_CLASS = {
@@ -225,9 +233,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
       <section className={sectionClass}>
         <div className="mb-3 flex items-center justify-between gap-4">
           <h2 className="font-semibold">Where sandboxes are made</h2>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_CLASS[shown]}`}>
-            {shown}
-          </span>
+          <span className={`${badgeShapeClass()} ${BADGE_CLASS[shown]}`}>{shown}</span>
         </div>
         <div className="space-y-4">
           <Field

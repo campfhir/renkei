@@ -21,7 +21,7 @@ import type {
   FindingSeverity,
   OptimizationFinding,
 } from '@/lib/agents/optimization-report';
-import { buttonClass } from '@renkei/ui';
+import { badgeToneClass, buttonClass, insetClass } from '@renkei/ui';
 
 const POLL_MS = 3_000;
 
@@ -32,9 +32,9 @@ const AREA_LABEL: Record<FindingArea, string> = {
 };
 
 const SEVERITY_CLASS: Record<FindingSeverity, string> = {
-  high: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  medium: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  low: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  high: badgeToneClass('red'),
+  medium: badgeToneClass('amber'),
+  low: badgeToneClass(),
 };
 
 function formatTokens(n: number): string {
@@ -45,7 +45,7 @@ function formatTokens(n: number): string {
 
 function Finding({ finding }: { finding: OptimizationFinding }) {
   return (
-    <li className="rounded-md border border-gray-200 bg-white p-2.5 text-sm dark:border-gray-800 dark:bg-gray-950">
+    <li className={`${insetClass()} p-2.5 text-sm`}>
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${SEVERITY_CLASS[finding.severity]}`}

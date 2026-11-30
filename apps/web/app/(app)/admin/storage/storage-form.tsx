@@ -64,7 +64,7 @@ export default function StorageForm({ initial }: { initial: StorageView | null }
           view.enabled ? (
             <span className={badgeClass('green')}>Enabled</span>
           ) : (
-            <span className={badgeClass('yellow')}>Disabled</span>
+            <span className={badgeClass('amber')}>Disabled</span>
           )
         ) : view?.environmentFallback ? (
           <span className={badgeClass('blue')}>From the deployment</span>

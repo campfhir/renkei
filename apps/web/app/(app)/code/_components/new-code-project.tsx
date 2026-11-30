@@ -43,7 +43,7 @@ import {
   showsTemplates,
   type RepoProvider,
 } from './new-code-project.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass, menuItemClass } from '@renkei/ui';
 
 const inputClass = fieldClass('sm');
 
@@ -97,7 +97,7 @@ export default function NewCodeProject({
           href={`/code`}
           aria-label="Back to Code"
           title="Back to Code"
-          className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+          className={iconButtonClass('sm')}
         >
           <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
         </Link>
@@ -550,7 +550,7 @@ function RepositoryBrowser({
               <button
                 type="button"
                 onClick={() => onChoose(repo)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                className={`${menuItemClass()} flex w-full items-center gap-3 text-sm`}
               >
                 <Icon path={ICONS.branch} className="h-4 w-4 shrink-0 text-gray-400" />
                 <span className="min-w-0 flex-1">

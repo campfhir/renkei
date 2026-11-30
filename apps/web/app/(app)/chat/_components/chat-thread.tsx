@@ -111,7 +111,7 @@ import { useCodePane } from '../../code/_components/use-code-pane';
 import UploadIndicator from '@/components/uploads/upload-indicator';
 import { clientLogger } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, countClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 interface ThreadProps {
   subject: string;
@@ -1263,7 +1263,7 @@ export default function ChatThread({
               href={backHref}
               aria-label="Back to project"
               title="Back to the project"
-              className="shrink-0 rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+              className={`${iconButtonClass('sm')} shrink-0`}
             >
               <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
             </Link>
@@ -1321,7 +1321,7 @@ export default function ChatThread({
                     {!compact ? <span>{which === 'chat' ? 'Chat' : 'Code'}</span> : null}
                     {which === 'code' && pane.dirtyPaths.length > 0 ? (
                       <span
-                        className="rounded-full bg-amber-500 px-1.5 text-[10px] leading-4 text-white"
+                        className={countClass('amber')}
                         title={`${pane.dirtyPaths.length} file${pane.dirtyPaths.length === 1 ? '' : 's'} with unsaved edits`}
                       >
                         {pane.dirtyPaths.length}

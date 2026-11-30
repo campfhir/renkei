@@ -51,6 +51,7 @@ import {
   type ListedVariable,
   type Row,
 } from './variables-editor.model';
+import { iconButtonClass } from '@renkei/ui';
 
 interface VariableSet {
   variables: ListedVariable[];
@@ -547,7 +548,7 @@ function VariableRow({
             onClick={onRemove}
             aria-label={row.removed ? `Keep ${name}` : `Remove ${name}`}
             title={row.removed ? 'Keep it' : 'Remove it'}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-red-600 disabled:opacity-50 dark:hover:bg-gray-800"
+            className={`${iconButtonClass()} hover:text-red-600`}
           >
             <Icon path={row.removed ? ICONS.history : ICONS.trash} />
           </button>

@@ -5,7 +5,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { getDesktopNotificationsEnabled } from '@/lib/desktop-notifications-storage';
 import { ensurePushSubscription } from '@/lib/push-subscription';
 import { clientLogger } from '@/lib/client-logger';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 /**
  * A card in the same corner pile as the arrival toasts, nudging someone to
@@ -125,7 +125,7 @@ export default function NotificationPermissionNudge() {
           type="button"
           aria-label="Dismiss"
           onClick={dismiss}
-          className="relative shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
+          className={`${iconButtonClass('sm')} relative shrink-0`}
         >
           <Icon path={ICONS.close} className="h-3.5 w-3.5" />
         </button>

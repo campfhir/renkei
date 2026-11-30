@@ -180,18 +180,34 @@ a new general guard goes into the package with a test, not into a module.
 
 # UI components: `@renkei/ui`
 
-The looks the app repeats — a button, a card, a badge, a form field, a
-notice — live in `@renkei/ui` (`packages/ui`): plain React styled with the
-Tailwind classes the app uses, light and dark, with no Next import. Use the
-component (`<Button variant="secondary">`, `<Card title=…>`, `<Badge
-tone="green">`, `<Field>`, `<Input>`, `<Notice tone="error">`), or its
-class helper where the element is not that component's — a link that reads
-as a button takes `className={buttonClass()}`, a `<section>` that is a
-card `cardClass()`, a control `fieldClass()`. A class string that spells
-one of these looks out again fails `packages/ui/src/no-copies.test.ts`; a
-look that differs on purpose is not a copy, and a new shared look goes into
-the package with a test, not into a component file. Tailwind finds the
-package's classes through the `@source` line in `app/globals.css`.
+The looks the app repeats live in `@renkei/ui` (`packages/ui`): plain React
+styled with the Tailwind classes the app uses, light and dark, with no Next
+import. Use the component, or its class helper where the element is not
+that component's (a link that reads as a button takes
+`className={buttonClass()}`):
+
+- **Buttons** — `Button` / `buttonClass(variant, size)`: primary,
+  secondary, danger (red outline), dangerSolid (the confirming press),
+  quiet. `IconButton` / `iconButtonClass(size)` for a press with no words;
+  it requires a `label`. `chipClass()` for a pill that is pressed.
+- **Fields** — `Input`, `Select`, `Textarea`, `Field` / `fieldClass(size, fit)`.
+- **Surfaces** — `Card` / `cardClass(padding)`; `menuClass()` for a
+  dropdown or popover and `MenuItem` / `menuItemClass()` for its rows;
+  `dialogClass()` for a modal's panel; `insetClass()` for a small box
+  inside a card.
+- **Badges** — `Badge` / `badgeClass(tone, variant, size)`. Nine tones, one
+  spelling each: neutral, green, blue, amber and red say a state and mean
+  the same everywhere; purple, indigo, orange and teal only tell kinds
+  apart. A map from a state to a look holds `badgeToneClass(tone)`, not
+  colour classes of its own. `Count` / `countClass(tone)` is a number on a
+  solid dot.
+- **Notices** — `Notice` / `noticeClass(tone)`.
+
+A class string that spells one of these looks out again fails
+`packages/ui/src/no-copies.test.ts`; a look that differs on purpose is not
+a copy, and a new shared look goes into the package with a test, not into
+a component file. Tailwind finds the package's classes through the
+`@source` line in `app/globals.css`.
 
 The same package is what a chat mockup imports as `"@renkei/ui"`
 (`lib/mockups/document.ts` inlines it beside React, so nothing is

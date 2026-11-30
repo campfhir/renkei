@@ -22,7 +22,7 @@ import {
   askFormSummary,
   type AskFormLater,
 } from './ask-form-card.model';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { buttonClass, cardClass, menuItemClass } from '@renkei/ui';
 
 export default function AskFormCard({
   request,
@@ -128,7 +128,7 @@ function AnsweredCard({ answers }: { answers: AskFormAnswers }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+        className={`${menuItemClass()} flex w-full items-center gap-2 text-sm`}
       >
         <span className="min-w-0 flex-1 font-medium">{askFormSummary(answers)}</span>
         <span className="text-xs text-gray-500">{open ? 'Hide' : 'Show'}</span>

@@ -25,7 +25,7 @@ import {
 } from '@/lib/coach-marks/types';
 import LocalTime from '@/components/local-time';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, cardClass } from '@renkei/ui';
+import { badgeShapeClass, badgeToneClass, buttonClass, cardClass } from '@renkei/ui';
 
 export interface TourListing {
   id: string;
@@ -38,11 +38,11 @@ export interface TourListing {
 }
 
 const BADGE: Record<CoachMarkStateLabel, string> = {
-  'Not started': 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  'In progress': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  Completed: 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300',
-  Skipped: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  Updated: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+  'Not started': badgeToneClass(),
+  'In progress': badgeToneClass('amber'),
+  Completed: badgeToneClass('green'),
+  Skipped: badgeToneClass(),
+  Updated: badgeToneClass('blue'),
 };
 
 export default function TutorialsList({
@@ -127,7 +127,7 @@ export default function TutorialsList({
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-semibold">{tour.title}</h3>
                           <span
-                            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[label]}`}
+                            className={`${badgeShapeClass()} ${BADGE[label]} whitespace-nowrap`}
                           >
                             {label}
                           </span>

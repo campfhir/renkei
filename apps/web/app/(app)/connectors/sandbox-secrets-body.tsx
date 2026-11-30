@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/file-shares/share-config-fields';
-import { buttonClass } from '@renkei/ui';
+import { badgeToneClass, buttonClass } from '@renkei/ui';
 
 export interface SecretView {
   id: string;
@@ -425,9 +425,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
                   <span className="font-mono">{secret.name}</span>
                   <span
                     className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-medium ${
-                      unlocked
-                        ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
-                        : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                      unlocked ? badgeToneClass('green') : badgeToneClass()
                     }`}
                   >
                     {unlocked ? `Unlocked until ${when(secret.unlockedUntil!)}` : 'Locked'}

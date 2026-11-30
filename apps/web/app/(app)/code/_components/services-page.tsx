@@ -52,7 +52,7 @@ import {
   variablesSet,
   type StartDraft,
 } from './services-page.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
 
 const cardClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
 const inputClass = fieldClass('sm');
@@ -565,10 +565,10 @@ export function ServiceStatusPill({ status }: { status: WireService['status'] })
 
 function Pill({ tone, children }: { tone: 'green' | 'blue' | 'red' | 'gray'; children: string }) {
   const tones = {
-    green: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-    blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-    red: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-    gray: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    green: badgeToneClass('green'),
+    blue: badgeToneClass('blue'),
+    red: badgeToneClass('red'),
+    gray: badgeToneClass(),
   };
   return (
     <span

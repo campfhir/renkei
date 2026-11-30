@@ -19,12 +19,12 @@ import {
   projectToolRows,
   projectToolSettingsReducer,
 } from './project-tool-settings.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
 
 const GLYPHS = { check: ICONS.check, question: ICONS.question, lock: ICONS.lock } as const;
 const TONES = {
-  asks: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-  allowed: 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300',
+  asks: badgeToneClass('amber'),
+  allowed: badgeToneClass('green'),
 } as const;
 
 export default function ProjectToolSettings({
@@ -94,7 +94,7 @@ export default function ProjectToolSettings({
               </span>
               <span
                 title={row.tag.meaning}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${TONES[row.tag.tone]}`}
+                className={`${badgeShapeClass()} ${TONES[row.tag.tone]} inline-flex shrink-0 items-center gap-1`}
               >
                 <Icon path={GLYPHS[row.tag.glyph]} className="h-3.5 w-3.5" />
                 {row.tag.text}

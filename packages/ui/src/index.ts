@@ -11,3 +11,5 @@ export * from './card';
 export * from './badge';
 export * from './field';
 export * from './notice';
+export * from './icon-button';
+export * from './surface';

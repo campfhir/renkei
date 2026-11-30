@@ -38,7 +38,7 @@ import {
   renameRequest,
   sharedWithLine,
 } from './artifact-dialogs.model';
-import { fieldClass } from '@renkei/ui';
+import { fieldClass, menuClass, menuItemClass } from '@renkei/ui';
 
 function PersonPicker({
   value,
@@ -83,7 +83,7 @@ function PersonPicker({
         className={fieldClass('sm')}
       />
       {suggestions.length > 0 ? (
-        <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900">
+        <ul className={`${menuClass()} absolute z-10 mt-1 w-full overflow-hidden`}>
           {suggestions.map((person) => (
             <li key={person.subject}>
               <button
@@ -92,7 +92,7 @@ function PersonPicker({
                   onChange(person);
                   setQuery('');
                 }}
-                className="block w-full px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                className={`${menuItemClass()} block w-full`}
               >
                 {person.displayName ?? person.email}
                 {person.displayName ? (

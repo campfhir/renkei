@@ -15,7 +15,7 @@
  */
 
 import type { MintedApiKey } from '@/lib/agents/store';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, dialogClass } from '@renkei/ui';
 
 export interface SaveConfirmPanelProps {
   stage: 'confirm' | 'keys';
@@ -38,7 +38,7 @@ export function SaveConfirmPanel({
 }: SaveConfirmPanelProps) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-lg border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-700 dark:bg-gray-950">
+      <div className={`${dialogClass()} max-h-[85vh] w-full max-w-lg overflow-y-auto p-5`}>
         {stage === 'confirm' ? (
           <>
             <h2 className="text-lg font-semibold">Save your changes?</h2>

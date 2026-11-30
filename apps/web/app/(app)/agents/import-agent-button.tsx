@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, dialogClass } from '@renkei/ui';
 
 export default function ImportAgentButton() {
   const router = useRouter();
@@ -68,7 +68,7 @@ export default function ImportAgentButton() {
           onClick={() => (busy ? null : setOpen(false))}
         >
           <div
-            className="w-full max-w-2xl rounded-lg bg-white p-4 shadow-xl dark:bg-gray-950"
+            className={`${dialogClass()} w-full max-w-2xl p-4`}
             onClick={(event) => event.stopPropagation()}
           >
             <h2 className="text-base font-semibold">Import an agent</h2>

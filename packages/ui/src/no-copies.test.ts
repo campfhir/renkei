@@ -3,7 +3,8 @@
  * primary button a dozen ways in 134 files and defined `inputClass` 32
  * times; this scans its components for a class string that is exactly one
  * of this package's looks, written out by hand again. Use the helper
- * (`buttonClass()`, `cardClass()`, `fieldClass()`) or the component.
+ * (`buttonClass()`, `cardClass()`, `fieldClass()`, `badgeClass()`,
+ * `iconButtonClass()`, `menuClass()`…) or the component.
  *
  * Only exact copies fail: the same classes in any order, give or take
  * `disabled:opacity-50`. A look that differs on purpose is not a copy.
@@ -11,7 +12,18 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { buttonClass, cardClass, fieldClass } from './index';
+import {
+  badgeClass,
+  buttonClass,
+  cardClass,
+  chipClass,
+  dialogClass,
+  fieldClass,
+  iconButtonClass,
+  insetClass,
+  menuClass,
+  menuItemClass,
+} from './index';
 
 const WEB = join(__dirname, '..', '..', '..', 'apps', 'web');
 
@@ -34,6 +46,29 @@ LOOKS.set(key(cardClass('none')), "cardClass('none')");
 for (const size of ['xs', 'sm', 'md'] as const) {
   LOOKS.set(key(fieldClass(size)), `fieldClass('${size}')`);
   LOOKS.set(key(fieldClass(size, true)), `fieldClass('${size}', true)`);
+}
+
+for (const size of ['sm', 'md'] as const) {
+  LOOKS.set(key(iconButtonClass(size)), `iconButtonClass('${size}')`);
+}
+LOOKS.set(key(menuClass()), 'menuClass()');
+LOOKS.set(key(menuItemClass()), 'menuItemClass()');
+LOOKS.set(key(dialogClass()), 'dialogClass()');
+LOOKS.set(key(insetClass()), 'insetClass()');
+LOOKS.set(key(chipClass()), 'chipClass()');
+for (const tone of [
+  'neutral',
+  'green',
+  'blue',
+  'amber',
+  'red',
+  'purple',
+  'indigo',
+  'orange',
+  'teal',
+] as const) {
+  LOOKS.set(key(badgeClass(tone)), `badgeClass('${tone}')`);
+  LOOKS.set(key(badgeClass(tone, 'outline')), `badgeClass('${tone}', 'outline')`);
 }
 
 function components(dir: string): string[] {

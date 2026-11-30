@@ -46,7 +46,7 @@ import {
   effectiveLocale,
   localesOnOffer,
 } from './voice-picker.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass, menuItemClass } from '@renkei/ui';
 
 export default function VoiceMenu({
   prefs,
@@ -157,7 +157,7 @@ export default function VoiceMenu({
           aria-label="Voice"
           title={speakerTitle(queueState, prefs.autoPlay)}
           disabled={disabled}
-          className="relative flex items-center justify-center rounded-md p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40 dark:hover:bg-gray-800"
+          className={`${iconButtonClass()} relative flex items-center justify-center`}
         >
           {reading ? (
             <VoiceWaveIcon
@@ -190,7 +190,7 @@ export default function VoiceMenu({
                 type="button"
                 onClick={embedded.onBack}
                 aria-label="Back to tools"
-                className="-ml-1 flex items-center gap-1 rounded-md p-1 pr-2 text-[11px] font-semibold tracking-wide text-gray-500 uppercase hover:bg-gray-100 dark:hover:bg-gray-800"
+                className={`${iconButtonClass('sm')} -ml-1 flex items-center gap-1 pr-2 text-[11px] font-semibold tracking-wide uppercase`}
               >
                 <Icon path={ICONS.chevronLeft} className="h-4 w-4" />
                 Voice
@@ -208,7 +208,7 @@ export default function VoiceMenu({
               type="button"
               onClick={dismiss}
               aria-label="Close voice menu"
-              className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
+              className={iconButtonClass('sm')}
             >
               <Icon path={ICONS.close} className="h-4 w-4" />
             </button>
@@ -221,7 +221,7 @@ export default function VoiceMenu({
               onPrime();
               onChange({ ...prefs, autoPlay: !prefs.autoPlay });
             }}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+            className={`${menuItemClass()} flex w-full items-center gap-2`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center text-blue-600 dark:text-blue-400">
               {prefs.autoPlay ? (
@@ -243,7 +243,7 @@ export default function VoiceMenu({
                 onStopReading();
                 dismiss();
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+              className={`${menuItemClass()} flex w-full items-center gap-2`}
             >
               <Icon path={ICONS.stop} className="h-4 w-4 shrink-0 text-gray-500" />
               <span>Stop reading</span>
@@ -265,7 +265,7 @@ export default function VoiceMenu({
             role="menuitemcheckbox"
             aria-checked={prefs.detectLanguage}
             onClick={() => onChange({ ...prefs, detectLanguage: !prefs.detectLanguage })}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+            className={`${menuItemClass()} flex w-full items-center gap-2`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center text-blue-600 dark:text-blue-400">
               {prefs.detectLanguage ? (
@@ -349,7 +349,7 @@ export default function VoiceMenu({
             role="menuitemcheckbox"
             aria-checked={echoCancellation}
             onClick={() => onEchoCancellation(!echoCancellation)}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+            className={`${menuItemClass()} flex w-full items-center gap-2`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center text-blue-600 dark:text-blue-400">
               {echoCancellation ? (
@@ -417,7 +417,7 @@ export default function VoiceMenu({
               dismiss();
               onStartVoiceMode();
             }}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+            className={`${menuItemClass()} flex w-full items-center gap-2`}
           >
             <Icon path={ICONS.microphone} className="h-4 w-4 shrink-0 text-gray-500" />
             <span className="min-w-0 flex-1">

@@ -12,7 +12,7 @@ import { useDismiss } from '@/lib/use-dismiss';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import ExternalLink from '@/components/external-link';
 import { clientLogger } from '@/lib/client-logger';
-import { badgeClass, cardClass, fieldClass } from '@renkei/ui';
+import { badgeClass, badgeShapeClass, badgeToneClass, cardClass, fieldClass } from '@renkei/ui';
 
 const K_OPTIONS = [10, 20, 30];
 
@@ -63,19 +63,19 @@ function sourceLabel(hit: KnowledgeSearchHit): string {
 function providerBadgeClass(provider: string): string {
   switch (provider) {
     case 'webex':
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+      return badgeToneClass('green');
     case 'microsoft':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
+      return badgeToneClass('blue');
     case 'zoom':
-      return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300';
+      return badgeToneClass('indigo');
     case 'confluence':
-      return 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300';
+      return badgeToneClass('blue');
     case 'jira':
-      return 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300';
+      return badgeToneClass('purple');
     case 'sharepoint':
-      return 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300';
+      return badgeToneClass('teal');
     default:
-      return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
+      return badgeToneClass();
   }
 }
 
@@ -298,9 +298,7 @@ function HitCard({ group, terms }: { group: DocumentGroup; terms: string[] }) {
   return (
     <div className={cardClass()}>
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs font-medium ${providerBadgeClass(hit.provider)}`}
-        >
+        <span className={`${badgeShapeClass()} ${providerBadgeClass(hit.provider)}`}>
           {sourceLabel(hit)}
         </span>
         {when && <span className="text-xs text-gray-500 dark:text-gray-400">{when}</span>}
@@ -310,7 +308,7 @@ function HitCard({ group, terms }: { group: DocumentGroup; terms: string[] }) {
           </span>
         )}
         {isKeywordMatch(hit) && (
-          <span className={badgeClass('yellow')} title="The query's words appear in this item">
+          <span className={badgeClass('amber')} title="The query's words appear in this item">
             Keyword match
           </span>
         )}

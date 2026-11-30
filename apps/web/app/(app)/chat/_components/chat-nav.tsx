@@ -47,7 +47,7 @@ import {
   stateCounts,
   type ChatStates,
 } from './chat-nav.model';
-import { fieldClass } from '@renkei/ui';
+import { fieldClass, iconButtonClass, menuClass, menuItemClass } from '@renkei/ui';
 
 const rowClass =
   'group flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-900';
@@ -136,7 +136,7 @@ export function ChatList({ data }: { data: ChatSidebarData }) {
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore}
-            className="w-full rounded-md px-2 py-1.5 text-left text-sm text-gray-500 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-900"
+            className={`${menuItemClass()} w-full text-sm text-gray-500 dark:text-gray-400`}
           >
             {loadingMore ? 'Loading…' : 'Load more'}
           </button>
@@ -171,7 +171,7 @@ function StateFilter({
       role="menuitemcheckbox"
       aria-checked={states[key]}
       onClick={() => onChange({ ...states, [key]: !states[key] })}
-      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+      className={`${menuItemClass()} flex w-full items-center gap-2 text-sm`}
     >
       <span className="flex h-4 w-4 shrink-0 items-center justify-center text-blue-600 dark:text-blue-400">
         {states[key] ? <Icon path={ICONS.check} className="h-4 w-4" strokeWidth={2.4} /> : null}
@@ -189,7 +189,7 @@ function StateFilter({
         aria-expanded={open}
         aria-label="Filter chats"
         title="Which chats to show"
-        className="relative rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={`${iconButtonClass('sm')} relative`}
       >
         <Icon path={ICONS.filter} className="h-4 w-4" />
         {custom ? (
@@ -200,10 +200,7 @@ function StateFilter({
         ) : null}
       </button>
       {open ? (
-        <div
-          role="menu"
-          className="absolute right-0 z-40 mt-1 w-44 rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
-        >
+        <div role="menu" className={`${menuClass()} absolute right-0 z-40 mt-1 w-44 p-1`}>
           <p className="px-2 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
             Show
           </p>
@@ -346,7 +343,7 @@ function ChatRow({
               setMenuUp(false);
               setMenuOpen((value) => !value);
             }}
-            className="rounded p-1 text-gray-400 opacity-0 hover:bg-gray-200 hover:text-gray-700 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+            className={`${iconButtonClass('sm')} opacity-0 focus:opacity-100 group-hover:opacity-100`}
           >
             <Icon path={ICONS.moreHorizontal} className="h-4 w-4" strokeWidth={2.4} />
           </button>

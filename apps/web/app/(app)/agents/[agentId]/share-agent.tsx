@@ -5,7 +5,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, dialogClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 /**
  * The owner's sharing control, opened from the overview header's Share
@@ -271,7 +271,7 @@ export default function ShareAgentButton({ agentId }: { agentId: string }) {
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
+            className={`${dialogClass()} w-full max-w-lg p-5`}
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold">Sharing</h2>
@@ -279,7 +279,7 @@ export default function ShareAgentButton({ agentId }: { agentId: string }) {
                 type="button"
                 aria-label="Close"
                 onClick={() => setOpen(false)}
-                className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                className={iconButtonClass()}
               >
                 <Icon path={ICONS.close} />
               </button>

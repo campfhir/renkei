@@ -20,6 +20,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { Icon, ICONS } from '@/components/icons';
+import { dialogClass, iconButtonClass } from '@renkei/ui';
 
 const SECTION_FRAME = 'mb-3 rounded-lg border border-gray-200 dark:border-gray-800';
 const SUMMARY_TEXT = 'text-sm font-medium';
@@ -84,7 +85,7 @@ export default function CollapsibleSection({
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
+            className={`${dialogClass()} max-h-[85vh] w-full max-w-lg overflow-y-auto p-5`}
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold">{title}</h2>
@@ -92,7 +93,7 @@ export default function CollapsibleSection({
                 type="button"
                 aria-label="Close"
                 onClick={() => setModalOpen(false)}
-                className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                className={iconButtonClass()}
               >
                 <Icon path={ICONS.close} />
               </button>

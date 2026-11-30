@@ -69,7 +69,7 @@ import {
   type QueuedComposerItem,
   stopBesideSend,
 } from './composer.model';
-import { badgeClass, buttonClass } from '@renkei/ui';
+import { badgeClass, buttonClass, chipClass, iconButtonClass } from '@renkei/ui';
 
 /**
  * Dictation, when the org has a voice service: a microphone beside the
@@ -647,7 +647,7 @@ export default function Composer({
                   type="button"
                   onClick={() => onRemoveQueued(item.id)}
                   aria-label={`Remove "${item.label}" from the queue`}
-                  className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                  className={`${iconButtonClass('sm')} shrink-0`}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>
@@ -711,7 +711,7 @@ export default function Composer({
               type="button"
               onClick={() => onRemoveQueued(queue[0].id)}
               aria-label={`Remove "${queue[0].label}" from the queue`}
-              className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+              className={iconButtonClass('sm')}
             >
               <Icon path={ICONS.close} className="h-3.5 w-3.5" />
             </button>
@@ -832,7 +832,7 @@ export default function Composer({
                 type="button"
                 onClick={() => dispatch({ type: 'listOpened' })}
                 aria-label={`Show all ${attachments.length} attached files`}
-                className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs font-medium hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+                className={`${chipClass()} inline-flex items-center gap-1`}
               >
                 <Icon path={ICONS.paperclip} className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                 {staging.counter}

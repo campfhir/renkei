@@ -10,15 +10,26 @@ import {
   Badge,
   Button,
   Card,
+  Count,
   Field,
+  IconButton,
   Input,
+  MenuItem,
   Notice,
   Select,
   badgeClass,
+  badgeToneClass,
   buttonClass,
   cardClass,
+  chipClass,
+  countClass,
   cx,
+  dialogClass,
   fieldClass,
+  iconButtonClass,
+  insetClass,
+  menuClass,
+  menuItemClass,
 } from './index';
 
 const html = renderToStaticMarkup;
@@ -83,14 +94,77 @@ describe('a card', () => {
 });
 
 describe('a badge', () => {
-  it('fills softly to say a state, and outlines to label a name', () => {
+  it('fills softly to say a state, and outlines to label a name — one shape for both', () => {
     expect(badgeClass('green')).toBe(
-      'rounded-full px-2.5 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
+      'rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
     );
     expect(badgeClass('neutral', 'outline')).toBe(
-      'rounded-full px-2 py-0.5 text-xs font-normal border border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-400'
+      'rounded-full px-2 py-0.5 text-xs font-medium border border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-400'
     );
     expect(html(<Badge tone="red">Failed</Badge>)).toContain('bg-red-100');
+  });
+
+  it('spells every tone the same way: a 100 fill, 800 text, and 950 with 300 in the dark', () => {
+    for (const tone of [
+      'green',
+      'blue',
+      'amber',
+      'red',
+      'purple',
+      'indigo',
+      'orange',
+      'teal',
+    ] as const) {
+      expect(badgeToneClass(tone)).toBe(
+        `bg-${tone}-100 text-${tone}-800 dark:bg-${tone}-950 dark:text-${tone}-300`
+      );
+    }
+  });
+
+  it('has a smaller size for a tag in a dense row', () => {
+    expect(badgeClass('blue', 'soft', 'xs')).toContain('px-1.5 text-[10px] leading-4');
+  });
+
+  it('has two relatives: a count on a solid dot, and a chip that is pressed', () => {
+    expect(html(<Count>3</Count>)).toContain('bg-blue-600');
+    expect(countClass('amber')).toContain('bg-amber-500');
+    expect(chipClass()).toContain('hover:bg-gray-100');
+  });
+});
+
+describe('an icon button', () => {
+  it('is named for a screen reader, and does not submit a form', () => {
+    const markup = html(<IconButton label="Close">×</IconButton>);
+    expect(markup).toContain('aria-label="Close"');
+    expect(markup).toContain('title="Close"');
+    expect(markup).toContain('type="button"');
+  });
+
+  it('is grey until the pointer is on it, in two sizes', () => {
+    expect(iconButtonClass()).toBe(
+      'rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-200'
+    );
+    expect(iconButtonClass('sm')).toContain('p-1 ');
+  });
+});
+
+describe('surfaces', () => {
+  it('raise a menu with a shadow, a shade lighter than a card in the dark', () => {
+    expect(menuClass()).toBe(
+      'rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900'
+    );
+  });
+
+  it('make a menu item a whole row to press', () => {
+    const markup = html(<MenuItem>Rename</MenuItem>);
+    expect(markup).toContain('w-full');
+    expect(markup).toContain(menuItemClass());
+  });
+
+  it('give a dialog the roundest corner and the deepest shadow, an inset the tightest', () => {
+    expect(dialogClass()).toContain('rounded-xl');
+    expect(dialogClass()).toContain('shadow-xl');
+    expect(insetClass()).toContain('rounded-md');
   });
 });
 

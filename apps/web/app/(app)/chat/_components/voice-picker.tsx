@@ -38,7 +38,7 @@ import {
   type Group,
   type VoiceRow,
 } from './voice-picker.model';
-import { fieldClass } from '@renkei/ui';
+import { badgeToneClass, fieldClass } from '@renkei/ui';
 
 export type PickerSize = 'sm' | 'md';
 
@@ -354,9 +354,7 @@ export function VoicePicker({
         {voice.multilingual ? (
           <span
             className={`rounded px-1 text-[0.65rem] ${
-              active
-                ? 'bg-blue-500 text-white'
-                : 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200'
+              active ? 'bg-blue-500 text-white' : badgeToneClass('purple')
             }`}
           >
             multilingual

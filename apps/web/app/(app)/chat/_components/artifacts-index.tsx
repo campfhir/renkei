@@ -76,7 +76,7 @@ import {
   usedInNowhere,
   type IndexAction,
 } from './artifacts-index.model';
-import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
+import { badgeClass, buttonClass, chipClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 /** How often the page is read again while an OCR run is in flight, to move its progress. */
 const OCR_POLL_MS = 3000;
@@ -337,7 +337,7 @@ export default function ArtifactsIndex({
             type="button"
             onClick={() => select(null)}
             aria-label="Close details"
-            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass()}
           >
             <Icon path={ICONS.close} className="h-4 w-4" />
           </button>
@@ -366,7 +366,7 @@ export default function ArtifactsIndex({
                       filter({ query: keyword });
                     }}
                     title={`Search for “${keyword}”`}
-                    className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                    className={chipClass()}
                   >
                     {keyword}
                   </button>
@@ -417,7 +417,7 @@ export default function ArtifactsIndex({
                   onClick={() => void detach(current, project.id)}
                   disabled={detaching === `${current.id}:${project.id}`}
                   aria-label={`Detach from ${project.name}`}
-                  className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-900"
+                  className={iconButtonClass('sm')}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>

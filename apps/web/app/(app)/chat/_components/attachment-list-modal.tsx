@@ -6,7 +6,7 @@ import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { AttachmentView } from '@/lib/chat/views';
 import { extractStatusLabel, sizeOf } from './composer.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, dialogClass, iconButtonClass } from '@renkei/ui';
 
 /** Every file attached to the message being written, when there are too many for chips. */
 export default function AttachmentListModal({
@@ -35,7 +35,7 @@ export default function AttachmentListModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
+        className={`${dialogClass()} flex max-h-[80vh] w-full max-w-lg flex-col p-5`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -44,7 +44,7 @@ export default function AttachmentListModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass('sm')}
           >
             <Icon path={ICONS.close} className="h-4 w-4" />
           </button>
@@ -75,7 +75,7 @@ export default function AttachmentListModal({
                   type="button"
                   onClick={() => onRemove(attachment)}
                   aria-label={`Remove ${attachment.filename}`}
-                  className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-900"
+                  className={`${iconButtonClass('sm')} shrink-0`}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>

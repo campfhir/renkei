@@ -55,7 +55,7 @@ import {
   visibleRows,
   type NotificationCard,
 } from './notifications-list.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, dialogClass, menuClass, menuItemClass } from '@renkei/ui';
 
 export type { NotificationCard } from './notifications-list.model';
 
@@ -496,7 +496,7 @@ export default function NotificationsList({
                           ref={menuRef}
                           role="menu"
                           onClick={(event) => event.stopPropagation()}
-                          className="absolute right-0 top-8 z-40 w-44 rounded-lg border border-gray-200 bg-white py-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+                          className={`${menuClass()} absolute right-0 top-8 z-40 w-44 py-1 text-sm`}
                         >
                           {row.refUrl ? (
                             <a
@@ -542,7 +542,7 @@ export default function NotificationsList({
                               dispatch({ type: 'menuClosed' });
                               void setRead([row.id], unread);
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+                            className={`${menuItemClass()} flex w-full items-center gap-2`}
                           >
                             <Icon
                               path={unread ? ICONS.check : ICONS.unreadDot}
@@ -557,7 +557,7 @@ export default function NotificationsList({
                               dispatch({ type: 'menuClosed' });
                               toggle(row.id);
                             }}
-                            className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+                            className={`${menuItemClass()} flex w-full items-center gap-2`}
                           >
                             <Icon path={ICONS.checkbox} className="h-4 w-4" />
                             Select
@@ -699,7 +699,7 @@ export default function NotificationsList({
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-4 shadow-xl dark:border-gray-800 dark:bg-gray-950"
+            className={`${dialogClass()} w-full max-w-sm p-4`}
           >
             <h2 className="text-base font-semibold">{wording.title}</h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">

@@ -40,7 +40,7 @@ import NotebookView from './notebook-view';
 import RepoTree, { type FileMark, type RepoTreeHandle } from './repo-tree';
 import type { CodePaneFile, CodePaneHandle } from './use-code-pane';
 import type { LanguageServersHandle, LanguageServerStatus } from './use-language-servers';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, countClass, iconButtonClass } from '@renkei/ui';
 
 const TREE_KEY = 'code-pane:tree';
 
@@ -225,9 +225,7 @@ export default function CodePane({
       <Icon path={ICONS.gitCommit} className="h-4 w-4" />
       Commit
       {pane.changed.length > 0 ? (
-        <span className="rounded-full bg-gray-900 px-1.5 text-[10px] leading-4 text-white dark:bg-gray-100 dark:text-gray-900">
-          {pane.changed.length}
-        </span>
+        <span className={countClass('neutral')}>{pane.changed.length}</span>
       ) : null}
     </button>
   );
@@ -480,7 +478,7 @@ export default function CodePane({
                   type="button"
                   onClick={() => pane.close(path)}
                   aria-label={`Close ${nameOf(path)}`}
-                  className="rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                  className={iconButtonClass('sm')}
                 >
                   <Icon path={ICONS.close} className="h-3 w-3" />
                 </button>

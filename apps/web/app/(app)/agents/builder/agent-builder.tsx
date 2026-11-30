@@ -64,7 +64,7 @@ import {
   type ActApprovalPolicy,
   type SaveResponse,
 } from './agent-builder.model';
-import { buttonClass, fieldClass as plainFieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass as plainFieldClass, insetClass } from '@renkei/ui';
 
 export interface AgentBuilderProps {
   tools: ToolDescriptor[];
@@ -453,7 +453,9 @@ export function AgentBuilder({
               <summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                 What was sent (content redacted)
               </summary>
-              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-gray-200 bg-white p-2 font-mono text-[11px] dark:border-gray-800 dark:bg-gray-950">
+              <pre
+                className={`${insetClass()} mt-1 max-h-48 overflow-auto whitespace-pre-wrap p-2 font-mono text-[11px]`}
+              >
                 {draftDetail}
               </pre>
             </details>

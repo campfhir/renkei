@@ -109,7 +109,7 @@ import { isAskFormAnswers } from '@/lib/chat/ask-form';
 import { formLaterOf, type AskFormLater } from './ask-form-card.model';
 import WidgetCard from './widget-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
 
 /** A call's line as the model words it: a sentence, or a verb and the tool's name. */
 function CallLineText({ line, name }: { line: CallLine; name: string }) {
@@ -450,7 +450,7 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
             // last thing above the composer.
             <div
               role="menu"
-              className="absolute bottom-full left-0 z-40 mb-1 w-56 rounded-lg border border-gray-200 bg-white p-1 text-sm text-gray-700 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              className={`${menuClass()} absolute bottom-full left-0 z-40 mb-1 w-56 p-1 text-sm text-gray-700 dark:text-gray-300`}
             >
               {menu.map((choice) => (
                 <button
@@ -461,7 +461,7 @@ function CopyButton({ text, more }: { text: string; more: CopyChoice[] }) {
                     dispatch({ type: 'picked' });
                     copy(choice.text);
                   }}
-                  className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                  className={`${menuItemClass()} block w-full`}
                 >
                   {choice.label}
                 </button>
@@ -1333,7 +1333,7 @@ function PermissionCard({
                         id={menuId}
                         role="menu"
                         aria-label={button.side === 'allow' ? 'Allow' : 'Deny'}
-                        className="absolute bottom-full left-0 z-20 mb-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-800 dark:bg-gray-950"
+                        className={`${menuClass()} absolute bottom-full left-0 z-20 mb-1 w-56 py-1`}
                       >
                         {button.more.map((choice) => (
                           <button
@@ -1341,7 +1341,7 @@ function PermissionCard({
                             type="button"
                             role="menuitem"
                             onClick={() => void decide(choice.decision)}
-                            className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-gray-900 dark:focus-visible:bg-gray-900"
+                            className={`${menuItemClass()} flex w-full items-start gap-2 focus-visible:bg-gray-100 dark:focus-visible:bg-gray-900`}
                           >
                             <Icon
                               path={GLYPHS[choice.glyph]}

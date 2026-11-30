@@ -32,7 +32,7 @@ import SharedWithPanel from './shared-with-panel';
 import ImprovePanel from './improve-panel';
 import { latestOptimization } from '@/lib/agents/optimization-store';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { badgeClass, buttonClass } from '@renkei/ui';
+import { badgeClass, badgeToneClass, buttonClass, insetClass } from '@renkei/ui';
 
 const TOOL_USAGE_WINDOW_DAYS = 30;
 
@@ -167,9 +167,7 @@ export default async function AgentOverviewPage({
             ) : (
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  agent.enabled
-                    ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                  agent.enabled ? badgeToneClass('green') : badgeToneClass()
                 }`}
               >
                 {agent.enabled ? 'On' : 'Off'}
@@ -203,10 +201,7 @@ export default async function AgentOverviewPage({
 
           {/* When does it run — the schedule/event answer the card view has
               but this page was missing. */}
-          <CoachTarget
-            name="agent-runs-card"
-            className="mb-3 rounded-md border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950"
-          >
+          <CoachTarget name="agent-runs-card" className={`${insetClass()} mb-3 p-3`}>
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Runs

@@ -23,7 +23,7 @@ import { triggerBadge, triggerSummary } from '@/lib/agents/trigger-summary';
 import AgentEnabledToggle from '@/components/agent-enabled-toggle';
 import ConfirmRunModal from './confirm-run-modal';
 import AccessCountBadge from './access-count-badge';
-import { badgeClass, cardClass } from '@renkei/ui';
+import { badgeClass, cardClass, chipClass, dialogClass, iconButtonClass } from '@renkei/ui';
 
 function IconButton({
   label,
@@ -95,7 +95,7 @@ function TriggersDialog({ agent, onClose }: { agent: StoredAgent; onClose: () =>
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-xl dark:border-gray-800 dark:bg-gray-950"
+        className={`${dialogClass()} w-full max-w-md p-5`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -104,7 +104,7 @@ function TriggersDialog({ agent, onClose }: { agent: StoredAgent; onClose: () =>
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass('sm')}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" />
@@ -285,7 +285,7 @@ export function AgentsList({
                   .slice(TRIGGER_CHIP_LIMIT)
                   .map((trigger) => triggerSummary(trigger.draft))
                   .join('\n')}
-                className="rounded-full border border-gray-300 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800"
+                className={chipClass()}
               >
                 +{agent.triggers.length - TRIGGER_CHIP_LIMIT} more
               </button>

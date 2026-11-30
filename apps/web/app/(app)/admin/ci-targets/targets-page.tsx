@@ -28,7 +28,7 @@ import {
   type HostKey,
   type TargetsPageData,
 } from './targets-page.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
 
 const input = fieldClass('sm');
 const label = 'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
@@ -38,10 +38,10 @@ const primary = buttonClass();
 const tag =
   'inline-block rounded border border-gray-200 bg-gray-50 px-1.5 py-px font-mono text-[11px] text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
 const TONES = {
-  good: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-  warn: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  bad: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-  none: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  good: badgeToneClass('green'),
+  warn: badgeToneClass('amber'),
+  bad: badgeToneClass('red'),
+  none: badgeToneClass(),
 };
 
 export default function TargetsPage() {
@@ -521,9 +521,7 @@ export default function TargetsPage() {
               ) : (
                 <span className="flex-1" />
               )}
-              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TONES[card.tone]}`}>
-                {card.health}
-              </span>
+              <span className={`${badgeShapeClass()} ${TONES[card.tone]}`}>{card.health}</span>
             </div>
             <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
               {card.hosts.map((host) => (

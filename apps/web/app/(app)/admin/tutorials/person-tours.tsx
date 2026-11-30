@@ -13,6 +13,7 @@ import { useState } from 'react';
 import Modal from '@/components/modal';
 import LocalTime from '@/components/local-time';
 import type { CoachMarkStateLabel } from '@/lib/coach-marks/select';
+import { badgeShapeClass, badgeToneClass, chipClass } from '@renkei/ui';
 
 export interface PersonTourRow {
   id: string;
@@ -32,16 +33,16 @@ export const CHIPS_SHOWN = 4;
 
 const BADGE: Record<CoachMarkStateLabel, string> = {
   'Not started': 'text-gray-400 dark:text-gray-600',
-  'In progress': 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  Completed: 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300',
-  Skipped: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  Updated: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+  'In progress': badgeToneClass('amber'),
+  Completed: badgeToneClass('green'),
+  Skipped: badgeToneClass(),
+  Updated: badgeToneClass('blue'),
 };
 
 function Chip({ row }: { row: PersonTourRow }) {
   return (
     <span
-      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[row.label]}`}
+      className={`${badgeShapeClass()} ${BADGE[row.label]} whitespace-nowrap`}
       title={`${row.label} · step ${row.stepReached + 1} of ${row.stepsTotal}`}
     >
       {row.title}
@@ -65,7 +66,7 @@ export default function PersonTours({ name, tours }: { name: string; tours: Pers
           onClick={() => setOpen(true)}
           aria-label={`All ${tours.length} tours for ${name}`}
           data-testid="person-tours-more"
-          className="whitespace-nowrap rounded-full border border-gray-300 px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+          className={`${chipClass()} whitespace-nowrap`}
         >
           +{hidden}
         </button>

@@ -51,7 +51,13 @@ import {
   previewMenuItems,
   type PreviewMenuItem,
 } from './code-chat-previews.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import {
+  badgeShapeClass,
+  badgeToneClass,
+  buttonClass,
+  fieldClass,
+  menuItemClass,
+} from '@renkei/ui';
 
 interface DiffFileStat {
   path: string;
@@ -446,7 +452,7 @@ function ChangesModal({
             type="button"
             onClick={() => setUncommittedOpen((open) => !open)}
             aria-expanded={uncommittedOpen}
-            className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-900"
+            className={`${menuItemClass()} flex w-full items-center gap-2 text-sm font-semibold`}
           >
             <Icon
               path={ICONS.chevron}
@@ -588,7 +594,7 @@ function CommitRow({
   const totals = known ? totalsOf(known.files) : null;
   const pushed = known ? known.pushed === true : commit.pushedInChat;
   const badge = (text: string, tone: string, title: string) => (
-    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${tone}`} title={title}>
+    <span className={`${badgeShapeClass('xs')} ${tone}`} title={title}>
       {text}
     </span>
   );
@@ -598,7 +604,7 @@ function CommitRow({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs hover:bg-gray-50 dark:hover:bg-gray-900"
+        className={`${menuItemClass()} flex w-full items-center gap-2 text-xs`}
       >
         <Icon
           path={ICONS.chevron}
@@ -617,27 +623,27 @@ function CommitRow({
         {pushed
           ? badge(
               'pushed',
-              'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300',
+              badgeToneClass('green'),
               known
                 ? 'A branch on origin holds this commit.'
                 : 'A push in this chat carried this commit.'
             )
           : badge(
               'not pushed',
-              'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+              badgeToneClass('amber'),
               'Only in the checkout so far; nothing on origin has it.'
             )}
         {known && known.inHead === false
           ? badge(
               'not on branch',
-              'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+              badgeToneClass(),
               `Not in ${known.branch || 'the current branch'}'s history — the checkout has switched branches since.`
             )
           : null}
         {state && !known
           ? badge(
               'gone',
-              'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+              badgeToneClass(),
               'The checkout no longer has this commit — it was cloned again since.'
             )
           : null}

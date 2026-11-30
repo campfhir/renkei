@@ -29,7 +29,7 @@ import {
   stopLabel,
   subagentModalReducer,
 } from './subagent-modal.model';
-import { buttonClass } from '@renkei/ui';
+import { badgeToneClass, buttonClass } from '@renkei/ui';
 
 const POLL_MS = 3_000;
 
@@ -164,10 +164,10 @@ export default function SubagentModal({
             <span
               className={`rounded-full px-1.5 py-0.5 font-medium ${
                 run.status === 'running'
-                  ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+                  ? badgeToneClass('indigo')
                   : run.status === 'completed'
-                    ? 'bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    ? badgeToneClass('green')
+                    : badgeToneClass('amber')
               }`}
             >
               {statusWord(run)}

@@ -94,7 +94,7 @@ export function Card({
 
 export function StatusPill({ configured, enabled }: { configured: boolean; enabled: boolean }) {
   if (!configured) return <Badge>Not configured</Badge>;
-  return enabled ? <Badge tone="green">Enabled</Badge> : <Badge tone="yellow">Disabled</Badge>;
+  return enabled ? <Badge tone="green">Enabled</Badge> : <Badge tone="amber">Disabled</Badge>;
 }
 
 /**

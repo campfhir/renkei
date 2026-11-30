@@ -5,7 +5,7 @@ import ScopePicker from '@/components/scope-picker';
 import AuthorizedPermissions from '@/components/authorized-permissions';
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 import { productPanel } from './microsoft-product-card.model';
-import { badgeClass } from '@renkei/ui';
+import { badgeClass, insetClass } from '@renkei/ui';
 
 /**
  * One Microsoft product, as a panel NESTED inside the Microsoft 365 card —
@@ -94,7 +94,7 @@ export default function MicrosoftProductCard({
       <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">{summary}</p>
 
       {!connected && (
-        <details className="mt-2 rounded-md border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-gray-950">
+        <details className={`${insetClass()} mt-2 p-2`}>
           <summary className="cursor-pointer text-xs font-medium">{panel.pickerSummary}</summary>
           <div className="mt-3">
             <ScopePicker

@@ -13,7 +13,7 @@ import { Icon, ICONS } from '@/components/icons';
 import { useDismiss } from '@/lib/use-dismiss';
 import type { AttachmentView } from '@/lib/chat/views';
 import ArtifactModal from './artifact-modal';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
 
 function iconFor(contentType: string): string {
   if (contentType.startsWith('image/')) return ICONS.fileImage;
@@ -54,7 +54,7 @@ export default function ArtifactsMenu({ artifacts }: { artifacts: AttachmentView
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-1 w-80 max-w-[90vw] rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900"
+          className={`${menuClass()} absolute right-0 z-40 mt-1 w-80 max-w-[90vw] p-1 text-sm`}
         >
           <p className="px-2 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
             Files the assistant produced
@@ -69,7 +69,7 @@ export default function ArtifactsMenu({ artifacts }: { artifacts: AttachmentView
                     setOpen(false);
                     setChosen(artifact);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                  className={`${menuItemClass()} flex w-full items-center gap-2`}
                 >
                   <Icon
                     path={iconFor(artifact.contentType)}

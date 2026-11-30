@@ -4,7 +4,7 @@ import RemoveButton from '@/components/remove-button';
 import { BackButton } from '@/components/back-link';
 import { useCallback, useEffect, useState } from 'react';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, menuItemClass } from '@renkei/ui';
 
 /**
  * Add and remove the Jira projects / Confluence spaces / SharePoint document
@@ -675,7 +675,7 @@ function SitePicker({
             <li key={entry.id}>
               <button
                 onClick={() => void chooseSite(entry)}
-                className="w-full truncate rounded px-1 py-0.5 text-left text-xs hover:bg-gray-100 dark:hover:bg-gray-900"
+                className={`${menuItemClass()} w-full truncate text-xs`}
                 title={entry.webUrl}
               >
                 {entry.name || entry.webUrl}

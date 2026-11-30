@@ -17,7 +17,7 @@ import {
   memberNote,
   projectTeamReducer,
 } from './project-team.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 export default function ProjectTeamCard({
   className,
@@ -145,7 +145,7 @@ export default function ProjectTeamCard({
                   disabled={state.busy !== null}
                   aria-label={`Take ${member.name} off the team`}
                   title="Take off the team"
-                  className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                  className={iconButtonClass('sm')}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
                 </button>

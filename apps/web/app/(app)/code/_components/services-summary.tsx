@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson } from '@/lib/fetch-json';
 import type { ServicesSummary } from '@/lib/code/services';
+import { badgeToneClass } from '@renkei/ui';
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
 
@@ -52,9 +53,7 @@ export default function ServicesSummaryCard({
           {summary?.enabled ? (
             <span
               className={`rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                summary.running
-                  ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
-                  : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                summary.running ? badgeToneClass('green') : badgeToneClass()
               }`}
             >
               {summary.running ? `${summary.running} running` : 'None running'}

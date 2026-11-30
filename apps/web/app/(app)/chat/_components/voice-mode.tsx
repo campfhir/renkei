@@ -89,7 +89,7 @@ import {
   workingLine,
   type VoiceActivity,
 } from './voice-mode.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 export type { VoiceActivity } from './voice-mode.model';
 
@@ -568,7 +568,7 @@ export default function VoiceMode({
           type="button"
           onClick={close}
           aria-label="Leave voice mode"
-          className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+          className={iconButtonClass()}
         >
           <Icon path={ICONS.close} className="h-5 w-5" />
         </button>

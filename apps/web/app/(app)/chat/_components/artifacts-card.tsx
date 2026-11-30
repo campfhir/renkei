@@ -31,7 +31,7 @@ import {
   listedFiles,
   uploadLabel,
 } from './artifacts-card.model';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
 
 export { ARTIFACTS_PAGE_SIZE } from './artifacts-card.model';
 
@@ -214,7 +214,7 @@ export default function ArtifactsCard({
                     onClick={() => void detach(file)}
                     aria-label={`Remove ${file.filename} from ${projectName}`}
                     data-tip="Detach from this project. The file stays in its owner’s artifacts."
-                    className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-900"
+                    className={iconButtonClass()}
                   >
                     <Icon path={ICONS.close} className="h-4 w-4" />
                   </button>

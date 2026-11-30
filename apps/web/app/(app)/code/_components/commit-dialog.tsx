@@ -39,7 +39,7 @@ import {
   whoTag,
   type Committed,
 } from './commit-dialog.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 export const PUSH_AND_PR_ASK =
   'Push the current branch and open a pull request that says what changed and why.';
@@ -299,7 +299,7 @@ export default function CommitDialog({
                     onClick={() => dispatch({ type: 'diff', path: file.path })}
                     aria-label={`Show the diff of ${file.path}`}
                     aria-expanded={diffOpen === file.path}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-900 dark:hover:text-gray-200"
+                    className={iconButtonClass('sm')}
                   >
                     <Icon path={ICONS.diff} className="h-3.5 w-3.5" />
                   </button>

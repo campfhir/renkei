@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, ICONS } from './icons';
+import { dialogClass, iconButtonClass } from '@renkei/ui';
 
 export default function Modal({
   title,
@@ -86,7 +87,7 @@ export default function Modal({
       <div className="flex min-h-full items-center justify-center p-4">
         <div
           onClick={(event) => event.stopPropagation()}
-          className={`w-full ${size === 'wide' ? 'max-w-6xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-950 ${flush ? 'overflow-hidden' : 'p-5'}`}
+          className={`w-full ${size === 'wide' ? 'max-w-6xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-md'} ${dialogClass()} ${flush ? 'overflow-hidden' : 'p-5'}`}
         >
           <div className={`flex items-center justify-between ${flush ? 'px-5 py-3' : 'mb-3'}`}>
             <h2 className="text-sm font-semibold">{title}</h2>
@@ -95,7 +96,7 @@ export default function Modal({
                 type="button"
                 aria-label="Close"
                 onClick={onClose}
-                className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                className={iconButtonClass()}
               >
                 <Icon path={ICONS.close} />
               </button>

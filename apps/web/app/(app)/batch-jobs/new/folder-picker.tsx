@@ -20,7 +20,7 @@ import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson } from '@/lib/fetch-json';
 import { LoadingLine } from '@/components/skeleton';
-import { buttonClass } from '@renkei/ui';
+import { buttonClass, menuItemClass } from '@renkei/ui';
 
 interface EntryView {
   name: string;
@@ -120,7 +120,7 @@ export default function FolderPicker({
               <button
                 type="button"
                 onClick={() => setPath(folder.path)}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-900"
+                className={`${menuItemClass()} flex w-full items-center gap-2 text-sm`}
               >
                 <Icon path={ICONS.folder} className="h-4 w-4 shrink-0 text-gray-400" />
                 <span className="truncate">{folder.name}</span>

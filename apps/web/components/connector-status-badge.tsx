@@ -10,6 +10,6 @@ export default function ConnectorStatusBadge({ connected }: { connected: boolean
   return connected ? (
     <span className={badgeClass('green')}>Connected</span>
   ) : (
-    <span className={badgeClass('yellow')}>Not connected</span>
+    <span className={badgeClass('amber')}>Not connected</span>
   );
 }

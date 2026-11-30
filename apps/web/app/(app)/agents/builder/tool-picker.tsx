@@ -24,7 +24,7 @@ import {
   toolGroups,
   toolKindLabel,
 } from './tool-picker.model';
-import { fieldClass } from '@renkei/ui';
+import { badgeToneClass, fieldClass } from '@renkei/ui';
 
 export function ToolPicker({
   tools,
@@ -123,9 +123,7 @@ export function ToolPicker({
                       </span>
                       <span
                         className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                          tool.kind === 'read'
-                            ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                          tool.kind === 'read' ? badgeToneClass() : badgeToneClass('amber')
                         }`}
                       >
                         {toolKindLabel(tool.kind)}

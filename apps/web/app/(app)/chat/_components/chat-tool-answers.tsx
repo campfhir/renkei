@@ -31,7 +31,7 @@ import {
   type TagGlyph,
   type TagTone,
 } from './chat-tool-answers.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
 
 const GLYPHS: Record<TagGlyph, string> = {
   ban: ICONS.ban,
@@ -43,9 +43,9 @@ const GLYPHS: Record<TagGlyph, string> = {
 };
 
 const TONE_CLASSES: Record<TagTone, string> = {
-  blocked: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300',
-  asks: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-  allowed: 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300',
+  blocked: badgeToneClass('red'),
+  asks: badgeToneClass('amber'),
+  allowed: badgeToneClass('green'),
 };
 
 function tagClass(row: ChatToolAnswerRow): string {
@@ -229,7 +229,7 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                       onFocus={() => setHovered(row.name)}
                       onBlur={() => setHovered(null)}
                       onClick={() => dispatch({ type: 'explain', tool: row.name })}
-                      className={`inline-flex shrink-0 cursor-help items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${tagClass(row)}`}
+                      className={`${badgeShapeClass()} ${tagClass(row)} inline-flex shrink-0 cursor-help items-center gap-1`}
                     >
                       <Icon
                         path={GLYPHS[row.tag.glyph]}

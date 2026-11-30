@@ -7,6 +7,7 @@ import { CHANGELOG, buildLabel, releaseDate, type ChangelogEntry } from '@/lib/c
 import RenkeiMark from '@/components/renkei-mark';
 import packageJson from '../../../package.json';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
 export const metadata: Metadata = { title: 'About' };
 
@@ -14,15 +15,15 @@ export const metadata: Metadata = { title: 'About' };
 const KIND_STYLE: Record<ChangelogEntry['kind'], { label: string; className: string }> = {
   added: {
     label: 'New',
-    className: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
+    className: badgeToneClass('green'),
   },
   changed: {
     label: 'Changed',
-    className: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
+    className: badgeToneClass('blue'),
   },
   fixed: {
     label: 'Fixed',
-    className: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+    className: badgeToneClass('amber'),
   },
 };
 
@@ -91,7 +92,7 @@ export default async function AboutPage(): Promise<React.ReactNode> {
                     return (
                       <li key={entry.title} className="flex gap-3">
                         <span
-                          className={`mt-0.5 h-fit shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${style.className}`}
+                          className={`${badgeShapeClass()} ${style.className} mt-0.5 h-fit shrink-0`}
                         >
                           {style.label}
                         </span>

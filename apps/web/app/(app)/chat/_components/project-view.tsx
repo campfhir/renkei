@@ -51,7 +51,7 @@ import {
   shouldAskNow,
   type RefineProposal,
 } from './project-about.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 /** Chats a row bothers asking for a PR badge — the rest just don't show one. */
 const PR_BADGE_ROW_LIMIT = 10;
@@ -365,7 +365,7 @@ export default function ProjectView({
           href={indexHref}
           aria-label={variant === 'code' ? 'Back to Code' : 'Back to Projects'}
           title={variant === 'code' ? 'Back to Code' : 'Back to Projects'}
-          className="shrink-0 rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+          className={`${iconButtonClass('sm')} shrink-0`}
         >
           <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
         </Link>
@@ -405,7 +405,7 @@ export default function ProjectView({
                   onClick={startRenaming}
                   aria-label="Rename project"
                   title="Rename"
-                  className="shrink-0 rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 dark:hover:bg-gray-900 dark:hover:text-gray-200"
+                  className={`${iconButtonClass('sm')} shrink-0 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100`}
                 >
                   <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
                 </button>

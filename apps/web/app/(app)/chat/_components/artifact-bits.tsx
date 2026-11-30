@@ -7,6 +7,7 @@
  */
 
 import { isPicture } from './artifact-ocr-panel.model';
+import { badgeToneClass } from '@renkei/ui';
 
 export { isPicture };
 
@@ -36,20 +37,20 @@ export function extensionOf(filename: string, contentType: string): string {
 }
 
 const TONES: Record<string, string> = {
-  PDF: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  DOCX: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  DOC: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  PPTX: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
-  XLSX: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  CSV: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  PNG: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-  JPG: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-  JPEG: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-  GIF: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-  IMG: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-  SQL: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+  PDF: badgeToneClass('red'),
+  DOCX: badgeToneClass('blue'),
+  DOC: badgeToneClass('blue'),
+  PPTX: badgeToneClass('orange'),
+  XLSX: badgeToneClass('green'),
+  CSV: badgeToneClass('green'),
+  PNG: badgeToneClass('purple'),
+  JPG: badgeToneClass('purple'),
+  JPEG: badgeToneClass('purple'),
+  GIF: badgeToneClass('purple'),
+  IMG: badgeToneClass('purple'),
+  SQL: badgeToneClass('green'),
 };
-const PLAIN = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+const PLAIN = badgeToneClass();
 
 export function TypeBadge({
   filename,

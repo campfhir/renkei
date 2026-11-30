@@ -27,7 +27,7 @@ import {
   type ScheduleConfig,
   type Weekday,
 } from '@renkei/agents';
-import { badgeClass, fieldClass } from '@renkei/ui';
+import { badgeClass, badgeToneClass, fieldClass } from '@renkei/ui';
 
 const selectClass = fieldClass('sm', true);
 
@@ -457,9 +457,7 @@ function ActiveHoursEditor({
                   aria-label={WEEKDAYS[weekday]}
                   onClick={() => toggleDay(day)}
                   className={`rounded px-1.5 py-0.5 text-xs font-medium ${
-                    active
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+                    active ? 'bg-sky-600 text-white' : badgeToneClass()
                   }`}
                 >
                   {label}

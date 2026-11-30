@@ -24,7 +24,7 @@ import DownloadLink from '@/components/download-link';
 import { useDismiss } from '@/lib/use-dismiss';
 import { LoadingRegion, SkeletonHeading, SkeletonTable } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass, menuClass } from '@renkei/ui';
 
 const inputClass = fieldClass('sm');
 const primaryButton = buttonClass();
@@ -187,7 +187,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
                 setEditing(false);
                 setError(null);
               }}
-              className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+              className={iconButtonClass('sm')}
             >
               <Icon path={ICONS.close} className="h-3.5 w-3.5" />
             </button>
@@ -197,7 +197,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
             // reflow around a validation message.
             <span
               role="alert"
-              className="absolute left-2 top-full z-30 mt-1 w-max rounded-md border border-red-200 bg-white px-2 py-1 text-xs text-red-600 shadow-lg dark:border-red-900 dark:bg-gray-950 dark:text-red-400"
+              className={`${menuClass()} absolute left-2 top-full z-30 mt-1 w-max border-red-200 px-2 py-1 text-xs text-red-600 dark:border-red-900 dark:text-red-400`}
             >
               {error}
             </span>
@@ -252,7 +252,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
           setDraft(path);
           setEditing(true);
         }}
-        className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={iconButtonClass('sm')}
       >
         <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
       </button>
@@ -700,14 +700,14 @@ function EntryMenu({
         aria-label={`Actions for ${entry.name}`}
         disabled={disabled}
         onClick={() => setMenuOpen((current) => !current)}
-        className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className={iconButtonClass()}
       >
         <Icon path={ICONS.more} />
       </button>
       {menuOpen ? (
         <div
           role="menu"
-          className="absolute right-0 top-full z-20 mt-1 flex w-max flex-col rounded-md border border-gray-200 bg-white py-1 text-left shadow-lg dark:border-gray-700 dark:bg-gray-950"
+          className={`${menuClass()} absolute right-0 top-full z-20 mt-1 flex w-max flex-col py-1 text-left`}
         >
           {item('Rename', ICONS.pencil, 'rename')}
           {item('Move', ICONS.arrowRight, 'move')}

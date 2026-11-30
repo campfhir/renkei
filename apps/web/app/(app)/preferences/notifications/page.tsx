@@ -11,6 +11,7 @@ import { hasCodeHost } from '@/lib/code/access';
 import PreferencesForm from '../preferences-form';
 import { notificationConnectorRows } from '../preferences-form.model';
 import { NOTIFICATION_CARDS } from '../preferences-nav.model';
+import { chipClass } from '@renkei/ui';
 
 /**
  * Preferences › Notifications: what Renkei tells you about, and where.
@@ -51,7 +52,7 @@ export default async function NotificationsPreferencesPage(): Promise<React.Reac
           <a
             key={card.id}
             href={`#${card.id}`}
-            className="shrink-0 rounded-full border border-gray-300 px-2.5 py-1 text-xs whitespace-nowrap text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+            className={`${chipClass()} shrink-0 whitespace-nowrap`}
           >
             {card.label}
           </a>

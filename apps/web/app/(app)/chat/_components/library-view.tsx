@@ -42,7 +42,7 @@ import {
   LIBRARY_DESCRIPTION_LIMIT,
   LIBRARY_NAME_LIMIT,
 } from './library-settings.model';
-import { buttonClass, fieldClass } from '@renkei/ui';
+import { buttonClass, fieldClass, iconButtonClass } from '@renkei/ui';
 
 interface PromptItem {
   id: string;
@@ -201,7 +201,7 @@ export default function LibraryView({
             }
             aria-label="Edit name and description"
             title="Edit name and description"
-            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass()}
           >
             <Icon path={ICONS.pencil} className="h-5 w-5" />
           </button>
@@ -213,7 +213,7 @@ export default function LibraryView({
             aria-label="Share library"
             title="Share"
             {...shareAnchor}
-            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+            className={iconButtonClass()}
           >
             <Icon path={ICONS.share} className="h-5 w-5" />
           </button>
@@ -264,7 +264,7 @@ export default function LibraryView({
                       type="button"
                       onClick={() => open(prompt)}
                       aria-label="Edit prompt"
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900"
+                      className={iconButtonClass('sm')}
                     >
                       <Icon path={ICONS.pencil} className="h-4 w-4" />
                     </button>

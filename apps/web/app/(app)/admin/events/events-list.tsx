@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react';
 import LocalTime from '@/components/local-time';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
 export type EventStatus = 'queued' | 'processing' | 'processed' | 'skipped' | 'retrying' | 'failed';
 
@@ -35,12 +36,12 @@ const STATUS_LABEL: Record<EventStatus, string> = {
 };
 
 const STATUS_CLASS: Record<EventStatus, string> = {
-  queued: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  processing: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  processed: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-  skipped: 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-  retrying: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  failed: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
+  queued: badgeToneClass(),
+  processing: badgeToneClass('blue'),
+  processed: badgeToneClass('green'),
+  skipped: badgeToneClass(),
+  retrying: badgeToneClass('amber'),
+  failed: badgeToneClass('red'),
 };
 
 const FILTERS: readonly (EventStatus | 'all')[] = [
@@ -115,7 +116,7 @@ export default function EventsList({ events }: { events: EventRow[] }): React.Re
                 </td>
                 <td className="whitespace-nowrap px-3 py-1.5">
                   <span
-                    className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[event.status]}`}
+                    className={`${badgeShapeClass()} ${STATUS_CLASS[event.status]} inline-block`}
                   >
                     {STATUS_LABEL[event.status]}
                     {event.status === 'retrying' ? ` (attempt ${event.attempts})` : ''}
