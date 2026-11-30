@@ -75,26 +75,31 @@ test('jira administration: register the app, connect with narrowed classic scope
       page.getByRole('heading', { name: 'Jira Administration', level: 1 })
     ).toBeVisible();
     const form = page.locator('[data-coach="admin-connector-form"]');
-    await expect(form.getByText('Atlassian (Jira Administration)')).toBeVisible();
+    // A built app can hold a hidden copy of the form while the page streams
+    // in (AGENTS.md, "Pitfalls"): the one on screen is the one meant.
+    await expect(
+      form.getByText('Atlassian (Jira Administration)').filter({ visible: true })
+    ).toBeVisible();
     // The classic-scope setup note is the one thing an operator must not miss.
     await expect(form.getByText(/Classic scopes/)).toBeVisible();
     await expect(form.getByText('Site configuration')).toBeVisible();
-    // What the form's Save sends with the newest box held back, so this
-    // org's people cannot pick it (below) until an admin ticks it.
+    // What the form's Save sends, with the whole ceiling: the registration
+    // is the organization's, and the Jira administration specs beside this
+    // one connect through it (e2e/support/jira-admin.ts), so every spec
+    // writes it the same. What a held-back box does to the picker is
+    // lib/atlassian-scopes.test.ts's.
     await saveConnectorConfig(page.request, 'atlassian-admin', {
       clientId: 'e2e-admin-client',
       clientSecret: 'e2e-admin-secret',
       enabled: true,
-      scopes: 'read:jira-user read:jira-work manage:jira-configuration offline_access',
+      scopes:
+        'read:jira-user read:jira-work manage:jira-configuration manage:jira-project offline_access',
     });
     await page.reload();
     await expect(form.getByLabel('Client secret')).toHaveAttribute(
       'placeholder',
       'Stored — leave blank to keep'
     );
-    await expect(
-      form.getByRole('checkbox', { name: /Space components, versions and screens/ })
-    ).not.toBeChecked();
     await shot(page, testInfo, 'jira-admin-01-registered');
 
     // --- The person connects it from its card. ---
@@ -108,17 +113,15 @@ test('jira administration: register the app, connect with narrowed classic scope
     await expect(panel.getByText('Not connected')).toBeVisible();
 
     // The live picker narrows the classic scopes before any round trip:
-    // leaving out site configuration drops manage:jira-configuration from
-    // the authorize link.
+    // leaving out site configuration and the space settings drops their
+    // scopes from the authorize link.
     await panel.getByText(/What Renkei may do/).click();
-    // What the org held back is not even offered.
-    await expect(
-      panel.getByRole('checkbox', { name: /Space components, versions and screens/ })
-    ).toHaveCount(0);
     const connect = panel.getByRole('link', { name: 'Connect Jira Administration' });
     await expect(connect).toHaveAttribute('href', /manage%3Ajira-configuration/);
     await panel.getByRole('checkbox', { name: /Site configuration/ }).uncheck();
     await expect(connect).not.toHaveAttribute('href', /manage%3Ajira-configuration/);
+    await panel.getByRole('checkbox', { name: /Space components, versions and screens/ }).uncheck();
+    await expect(connect).not.toHaveAttribute('href', /manage%3Ajira-project/);
     await shot(page, testInfo, 'jira-admin-02-narrowed');
     await page.emulateMedia({ colorScheme: 'dark' });
     await shot(page, testInfo, 'jira-admin-02-narrowed-dark');
@@ -137,10 +140,10 @@ test('jira administration: register the app, connect with narrowed classic scope
       ['offline_access', 'read:jira-user', 'read:jira-work'].sort()
     );
 
-    // A scope beyond the org's ceiling — the box it held back — is refused,
-    // not silently dropped.
+    // A scope beyond the org's ceiling is refused, not silently dropped:
+    // a granular one, which no Jira administration ceiling holds.
     const widened = await page.request.get(
-      `/api/atlassian-admin/authorize?scopes=read:jira-work+manage:jira-project`,
+      `/api/atlassian-admin/authorize?scopes=read:jira-work+read:issue:jira`,
       { maxRedirects: 0 }
     );
     expect(widened.status()).toBe(400);
