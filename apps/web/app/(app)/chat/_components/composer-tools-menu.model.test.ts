@@ -48,6 +48,15 @@ describe('the tools button', () => {
     expect(menuItems({ canAttach: true, hasVoice: false })).toEqual(['attach', 'prompts']);
   });
 
+  it('lists the switch for where uploads go first, and only in a project chat', () => {
+    expect(menuItems({ canAttach: true, hasVoice: false, inProject: true })).toEqual([
+      'drop',
+      'attach',
+      'prompts',
+    ]);
+    expect(menuItems({ canAttach: true, hasVoice: false, inProject: false })).not.toContain('drop');
+  });
+
   it('does not fold when the prompt picker is all there is to hold', () => {
     expect(foldsTools({ canAttach: false, hasVoice: false })).toBe(false);
     expect(foldsTools({ canAttach: true, hasVoice: false })).toBe(true);

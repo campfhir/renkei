@@ -54,6 +54,18 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           'When an assistant changes a Mirth channel, alert, user or other definition, it now works on the whole document as a file in its scratch space instead of retyping it, so large channels are saved complete. This needs the sandbox to be available where Mirth is used.',
       },
+      {
+        kind: 'fixed',
+        title: 'The message box fits beside the code pane',
+        detail:
+          'In a code project on a wide screen, the model picker no longer slides under Send when the chat column is narrow.',
+      },
+      {
+        kind: 'changed',
+        title: "Where a project's uploads go is one switch",
+        detail:
+          'In a project chat, the paperclip (or the + menu on a narrow screen) holds a Keep uploads in artifacts switch. A file picked there no longer asks where it goes; only the first dropped or pasted file does, and the answer is always remembered.',
+      },
     ],
   },
   {

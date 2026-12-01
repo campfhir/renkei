@@ -3,10 +3,11 @@
 /**
  * The composer's tools as one "+" button, for a phone: the row also
  * carries the settings chip, Stop and Send, so attaching a file, prompt
- * libraries and the speaker fold into a single menu of two levels — the
- * first names them (Attach a file, Prompt libraries, Voice), the second is
- * the voice panel itself, with a way back. Attach and Prompt libraries act
- * at once; only Voice has more to show. The microphone and Ask an agent
+ * libraries, the speaker and the switch for where uploads go fold into a
+ * single menu of two levels — the first names them (Attach a file, Prompt
+ * libraries, Voice), the second is the voice panel itself, with a way
+ * back. Attach and Prompt libraries act at once; the switch flips and
+ * leaves the menu open to show it; only Voice has more to show. The microphone and Ask an agent
  * stay in the row beside it. Those rules are composer-tools-menu.model.ts,
  * tested beside it.
  *
@@ -18,6 +19,7 @@
 import { useCallback, useReducer, useRef, type ReactNode } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { QUIET_BUTTON } from './composer-row';
+import { Switch } from './model-select';
 import {
   initialToolsMenu,
   menuItems,
@@ -32,6 +34,7 @@ export default function ComposerToolsMenu({
   canAttach,
   onAttach,
   onPrompts,
+  drop,
   voicePanel,
   onVoiceOpen,
 }: {
@@ -39,6 +42,8 @@ export default function ComposerToolsMenu({
   canAttach: boolean;
   onAttach: () => void;
   onPrompts: () => void;
+  /** The switch for where uploads go, in a project's chat: on keeps them in artifacts. */
+  drop?: { name: string; on: boolean; onSwitch: () => void } | null;
   /** The voice panel, as the menu's second level; absent when the org has no speaker menu. */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
   /** The click that opens the voice level, to unlock playback. */
@@ -49,7 +54,11 @@ export default function ComposerToolsMenu({
   const close = useCallback(() => dispatch({ type: 'closed' }), []);
   useMenu(state.open, ref, close);
   const level = shownLevel(state, Boolean(voicePanel));
-  const items = menuItems({ canAttach, hasVoice: Boolean(voicePanel) });
+  const items = menuItems({
+    canAttach,
+    hasVoice: Boolean(voicePanel),
+    inProject: Boolean(drop),
+  });
 
   const item =
     'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-800';
@@ -74,6 +83,19 @@ export default function ComposerToolsMenu({
           aria-label={TOOLS_LABEL}
           className={`${menuClass()} absolute bottom-full left-0 z-40 mb-1 w-64 p-1 text-sm`}
         >
+          {drop && items.includes('drop') ? (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={drop.on}
+              onClick={drop.onSwitch}
+              className={item}
+            >
+              <Icon path={ICONS.layers} className="h-4 w-4 shrink-0 text-gray-500" />
+              <span className="min-w-0 flex-1">{drop.name}</span>
+              <Switch on={drop.on} />
+            </button>
+          ) : null}
           {items.includes('attach') ? (
             <button
               type="button"

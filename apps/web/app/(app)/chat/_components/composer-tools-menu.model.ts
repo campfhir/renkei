@@ -1,7 +1,7 @@
 /**
  * The composer's folded tools button (composer-tools-menu.tsx): closed, or
- * open on its first level (Attach a file, Prompt libraries, Voice) or on
- * its second (the voice panel). Tested in composer-tools-menu.model.test.ts.
+ * open on its first level (where dropped files go, Attach a file, Prompt
+ * libraries, Voice) or on its second (the voice panel). Tested in composer-tools-menu.model.test.ts.
  */
 
 export interface ToolsMenuState {
@@ -35,11 +35,20 @@ export function toolsMenuReducer(state: ToolsMenuState, action: ToolsMenuAction)
 /** The button's name, which is also its tooltip and the menu's name. */
 export const TOOLS_LABEL = 'Files, prompts and voice';
 
-export type ToolsMenuItem = 'attach' | 'prompts' | 'voice';
+export type ToolsMenuItem = 'drop' | 'attach' | 'prompts' | 'voice';
 
-/** The first level's items, in order: Attach only where files are taken, Voice only with a speaker menu. */
-export function menuItems(context: { canAttach: boolean; hasVoice: boolean }): ToolsMenuItem[] {
+/**
+ * The first level's items, in order: the switch for where uploads go only
+ * in a project's chat, Attach only where files are taken, Voice
+ * only with a speaker menu.
+ */
+export function menuItems(context: {
+  canAttach: boolean;
+  hasVoice: boolean;
+  inProject?: boolean;
+}): ToolsMenuItem[] {
   return [
+    ...(context.inProject ? (['drop'] as const) : []),
     ...(context.canAttach ? (['attach'] as const) : []),
     'prompts',
     ...(context.hasVoice ? (['voice'] as const) : []),

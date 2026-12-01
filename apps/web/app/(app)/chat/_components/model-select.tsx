@@ -72,7 +72,7 @@ const MODE_TEXT = {
 const ROW =
   'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-gray-800';
 
-function Switch({ on }: { on: boolean }) {
+export function Switch({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden="true"
@@ -204,7 +204,7 @@ export default function ModelSelect({
   };
 
   return (
-    <div ref={ref} className="relative min-w-0">
+    <div ref={ref} className="relative flex min-w-0">
       <span ref={narrowRef} aria-hidden="true" className="hidden @max-[30rem]:block" />
       <button
         type="button"

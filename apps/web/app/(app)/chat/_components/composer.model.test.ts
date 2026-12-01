@@ -28,7 +28,8 @@ import {
   proceedWith,
   queueRow,
   readyToSendAfterUpload,
-  rememberedLabel,
+  dropSwitch,
+  switchDestination,
   sendButton,
   sendStep,
   stopBesideSend,
@@ -346,7 +347,7 @@ describe('in a project: where dropped files go', () => {
     threshold: THRESHOLD,
   });
 
-  it('asks the first time, starting on "keep it in the project"', () => {
+  it('asks the first time files are dropped or pasted, starting on "keep it in the project"', () => {
     const chosen = files(2);
     const action = filesChosen(initialComposer(undefined), chosen, inProject(null));
     expect(action).toEqual({ type: 'destinationAsked', files: chosen });
@@ -354,6 +355,17 @@ describe('in a project: where dropped files go', () => {
     expect(asked.dropChoice).toBe('project');
     expect(dropQuestion(asked.pendingDrop!)).toBe('Where should these 2 files go?');
     expect(dropQuestion([file('cv.pdf')])).toBe('Where should cv.pdf go?');
+  });
+
+  it('files picked through the paperclip never ask: they go where its switch points', () => {
+    const picked = (remembered: 'project' | 'message' | null) => ({
+      ...inProject(remembered),
+      picked: true,
+    });
+    const first = filesChosen(initialComposer(undefined), files(1), picked(null));
+    expect(first).toMatchObject({ type: 'uploadStarted', keep: true });
+    const message = filesChosen(initialComposer(undefined), files(1), picked('message'));
+    expect(message).toMatchObject({ type: 'uploadStarted', keep: false });
   });
 
   it('a remembered answer is used without asking', () => {
@@ -372,27 +384,40 @@ describe('in a project: where dropped files go', () => {
     expect(action).toMatchObject({ type: 'uploadStarted', keep: false });
   });
 
-  it('Add remembers the answer when asked to, and shows it so it can be changed', () => {
+  it('Add always remembers the answer, whichever it was', () => {
     const asked = run([{ type: 'destinationAsked', files: files(1) }]);
-    const remembered = run([{ type: 'dropConfirmed', inProject: true }], asked);
-    expect(remembered.pendingDrop).toBeNull();
-    expect(remembered.remembered).toBe('project');
-    expect(rememberedLabel('project', 'Hiring')).toEqual({
-      short: 'Files → artifacts',
-      where: 'Hiring’s artifacts',
-    });
-    expect(rememberedLabel('message', 'Hiring').where).toBe('this message only');
+    const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
+    expect(kept.pendingDrop).toBeNull();
+    expect(kept.remembered).toBe('project');
 
-    const once = run(
+    const message = run(
       [
-        { type: 'rememberDropChanged', on: false },
         { type: 'dropChoiceChanged', choice: 'message' },
         { type: 'dropConfirmed', inProject: true },
       ],
       asked
     );
-    expect(once.remembered).toBeNull();
-    expect(run([{ type: 'dropForgotten' }], remembered).remembered).toBeNull();
+    expect(message.remembered).toBe('message');
+  });
+
+  it('the remembered answer is a switch: on keeps uploads in artifacts, a press flips it', () => {
+    const asked = run([{ type: 'destinationAsked', files: files(1) }]);
+    const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
+    expect(dropSwitch(kept.remembered!)).toMatchObject({
+      on: true,
+      name: 'Keep uploads in artifacts',
+    });
+
+    const flipped = run([{ type: 'dropSwitched' }], kept);
+    expect(flipped.remembered).toBe('message');
+    expect(dropSwitch(flipped.remembered!).on).toBe(false);
+    expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('project');
+  });
+
+  it('before any answer the switch reads on, artifacts like the question, and a press turns it off', () => {
+    expect(switchDestination(null)).toBe('project');
+    expect(dropSwitch(null).on).toBe(true);
+    expect(run([{ type: 'dropSwitched' }]).remembered).toBe('message');
   });
 
   it('cancelling the question drops the files and any send waiting on them', () => {
