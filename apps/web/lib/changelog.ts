@@ -46,6 +46,23 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-01',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'The message box fits beside the code pane',
+        detail:
+          'In a code project on a wide screen, the model picker no longer slides under Send when the chat column is narrow.',
+      },
+      {
+        kind: 'changed',
+        title: "Where a project's uploads go is one switch",
+        detail:
+          'In a project chat, the paperclip (or the + menu on a narrow screen) holds a Keep uploads in artifacts switch. A file picked there no longer asks where it goes; only the first dropped or pasted file does, and the answer is always remembered.',
+      },
+    ],
+  },
+  {
     date: '2026-11-30',
     entries: [
       {
