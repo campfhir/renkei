@@ -117,10 +117,36 @@ logout (the worker owns the session), and `POST /extensions/_install`
 (a zip upload; file bytes never travel through tool arguments here).
 
 Mirth objects (channels, alerts, code templates…) travel as the **XML the
-Administrator exports** where a tool hands one to the server:
-`mirth_get_channel` with `format: "xml"` returns exactly what
-`mirth_import_channel` accepts, so an assistant can round-trip an edit,
-and the generated write tools take the same documents. JSON is what the
+Administrator exports** where a tool hands one to the server, and that
+XML **never passes through the model**, in either direction
+(`staged-xml.ts`). A read that answers XML — `mirth_get_channel` or
+`mirth_get_alert` with `format: "xml"`, any generated read with
+`format: "xml"`, the server configuration backup — stages the document
+whole in the caller's sandbox scratch space and answers the file's id. A
+write takes `<name>FileId`, the id of a staged file, and the server sends
+its bytes: `channelFileId` for `mirth_import_channel`, `alertModelFileId`,
+`userFileId`, `codeTemplateFileId`… for the generated tools, one per
+multipart part. In between the assistant edits the file with
+`sandbox_run_python`, by the change rather than by the document. There is
+no inline XML argument at any size: one form means a 300 KB channel and a
+three-line tag set are handled, checked and shown on a card the same way,
+and a document is never clipped on the way out or retyped on the way in.
+A file must be UTF-8 XML of at most 8 MB. What a tool builds itself from
+plain values (the configuration map, the global scripts, the `xml-value`
+bodies) is not a document, and stays an argument. These tools need the
+deployment's sandbox worker; without one they answer that the scratch
+space is not configured.
+
+A card that asks a person to confirm such a write does not draw the XML:
+nobody reads a channel that way, and a form over it would need a field for
+every option Mirth has. It names the staged file and its size and offers
+**Open <file>**, which opens the document in a new tab from
+`GET /api/sandbox/files/<fileId>` (`lib/sandbox/staged-file-link.ts`).
+That route serves the signed-in person's own staged file — the worker
+reads it under the session's subject, so a link to somebody else's file
+finds nothing — as plain text the browser may neither sniff nor run. The
+link is absolute, so it is offered only where the deployment knows its
+public origin. JSON is what the
 tools read, because it is easier to unwrap than to parse XML without a
 dependency; XML is what they write, because it is Mirth's canonical form
 and round-trips without the JSON dialect's quirks. The one place a tool

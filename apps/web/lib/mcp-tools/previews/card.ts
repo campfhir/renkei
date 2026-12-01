@@ -44,6 +44,26 @@ export const nameOr = (names: Names, kind: string, id: unknown, generic: string)
 
 export type PreviewBuilder = (args: Args, names: Names) => PreviewSpec;
 
+/**
+ * A document an act sends from a staged file (the tool's lookup read it):
+ * what the card says in place of the document, and the link that opens it.
+ * Never the file's id.
+ */
+export function stagedDocument(
+  names: Names,
+  fileId: unknown
+): { summary: string; link?: { href: string; label: string } } {
+  const file = named(names, 'xml file', fileId);
+  const length = Number(named(names, 'xml length', fileId));
+  const href = named(names, 'xml link', fileId);
+  if (!file) return { summary: 'A staged file; it could not be read here.' };
+  const size = length > 0 ? ` (${length.toLocaleString('en')} characters)` : '';
+  return {
+    summary: `${file}${size}`,
+    ...(href ? { link: { href, label: `Open ${file}` } } : {}),
+  };
+}
+
 export const text = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
 

@@ -102,6 +102,9 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
       readers.set(view.key, () => input.value);
       return input;
     },
+    open(href) {
+      bridge.openLink(href);
+    },
   };
 
   const tone = toneClass(card.tone);

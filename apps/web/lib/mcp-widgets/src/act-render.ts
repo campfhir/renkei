@@ -18,6 +18,7 @@ import type {
   ChangeBody,
   CommentBody,
   CommitBody,
+  DocLink,
   DocumentBody,
   EventBody,
   FileOpBody,
@@ -273,6 +274,8 @@ export interface RenderContext {
    * replaces that argument on confirm.
    */
   words(key: string | undefined, text: string | undefined, label?: string): HTMLElement | null;
+  /** Open a link the card offers, in a new tab. */
+  open(href: string): void;
 }
 
 const CLAMP = 700;
@@ -576,6 +579,7 @@ function renderDocument(body: DocumentBody, ctx: RenderContext): HTMLElement {
     const words = wordsBlock(ctx, body.bodyKey, body.body, body.bodyLabel ?? 'Content');
     if (words) root.append(words);
   }
+  if (body.link) root.append(docLink(body.link, ctx));
   if (body.versionNote) root.append(el('div', 'a-meta', `Version note: ${body.versionNote}`));
   if (body.unchanged) root.append(el('div', 'a-meta', body.unchanged));
   return root;
@@ -639,7 +643,15 @@ function renderFileOp(body: FileOpBody): HTMLElement {
   return root;
 }
 
-function rowNode(row: Row): HTMLElement {
+/** A press that opens a document the card does not draw. */
+function docLink(link: DocLink, ctx: RenderContext): HTMLElement {
+  const button = el('button', 'link a-more', link.label);
+  button.type = 'button';
+  button.addEventListener('click', () => ctx.open(link.href));
+  return button;
+}
+
+function rowNode(row: Row, ctx: RenderContext): HTMLElement {
   const content: Node[] = [];
   if (row.from !== undefined || row.value !== undefined) {
     const span = el('div', row.block ? 'a-code' : undefined);
@@ -647,6 +659,7 @@ function rowNode(row: Row): HTMLElement {
     if (row.value !== undefined) span.append(el('span', 'a-to', row.value || '(empty)'));
     content.push(span);
   }
+  if (row.link) content.push(docLink(row.link, ctx));
   if (row.add && row.add.length > 0) {
     const chips = pills(
       row.add.map((value) => `+ ${value}`),
@@ -665,12 +678,12 @@ function rowNode(row: Row): HTMLElement {
   return tableRow(row.label, ...content);
 }
 
-function renderChange(body: ChangeBody): HTMLElement {
+function renderChange(body: ChangeBody, ctx: RenderContext): HTMLElement {
   const root = el('div', 'a-body');
   root.append(ref(body.subject));
   if (body.rows.length > 0) {
     const table = el('div', 'a-table');
-    for (const row of body.rows) table.append(rowNode(row));
+    for (const row of body.rows) table.append(rowNode(row, ctx));
     root.append(table);
   }
   for (const text of body.notes ?? []) root.append(note(text));
@@ -950,7 +963,7 @@ export function renderBody(body: ActBody, ctx: RenderContext): HTMLElement | nul
     case 'fileop':
       return renderFileOp(body);
     case 'change':
-      return renderChange(body);
+      return renderChange(body, ctx);
     case 'commit':
       return renderCommit(body, ctx);
     case 'branch':

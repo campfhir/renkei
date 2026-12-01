@@ -2,7 +2,7 @@
 /**
  * The generated tools' contract: a schema per operation built from its
  * own fields, exact request construction (path substitution, query
- * encoding, XML / text / form / multipart bodies), registration by kind,
+ * encoding, XML-by-staged-file / text / form / multipart bodies), registration by kind,
  * the exposure gate, and the destructive preview/confirm pair — driven
  * through registerOperationTools with a scripted runtime.
  */
@@ -20,6 +20,7 @@ import {
   type OperationRuntime,
 } from './operations';
 import { PLAIN_ID_ARGS, REF_ARGS } from './resolve';
+import { memoryXmlFiles, type MemoryXmlFiles } from './memory-xml-files';
 
 type Handler = (args: Record<string, unknown>) => Promise<{
   content: { text: string }[];
@@ -80,8 +81,10 @@ describe('inputSchemaFor', () => {
   it('requires a body document where the operation needs one, and form fields where it takes a form', () => {
     const alert = inputSchemaFor(byTool('create_alert'));
     expect(alert.safeParse({ instanceId: INSTANCE_ID }).success).toBe(false);
+    // The document is the id of the staged file that holds it, never the XML itself.
+    expect(alert.safeParse({ instanceId: INSTANCE_ID, alertModelFileId: 'f1' }).success).toBe(true);
     expect(alert.safeParse({ instanceId: INSTANCE_ID, alertModel: '<alertModel/>' }).success).toBe(
-      true
+      false
     );
 
     const enabled = inputSchemaFor(byTool('set_channels_enabled'));
@@ -116,13 +119,12 @@ describe('requestFor', () => {
     });
   });
 
-  it('sends an XML document with the XML content type', () => {
-    const built = requestFor(byTool('update_code_template'), {
-      instanceId: INSTANCE_ID,
-      codeTemplateId: 't1',
-      override: true,
-      codeTemplate: '<codeTemplate/>',
-    });
+  it('sends the XML document its staged file held, with the XML content type', () => {
+    const built = requestFor(
+      byTool('update_code_template'),
+      { instanceId: INSTANCE_ID, codeTemplateId: 't1', override: true, codeTemplateFileId: 'f1' },
+      { codeTemplate: '<codeTemplate/>' }
+    );
     expect(built).toEqual({
       ok: true,
       request: {
@@ -166,11 +168,11 @@ describe('requestFor', () => {
   });
 
   it('builds multipart bodies from the parts given', () => {
-    const built = requestFor(byTool('bulk_update_channel_groups'), {
-      instanceId: INSTANCE_ID,
-      override: true,
-      channelGroups: '<set/>',
-    });
+    const built = requestFor(
+      byTool('bulk_update_channel_groups'),
+      { instanceId: INSTANCE_ID, override: true, channelGroupsFileId: 'f1' },
+      { channelGroups: '<set/>' }
+    );
     expect(built.ok).toBe(true);
     const request = (built as { request: MirthApiRequest }).request;
     expect(request.contentType).toMatch(/^multipart\/form-data; boundary=renkei-/);
@@ -178,6 +180,27 @@ describe('requestFor', () => {
     expect(request.body).toContain('<set/>');
     expect(request.body).not.toContain('removedChannelGroupIds');
     expect(request.query).toEqual({ override: true });
+  });
+
+  it('refuses a required document that no staged file was given for, by its argument', () => {
+    expect(
+      requestFor(byTool('update_code_template'), { instanceId: INSTANCE_ID, codeTemplateId: 't1' })
+    ).toEqual({ ok: false, error: 'codeTemplateFileId is required.' });
+    expect(requestFor(byTool('bulk_update_channel_groups'), { instanceId: INSTANCE_ID })).toEqual({
+      ok: false,
+      error: 'channelGroupsFileId is required.',
+    });
+  });
+
+  it('asks a JSON read for XML only when the caller wants the file', () => {
+    const json = requestFor(byTool('get_user'), { instanceId: INSTANCE_ID, userIdOrName: 'ada' });
+    expect(json.ok && json.request.accept).toBeUndefined();
+    const xml = requestFor(byTool('get_user'), {
+      instanceId: INSTANCE_ID,
+      userIdOrName: 'ada',
+      format: 'xml',
+    });
+    expect(xml.ok && xml.request.accept).toBe('application/xml');
   });
 
   it('lays a multipart body out per RFC 7578', () => {
@@ -193,6 +216,7 @@ describe('registerOperationTools', () => {
   let calls: { instanceId: string; request: MirthApiRequest }[];
   let answer: { status: number; contentType: string | null; body: string };
   let refusal: string | null;
+  let scratch: MemoryXmlFiles;
 
   const runtime = (): OperationRuntime => ({
     async call(instanceId, _what, request) {
@@ -206,6 +230,7 @@ describe('registerOperationTools', () => {
     async instanceName() {
       return 'Prod';
     },
+    xmlFiles: scratch,
     maxChars: 1_000,
   });
 
@@ -225,6 +250,7 @@ describe('registerOperationTools', () => {
     calls = [];
     answer = { status: 200, contentType: 'application/json', body: '{"list":""}' };
     refusal = null;
+    scratch = memoryXmlFiles();
   });
 
   it('registers one tool per granted operation, and a pair per destructive one', () => {
@@ -266,11 +292,74 @@ describe('registerOperationTools', () => {
     const result = await register(ALL).get('mirth_update_alert')!({
       instanceId: INSTANCE_ID,
       alertId: 'a1',
-      alertModel: '<alertModel/>',
+      alertModelFileId: 'f1',
     });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toBe('"Edit alerts" is not enabled');
     expect(calls).toEqual([]);
+  });
+
+  it('sends the document in the staged file a write names', async () => {
+    scratch.put('f1', 'Queue alert.xml', '<alertModel><id>a1</id></alertModel>');
+    answer = { status: 204, contentType: null, body: '' };
+    const result = await register(ALL).get('mirth_update_alert')!({
+      instanceId: INSTANCE_ID,
+      alertId: 'a1',
+      alertModelFileId: 'f1',
+    });
+    expect(result.isError).toBeUndefined();
+    expect(calls).toEqual([
+      {
+        instanceId: INSTANCE_ID,
+        request: {
+          method: 'PUT',
+          path: '/alerts/a1',
+          body: '<alertModel><id>a1</id></alertModel>',
+          contentType: 'application/xml',
+        },
+      },
+    ]);
+  });
+
+  it('sends nothing when the staged file is missing or is not XML, and says which argument', async () => {
+    const tools = register(ALL);
+    const missing = await tools.get('mirth_update_alert')!({
+      instanceId: INSTANCE_ID,
+      alertId: 'a1',
+      alertModelFileId: 'nope',
+    });
+    expect(missing.content[0].text).toBe('alertModelFileId: No staged file has that id.');
+    scratch.put('f2', 'alert.json', '{"alertModel":{}}');
+    const json = await tools.get('mirth_update_alert')!({
+      instanceId: INSTANCE_ID,
+      alertId: 'a1',
+      alertModelFileId: 'f2',
+    });
+    expect(json.content[0].text).toBe('alertModelFileId: "alert.json" is not an XML document.');
+    expect(calls).toEqual([]);
+  });
+
+  it('stages an XML answer as a file and answers its id, whatever its length', async () => {
+    const xml = `<user><id>7</id>${'<x/>'.repeat(5_000)}</user>`;
+    answer = { status: 200, contentType: 'application/xml', body: xml };
+    const result = await register(ALL).get('mirth_get_user')!({
+      instanceId: INSTANCE_ID,
+      userIdOrName: 'ada',
+      format: 'xml',
+    });
+    expect(result.content[0].text).toContain('One user staged as "One user.xml" — file file-1');
+    expect(result.content[0].text).not.toContain('<user>');
+    expect(scratch.files.get('file-1')?.content).toBe(xml);
+    expect(calls[0]?.request.accept).toBe('application/xml');
+  });
+
+  it('always stages the answer of a route that only speaks XML', async () => {
+    answer = { status: 200, contentType: 'application/xml', body: '<serverConfiguration/>' };
+    const result = await register(ALL).get('mirth_get_server_configuration')!({
+      instanceId: INSTANCE_ID,
+    });
+    expect(result.content[0].text).toContain('file file-1');
+    expect(scratch.files.get('file-1')?.content).toBe('<serverConfiguration/>');
   });
 
   it('previews a destructive operation on a card and runs it on confirm', async () => {
@@ -300,6 +389,22 @@ describe('registerOperationTools', () => {
     expect(calls).toEqual([
       { instanceId: INSTANCE_ID, request: { method: 'DELETE', path: '/alerts/a1' } },
     ]);
+  });
+
+  it('names the staged document on a destructive card and links to it, without drawing the XML', async () => {
+    scratch.put('f1', 'backup.xml', '<serverConfiguration><channels/></serverConfiguration>');
+    const preview = await register(ALL).get('mirth_restore_server_configuration_preview')!({
+      instanceId: INSTANCE_ID,
+      serverConfigurationFileId: 'f1',
+    });
+    const fields = preview.structuredContent?.fields;
+    expect(fields).toContainEqual({
+      label: 'serverConfiguration',
+      value: 'backup.xml (54 characters)',
+      link: { href: 'https://renkei.example/api/sandbox/files/f1', label: 'Open backup.xml' },
+    });
+    expect(JSON.stringify(fields)).not.toContain('<serverConfiguration>');
+    expect(calls).toEqual([]);
   });
 
   it('phrases an upstream failure as an error', async () => {

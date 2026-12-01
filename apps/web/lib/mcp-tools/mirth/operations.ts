@@ -14,6 +14,11 @@
  * generated tool is gated and reported exactly like a hand-written one.
  * Destructive operations become a `_preview` / `_confirm` pair on the
  * shared issue-preview card, the fileshare-delete discipline.
+ *
+ * An XML document never travels as an argument or an answer (staged-xml.ts):
+ * a body Mirth reads as XML is `<name>FileId`, the id of a staged file, and
+ * a read answers XML by staging it — always where the route only speaks
+ * XML, on `format: "xml"` where it also speaks JSON.
  */
 
 import { z } from 'zod';
@@ -41,6 +46,7 @@ import {
   previewToolMeta,
 } from '../widgets';
 import { REF_ARGS } from './resolve';
+import { stagedLine, xmlArg, type XmlFiles } from './staged-xml';
 
 /** What index.ts lends the generated tools. */
 export interface OperationRuntime {
@@ -67,6 +73,8 @@ export interface OperationRuntime {
    * the message operations and ignores the rest. Must not throw.
    */
   recordAccess?(tool: string, args: Record<string, unknown>): Promise<void>;
+  /** Where XML documents are read from and staged to. */
+  xmlFiles: XmlFiles;
   maxChars: number;
 }
 
@@ -130,6 +138,36 @@ function fieldFor(param: ParamSpec): z.ZodTypeAny {
   return param.required ? base : base.optional();
 }
 
+/** The XML documents an operation sends: the spec's name for each, and whether it must be given. */
+export function xmlDocumentsOf(operation: OperationSpec): { name: string; required: boolean }[] {
+  const body = operation.body;
+  if (!body) return [];
+  if (body.kind === 'xml') return [{ name: body.name, required: body.required !== false }];
+  if (body.kind === 'multipart') {
+    return body.parts.map((part) => ({ name: part.name, required: part.required === true }));
+  }
+  return [];
+}
+
+/** A read that speaks JSON by default can be asked for XML instead. */
+const choosesFormat = (operation: OperationSpec): boolean =>
+  operation.kind === 'read' && operation.accept === undefined;
+
+/** Whether this call's answer is an XML document, to be staged rather than returned. */
+export function answersXml(operation: OperationSpec, args: Record<string, unknown>): boolean {
+  if (operation.accept === 'application/xml') return true;
+  return choosesFormat(operation) && args.format === 'xml';
+}
+
+const xmlField = (description: string): z.ZodTypeAny =>
+  z
+    .string()
+    .min(1)
+    .describe(
+      `${description} Given as the id of the staged file that holds it: a read tool stages ` +
+        'the current one (format "xml"), sandbox_run_python edits it.'
+    );
+
 /** The input schema of one generated tool: instanceId, then the operation's own fields. */
 export function inputSchemaFor(
   operation: OperationSpec
@@ -140,7 +178,10 @@ export function inputSchemaFor(
   for (const param of operation.params) shape[param.name] = fieldFor(param);
   const body = operation.body;
   if (body) {
-    if (body.kind === 'xml' || body.kind === 'text') {
+    if (body.kind === 'xml') {
+      const field = xmlField(body.description);
+      shape[xmlArg(body.name)] = body.required === false ? field.optional() : field;
+    } else if (body.kind === 'text') {
       const field = z.string().describe(body.description);
       shape[body.name] = body.required === false ? field.optional() : field;
     } else if (body.kind === 'xml-value') {
@@ -152,10 +193,19 @@ export function inputSchemaFor(
       for (const field of body.fields) shape[field.name] = fieldFor(field);
     } else if (body.kind === 'multipart') {
       for (const part of body.parts) {
-        const field = z.string().describe(part.description);
-        shape[part.name] = part.required ? field : field.optional();
+        const field = xmlField(part.description);
+        shape[xmlArg(part.name)] = part.required ? field : field.optional();
       }
     }
+  }
+  if (choosesFormat(operation)) {
+    shape.format = z
+      .enum(['json', 'xml'])
+      .optional()
+      .describe(
+        'Default json, answered here. "xml" stages the answer as a file in your scratch space — ' +
+          'the form the tools that save it take — and answers its id.'
+      );
   }
   return z.object(shape);
 }
@@ -216,10 +266,14 @@ export function multipartBody(
   return { body: lines.join('\r\n'), contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
-/** Everything the worker needs for one operation, from validated arguments. */
+/**
+ * Everything the worker needs for one operation, from validated arguments
+ * and the XML documents their staged files held (by the spec's name).
+ */
 export function requestFor(
   operation: OperationSpec,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  documents: Readonly<Record<string, string>> = {}
 ): { ok: true; request: MirthApiRequest } | { ok: false; error: string } {
   const pathValues: Record<string, string | number> = {};
   const query: NonNullable<MirthApiRequest['query']> = {};
@@ -250,18 +304,32 @@ export function requestFor(
     method: operation.method,
     path: fillPath(operation.path, pathValues),
     ...(Object.keys(query).length ? { query } : {}),
-    ...(operation.accept ? { accept: operation.accept } : {}),
+    ...(operation.accept
+      ? { accept: operation.accept }
+      : answersXml(operation, args)
+        ? { accept: 'application/xml' as const }
+        : {}),
   };
 
   const body = operation.body;
   if (body) {
-    if (body.kind === 'xml' || body.kind === 'text') {
+    if (body.kind === 'xml') {
+      const value = documents[body.name] ?? '';
+      if (!value.trim()) {
+        if (body.required !== false) {
+          return { ok: false, error: `${xmlArg(body.name)} is required.` };
+        }
+      } else {
+        request.body = value;
+        request.contentType = 'application/xml';
+      }
+    } else if (body.kind === 'text') {
       const value = typeof args[body.name] === 'string' ? String(args[body.name]) : '';
       if (!value.trim()) {
         if (body.required !== false) return { ok: false, error: `${body.name} is required.` };
       } else {
         request.body = value;
-        request.contentType = body.kind === 'xml' ? 'application/xml' : 'text/plain';
+        request.contentType = 'text/plain';
       }
     } else if (body.kind === 'xml-value') {
       const value = xstreamValue(body.shape, args[body.name]);
@@ -287,9 +355,9 @@ export function requestFor(
     } else if (body.kind === 'multipart') {
       const parts: { name: string; value: string }[] = [];
       for (const part of body.parts) {
-        const value = typeof args[part.name] === 'string' ? String(args[part.name]) : '';
+        const value = documents[part.name] ?? '';
         if (!value.trim()) {
-          if (part.required) return { ok: false, error: `${part.name} is required.` };
+          if (part.required) return { ok: false, error: `${xmlArg(part.name)} is required.` };
           continue;
         }
         parts.push({ name: part.name, value });
@@ -300,6 +368,28 @@ export function requestFor(
     }
   }
   return { ok: true, request };
+}
+
+/** The staged documents a call names, read and checked: their XML and their filenames. */
+async function documentsFor(
+  operation: OperationSpec,
+  args: Record<string, unknown>,
+  xmlFiles: XmlFiles
+): Promise<
+  | { ok: true; xml: Record<string, string>; filenames: Record<string, string> }
+  | { ok: false; error: string }
+> {
+  const xml: Record<string, string> = {};
+  const filenames: Record<string, string> = {};
+  for (const document of xmlDocumentsOf(operation)) {
+    const fileId = args[xmlArg(document.name)];
+    if (typeof fileId !== 'string' || !fileId.trim()) continue;
+    const read = await xmlFiles.read(fileId.trim());
+    if (!read.ok) return { ok: false, error: `${xmlArg(document.name)}: ${read.message}` };
+    xml[document.name] = read.xml;
+    filenames[document.name] = read.filename;
+  }
+  return { ok: true, xml, filenames };
 }
 
 function parseJson(body: string): unknown {
@@ -336,6 +426,13 @@ function descriptionFor(operation: OperationSpec): string {
 
 const BODY_PREVIEW_CHARS = 800;
 
+/** One row of a destructive card; `link` opens a document the row only names. */
+interface CardField {
+  label: string;
+  value: string;
+  link?: { href: string; label: string };
+}
+
 /** What a destructive card shows: the request, every argument given, the body. */
 /** Arguments that point at one record Mirth never names (a message, an event…): said, not shown. */
 const UNNAMED_RECORDS: Record<string, string> = {
@@ -350,9 +447,10 @@ async function cardFields(
   operation: OperationSpec,
   args: Record<string, unknown>,
   instanceName: string,
-  runtime: OperationRuntime
-): Promise<{ label: string; value: string }[]> {
-  const fields = [
+  runtime: OperationRuntime,
+  documents: { xml: Record<string, string>; filenames: Record<string, string> }
+): Promise<CardField[]> {
+  const fields: CardField[] = [
     { label: 'Instance', value: instanceName },
     { label: 'Operation', value: operation.title },
   ];
@@ -396,6 +494,20 @@ async function cardFields(
           ? body.parts.map((part) => part.name)
           : [body.name];
   for (const name of bodyNames) {
+    // A document is named by its file and opened from a link: its XML is not something a
+    // person reads on a card, and the file's id is not for a person either.
+    const document = documents.xml[name];
+    if (document !== undefined) {
+      const filename = documents.filenames[name];
+      const fileId = args[xmlArg(name)];
+      const href = typeof fileId === 'string' ? runtime.xmlFiles.link(fileId.trim()) : null;
+      fields.push({
+        label: name,
+        value: `${filename} (${document.length.toLocaleString('en')} characters)`,
+        ...(href ? { link: { href, label: `Open ${filename}` } } : {}),
+      });
+      continue;
+    }
     const value = args[name];
     if (typeof value === 'string' && value.trim())
       fields.push({ label: name, value: clip(value, BODY_PREVIEW_CHARS) });
@@ -428,11 +540,19 @@ export function registerOperationTools(
       const instanceId = typeof args.instanceId === 'string' ? args.instanceId : '';
       const refusal = await runtime.exposureRefusal(instanceId, operation.permission);
       if (refusal) return errText(refusal);
-      const built = requestFor(operation, args);
+      const documents = await documentsFor(operation, args, runtime.xmlFiles);
+      if (!documents.ok) return errText(documents.error);
+      const built = requestFor(operation, args, documents.xml);
       if (!built.ok) return errText(built.error);
       const answered = await runtime.call(instanceId, operation.title.toLowerCase(), built.request);
       if (!answered.ok) return errText(answered.message);
       await runtime.recordAccess?.(operation.tool, args);
+      if (answersXml(operation, args) && answered.response.body.trim()) {
+        const staged = await runtime.xmlFiles.stage(operation.title, answered.response.body);
+        if (!staged.ok)
+          return errText(`Mirth answered, but the document was not staged: ${staged.message}`);
+        return text(stagedLine(operation.title, staged));
+      }
       return text(phrase(answered.response, runtime.maxChars));
     };
 
@@ -465,7 +585,9 @@ export function registerOperationTools(
         const instanceId = typeof args.instanceId === 'string' ? args.instanceId : '';
         const refusal = await runtime.exposureRefusal(instanceId, operation.permission);
         if (refusal) return errText(refusal);
-        const built = requestFor(operation, args);
+        const documents = await documentsFor(operation, args, runtime.xmlFiles);
+        if (!documents.ok) return errText(documents.error);
+        const built = requestFor(operation, args, documents.xml);
         if (!built.ok) return errText(built.error);
         const instanceName = await runtime.instanceName(instanceId);
         return {
@@ -486,7 +608,7 @@ export function registerOperationTools(
             confirmTool: `${name}_confirm`,
             confirmLabel: 'Run it',
             confirmArgs: args,
-            fields: await cardFields(operation, args, instanceName, runtime),
+            fields: await cardFields(operation, args, instanceName, runtime, documents),
           },
         };
       }
@@ -505,6 +627,9 @@ export function registerOperationTools(
     );
   }
 }
+
+/** The staged file the sample arguments name. */
+export const SAMPLE_FILE_ID = 'ffffffff-2222-4333-8444-555555555555';
 
 /** Sample arguments satisfying an operation's required fields — for tests. */
 export function sampleArgsFor(operation: OperationSpec): Record<string, unknown> {
@@ -528,13 +653,14 @@ export function sampleArgsFor(operation: OperationSpec): Record<string, unknown>
   for (const param of operation.params) if (param.required) args[param.name] = sample(param);
   const body: BodySpec | undefined = operation.body;
   if (body) {
-    if (body.kind === 'xml' || body.kind === 'text') args[body.name] = '<x/>';
+    if (body.kind === 'xml') args[xmlArg(body.name)] = SAMPLE_FILE_ID;
+    else if (body.kind === 'text') args[body.name] = 'x';
     else if (body.kind === 'xml-value') {
       args[body.name] = body.shape === 'string-map' ? { key: 'value' } : 'x';
     } else if (body.kind === 'form') {
       for (const field of body.fields) if (field.required) args[field.name] = sample(field);
     } else if (body.kind === 'multipart') {
-      for (const part of body.parts) if (part.required) args[part.name] = '<x/>';
+      for (const part of body.parts) if (part.required) args[xmlArg(part.name)] = SAMPLE_FILE_ID;
     }
   }
   return args;

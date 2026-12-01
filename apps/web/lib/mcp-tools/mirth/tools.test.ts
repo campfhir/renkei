@@ -32,6 +32,8 @@ import { NO_SUCH_INSTANCE } from './mirth-auth';
 import type { MirthAuth } from './mirth-auth';
 import { PLAIN_ID_ARGS, REF_ARGS, type Directory } from './resolve';
 import type { MCPToolContext } from '../common';
+import { memoryXmlFiles, type MemoryXmlFiles } from './memory-xml-files';
+import { isXmlArg } from './staged-xml';
 
 const { mirthApi } = jest.requireMock<{ mirthApi: jest.Mock }>('@/lib/mirth/service-client');
 const { recordPhiAccess } = jest.requireMock<{ recordPhiAccess: jest.Mock }>('@/lib/phi-access');
@@ -111,6 +113,9 @@ const directory: Directory = {
   },
 };
 
+/** The scratch space of the registration under test: what a tool staged, what a test put there. */
+let scratch: MemoryXmlFiles;
+
 function register(
   connection: InstanceConnection = connectionOf(),
   exposure: MirthToolExposure = { permissions: connection.permissions }
@@ -121,7 +126,10 @@ function register(
       handlers.set(name, handler);
     },
   } as unknown as McpServer;
-  registerMirthTools(server, contextOf(), authOf(connection), exposure, { directory });
+  registerMirthTools(server, contextOf(), authOf(connection), exposure, {
+    directory,
+    xmlFiles: scratch,
+  });
   return handlers;
 }
 
@@ -137,7 +145,10 @@ const opError = (type: string, message?: string, status = 400) => ({
   err: { kind: 'op' as const, type, message, status },
 });
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  scratch = memoryXmlFiles();
+});
 
 describe('registration shape', () => {
   it('mounts only the tools whose permission the caller holds somewhere', () => {
@@ -252,16 +263,18 @@ describe('mirth_list_channels', () => {
 });
 
 describe('mirth_get_channel', () => {
-  it('asks for XML verbatim when the caller wants the export form', async () => {
-    mirthApi.mockResolvedValueOnce(
-      answer(200, '<channel><id>c1</id></channel>', 'application/xml')
-    );
+  it('stages the export form as a file and answers its id, not the document', async () => {
+    const xml = `<channel><id>c1</id><name>ADT In</name>${'<step/>'.repeat(20_000)}</channel>`;
+    mirthApi.mockResolvedValueOnce(answer(200, xml, 'application/xml'));
     const result = await register().get('mirth_get_channel')!({
       instanceId: INSTANCE_ID,
       channelId: 'c1',
       format: 'xml',
     });
-    expect(textOf(result)).toBe('<channel><id>c1</id></channel>');
+    expect(textOf(result)).toContain('Channel "ADT In" staged as "ADT In.xml" — file file-1');
+    expect(textOf(result)).not.toContain('<channel>');
+    // Whole, however long: nothing is clipped on the way to the file.
+    expect(scratch.files.get('file-1')).toEqual({ filename: 'ADT In.xml', content: xml });
     expect(mirthApi).toHaveBeenCalledWith(TARGET, {
       method: 'GET',
       path: '/channels/c1',
@@ -623,9 +636,10 @@ describe('mirth_import_channel', () => {
       .mockResolvedValueOnce(answer(200, { map: { entry: [{ string: ['c1', 'ADT In'] }] } }))
       .mockResolvedValueOnce(answer(200, 'true', 'text/plain'));
     const xml = '<channel version="4.5.2"><id>c1</id><name>ADT In</name></channel>';
+    scratch.put('f1', 'ADT In.xml', xml);
     const updated = await tools.get('mirth_import_channel')!({
       instanceId: INSTANCE_ID,
-      channelXml: xml,
+      channelFileId: 'f1',
     });
     expect(textOf(updated)).toContain('Channel c1 updated');
     expect(mirthApi).toHaveBeenNthCalledWith(2, TARGET, {
@@ -642,7 +656,7 @@ describe('mirth_import_channel', () => {
       .mockResolvedValueOnce(answer(200, 'true', 'text/plain'));
     const created = await tools.get('mirth_import_channel')!({
       instanceId: INSTANCE_ID,
-      channelXml: xml,
+      channelFileId: 'f1',
     });
     expect(textOf(created)).toContain('Channel c1 created');
     expect(mirthApi).toHaveBeenNthCalledWith(
@@ -652,13 +666,52 @@ describe('mirth_import_channel', () => {
     );
   });
 
-  it('refuses XML without an id', async () => {
-    const result = await register().get('mirth_import_channel')!({
+  it('refuses a staged document without an id, by its filename', async () => {
+    const tools = register();
+    scratch.put('f1', 'draft.xml', '<channel/>');
+    const result = await tools.get('mirth_import_channel')!({
       instanceId: INSTANCE_ID,
-      channelXml: '<channel/>',
+      channelFileId: 'f1',
     });
     expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe('"draft.xml" must be a <channel> document with an <id> element.');
     expect(mirthApi).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file id nothing is staged under, and a file that is not XML', async () => {
+    const tools = register();
+    const missing = await tools.get('mirth_import_channel')!({
+      instanceId: INSTANCE_ID,
+      channelFileId: 'nope',
+    });
+    expect(textOf(missing)).toBe('No staged file has that id.');
+    scratch.put('f2', 'channel.json', '{"channel":{}}');
+    const json = await tools.get('mirth_import_channel')!({
+      instanceId: INSTANCE_ID,
+      channelFileId: 'f2',
+    });
+    expect(textOf(json)).toBe('"channel.json" is not an XML document.');
+    expect(mirthApi).not.toHaveBeenCalled();
+  });
+
+  it('round-trips: the file a read staged is the file an import sends', async () => {
+    const tools = register();
+    const xml = '<channel version="4.5.2"><id>c1</id><name>ADT In</name></channel>';
+    mirthApi
+      .mockResolvedValueOnce(answer(200, xml, 'application/xml'))
+      .mockResolvedValueOnce(answer(200, { map: { entry: [{ string: ['c1', 'ADT In'] }] } }))
+      .mockResolvedValueOnce(answer(200, 'true', 'text/plain'));
+    await tools.get('mirth_get_channel')!({
+      instanceId: INSTANCE_ID,
+      channelId: 'c1',
+      format: 'xml',
+    });
+    const saved = await tools.get('mirth_import_channel')!({
+      instanceId: INSTANCE_ID,
+      channelFileId: 'file-1',
+    });
+    expect(textOf(saved)).toContain('Channel c1 updated');
+    expect(mirthApi).toHaveBeenNthCalledWith(3, TARGET, expect.objectContaining({ body: xml }));
   });
 });
 
@@ -962,6 +1015,8 @@ describe('names in place of ids', () => {
     for (const [tool, schema] of schemas()) {
       for (const field of Object.keys(schema.shape)) {
         if (!/Ids?$/.test(field)) continue;
+        // A staged file's id names a file in the scratch space, nothing in Mirth.
+        if (isXmlArg(field)) continue;
         expect({ tool, field, known: field in REF_ARGS || PLAIN_ID_ARGS.has(field) }).toEqual({
           tool,
           field,
@@ -1213,9 +1268,9 @@ describe('alerts, readably', () => {
     expect(text).toContain('  Template:\n    channel: ${channelName}');
   });
 
-  it('mirth_get_alert hands back the XML export form verbatim', async () => {
+  it('mirth_get_alert stages the XML export form as a file', async () => {
     mirthApi.mockResolvedValueOnce(
-      answer(200, '<alertModel><id>a1</id></alertModel>', 'application/xml')
+      answer(200, '<alertModel><id>a1</id><name>Queue alert</name></alertModel>', 'application/xml')
     );
     const text = textOf(
       await register().get('mirth_get_alert')!({
@@ -1224,7 +1279,10 @@ describe('alerts, readably', () => {
         format: 'xml',
       })
     );
-    expect(text).toBe('<alertModel><id>a1</id></alertModel>');
+    expect(text).toContain('Alert "Queue alert" staged as "Queue alert.xml" — file file-1');
+    expect(scratch.files.get('file-1')?.content).toBe(
+      '<alertModel><id>a1</id><name>Queue alert</name></alertModel>'
+    );
     expect(mirthApi).toHaveBeenCalledWith(TARGET, {
       method: 'GET',
       path: '/alerts/a1',

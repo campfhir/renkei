@@ -5,6 +5,7 @@ import type { MCPToolContext } from './common';
 import { lookupNames } from './lookup';
 import { nameKey } from './previews/card';
 import { registerMirthPreviewLookups } from './mirth/preview-lookups';
+import { memoryXmlFiles } from './mirth/memory-xml-files';
 import {
   registerOnbaseAdminPreviewLookups,
   registerOnbasePreviewLookups,
@@ -35,7 +36,11 @@ describe('mirth lookups', () => {
 
   it('resolves instance, channel, connector and user names', async () => {
     const c = ctx();
-    registerMirthPreviewLookups(c, { listConnected: async () => connected, directory });
+    registerMirthPreviewLookups(c, {
+      listConnected: async () => connected,
+      directory,
+      xmlFiles: memoryXmlFiles(),
+    });
     const names = await lookupNames(c, 'mirth_control_connector', {
       instanceId: INSTANCE,
       channelId: CHANNEL,
@@ -50,11 +55,39 @@ describe('mirth lookups', () => {
     expect(user[nameKey('user', '5')]).toBe('jdoe');
   });
 
+  it('hands the card the staged document a call names: its filename, size and the link that opens it', async () => {
+    const c = ctx();
+    const xmlFiles = memoryXmlFiles();
+    xmlFiles.put('f1', 'jdoe.xml', '<user><username>jdoe</username></user>');
+    registerMirthPreviewLookups(c, { listConnected: async () => connected, directory, xmlFiles });
+    const names = await lookupNames(c, 'mirth_update_user', {
+      instanceId: INSTANCE,
+      userId: 5,
+      userFileId: 'f1',
+    });
+    expect(names).toMatchObject({
+      [nameKey('xml file', 'f1')]: 'jdoe.xml',
+      [nameKey('xml length', 'f1')]: '38',
+      [nameKey('xml link', 'f1')]: 'https://renkei.example/api/sandbox/files/f1',
+    });
+    // The card links to the document; it is not handed the XML to draw.
+    expect(JSON.stringify(names)).not.toContain('<user>');
+    // A file that cannot be read leaves the card to say so; the other names still come.
+    const missing = await lookupNames(c, 'mirth_update_user', {
+      instanceId: INSTANCE,
+      userId: 5,
+      userFileId: 'gone',
+    });
+    expect(missing[nameKey('xml link', 'gone')]).toBeUndefined();
+    expect(missing[nameKey('user', '5')]).toBe('jdoe');
+  });
+
   it('answers nothing when listings fail', async () => {
     const c = ctx();
     registerMirthPreviewLookups(c, {
       listConnected: async () => 'not connected',
       directory,
+      xmlFiles: memoryXmlFiles(),
     });
     expect(await lookupNames(c, 'mirth_deploy_channels', { instanceId: INSTANCE })).toEqual({});
   });

@@ -10,7 +10,7 @@
  *     cancelTool?, cancelLabel?, cancelOutcome?,
  *     confirmArgs,                    // passed through verbatim on confirm
  *     editable?: { summaryKey?, descriptionKey? },   // keys into confirmArgs
- *     fields: [{ label, value, oldValue?, editable? }] }   // display rows
+ *     fields: [{ label, value, oldValue?, editable?, link? }] }   // display rows
  *
  * — and this one card serves create, update, and JSM request alike. An
  * update's rows carry oldValue so the user sees what changes, not just the
@@ -116,6 +116,13 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
       field.append(el('div', 'field-label', row.label));
       field.append(el('div', 'field-value', row.value));
       if (row.oldValue) field.append(el('div', 'card-subtitle', `was: ${row.oldValue}`));
+      if (row.link) {
+        const { href, label } = row.link;
+        const open = el('button', 'link', label);
+        open.type = 'button';
+        open.addEventListener('click', () => bridge.openLink(href));
+        field.append(open);
+      }
       card.append(field);
       continue;
     }

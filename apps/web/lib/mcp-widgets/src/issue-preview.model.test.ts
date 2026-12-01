@@ -128,6 +128,21 @@ describe('what a preview shows', () => {
     ]);
   });
 
+  it('a row that stands for a document carries the link that opens it, and only a whole link', () => {
+    const link = { href: 'https://renkei.example/api/sandbox/files/f1', label: 'Open backup.xml' };
+    const preview = live({
+      ...CREATE,
+      fields: [
+        { label: 'Configuration', value: 'backup.xml (54 characters)', link },
+        { label: 'Half a link', value: 'x', link: { href: 'https://renkei.example/' } },
+      ],
+    });
+    expect(preview.rows).toEqual([
+      { label: 'Configuration', value: 'backup.xml (54 characters)', link },
+      { label: 'Half a link', value: 'x' },
+    ]);
+  });
+
   it('a failed preview tool is an error card with its words', () => {
     expect(
       issueCardOf(

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-01',
     entries: [
       {
+        kind: 'changed',
+        title: 'Mirth channels and other definitions are edited as files',
+        detail:
+          'When an assistant changes a Mirth channel, alert, user or other definition, it now works on the whole document as a file in its scratch space instead of retyping it, so large channels are saved complete. This needs the sandbox to be available where Mirth is used.',
+      },
+      {
         kind: 'fixed',
         title: 'The message box fits beside the code pane',
         detail:

@@ -65,6 +65,17 @@ export interface Editable {
   multiline?: boolean;
 }
 
+/**
+ * A document the act sends that the card does not draw — it is too long, or
+ * in a form (XML) a person cannot read on a card — opened in a new tab
+ * instead.
+ */
+export interface DocLink {
+  href: string;
+  /** What the press says: "Open ADT In.xml". */
+  label: string;
+}
+
 /** One line of a `change` card: a value, a before and after, or things added and removed. */
 export interface Row {
   label: string;
@@ -74,6 +85,8 @@ export interface Row {
   remove?: string[];
   /** Preformatted or long text, kept as written in a bordered block. */
   block?: boolean;
+  /** The document this line stands for, to open rather than read here. */
+  link?: DocLink;
 }
 
 export interface Person {
@@ -184,6 +197,8 @@ export type DocumentBody = {
   bodyKey?: string;
   body?: string;
   bodyLabel?: string;
+  /** The document itself, to open rather than read here. */
+  link?: DocLink;
   versionNote?: string;
   /** For an edit that names only some fields, what the card could not show. */
   unchanged?: string;

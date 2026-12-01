@@ -4,15 +4,16 @@
  * message import and export, and the audit entries a client records.
  * (The channel acts are in integrations.ts.)
  *
- * Most of these take a whole XML or JSON document as one string — the
- * server's settings, a user, an alert. The card shows the document as
- * written, in a block, because that is exactly what the tool will send;
- * summarising it would hide the part that matters.
+ * Most of these send a whole XML document — the server's settings, a
+ * user, an alert — named by the id of the staged file that holds it
+ * (mirth/staged-xml.ts). The card names the file and links to it rather
+ * than drawing it: the XML is exactly what the tool will send, but on a
+ * card it is unreadable, and a summary would hide the part that matters.
  */
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder, PreviewSpec } from './card';
-import { clip, count, record, ref, show, strings, text, yes } from './card';
+import { clip, count, record, ref, show, stagedDocument, strings, text, yes } from './card';
 import { labelOr, labelsOr } from './readable';
 
 type Args = Record<string, unknown>;
@@ -39,6 +40,16 @@ const block = (label: string, value: unknown, max = 1500): Row => ({
   value: clip(show(value), max),
   block: true,
 });
+
+/**
+ * A document the act sends: the staged file by name and size, with a link
+ * that opens it. Its XML is not drawn — nobody reads a channel or an alert
+ * that way — and the file's id is never shown.
+ */
+const xmlBlock = (names: Names, label: string, fileId: unknown): Row => {
+  const staged = stagedDocument(names, fileId);
+  return { label, value: staged.summary, ...(staged.link ? { link: staged.link } : {}) };
+};
 
 interface Change {
   verb: string;
@@ -172,7 +183,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: 'Import a message into a channel',
       subject: channelOf(args, names),
       kind: 'Channel',
-      rows: [block('Message', args.message)],
+      rows: [xmlBlock(names, 'Message', args.messageFileId)],
       notes: ['Stored as it is; it is not processed.'],
     }),
 
@@ -257,7 +268,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'gear',
       title: 'Replace the server settings',
       subject: 'Server settings',
-      rows: [block('New settings', args.settings)],
+      rows: [xmlBlock(names, 'New settings', args.settingsFileId)],
       notes: ['These replace the current settings in full.'],
     }),
 
@@ -267,7 +278,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'mail',
       title: 'Send a test email from the server',
       subject: 'SMTP settings',
-      rows: [block('Properties', args.properties)],
+      rows: [xmlBlock(names, 'Properties', args.propertiesFileId)],
       notes: ['An email is sent using these settings.'],
     }),
 
@@ -278,7 +289,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'gear',
       title: 'Change the update settings',
       subject: 'Update settings',
-      rows: [block('New settings', args.settings)],
+      rows: [xmlBlock(names, 'New settings', args.settingsFileId)],
     }),
 
   mirth_update_database_drivers: (args, names) =>
@@ -288,7 +299,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'gear',
       title: 'Replace the database driver list',
       subject: 'Database drivers',
-      rows: [block('New list', args.drivers)],
+      rows: [xmlBlock(names, 'New list', args.driversFileId)],
       notes: ['The whole list is replaced; a driver left out stops being available.'],
     }),
 
@@ -299,7 +310,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'gear',
       title: 'Replace the resources',
       subject: 'Resources',
-      rows: [block('New list', args.resources)],
+      rows: [xmlBlock(names, 'New list', args.resourcesFileId)],
       notes: ['The whole list is replaced.'],
     }),
 
@@ -321,7 +332,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'link',
       title: 'Replace channel dependencies',
       subject: 'Channel dependencies',
-      rows: [block('New dependencies', args.dependencies)],
+      rows: [xmlBlock(names, 'New dependencies', args.dependenciesFileId)],
       notes: ['Controls the order channels deploy in.'],
     }),
 
@@ -331,7 +342,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'tag',
       title: 'Replace channel metadata',
       subject: 'Channel metadata',
-      rows: [block('New metadata', args.metadata)],
+      rows: [xmlBlock(names, 'New metadata', args.metadataFileId)],
     }),
 
   mirth_update_channel_tags: (args, names) =>
@@ -340,7 +351,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'tag',
       title: 'Replace channel tags',
       subject: 'Channel tags',
-      rows: [block('New tags', args.channelTags)],
+      rows: [xmlBlock(names, 'New tags', args.channelTagsFileId)],
     }),
 
   mirth_create_user: (args, names) =>
@@ -351,7 +362,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: 'Create a Mirth user',
       subject: 'New user',
       kind: 'User',
-      rows: [block('User', args.user)],
+      rows: [xmlBlock(names, 'User', args.userFileId)],
       notes: ['The new user can sign in to Mirth with the role the definition gives them.'],
     }),
 
@@ -363,7 +374,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: `Update ${titled(names, 'user', 'Mirth user', args.userId)}`,
       subject: userOf(args, names),
       kind: 'User',
-      rows: [block('New definition', args.user)],
+      rows: [xmlBlock(names, 'New definition', args.userFileId)],
     }),
 
   mirth_update_user_preferences: (args, names) =>
@@ -373,7 +384,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: `Set preferences for ${titled(names, 'user', 'Mirth user', args.userId)}`,
       subject: userOf(args, names),
       kind: 'User',
-      rows: [block('Preferences', args.properties)],
+      rows: [xmlBlock(names, 'Preferences', args.propertiesFileId)],
     }),
 
   mirth_set_user_preference: (args, names) =>
@@ -413,7 +424,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: 'Create an alert',
       subject: 'New alert',
       kind: 'Alert',
-      rows: [block('Alert', args.alertModel)],
+      rows: [xmlBlock(names, 'Alert', args.alertModelFileId)],
     }),
 
   mirth_update_alert: (args, names) =>
@@ -424,7 +435,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: `Update ${titled(names, 'alert', 'alert', args.alertId)}`,
       subject: alertOf(args, names),
       kind: 'Alert',
-      rows: [block('New definition', args.alertModel)],
+      rows: [xmlBlock(names, 'New definition', args.alertModelFileId)],
     }),
 
   mirth_update_code_template_libraries: (args, names) =>
@@ -435,7 +446,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       title: 'Replace all code template libraries',
       subject: 'Code template libraries',
       rows: [
-        block('New libraries', args.libraries),
+        xmlBlock(names, 'New libraries', args.librariesFileId),
         { label: 'Overwrite newer changes', value: yes(args.override) ? 'Yes' : 'No' },
       ],
       notes: [
@@ -452,7 +463,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       subject: templateOf(args, names),
       kind: 'Code template',
       rows: [
-        block('Template', args.codeTemplate),
+        xmlBlock(names, 'Template', args.codeTemplateFileId),
         { label: 'Overwrite newer changes', value: yes(args.override) ? 'Yes' : 'No' },
       ],
     }),
@@ -481,7 +492,7 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       subject: text(args.extensionName),
       kind: 'Extension',
       rows: [
-        block('Properties', args.properties),
+        xmlBlock(names, 'Properties', args.propertiesFileId),
         {
           label: 'Existing properties',
           value: yes(args.mergeProperties) ? 'Kept; these are merged in' : 'Replaced by these',
@@ -507,6 +518,8 @@ export const MIRTH_ADMIN_PREVIEWS: Record<string, PreviewBuilder> = {
       icon: 'doc',
       title: 'Generate the usage document',
       subject: 'Usage data',
-      rows: text(args.clientStats) ? [block('Client statistics', args.clientStats)] : [],
+      rows: text(args.clientStatsFileId)
+        ? [xmlBlock(names, 'Client statistics', args.clientStatsFileId)]
+        : [],
     }),
 };
