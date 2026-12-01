@@ -391,18 +391,14 @@ describe('in a project: where dropped files go', () => {
   it('the remembered answer is a switch: on keeps uploads in artifacts, a press flips it', () => {
     const asked = run([{ type: 'destinationAsked', files: files(1) }]);
     const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
-    expect(dropSwitch(kept.remembered!, 'Hiring')).toMatchObject({
+    expect(dropSwitch(kept.remembered!)).toMatchObject({
       on: true,
       name: 'Keep uploads in artifacts',
-      short: 'Files → artifacts',
     });
 
     const flipped = run([{ type: 'dropSwitched' }], kept);
     expect(flipped.remembered).toBe('message');
-    expect(dropSwitch(flipped.remembered!, 'Hiring')).toMatchObject({
-      on: false,
-      short: 'Files → message',
-    });
+    expect(dropSwitch(flipped.remembered!).on).toBe(false);
     expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('project');
   });
 

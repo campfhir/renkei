@@ -160,25 +160,21 @@ for (const width of [1024, 1280, 1440, 1920]) {
       await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeHidden();
     }
     // The Auto switch is its own chip where there is room, and in the model
-    // picker's settings where there is not; so is where dropped files go, a
-    // row of the tools menu there.
-    if (await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible()) {
-      await expect(page.getByRole('switch', { name: 'Keep uploads in artifacts' })).toBeHidden();
-      await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
-      const inMenu = page.getByRole('menuitemcheckbox', { name: 'Keep uploads in artifacts' });
-      await expect(inMenu).not.toBeChecked();
-      await inMenu.click();
-      await expect(inMenu).toBeChecked();
-      await page.keyboard.press('Escape');
+    // picker's settings where there is not. The switch for where uploads go
+    // is in a menu either way: the tools menu, or the paperclip's own.
+    const folded = await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible();
+    await page
+      .getByRole('button', { name: folded ? 'Files, prompts and voice' : 'Attach a file' })
+      .click();
+    const keep = page.getByRole('menuitemcheckbox', { name: 'Keep uploads in artifacts' });
+    await expect(keep).not.toBeChecked();
+    await keep.click();
+    await expect(keep).toBeChecked();
+    await page.keyboard.press('Escape');
+    if (folded) {
       await expect(page.getByRole('button', { name: 'Model', exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole('button', { name: /^Auto mode/ })).toBeVisible();
-      const inRow = page
-        .getByRole('switch', { name: 'Keep uploads in artifacts' })
-        .filter({ visible: true });
-      await expect(inRow).not.toBeChecked();
-      await inRow.click();
-      await expect(inRow).toBeChecked();
     }
     await shot(page, testInfo, `code-chat-width-${width}`);
   });

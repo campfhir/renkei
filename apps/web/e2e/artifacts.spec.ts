@@ -549,7 +549,12 @@ async function attach(
     await tools.click();
     await page.getByRole('menuitem', { name: 'Attach a file' }).click();
   } else {
-    await page.getByRole('button', { name: 'Attach a file' }).filter({ visible: true }).click();
+    // Once the project's destination is remembered the paperclip opens a
+    // menu holding its switch, and Attach a file is a row of it.
+    const clip = page.getByRole('button', { name: 'Attach a file' }).filter({ visible: true });
+    const opensMenu = (await clip.getAttribute('aria-haspopup')) === 'menu';
+    await clip.click();
+    if (opensMenu) await page.getByRole('menuitem', { name: 'Attach a file' }).click();
   }
   await (await chooser).setFiles(file);
 }

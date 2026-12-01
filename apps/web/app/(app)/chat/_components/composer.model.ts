@@ -538,22 +538,11 @@ export function otherDestination(destination: DropDestination): DropDestination 
 }
 
 /**
- * The remembered destination as a switch, for the project named: on keeps
- * uploads in the project's artifacts, off attaches them to the message only.
+ * The remembered destination as a switch: on keeps uploads in the
+ * project's artifacts, off attaches them to the message only.
  */
-export function dropSwitch(
-  remembered: DropDestination,
-  projectName: string
-): { on: boolean; name: string; short: string; tip: string } {
-  const on = remembered === 'project';
-  return {
-    on,
-    name: 'Keep uploads in artifacts',
-    short: on ? 'Files → artifacts' : 'Files → message',
-    tip: on
-      ? `Uploads are kept in ${projectName}’s artifacts. Click to attach them to the message only.`
-      : `Uploads go to the message only. Click to keep them in ${projectName}’s artifacts.`,
-  };
+export function dropSwitch(remembered: DropDestination): { on: boolean; name: string } {
+  return { on: remembered === 'project', name: 'Keep uploads in artifacts' };
 }
 
 /** The uploaded files still waiting on OCR, by id. */

@@ -34,7 +34,8 @@ import { LevelEmitter } from '@/lib/voice/levels';
 import { voiceClient } from '@/lib/voice/client';
 import AttachmentListModal from './attachment-list-modal';
 import AttachmentChip from './attachment-chip';
-import { ICON_BUTTON, QUIET_BUTTON, ROW_HEIGHT } from './composer-row';
+import { ICON_BUTTON, QUIET_BUTTON } from './composer-row';
+import ComposerAttachMenu from './composer-attach-menu';
 import ComposerToolsMenu from './composer-tools-menu';
 import { foldsTools } from './composer-tools-menu.model';
 import PromptPicker from './prompt-picker';
@@ -459,7 +460,10 @@ export default function Composer({
     rememberDropChoice(project.id, otherDestination(remembered));
     dispatch({ type: 'dropSwitched' });
   }, [project, remembered]);
-  const dropControl = project && remembered ? dropSwitch(remembered, project.name) : null;
+  const dropControl = project && remembered ? dropSwitch(remembered) : null;
+  const dropMenu = dropControl
+    ? { name: dropControl.name, on: dropControl.on, onSwitch: switchDrop }
+    : null;
 
   const confirmBatch = useCallback(() => {
     const list = pendingBatch;
@@ -889,55 +893,25 @@ export default function Composer({
         {completions.overlay}
         {mention.overlay}
         <div className="flex items-center gap-1 px-2 pb-2">
-          {dropControl ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={dropControl.on}
-              onClick={switchDrop}
-              aria-label={dropControl.name}
-              data-tip={dropControl.tip}
-              data-tip-start=""
-              className={`${foldTools ? 'hidden @min-[30rem]:inline-flex' : 'inline-flex'} ${ROW_HEIGHT} shrink-0 items-center gap-1 rounded-md px-1.5 text-xs ${
-                dropControl.on
-                  ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40'
-                  : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800'
-              }`}
-            >
-              <Icon path={ICONS.layers} className="h-3.5 w-3.5" />
-              {/* By the composer's own width, not the window's: beside the code
-                  pane the chat column is phone-narrow on a wide screen. Narrower
-                  still, the whole control is a row of the tools menu. */}
-              <span className="hidden @[40rem]:inline">{dropControl.short}</span>
-            </button>
-          ) : null}
           {foldTools ? (
             <ComposerToolsMenu
               disabled={disabled}
               canAttach={uploads}
               onAttach={() => fileInputRef.current?.click()}
               onPrompts={() => dispatch({ type: 'promptsOpened' })}
-              drop={
-                dropControl
-                  ? { name: dropControl.name, on: dropControl.on, onSwitch: switchDrop }
-                  : null
-              }
+              drop={dropMenu}
               voicePanel={voicePanel}
               onVoiceOpen={onVoiceOpen}
             />
           ) : null}
           {uploads ? (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach a file"
-              title="Attach a file"
-              {...attachAnchor}
+            <ComposerAttachMenu
               disabled={disabled}
-              className={`${QUIET_BUTTON} ${foldTools ? '@max-[30rem]:hidden' : ''}`}
-            >
-              <Icon path={ICONS.paperclip} className="h-5 w-5" />
-            </button>
+              onAttach={() => fileInputRef.current?.click()}
+              drop={dropMenu}
+              className={foldTools ? '@max-[30rem]:hidden' : ''}
+              anchor={attachAnchor}
+            />
           ) : null}
           <input
             ref={fileInputRef}
