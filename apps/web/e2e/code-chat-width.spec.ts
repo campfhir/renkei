@@ -117,6 +117,7 @@ for (const width of [1024, 1280, 1440, 1920]) {
             .filter((button) => button.offsetParent !== null)
             .map((button) => ({
               label: button.getAttribute('aria-label') ?? button.textContent ?? '',
+              left: rect(button).left,
               right: rect(button).right,
             })),
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -137,6 +138,12 @@ for (const width of [1024, 1280, 1440, 1920]) {
     for (const button of layout.buttons) {
       expect(button.right, button.label).toBeLessThanOrEqual(layout.composerRight);
     }
+    // Nor under its neighbour: the model picker gives way to Send, not the other way.
+    layout.buttons.forEach((button, index) => {
+      const next = layout.buttons[index + 1];
+      if (next)
+        expect(button.right, `${button.label} | ${next.label}`).toBeLessThanOrEqual(next.left);
+    });
     expect(layout.sideways).toBeLessThanOrEqual(0);
     // In a column this narrow the tools are the one folded menu, not three buttons.
     if (layout.composerWidth < 480) {

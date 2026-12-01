@@ -204,7 +204,7 @@ export default function ModelSelect({
   };
 
   return (
-    <div ref={ref} className="relative min-w-0">
+    <div ref={ref} className="relative flex min-w-0">
       <span ref={narrowRef} aria-hidden="true" className="hidden @max-[30rem]:block" />
       <button
         type="button"
