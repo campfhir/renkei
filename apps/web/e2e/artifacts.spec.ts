@@ -610,7 +610,7 @@ test('phone: the library and the project card fit the viewport', async ({
   await shot(page, testInfo, 'artifacts-14-phone-picker');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  // The chooser in a project chat, and the remembered control (the glyph alone here).
+  // The chooser in a project chat, and the remembered control (in the tools menu here).
   await page.goto(`/chat/${f.chatId}`);
   await expect(
     page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
@@ -635,10 +635,10 @@ test('phone: the library and the project card fit the viewport', async ({
   expect(query.get('keep')).toBe('1');
   expect(query.get('projectId')).toBe(f.projectId);
   await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
-  const remembered = page
-    .getByRole('button', { name: /Dropped files go to .* artifacts/ })
-    .filter({ visible: true });
-  await expect(remembered).toBeVisible();
+  await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
+  await expect(
+    page.getByRole('menuitem', { name: /Dropped files go to .* artifacts/ })
+  ).toBeVisible();
   const row = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );

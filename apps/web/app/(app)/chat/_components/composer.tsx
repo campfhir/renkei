@@ -913,10 +913,12 @@ export default function Composer({
               aria-label={`Dropped files go to ${rememberedLabel(remembered, project.name).where}. Ask me again next time.`}
               data-tip={`Dropped files go to ${rememberedLabel(remembered, project.name).where}. Click to be asked again next time.`}
               data-tip-start=""
-              className={`inline-flex ${ROW_HEIGHT} shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800`}
+              className={`${foldTools ? 'hidden @min-[30rem]:inline-flex' : 'inline-flex'} ${ROW_HEIGHT} shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800`}
             >
               <Icon path={ICONS.layers} className="h-3.5 w-3.5" />
-              {/* By the composer's own width, not the window's: beside the code pane the chat column is phone-narrow on a wide screen. */}
+              {/* By the composer's own width, not the window's: beside the code
+                  pane the chat column is phone-narrow on a wide screen. Narrower
+                  still, the whole control is a row of the tools menu. */}
               <span className="hidden @[40rem]:inline">
                 {rememberedLabel(remembered, project.name).short}
               </span>
@@ -928,6 +930,14 @@ export default function Composer({
               canAttach={uploads}
               onAttach={() => fileInputRef.current?.click()}
               onPrompts={() => dispatch({ type: 'promptsOpened' })}
+              drop={
+                project && remembered
+                  ? {
+                      where: rememberedLabel(remembered, project.name).where,
+                      onForget: forgetDrop,
+                    }
+                  : null
+              }
               voicePanel={voicePanel}
               onVoiceOpen={onVoiceOpen}
             />

@@ -89,8 +89,8 @@ for (const width of [1024, 1280, 1440, 1920]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
-    // The browser remembers where dropped files go, so the row carries that
-    // control too: its words show only where the composer has room for them.
+    // The browser remembers where dropped files go: that control is in the
+    // row where the composer has room for it, and in the tools menu where not.
     await page.addInitScript(
       (key) => localStorage.setItem(key, 'message'),
       `renkei.artifact-drop.${projectId}`
@@ -98,9 +98,6 @@ for (const width of [1024, 1280, 1440, 1920]) {
     await page.goto(`/chat/${chatId}`);
     await expect(
       page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /^Dropped files go to/ }).filter({ visible: true })
     ).toBeVisible();
     await expect(page.getByTestId('context-meter').filter({ visible: true })).toBeVisible();
     // The server-rendered page assumes a split; the real layout lands once the
@@ -156,11 +153,19 @@ for (const width of [1024, 1280, 1440, 1920]) {
       await expect(page.getByRole('button', { name: 'Insert a prompt' })).toBeHidden();
     }
     // The Auto switch is its own chip where there is room, and in the model
-    // picker's settings where there is not.
+    // picker's settings where there is not; so is where dropped files go, a
+    // row of the tools menu there.
     if (await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible()) {
+      await expect(page.getByRole('button', { name: /^Dropped files go to/ })).toBeHidden();
+      await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
+      await expect(page.getByRole('menuitem', { name: /^Dropped files go to/ })).toBeVisible();
+      await page.keyboard.press('Escape');
       await expect(page.getByRole('button', { name: 'Model', exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole('button', { name: /^Auto mode/ })).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /^Dropped files go to/ }).filter({ visible: true })
+      ).toBeVisible();
     }
     await shot(page, testInfo, `code-chat-width-${width}`);
   });
