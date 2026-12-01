@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-01',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Service Management requests take a person by email',
+        detail:
+          'Naming an assignee or a participant by email on a Jira Service Management request failed, because the connection lacked part of what Atlassian requires to look a person up. Reconnect Jira Service Management once to pick up the fix; until then the request is still filed and the reply says which permission is missing. An operator first adds the four new Jira API scopes to the Service Management app in the Atlassian developer console.',
+      },
+      {
         kind: 'added',
         title: 'A code chat can put the pipeline on its own branch',
         detail:

@@ -10,6 +10,7 @@ import {
   ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS,
   ATLASSIAN_ADMIN_SCOPE_OPTIONS,
   DEFAULT_ATLASSIAN_SCOPES,
+  JIRA_USER_SEARCH_SCOPES,
   DEFAULT_ATLASSIAN_CONFLUENCE_SCOPES,
   DEFAULT_ATLASSIAN_ADMIN_SCOPES,
   usableAtlassianAdminCeiling,
@@ -70,7 +71,10 @@ describe('atlassian scope catalog', () => {
 describe('two-app split invariants', () => {
   it('keeps the catalogs disjoint, except the documented shared scopes', () => {
     // read:user:jira rides both apps: JSM payloads embed user objects and
-    // all-of enforcement demands it on most servicedeskapi endpoints.
+    // all-of enforcement demands it on most servicedeskapi endpoints. The
+    // rest of JIRA_USER_SEARCH_SCOPES rides with it: a JSM tool given an
+    // email for an assignee or a participant looks the person up on the
+    // platform's user search, which answers 401 unless it has all five.
     //
     // read:project.component:jira is the second, and for the same shape of
     // reason: the servicedeskapi has no components endpoint at all, so
@@ -86,8 +90,8 @@ describe('two-app split invariants', () => {
     // All are DELIBERATE — this list is the record that somebody weighed
     // each one, which is why the invariant is an allowlist rather than a
     // count.
-    const shared = new Set([
-      'read:user:jira',
+    const shared = new Set<string>([
+      ...JIRA_USER_SEARCH_SCOPES,
       'read:project.component:jira',
       'write:issue:jira',
       'read:issue:jira',
@@ -97,6 +101,20 @@ describe('two-app split invariants', () => {
       (scope) => jira.has(scope) && !shared.has(scope)
     );
     expect(overlap).toEqual([]);
+  });
+
+  it('gives every bundle that names a person the whole user search set', () => {
+    // A bundle travels alone, so each one that carries read:user:jira must
+    // carry the rest, or its lookups 401 with "scope does not match".
+    const bundles = [...ATLASSIAN_SCOPE_OPTIONS, ...ATLASSIAN_JSM_SCOPE_OPTIONS].filter((option) =>
+      option.scopes.includes('read:user:jira')
+    );
+    expect(bundles.map((option) => option.id)).toEqual(
+      expect.arrayContaining(['jira-read', 'jsm-read', 'jsm-write', 'jsm-customers'])
+    );
+    for (const option of bundles) {
+      expect(option.scopes).toEqual(expect.arrayContaining([...JIRA_USER_SEARCH_SCOPES]));
+    }
   });
 
   it('keeps each app comfortably under the consent-URL cliff', () => {

@@ -102,8 +102,15 @@ write:sprint:jira-software
 
 `read:user:jira` is deliberately on BOTH apps: JSM request payloads embed
 user objects and Atlassian's all-of enforcement demands it on most
-servicedeskapi endpoints — in the console, add the **Jira API** product to
-the JSM app carrying just that one scope.
+servicedeskapi endpoints. Four more ride with it — `read:user.property:jira`,
+`read:application-role:jira`, `read:avatar:jira` and `read:group:jira` —
+because a JSM tool given an email for an assignee, a participant or a
+customer looks the person up on the platform's user search
+(`/rest/api/3/user/search`), which answers 401 "scope does not match"
+unless the token has all five. In the console, add the **Jira API** product
+to the JSM app carrying these five and the other Jira-API scopes listed
+below. A connection made before they were added lacks them: the person
+reconnects Jira Service Management once.
 
 ```
 read:customer:jira-service-management
@@ -117,7 +124,14 @@ read:request:jira-service-management
 read:requesttype:jira-service-management
 read:servicedesk.customer:jira-service-management
 read:servicedesk:jira-service-management
+read:application-role:jira
+read:avatar:jira
+read:group:jira
+read:issue:jira
+read:project.component:jira
+read:user.property:jira
 read:user:jira
+write:issue:jira
 write:customer:jira-service-management
 write:request.attachment:jira-service-management
 write:request.comment:jira-service-management
