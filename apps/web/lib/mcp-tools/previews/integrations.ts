@@ -7,7 +7,19 @@
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder, PreviewSpec } from './card';
-import { clip, count, named, record, records, ref, show, strings, text, yes } from './card';
+import {
+  clip,
+  count,
+  named,
+  record,
+  records,
+  ref,
+  show,
+  stagedDocument,
+  strings,
+  text,
+  yes,
+} from './card';
 import { labelOr, labelsOr } from './readable';
 
 type Args = Record<string, unknown>;
@@ -77,10 +89,6 @@ const CONTROL: Record<string, [string, string, PreviewSpec['tone']]> = {
   resume: ['Resume', 'Started', 'positive'],
   halt: ['Halt', 'Halted — in-flight messages are dropped', 'danger'],
 };
-
-function xmlName(xml: string): string {
-  return /<name>([^<]*)<\/name>/.exec(xml)?.[1]?.trim() ?? '';
-}
 
 function keywordRows(value: unknown, names: Names): Row[] {
   return records(value).map((entry) => ({
@@ -253,23 +261,21 @@ export const INTEGRATION_PREVIEWS: Record<string, PreviewBuilder> = {
   }),
 
   mirth_import_channel: (args, names) => {
-    // The document is in a staged file; the lookup read it for the card.
-    const xml = named(names, 'xml', args.channelFileId);
-    const length = Number(named(names, 'xml length', args.channelFileId)) || xml.length;
+    // The document is in a staged file: the card names it and links to it.
+    const staged = stagedDocument(names, args.channelFileId);
     return {
       verb: 'Import',
       tone: 'caution',
       icon: 'upload',
-      title: `Import the channel ${xmlName(xml) || 'from XML'}`,
+      title: `Import the channel ${named(names, 'xml name', args.channelFileId) || 'from XML'}`,
       subtitle: instance(args, names),
       confirmLabel: 'Import channel',
       body: {
         kind: 'document',
         mode: 'create',
         type: 'Channel',
-        title: xmlName(xml) || 'Unnamed channel',
-        body: xml ? clip(xml, 1500) : 'A staged file; its contents could not be shown here.',
-        bodyLabel: `Channel definition (${length.toLocaleString('en')} characters)`,
+        title: staged.summary,
+        ...(staged.link ? { link: staged.link } : {}),
         versionNote:
           'A channel that already exists on the server is overwritten; a new one is created undeployed.',
       },

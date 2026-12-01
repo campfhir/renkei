@@ -41,6 +41,8 @@ export interface FieldRow {
   /** An update's current value, shown as "was: …". */
   oldValue?: string;
   editable?: FieldEdit;
+  /** A document this row stands for, opened in a new tab rather than drawn (a staged XML file). */
+  link?: { href: string; label: string };
 }
 
 /** A preview the card can act on. */
@@ -100,11 +102,15 @@ function rowsOf(value: unknown): FieldRow[] {
   return value.map((row) => {
     const record = asRecord(row);
     const editable = fieldEditOf(record);
+    const link = asRecord(record.link);
     return {
       label: str(record.label),
       value: str(record.value),
       ...(str(record.oldValue) ? { oldValue: str(record.oldValue) } : {}),
       ...(editable ? { editable } : {}),
+      ...(str(link.href) && str(link.label)
+        ? { link: { href: str(link.href), label: str(link.label) } }
+        : {}),
     };
   });
 }

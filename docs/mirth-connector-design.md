@@ -135,7 +135,18 @@ A file must be UTF-8 XML of at most 8 MB. What a tool builds itself from
 plain values (the configuration map, the global scripts, the `xml-value`
 bodies) is not a document, and stays an argument. These tools need the
 deployment's sandbox worker; without one they answer that the scratch
-space is not configured. JSON is what the
+space is not configured.
+
+A card that asks a person to confirm such a write does not draw the XML:
+nobody reads a channel that way, and a form over it would need a field for
+every option Mirth has. It names the staged file and its size and offers
+**Open <file>**, which opens the document in a new tab from
+`GET /api/sandbox/files/<fileId>` (`lib/sandbox/staged-file-link.ts`).
+That route serves the signed-in person's own staged file — the worker
+reads it under the session's subject, so a link to somebody else's file
+finds nothing — as plain text the browser may neither sniff nor run. The
+link is absolute, so it is offered only where the deployment knows its
+public origin. JSON is what the
 tools read, because it is easier to unwrap than to parse XML without a
 dependency; XML is what they write, because it is Mirth's canonical form
 and round-trips without the JSON dialect's quirks. The one place a tool

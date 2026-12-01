@@ -19,6 +19,7 @@ import { DEFAULT_MAX_FILE_BYTES } from '@renkei/connector-sandbox';
 import { clientFailure, sbReadFile, sbWriteFile } from '@/lib/sandbox/service-client';
 import type { MCPToolContext } from '../common';
 import { targetOf } from '../sandbox/shared';
+import { stagedFileLink } from '@/lib/sandbox/staged-file-link';
 
 /**
  * The largest document sent to Mirth. The worker takes a 16 MB JSON
@@ -41,6 +42,8 @@ export interface XmlFiles {
   read(fileId: string): Promise<XmlRead>;
   /** Stage a document Mirth answered, under a name made from `name`. */
   stage(name: string, xml: string): Promise<XmlStaged>;
+  /** Where the person opens a staged file in their browser; null when no link can be made. */
+  link(fileId: string): string | null;
 }
 
 /** The argument that carries a document named `name` in a spec: its staged file's id. */
@@ -93,6 +96,12 @@ export function stagedLine(what: string, staged: Extract<XmlStaged, { ok: true }
 /** The caller's own scratch space. */
 export function sandboxXmlFiles(context: MCPToolContext): XmlFiles {
   return {
+    link(fileId) {
+      return stagedFileLink(context.origin, fileId, {
+        ...(context.sandboxScope ? { scope: context.sandboxScope } : {}),
+        ...(context.agent ? { agentId: context.agent.agentId } : {}),
+      });
+    },
     async read(fileId) {
       const target = targetOf(context);
       if (typeof target === 'string') return { ok: false, message: target };

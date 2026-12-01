@@ -55,7 +55,7 @@ describe('mirth lookups', () => {
     expect(user[nameKey('user', '5')]).toBe('jdoe');
   });
 
-  it('hands the card the staged document a call names: its filename and what it holds', async () => {
+  it('hands the card the staged document a call names: its filename, size and the link that opens it', async () => {
     const c = ctx();
     const xmlFiles = memoryXmlFiles();
     xmlFiles.put('f1', 'jdoe.xml', '<user><username>jdoe</username></user>');
@@ -67,16 +67,18 @@ describe('mirth lookups', () => {
     });
     expect(names).toMatchObject({
       [nameKey('xml file', 'f1')]: 'jdoe.xml',
-      [nameKey('xml', 'f1')]: '<user><username>jdoe</username></user>',
       [nameKey('xml length', 'f1')]: '38',
+      [nameKey('xml link', 'f1')]: 'https://renkei.example/api/sandbox/files/f1',
     });
+    // The card links to the document; it is not handed the XML to draw.
+    expect(JSON.stringify(names)).not.toContain('<user>');
     // A file that cannot be read leaves the card to say so; the other names still come.
     const missing = await lookupNames(c, 'mirth_update_user', {
       instanceId: INSTANCE,
       userId: 5,
       userFileId: 'gone',
     });
-    expect(missing[nameKey('xml', 'gone')]).toBeUndefined();
+    expect(missing[nameKey('xml link', 'gone')]).toBeUndefined();
     expect(missing[nameKey('user', '5')]).toBe('jdoe');
   });
 

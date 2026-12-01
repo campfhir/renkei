@@ -6,14 +6,14 @@
  *
  * Most of these send a whole XML document — the server's settings, a
  * user, an alert — named by the id of the staged file that holds it
- * (mirth/staged-xml.ts). The card shows the document as the file holds
- * it, in a block, because that is exactly what the tool will send;
- * summarising it would hide the part that matters.
+ * (mirth/staged-xml.ts). The card names the file and links to it rather
+ * than drawing it: the XML is exactly what the tool will send, but on a
+ * card it is unreadable, and a summary would hide the part that matters.
  */
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder, PreviewSpec } from './card';
-import { clip, count, named, record, ref, show, strings, text, yes } from './card';
+import { clip, count, record, ref, show, stagedDocument, strings, text, yes } from './card';
 import { labelOr, labelsOr } from './readable';
 
 type Args = Record<string, unknown>;
@@ -41,15 +41,14 @@ const block = (label: string, value: unknown, max = 1500): Row => ({
   block: true,
 });
 
-/** A document the act sends, as its staged file holds it (the lookup reads it); never the file's id. */
-const xmlBlock = (names: Names, label: string, fileId: unknown, max = 1500): Row => {
-  const xml = named(names, 'xml', fileId);
-  const file = named(names, 'xml file', fileId);
-  return {
-    label: file ? `${label} — ${file}` : label,
-    value: xml ? clip(xml, max) : 'A staged file; its contents could not be shown here.',
-    block: true,
-  };
+/**
+ * A document the act sends: the staged file by name and size, with a link
+ * that opens it. Its XML is not drawn — nobody reads a channel or an alert
+ * that way — and the file's id is never shown.
+ */
+const xmlBlock = (names: Names, label: string, fileId: unknown): Row => {
+  const staged = stagedDocument(names, fileId);
+  return { label, value: staged.summary, ...(staged.link ? { link: staged.link } : {}) };
 };
 
 interface Change {

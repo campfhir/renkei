@@ -391,6 +391,22 @@ describe('registerOperationTools', () => {
     ]);
   });
 
+  it('names the staged document on a destructive card and links to it, without drawing the XML', async () => {
+    scratch.put('f1', 'backup.xml', '<serverConfiguration><channels/></serverConfiguration>');
+    const preview = await register(ALL).get('mirth_restore_server_configuration_preview')!({
+      instanceId: INSTANCE_ID,
+      serverConfigurationFileId: 'f1',
+    });
+    const fields = preview.structuredContent?.fields;
+    expect(fields).toContainEqual({
+      label: 'serverConfiguration',
+      value: 'backup.xml (54 characters)',
+      link: { href: 'https://renkei.example/api/sandbox/files/f1', label: 'Open backup.xml' },
+    });
+    expect(JSON.stringify(fields)).not.toContain('<serverConfiguration>');
+    expect(calls).toEqual([]);
+  });
+
   it('phrases an upstream failure as an error', async () => {
     answer = { status: 403, contentType: null, body: '' };
     const result = await register(ALL).get('mirth_get_system_info')!({

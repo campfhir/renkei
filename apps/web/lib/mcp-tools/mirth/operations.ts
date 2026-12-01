@@ -426,6 +426,13 @@ function descriptionFor(operation: OperationSpec): string {
 
 const BODY_PREVIEW_CHARS = 800;
 
+/** One row of a destructive card; `link` opens a document the row only names. */
+interface CardField {
+  label: string;
+  value: string;
+  link?: { href: string; label: string };
+}
+
 /** What a destructive card shows: the request, every argument given, the body. */
 /** Arguments that point at one record Mirth never names (a message, an event…): said, not shown. */
 const UNNAMED_RECORDS: Record<string, string> = {
@@ -442,8 +449,8 @@ async function cardFields(
   instanceName: string,
   runtime: OperationRuntime,
   documents: { xml: Record<string, string>; filenames: Record<string, string> }
-): Promise<{ label: string; value: string }[]> {
-  const fields = [
+): Promise<CardField[]> {
+  const fields: CardField[] = [
     { label: 'Instance', value: instanceName },
     { label: 'Operation', value: operation.title },
   ];
@@ -487,12 +494,17 @@ async function cardFields(
           ? body.parts.map((part) => part.name)
           : [body.name];
   for (const name of bodyNames) {
-    // A document is shown as what its file holds; the file's id is not for a person.
+    // A document is named by its file and opened from a link: its XML is not something a
+    // person reads on a card, and the file's id is not for a person either.
     const document = documents.xml[name];
     if (document !== undefined) {
+      const filename = documents.filenames[name];
+      const fileId = args[xmlArg(name)];
+      const href = typeof fileId === 'string' ? runtime.xmlFiles.link(fileId.trim()) : null;
       fields.push({
-        label: `${name} ("${documents.filenames[name]}")`,
-        value: clip(document, BODY_PREVIEW_CHARS),
+        label: name,
+        value: `${filename} (${document.length.toLocaleString('en')} characters)`,
+        ...(href ? { link: { href, label: `Open ${filename}` } } : {}),
       });
       continue;
     }

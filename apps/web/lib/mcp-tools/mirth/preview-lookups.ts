@@ -10,9 +10,11 @@
  * An argument is an id or a name (every reference accepts either), so each
  * answer is keyed by the value as given.
  *
- * A document an act sends is named by its staged file's id (staged-xml.ts),
- * so the card gets what the file holds: its name ('xml file') and the start
- * of the document ('xml'), which is what the person is agreeing to send.
+ * A document an act sends is named by its staged file's id (staged-xml.ts).
+ * The card does not draw it — a channel's XML is not something a person
+ * reads on a card — so it gets the file's name ('xml file'), its length
+ * ('xml length'), what the document calls itself ('xml name') and the link
+ * that opens it ('xml link').
  */
 
 import type { ConnectedInstance } from '@renkei/connector-mirth';
@@ -23,9 +25,6 @@ import { PREVIEW_BUILDERS } from '../previews';
 import { REF_ARGS, resolveInstanceRef, type Directory, type RefKind } from './resolve';
 import { isXmlArg, type XmlFiles } from './staged-xml';
 
-/** How much of a document a card is handed; it shows less. */
-const DOCUMENT_CHARS = 4000;
-
 /** What a card is told about the staged documents a call names. */
 export async function stagedDocumentNames(args: Args, xmlFiles: XmlFiles): Promise<Names> {
   const out: Record<string, string> = {};
@@ -35,8 +34,12 @@ export async function stagedDocumentNames(args: Args, xmlFiles: XmlFiles): Promi
     const read = await xmlFiles.read(fileId).catch(() => null);
     if (!read?.ok) continue;
     out[nameKey('xml file', fileId)] = read.filename;
-    out[nameKey('xml', fileId)] = read.xml.slice(0, DOCUMENT_CHARS);
     out[nameKey('xml length', fileId)] = String(read.xml.length);
+    // What the document calls itself (a channel's, an alert's <name>), for the card's title.
+    const name = /<name>([^<]+)<\/name>/.exec(read.xml)?.[1]?.trim();
+    if (name) out[nameKey('xml name', fileId)] = name;
+    const link = xmlFiles.link(fileId);
+    if (link) out[nameKey('xml link', fileId)] = link;
   }
   return out;
 }

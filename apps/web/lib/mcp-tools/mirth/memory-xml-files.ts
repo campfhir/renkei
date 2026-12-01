@@ -17,6 +17,9 @@ export function memoryXmlFiles(): MemoryXmlFiles {
   const files = new Map<string, { filename: string; content: string }>();
   return {
     files,
+    link(fileId) {
+      return `https://renkei.example/api/sandbox/files/${fileId}`;
+    },
     put(fileId, filename, content) {
       files.set(fileId, { filename, content });
     },
