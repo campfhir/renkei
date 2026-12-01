@@ -23,7 +23,7 @@
  *   published from a chat.
  */
 
-import type { BlockDefinition, PipelineSpec } from '@renkei/ci-blocks';
+import type { BlockDefinition, Host, PipelineSpec } from '@renkei/ci-blocks';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
@@ -124,6 +124,25 @@ export function secretsOf(spec: PipelineSpec, blocks: BuilderBlock[]): string[] 
   }
   return [...names].sort();
 }
+
+/**
+ * What a chat must know of a branch with more than one deploy step, as its
+ * host has it (pipeline.ts's bitbucketStage; GitHub has no stages): said in
+ * code_pipeline_propose, so a chat does not turn a deploy block into a
+ * plain step to keep an environment from being named twice.
+ */
+export const SEVERAL_DEPLOYS: Record<Host, string> = {
+  bitbucket:
+    'A branch may have several deploy steps. Bitbucket takes an environment once in a ' +
+    'pipeline, so the file then holds all of the branch’s steps in one stage that names it, ' +
+    'and every step in that stage gets the environment’s variables; with one deploy step ' +
+    'only that step does, and the others get the repository’s. Never make a deploy block a ' +
+    'plain step to get around this. ',
+  github:
+    'A branch may have several deploy steps: on GitHub each is a job of its own that names ' +
+    'the environment and gets its variables and secrets, and a step that does not deploy ' +
+    'gets only the repository’s. ',
+};
 
 export function ciTools(deps: CiToolDeps): LocalTool[] {
   const host = hostOf(deps.repoProvider);
@@ -237,6 +256,7 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
           'a block (code_ci_blocks, or one of the project’s own given in blocks) at a version, ' +
           'with its inputs. It replaces what the builder had for the branch and reaches nothing ' +
           'else: the person reviews it there and opens the pull request that commits the file. ' +
+          SEVERAL_DEPLOYS[host] +
           'A pipeline that does not read comes back with what to fix. The answer names the ' +
           'secrets it reads; ask for the missing ones with code_pipeline_request_secrets.',
         inputSchema: {
