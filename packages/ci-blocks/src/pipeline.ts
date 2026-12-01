@@ -370,6 +370,23 @@ function bitbucketReporting(
   return out;
 }
 
+/**
+ * Bitbucket takes a deployment environment once in a pipeline. A branch
+ * with two deploy steps (metadata to one place, the application to
+ * another) is therefore one stage that names the environment, with every
+ * step of the branch inside it and none naming it again: each step then
+ * gets the environment's variables. One deploy step, or none, needs no stage.
+ */
+function bitbucketStage(
+  environment: string,
+  items: Record<string, unknown>[]
+): { stage: Record<string, unknown> } | null {
+  const inner = items.map((item) => (isRecord(item.step) ? item.step : {}));
+  if (inner.filter((step) => 'deployment' in step).length < 2) return null;
+  const steps = inner.map(({ deployment: _, ...step }) => ({ step }));
+  return { stage: { name: `Deploy ${environment}`, deployment: environment, steps } };
+}
+
 function bitbucketFile(
   parts: { part: Part; steps: RenderedStep[] }[],
   errors: string[],
@@ -383,7 +400,8 @@ function bitbucketFile(
   const branches: Record<string, unknown[]> = {};
   for (const { part, steps } of parts) {
     const where = partName(part.environment?.name ?? null);
-    const items: unknown[] = [];
+    const items: Record<string, unknown>[] = [];
+    const texts: string[] = [];
     steps.forEach((rendered, index) => {
       // Bitbucket says “deployment: production”; a step only names one in a branch's pipeline.
       const out = renderBitbucketStep(rendered.block.definition, rendered.use);
@@ -403,14 +421,17 @@ function bitbucketFile(
           rendered.step.target ?? null
         );
       }
-      const path = part.environment
-        ? ['pipelines', 'branches', part.environment.branch, items.length]
-        : ['pipelines', 'pull-requests', '**', items.length];
-      markers.push({ path, text: marker(rendered) });
+      texts.push(marker(rendered));
       items.push(out.value.step);
     });
     if (items.length === 0) continue;
-    if (part.environment) branches[part.environment.branch] = items;
+    const staged = part.environment ? bitbucketStage(part.environment.name, items) : null;
+    const base = part.environment
+      ? ['pipelines', 'branches', part.environment.branch]
+      : ['pipelines', 'pull-requests', '**'];
+    const within = staged ? [...base, 0, 'stage', 'steps'] : base;
+    texts.forEach((text, index) => markers.push({ path: [...within, index], text }));
+    if (part.environment) branches[part.environment.branch] = staged ? [staged] : items;
     else pipelines['pull-requests'] = { '**': items };
   }
   if (Object.keys(branches).length > 0) pipelines.branches = branches;

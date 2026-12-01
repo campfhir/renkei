@@ -127,6 +127,57 @@ describe('the file each host runs', () => {
     expect(rendered.value).toContain('# block: deploy-systemd@v1, target onprem-workers');
   });
 
+  it('Bitbucket: a branch with two deploy steps is one stage naming the environment once', () => {
+    // Bitbucket refuses a file whose environment occurs twice in a pipeline.
+    const metadata: PipelineBlock = {
+      key: 'deploy-metadata',
+      name: 'Deploy metadata',
+      version: 1,
+      definition: {
+        ...systemd,
+        runsOn: { type: 'hosted', image: 'node:22' },
+        inputs: [],
+        consumes: [],
+        commands: 'deploy-metadata # ${env}',
+      },
+    };
+    const rendered = renderPipeline(
+      {
+        checks: [],
+        environments: [
+          {
+            name: 'sandbox',
+            branch: 'sandbox',
+            steps: [{ block: 'deploy-metadata', version: 1, inputs: {} }, build, deploy()],
+          },
+          { name: 'production', branch: 'main', steps: [build, deploy()] },
+        ],
+      },
+      { ...context('bitbucket'), block: (key, version) => at(key, version) ?? metadata }
+    );
+    if (!rendered.ok) throw new Error(rendered.errors.join('\n'));
+    const file = parse(rendered.value);
+    expect(file.pipelines.branches.sandbox).toHaveLength(1);
+    const { stage } = file.pipelines.branches.sandbox[0];
+    expect(stage).toMatchObject({ name: 'Deploy sandbox', deployment: 'sandbox' });
+    const steps = stage.steps.map((s: { step: Record<string, unknown> }) => s.step);
+    expect(steps.map((s: Record<string, unknown>) => s.name)).toEqual([
+      'Deploy metadata',
+      'Go: vet, test, build',
+      'Deploy with systemd',
+    ]);
+    // A step cannot name what its stage names.
+    expect(steps.filter((s: Record<string, unknown>) => 'deployment' in s)).toEqual([]);
+    expect(steps[0].script).toEqual(['deploy-metadata # sandbox']);
+    expect(rendered.value.match(/deployment: sandbox/g)).toHaveLength(1);
+    // Each step still says which block it is.
+    expect(rendered.value).toMatch(
+      /steps:\n\s+# block: deploy-metadata@v1\n\s+- step:[\s\S]+# block: deploy-systemd@v1, target onprem-workers\n\s+- step:/
+    );
+    // One deploy step stays a step of its own.
+    expect(file.pipelines.branches.main[1].step.deployment).toBe('production');
+  });
+
   it('Bitbucket: steps that need Docker share one docker service, given the most memory any asks for', () => {
     const image = (key: string, memory?: number): PipelineBlock => ({
       key,

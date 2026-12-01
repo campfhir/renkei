@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-01',
     entries: [
       {
+        kind: 'fixed',
+        title: 'A Bitbucket pipeline with two deploy steps for one environment runs',
+        detail:
+          'Bitbucket refused a pipeline whose branch had more than one deploy step, because the environment was named twice. The builder now writes such a branch as one stage that names the environment once, and every step in it gets the environment’s variables. Open the pipeline’s pull request again to pick it up.',
+      },
+      {
         kind: 'changed',
         title: 'Mirth channels and other definitions are edited as files',
         detail:
