@@ -33,7 +33,7 @@ minimumReleaseAgeExclude:
 # date. An entry past its date is overdue, not permanent: fix the
 # dependency and delete the line, or renew the date with a reason. The image
 # scan's baseline is separate (.trivyignore, by CVE id); the two are not
-# required to match, and this list is empty by design.
+# required to match.
 # Unmaintained parsers on untrusted-input paths, reviewed 2026-10-31. No
 # automated gate flags these (their CVEs are CVE.org records with commit
 # ranges only, so `pnpm audit`, OSV and Trivy report them clean): re-check
@@ -46,8 +46,18 @@ minimumReleaseAgeExclude:
 #                            Parses responses from SMB shares
 #                            (connector-fileshares); SMB 2.0.2/2.1 only,
 #                            unsigned. Next review: 2027-01-31.
+# Baselined advisories:
+#   GHSA-ghv9-86vm-4v8m  cross-spawn 7.0.6 under worker-admanager →
+#                        @campfhir/safe-functions → eslint: command
+#                        injection when spawning batch files on Windows.
+#                        Every worker runs on Linux, and nothing spawns
+#                        through eslint at run time. Fixed in 7.1.0,
+#                        published 2026-11-28 after two years without a
+#                        release; left unlifted until it has settled.
+#                        Listed 2026-12-01. Next review: 2027-01-31.
 auditConfig:
-  ignoreGhsas: []
+  ignoreGhsas:
+    - GHSA-ghv9-86vm-4v8m
 patchedDependencies:
   '@tryjsky/v9u-smb2': patches/@tryjsky__v9u-smb2.patch
 overrides:

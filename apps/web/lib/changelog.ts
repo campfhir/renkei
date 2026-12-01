@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-01',
     entries: [
       {
+        kind: 'added',
+        title: 'A code chat can put the pipeline on its own branch',
+        detail:
+          'After saving a pipeline to the builder, a code chat can write its file into the branch it is already working on, so the pipeline travels with the chat’s other changes in one pull request instead of a separate branch each time. Nothing is committed or pushed until you say so; the Pipeline tab’s own pull request still works as before.',
+      },
+      {
+        kind: 'fixed',
+        title: 'A Bitbucket pipeline with two deploy steps for one environment runs',
+        detail:
+          'Bitbucket refused a pipeline whose branch had more than one deploy step, because the environment was named twice. The builder now writes such a branch as one stage that names the environment once, and every step in it gets the environment’s variables. Open the pipeline’s pull request again to pick it up.',
+      },
+      {
         kind: 'changed',
         title: 'Mirth channels and other definitions are edited as files',
         detail:

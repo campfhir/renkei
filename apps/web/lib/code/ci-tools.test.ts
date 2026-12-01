@@ -15,10 +15,10 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import { resourceCipher } from '@/lib/chat/content-crypto';
-import type { LocalToolContext } from '@/lib/chat/local-tools';
+import { errorResult, type LocalToolContext } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { createBlock, listBlocks, parseBlockPayload, publishBlock } from '@/lib/ci/blocks';
-import { ciTools } from './ci-tools';
+import { ciTools, type CiToolDeps } from './ci-tools';
 
 const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
 const environments = jest.requireMock<{ projectEnvironments: jest.Mock }>('@/lib/ci/environments');
@@ -34,11 +34,20 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   ...extra,
 });
 
+/** What code_pipeline_write put in the checkout, by path. */
+const checkout = new Map<string, string>();
+type WriteFile = NonNullable<CiToolDeps['writeFile']>;
+const writeFile = jest.fn<ReturnType<WriteFile>, Parameters<WriteFile>>(async (path, content) => {
+  checkout.set(path, content);
+  return { ok: true, said: '\n(diff)' };
+});
+
 const tool = (name: string) => {
   const found = ciTools({
     repoProvider: 'github',
     repoFullName: 'acme/site',
     origin: 'https://r.example',
+    writeFile,
   }).find((entry) => entry.def.name === name);
   if (!found) throw new Error(name);
   return found;
@@ -63,6 +72,7 @@ const hosted = {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  checkout.clear();
   registerDataStore(createMemoryDataStore());
   projects.getProjectRow.mockResolvedValue({
     id: PROJECT,
@@ -142,6 +152,88 @@ describe('code_pipeline_propose', () => {
       context()
     );
     expect(text(result)).toContain('not assigned to an environment');
+  });
+});
+
+describe('code_pipeline_write', () => {
+  const propose = () =>
+    tool('code_pipeline_propose').execute(
+      {
+        branch: 'main',
+        checks: [{ block: 'node-test', version: 1, inputs: {} }],
+        steps: [{ block: 'npm-publish', version: 1, inputs: {} }],
+      },
+      context()
+    );
+
+  it('writes the saved pipeline’s file into the checkout, uncommitted, and remembers it as the builder’s', async () => {
+    await propose();
+    const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
+    expect(result.isError).toBe(false);
+    expect(text(result)).toContain('.github/workflows/pipeline.yml in this checkout');
+    expect(text(result)).toContain('not committed or pushed');
+    const file = checkout.get('.github/workflows/pipeline.yml') ?? '';
+    expect(file).toMatch(/^# Built in Renkei/);
+    expect(file).toContain('npm publish');
+    // The deploy step reports to this Renkei, as the page's pull request has it.
+    expect(file).toContain('https://r.example/api/deployments/report');
+    const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
+    expect(saved?.writtenText).toBe(file);
+  });
+
+  it('keeps the pull request the page opened for the branch', async () => {
+    await propose();
+    await getDataStore().ciPipelines.markWritten(PROJECT, 'main', {
+      text: 'old',
+      pullRequestUrl: 'https://github.com/acme/site/pull/6',
+    });
+    await tool('code_pipeline_write').execute({ branch: 'main' }, context());
+    const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
+    expect(saved?.pullRequestUrl).toBe('https://github.com/acme/site/pull/6');
+    expect(saved?.writtenText).not.toBe('old');
+  });
+
+  it('writes nothing for a branch with no saved pipeline', async () => {
+    const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('no pipeline saved for main');
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the file cannot be written yet, and says why', async () => {
+    await getDataStore().ciPipelines.save(PROJECT, 'main', {
+      host: 'github',
+      spec: {
+        checks: [{ block: 'ghost', version: 1, inputs: {} }],
+        environments: [{ name: 'production', branch: 'main', steps: [] }],
+      },
+      updatedBy: 'ann',
+    });
+    const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain('no block ghost v1');
+    expect(writeFile).not.toHaveBeenCalled();
+    expect((await getDataStore().ciPipelines.get(PROJECT, 'main'))?.writtenText).toBeNull();
+  });
+
+  it('records nothing when the checkout refuses the write', async () => {
+    await propose();
+    writeFile.mockResolvedValueOnce({
+      ok: false,
+      result: errorResult('The sandbox is away.'),
+    });
+    const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
+    expect(text(result)).toBe('The sandbox is away.');
+    expect((await getDataStore().ciPipelines.get(PROJECT, 'main'))?.writtenText).toBeNull();
+  });
+
+  it('is not offered where there is no checkout to write to', () => {
+    const names = ciTools({
+      repoProvider: 'github',
+      repoFullName: 'acme/site',
+      origin: 'https://r.example',
+    }).map((entry) => entry.def.name);
+    expect(names).not.toContain('code_pipeline_write');
   });
 });
 

@@ -1249,6 +1249,11 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       repoProvider: binding.repoProvider,
       repoFullName: binding.repoFullName,
       origin: binding.origin,
+      writeFile: async (path, content) => {
+        const written = await sbWorkspaceWrite(target, { id: ref.id, path, content });
+        if (!written.ok) return { ok: false, result: failed(written.err) };
+        return { ok: true, said: await fencedDiffOf(written.val.path) };
+      },
     })
   );
   if (binding.salesforce) {

@@ -165,6 +165,7 @@ describe('the set', () => {
       'code_pipeline_request_secrets',
       'code_pipeline_set_variables',
       'code_pipeline_variables',
+      'code_pipeline_write',
       'code_pr_merge',
       'code_pr_status',
       'code_pr_subscribe',
