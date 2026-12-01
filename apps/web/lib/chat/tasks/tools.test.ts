@@ -73,10 +73,12 @@ async function call(
 }
 
 describe('the task tools', () => {
-  it('are built in: none asks for permission, and a sub-agent gets all but the wait', () => {
+  it('are built in: none asks for permission, and a sub-agent gets all but the two that suspend', () => {
     expect(taskTools().every((tool) => tool.readOnly === true)).toBe(true);
-    expect(subagentTaskTools().map((tool) => tool.def.name)).not.toContain(TASK_TOOL_NAMES.wait);
-    expect(subagentTaskTools()).toHaveLength(taskTools().length - 1);
+    const offered = subagentTaskTools().map((tool) => tool.def.name);
+    expect(offered).not.toContain(TASK_TOOL_NAMES.wait);
+    expect(offered).not.toContain(TASK_TOOL_NAMES.sleep);
+    expect(subagentTaskTools()).toHaveLength(taskTools().length - 2);
   });
 
   it('plan a task with its steps as subtasks, numbered in order', async () => {
@@ -226,6 +228,60 @@ describe('suspending on tasks', () => {
     expect(opened[0]).toContain('timed out');
   });
 
+  it('chat_sleep ends the turn and wakes the chat when the time has passed, not before', async () => {
+    const opened: string[] = [];
+    const open: OpenWakeTurn = async (input) => {
+      opened.push(input.text);
+      return { ok: true };
+    };
+    const { result, text } = await call(TASK_TOOL_NAMES.sleep, { minutes: 4 });
+    expect(endsTurn(result)).toBe(true);
+    expect(text).toContain('Sleeping for 4 minutes');
+    const wait = await getTaskWait(chatId);
+    expect(wait?.taskIds).toEqual([]);
+    expect(new Date(wait!.deadlineAt!).getTime() - Date.now()).toBeGreaterThan(3 * 60_000);
+    expect(await wakeIfReady(chatId, { open })).toBe(false);
+    expect(await wakeIfReady(chatId, { open, now: new Date(Date.now() + 5 * 60_000) })).toBe(true);
+    expect(opened).toEqual([
+      'Sleep finished: the time you asked to wait has passed. Carry on from here.',
+    ]);
+    expect(await getTaskWait(chatId)).toBeNull();
+  });
+
+  it('a sleep is not woken by a task finishing, and sleeps with tasks still open', async () => {
+    await call(TASK_TOOL_NAMES.create, { title: 'Mine to do', start: true });
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 2 });
+    await call(TASK_TOOL_NAMES.complete, { task: 1 });
+    await settle();
+    expect(startChatTurn).not.toHaveBeenCalled();
+    expect((await getTaskWait(chatId))?.taskIds).toEqual([]);
+  });
+
+  it('chat_sleep must be told how long', async () => {
+    const { result, text } = await call(TASK_TOOL_NAMES.sleep, {});
+    expect(endsTurn(result)).toBe(false);
+    expect(text).toContain('minutes');
+    expect(await getTaskWait(chatId)).toBeNull();
+  });
+
+  it('chat_task_wait with no task to watch sleeps for timeout_minutes; without one it is refused', async () => {
+    const refused = await call(TASK_TOOL_NAMES.wait, {});
+    expect(endsTurn(refused.result)).toBe(false);
+    expect(refused.text).toContain('give timeout_minutes');
+    expect(await getTaskWait(chatId)).toBeNull();
+
+    const slept = await call(TASK_TOOL_NAMES.wait, { timeout_minutes: 1 });
+    expect(endsTurn(slept.result)).toBe(true);
+    expect(slept.text).toContain('Sleeping for 1 minute.');
+    expect((await getTaskWait(chatId))?.taskIds).toEqual([]);
+
+    // Open tasks, but none named: a sleep all the same.
+    await call(TASK_TOOL_NAMES.create, { title: 'Still open', start: true });
+    const named = await call(TASK_TOOL_NAMES.wait, { tasks: [], timeout_minutes: 3 });
+    expect(named.text).toContain('Sleeping for 3 minutes');
+    expect((await getTaskWait(chatId))?.taskIds).toEqual([]);
+  });
+
   it('a chat mid-turn keeps its wait for that turn’s end', async () => {
     startChatTurn.mockResolvedValue(err('ALREADY_RUNNING'));
     await call(TASK_TOOL_NAMES.create, { title: 'Work', start: true });
@@ -237,6 +293,13 @@ describe('suspending on tasks', () => {
     // The turn ended (start-turn.ts looks again): now it wakes.
     startChatTurn.mockResolvedValue(ok({ turnId: 'turn-3' }));
     expect(await wakeIfReady(chatId)).toBe(true);
+  });
+
+  it('cancel calls a sleep off too', async () => {
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 10 });
+    const { text } = await call(TASK_TOOL_NAMES.wait, { cancel: true });
+    expect(text).toBe('Wait removed.');
+    expect(await getTaskWait(chatId)).toBeNull();
   });
 
   it('cancel removes the wait without waking', async () => {

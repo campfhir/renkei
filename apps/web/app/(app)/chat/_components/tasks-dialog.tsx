@@ -34,6 +34,7 @@ import {
   taskSections,
   taskSummary,
   tasksDialogReducer,
+  sleeping,
   waitSummary,
   type TaskAction,
 } from './tasks-dialog.model';
@@ -127,6 +128,7 @@ export default function TasksDialog({
     }
   };
   const waiting = waitSummary(state);
+  const asleep = sleeping(state);
   const deadline = when(state.wait?.deadlineAt ?? null);
   const sections = taskSections(state.tasks);
 
@@ -167,15 +169,18 @@ export default function TasksDialog({
               ))}
             </div>
           </div>
-          {waiting ? (
+          {waiting || asleep ? (
             <p
               data-tasks-wait
               className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
             >
               <Icon path={ICONS.clock} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                The assistant is paused, waiting on {waiting}. It picks up again when they finish
-                {deadline ? ` or at ${deadline}` : ''}.
+                {asleep
+                  ? `The assistant is asleep${deadline ? ` until ${deadline}` : ''}. It picks up again on its own.`
+                  : `The assistant is paused, waiting on ${waiting}. It picks up again when they finish${
+                      deadline ? ` or at ${deadline}` : ''
+                    }.`}
               </span>
             </p>
           ) : null}

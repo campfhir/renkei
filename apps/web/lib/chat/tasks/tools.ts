@@ -12,9 +12,11 @@
  *   chat_task_list      the plan as a tree
  *   chat_task_get       one task in full, result included
  *   chat_task_delete    remove one and its subtree
- *   chat_task_wait      suspend: end this turn, wake when tasks finish
+ *   chat_task_wait      suspend: end this turn, wake when tasks finish —
+ *                       or, with no task to watch, when the time has passed
+ *   chat_sleep          the same sleep under the name a model looks for
  *
- * A sub-agent gets all but chat_task_wait (`subagentTaskTools`): it
+ * A sub-agent gets all but the two that suspend (`subagentTaskTools`): it
  * reports progress on the task it was given, records its steps as
  * subtasks, and its report completes the task (chat-delegate.ts).
  *
@@ -63,6 +65,7 @@ export const TASK_TOOL_NAMES = {
   get: 'chat_task_get',
   delete: 'chat_task_delete',
   wait: 'chat_task_wait',
+  sleep: 'chat_sleep',
 } as const;
 
 /** Whether a tool is one of these — the thread and the delegate tell them apart by name. */
@@ -392,6 +395,39 @@ function eventsOf(value: unknown): WaitEvent[] | null {
   return events.length > 0 ? events : null;
 }
 
+/** A number the model gave, or null when it gave none. */
+function minutesOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Minutes as the wait's seconds: a minute at least, a day at most. */
+function waitSeconds(minutes: number): number {
+  return Math.round(Math.max(60, Math.min(WAIT_MAX_SECONDS, minutes * 60)));
+}
+
+function minutesText(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
+/** Suspend on the clock alone: a wait that watches no task, so only its deadline wakes the chat. */
+async function sleep(context: LocalToolContext, minutes: number) {
+  const timeoutSeconds = waitSeconds(minutes);
+  await suspendOnTasks({
+    chatId: context.chatId,
+    taskIds: [],
+    events: [...WAIT_EVENTS],
+    mode: 'all',
+    timeoutSeconds,
+    session: { subject: context.subject, roles: context.roles ?? [] },
+    now: now(),
+  });
+  return textResult(
+    `Sleeping for ${minutesText(timeoutSeconds)}. This reply ends here; you will be woken with a note when the time has passed.`,
+    { [END_TURN_META]: true }
+  );
+}
+
 function waitTool(): LocalTool {
   return {
     def: {
@@ -399,13 +435,14 @@ function waitTool(): LocalTool {
       description:
         'Suspend: end this reply now and be woken when tasks finish — like registering an event listener. Use it when the remaining work is happening elsewhere (a background sub-agent started with chat_delegate or code_delegate and `background`, or the person) and there is nothing useful to do until it lands. ' +
         'You are woken with a note naming each watched task and its result: by default when ALL of them have finished, or at once if one fails or is cancelled; `until` "any" wakes on the first that finishes with one of the `wake_on` outcomes. `timeout_minutes` (default 30, at most 1440) wakes you anyway. ' +
+        'With no task to watch — none open, or `tasks` empty — and `timeout_minutes` given, it sleeps: the reply ends and you are woken when that time has passed, which is how to wait for something outside the task list (a build, a deployment, a job elsewhere). ' +
         'If the tasks have already finished it answers at once instead. Say briefly to the person what you are waiting for before calling it; it must be your last call in the reply. `cancel` true removes the wait without waking.',
       inputSchema: {
         type: 'object',
         properties: {
           tasks: {
             ...REF_LIST_SCHEMA,
-            description: 'The tasks to watch; default every open task.',
+            description: 'The tasks to watch; default every open task. Empty to sleep.',
           },
           until: { type: 'string', enum: ['all', 'any'] },
           wake_on: {
@@ -429,7 +466,6 @@ function waitTool(): LocalTool {
       let watched: ChatTaskView[];
       if (input.tasks === undefined) {
         watched = tasks.filter((task) => !isFinished(task.status));
-        if (watched.length === 0) return errorResult('No open tasks to wait on.');
       } else {
         const list = Array.isArray(input.tasks) ? input.tasks : [input.tasks];
         watched = [];
@@ -438,16 +474,19 @@ function waitTool(): LocalTool {
           if (!task) return errorResult(`No task ${String(ref)} in this chat.`);
           if (!watched.includes(task)) watched.push(task);
         }
-        if (watched.length === 0) return errorResult('Name at least one task to wait on.');
+      }
+      const minutes = minutesOf(input.timeout_minutes);
+      if (watched.length === 0) {
+        if (minutes === null)
+          return errorResult(
+            'No open tasks to wait on. To wait on the clock alone, give timeout_minutes.'
+          );
+        return sleep(context, minutes);
       }
       const events = eventsOf(input.wake_on);
       if (!events) return errorResult('wake_on lists completed, failed or cancelled.');
       const mode = input.until === 'any' ? 'any' : 'all';
-      const minutes =
-        typeof input.timeout_minutes === 'number' && Number.isFinite(input.timeout_minutes)
-          ? input.timeout_minutes
-          : WAIT_DEFAULT_SECONDS / 60;
-      const timeoutSeconds = Math.round(Math.max(60, Math.min(WAIT_MAX_SECONDS, minutes * 60)));
+      const timeoutSeconds = waitSeconds(minutes ?? WAIT_DEFAULT_SECONDS / 60);
       const at = now();
       const ready = waitFiring(
         { taskIds: watched.map((task) => task.id), events, mode, deadlineAt: null },
@@ -470,9 +509,35 @@ function waitTool(): LocalTool {
           .map(taskRef)
           .join(
             ', '
-          )} finish (${events.join(', ')}), or ${Math.round(timeoutSeconds / 60)} minutes pass. This reply ends here; you will be woken with a note.`,
+          )} finish (${events.join(', ')}), or ${minutesText(timeoutSeconds)} pass. This reply ends here; you will be woken with a note.`,
         { [END_TURN_META]: true }
       );
+    },
+  };
+}
+
+/** chat_task_wait's sleep under its own name: a model that wants to sleep looks for one. */
+function sleepTool(): LocalTool {
+  return {
+    def: {
+      name: TASK_TOOL_NAMES.sleep,
+      description:
+        'Sleep: end this reply now and be woken when `minutes` have passed (1 to 1440). Use it to wait for something outside this chat — a build, a deployment, a job elsewhere — then look again; never run `sleep` in a command, which holds the reply open and can do nothing meanwhile. ' +
+        'The chat is free for the person to write in while you sleep. It replaces any wait this chat already has: to be woken when tasks finish, with a time limit, use chat_task_wait instead. ' +
+        'Say briefly to the person what you are waiting for before calling it; it must be your last call in the reply. chat_task_wait with `cancel` true calls a sleep off.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          minutes: { type: 'number', minimum: 1, maximum: WAIT_MAX_SECONDS / 60 },
+        },
+        required: ['minutes'],
+      },
+    },
+    readOnly: true,
+    async execute(input, context) {
+      const minutes = minutesOf(input.minutes);
+      if (minutes === null) return errorResult('Say how long to sleep: `minutes`, 1 to 1440.');
+      return sleep(context, minutes);
     },
   };
 }
@@ -488,10 +553,13 @@ export function taskTools(): LocalTool[] {
     getTool(),
     deleteTool(),
     waitTool(),
+    sleepTool(),
   ];
 }
 
-/** What a sub-agent gets: all but chat_task_wait — a sub-agent has no turn to suspend. */
+/** What a sub-agent gets: all but the two that suspend — a sub-agent has no turn to suspend. */
 export function subagentTaskTools(): LocalTool[] {
-  return taskTools().filter((tool) => tool.def.name !== TASK_TOOL_NAMES.wait);
+  return taskTools().filter(
+    (tool) => tool.def.name !== TASK_TOOL_NAMES.wait && tool.def.name !== TASK_TOOL_NAMES.sleep
+  );
 }

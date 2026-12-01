@@ -3,7 +3,9 @@
  *
  * `chat_task_wait` (tools.ts) ends the model's turn and leaves one wait on
  * the chat (`chat_task_waits`): which tasks it watches, which finishes
- * wake it, whether any or all must finish, and when it gives up. The chat
+ * wake it, whether any or all must finish, and when it gives up. A sleep
+ * (`chat_sleep`, or chat_task_wait with no task to watch) is the same wait
+ * naming no task: nothing but its deadline wakes it. The chat
  * is then idle — no turn running, nothing spent — like an event listener
  * registered and left. Whatever finishes a task (a background sub-agent
  * reporting, the person completing or cancelling one in the tasks dialog,
@@ -125,7 +127,7 @@ function scheduleTimer(chatId: string, subject: string, deadlineAt: Date | null,
   timers().set(chatId, timer);
 }
 
-/** Suspend the chat on these tasks, replacing any wait it had. */
+/** Suspend the chat on these tasks — on none, a sleep until the timeout — replacing any wait it had. */
 export async function suspendOnTasks(input: {
   chatId: string;
   taskIds: string[];
@@ -185,7 +187,7 @@ export async function wakeIfReady(
     text: wakeNoteText(firing, tasks),
   });
   if (opened.ok) {
-    logger.info("{actor}'s chat woke on its tasks ({reason}); a note turn was opened", {
+    logger.info("{actor}'s chat woke from its wait ({reason}); a note turn was opened", {
       component: 'chat/tasks',
       ...(await whoIs(wait.subject)),
       chatId,
@@ -207,7 +209,7 @@ export async function wakeIfReady(
     return false;
   }
   logger.warn(
-    "{actor}'s chat could not be woken on its tasks ({reason}); the wait was dropped and the chat will not be told",
+    "{actor}'s chat could not be woken from its wait ({reason}); the wait was dropped and the chat will not be told",
     {
       component: 'chat/tasks',
       ...(await whoIs(wait.subject)),

@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'The assistant can sleep instead of holding a reply open',
+        detail:
+          'When an assistant has to wait for something outside the chat, such as a build or a deployment, it can now end its reply and wake itself after a set number of minutes to look again. You can keep writing in the chat while it sleeps, and the Tasks dialog says when it will pick up again.',
+      },
+      {
+        kind: 'added',
         title: 'A code chat can put the pipeline on its own branch',
         detail:
           'After saving a pipeline to the builder, a code chat can write its file into the branch it is already working on, so the pipeline travels with the chat’s other changes in one pull request instead of a separate branch each time. Nothing is committed or pushed until you say so; the Pipeline tab’s own pull request still works as before.',

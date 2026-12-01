@@ -982,7 +982,9 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
           `Answers the exit code and both streams, up to maxChars (default ${EXEC_OUTPUT_DEFAULT_CHARS}) ` +
           'with the middle of long output omitted, then the files the working tree now has changed. ' +
           `A command is killed at timeoutSeconds (default 120, max ${EXEC_MAX_TIMEOUT_MS / 1000}) — ` +
-          'for a slow install or test suite, say so. For one file, the dedicated tools are cheaper ' +
+          'for a slow install or test suite, say so. Never `sleep` here to pass the time: to wait for ' +
+          'something elsewhere (a pipeline, a deployment), end the reply with chat_sleep and look ' +
+          'again when woken. For one file, the dedicated tools are cheaper ' +
           'and safer than a command: code_read_file, code_write_file, code_edit_file, code_delete_file, ' +
           'code_move_file. Git has its own: code_git_status, code_git_log, code_git_commit, ' +
           'code_git_push, code_git_pull, code_git_fetch, code_git_branch, code_git_rebase, ' +

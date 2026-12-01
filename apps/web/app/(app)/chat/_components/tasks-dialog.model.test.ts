@@ -6,6 +6,7 @@ import {
   taskActions,
   taskFacts,
   taskSections,
+  sleeping,
   taskSummary,
   tasksDialogReducer,
   waitSummary,
@@ -145,6 +146,38 @@ describe('the tasks dialog', () => {
     ]);
     expect(waitSummary(state)).toBe('all of #2, #3');
     expect(waitSummary(run([{ type: 'loaded', tasks: plan, wait: null }]))).toBeNull();
+  });
+
+  it('a chat asleep on the clock alone watches no task, and says so', () => {
+    const asleep = run([
+      {
+        type: 'loaded',
+        tasks: plan,
+        wait: {
+          taskIds: [],
+          events: ['completed'],
+          mode: 'all',
+          deadlineAt: '2026-11-06T12:04:00.000Z',
+        },
+      },
+    ]);
+    expect(sleeping(asleep)).toBe(true);
+    expect(waitSummary(asleep)).toBeNull();
+    expect(shouldPoll(asleep)).toBe(true);
+    const onTasks = run([
+      {
+        type: 'loaded',
+        tasks: plan,
+        wait: {
+          taskIds: ['t2'],
+          events: ['completed'],
+          mode: 'all',
+          deadlineAt: '2026-11-06T12:04:00.000Z',
+        },
+      },
+    ]);
+    expect(sleeping(onTasks)).toBe(false);
+    expect(sleeping(run([{ type: 'loaded', tasks: plan, wait: null }]))).toBe(false);
   });
 
   it('keeps asking while work is under way or the chat is waiting, and stops once all is settled', () => {
