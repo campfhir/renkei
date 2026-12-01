@@ -18,6 +18,11 @@
  * branch, with the person's own grant on the host, so the repository's
  * branch rules and reviews apply. While that pull request is open,
  * opening it again adds a commit to it rather than starting another.
+ *
+ * A code chat has a second way (code_pipeline_write): the same file,
+ * written into the chat's own checkout and left uncommitted, so it travels
+ * with the chat's other changes on its working branch and reaches the
+ * branch through that work's pull request (builtPipelineFile).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -429,15 +434,21 @@ interface HostWrite {
   now: Date;
 }
 
+/** How Bitbucket's step tokens will name this repository, kept for the deploy reports. */
+async function rememberBitbucketRepo(caller: Caller, project: CodeRepoProject): Promise<void> {
+  const base = repoBase(project.repo.fullName);
+  if (!base) return;
+  const repository = await bbJson(bitbucketAuthOf(caller), ['repository'], base);
+  const uuid = repository.ok ? str(repository.body.uuid) : '';
+  if (uuid) await getDataStore().ciPipelines.setRepoKey(project.id, bareUuid(uuid));
+}
+
 async function openBitbucket(write: HostWrite): Promise<OpenOutcome> {
   const auth = bitbucketAuthOf(write.caller);
   const { fullName } = write.project.repo;
   const base = repoBase(fullName);
   if (!base) return { ok: false, status: 400, error: 'The repository name is not usable.' };
-  // How Bitbucket's step tokens will name this repository, for the deploy reports.
-  const repository = await bbJson(auth, ['repository'], base);
-  const uuid = repository.ok ? str(repository.body.uuid) : '';
-  if (uuid) await getDataStore().ciPipelines.setRepoKey(write.project.id, bareUuid(uuid));
+  await rememberBitbucketRepo(write.caller, write.project);
   const adapter = bitbucketHostAdapter(write.caller);
   const open = await adapter.listPullRequests(fullName, { state: 'open', max: 50 });
   const existing = open.ok
@@ -565,6 +576,64 @@ async function openGithub(write: HostWrite): Promise<OpenOutcome> {
   };
 }
 
+/** The file for a pipeline, from the blocks and targets as they are now, reporting to this Renkei. */
+async function renderBuilt(spec: PipelineSpec, host: Host, origin: string) {
+  const [blocks, targets] = await Promise.all([builderBlocks(spec), builderTargets()]);
+  const rendered = renderPipeline(spec, {
+    host,
+    block: (key, version) => blocks.find((b) => b.key === key && b.version === version) ?? null,
+    target: (name) => targets.find((t) => t.name === name)?.labels ?? null,
+    report: reportTo(origin),
+  });
+  return { blocks, rendered };
+}
+
+export type BuiltFile =
+  { ok: true; path: string; text: string } | { ok: false; error: string; problems?: string[] };
+
+/**
+ * The file for the pipeline saved for the branch, and where it goes in
+ * the repository: what a chat writes into its checkout. Nothing is
+ * written or recorded here; `markPipelineWritten` records it once the
+ * file is in the checkout.
+ */
+export async function builtPipelineFile(
+  caller: Caller,
+  project: CodeRepoProject
+): Promise<BuiltFile> {
+  const host = hostOf(project.repo.provider);
+  if (!host) return { ok: false, error: 'The repository is on neither host.' };
+  const branch = project.repo.branch;
+  const saved = await getDataStore().ciPipelines.get(project.id, branch);
+  if (!saved) {
+    return { ok: false, error: `The builder has no pipeline saved for ${branch} yet.` };
+  }
+  const spec = readPipelineSpec(saved.spec);
+  if (!spec.ok) {
+    return { ok: false, error: 'The saved pipeline does not read.', problems: spec.errors };
+  }
+  const { rendered } = await renderBuilt(spec.value, host, caller.origin);
+  if (!rendered.ok) {
+    return { ok: false, error: 'The file cannot be written yet.', problems: rendered.errors };
+  }
+  return { ok: true, path: PIPELINE_FILE[host], text: rendered.value };
+}
+
+/** Record the file a chat wrote into its checkout as the builder's last, keeping its pull request. */
+export async function markPipelineWritten(
+  caller: Caller,
+  project: CodeRepoProject,
+  text: string
+): Promise<void> {
+  const store = getDataStore().ciPipelines;
+  const saved = await store.get(project.id, project.repo.branch);
+  await store.markWritten(project.id, project.repo.branch, {
+    text,
+    pullRequestUrl: saved?.pullRequestUrl ?? null,
+  });
+  if (hostOf(project.repo.provider) === 'bitbucket') await rememberBitbucketRepo(caller, project);
+}
+
 /**
  * Save the branch's pipeline, render it, and put the file in a pull
  * request against the branch — a new one, or a commit on the builder's own
@@ -579,13 +648,7 @@ export async function openPipelinePullRequest(
   const host = hostOf(project.repo.provider);
   if (!host) return { ok: false, status: 409, error: 'The repository is on neither host.' };
   const base = project.repo.branch;
-  const [blocks, targets] = await Promise.all([builderBlocks(spec), builderTargets()]);
-  const rendered = renderPipeline(spec, {
-    host,
-    block: (key, version) => blocks.find((b) => b.key === key && b.version === version) ?? null,
-    target: (name) => targets.find((t) => t.name === name)?.labels ?? null,
-    report: reportTo(caller.origin),
-  });
+  const { blocks, rendered } = await renderBuilt(spec, host, caller.origin);
   if (!rendered.ok) {
     return {
       ok: false,

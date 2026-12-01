@@ -58,6 +58,7 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_pipeline_request_secrets: { label: 'Ask for pipeline secrets' },
   code_ci_blocks: { label: 'Building blocks' },
   code_pipeline_propose: { label: 'Propose pipeline' },
+  code_pipeline_write: { label: 'Write pipeline file' },
   code_ci_block_draft: { label: 'Draft building block' },
   code_git_cleanup_branch: { label: 'Clean up branch' },
   code_pr_subscribe: { label: 'Watch pull request' },

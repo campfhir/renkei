@@ -14,12 +14,17 @@
  *   to fix. Nothing reaches the repository: the person opens the pull
  *   request from the page. The answer names the secrets the pipeline reads,
  *   for code_pipeline_request_secrets to ask the person for.
+ * - code_pipeline_write writes the file for a branch's saved pipeline into
+ *   the chat's checkout, uncommitted: it goes with the chat's other changes
+ *   on its working branch, and is committed and pushed only when the chat
+ *   is told to, instead of on a branch and pull request of its own.
  * - code_ci_block_draft (operators only) saves a block for every project as
  *   a draft in the catalogue, for an operator to review and publish — never
  *   published from a chat.
  */
 
 import type { BlockDefinition, PipelineSpec } from '@renkei/ci-blocks';
+import type { McpToolResult } from '@renkei/mcp-client';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { getProjectRow } from '@/lib/chat/projects';
@@ -33,7 +38,9 @@ import { readBuildingBlockProposal, readPipelineProposal } from '@/lib/ci/pipeli
 import {
   builderBlocks,
   builderTargets,
+  builtPipelineFile,
   hostOf,
+  markPipelineWritten,
   onBranch,
   savePipeline,
   type BuilderBlock,
@@ -43,11 +50,21 @@ export interface CiToolDeps {
   repoProvider: string;
   repoFullName: string;
   origin: string;
+  /**
+   * Write one file into the chat's checkout: what it says of the write (the
+   * file's diff), or the failure as the chat reads it. Without it there is
+   * no code_pipeline_write.
+   */
+  writeFile?: (
+    path: string,
+    content: string
+  ) => Promise<{ ok: true; said: string } | { ok: false; result: McpToolResult }>;
 }
 
 export const CI_TOOL_NAMES = {
   blocks: 'code_ci_blocks',
   propose: 'code_pipeline_propose',
+  write: 'code_pipeline_write',
   draftBlock: 'code_ci_block_draft',
 } as const;
 
@@ -111,7 +128,75 @@ export function secretsOf(spec: PipelineSpec, blocks: BuilderBlock[]): string[] 
 export function ciTools(deps: CiToolDeps): LocalTool[] {
   const host = hostOf(deps.repoProvider);
   if (!host) return [];
+  const { writeFile } = deps;
+  const write: LocalTool[] = writeFile
+    ? [
+        {
+          def: {
+            name: CI_TOOL_NAMES.write,
+            description:
+              'Write the file for a branch’s saved pipeline (code_pipeline_propose) into this ' +
+              'checkout: bitbucket-pipelines.yml, or the GitHub Actions workflow. Use it when the ' +
+              'pipeline should go with this chat’s other changes on its working branch instead ' +
+              'of a branch and pull request of its own from the Pipeline tab. It commits and ' +
+              'pushes nothing: commit it with the rest of the work, and push only when the ' +
+              'person says so. Do not edit the file by hand; change the pipeline with ' +
+              'code_pipeline_propose and write it again.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                branch: {
+                  type: 'string',
+                  description:
+                    'The branch whose pipeline this is: the one the work will merge into, not this chat’s working branch.',
+                },
+              },
+              required: ['branch'],
+            },
+          },
+          async execute(input, context) {
+            if (context.readOnly) return errorResult('The organization is in read-only mode.');
+            if (!context.projectId) return errorResult('This chat is not in a code project.');
+            const branch = typeof input.branch === 'string' ? input.branch.trim() : '';
+            if (!branch) return errorResult('Name the branch whose pipeline this is.');
+            const project = await getProjectRow(context.projectId);
+            if (!project?.repo) return errorResult('This project has no repository.');
+            const caller = { subject: context.subject, origin: deps.origin };
+            const repoProject = onBranch({ ...project, repo: project.repo }, branch);
+            const built = await builtPipelineFile(caller, repoProject);
+            if (!built.ok) {
+              return errorResult(
+                [built.error, ...(built.problems ?? []).map((problem) => `- ${problem}`)].join(
+                  '\n'
+                ) + '\nNothing was written. Save the pipeline with code_pipeline_propose first.'
+              );
+            }
+            const written = await writeFile(built.path, built.text);
+            if (!written.ok) return written.result;
+            await markPipelineWritten(caller, repoProject, built.text);
+            recordAuditEvent({
+              actorSubject: context.subject,
+              action: 'ci.pipeline_written',
+              targetKind: 'code_project',
+              targetLabel: project.name,
+              details: {
+                projectId: context.projectId,
+                repository: deps.repoFullName,
+                branch,
+                file: built.path,
+                via: 'chat',
+              },
+            });
+            return textResult(
+              `Wrote ${branch}’s pipeline to ${built.path} in this checkout. It is not committed or pushed: commit it with the rest of the work, and push when the person says so. It takes effect once it is merged into ${branch}.` +
+                written.said
+            );
+          },
+        },
+      ]
+    : [];
   return [
+    ...write,
     {
       def: {
         name: CI_TOOL_NAMES.blocks,
@@ -238,7 +323,10 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
             secrets.length > 0
               ? `It reads these secrets: ${secrets.join(', ')}. Check code_pipeline_variables (environment ${environment.name}) and ask for the missing ones with code_pipeline_request_secrets.`
               : '',
-            `The person reviews it and opens the pull request on the Pipeline tab of ${deps.origin}/code/${context.projectId}/environments (branch ${branch}).`,
+            `The person reviews it and opens the pull request on the Pipeline tab of ${deps.origin}/code/${context.projectId}/environments (branch ${branch}).` +
+              (writeFile
+                ? ` Or, to carry it with this chat’s other changes, write its file into this checkout with ${CI_TOOL_NAMES.write}.`
+                : ''),
           ]
             .filter(Boolean)
             .join('\n\n')

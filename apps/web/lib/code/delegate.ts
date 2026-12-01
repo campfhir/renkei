@@ -107,6 +107,7 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   // The branch's saved pipeline and the organization's catalogue are shared
   // with the person's builder page: the orchestrator writes them.
   'code_pipeline_propose',
+  'code_pipeline_write',
   'code_ci_block_draft',
   // Deleting a branch on the remote (and the chat's worktree with its own)
   // is the orchestrator's last step, once everything is merged.

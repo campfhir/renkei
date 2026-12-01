@@ -197,6 +197,8 @@ export type AuditAction =
   | 'ci.health_token_issued'
   | 'ci.health_token_revoked'
   | 'ci.pipeline_saved'
+  /** A chat wrote a branch's built pipeline file into its checkout, uncommitted. */
+  | 'ci.pipeline_written'
   | 'ci.pipeline_pull_request'
   | 'ci.promotion_opened'
   | 'ci.promotion_merged'
