@@ -68,7 +68,7 @@ export interface ComposerState<F extends NamedFile = NamedFile> {
   /** In a project: files waiting for the person to say where they go. */
   pendingDrop: F[] | null;
   dropChoice: DropDestination;
-  /** The destination this browser remembers for the project; the switch shows it, off until there is one. */
+  /** The destination this browser remembers for the project; the switch shows it, on until there is one. */
   remembered: DropDestination | null;
   /** Send was pressed while files were still being placed: send once they have uploaded. */
   sendWhenUploaded: boolean;
@@ -542,9 +542,12 @@ export function otherDestination(destination: DropDestination): DropDestination 
   return destination === 'project' ? 'message' : 'project';
 }
 
-/** Where the switch points: the remembered destination, the message only until there is one. */
+/**
+ * Where the switch points: the remembered destination, and until there is
+ * one the project's artifacts, the answer the question starts on too.
+ */
 export function switchDestination(remembered: DropDestination | null): DropDestination {
-  return remembered ?? 'message';
+  return remembered ?? 'project';
 }
 
 /**

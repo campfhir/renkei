@@ -363,9 +363,9 @@ describe('in a project: where dropped files go', () => {
       picked: true,
     });
     const first = filesChosen(initialComposer(undefined), files(1), picked(null));
-    expect(first).toMatchObject({ type: 'uploadStarted', keep: false });
-    const kept = filesChosen(initialComposer(undefined), files(1), picked('project'));
-    expect(kept).toMatchObject({ type: 'uploadStarted', keep: true });
+    expect(first).toMatchObject({ type: 'uploadStarted', keep: true });
+    const message = filesChosen(initialComposer(undefined), files(1), picked('message'));
+    expect(message).toMatchObject({ type: 'uploadStarted', keep: false });
   });
 
   it('a remembered answer is used without asking', () => {
@@ -414,10 +414,10 @@ describe('in a project: where dropped files go', () => {
     expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('project');
   });
 
-  it('before any answer the switch reads off, the message only, and a press turns it on', () => {
-    expect(switchDestination(null)).toBe('message');
-    expect(dropSwitch(null).on).toBe(false);
-    expect(run([{ type: 'dropSwitched' }]).remembered).toBe('project');
+  it('before any answer the switch reads on, artifacts like the question, and a press turns it off', () => {
+    expect(switchDestination(null)).toBe('project');
+    expect(dropSwitch(null).on).toBe(true);
+    expect(run([{ type: 'dropSwitched' }]).remembered).toBe('message');
   });
 
   it('cancelling the question drops the files and any send waiting on them', () => {
