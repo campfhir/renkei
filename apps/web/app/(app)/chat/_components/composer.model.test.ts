@@ -29,6 +29,7 @@ import {
   queueRow,
   readyToSendAfterUpload,
   dropSwitch,
+  switchDestination,
   sendButton,
   sendStep,
   stopBesideSend,
@@ -346,7 +347,7 @@ describe('in a project: where dropped files go', () => {
     threshold: THRESHOLD,
   });
 
-  it('asks the first time, starting on "keep it in the project"', () => {
+  it('asks the first time files are dropped or pasted, starting on "keep it in the project"', () => {
     const chosen = files(2);
     const action = filesChosen(initialComposer(undefined), chosen, inProject(null));
     expect(action).toEqual({ type: 'destinationAsked', files: chosen });
@@ -354,6 +355,17 @@ describe('in a project: where dropped files go', () => {
     expect(asked.dropChoice).toBe('project');
     expect(dropQuestion(asked.pendingDrop!)).toBe('Where should these 2 files go?');
     expect(dropQuestion([file('cv.pdf')])).toBe('Where should cv.pdf go?');
+  });
+
+  it('files picked through the paperclip never ask: they go where its switch points', () => {
+    const picked = (remembered: 'project' | 'message' | null) => ({
+      ...inProject(remembered),
+      picked: true,
+    });
+    const first = filesChosen(initialComposer(undefined), files(1), picked(null));
+    expect(first).toMatchObject({ type: 'uploadStarted', keep: false });
+    const kept = filesChosen(initialComposer(undefined), files(1), picked('project'));
+    expect(kept).toMatchObject({ type: 'uploadStarted', keep: true });
   });
 
   it('a remembered answer is used without asking', () => {
@@ -402,8 +414,10 @@ describe('in a project: where dropped files go', () => {
     expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('project');
   });
 
-  it('there is nothing to switch before the first answer', () => {
-    expect(run([{ type: 'dropSwitched' }]).remembered).toBeNull();
+  it('before any answer the switch reads off, the message only, and a press turns it on', () => {
+    expect(switchDestination(null)).toBe('message');
+    expect(dropSwitch(null).on).toBe(false);
+    expect(run([{ type: 'dropSwitched' }]).remembered).toBe('project');
   });
 
   it('cancelling the question drops the files and any send waiting on them', () => {

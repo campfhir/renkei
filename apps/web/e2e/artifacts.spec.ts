@@ -531,34 +531,6 @@ test('a project page: the Artifacts card, and attaching from the library', async
   await expect(card.getByText(/generated in/)).toBeVisible();
 });
 
-/**
- * A file picked with the composer's paperclip, as a person picks one (a
- * built page can hold a hidden copy of the composer, so the button on
- * screen is the one pressed).
- */
-async function attach(
-  page: Page,
-  file: { name: string; mimeType: string; buffer: Buffer }
-): Promise<void> {
-  const chooser = page.waitForEvent('filechooser');
-  // A narrow composer (a phone) folds Attach into its "+" menu.
-  const tools = page
-    .getByRole('button', { name: 'Files, prompts and voice' })
-    .filter({ visible: true });
-  if (await tools.isVisible()) {
-    await tools.click();
-    await page.getByRole('menuitem', { name: 'Attach a file' }).click();
-  } else {
-    // Once the project's destination is remembered the paperclip opens a
-    // menu holding its switch, and Attach a file is a row of it.
-    const clip = page.getByRole('button', { name: 'Attach a file' }).filter({ visible: true });
-    const opensMenu = (await clip.getAttribute('aria-haspopup')) === 'menu';
-    await clip.click();
-    if (opensMenu) await page.getByRole('menuitem', { name: 'Attach a file' }).click();
-  }
-  await (await chooser).setFiles(file);
-}
-
 test('phone: the library and the project card fit the viewport', async ({
   page,
   request,
@@ -615,7 +587,8 @@ test('phone: the library and the project card fit the viewport', async ({
   await shot(page, testInfo, 'artifacts-14-phone-picker');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  // The chooser in a project chat, and the remembered control (in the tools menu here).
+  // A file dropped in a project chat asks where it goes; the answer shows
+  // on the switch (in the tools menu here).
   await page.goto(`/chat/${f.chatId}`);
   await expect(
     page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
@@ -625,11 +598,19 @@ test('phone: the library and the project card fit the viewport', async ({
   const kept = page.waitForRequest(
     (sent) => sent.method() === 'PUT' && new URL(sent.url()).pathname === '/api/chat/attachments'
   );
-  await attach(page, {
-    name: 'retry-policy.md',
-    mimeType: 'text/markdown',
-    buffer: Buffer.from('# Retries\n\nExponential, with jitter.'),
+  const transfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(
+      new File(['# Retries\n\nExponential, with jitter.'], 'retry-policy.md', {
+        type: 'text/markdown',
+      })
+    );
+    return transfer;
   });
+  await page
+    .getByRole('textbox', { name: 'Message' })
+    .filter({ visible: true })
+    .dispatchEvent('drop', { dataTransfer: transfer });
   const chooser = page
     .getByRole('group', { name: 'Where should the files go?' })
     .filter({ visible: true });

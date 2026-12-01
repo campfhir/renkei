@@ -68,7 +68,7 @@ export interface ComposerState<F extends NamedFile = NamedFile> {
   /** In a project: files waiting for the person to say where they go. */
   pendingDrop: F[] | null;
   dropChoice: DropDestination;
-  /** The destination this browser remembers for the project, shown as a switch so it can be changed. */
+  /** The destination this browser remembers for the project; the switch shows it, off until there is one. */
   remembered: DropDestination | null;
   /** Send was pressed while files were still being placed: send once they have uploaded. */
   sendWhenUploaded: boolean;
@@ -254,10 +254,7 @@ export function composerReducer<F extends NamedFile>(
     case 'dropCancelled':
       return { ...state, pendingDrop: null, sendWhenUploaded: false };
     case 'dropSwitched':
-      // Nothing to switch before the first answer: the question asks then.
-      return state.remembered
-        ? { ...state, remembered: otherDestination(state.remembered) }
-        : state;
+      return { ...state, remembered: otherDestination(switchDestination(state.remembered)) };
     case 'batchConfirmed': {
       const files = state.pendingBatch;
       if (!files) return state;
@@ -364,7 +361,9 @@ export function composerReducer<F extends NamedFile>(
 
 /**
  * Where a choice of files goes. In a project whose destination this
- * browser does not remember, the person is asked first; otherwise past the
+ * browser does not remember, files that were dropped or pasted ask first;
+ * files picked through the paperclip do not, since its menu holds the
+ * switch: they go where the switch points. Otherwise past the
  * threshold (files staged, uploading and chosen together) they are asked
  * whether a mass upload is wanted — slow, and its files reach the model as
  * a list, not inline text; otherwise the files upload at once.
@@ -372,16 +371,22 @@ export function composerReducer<F extends NamedFile>(
 export function filesChosen<F extends NamedFile>(
   state: ComposerState<F>,
   files: F[],
-  context: { inProject: boolean; remembered: DropDestination | null; threshold: number }
+  context: {
+    inProject: boolean;
+    remembered: DropDestination | null;
+    threshold: number;
+    /** Chosen in the file picker (the paperclip), not dropped or pasted. */
+    picked?: boolean;
+  }
 ): ComposerAction<F> | null {
   if (files.length === 0) return null;
-  if (context.inProject && context.remembered === null) {
+  if (context.inProject && context.remembered === null && !context.picked) {
     return { type: 'destinationAsked', files };
   }
   return proceedWith(
     state,
     files,
-    context.inProject && context.remembered === 'project',
+    context.inProject && switchDestination(context.remembered) === 'project',
     context.threshold
   );
 }
@@ -537,12 +542,17 @@ export function otherDestination(destination: DropDestination): DropDestination 
   return destination === 'project' ? 'message' : 'project';
 }
 
+/** Where the switch points: the remembered destination, the message only until there is one. */
+export function switchDestination(remembered: DropDestination | null): DropDestination {
+  return remembered ?? 'message';
+}
+
 /**
- * The remembered destination as a switch: on keeps uploads in the
- * project's artifacts, off attaches them to the message only.
+ * The destination as a switch: on keeps uploads in the project's
+ * artifacts, off attaches them to the message only.
  */
-export function dropSwitch(remembered: DropDestination): { on: boolean; name: string } {
-  return { on: remembered === 'project', name: 'Keep uploads in artifacts' };
+export function dropSwitch(remembered: DropDestination | null): { on: boolean; name: string } {
+  return { on: switchDestination(remembered) === 'project', name: 'Keep uploads in artifacts' };
 }
 
 /** The uploaded files still waiting on OCR, by id. */

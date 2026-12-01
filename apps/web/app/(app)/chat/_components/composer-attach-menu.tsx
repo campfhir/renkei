@@ -3,10 +3,9 @@
 /**
  * The composer's paperclip where it is a button of its own (a composer
  * wide enough not to fold its tools into "+"). It attaches a file at
- * once — until this browser remembers where the project's uploads go:
- * then it opens a menu of two rows, Attach a file and the switch for
- * that destination, so the switch has a home without a control of its
- * own in the row. Open and closed are composer-tools-menu.model.ts's.
+ * once, except in a project's chat: there it opens a menu of two rows,
+ * Attach a file and the switch for where uploads go, so a file picked
+ * here needs no question about it. Open and closed are composer-tools-menu.model.ts's.
  */
 
 import { useCallback, useReducer, useRef } from 'react';
@@ -29,7 +28,7 @@ export default function ComposerAttachMenu({
 }: {
   disabled: boolean;
   onAttach: () => void;
-  /** The switch for where uploads go, once this browser remembers an answer: on keeps them in artifacts. */
+  /** The switch for where uploads go, in a project's chat: on keeps them in artifacts. */
   drop: { name: string; on: boolean; onSwitch: () => void } | null;
   /** Where the composer hides the paperclip (folded into "+" when narrow). */
   className: string;

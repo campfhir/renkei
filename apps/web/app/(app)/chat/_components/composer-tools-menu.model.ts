@@ -39,16 +39,16 @@ export type ToolsMenuItem = 'drop' | 'attach' | 'prompts' | 'voice';
 
 /**
  * The first level's items, in order: the switch for where uploads go only
- * once this browser remembers an answer, Attach only where files are taken, Voice
+ * in a project's chat, Attach only where files are taken, Voice
  * only with a speaker menu.
  */
 export function menuItems(context: {
   canAttach: boolean;
   hasVoice: boolean;
-  remembersDrop?: boolean;
+  inProject?: boolean;
 }): ToolsMenuItem[] {
   return [
-    ...(context.remembersDrop ? (['drop'] as const) : []),
+    ...(context.inProject ? (['drop'] as const) : []),
     ...(context.canAttach ? (['attach'] as const) : []),
     'prompts',
     ...(context.hasVoice ? (['voice'] as const) : []),

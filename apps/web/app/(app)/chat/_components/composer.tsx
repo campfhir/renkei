@@ -62,6 +62,7 @@ import {
   readyToSendAfterUpload,
   dropSwitch,
   otherDestination,
+  switchDestination,
   sendButton,
   sendStep,
   stagingRow,
@@ -433,14 +434,24 @@ export default function Composer({
   );
 
   const upload = useCallback(
-    (files: FileList | File[]) => {
-      // In a project, where a file goes is the person's call, made once
-      // per project and remembered in this browser until they flip its switch.
+    (files: FileList | File[], via: 'picker' | 'drop' = 'drop') => {
+      // In a project, where a file goes is the person's call, remembered
+      // per project in this browser. The paperclip's menu holds the switch,
+      // so a file picked there goes where it points and that is remembered;
+      // a dropped or pasted file had no such chance, and asks the first time.
+      const stored = project ? rememberedDropChoice(project.id) : null;
+      const picked = via === 'picker';
+      if (project && picked && files.length > 0 && stored === null) {
+        const choice = switchDestination(stored);
+        rememberDropChoice(project.id, choice);
+        dispatch({ type: 'rememberedLoaded', choice });
+      }
       place(
         filesChosen(state, [...files], {
           inProject: Boolean(project),
-          remembered: project ? rememberedDropChoice(project.id) : null,
+          remembered: stored,
           threshold: massUploadThreshold,
+          picked,
         })
       );
     },
@@ -456,11 +467,11 @@ export default function Composer({
   }, [pendingDrop, project, dropChoice, state, massUploadThreshold, place]);
 
   const switchDrop = useCallback(() => {
-    if (!project || !remembered) return;
-    rememberDropChoice(project.id, otherDestination(remembered));
+    if (!project) return;
+    rememberDropChoice(project.id, otherDestination(switchDestination(remembered)));
     dispatch({ type: 'dropSwitched' });
   }, [project, remembered]);
-  const dropControl = project && remembered ? dropSwitch(remembered) : null;
+  const dropControl = project ? dropSwitch(remembered) : null;
   const dropMenu = dropControl
     ? { name: dropControl.name, on: dropControl.on, onSwitch: switchDrop }
     : null;
@@ -919,7 +930,7 @@ export default function Composer({
             multiple
             className="hidden"
             onChange={(event) => {
-              if (event.target.files) upload(event.target.files);
+              if (event.target.files) upload(event.target.files, 'picker');
               event.target.value = '';
             }}
           />
