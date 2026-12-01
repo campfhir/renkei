@@ -10,6 +10,8 @@ const ALERT = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const TEMPLATE = 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const TASK = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const RESOURCE = 'eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+/** A staged file: the document an act sends is named by its id, which a card never shows. */
+const FILE = 'ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 const build = (tool: string, args: Record<string, unknown>, names: Record<string, string> = {}) => {
   const builder = PREVIEW_BUILDERS[tool];
@@ -66,12 +68,17 @@ const CASES: [string, Record<string, unknown>, string[]][] = [
     [CHANNEL],
   ],
   ['mirth_reload_resource', { instanceId: INSTANCE, resourceId: RESOURCE }, [RESOURCE]],
-  ['mirth_update_user', { instanceId: INSTANCE, userId: 42, user: '<user/>' }, ['42']],
-  ['mirth_update_alert', { instanceId: INSTANCE, alertId: ALERT, alertModel: '<a/>' }, [ALERT]],
+  ['mirth_update_user', { instanceId: INSTANCE, userId: 42, userFileId: FILE }, ['42', FILE]],
+  [
+    'mirth_update_alert',
+    { instanceId: INSTANCE, alertId: ALERT, alertModelFileId: FILE },
+    [ALERT, FILE],
+  ],
+  ['mirth_import_channel', { instanceId: INSTANCE, channelFileId: FILE }, [FILE]],
   [
     'mirth_update_code_template',
-    { instanceId: INSTANCE, codeTemplateId: TEMPLATE, codeTemplate: '<t/>' },
-    [TEMPLATE],
+    { instanceId: INSTANCE, codeTemplateId: TEMPLATE, codeTemplateFileId: FILE },
+    [TEMPLATE, FILE],
   ],
   ['mirth_cancel_database_task', { instanceId: INSTANCE, databaseTaskId: TASK }, [TASK]],
   [

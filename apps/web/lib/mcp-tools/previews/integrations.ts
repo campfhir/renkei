@@ -7,7 +7,7 @@
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder, PreviewSpec } from './card';
-import { clip, count, record, records, ref, show, strings, text, yes } from './card';
+import { clip, count, named, record, records, ref, show, strings, text, yes } from './card';
 import { labelOr, labelsOr } from './readable';
 
 type Args = Record<string, unknown>;
@@ -253,7 +253,9 @@ export const INTEGRATION_PREVIEWS: Record<string, PreviewBuilder> = {
   }),
 
   mirth_import_channel: (args, names) => {
-    const xml = text(args.channelXml);
+    // The document is in a staged file; the lookup read it for the card.
+    const xml = named(names, 'xml', args.channelFileId);
+    const length = Number(named(names, 'xml length', args.channelFileId)) || xml.length;
     return {
       verb: 'Import',
       tone: 'caution',
@@ -266,8 +268,8 @@ export const INTEGRATION_PREVIEWS: Record<string, PreviewBuilder> = {
         mode: 'create',
         type: 'Channel',
         title: xmlName(xml) || 'Unnamed channel',
-        body: clip(xml, 1500),
-        bodyLabel: `Channel definition (${xml.length.toLocaleString('en')} characters)`,
+        body: xml ? clip(xml, 1500) : 'A staged file; its contents could not be shown here.',
+        bodyLabel: `Channel definition (${length.toLocaleString('en')} characters)`,
         versionNote:
           'A channel that already exists on the server is overwritten; a new one is created undeployed.',
       },

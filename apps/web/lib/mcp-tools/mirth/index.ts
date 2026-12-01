@@ -31,6 +31,13 @@
  * server…) are additionally preview + confirm on a card, whatever the
  * permission says: a human click sits between the model and the act.
  *
+ * An XML document — a channel, an alert, a user as the Administrator
+ * exports it — never passes through the model, in either direction
+ * (staged-xml.ts): a read stages it in the caller's scratch space and
+ * answers the file's id, a write takes the id of a staged file. What a
+ * tool builds itself from plain values (the configuration map, the global
+ * scripts) is not a document the model writes, and stays an argument.
+ *
  * Shape the curated tools by the QUESTION a person asks, not by the route
  * that answers it: "which channels does no alert watch", "what sends to
  * localhost:8888", "who writes to the collector". Such a tool fetches what
@@ -70,6 +77,7 @@ import type { MirthAuth } from './mirth-auth';
 import { registerOperationTools, xstreamValue, type OperationRuntime } from './operations';
 import { logger } from '@/lib/logger';
 import { registerMirthPreviewLookups } from './preview-lookups';
+import { sandboxXmlFiles, stagedLine, type XmlFiles } from './staged-xml';
 import { phiActorOf, recordPhiAccess, type PhiAction } from '@/lib/phi-access';
 import {
   REF_ARGS,
@@ -446,8 +454,18 @@ export function registerMirthTools(
   context: MCPToolContext,
   auth: MirthAuth,
   exposure: MirthToolExposure,
-  options: { directory?: Directory } = {}
+  options: { directory?: Directory; xmlFiles?: XmlFiles } = {}
 ): void {
+  const xmlFiles = options.xmlFiles ?? sandboxXmlFiles(context);
+  /** Stage a document Mirth answered, named for what it is, and say where it went. */
+  const stageAnswer = async (what: string, xml: string): Promise<ToolResult> => {
+    const name = /<name>([^<]+)<\/name>/.exec(xml)?.[1]?.trim();
+    const staged = await xmlFiles.stage(name || what, xml);
+    if (!staged.ok) {
+      return errText(`Mirth answered, but the document was not staged: ${staged.message}`);
+    }
+    return textResult(stagedLine(name ? `${what} "${name}"` : what, staged));
+  };
   /**
    * The per-call exposure gate for act tools: the caller's own connection,
    * read fresh, must expose the needed family on THIS instance. An
@@ -511,6 +529,7 @@ export function registerMirthTools(
   registerMirthPreviewLookups(context, {
     listConnected: () => auth.listConnected(),
     directory,
+    xmlFiles,
   });
 
   /** The instance's name for a card; never its id. */
@@ -657,6 +676,7 @@ export function registerMirthTools(
       if (typeof entries === 'string') return null;
       return entries.find((entry) => entry.id === value)?.name ?? null;
     },
+    xmlFiles,
     maxChars: DEFAULT_MAX_CHARS,
   };
 
@@ -869,8 +889,10 @@ export function registerMirthTools(
       title: 'Mirth · Read — One channel definition',
       description:
         "A channel's definition: a readable summary (connectors, transports, script sizes), " +
-        'the full JSON, or the XML exactly as the Mirth Administrator exports it (the form to ' +
-        'edit and hand back to mirth_import_channel).',
+        'the full JSON, or the XML exactly as the Mirth Administrator exports it. Format "xml" ' +
+        'does not answer the document: it stages it whole as a file in your scratch space and ' +
+        'answers the file id — edit that file with sandbox_run_python and give the result to ' +
+        'mirth_import_channel.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         instanceId: instanceIdField,
@@ -881,7 +903,7 @@ export function registerMirthTools(
           .int()
           .positive()
           .optional()
-          .describe('Cap on returned characters (default 60000).'),
+          .describe('Cap on returned characters (default 60000); not applied to format "xml".'),
       }),
     },
     async (args: Record<string, unknown>) => {
@@ -896,6 +918,7 @@ export function registerMirthTools(
       });
       if (!answered.ok) return errText(answered.message);
       if (!answered.response.body.trim()) return errText('Mirth has no channel with that id.');
+      if (format === 'xml') return stageAnswer('Channel', answered.response.body);
       if (format !== 'summary') return textResult(clip(answered.response.body, maxChars));
 
       const channel = parseJson(answered.response.body);
@@ -921,7 +944,7 @@ export function registerMirthTools(
             : '  - (unreadable destination)'
         ),
         `Scripts: preprocessing ${scriptSize(root.preprocessingScript)}, postprocessing ${scriptSize(root.postprocessingScript)}, deploy ${scriptSize(root.deployScript)}, undeploy ${scriptSize(root.undeployScript)}`,
-        'Use format "xml" for the full definition as the Administrator exports it.',
+        'Use format "xml" to stage the full definition, as the Administrator exports it, as a file.',
       ];
       return textResult(clip(lines.join('\n'), maxChars));
     }
@@ -1507,8 +1530,9 @@ export function registerMirthTools(
         'One alert in full, readable form: whether it is on, what errors trigger it, every ' +
         'channel it watches by name (whole, or only some connectors), whether channels created ' +
         'later are watched, where it sends (channel recipients named) and its template. ' +
-        'Format "json" or "xml" (the form mirth_create_alert and mirth_update_alert take) ' +
-        'returns the definition itself. mirth_list_alerts is the roster; mirth_alert_coverage ' +
+        'Format "json" returns the definition itself; "xml" stages it as a file in your scratch ' +
+        'space and answers the file id (the form mirth_create_alert and mirth_update_alert ' +
+        'take). mirth_list_alerts is the roster; mirth_alert_coverage ' +
         'compares alerts against every channel.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
@@ -1527,7 +1551,7 @@ export function registerMirthTools(
       });
       if (!answered.ok) return errText(answered.message);
       if (!answered.response.body.trim()) return errText('Mirth has no alert with that id.');
-      if (format === 'xml') return textResult(answered.response.body);
+      if (format === 'xml') return stageAnswer('Alert', answered.response.body);
       const parsed = parseJson(answered.response.body);
       if (parsed === null) return errText('Mirth has no alert with that id.');
       if (format === 'json') return textResult(JSON.stringify(parsed, null, 2));
@@ -2242,25 +2266,31 @@ export function registerMirthTools(
     {
       title: 'Mirth · Act — Create or update a channel from its XML',
       description:
-        'Save a channel definition given as the XML the Mirth Administrator exports (from ' +
-        'mirth_get_channel with format "xml", edited as needed). The <id> inside the XML decides: ' +
+        'Save a channel definition from a staged file holding the XML the Mirth Administrator ' +
+        'exports: mirth_get_channel with format "xml" stages the current one, sandbox_run_python ' +
+        'edits it, and this takes the id of the result. The <id> inside the XML decides: ' +
         'an existing id is updated (override), a new id is created. Saving does not deploy — call ' +
         'mirth_deploy_channels afterwards.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         instanceId: instanceIdField,
-        channelXml: z.string().min(1).describe('The full <channel>…</channel> document.'),
+        channelFileId: z
+          .string()
+          .min(1)
+          .describe('The id of the staged file holding the full <channel>…</channel> document.'),
       }),
     },
     async (args: Record<string, unknown>) => {
       const instanceId = str(args.instanceId);
       const refusal = await exposureRefusal(instanceId, 'channels.edit');
       if (refusal) return errText(refusal);
-      const xml = str(args.channelXml).trim();
+      const staged = await xmlFiles.read(str(args.channelFileId).trim());
+      if (!staged.ok) return errText(staged.message);
+      const xml = staged.xml;
       const idMatch = xml.match(/<channel[^>]*>[\s\S]*?<id>([^<]+)<\/id>/);
       const channelId = idMatch ? idMatch[1].trim() : '';
-      if (!xml.startsWith('<') || !channelId) {
-        return errText('The XML must be a <channel> document with an <id> element.');
+      if (!channelId) {
+        return errText(`"${staged.filename}" must be a <channel> document with an <id> element.`);
       }
       const names = await getJson(instanceId, 'check the channel id', '/channels/idsAndNames');
       if (!names.ok) return errText(names.message);

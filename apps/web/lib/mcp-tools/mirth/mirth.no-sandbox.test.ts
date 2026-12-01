@@ -31,7 +31,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { MIRTH_OPERATIONS, MIRTH_PERMISSION_IDS } from '@renkei/connector-mirth';
 import { registerMirthTools } from './index';
 import { deniedMirthAuth } from './mirth-auth';
-import { sampleArgsFor } from './operations';
+import { SAMPLE_FILE_ID, sampleArgsFor } from './operations';
 import type { MCPToolContext } from '../common';
 
 type Handler = (args: Record<string, unknown>) => Promise<{
@@ -97,7 +97,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
     channelId: 'c1',
     initialState: 'STARTED',
   },
-  mirth_import_channel: { instanceId: INSTANCE, channelXml: '<channel><id>c1</id></channel>' },
+  mirth_import_channel: { instanceId: INSTANCE, channelFileId: SAMPLE_FILE_ID },
   mirth_send_message: { instanceId: INSTANCE, channelId: 'c1', content: 'MSH|' },
   mirth_reprocess_messages: { instanceId: INSTANCE, channelId: 'c1', messageId: 1 },
   mirth_set_configuration_map: { instanceId: INSTANCE, entries: { k: 'v' } },

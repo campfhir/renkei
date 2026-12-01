@@ -9,6 +9,10 @@
  *
  * An argument is an id or a name (every reference accepts either), so each
  * answer is keyed by the value as given.
+ *
+ * A document an act sends is named by its staged file's id (staged-xml.ts),
+ * so the card gets what the file holds: its name ('xml file') and the start
+ * of the document ('xml'), which is what the person is agreeing to send.
  */
 
 import type { ConnectedInstance } from '@renkei/connector-mirth';
@@ -17,16 +21,36 @@ import { registerPreviewLookups } from '../lookup';
 import { nameKey, strings, text, type Args, type Names } from '../previews/card';
 import { PREVIEW_BUILDERS } from '../previews';
 import { REF_ARGS, resolveInstanceRef, type Directory, type RefKind } from './resolve';
+import { isXmlArg, type XmlFiles } from './staged-xml';
+
+/** How much of a document a card is handed; it shows less. */
+const DOCUMENT_CHARS = 4000;
+
+/** What a card is told about the staged documents a call names. */
+export async function stagedDocumentNames(args: Args, xmlFiles: XmlFiles): Promise<Names> {
+  const out: Record<string, string> = {};
+  for (const [arg, value] of Object.entries(args)) {
+    const fileId = text(value);
+    if (!isXmlArg(arg) || !fileId) continue;
+    const read = await xmlFiles.read(fileId).catch(() => null);
+    if (!read?.ok) continue;
+    out[nameKey('xml file', fileId)] = read.filename;
+    out[nameKey('xml', fileId)] = read.xml.slice(0, DOCUMENT_CHARS);
+    out[nameKey('xml length', fileId)] = String(read.xml.length);
+  }
+  return out;
+}
 
 export function registerMirthPreviewLookups(
   context: MCPToolContext,
   deps: {
     listConnected(): Promise<ConnectedInstance[] | string>;
     directory: Directory;
+    xmlFiles: XmlFiles;
   }
 ): void {
   const lookup = async (args: Args): Promise<Names> => {
-    const out: Record<string, string> = {};
+    const out: Record<string, string> = { ...(await stagedDocumentNames(args, deps.xmlFiles)) };
     const connected = await deps.listConnected();
     if (typeof connected === 'string') return out;
     const instance = resolveInstanceRef(connected, args.instanceId);
