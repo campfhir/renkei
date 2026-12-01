@@ -3,11 +3,11 @@
 /**
  * The composer's tools as one "+" button, for a phone: the row also
  * carries the settings chip, Stop and Send, so attaching a file, prompt
- * libraries, the speaker and the remembered answer to "where do dropped
- * files go" fold into a single menu of two levels — the first names them
- * (Attach a file, Prompt libraries, Voice), the second is the voice panel
- * itself, with a way back. Attach and Prompt libraries act at once, as
- * does forgetting the remembered answer; only Voice has more to show. The microphone and Ask an agent
+ * libraries, the speaker and the switch for where uploads go fold into a
+ * single menu of two levels — the first names them (Attach a file, Prompt
+ * libraries, Voice), the second is the voice panel itself, with a way
+ * back. Attach and Prompt libraries act at once; the switch flips and
+ * leaves the menu open to show it; only Voice has more to show. The microphone and Ask an agent
  * stay in the row beside it. Those rules are composer-tools-menu.model.ts,
  * tested beside it.
  *
@@ -19,6 +19,7 @@
 import { useCallback, useReducer, useRef, type ReactNode } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { QUIET_BUTTON } from './composer-row';
+import { Switch } from './model-select';
 import {
   initialToolsMenu,
   menuItems,
@@ -41,8 +42,8 @@ export default function ComposerToolsMenu({
   canAttach: boolean;
   onAttach: () => void;
   onPrompts: () => void;
-  /** Where this browser sends dropped files, once it remembers an answer; pressing it forgets. */
-  drop?: { where: string; onForget: () => void } | null;
+  /** The switch for where uploads go, once this browser remembers an answer: on keeps them in artifacts. */
+  drop?: { name: string; on: boolean; onSwitch: () => void } | null;
   /** The voice panel, as the menu's second level; absent when the org has no speaker menu. */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
   /** The click that opens the voice level, to unlock playback. */
@@ -85,19 +86,14 @@ export default function ComposerToolsMenu({
           {drop && items.includes('drop') ? (
             <button
               type="button"
-              role="menuitem"
-              aria-label={`Dropped files go to ${drop.where}. Ask me again next time.`}
-              onClick={() => {
-                close();
-                drop.onForget();
-              }}
+              role="menuitemcheckbox"
+              aria-checked={drop.on}
+              onClick={drop.onSwitch}
               className={item}
             >
               <Icon path={ICONS.layers} className="h-4 w-4 shrink-0 text-gray-500" />
-              <span className="min-w-0 flex-1">
-                <span className="block">Dropped files go to {drop.where}</span>
-                <span className="block text-[11px] text-gray-500">Ask me again next time</span>
-              </span>
+              <span className="min-w-0 flex-1">{drop.name}</span>
+              <Switch on={drop.on} />
             </button>
           ) : null}
           {items.includes('attach') ? (

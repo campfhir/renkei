@@ -38,8 +38,8 @@ export const TOOLS_LABEL = 'Files, prompts and voice';
 export type ToolsMenuItem = 'drop' | 'attach' | 'prompts' | 'voice';
 
 /**
- * The first level's items, in order: where dropped files go only once this
- * browser remembers an answer, Attach only where files are taken, Voice
+ * The first level's items, in order: the switch for where uploads go only
+ * once this browser remembers an answer, Attach only where files are taken, Voice
  * only with a speaker menu.
  */
 export function menuItems(context: {

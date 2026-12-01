@@ -59,7 +59,8 @@ import {
   proceedWith,
   queueRow,
   readyToSendAfterUpload,
-  rememberedLabel,
+  dropSwitch,
+  otherDestination,
   sendButton,
   sendStep,
   stagingRow,
@@ -110,14 +111,6 @@ function rememberedDropChoice(projectId: string): DropDestination | null {
     return stored === 'project' || stored === 'message' ? stored : null;
   } catch {
     return null;
-  }
-}
-
-function forgetDropChoice(projectId: string): void {
-  try {
-    window.localStorage.removeItem(DROP_CHOICE_KEY(projectId));
-  } catch {
-    // Nothing stored, nothing to forget.
   }
 }
 
@@ -256,7 +249,6 @@ export default function Composer({
     pendingBatch,
     pendingDrop,
     dropChoice,
-    rememberDrop,
     remembered,
     listOpen,
     queueOpen,
@@ -442,7 +434,7 @@ export default function Composer({
   const upload = useCallback(
     (files: FileList | File[]) => {
       // In a project, where a file goes is the person's call, made once
-      // per project and remembered in this browser until they change it.
+      // per project and remembered in this browser until they flip its switch.
       place(
         filesChosen(state, [...files], {
           inProject: Boolean(project),
@@ -457,16 +449,17 @@ export default function Composer({
   const confirmDrop = useCallback(() => {
     const list = pendingDrop;
     if (!list) return;
-    if (project && rememberDrop) rememberDropChoice(project.id, dropChoice);
+    if (project) rememberDropChoice(project.id, dropChoice);
     dispatch({ type: 'dropConfirmed', inProject: Boolean(project) });
     place(proceedWith(state, list, dropChoice === 'project', massUploadThreshold));
-  }, [pendingDrop, project, rememberDrop, dropChoice, state, massUploadThreshold, place]);
+  }, [pendingDrop, project, dropChoice, state, massUploadThreshold, place]);
 
-  const forgetDrop = useCallback(() => {
-    if (!project) return;
-    forgetDropChoice(project.id);
-    dispatch({ type: 'dropForgotten' });
-  }, [project]);
+  const switchDrop = useCallback(() => {
+    if (!project || !remembered) return;
+    rememberDropChoice(project.id, otherDestination(remembered));
+    dispatch({ type: 'dropSwitched' });
+  }, [project, remembered]);
+  const dropControl = project && remembered ? dropSwitch(remembered, project.name) : null;
 
   const confirmBatch = useCallback(() => {
     const list = pendingBatch;
@@ -797,18 +790,8 @@ export default function Composer({
               >
                 Cancel
               </button>
-              <label className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={rememberDrop}
-                  onChange={(event) =>
-                    dispatch({ type: 'rememberDropChanged', on: event.target.checked })
-                  }
-                />
-                Remember for {project.name}
-              </label>
               <span className="text-blue-800/80 dark:text-blue-300/80">
-                Sending the message adds them too.
+                Remembered for {project.name}. Sending the message adds them too.
               </span>
             </div>
           </div>
@@ -906,22 +889,26 @@ export default function Composer({
         {completions.overlay}
         {mention.overlay}
         <div className="flex items-center gap-1 px-2 pb-2">
-          {project && remembered ? (
+          {dropControl ? (
             <button
               type="button"
-              onClick={forgetDrop}
-              aria-label={`Dropped files go to ${rememberedLabel(remembered, project.name).where}. Ask me again next time.`}
-              data-tip={`Dropped files go to ${rememberedLabel(remembered, project.name).where}. Click to be asked again next time.`}
+              role="switch"
+              aria-checked={dropControl.on}
+              onClick={switchDrop}
+              aria-label={dropControl.name}
+              data-tip={dropControl.tip}
               data-tip-start=""
-              className={`${foldTools ? 'hidden @min-[30rem]:inline-flex' : 'inline-flex'} ${ROW_HEIGHT} shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800`}
+              className={`${foldTools ? 'hidden @min-[30rem]:inline-flex' : 'inline-flex'} ${ROW_HEIGHT} shrink-0 items-center gap-1 rounded-md px-1.5 text-xs ${
+                dropControl.on
+                  ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40'
+                  : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
             >
               <Icon path={ICONS.layers} className="h-3.5 w-3.5" />
               {/* By the composer's own width, not the window's: beside the code
                   pane the chat column is phone-narrow on a wide screen. Narrower
                   still, the whole control is a row of the tools menu. */}
-              <span className="hidden @[40rem]:inline">
-                {rememberedLabel(remembered, project.name).short}
-              </span>
+              <span className="hidden @[40rem]:inline">{dropControl.short}</span>
             </button>
           ) : null}
           {foldTools ? (
@@ -931,11 +918,8 @@ export default function Composer({
               onAttach={() => fileInputRef.current?.click()}
               onPrompts={() => dispatch({ type: 'promptsOpened' })}
               drop={
-                project && remembered
-                  ? {
-                      where: rememberedLabel(remembered, project.name).where,
-                      onForget: forgetDrop,
-                    }
+                dropControl
+                  ? { name: dropControl.name, on: dropControl.on, onSwitch: switchDrop }
                   : null
               }
               voicePanel={voicePanel}

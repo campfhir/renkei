@@ -68,8 +68,7 @@ export interface ComposerState<F extends NamedFile = NamedFile> {
   /** In a project: files waiting for the person to say where they go. */
   pendingDrop: F[] | null;
   dropChoice: DropDestination;
-  rememberDrop: boolean;
-  /** The destination this browser remembers for the project, shown so it can be changed. */
+  /** The destination this browser remembers for the project, shown as a switch so it can be changed. */
   remembered: DropDestination | null;
   /** Send was pressed while files were still being placed: send once they have uploaded. */
   sendWhenUploaded: boolean;
@@ -105,7 +104,6 @@ export function initialComposer<F extends NamedFile = NamedFile>(
     keepChoice: false,
     pendingDrop: null,
     dropChoice: 'project',
-    rememberDrop: true,
     remembered: null,
     sendWhenUploaded: false,
     listOpen: false,
@@ -134,11 +132,11 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   // The project question.
   | { type: 'rememberedLoaded'; choice: DropDestination | null }
   | { type: 'dropChoiceChanged'; choice: DropDestination }
-  | { type: 'rememberDropChanged'; on: boolean }
-  /** The person answered (Add, or Send): `inProject` lets a remembered answer be shown. */
+  /** The person answered (Add, or Send): in a project the answer is remembered. */
   | { type: 'dropConfirmed'; inProject: boolean }
   | { type: 'dropCancelled' }
-  | { type: 'dropForgotten' }
+  /** The switch was pressed: uploads go to the other place from now on. */
+  | { type: 'dropSwitched' }
   // The mass-upload question.
   | { type: 'batchConfirmed' }
   | { type: 'batchCancelled' }
@@ -246,19 +244,20 @@ export function composerReducer<F extends NamedFile>(
       return { ...state, remembered: action.choice };
     case 'dropChoiceChanged':
       return { ...state, dropChoice: action.choice };
-    case 'rememberDropChanged':
-      return { ...state, rememberDrop: action.on };
     case 'dropConfirmed':
       if (!state.pendingDrop) return state;
       return {
         ...state,
         pendingDrop: null,
-        remembered: action.inProject && state.rememberDrop ? state.dropChoice : state.remembered,
+        remembered: action.inProject ? state.dropChoice : state.remembered,
       };
     case 'dropCancelled':
       return { ...state, pendingDrop: null, sendWhenUploaded: false };
-    case 'dropForgotten':
-      return { ...state, remembered: null };
+    case 'dropSwitched':
+      // Nothing to switch before the first answer: the question asks then.
+      return state.remembered
+        ? { ...state, remembered: otherDestination(state.remembered) }
+        : state;
     case 'batchConfirmed': {
       const files = state.pendingBatch;
       if (!files) return state;
@@ -534,14 +533,26 @@ export function dropQuestion(files: NamedFile[]): string {
   return `Where should ${files.length === 1 ? files[0].name : `these ${files.length} files`} go?`;
 }
 
-/** What the remembered-destination button says, for the project named. */
-export function rememberedLabel(
+export function otherDestination(destination: DropDestination): DropDestination {
+  return destination === 'project' ? 'message' : 'project';
+}
+
+/**
+ * The remembered destination as a switch, for the project named: on keeps
+ * uploads in the project's artifacts, off attaches them to the message only.
+ */
+export function dropSwitch(
   remembered: DropDestination,
   projectName: string
-): { short: string; where: string } {
+): { on: boolean; name: string; short: string; tip: string } {
+  const on = remembered === 'project';
   return {
-    short: remembered === 'project' ? 'Files → artifacts' : 'Files → message',
-    where: remembered === 'project' ? `${projectName}’s artifacts` : 'this message only',
+    on,
+    name: 'Keep uploads in artifacts',
+    short: on ? 'Files → artifacts' : 'Files → message',
+    tip: on
+      ? `Uploads are kept in ${projectName}’s artifacts. Click to attach them to the message only.`
+      : `Uploads go to the message only. Click to keep them in ${projectName}’s artifacts.`,
   };
 }
 

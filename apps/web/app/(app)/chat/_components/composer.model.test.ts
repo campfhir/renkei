@@ -28,7 +28,7 @@ import {
   proceedWith,
   queueRow,
   readyToSendAfterUpload,
-  rememberedLabel,
+  dropSwitch,
   sendButton,
   sendStep,
   stopBesideSend,
@@ -372,27 +372,42 @@ describe('in a project: where dropped files go', () => {
     expect(action).toMatchObject({ type: 'uploadStarted', keep: false });
   });
 
-  it('Add remembers the answer when asked to, and shows it so it can be changed', () => {
+  it('Add always remembers the answer, whichever it was', () => {
     const asked = run([{ type: 'destinationAsked', files: files(1) }]);
-    const remembered = run([{ type: 'dropConfirmed', inProject: true }], asked);
-    expect(remembered.pendingDrop).toBeNull();
-    expect(remembered.remembered).toBe('project');
-    expect(rememberedLabel('project', 'Hiring')).toEqual({
-      short: 'Files → artifacts',
-      where: 'Hiring’s artifacts',
-    });
-    expect(rememberedLabel('message', 'Hiring').where).toBe('this message only');
+    const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
+    expect(kept.pendingDrop).toBeNull();
+    expect(kept.remembered).toBe('project');
 
-    const once = run(
+    const message = run(
       [
-        { type: 'rememberDropChanged', on: false },
         { type: 'dropChoiceChanged', choice: 'message' },
         { type: 'dropConfirmed', inProject: true },
       ],
       asked
     );
-    expect(once.remembered).toBeNull();
-    expect(run([{ type: 'dropForgotten' }], remembered).remembered).toBeNull();
+    expect(message.remembered).toBe('message');
+  });
+
+  it('the remembered answer is a switch: on keeps uploads in artifacts, a press flips it', () => {
+    const asked = run([{ type: 'destinationAsked', files: files(1) }]);
+    const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
+    expect(dropSwitch(kept.remembered!, 'Hiring')).toMatchObject({
+      on: true,
+      name: 'Keep uploads in artifacts',
+      short: 'Files → artifacts',
+    });
+
+    const flipped = run([{ type: 'dropSwitched' }], kept);
+    expect(flipped.remembered).toBe('message');
+    expect(dropSwitch(flipped.remembered!, 'Hiring')).toMatchObject({
+      on: false,
+      short: 'Files → message',
+    });
+    expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('project');
+  });
+
+  it('there is nothing to switch before the first answer', () => {
+    expect(run([{ type: 'dropSwitched' }]).remembered).toBeNull();
   });
 
   it('cancelling the question drops the files and any send waiting on them', () => {

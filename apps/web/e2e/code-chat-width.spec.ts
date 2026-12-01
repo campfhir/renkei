@@ -163,16 +163,22 @@ for (const width of [1024, 1280, 1440, 1920]) {
     // picker's settings where there is not; so is where dropped files go, a
     // row of the tools menu there.
     if (await page.getByRole('button', { name: 'Files, prompts and voice' }).isVisible()) {
-      await expect(page.getByRole('button', { name: /^Dropped files go to/ })).toBeHidden();
+      await expect(page.getByRole('switch', { name: 'Keep uploads in artifacts' })).toBeHidden();
       await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
-      await expect(page.getByRole('menuitem', { name: /^Dropped files go to/ })).toBeVisible();
+      const inMenu = page.getByRole('menuitemcheckbox', { name: 'Keep uploads in artifacts' });
+      await expect(inMenu).not.toBeChecked();
+      await inMenu.click();
+      await expect(inMenu).toBeChecked();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('button', { name: 'Model', exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole('button', { name: /^Auto mode/ })).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: /^Dropped files go to/ }).filter({ visible: true })
-      ).toBeVisible();
+      const inRow = page
+        .getByRole('switch', { name: 'Keep uploads in artifacts' })
+        .filter({ visible: true });
+      await expect(inRow).not.toBeChecked();
+      await inRow.click();
+      await expect(inRow).toBeChecked();
     }
     await shot(page, testInfo, `code-chat-width-${width}`);
   });

@@ -637,8 +637,8 @@ test('phone: the library and the project card fit the viewport', async ({
   await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
   await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
   await expect(
-    page.getByRole('menuitem', { name: /Dropped files go to .* artifacts/ })
-  ).toBeVisible();
+    page.getByRole('menuitemcheckbox', { name: 'Keep uploads in artifacts' })
+  ).toBeChecked();
   const row = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
