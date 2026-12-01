@@ -27,6 +27,7 @@ export function memorySandboxes(tables: MemoryTables): SandboxStore {
           state_changed_at: input.at,
           verified_at: input.at,
           subjects: [],
+          build: input.build ?? null,
         })
       );
     },
@@ -80,7 +81,8 @@ export function memorySandboxes(tables: MemoryTables): SandboxStore {
           (!input.lastActiveBefore ||
             r.last_active_at.getTime() < input.lastActiveBefore.getTime()) &&
           (!input.stateChangedBefore ||
-            r.state_changed_at.getTime() < input.stateChangedBefore.getTime())
+            r.state_changed_at.getTime() < input.stateChangedBefore.getTime()) &&
+          (input.buildOtherThan === undefined || r.build !== input.buildOtherThan)
       );
       return orderBy(rows, [(r) => r.last_active_at], [(r) => r.id])
         .slice(0, input.limit)

@@ -39,6 +39,12 @@ export interface SandboxRecord {
   verifiedAt: Date;
   /** Whom it serves: the subjects its data store calls are scoped to, in the order they were added. */
   subjects: string[];
+  /**
+   * The orchestrator's commit when it made this sandbox (migration 202);
+   * null for one made before that was recorded, or by an orchestrator
+   * that does not know its own.
+   */
+  build: string | null;
 }
 
 export interface SandboxStore {
@@ -52,6 +58,8 @@ export interface SandboxStore {
     routeKey: string;
     kind: SandboxKind;
     provider: string;
+    /** The build making it; omitted or null when the orchestrator does not know its own. */
+    build?: string | null;
     at: Date;
   }): Promise<SandboxRecord | null>;
   /** The scope's sandbox that is not deleted; null when it has none. */
@@ -85,13 +93,15 @@ export interface SandboxStore {
   /**
    * Sandboxes in one of `states`, optionally only those last active
    * strictly before `lastActiveBefore` and/or whose state last changed
-   * strictly before `stateChangedBefore`; least recently active first,
-   * then by id, at most `limit`.
+   * strictly before `stateChangedBefore`, and/or made by a build other
+   * than `buildOtherThan` (one with no build recorded counts as another);
+   * least recently active first, then by id, at most `limit`.
    */
   list(input: {
     states: SandboxState[];
     lastActiveBefore?: Date;
     stateChangedBefore?: Date;
+    buildOtherThan?: string;
     limit: number;
   }): Promise<SandboxRecord[]>;
   /** Drop `deleted` rows whose state last changed strictly before `before`; how many went. */

@@ -18,6 +18,7 @@ import { deleteGraphSubscription, listGraphSubscriptions } from '@renkei/connect
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { logger } from '../logger';
 import { whoHas } from '../log-actor';
+import { awayCheck } from './away';
 import { resolveMicrosoftAccess } from '../handlers/microsoft-access';
 import type { ActorFields } from '@renkei/db';
 import { ensureMicrosoftSubscriptions, runSubscriptionSync } from '../handlers/microsoft-sync';
@@ -96,7 +97,7 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
 
   const store = getDataStore();
 
-  let grants: Array<{ accountId: string }>;
+  let grants: Array<{ accountId: string; subject: string | null }>;
   try {
     grants = await store.providerGrants.listWithMetadata(MICROSOFT);
   } catch (error) {
@@ -125,7 +126,11 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
     }
   }
 
-  for (const { accountId } of grants) {
+  // Someone who has not used Renkei for a week is left alone: their grant
+  // cannot be opened without them, and asking every pass only fills the log.
+  const away = await awayCheck(new Date());
+  for (const { accountId, subject } of grants) {
+    if (away.isAway(subject)) continue;
     const owner = await whoHas(accountId);
     try {
       const access = await resolveMicrosoftAccess(accountId);
@@ -191,4 +196,5 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
       );
     }
   }
+  away.report(COMPONENT, 'their Microsoft 365 subscriptions were not checked or renewed');
 }

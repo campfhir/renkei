@@ -23,6 +23,7 @@ function row(
     address?: string | null;
     error?: string | null;
     subjects?: string[];
+    build?: string | null;
   } = {}
 ) {
   return {
@@ -39,6 +40,7 @@ function row(
     state_changed_at: at(minutes.changed),
     verified_at: at(minutes.changed),
     subjects: extra.subjects ?? [],
+    build: extra.build ?? null,
   };
 }
 
@@ -53,6 +55,7 @@ const fixture = {
       {
         provider_id: 'c-ann',
         address: 'http://10.0.0.1:8092',
+        build: 'b2',
       }
     ),
     row(
@@ -63,6 +66,7 @@ const fixture = {
       { created: 2, active: 10, changed: 25 },
       {
         provider_id: 'c-agent',
+        build: 'b1',
       }
     ),
     row(
@@ -102,6 +106,7 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
         routeKey: 'cy',
         kind: 'user',
         provider: 'azure',
+        build: 'b2',
         at: at(40),
       }),
       await store.sandboxes.claim({
@@ -207,7 +212,7 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'sandboxes.list',
-    name: 'by state, strictly before either cut, least recently active first then by id, capped',
+    name: 'by state, strictly before either cut, by another build, least recently active first then by id, capped',
     fixture,
     run: async (store) => [
       await store.sandboxes.list({ states: ['running', 'suspended'], limit: 10 }),
@@ -228,6 +233,18 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
       }),
       await store.sandboxes.list({ states: ['running', 'suspended', 'provisioning'], limit: 2 }),
       await store.sandboxes.list({ states: [], limit: 10 }),
+      // Made by another build, or by none that was recorded.
+      await store.sandboxes.list({
+        states: ['running', 'suspended'],
+        buildOtherThan: 'b2',
+        limit: 10,
+      }),
+      await store.sandboxes.list({
+        states: ['running', 'suspended'],
+        buildOtherThan: 'b2',
+        lastActiveBefore: at(20),
+        limit: 10,
+      }),
     ],
   },
   {

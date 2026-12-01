@@ -35,5 +35,6 @@ export function sandboxRecordOf(row: Selectable<Sandboxes>): SandboxRecord {
     stateChangedAt: row.state_changed_at,
     verifiedAt: row.verified_at,
     subjects: [...row.subjects],
+    build: row.build,
   };
 }

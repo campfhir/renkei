@@ -83,6 +83,15 @@ export interface OrchestratorOptions {
   archives?: ArchiveOptions;
   /** How long after a failed eviction the same sandbox is tried again. */
   evictRetryMs?: number;
+  /**
+   * The release this orchestrator is (its commit). Written on each
+   * sandbox it makes; where archives are kept, a sandbox another release
+   * made is evicted once it is idle instead of being suspended, so the
+   * scope's next call gets one made from this release, with this
+   * release's environment. Absent, sandboxes are told apart by nothing
+   * and none is evicted for its release.
+   */
+  build?: string | null;
   /** Suspend a sandbox nothing has called for this long. */
   idleSuspendMs?: number;
   /** Evict a sandbox nothing has called for this long. */
@@ -159,6 +168,8 @@ export interface SweepReport {
   suspended: number;
   /** Sandboxes evicted: their machines removed (after an archive, where archives are kept). */
   removed: number;
+  /** How many of those were evicted for being another release's, not for a day's idleness. */
+  outdated: number;
   /** How many of those evictions wrote an archive first. */
   archived: number;
   /** Archives nobody came back for, dropped. */
@@ -221,6 +232,7 @@ export class Orchestrator {
   private readonly transfer: ArchiveTransfer;
   private readonly archiveRetentionMs: () => Promise<number | null>;
   private readonly evictRetryMs: number;
+  private readonly build: string | null;
   /** One `ensure` at a time per scope in this process; the row settles it between processes. */
   private readonly inflight = new Map<string, Promise<SandboxEndpoint>>();
   private lastHealth: unknown | null = null;
@@ -241,6 +253,7 @@ export class Orchestrator {
     this.newId = options.newId ?? randomUUID;
     this.probe = options.probe ?? defaultProbe;
     this.archives = options.archives ?? null;
+    this.build = options.build?.trim() || null;
     this.transfer = options.archives?.transfer ?? httpArchiveTransfer;
     const retention = options.archives?.retentionMs ?? DEFAULT_ARCHIVE_RETENTION_MS;
     this.archiveRetentionMs =
@@ -418,6 +431,7 @@ export class Orchestrator {
           routeKey,
           kind: sandboxKindOf(routeKey),
           provider: this.provider.name,
+          build: this.build,
           at: this.at(),
         });
         // Null: another call claimed it first; read theirs.
@@ -914,6 +928,7 @@ export class Orchestrator {
     const report: SweepReport = {
       suspended: 0,
       removed: 0,
+      outdated: 0,
       archived: 0,
       archivesExpired: 0,
       recovered: 0,
@@ -973,8 +988,42 @@ export class Orchestrator {
       });
     }
 
-    // Idle for a while: suspended.
     const idleCut = new Date(now - this.idleSuspendMs);
+
+    // Made by another release, and idle: evicted rather than suspended. A
+    // sandbox keeps the image and the environment it was made with through
+    // every suspend and resume, so this is the only way it takes up an
+    // upgrade's. Only where archives are kept — without them an eviction
+    // would cost the scope its work on every upgrade — and only once it
+    // has gone as long without a call as would have had it suspended, so
+    // nothing in flight is cut off.
+    if (this.build && this.archives) {
+      const outdated = await store.list({
+        states: ['running', 'suspended'],
+        buildOtherThan: this.build,
+        lastActiveBefore: idleCut,
+        stateChangedBefore: new Date(now - this.evictRetryMs),
+        limit: this.sweepBatch,
+      });
+      for (const row of outdated) {
+        await guard(row, 'evicted', async () => {
+          // A call may have landed since the list: it keeps running.
+          const fresh = await store.get(row.id);
+          if (!fresh || fresh.lastActiveAt.getTime() >= idleCut.getTime()) return;
+          const outcome = await this.evict(row);
+          if (outcome === 'skipped') return;
+          report.removed += 1;
+          report.outdated += 1;
+          if (outcome === 'archived') report.archived += 1;
+          this.logger.info(
+            'sandbox for {scope} was made by another release ({madeBy}) than this one ({build}); it was archived and removed, and the next call for {scope} makes one from this release',
+            { ...this.attrs(row), madeBy: row.build ?? 'not recorded', build: this.build }
+          );
+        });
+      }
+    }
+
+    // Idle for a while: suspended.
     const idle = await store.list({
       states: ['running'],
       lastActiveBefore: idleCut,
