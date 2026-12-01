@@ -15,7 +15,7 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import { resourceCipher } from '@/lib/chat/content-crypto';
-import type { LocalToolContext } from '@/lib/chat/local-tools';
+import { errorResult, type LocalToolContext } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { createBlock, listBlocks, parseBlockPayload, publishBlock } from '@/lib/ci/blocks';
 import { ciTools, type CiToolDeps } from './ci-tools';
@@ -36,12 +36,11 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
 
 /** What code_pipeline_write put in the checkout, by path. */
 const checkout = new Map<string, string>();
-const writeFile: jest.MockedFunction<NonNullable<CiToolDeps['writeFile']>> = jest.fn(
-  async (path, content) => {
-    checkout.set(path, content);
-    return { ok: true, said: '\n(diff)' };
-  }
-);
+type WriteFile = NonNullable<CiToolDeps['writeFile']>;
+const writeFile = jest.fn<ReturnType<WriteFile>, Parameters<WriteFile>>(async (path, content) => {
+  checkout.set(path, content);
+  return { ok: true, said: '\n(diff)' };
+});
 
 const tool = (name: string) => {
   const found = ciTools({
@@ -221,7 +220,7 @@ describe('code_pipeline_write', () => {
     await propose();
     writeFile.mockResolvedValueOnce({
       ok: false,
-      result: { content: [{ type: 'text', text: 'The sandbox is away.' }], isError: true },
+      result: errorResult('The sandbox is away.'),
     });
     const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
     expect(text(result)).toBe('The sandbox is away.');
