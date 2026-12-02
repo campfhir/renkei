@@ -62,15 +62,16 @@ jest.mock('@/lib/chat/models', () => ({
   ]),
 }));
 
-import { sbWorkspaceGet } from '@renkei/sandbox-client';
+import { clientFailure, sbWorkspaceGet } from '@renkei/sandbox-client';
 import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
 import { startChatWorktree, startProjectClone } from './projects';
 import { getChatRow } from '@/lib/chat/store';
 import { codeTools, type CodeToolBinding } from './tools';
-import { CLONE_STEP_NAME, codeProjectContext } from './turn';
+import { CLONE_STEP_NAME, codeProjectContext, codeToolsRefusal } from './turn';
 import { registerCheckoutWake } from './checkout';
 
 const get = sbWorkspaceGet as jest.MockedFunction<typeof sbWorkspaceGet>;
+const failure = clientFailure as jest.MockedFunction<typeof clientFailure>;
 const clone = startProjectClone as jest.MockedFunction<typeof startProjectClone>;
 const worktree = startChatWorktree as jest.MockedFunction<typeof startChatWorktree>;
 const chatRow = getChatRow as jest.MockedFunction<typeof getChatRow>;
@@ -223,6 +224,45 @@ describe('codeProjectContext', () => {
     expect(result.content[0]!.text).toContain('The clone failed: repository not found');
     expect(worktree).not.toHaveBeenCalled();
   }, 10_000);
+
+  it('keeps the project’s checkout when the sandbox gives no answer about it, and says why', async () => {
+    // A release just went out and the project's sandbox is not up yet.
+    failure.mockReturnValueOnce({
+      status: 503,
+      message: 'The sandbox is still starting. Try again in a moment.',
+    });
+    get.mockResolvedValueOnce({
+      ok: false,
+      err: { kind: 'op', type: 'sandbox_starting', message: undefined, status: 503 },
+    });
+    const context = await codeProjectContext(project('ws-1'), actor());
+    expect(clone).not.toHaveBeenCalled();
+    expect(context?.tools).toEqual([]);
+    expect(context?.prompt).toMatchObject({
+      ready: false,
+      starting: true,
+      notReady:
+        'the checkout could not be prepared: The sandbox is still starting. Try again in a moment.',
+    });
+  });
+
+  it('a sandbox that could not be started at all is not one to wait on', async () => {
+    failure.mockReturnValueOnce({ status: 502, message: 'The sandbox could not be started.' });
+    get.mockResolvedValueOnce({
+      ok: false,
+      err: { kind: 'op', type: 'sandbox_unavailable', message: undefined, status: 502 },
+    });
+    const context = await codeProjectContext(project('ws-1'), actor());
+    expect(clone).not.toHaveBeenCalled();
+    expect(context?.prompt).toMatchObject({ ready: false, starting: false });
+  });
+
+  it('a project with no checkout yet, on a sandbox still starting, waits too', async () => {
+    clone.mockResolvedValue({ ok: false, status: 503, message: 'The sandbox is still starting.' });
+    const context = await codeProjectContext(project(null), actor());
+    expect(context?.tools).toEqual([]);
+    expect(context?.prompt).toMatchObject({ ready: false, starting: true });
+  });
 
   it('answers the step with an error when the worktree cannot be made', async () => {
     clone.mockResolvedValue({ ok: true, val: workspace('cloning') });
@@ -378,5 +418,26 @@ describe('codeProjectContext', () => {
     expect(clone).not.toHaveBeenCalled();
     expect(context?.prelude?.input).toMatchObject({ resumed: true });
     expect(context?.prompt.clonedNow).toBe(false);
+  });
+});
+
+describe('codeToolsRefusal', () => {
+  it('answers a code tool called while the sandbox starts with the sleep to take', () => {
+    const refusal = codeToolsRefusal({ notReady: 'the sandbox is still starting', starting: true });
+    expect(refusal.has('code_pipeline_request_secrets')).toBe(true);
+    expect(refusal.get('code_run')).toMatch(/still starting \(the sandbox is still starting\)/);
+    expect(refusal.get('code_run')).toMatch(/chat_sleep \(minutes 3/);
+  });
+
+  it('answers one called on a checkout that is simply not usable without a sleep', () => {
+    const refusal = codeToolsRefusal({ notReady: 'the branch is taken', starting: false });
+    expect(refusal.get('code_ls')).toMatch(/not usable right now \(the branch is taken\)/);
+    expect(refusal.get('code_ls')).not.toMatch(/chat_sleep/);
+  });
+
+  it('leaves every other tool alone', () => {
+    const refusal = codeToolsRefusal({ notReady: null, starting: true });
+    expect(refusal.has('chat_sleep')).toBe(false);
+    expect(refusal.get('jira_search')).toBeUndefined();
   });
 });

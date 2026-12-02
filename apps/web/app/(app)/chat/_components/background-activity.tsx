@@ -31,6 +31,7 @@ import {
   stopping,
   waking,
 } from './background-activity.model';
+import { jumpLabel, type JumpOffer } from './message-list.model';
 
 /** The failures this browser has looked at are remembered per chat, a convenience and no more. */
 const seenKey = (chatId: string) => `renkei.background-seen.${chatId}`;
@@ -51,6 +52,9 @@ export function BackgroundActivity({
   owner,
   onOpenTasks,
   onShowSubagent,
+  jump,
+  onJumpToLatest,
+  onShown,
 }: {
   chatId: string;
   /** What the server found behind the chat as the page rendered: nothing is asked on opening. */
@@ -64,6 +68,11 @@ export function BackgroundActivity({
   onOpenTasks: () => void;
   /** Open a sub-agent's transcript, by the call that started it. */
   onShowSubagent: (toolUseId: string) => void;
+  /** What the thread offers a reader who has scrolled up: the pill carries the way back. */
+  jump: JumpOffer;
+  onJumpToLatest: () => void;
+  /** Told when the pill appears and when it goes, so the thread can leave room for it at its foot. */
+  onShown: (shown: boolean) => void;
 }) {
   const [state, dispatch] = useReducer(backgroundReducer, initial, initBackground);
   const [now, setNow] = useState(() => Date.now());
@@ -148,10 +157,15 @@ export function BackgroundActivity({
     dispatch(result.error ? { type: 'actionFailed', message: result.error } : { type: 'woken' });
   };
 
-  const pill = pillView(state, now);
+  const pill = pillView(state, now, jump);
+  const shown = pill !== null;
+  useEffect(() => {
+    onShown(shown);
+  }, [shown, onShown]);
   if (!pill) return null;
   const agents = panelAgents(state);
   const free = canAct(state);
+  const warn = pill.failed > 0 ? 'border-amber-500 dark:border-amber-600' : '';
 
   return (
     <div
@@ -265,49 +279,71 @@ export function BackgroundActivity({
         </section>
       ) : null}
 
-      <button
-        type="button"
-        data-background-pill
-        aria-expanded={state.open}
-        aria-label={pill.label}
-        onClick={() => dispatch({ type: 'toggled' })}
-        className={`${chipClass()} pointer-events-auto flex h-9 items-center gap-2 bg-white font-medium tabular-nums shadow-md dark:bg-gray-900 ${
-          pill.failed > 0 ? 'border-amber-500 dark:border-amber-600' : ''
-        }`}
-      >
-        {pill.agents > 0 ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
-            />
-            <Icon path={ICONS.subagent} className="h-4 w-4" />
-            <span data-background-count>{pill.agents}</span>
-          </>
-        ) : null}
-        {pill.failed > 0 ? (
-          <>
-            {pill.agents > 0 ? (
-              <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+      {/* One pill of two presses: the way back to the latest message, then the details. */}
+      <div className="pointer-events-auto flex rounded-full shadow-md">
+        {pill.jump !== 'none' ? (
+          <button
+            type="button"
+            data-background-jump={pill.jump}
+            aria-label={jumpLabel(pill.jump)}
+            title={jumpLabel(pill.jump)}
+            onClick={onJumpToLatest}
+            className={`${chipClass()} flex h-9 items-center gap-1 rounded-r-none border-r-0 bg-white pr-2 dark:bg-gray-900 ${warn}`}
+          >
+            {pill.jump === 'message' ? (
+              <Icon path={ICONS.chat} className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             ) : null}
-            <Icon path={ICONS.warning} className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            <span className="text-amber-700 dark:text-amber-400">{pill.failed}</span>
-          </>
+            <Icon path={ICONS.arrowDown} className="h-4 w-4" />
+          </button>
         ) : null}
-        {pill.sleepLeft ? (
-          <>
-            {pill.agents > 0 || pill.failed > 0 ? (
-              <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
-            ) : null}
-            <Icon path={ICONS.moon} className="h-4 w-4 text-violet-600 dark:text-violet-300" />
-            <span data-background-sleep-left>{pill.sleepLeft}</span>
-          </>
-        ) : null}
-        <Icon
-          path={ICONS.chevron}
-          className={`h-3 w-3 text-gray-500 ${state.open ? 'rotate-90' : '-rotate-90'}`}
-        />
-      </button>
+        <button
+          type="button"
+          data-background-pill
+          aria-expanded={state.open}
+          // The countdown is the clock's: the server's second and the browser's differ.
+          suppressHydrationWarning
+          aria-label={pill.label}
+          onClick={() => dispatch({ type: 'toggled' })}
+          className={`${chipClass()} flex h-9 items-center gap-2 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${
+            pill.jump !== 'none' ? 'rounded-l-none pl-2' : ''
+          }`}
+        >
+          {pill.agents > 0 ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
+              />
+              <Icon path={ICONS.subagent} className="h-4 w-4" />
+              <span data-background-count>{pill.agents}</span>
+            </>
+          ) : null}
+          {pill.failed > 0 ? (
+            <>
+              {pill.agents > 0 ? (
+                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+              ) : null}
+              <Icon path={ICONS.warning} className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <span className="text-amber-700 dark:text-amber-400">{pill.failed}</span>
+            </>
+          ) : null}
+          {pill.sleepLeft ? (
+            <>
+              {pill.agents > 0 || pill.failed > 0 ? (
+                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+              ) : null}
+              <Icon path={ICONS.moon} className="h-4 w-4 text-violet-600 dark:text-violet-300" />
+              <span data-background-sleep-left suppressHydrationWarning>
+                {pill.sleepLeft}
+              </span>
+            </>
+          ) : null}
+          <Icon
+            path={ICONS.chevron}
+            className={`h-3 w-3 text-gray-500 ${state.open ? 'rotate-90' : '-rotate-90'}`}
+          />
+        </button>
+      </div>
     </div>
   );
 }

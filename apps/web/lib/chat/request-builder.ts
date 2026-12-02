@@ -40,6 +40,8 @@ export interface SystemPromptInput {
       ready: boolean;
       /** Why it is not ready, when it is not — cloning, or a clone that failed. */
       notReady: string | null;
+      /** Not ready because its sandbox is still starting: the model sleeps and looks again. */
+      starting?: boolean;
       envNames: string[];
       /** The checkout is being cloned as this turn's first step. */
       clonedNow?: boolean;
@@ -271,6 +273,20 @@ const VOICE_DELEGATE_BRIEF = `The person is waiting on the line while you work, 
  */
 const DELEGATE_BRIEF = `Keep this conversation for the conversation. Anything that takes more than a call or two — reading several tickets or pages, searching across systems, comparing documents, pulling together what a summary needs — goes to a sub-agent with chat_delegate: give it a complete, self-contained task with what to report, one sub-agent per piece, and answer from its report. When there are several independent pieces, make the chat_delegate calls in the same reply: the sub-agents then run side by side, up to four at once, rather than one after another. Its own calls and results never enter this conversation; only its report does, and it is kept for you. Read reports critically — you own the answer — and keep for yourself what is quick (one lookup, a check of what a report claims) and everything that creates, changes or sends something, which only you do, with the person's say-so.`;
 
+/** How long the model is told to sleep on a sandbox that is still starting. */
+export const SANDBOX_STARTING_SLEEP_MINUTES = 3;
+
+/**
+ * What the model is told to do in a turn whose sandbox is still starting:
+ * say so, sleep (chat_sleep, lib/chat/tasks/tools.ts) and carry on when
+ * woken — the next turn asks for the checkout again. Not for ever: a
+ * sandbox still down after two sleeps is one an operator has to look at.
+ */
+export const SANDBOX_STARTING_ADVICE =
+  `Tell the person in a sentence that the project’s sandbox is still starting, then call chat_sleep (minutes ${SANDBOX_STARTING_SLEEP_MINUTES}, ` +
+  'reason “the project’s sandbox to start”) as your last call: you are woken then, the code_* tools are back once the sandbox is up, and you carry on with what they asked without asking again. ' +
+  'If you have already slept on this twice in a row and it is still not up, do not sleep again: say it is still down and that an administrator can check Organization → Sandboxes.';
+
 /**
  * The chat's task list (tasks/tools.ts), built into every chat: when to
  * keep a plan, and how a background sub-agent and chat_task_wait let the
@@ -402,7 +418,9 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
           (code.branch ? ` (branch ${code.branch})` : '') +
           (code.ready
             ? `.${code.clonedNow ? ' It is being cloned into the sandbox as this turn’s first step; that step’s result says whether the checkout is usable.' : ''}${code.envNames.length ? ` Its environment sets: ${code.envNames.join(', ')}.` : ' It has no environment variables.'}\n\n${CODE_BRIEF}\n\n${PREVIEWS_BRIEF}\n\n${HEALTH_BRIEF}${code.servicesEnabled ? `\n\n${SERVICES_BRIEF}` : ''}`
-            : `. Its checkout is not usable right now (${code.notReady ?? 'not ready'}), so the code_* tools are not available in this turn; say so if the person asks for work in the repository.`)
+            : code.starting
+              ? `. Its sandbox is still starting (${code.notReady ?? 'not ready'}) — after a release this takes a few minutes — so the code_* tools are not available in this turn. If the person asks for work in the repository: ${SANDBOX_STARTING_ADVICE}`
+              : `. Its checkout is not usable right now (${code.notReady ?? 'not ready'}), so the code_* tools are not available in this turn; say so if the person asks for work in the repository.`)
       );
     }
     sections.push(project.join('\n\n'));

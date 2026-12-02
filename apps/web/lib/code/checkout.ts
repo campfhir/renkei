@@ -20,6 +20,7 @@
 
 import { getPublicBaseUrl } from '@renkei/settings';
 import {
+  clientFailure,
   sandboxWorkspacesEnabled,
   sbWorkspaceGet,
   type WireWorkspace,
@@ -72,8 +73,24 @@ export async function awaitClone(
 }
 
 /**
+ * Whether a refused call means the sandbox is on its way rather than
+ * broken: 503 is what the client makes of a sandbox still starting or a
+ * worker restarting (`clientFailure`), and what a wait is for. A sandbox
+ * that could not be started at all (502) is not waited on.
+ */
+function sandboxComingUp(status: number): boolean {
+  return status === 503;
+}
+
+/**
  * The project's base clone as it is: present, cloning, or — when it is
  * gone or failed — cloned again with the acting person's grant.
+ *
+ * Gone means the worker answered that it has no such checkout. A read that
+ * got no answer about it — the sandbox still starting after a release, the
+ * worker restarting — says nothing about the checkout, and is an error
+ * here: cloning again on it would drop the clone the project has, and the
+ * chats' worktrees with it, for an outage a moment later would have ended.
  */
 export async function resolveBase(
   project: ProjectRow,
@@ -81,12 +98,17 @@ export async function resolveBase(
   target: Target,
   options: { notId?: string } = {}
 ): Promise<
-  (CodeOutcome<WireWorkspace> & { cloned?: boolean }) | { ok: false; status: 0; message: string }
+  | (CodeOutcome<WireWorkspace> & { cloned?: boolean; starting?: boolean })
+  | { ok: false; status: 0; message: string; starting?: boolean }
 > {
   let current: WireWorkspace | null = null;
   if (project.workspaceId && project.workspaceId !== options.notId) {
     const got = await sbWorkspaceGet(target, project.workspaceId);
     if (got.ok) current = got.val;
+    else if (!(got.err.kind === 'op' && got.err.type === 'not_found')) {
+      const failure = clientFailure(got.err);
+      return { ok: false, ...failure, starting: sandboxComingUp(failure.status) };
+    }
   }
   if (current && current.status !== 'failed') return { ok: true, val: current };
   const credential = await resolveWorkspaceGitAccess(
@@ -100,7 +122,8 @@ export async function resolveBase(
   );
   if (typeof credential === 'string') return { ok: false, status: 0, message: credential };
   const cloned = await startProjectClone(project, credential);
-  return cloned.ok ? { ok: true, val: cloned.val, cloned: true } : cloned;
+  if (cloned.ok) return { ok: true, val: cloned.val, cloned: true };
+  return { ...cloned, starting: sandboxComingUp(cloned.status) };
 }
 
 /**

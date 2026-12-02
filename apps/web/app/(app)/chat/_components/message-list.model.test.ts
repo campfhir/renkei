@@ -26,6 +26,9 @@ import {
   initialPermissionCardState,
   inlineArtifacts,
   isAtBottom,
+  jumpAnchor,
+  jumpLabel,
+  jumpOffer,
   listenState,
   milestoneCardView,
   openCallsOfLatestRow,
@@ -34,6 +37,7 @@ import {
   permissionCardText,
   replyCopies,
   replyEndNote,
+  replyTextCount,
   resultRowsById,
   resultsById,
   showsReplyActions,
@@ -153,6 +157,44 @@ describe('the thread', () => {
     expect(isAtBottom({ scrollHeight: 2000, scrollTop: 1500, clientHeight: 480 })).toBe(true);
     expect(isAtBottom({ scrollHeight: 2000, scrollTop: 1452, clientHeight: 500 })).toBe(false);
     expect(isAtBottom({ scrollHeight: 400, scrollTop: 0, clientHeight: 400 })).toBe(true);
+  });
+
+  it('offers a reader who scrolled up the way to the latest, and to the agent’s new message once it writes', () => {
+    const before = [
+      row('p1', 'prompt', [text('Ship it.')]),
+      row('a1', 'assistant', [text('On it.'), use('t1', 'code_run')]),
+    ];
+    // At the bottom: nothing to offer.
+    expect(jumpOffer(before, null)).toBe('none');
+    // They scroll up with one passage written: the way back is to the end.
+    const leftAt = replyTextCount(before);
+    expect(leftAt).toBe(1);
+    expect(jumpOffer(before, leftAt)).toBe('latest');
+    expect(jumpAnchor(before, leftAt)).toBeNull();
+    expect(jumpLabel('latest')).toBe('Jump to latest');
+
+    // Tool calls, a thought and an empty block are not a message: still the end.
+    const working = [
+      ...before,
+      row('a2', 'assistant', [
+        { type: 'thinking', thinking: 'hm' },
+        text('  '),
+        use('t2', 'code_ls'),
+      ]),
+    ];
+    expect(jumpOffer(working, leftAt)).toBe('latest');
+
+    // The agent writes: the press goes to the top of the first passage they have not seen.
+    const written = [
+      ...working,
+      row('a3', 'assistant', [text('The build is green.')]),
+      row('a4', 'assistant', [text('And deployed.')]),
+    ];
+    expect(jumpOffer(written, leftAt)).toBe('message');
+    expect(jumpAnchor(written, leftAt)).toBe(1);
+    expect(jumpLabel('message')).toBe('Jump to the new message');
+    // Shown it, and still short of the end: the end is what is left to offer.
+    expect(jumpOffer(written, replyTextCount(written))).toBe('latest');
   });
 
   it('says why a turn ended badly under the thread, and nothing while it runs or once it completes', () => {

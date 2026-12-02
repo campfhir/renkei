@@ -18,7 +18,7 @@ import type {
   BackgroundSleepView,
   ChatBackgroundView,
 } from '@/lib/chat/background-view';
-import { toolDoing } from './message-list.model';
+import { toolDoing, type JumpOffer } from './message-list.model';
 
 /** How often the page asks again while there is something to show or a reply is under way. */
 export const BACKGROUND_POLL_MS = 4_000;
@@ -163,10 +163,21 @@ export interface PillView {
   sleepLeft: string | null;
   /** What a screen reader hears for the whole pill. */
   label: string;
+  /**
+   * The way back to the latest message is the pill's first press: the pill
+   * sits where the thread's own "Jump to latest" would, so while it is
+   * drawn it carries that press, for a reader who has scrolled up — to
+   * the agent's new message when it has written since, else to the end.
+   */
+  jump: JumpOffer;
 }
 
-/** What the pill shows, or null when there is nothing to show. */
-export function pillView(state: BackgroundState, now: number): PillView | null {
+/** What the pill shows, or null when there is nothing to show. `jump`: what the thread offers a reader who scrolled up. */
+export function pillView(
+  state: BackgroundState,
+  now: number,
+  jump: JumpOffer = 'none'
+): PillView | null {
   if (!hasActivity(state) && !state.open) return null;
   const agents = running(state).length;
   const failed = unseenFailed(state).length;
@@ -183,6 +194,7 @@ export function pillView(state: BackgroundState, now: number): PillView | null {
     label: `${parts.length > 0 ? parts.join(', ') : 'Background activity'}. ${
       state.open ? 'Hide details' : 'Show details'
     }`,
+    jump,
   };
 }
 

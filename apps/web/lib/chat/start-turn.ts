@@ -39,7 +39,7 @@ import {
   type OrgSettings,
 } from '@renkei/settings';
 import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renkei/sandbox-client';
-import { CODE_TURN_LIMITS, codeProjectContext } from '@/lib/code/turn';
+import { CODE_TURN_LIMITS, codeProjectContext, codeToolsRefusal } from '@/lib/code/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
@@ -1177,8 +1177,13 @@ async function executeTurnBody(
           // A blocked tool's preview card is blocked with it.
           denied: new Set([...denied, ...surface.blockedPreviews]),
           previewOnly: surface.previewOnly,
-          // A temporary chat's memory tools: refused, never asked about.
-          ...(input.chat.temporary ? { unavailable: temporaryUnavailableTools() } : {}),
+          // A temporary chat's memory tools: refused, never asked about. So
+          // are a code project's tools in a turn whose checkout is not usable.
+          ...(input.chat.temporary
+            ? { unavailable: temporaryUnavailableTools() }
+            : code && !code.prompt.ready
+              ? { unavailable: codeToolsRefusal(code.prompt) }
+              : {}),
         },
         ...(auto
           ? {
