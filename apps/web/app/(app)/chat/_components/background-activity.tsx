@@ -76,6 +76,16 @@ export function BackgroundActivity({
     if (result.data) dispatch({ type: 'loaded', view: result.data });
   }, [chatId]);
 
+  // The page's own data, read again (a refresh on coming back to the tab,
+  // or after a reply ends), is taken up as it arrives: the indicator shows
+  // what the server last found without a request of its own.
+  const adopted = useRef(initial);
+  useEffect(() => {
+    if (initial === adopted.current) return;
+    adopted.current = initial;
+    if (initial) dispatch({ type: 'loaded', view: initial });
+  }, [initial]);
+
   // Asked again only when something may have changed: a turn ended, or the
   // stream told of a sub-agent. Opening the page asks nothing (`initial`).
   const asked = useRef({ refreshKey, subagents });

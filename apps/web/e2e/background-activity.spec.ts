@@ -131,6 +131,22 @@ test.describe('background activity', () => {
       await expect(pill).toHaveAttribute('aria-expanded', 'false');
       await shot('background-pill');
 
+      // ── Leave the chat and come back: the pill is there again, from the
+      //    page's own data, with the sub-agents still at work ──
+      await page.getByRole('navigation').getByRole('link', { name: 'Home', exact: true }).click();
+      await expect(page).toHaveURL(/\/home|\/$/);
+      await expect(pill).toHaveCount(0);
+      await page.goBack();
+      await expect(main.getByText(ASLEEP)).toBeVisible();
+      await expect(pill).toBeVisible();
+      await expect(pill.locator('[data-background-count]')).toHaveText('2');
+      await page
+        .getByRole('navigation', { name: 'Chats' })
+        .getByRole('link', { name: `Staging deploy ${tag}` })
+        .click();
+      await expect(pill.locator('[data-background-count]')).toHaveText('2');
+      await expect(pill.locator('[data-background-sleep-left]')).toHaveText(/^[34]:\d\d$/);
+
       // ── Its details: one row per sub-agent, by its task, and the sleep ──
       await pill.click();
       const panel = main.locator('[data-background-panel]');
