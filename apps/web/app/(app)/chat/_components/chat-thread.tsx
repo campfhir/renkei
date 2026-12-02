@@ -1520,8 +1520,9 @@ export default function ChatThread({
             <div className="relative h-0">
               <BackgroundActivity
                 chatId={chat.id}
-                turnRunning={running}
+                initial={initialChat.background ?? null}
                 refreshKey={checkoutVersion}
+                subagents={Object.keys(state.subagents).length}
                 owner={isOwner}
                 onOpenTasks={() => setTasksOpen(true)}
                 onShowSubagent={setSubagent}

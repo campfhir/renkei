@@ -212,15 +212,19 @@ describe('the background activity indicator', () => {
     expect(waking(refused)).toBe(false);
   });
 
-  it('keeps asking while a reply is under way, a sub-agent works or the chat sleeps; not for a failure alone', () => {
-    expect(shouldPoll(run([loaded()]), false)).toBe(false);
-    expect(shouldPoll(run([loaded()]), true)).toBe(true);
-    expect(shouldPoll(run([loaded({ agents: [agent('a')] })]), false)).toBe(true);
-    expect(shouldPoll(run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]), false)).toBe(
-      true
+  it('opens on what the server found behind the chat, with no request of its own', () => {
+    const state = initBackground(
+      view({ agents: [agent('a')], sleep: { deadlineAt: WAKES, reason: null } })
     );
-    expect(shouldPoll(run([loaded({ agents: [agent('f', { status: 'failed' })] })]), false)).toBe(
-      false
-    );
+    expect(pillView(state, NOW)).toMatchObject({ agents: 1, sleepLeft: '3:42' });
+    expect(pillView(initBackground(null), NOW)).toBeNull();
+    expect(pillView(initBackground(), NOW)).toBeNull();
+  });
+
+  it('keeps asking only while a sub-agent works or the chat sleeps; a quiet chat asks nothing', () => {
+    expect(shouldPoll(run([loaded()]))).toBe(false);
+    expect(shouldPoll(run([loaded({ agents: [agent('a')] })]))).toBe(true);
+    expect(shouldPoll(run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]))).toBe(true);
+    expect(shouldPoll(run([loaded({ agents: [agent('f', { status: 'failed' })] })]))).toBe(false);
   });
 });

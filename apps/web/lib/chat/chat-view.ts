@@ -12,6 +12,7 @@ import { getProjectRow } from './projects';
 import { getActiveTurn, toTurnView } from './turns';
 import { listWidgetDecisions } from './widget-tools';
 import { loadQueuedSends } from './queued-sends';
+import { chatBackground } from './background';
 import { loadDraft } from './drafts';
 import { estimateRequestTokens, getRequestOverhead, latestChatSummary } from './compaction';
 import { widgetStateKeyOf } from './views';
@@ -62,6 +63,7 @@ export async function loadChatView(
     overhead,
     draft,
     taskWait,
+    background,
   ] = await Promise.all([
     listMessages(chat.id, access.cipher),
     getActiveTurn(chat.id),
@@ -78,6 +80,8 @@ export async function loadChatView(
     // Like the queue, only the owner has a box to put it back in.
     chat.ownerSubject === viewerSubject ? loadDraft(chat.id, access.cipher) : Promise.resolve(''),
     getDataStore().chatTasks.getWait(chat.id),
+    // What is going on behind the chat, so the page shows it without asking again.
+    chatBackground(chat.id, access.cipher),
   ]);
   const branches =
     project?.kind === 'code' && chat.workspaceId
@@ -129,6 +133,7 @@ export async function loadChatView(
       updatedAt: chat.updatedAt.toISOString(),
       activeTurn: active ? toTurnView(active) : null,
       taskWait: taskWait !== null,
+      background,
       artifacts,
       contextTokens: rows.some((row) => row.usage)
         ? Math.round(

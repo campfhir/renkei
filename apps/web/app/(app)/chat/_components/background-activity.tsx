@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Button, IconButton, chipClass, menuClass, useMenu } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
+import type { ChatBackgroundView } from '@/lib/chat/background-view';
 import { chatClient } from '@/lib/chat/client';
 import {
   BACKGROUND_POLL_MS,
@@ -44,24 +45,27 @@ function clockTime(iso: string): string {
 
 export function BackgroundActivity({
   chatId,
-  turnRunning,
+  initial,
   refreshKey,
+  subagents,
   owner,
   onOpenTasks,
   onShowSubagent,
 }: {
   chatId: string;
-  /** A reply is under way: it may start a sub-agent or go to sleep, so keep asking. */
-  turnRunning: boolean;
-  /** Bumped when a turn ends: ask again at once. */
+  /** What the server found behind the chat as the page rendered: nothing is asked on opening. */
+  initial: ChatBackgroundView | null;
+  /** Bumped when a turn ends (it may have gone to sleep): ask again. */
   refreshKey: number;
+  /** How many sub-agents the reply's stream has told of: one more may be a background one, so ask again. */
+  subagents: number;
   /** Only the chat's owner stops a sub-agent or wakes the chat. */
   owner: boolean;
   onOpenTasks: () => void;
   /** Open a sub-agent's transcript, by the call that started it. */
   onShowSubagent: (toolUseId: string) => void;
 }) {
-  const [state, dispatch] = useReducer(backgroundReducer, undefined, initBackground);
+  const [state, dispatch] = useReducer(backgroundReducer, initial, initBackground);
   const [now, setNow] = useState(() => Date.now());
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => dispatch({ type: 'closed' }), []);
@@ -72,11 +76,16 @@ export function BackgroundActivity({
     if (result.data) dispatch({ type: 'loaded', view: result.data });
   }, [chatId]);
 
+  // Asked again only when something may have changed: a turn ended, or the
+  // stream told of a sub-agent. Opening the page asks nothing (`initial`).
+  const asked = useRef({ refreshKey, subagents });
   useEffect(() => {
+    if (asked.current.refreshKey === refreshKey && asked.current.subagents === subagents) return;
+    asked.current = { refreshKey, subagents };
     void load();
-  }, [load, refreshKey, turnRunning]);
+  }, [load, refreshKey, subagents]);
 
-  const polling = shouldPoll(state, turnRunning);
+  const polling = shouldPoll(state);
   useEffect(() => {
     if (!polling) return;
     const timer = setInterval(() => void load(), BACKGROUND_POLL_MS);

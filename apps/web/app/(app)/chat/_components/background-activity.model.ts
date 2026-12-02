@@ -48,10 +48,11 @@ export type BackgroundAction =
   | { type: 'actionFailed'; message: string }
   | { type: 'errorDismissed' };
 
-export function initBackground(): BackgroundState {
+/** The state a page opens on: what the server found behind the chat as it rendered, or nothing. */
+export function initBackground(view?: ChatBackgroundView | null): BackgroundState {
   return {
-    agents: [],
-    sleep: null,
+    agents: view?.agents ?? [],
+    sleep: view?.sleep ?? null,
     open: false,
     seen: [],
     viewing: [],
@@ -210,10 +211,11 @@ export function waking(state: BackgroundState): boolean {
 }
 
 /**
- * Whether to keep asking the server: while a reply is under way (it may
- * start a sub-agent or go to sleep), and while something is working or
- * asleep. A failure alone is over; nothing more will come of it.
+ * Whether to keep asking the server: only while something is working or
+ * asleep. A chat with nothing behind it asks nothing — the page hears of
+ * a new sub-agent from the reply's stream, and of a sleep when the reply
+ * ends, and asks then. A failure alone is over; nothing more will come.
  */
-export function shouldPoll(state: BackgroundState, turnRunning: boolean): boolean {
-  return turnRunning || running(state).length > 0 || state.sleep !== null;
+export function shouldPoll(state: BackgroundState): boolean {
+  return running(state).length > 0 || state.sleep !== null;
 }
