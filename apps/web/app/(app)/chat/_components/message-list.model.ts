@@ -216,18 +216,83 @@ export function toolLabel(name: string): string {
 /**
  * One tool call's line: "Calling X", "Called X", "Failed: X", "Waiting for
  * permission to call X" — or, for a step that reads as a sentence (the
- * clone), that sentence.
+ * clone), that sentence. Where the call's input says what it is about,
+ * the line says so: a tool that acts on something leads with it ("Read
+ * lib/config.ts", `code`: a path or a command, set in monospace), any
+ * other carries it after its name (`subject`: "Called Jira search ·
+ * project = OPS").
  */
 export type CallLine =
-  { kind: 'sentence'; text: string } | { kind: 'verb'; verb: string; label: string };
+  | { kind: 'sentence'; text: string }
+  | { kind: 'verb'; verb: string; label: string; subject?: string; code?: boolean };
 
-export function callLine(name: string, state: MilestoneState): CallLine {
+/** The longest subject a line carries; the whole input is a fold away. */
+const SUBJECT_MAX = 80;
+/** The inputs that say what a call is about, most telling first. */
+const SUBJECT_KEYS = [
+  'path',
+  'command',
+  'pattern',
+  'query',
+  'q',
+  'jql',
+  'search',
+  'url',
+  'title',
+  'name',
+  'subject',
+  'key',
+  'issueKey',
+  'issue_key',
+  'id',
+];
+
+function oneLine(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const line = value.replace(/\s+/g, ' ').trim();
+  if (!line) return null;
+  return line.length <= SUBJECT_MAX ? line : `${line.slice(0, SUBJECT_MAX - 1)}…`;
+}
+
+/**
+ * What a call is about, from its input: the file, the command, the
+ * search, the thing named — one short line, or null when the input does
+ * not say (or has not arrived yet, while the call is still streaming).
+ */
+export function callSubject(name: string, input: unknown): string | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const record: Record<string, unknown> = { ...input };
+  if (name === 'code_move_file') {
+    const from = oneLine(record.from);
+    const to = oneLine(record.to);
+    return from && to ? `${from} → ${to}` : (from ?? to);
+  }
+  if (name === 'code_grep') {
+    const pattern = oneLine(record.pattern);
+    const where = oneLine(record.path);
+    return pattern && where ? `${pattern} in ${where}` : pattern;
+  }
+  for (const key of SUBJECT_KEYS) {
+    const found = oneLine(record[key]);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function callLine(name: string, state: MilestoneState, input?: unknown): CallLine {
   const own = codeToolLabel(name);
   const sentence =
     own &&
     state !== 'waiting' &&
     (state === 'pending' ? own.pending : state === 'done' ? own.done : own.failed);
   if (sentence) return { kind: 'sentence', text: sentence };
+  const subject = callSubject(name, input);
+  if (own?.act && (state === 'pending' || state === 'done')) {
+    const verb = state === 'pending' ? own.act.doing : own.act.done;
+    return subject
+      ? { kind: 'verb', verb: `${verb} `, label: subject, code: true }
+      : { kind: 'sentence', text: `${verb} ${own.act.object}` };
+  }
   const verb =
     state === 'pending'
       ? 'Calling '
@@ -236,7 +301,7 @@ export function callLine(name: string, state: MilestoneState): CallLine {
         : state === 'waiting'
           ? 'Waiting for permission to call '
           : 'Called ';
-  return { kind: 'verb', verb, label: toolLabel(name) };
+  return { kind: 'verb', verb, label: toolLabel(name), ...(subject ? { subject } : {}) };
 }
 
 /** The icon a tool call gets: a name in message-list.tsx's icon set. */
@@ -376,13 +441,13 @@ export function workFoldView(
         ? {
             kind: 'waiting',
             name: current.block.name,
-            line: callLine(current.block.name, 'waiting'),
+            line: callLine(current.block.name, 'waiting', current.block.input),
           }
         : current.kind === 'call' && state === 'pending'
           ? {
               kind: 'pending',
               name: current.block.name,
-              line: callLine(current.block.name, 'pending'),
+              line: callLine(current.block.name, 'pending', current.block.input),
             }
           : { kind: 'thinking', word: thinkingWord(context.seed ?? '') };
   } else {
@@ -572,7 +637,9 @@ export interface SubagentCardView {
  * the remote"), else "Calling" and its name.
  */
 export function toolDoing(name: string): string {
-  return codeToolLabel(name)?.doing ?? milestoneSentence(name, 'pending');
+  const own = codeToolLabel(name);
+  if (own?.doing) return own.doing;
+  return own?.act ? `${own.act.doing} ${own.act.object}` : milestoneSentence(name, 'pending');
 }
 
 /** The task a delegation names, as the list numbers it: 3 and "#3" read "#3"; an id reads as nothing. */

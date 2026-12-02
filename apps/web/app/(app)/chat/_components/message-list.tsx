@@ -115,16 +115,25 @@ function CallLineText({ line, name }: { line: CallLine; name: string }) {
   if (line.kind === 'sentence') return <span className="font-medium">{line.text}</span>;
   return (
     <>
-      {line.verb}
-      <span className="font-medium" title={name}>
+      {/* The trailing space is not drawn in a flex row; it keeps the line's text reading as words. */}
+      <span className="shrink-0">{line.verb}</span>
+      <span
+        className={`min-w-0 truncate font-medium ${line.code ? 'font-mono text-[0.75rem]' : ''}`}
+        title={line.code ? `${name}: ${line.label}` : name}
+      >
         {line.label}
       </span>
+      {line.subject ? (
+        <span className="min-w-0 truncate text-gray-400" title={line.subject} data-call-subject>
+          · {line.subject}
+        </span>
+      ) : null}
     </>
   );
 }
 
-function callLine(name: string, state: MilestoneState): ReactNode {
-  return <CallLineText line={callLineOf(name, state)} name={name} />;
+function callLine(name: string, state: MilestoneState, input: unknown): ReactNode {
+  return <CallLineText line={callLineOf(name, state, input)} name={name} />;
 }
 
 /**
@@ -860,7 +869,8 @@ export function StepList({
                           ? 'pending'
                           : step.result?.isError
                             ? 'failed'
-                            : 'done'
+                            : 'done',
+                      step.block.input
                     )}
                     {pending ? <span className="chat-dots" aria-hidden="true" /> : null}
                     {counts ? <Counts added={counts.added} deleted={counts.deleted} /> : null}

@@ -15,6 +15,7 @@ import type { AttachmentView, ChatBlock, ChatMessageView, TurnView } from '@/lib
 import {
   askedCall,
   callLine,
+  callSubject,
   cardState,
   compactionView,
   copyMenu,
@@ -281,6 +282,77 @@ describe('a tool call’s line', () => {
       verb: 'Waiting for permission to call ',
       label: 'Clone repository',
     });
+  });
+
+  it('a tool that acts on something leads with what: the file, the command, the search', () => {
+    expect(callLine('code_read_file', 'done', { path: 'lib/config.ts' })).toEqual({
+      kind: 'verb',
+      verb: 'Read ',
+      label: 'lib/config.ts',
+      code: true,
+    });
+    expect(callLine('code_read_file', 'pending', { path: 'lib/config.ts' })).toMatchObject({
+      verb: 'Reading ',
+      label: 'lib/config.ts',
+    });
+    expect(callLine('code_run', 'done', { command: 'pnpm test\n  --filter web' })).toMatchObject({
+      verb: 'Ran ',
+      label: 'pnpm test --filter web',
+    });
+    expect(callLine('code_grep', 'done', { pattern: 'parseConfig', path: 'lib' })).toMatchObject({
+      verb: 'Searched for ',
+      label: 'parseConfig in lib',
+    });
+    expect(callLine('code_move_file', 'done', { from: 'a.ts', to: 'lib/a.ts' })).toMatchObject({
+      verb: 'Moved ',
+      label: 'a.ts → lib/a.ts',
+    });
+    // The input has not arrived yet (the call is still streaming): the act, on "a file".
+    expect(callLine('code_edit_file', 'pending', {})).toEqual({
+      kind: 'sentence',
+      text: 'Editing a file',
+    });
+    expect(callLine('code_write_file', 'done')).toEqual({ kind: 'sentence', text: 'Wrote a file' });
+  });
+
+  it('a failed or waiting call keeps the tool’s name, and still says what it was about', () => {
+    expect(callLine('code_run', 'failed', { command: 'pnpm build' })).toEqual({
+      kind: 'verb',
+      verb: 'Failed: ',
+      label: 'Run command',
+      subject: 'pnpm build',
+    });
+    expect(callLine('code_delete_file', 'waiting', { path: 'old.ts' })).toEqual({
+      kind: 'verb',
+      verb: 'Waiting for permission to call ',
+      label: 'Delete file',
+      subject: 'old.ts',
+    });
+  });
+
+  it('any other tool carries what its input says it is about after its name', () => {
+    expect(
+      callLine('jira_search_issues', 'done', { jql: 'project = OPS', maxResults: 20 })
+    ).toEqual({
+      kind: 'verb',
+      verb: 'Called ',
+      label: toolLabel('jira_search_issues'),
+      subject: 'project = OPS',
+    });
+    expect(callSubject('chat_task_create', { title: 'Write the notes', detail: 'Long…' })).toBe(
+      'Write the notes'
+    );
+    // Nothing telling in the input: the name alone, as before.
+    expect(callLine('jira_list_projects', 'done', { maxResults: 20 })).toEqual({
+      kind: 'verb',
+      verb: 'Called ',
+      label: toolLabel('jira_list_projects'),
+    });
+    expect(callSubject('x', null)).toBeNull();
+    // A long one is cut to a line.
+    const long = callSubject('web_fetch', { url: `https://example.com/${'a'.repeat(200)}` }) ?? '';
+    expect(long).toHaveLength(80);
+    expect(long.endsWith('…')).toBe(true);
   });
 
   it('names a code tool by its own label', () => {

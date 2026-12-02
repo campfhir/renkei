@@ -10,8 +10,14 @@ export interface CodeToolLabel {
   /** The name shown after "Called" / "Calling". */
   label: string;
   /**
-   * What someone on this tool is doing right now, as a sub-agent's line
-   * says it ("Reading a file"), where "Calling Read file" would not read.
+   * The tool as an act on something: "Reading" / "Read", and what it acts
+   * on when the call does not say ("a file"). A call that names its
+   * subject reads "Read lib/config.ts"; one that does not, "Read a file".
+   */
+  act?: { doing: string; done: string; object: string };
+  /**
+   * What someone on this tool is doing right now, for a tool with no
+   * `act` ("Checking what changed"), where "Calling Git status" would not read.
    */
   doing?: string;
   /** Full lines for the running, finished and failed states, when the tool reads better as a sentence. */
@@ -44,13 +50,26 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_preview_start: { label: 'Start preview' },
   code_preview_stop: { label: 'Stop preview' },
   code_preview_logs: { label: 'Preview logs' },
-  code_run: { label: 'Run command', doing: 'Running a command' },
-  code_edit_file: { label: 'Edit file', doing: 'Editing a file' },
-  code_write_file: { label: 'Write file', doing: 'Writing a file' },
-  code_delete_file: { label: 'Delete file', doing: 'Deleting a file' },
-  code_move_file: { label: 'Move file', doing: 'Moving a file' },
-  code_read_file: { label: 'Read file', doing: 'Reading a file' },
-  code_grep: { label: 'Search code', doing: 'Searching the code' },
+  code_run: { label: 'Run command', act: { doing: 'Running', done: 'Ran', object: 'a command' } },
+  code_edit_file: {
+    label: 'Edit file',
+    act: { doing: 'Editing', done: 'Edited', object: 'a file' },
+  },
+  code_write_file: {
+    label: 'Write file',
+    act: { doing: 'Writing', done: 'Wrote', object: 'a file' },
+  },
+  code_delete_file: {
+    label: 'Delete file',
+    act: { doing: 'Deleting', done: 'Deleted', object: 'a file' },
+  },
+  code_move_file: { label: 'Move file', act: { doing: 'Moving', done: 'Moved', object: 'a file' } },
+  code_read_file: { label: 'Read file', act: { doing: 'Reading', done: 'Read', object: 'a file' } },
+  code_grep: {
+    label: 'Search code',
+    doing: 'Searching the code',
+    act: { doing: 'Searching for', done: 'Searched for', object: 'text in the code' },
+  },
   code_find: { label: 'Find files' },
   code_ls: { label: 'List directory' },
   code_env_names: { label: 'Environment names' },

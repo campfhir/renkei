@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-02',
     entries: [
       {
+        kind: 'changed',
+        title: 'Tool steps in a reply say what they acted on',
+        detail:
+          'A step in a reply now names the file it read or changed, the command it ran, or what it searched for, such as “Read lib/config.ts” or “Ran pnpm test”, instead of only the tool’s name. Steps from connectors show what they were about after the name. Opening a step still shows its full input and result.',
+      },
+      {
         kind: 'added',
         title: 'See what is running behind a chat',
         detail:
