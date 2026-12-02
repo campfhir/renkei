@@ -244,6 +244,8 @@ const SUBJECT_KEYS = [
   'key',
   'issueKey',
   'issue_key',
+  'note',
+  'summary',
   'id',
 ];
 

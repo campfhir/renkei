@@ -338,7 +338,10 @@ describe('a tool call’s line', () => {
     expect(callSubject('chat_task_create', { title: 'Write the notes', detail: 'Long…' })).toBe(
       'Write the notes'
     );
-    // Nothing telling in the input: the name alone, as before.
+    expect(callSubject('project_memory_remember', { note: 'Sprints close on Fridays' })).toBe(
+      'Sprints close on Fridays'
+    );
+    // Nothing telling in the input: the name alone.
     expect(callLine('jira_list_projects', 'done', { maxResults: 20 })).toEqual({
       kind: 'verb',
       verb: '',
