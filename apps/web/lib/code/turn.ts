@@ -194,7 +194,9 @@ export async function codeProjectContext(
   // gone (never cloned, failed, or retired by the worker's sweep).
   const resolvedBase = await resolveBase(project, actor, target);
   if (!resolvedBase.ok) {
-    return unavailable(`the repository could not be cloned: ${resolvedBase.message}`);
+    // Either the sandbox gave no answer about the checkout it has, or there
+    // was none and the clone could not be started: the message says which.
+    return unavailable(`the checkout could not be prepared: ${resolvedBase.message}`);
   }
   let clonedNow = 'cloned' in resolvedBase && resolvedBase.cloned === true;
   let baseWorkspace = resolvedBase.val;

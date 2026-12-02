@@ -128,6 +128,34 @@ describe('startCheckoutPreparation', () => {
     expect(outcome).toMatchObject({ ok: true, cloned: true, worktree: { id: 'wt-2' } });
   }, 10_000);
 
+  it('a sandbox that cannot be reached is not a reason to clone again', async () => {
+    chatRow.mockResolvedValue(chat());
+    row.mockResolvedValue(project('ws-1'));
+    get.mockResolvedValueOnce({ ok: false, err: { kind: 'unreachable', message: 'ECONNREFUSED' } });
+    const outcome = await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' });
+    expect(clone).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ ok: false, message: 'failed' });
+  });
+
+  it('a checkout the worker says it does not have is cloned again', async () => {
+    chatRow.mockResolvedValue(chat());
+    row.mockResolvedValue(project('ws-1'));
+    get
+      .mockResolvedValueOnce({
+        ok: false,
+        err: { kind: 'op', type: 'not_found', message: undefined, status: 404 },
+      })
+      .mockResolvedValueOnce({ ok: true, val: workspace('ready', { id: 'ws-2' }) });
+    clone.mockResolvedValue({ ok: true, val: workspace('cloning', { id: 'ws-2' }) });
+    worktree.mockResolvedValue({
+      ok: true,
+      val: workspace('ready', { id: 'wt-2', parentId: 'ws-2' }),
+    });
+    const outcome = await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' });
+    expect(clone).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({ ok: true, cloned: true, worktree: { id: 'wt-2' } });
+  }, 10_000);
+
   it('a worktree that fails for another reason is not a reason to clone again', async () => {
     chatRow.mockResolvedValue(chat());
     row.mockResolvedValue(project('ws-1'));

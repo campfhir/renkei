@@ -20,6 +20,7 @@
 
 import { getPublicBaseUrl } from '@renkei/settings';
 import {
+  clientFailure,
   sandboxWorkspacesEnabled,
   sbWorkspaceGet,
   type WireWorkspace,
@@ -74,6 +75,12 @@ export async function awaitClone(
 /**
  * The project's base clone as it is: present, cloning, or — when it is
  * gone or failed — cloned again with the acting person's grant.
+ *
+ * Gone means the worker answered that it has no such checkout. A read that
+ * got no answer about it — the sandbox still starting after a release, the
+ * worker restarting — says nothing about the checkout, and is an error
+ * here: cloning again on it would drop the clone the project has, and the
+ * chats' worktrees with it, for an outage a moment later would have ended.
  */
 export async function resolveBase(
   project: ProjectRow,
@@ -87,6 +94,9 @@ export async function resolveBase(
   if (project.workspaceId && project.workspaceId !== options.notId) {
     const got = await sbWorkspaceGet(target, project.workspaceId);
     if (got.ok) current = got.val;
+    else if (!(got.err.kind === 'op' && got.err.type === 'not_found')) {
+      return { ok: false, ...clientFailure(got.err) };
+    }
   }
   if (current && current.status !== 'failed') return { ok: true, val: current };
   const credential = await resolveWorkspaceGitAccess(

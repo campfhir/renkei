@@ -62,7 +62,7 @@ jest.mock('@/lib/chat/models', () => ({
   ]),
 }));
 
-import { sbWorkspaceGet } from '@renkei/sandbox-client';
+import { clientFailure, sbWorkspaceGet } from '@renkei/sandbox-client';
 import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
 import { startChatWorktree, startProjectClone } from './projects';
 import { getChatRow } from '@/lib/chat/store';
@@ -71,6 +71,7 @@ import { CLONE_STEP_NAME, codeProjectContext } from './turn';
 import { registerCheckoutWake } from './checkout';
 
 const get = sbWorkspaceGet as jest.MockedFunction<typeof sbWorkspaceGet>;
+const failure = clientFailure as jest.MockedFunction<typeof clientFailure>;
 const clone = startProjectClone as jest.MockedFunction<typeof startProjectClone>;
 const worktree = startChatWorktree as jest.MockedFunction<typeof startChatWorktree>;
 const chatRow = getChatRow as jest.MockedFunction<typeof getChatRow>;
@@ -223,6 +224,26 @@ describe('codeProjectContext', () => {
     expect(result.content[0]!.text).toContain('The clone failed: repository not found');
     expect(worktree).not.toHaveBeenCalled();
   }, 10_000);
+
+  it('keeps the project’s checkout when the sandbox gives no answer about it, and says why', async () => {
+    // A release just went out and the project's sandbox is not up yet.
+    failure.mockReturnValueOnce({
+      status: 503,
+      message: 'The sandbox is still starting. Try again in a moment.',
+    });
+    get.mockResolvedValueOnce({
+      ok: false,
+      err: { kind: 'op', type: 'sandbox_starting', message: undefined, status: 503 },
+    });
+    const context = await codeProjectContext(project('ws-1'), actor());
+    expect(clone).not.toHaveBeenCalled();
+    expect(context?.tools).toEqual([]);
+    expect(context?.prompt).toMatchObject({
+      ready: false,
+      notReady:
+        'the checkout could not be prepared: The sandbox is still starting. Try again in a moment.',
+    });
+  });
 
   it('answers the step with an error when the worktree cannot be made', async () => {
     clone.mockResolvedValue({ ok: true, val: workspace('cloning') });
