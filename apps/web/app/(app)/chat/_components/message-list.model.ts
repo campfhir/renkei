@@ -214,12 +214,12 @@ export function toolLabel(name: string): string {
 }
 
 /**
- * One tool call's line: "Calling X", "Called X", "Failed: X", "Waiting for
- * permission to call X" — or, for a step that reads as a sentence (the
- * clone), that sentence. Where the call's input says what it is about,
+ * One tool call's line: the tool's name — "Failed: X" when it failed,
+ * "Waiting for permission to call X" while it is asked about — or, for a
+ * step that reads as a sentence (the clone), that sentence. Where the call's input says what it is about,
  * the line says so: a tool that acts on something leads with it ("Read
  * lib/config.ts", `code`: a path or a command, set in monospace), any
- * other carries it after its name (`subject`: "Called Jira search ·
+ * other carries it after its name (`subject`: "Search issues ·
  * project = OPS").
  */
 export type CallLine =
@@ -294,13 +294,9 @@ export function callLine(name: string, state: MilestoneState, input?: unknown): 
       : { kind: 'sentence', text: `${verb} ${own.act.object}` };
   }
   const verb =
-    state === 'pending'
-      ? 'Calling '
-      : state === 'failed'
-        ? 'Failed: '
-        : state === 'waiting'
-          ? 'Waiting for permission to call '
-          : 'Called ';
+    // A tool's name says what is happening ("Send email", "Create
+    // request"): under way or done, the line is the name and no more.
+    state === 'failed' ? 'Failed: ' : state === 'waiting' ? 'Waiting for permission to call ' : '';
   return { kind: 'verb', verb, label: toolLabel(name), ...(subject ? { subject } : {}) };
 }
 
@@ -459,8 +455,8 @@ export function workFoldView(
     // "thinking" or "a slow tool" from the line itself.
     const toolMs = calls.reduce((sum, step) => sum + (step.result?.durationMs ?? 0), 0);
     const timing: string[] = [];
-    if (context.modelMs > 0) timing.push(`${formatDurationMs(context.modelMs)} model`);
-    if (toolMs > 0) timing.push(`${formatDurationMs(toolMs)} tools`);
+    if (context.modelMs > 0) timing.push(`${formatDurationMs(context.modelMs)} thinking`);
+    if (toolMs > 0) timing.push(`${formatDurationMs(toolMs)} in tools`);
     if (timing.length > 0) parts.push(timing.join(', '));
     label = { kind: 'summary', text: parts.length > 0 ? parts.join(' · ') : 'Thought' };
   }
@@ -634,12 +630,15 @@ export interface SubagentCardView {
 /**
  * What someone on this tool is doing right now, for a sub-agent's line:
  * the tool's own words where it has them ("Reading a file", "Pushing to
- * the remote"), else "Calling" and its name.
+ * the remote"), else its name.
  */
 export function toolDoing(name: string): string {
   const own = codeToolLabel(name);
   if (own?.doing) return own.doing;
-  return own?.act ? `${own.act.doing} ${own.act.object}` : milestoneSentence(name, 'pending');
+  if (own?.act) return `${own.act.doing} ${own.act.object}`;
+  // A step with words of its own (a push, a pull request) says them; any other is named.
+  const sentence = milestoneSentence(name, 'pending');
+  return sentence.startsWith('Calling ') ? toolLabel(name) : sentence;
 }
 
 /** The task a delegation names, as the list numbers it: 3 and "#3" read "#3"; an id reads as nothing. */

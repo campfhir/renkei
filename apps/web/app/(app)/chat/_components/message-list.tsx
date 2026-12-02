@@ -116,7 +116,7 @@ function CallLineText({ line, name }: { line: CallLine; name: string }) {
   return (
     <>
       {/* The trailing space is not drawn in a flex row; it keeps the line's text reading as words. */}
-      <span className="shrink-0">{line.verb}</span>
+      {line.verb ? <span className="shrink-0">{line.verb}</span> : null}
       <span
         className={`min-w-0 truncate font-medium ${line.code ? 'font-mono text-[0.75rem]' : ''}`}
         title={line.code ? `${name}: ${line.label}` : name}

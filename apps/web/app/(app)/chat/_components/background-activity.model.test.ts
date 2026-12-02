@@ -113,9 +113,7 @@ describe('the background activity indicator', () => {
     );
     expect(agentLine(agent('a', { steps: 0, lastTool: null }))).toBe('Starting · step 0 of 40');
     // A tool with no words of its own is named.
-    expect(agentLine(agent('a', { lastTool: 'jira_search' }))).toMatch(
-      /^Calling .+ · step 9 of 40$/
-    );
+    expect(agentLine(agent('a', { lastTool: 'jira_search' }))).toBe('Search · step 9 of 40');
   });
 
   it('a failed sub-agent stays on the pill until the details have been opened', () => {

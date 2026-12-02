@@ -250,14 +250,10 @@ describe('a tool call’s state', () => {
 });
 
 describe('a tool call’s line', () => {
-  it('says calling, called, failed or waiting before the tool’s name', () => {
+  it('is the tool’s name under way or done, and says failed or waiting before it', () => {
     const label = toolLabel('jira_search_issues');
-    expect(callLine('jira_search_issues', 'pending')).toEqual({
-      kind: 'verb',
-      verb: 'Calling ',
-      label,
-    });
-    expect(callLine('jira_search_issues', 'done')).toMatchObject({ verb: 'Called ' });
+    expect(callLine('jira_search_issues', 'pending')).toEqual({ kind: 'verb', verb: '', label });
+    expect(callLine('jira_search_issues', 'done')).toEqual({ kind: 'verb', verb: '', label });
     expect(callLine('jira_search_issues', 'failed')).toMatchObject({ verb: 'Failed: ' });
     expect(callLine('jira_search_issues', 'waiting')).toMatchObject({
       verb: 'Waiting for permission to call ',
@@ -335,7 +331,7 @@ describe('a tool call’s line', () => {
       callLine('jira_search_issues', 'done', { jql: 'project = OPS', maxResults: 20 })
     ).toEqual({
       kind: 'verb',
-      verb: 'Called ',
+      verb: '',
       label: toolLabel('jira_search_issues'),
       subject: 'project = OPS',
     });
@@ -345,7 +341,7 @@ describe('a tool call’s line', () => {
     // Nothing telling in the input: the name alone, as before.
     expect(callLine('jira_list_projects', 'done', { maxResults: 20 })).toEqual({
       kind: 'verb',
-      verb: 'Called ',
+      verb: '',
       label: toolLabel('jira_list_projects'),
     });
     expect(callSubject('x', null)).toBeNull();
@@ -398,7 +394,7 @@ describe('a run of work, folded', () => {
       ...quiet,
       modelMs: 2000,
     });
-    expect(view.label).toEqual({ kind: 'summary', text: '1 tool call · 2s model, 1s tools' });
+    expect(view.label).toEqual({ kind: 'summary', text: '1 tool call · 2s thinking, 1s in tools' });
   });
 
   it('says what is happening right now while the run is live', () => {
@@ -512,7 +508,7 @@ describe('a rename the person asked for', () => {
     expect(toolIconFor('chat_rename')).toBe('pencil');
     expect(callLine('chat_rename', 'done')).toEqual({
       kind: 'verb',
-      verb: 'Called ',
+      verb: '',
       label: toolLabel('chat_rename'),
     });
   });
@@ -749,9 +745,9 @@ describe('the sub-agent card', () => {
       finishedAt: null,
     };
     const view = subagentCardView(delegate({ task: 'Go' }), 'pending', progress, '4s');
-    expect(view.inline).toMatch(/^Calling .+ · step 2 of 8 · 4s$/);
+    expect(view.inline).toBe(`${toolLabel('jira_search_issues')} · step 2 of 8 · 4s`);
     expect(view.liveCounts).toBe('2 of 8 model calls · 1 tool call');
-    expect(view.lastTool).toMatch(/^Calling /);
+    expect(view.lastTool).toBe(toolLabel('jira_search_issues'));
     // A tool with words of its own says them; before its first call it is starting.
     expect(
       subagentCardView(
