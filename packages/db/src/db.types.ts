@@ -628,6 +628,7 @@ export interface Chats {
 }
 
 export interface ChatSubagentRuns {
+  background: Generated<boolean>;
   chat_id: string;
   error: string | null;
   finished_at: Timestamp | null;
@@ -646,6 +647,7 @@ export interface ChatSubagentRuns {
   status: Generated<string>;
   steps: Generated<number>;
   task: string;
+  task_id: string | null;
   tool_calls: Generated<number>;
   tool_use_id: string;
   transcript: string | null;
@@ -688,6 +690,7 @@ export interface ChatTaskWaits {
   deadline_at: Timestamp | null;
   events: Json;
   mode: string;
+  reason: string | null;
   roles: Generated<Json>;
   subject: string;
   task_ids: Json;

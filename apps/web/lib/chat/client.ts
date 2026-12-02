@@ -15,6 +15,7 @@ import type {
   ToolPermissionDecision,
   WidgetDecisionState,
 } from './views';
+import type { ChatBackgroundView } from './background-view';
 import type { SubagentRunView } from './subagent-runs';
 import type { ConnectorOption } from './tool-surface';
 import type { GrantView, GrantRole, ResourceKind } from './access';
@@ -117,6 +118,14 @@ export const chatClient = {
     getJson<{ run: SubagentRunView }>(
       `${base()}/chats/${chatId}/subagents/${encodeURIComponent(toolUseId)}`
     ),
+
+  /** What the chat has going on in the background: its sub-agents and its sleep. */
+  getBackground: (chatId: string) =>
+    getJson<ChatBackgroundView>(`${base()}/chats/${chatId}/background`),
+
+  /** End the chat's sleep now; `woken` false when it was not asleep. */
+  wakeSleep: (chatId: string) =>
+    sendJsonFull<{ woken: boolean }>(`${base()}/chats/${chatId}/background/wake`, 'POST'),
 
   /** Stop one sub-agent that is still working; the rest of the turn carries on. Owner only. */
   stopSubagentRun: (chatId: string, toolUseId: string) =>

@@ -115,16 +115,25 @@ function CallLineText({ line, name }: { line: CallLine; name: string }) {
   if (line.kind === 'sentence') return <span className="font-medium">{line.text}</span>;
   return (
     <>
-      {line.verb}
-      <span className="font-medium" title={name}>
+      {/* The trailing space is not drawn in a flex row; it keeps the line's text reading as words. */}
+      {line.verb ? <span className="shrink-0">{line.verb}</span> : null}
+      <span
+        className={`min-w-0 truncate font-medium ${line.code ? 'font-mono text-[0.75rem]' : ''}`}
+        title={line.code ? `${name}: ${line.label}` : name}
+      >
         {line.label}
       </span>
+      {line.subject ? (
+        <span className="min-w-0 truncate text-gray-400" title={line.subject} data-call-subject>
+          · {line.subject}
+        </span>
+      ) : null}
     </>
   );
 }
 
-function callLine(name: string, state: MilestoneState): ReactNode {
-  return <CallLineText line={callLineOf(name, state)} name={name} />;
+function callLine(name: string, state: MilestoneState, input: unknown): ReactNode {
+  return <CallLineText line={callLineOf(name, state, input)} name={name} />;
 }
 
 /**
@@ -670,6 +679,7 @@ function Reply({
                 pendingToolCalls={pendingToolCalls}
                 live={tail}
                 waitingOn={waitingOn}
+                seed={`${speechKey}:${index}`}
                 onOpenFile={code?.onOpenFile ?? null}
               />
             );
@@ -725,9 +735,12 @@ function WorkFold({
   pendingToolCalls,
   live,
   waitingOn,
+  seed,
   onOpenFile = null,
 }: {
   steps: WorkStep[];
+  /** What picks this run's thinking word: the reply and the run's place in it. */
+  seed: string;
   /** The model calls behind these steps, summed (segment.ts); 0 when unknown. */
   modelMs?: number;
   pendingToolCalls: string[];
@@ -738,7 +751,7 @@ function WorkFold({
   onOpenFile?: ((path: string) => void) | null;
 }) {
   const context = { waitingOn, pendingToolCalls, live };
-  const view = workFoldView(steps, { ...context, modelMs });
+  const view = workFoldView(steps, { ...context, modelMs, seed });
   const isWaiting = (step: Call) => foldCallState(step, context) === 'waiting';
   const isPending = (step: Call) => foldCallState(step, context) === 'pending';
   const { shown, failed } = view;
@@ -754,7 +767,7 @@ function WorkFold({
       </>
     ) : (
       <>
-        Thinking
+        {view.label.word}
         <span className="chat-dots" aria-hidden="true" />
       </>
     );
@@ -856,7 +869,8 @@ export function StepList({
                           ? 'pending'
                           : step.result?.isError
                             ? 'failed'
-                            : 'done'
+                            : 'done',
+                      step.block.input
                     )}
                     {pending ? <span className="chat-dots" aria-hidden="true" /> : null}
                     {counts ? <Counts added={counts.added} deleted={counts.deleted} /> : null}
@@ -945,7 +959,7 @@ function SubagentCard({
     <details className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`} data-subagent>
       <summary>
         <Icon
-          path={ICONS.group}
+          path={ICONS.subagent}
           className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
         <span className="shrink-0" title={step.block.name}>

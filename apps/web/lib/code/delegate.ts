@@ -396,6 +396,8 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
           readOnly,
           maxSteps: stepsOf(input.maxSteps, defaultSteps, maxSteps),
           wallClockMs,
+          taskId: linked?.id ?? null,
+          background,
           tools: {
             defs: () => set.defs(),
             run: (name, args, toolUseId) =>

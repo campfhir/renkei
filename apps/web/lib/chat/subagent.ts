@@ -271,6 +271,10 @@ export interface SubagentRun {
   maxSteps: number;
   wallClockMs: number;
   tools: SubagentTools;
+  /** The task of the chat's list this run works, when the call named one. */
+  taskId?: string | null;
+  /** The call answers at once and the run works on behind the chat. */
+  background?: boolean;
   /** The delegating call's context: the recorder, the usage sink, the call's id. */
   context: LocalToolContext;
 }
@@ -337,6 +341,8 @@ async function subagentLoop(
           readOnly: run.readOnly,
           maxSteps: run.maxSteps,
           model,
+          taskId: run.taskId ?? null,
+          background: run.background === true,
         })
       : null;
   // The row's heartbeat: the counts as they stand, no tokens added. A

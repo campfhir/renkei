@@ -5,6 +5,7 @@
  * and nothing carries a subject other than the owner's for attribution.
  */
 
+import type { ChatBackgroundView } from './background-view';
 import type { LlmContentBlock, LlmUsage } from '@renkei/agent-llm';
 
 export type ChatRole = 'owner' | 'viewer';
@@ -241,6 +242,13 @@ export interface ChatView {
    * been woken yet: the thread watches for the turn that wakes it.
    */
   taskWait?: boolean;
+  /**
+   * What is going on behind the chat as the page loads: its background
+   * sub-agents and its sleep (background.ts). The indicator above the
+   * message box starts from this, and asks again only when something may
+   * have changed.
+   */
+  background?: ChatBackgroundView;
   /** Files tools produced in this chat, oldest first. */
   artifacts: AttachmentView[];
   /**

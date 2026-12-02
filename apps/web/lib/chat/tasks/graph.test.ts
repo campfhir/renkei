@@ -12,6 +12,7 @@ import {
   statusChange,
   taskTree,
   tasksMarkdown,
+  isSleep,
   waitFiring,
   wakeNoteText,
   type ChatTaskView,
@@ -151,6 +152,26 @@ describe('a suspended chat’s wait', () => {
     const open = [task(1), task(2)];
     expect(waitFiring(wait(), open, new Date('2026-11-06T13:00:00.000Z'))?.reason).toBe('timeout');
     expect(waitFiring(wait(), [task(3)], NOW)?.reason).toBe('gone');
+  });
+
+  it('a sleep names no task: only its time wakes it, whatever the tasks do', () => {
+    const sleep = wait({ taskIds: [] });
+    const tasks = [task(1, { status: 'failed' }), task(2, { status: 'completed' })];
+    expect(isSleep(sleep)).toBe(true);
+    expect(isSleep(wait())).toBe(false);
+    expect(waitFiring(sleep, tasks, NOW)).toBeNull();
+    expect(waitFiring(sleep, [], NOW)).toBeNull();
+    const firing = waitFiring(sleep, tasks, new Date('2026-11-06T13:00:00.000Z'));
+    expect(firing).toEqual({ reason: 'timer', watched: [] });
+    expect(wakeNoteText(firing!, tasks)).toBe(
+      'Sleep finished: the time you asked to wait has passed. Carry on from here.'
+    );
+  });
+
+  it('a wait with no task and no deadline has nothing left to watch', () => {
+    expect(waitFiring(wait({ taskIds: [], deadlineAt: null }), [task(1)], NOW)?.reason).toBe(
+      'gone'
+    );
   });
 
   it('the note it wakes with names why, each task and its result', () => {

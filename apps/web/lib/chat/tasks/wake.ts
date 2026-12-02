@@ -3,7 +3,9 @@
  *
  * `chat_task_wait` (tools.ts) ends the model's turn and leaves one wait on
  * the chat (`chat_task_waits`): which tasks it watches, which finishes
- * wake it, whether any or all must finish, and when it gives up. The chat
+ * wake it, whether any or all must finish, and when it gives up. A sleep
+ * (`chat_sleep`, or chat_task_wait with no task to watch) is the same wait
+ * naming no task: nothing but its deadline wakes it. The chat
  * is then idle — no turn running, nothing spent — like an event listener
  * registered and left. Whatever finishes a task (a background sub-agent
  * reporting, the person completing or cancelling one in the tasks dialog,
@@ -24,7 +26,15 @@ import { getDataStore, type ChatTaskWaitRecord } from '@renkei/db';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { chatCipherById } from '../chat-keys';
-import { waitFiring, wakeNoteText, type TaskWaitView, type WaitEvent } from './graph';
+import { openText, sealText, type ContentCipher } from '../content-crypto';
+import {
+  isSleep,
+  sleepWokenNoteText,
+  waitFiring,
+  wakeNoteText,
+  type TaskWaitView,
+  type WaitEvent,
+} from './graph';
 import { listTasks } from './store';
 
 /** The longest a wait may stand before it times out. */
@@ -33,18 +43,36 @@ export const WAIT_MAX_SECONDS = 24 * 60 * 60;
 export const WAIT_DEFAULT_SECONDS = 30 * 60;
 const DUE_BATCH = 50;
 
-export function waitViewOf(wait: ChatTaskWaitRecord): TaskWaitView {
+/** A sleep's reason, opened; null when there is none, no key to open it with, or it will not open. */
+function reasonOf(wait: ChatTaskWaitRecord, cipher: ContentCipher | null): string | null {
+  if (!wait.reason || !cipher) return null;
+  try {
+    return openText(wait.reason, cipher);
+  } catch {
+    return null;
+  }
+}
+
+/** The wait as the page and the rules read it; its reason only for a caller holding the chat's key. */
+export function waitViewOf(
+  wait: ChatTaskWaitRecord,
+  cipher: ContentCipher | null = null
+): TaskWaitView {
   return {
     taskIds: wait.taskIds,
     events: wait.events,
     mode: wait.mode,
     deadlineAt: wait.deadlineAt?.toISOString() ?? null,
+    reason: reasonOf(wait, cipher),
   };
 }
 
-export async function getTaskWait(chatId: string): Promise<TaskWaitView | null> {
+export async function getTaskWait(
+  chatId: string,
+  cipher: ContentCipher | null = null
+): Promise<TaskWaitView | null> {
   const wait = await getDataStore().chatTasks.getWait(chatId);
-  return wait ? waitViewOf(wait) : null;
+  return wait ? waitViewOf(wait, cipher) : null;
 }
 
 /** How a woken turn is opened — start-turn.ts's startChatTurn, or a fake in tests. */
@@ -125,7 +153,7 @@ function scheduleTimer(chatId: string, subject: string, deadlineAt: Date | null,
   timers().set(chatId, timer);
 }
 
-/** Suspend the chat on these tasks, replacing any wait it had. */
+/** Suspend the chat on these tasks — on none, a sleep until the timeout — replacing any wait it had. */
 export async function suspendOnTasks(input: {
   chatId: string;
   taskIds: string[];
@@ -134,19 +162,23 @@ export async function suspendOnTasks(input: {
   timeoutSeconds: number;
   session: { subject: string; roles: string[] };
   now: Date;
+  /** What a sleep is waiting for, kept sealed under the chat's key; left out when it cannot be sealed. */
+  reason?: { text: string; cipher: ContentCipher } | null;
 }): Promise<TaskWaitView> {
   const deadlineAt = new Date(input.now.getTime() + input.timeoutSeconds * 1000);
+  const sealed = input.reason ? sealText(input.reason.text, input.reason.cipher) : null;
   const wait = await getDataStore().chatTasks.putWait({
     chatId: input.chatId,
     taskIds: input.taskIds,
     events: input.events,
     mode: input.mode,
     deadlineAt,
+    reason: sealed?.ok ? sealed.val : null,
     subject: input.session.subject,
     roles: input.session.roles,
   });
   scheduleTimer(input.chatId, input.session.subject, deadlineAt, input.now);
-  return waitViewOf(wait);
+  return waitViewOf(wait, input.reason?.cipher ?? null);
 }
 
 /** Take the chat off its wait without waking it (the model or the person called it off). */
@@ -185,7 +217,7 @@ export async function wakeIfReady(
     text: wakeNoteText(firing, tasks),
   });
   if (opened.ok) {
-    logger.info("{actor}'s chat woke on its tasks ({reason}); a note turn was opened", {
+    logger.info("{actor}'s chat woke from its wait ({reason}); a note turn was opened", {
       component: 'chat/tasks',
       ...(await whoIs(wait.subject)),
       chatId,
@@ -201,13 +233,14 @@ export async function wakeIfReady(
       events: wait.events,
       mode: wait.mode,
       deadlineAt: wait.deadlineAt,
+      reason: wait.reason,
       subject: wait.subject,
       roles: wait.roles,
     });
     return false;
   }
   logger.warn(
-    "{actor}'s chat could not be woken on its tasks ({reason}); the wait was dropped and the chat will not be told",
+    "{actor}'s chat could not be woken from its wait ({reason}); the wait was dropped and the chat will not be told",
     {
       component: 'chat/tasks',
       ...(await whoIs(wait.subject)),
@@ -216,6 +249,43 @@ export async function wakeIfReady(
     }
   );
   return false;
+}
+
+/**
+ * The person ends a sleep early: the chat is woken now, as it would have
+ * been at its time, with a note saying who woke it. Only a sleep — a wait
+ * on tasks ends when they do, or by finishing them in the tasks dialog.
+ * 'running': a turn is under way, so the sleep stays as it was.
+ */
+export async function wakeSleepNow(
+  chatId: string,
+  by: string,
+  options: { open?: OpenWakeTurn } = {}
+): Promise<'woken' | 'not-asleep' | 'running' | 'failed'> {
+  const store = getDataStore().chatTasks;
+  const wait = await store.getWait(chatId);
+  if (!wait || !isSleep(waitViewOf(wait))) return 'not-asleep';
+  if (!(await store.clearWait(chatId))) return 'not-asleep';
+  clearTimer(chatId);
+  const opened = await (options.open ?? openNoteTurn)({
+    session: { subject: wait.subject, roles: wait.roles },
+    chatId,
+    text: sleepWokenNoteText(by),
+  });
+  if (opened.ok) return 'woken';
+  // Not woken after all: the sleep goes back as it was, to end at its own time.
+  await store.putWait({
+    chatId,
+    taskIds: wait.taskIds,
+    events: wait.events,
+    mode: wait.mode,
+    deadlineAt: wait.deadlineAt,
+    reason: wait.reason,
+    subject: wait.subject,
+    roles: wait.roles,
+  });
+  scheduleTimer(chatId, wait.subject, wait.deadlineAt, new Date());
+  return opened.running ? 'running' : 'failed';
 }
 
 /** wakeIfReady that logs rather than throws: for callers that must not fail on it. */

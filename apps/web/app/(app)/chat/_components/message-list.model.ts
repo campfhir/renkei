@@ -214,29 +214,92 @@ export function toolLabel(name: string): string {
 }
 
 /**
- * One tool call's line: "Calling X", "Called X", "Failed: X", "Waiting for
- * permission to call X" — or, for a step that reads as a sentence (the
- * clone), that sentence.
+ * One tool call's line: the tool's name — "Failed: X" when it failed,
+ * "Waiting for permission to call X" while it is asked about — or, for a
+ * step that reads as a sentence (the clone), that sentence. Where the call's input says what it is about,
+ * the line says so: a tool that acts on something leads with it ("Read
+ * lib/config.ts", `code`: a path or a command, set in monospace), any
+ * other carries it after its name (`subject`: "Search issues ·
+ * project = OPS").
  */
 export type CallLine =
-  { kind: 'sentence'; text: string } | { kind: 'verb'; verb: string; label: string };
+  | { kind: 'sentence'; text: string }
+  | { kind: 'verb'; verb: string; label: string; subject?: string; code?: boolean };
 
-export function callLine(name: string, state: MilestoneState): CallLine {
+/** The longest subject a line carries; the whole input is a fold away. */
+const SUBJECT_MAX = 80;
+/** The inputs that say what a call is about, most telling first. */
+const SUBJECT_KEYS = [
+  'path',
+  'command',
+  'pattern',
+  'query',
+  'q',
+  'jql',
+  'search',
+  'url',
+  'title',
+  'name',
+  'subject',
+  'key',
+  'issueKey',
+  'issue_key',
+  'note',
+  'summary',
+  'id',
+];
+
+function oneLine(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const line = value.replace(/\s+/g, ' ').trim();
+  if (!line) return null;
+  return line.length <= SUBJECT_MAX ? line : `${line.slice(0, SUBJECT_MAX - 1)}…`;
+}
+
+/**
+ * What a call is about, from its input: the file, the command, the
+ * search, the thing named — one short line, or null when the input does
+ * not say (or has not arrived yet, while the call is still streaming).
+ */
+export function callSubject(name: string, input: unknown): string | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const record: Record<string, unknown> = { ...input };
+  if (name === 'code_move_file') {
+    const from = oneLine(record.from);
+    const to = oneLine(record.to);
+    return from && to ? `${from} → ${to}` : (from ?? to);
+  }
+  if (name === 'code_grep') {
+    const pattern = oneLine(record.pattern);
+    const where = oneLine(record.path);
+    return pattern && where ? `${pattern} in ${where}` : pattern;
+  }
+  for (const key of SUBJECT_KEYS) {
+    const found = oneLine(record[key]);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function callLine(name: string, state: MilestoneState, input?: unknown): CallLine {
   const own = codeToolLabel(name);
   const sentence =
     own &&
     state !== 'waiting' &&
     (state === 'pending' ? own.pending : state === 'done' ? own.done : own.failed);
   if (sentence) return { kind: 'sentence', text: sentence };
+  const subject = callSubject(name, input);
+  if (own?.act && (state === 'pending' || state === 'done')) {
+    const verb = state === 'pending' ? own.act.doing : own.act.done;
+    return subject
+      ? { kind: 'verb', verb: `${verb} `, label: subject, code: true }
+      : { kind: 'sentence', text: `${verb} ${own.act.object}` };
+  }
   const verb =
-    state === 'pending'
-      ? 'Calling '
-      : state === 'failed'
-        ? 'Failed: '
-        : state === 'waiting'
-          ? 'Waiting for permission to call '
-          : 'Called ';
-  return { kind: 'verb', verb, label: toolLabel(name) };
+    // A tool's name says what is happening ("Send email", "Create
+    // request"): under way or done, the line is the name and no more.
+    state === 'failed' ? 'Failed: ' : state === 'waiting' ? 'Waiting for permission to call ' : '';
+  return { kind: 'verb', verb, label: toolLabel(name), ...(subject ? { subject } : {}) };
 }
 
 /** The icon a tool call gets: a name in message-list.tsx's icon set. */
@@ -304,11 +367,38 @@ export function callInputText(block: ToolUseBlock): string {
   return block.partialJson ?? JSON.stringify(block.input, null, 2);
 }
 
+/**
+ * What the thinking line may say. One is picked per run and kept for it
+ * (`thinkingWord`), so a long think reads as one thing and the next as
+ * another. Each ends in the dots the line already draws.
+ */
+export const THINKING_WORDS = [
+  'Thinking',
+  'Pondering',
+  'Mulling it over',
+  'Working it out',
+  'Chewing on it',
+  'Connecting the dots',
+  'Weighing it up',
+  'Puzzling it out',
+] as const;
+
+/**
+ * The word for one run of thinking, chosen by its seed (the reply and the
+ * run's place in it): the same run always reads the same, across renders
+ * and reloads, and no seed reads "Thinking".
+ */
+export function thinkingWord(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return THINKING_WORDS[hash % THINKING_WORDS.length] ?? THINKING_WORDS[0];
+}
+
 /** What a work fold's line says. */
 export type FoldLabel =
   | { kind: 'waiting'; name: string; line: CallLine }
   | { kind: 'pending'; name: string; line: CallLine }
-  | { kind: 'thinking' }
+  | { kind: 'thinking'; word: string }
   | { kind: 'summary'; text: string };
 
 export interface WorkFoldView {
@@ -332,7 +422,7 @@ export interface WorkFoldView {
  */
 export function workFoldView(
   steps: WorkStep[],
-  context: CallContext & { modelMs: number }
+  context: CallContext & { modelMs: number; seed?: string }
 ): WorkFoldView {
   const shown = steps.filter((step) => step.kind !== 'thinking' || step.text.trim() !== '');
   const calls = shown.filter((step): step is Call => step.kind === 'call');
@@ -349,15 +439,15 @@ export function workFoldView(
         ? {
             kind: 'waiting',
             name: current.block.name,
-            line: callLine(current.block.name, 'waiting'),
+            line: callLine(current.block.name, 'waiting', current.block.input),
           }
         : current.kind === 'call' && state === 'pending'
           ? {
               kind: 'pending',
               name: current.block.name,
-              line: callLine(current.block.name, 'pending'),
+              line: callLine(current.block.name, 'pending', current.block.input),
             }
-          : { kind: 'thinking' };
+          : { kind: 'thinking', word: thinkingWord(context.seed ?? '') };
   } else {
     const parts: string[] = [];
     if (thought) parts.push('Thought');
@@ -367,8 +457,8 @@ export function workFoldView(
     // "thinking" or "a slow tool" from the line itself.
     const toolMs = calls.reduce((sum, step) => sum + (step.result?.durationMs ?? 0), 0);
     const timing: string[] = [];
-    if (context.modelMs > 0) timing.push(`${formatDurationMs(context.modelMs)} model`);
-    if (toolMs > 0) timing.push(`${formatDurationMs(toolMs)} tools`);
+    if (context.modelMs > 0) timing.push(`${formatDurationMs(context.modelMs)} thinking`);
+    if (toolMs > 0) timing.push(`${formatDurationMs(toolMs)} in tools`);
     if (timing.length > 0) parts.push(timing.join(', '));
     label = { kind: 'summary', text: parts.length > 0 ? parts.join(' · ') : 'Thought' };
   }
@@ -530,11 +620,35 @@ export interface SubagentCardView {
   live: SubagentProgress | null;
   /** The folded line after the sentence: progress, the report's first line, or the task's. */
   inline: string;
+  /** The task of the chat's list it was handed, as "#3"; null when it was handed none. */
+  taskRef: string | null;
   /** "2 of 8 model calls · 1 tool call", while it works. */
   liveCounts: string | null;
   /** What it last reached for, while it works. */
   lastTool: string | null;
   transcriptLabel: 'Follow the sub-agent' | 'View transcript';
+}
+
+/**
+ * What someone on this tool is doing right now, for a sub-agent's line:
+ * the tool's own words where it has them ("Reading a file", "Pushing to
+ * the remote"), else its name.
+ */
+export function toolDoing(name: string): string {
+  const own = codeToolLabel(name);
+  if (own?.doing) return own.doing;
+  if (own?.act) return `${own.act.doing} ${own.act.object}`;
+  // A step with words of its own (a push, a pull request) says them; any other is named.
+  const sentence = milestoneSentence(name, 'pending');
+  return sentence.startsWith('Calling ') ? toolLabel(name) : sentence;
+}
+
+/** The task a delegation names, as the list numbers it: 3 and "#3" read "#3"; an id reads as nothing. */
+function taskRefOf(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return `#${value}`;
+  if (typeof value === 'string' && /^#?\d+$/.test(value.trim()))
+    return `#${value.trim().replace(/^#/, '')}`;
+  return null;
 }
 
 /**
@@ -556,6 +670,7 @@ export function subagentCardView(
     instructions?: unknown;
     model?: unknown;
     background?: unknown;
+    task_id?: unknown;
   } = input;
   const task = typeof record.task === 'string' ? record.task.trim() : '';
   const instructions = typeof record.instructions === 'string' ? record.instructions.trim() : '';
@@ -564,6 +679,19 @@ export function subagentCardView(
   const reportLine = step.result ? firstLine(step.result.content) : '';
   const running = state === 'pending' || state === 'waiting';
   const background = record.background === true;
+  const taskRef = taskRefOf(record.task_id);
+  // A background sub-agent's call answers as it starts (chat-delegate.ts):
+  // the card knows how it is doing only from the stream, while there is one.
+  const backgroundSentence =
+    progress?.status === 'running'
+      ? 'Sub-agent working in the background'
+      : progress?.status === 'completed'
+        ? 'Background sub-agent finished'
+        : progress?.status === 'failed'
+          ? 'Background sub-agent failed'
+          : progress?.status === 'interrupted'
+            ? 'Background sub-agent stopped'
+            : 'Sub-agent sent to work in the background';
   const sentence =
     state === 'waiting'
       ? 'Waiting for permission to start a sub-agent'
@@ -573,18 +701,28 @@ export function subagentCardView(
           : 'Sub-agent working'
         : state === 'failed'
           ? 'The sub-agent failed'
-          : // A background sub-agent's call answers as it starts (chat-delegate.ts):
-            // its report completes its task in the chat's task list, not this card.
+          : // Its report completes its task in the chat's task list, not this card.
             background
-            ? 'Sub-agent started in the background'
+            ? backgroundSentence
             : 'Sub-agent reported';
   const live = progress && progress.status === 'running' ? progress : null;
   const plural = (n: number) => (n === 1 ? '' : 's');
+  // Folded, the line says what matters now: what it is doing and how far
+  // it is while it works; its report once back; before that, what it was
+  // asked. A background one names its task, where its report will land.
+  const onTask = taskRef ? `on task ${taskRef}` : null;
   const inline = live
-    ? `${live.steps}/${live.maxSteps} calls · ${live.toolCalls} tool call${plural(live.toolCalls)}${elapsed ? ` · ${elapsed}` : ''}`
+    ? [
+        ...(background && onTask ? [onTask] : []),
+        live.lastTool ? toolDoing(live.lastTool) : 'Starting',
+        `step ${live.steps} of ${live.maxSteps}`,
+        ...(elapsed ? [elapsed] : []),
+      ].join(' · ')
     : !running && reportLine && !background
       ? reportLine
-      : firstLine(task);
+      : background && onTask
+        ? `${onTask} · ${firstLine(task)}`
+        : firstLine(task);
   return {
     task,
     instructions,
@@ -594,10 +732,11 @@ export function subagentCardView(
     running,
     live,
     inline,
+    taskRef,
     liveCounts: live
       ? `${live.steps} of ${live.maxSteps} model call${plural(live.maxSteps)} · ${live.toolCalls} tool call${plural(live.toolCalls)}`
       : null,
-    lastTool: live?.lastTool ? milestoneSentence(live.lastTool, 'pending') : null,
+    lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
     transcriptLabel: running ? 'Follow the sub-agent' : 'View transcript',
   };
 }

@@ -62,6 +62,7 @@ import ArtifactsMenu from './artifacts-menu';
 import ChatTitle from './chat-title';
 import { BranchPickerModal } from '../../code/_components/branch-switcher';
 import { DialogFooter } from './chat-nav';
+import { BackgroundActivity } from './background-activity';
 import Composer, { type ComposerSubmit } from './composer';
 import {
   connectorsPatch,
@@ -1514,6 +1515,19 @@ export default function ChatThread({
                 </div>
               </div>
             ) : null}
+
+            {/* Floats over the foot of the thread, just above the message box. */}
+            <div className="relative h-0">
+              <BackgroundActivity
+                chatId={chat.id}
+                initial={initialChat.background ?? null}
+                refreshKey={checkoutVersion}
+                subagents={Object.keys(state.subagents).length}
+                owner={isOwner}
+                onOpenTasks={() => setTasksOpen(true)}
+                onShowSubagent={setSubagent}
+              />
+            </div>
 
             {isOwner ? (
               <Composer

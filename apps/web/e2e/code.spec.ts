@@ -476,10 +476,12 @@ test.describe('code projects', () => {
     const steps = work.locator('ol > li > details.chat-fold');
     // The model's own deletion is a named step like any file change, with
     // the tree's changed files in its result.
-    const deleteStep = steps.filter({ hasText: 'Delete file' });
+    const deleteStep = steps.filter({ hasText: `Deleted ${DELETED}` });
     await expect(deleteStep).toBeVisible();
     await deleteStep.locator('> summary').click();
-    await expect(deleteStep.getByText(`Deleted ${DELETED}`, { exact: false })).toBeVisible();
+    // Its line names the file; unfolded, the result says so too.
+    await expect(deleteStep.locator('> summary')).toContainText(`Deleted ${DELETED}`);
+    await expect(deleteStep.locator('pre', { hasText: `Deleted ${DELETED}` })).toBeVisible();
     const commitCard = main.locator('details[data-milestone="code_git_commit"]');
     await expect(commitCard).toBeVisible();
     await expect(commitCard).toContainText('Committed');
@@ -491,7 +493,7 @@ test.describe('code projects', () => {
       const wide = page.viewportSize()!;
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(deleteStep).toBeVisible();
-      await expect(deleteStep.getByText(`Deleted ${DELETED}`, { exact: false })).toBeVisible();
+      await expect(deleteStep.locator('pre', { hasText: `Deleted ${DELETED}` })).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await shot('code-chat-transcript-phone.png');
       await page.setViewportSize(wide);

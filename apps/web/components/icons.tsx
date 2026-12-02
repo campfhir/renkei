@@ -114,6 +114,17 @@ export const ICONS = {
   /** A bot's head, antenna up — Agents. */
   agent:
     'M5 9h14v11H5zM12 9V6M12 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M9.5 14.5h.01M14.5 14.5h.01M5 13H3v3h2M19 13h2v3h-2',
+  /**
+   * A round-headed robot with an antenna — a sub-agent: a helper the
+   * assistant sent off to work on its own. Drawn to fill the box, so it
+   * still reads as a face at the size of a line of text.
+   */
+  subagent:
+    'M7.5 8h9A3.5 3.5 0 0 1 20 11.5v5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 16.5v-5A3.5 3.5 0 0 1 7.5 8zM12 8V5M12 3.6v.4M9 12.6v2.2M15 12.6v2.2M2 13v2.5M22 13v2.5',
+  /** A warning triangle — something behind the chat failed and has not been looked at. */
+  warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  /** A crescent moon — a chat asleep until a set time. */
+  moon: 'M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.6 6.6 0 0 0 10 10z',
   /** A round speech bubble — an ordinary chat, and the Chat door. */
   chat: 'M7.9 20A9 9 0 1 0 4 16.1L2 22z',
   /** A ghost with a wavy hem — a temporary chat: no memories, gone after a quiet day. */

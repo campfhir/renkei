@@ -97,10 +97,18 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     await expect(checks).toContainText('DEPLOY_TOKEN is not set for pull requests, production.', {
       timeout: 30_000,
     });
-    await checks.getByRole('link', { name: 'Set for production' }).click();
+    // Where "Set" leads is on the link itself. The page it opens tidies its
+    // address back to what is picked as soon as its data is in, so the
+    // variable asked for is in the address only for a moment.
+    const setIt = checks.getByRole('link', { name: 'Set for production' });
+    await expect(setIt).toHaveAttribute(
+      'href',
+      /tab=variables&set=DEPLOY_TOKEN&scope=environment&secret=1$/
+    );
+    await setIt.click();
 
     // The Variables tab, production's set: a locked row, the cursor in its value.
-    await expect(page).toHaveURL(/tab=variables&set=DEPLOY_TOKEN&scope=environment&secret=1$/);
+    await expect(page).toHaveURL(/[?&]tab=variables$/);
     const production = main.getByTestId('variables-environment-production');
     const value = production.getByLabel('Value of DEPLOY_TOKEN');
     await expect(value).toBeFocused({ timeout: 30_000 });

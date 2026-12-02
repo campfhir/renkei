@@ -41,6 +41,8 @@ export interface TaskWaitView {
   events: WaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: string | null;
+  /** What a sleep is waiting for, in the model's words; null when it gave none or it could not be opened. */
+  reason?: string | null;
 }
 
 export const TASK_STATUSES: readonly TaskStatus[] = [
@@ -246,6 +248,19 @@ export function dependentsOf(task: ChatTaskView, tasks: readonly ChatTaskView[])
     .sort((a, b) => a.number - b.number);
 }
 
+/** A sleep: a wait on the clock alone — no task named, only the time it ends. */
+export function isSleep(wait: TaskWaitView): wait is TaskWaitView & { deadlineAt: string } {
+  return wait.taskIds.length === 0 && wait.deadlineAt !== null;
+}
+
+/** The longest reason a sleep keeps: a clause, not a paragraph. */
+export const SLEEP_REASON_MAX = 120;
+
+/** What the woken turn is told when the person ended a sleep early. */
+export function sleepWokenNoteText(by: string): string {
+  return `Sleep ended early: ${by} woke you. Carry on from here.`;
+}
+
 /**
  * Whether a suspended chat's wait fires now, and why:
  *
@@ -253,7 +268,9 @@ export function dependentsOf(task: ChatTaskView, tasks: readonly ChatTaskView[])
  *  - 'any': some watched task finished with one of the wait's events;
  *  - 'all': every watched task is finished — or, failing fast, one
  *    finished with a failure or cancel the wait listens for;
- *  - 'timeout': the deadline passed first.
+ *  - 'timeout': the deadline passed first;
+ *  - 'timer': a sleep — a wait that names no task, only a deadline — whose
+ *    time has come. Nothing else wakes one.
  *
  * Null: keep waiting.
  */
@@ -261,7 +278,15 @@ export function waitFiring(
   wait: TaskWaitView,
   tasks: readonly ChatTaskView[],
   now: Date
-): { reason: 'satisfied' | 'failed-fast' | 'timeout' | 'gone'; watched: ChatTaskView[] } | null {
+): {
+  reason: 'satisfied' | 'failed-fast' | 'timeout' | 'gone' | 'timer';
+  watched: ChatTaskView[];
+} | null {
+  if (isSleep(wait)) {
+    return new Date(wait.deadlineAt).getTime() <= now.getTime()
+      ? { reason: 'timer', watched: [] }
+      : null;
+  }
   const watched = tasks
     .filter((task) => wait.taskIds.includes(task.id))
     .sort((a, b) => a.number - b.number);
@@ -344,6 +369,8 @@ export function wakeNoteText(
   firing: NonNullable<ReturnType<typeof waitFiring>>,
   tasks: readonly ChatTaskView[]
 ): string {
+  if (firing.reason === 'timer')
+    return 'Sleep finished: the time you asked to wait has passed. Carry on from here.';
   const head =
     firing.reason === 'timeout'
       ? 'Task wait timed out before the tasks finished.'

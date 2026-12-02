@@ -15,6 +15,7 @@ import {
   descendantsOf,
   displayState,
   isFinished,
+  isSleep,
   tasksMarkdown,
   taskRef,
   type ChatTaskView,
@@ -163,6 +164,11 @@ export function waitSummary(state: TasksDialogState): string | null {
   const watched = state.tasks.filter((task) => wait.taskIds.includes(task.id)).sort(byNumber);
   if (watched.length === 0) return null;
   return `${wait.mode === 'all' ? 'all of' : 'any of'} ${watched.map(taskRef).join(', ')}`;
+}
+
+/** Whether the chat is asleep: suspended on the clock alone (chat_sleep), watching no task. */
+export function sleeping(state: TasksDialogState): boolean {
+  return state.wait !== null && isSleep(state.wait);
 }
 
 /** Keep asking while something can still change without the person: work under way, or a wait. */

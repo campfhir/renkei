@@ -234,12 +234,16 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     // apart from the tool it waited on. The memory tool can finish inside
     // the millisecond it started in, and a tool time of 0 is left out
     // (message-list.tsx), so its part is there only when it took time.
-    await expect(work.locator('> summary')).toContainText(/· 2(\.\d)?s model(, [\d.]+m?s tools)?/);
+    await expect(work.locator('> summary')).toContainText(
+      /· 2(\.\d)?s thinking(, [\d.]+m?s in tools)?/
+    );
     await expect(work.getByText(/closed sprint is the one to search/)).toBeHidden();
     await work.locator('> summary').click();
     await expect(work.getByText(/closed sprint is the one to search/)).toBeVisible();
 
-    const call = work.locator('details.chat-fold', { hasText: 'Called' });
+    // The step is named by its tool, with what it was about after the name.
+    const call = work.locator('ol > li > details.chat-fold', { hasText: /remember/i });
+    await expect(call.locator('[data-call-subject]')).toContainText(NOTE.slice(0, 40));
     await expect(call).toBeVisible();
     await expect(call.locator('[data-call-duration]')).toHaveText(/^[\d.]+m?s$/);
     await call.locator('> summary').click();

@@ -68,6 +68,30 @@ export interface ChatSubagentRunStart {
   llmModelId: string | null;
   provider: string | null;
   model: string | null;
+  /** The task of the chat's list it was handed, when it was handed one. */
+  taskId?: string | null;
+  /** Its delegating call answered at once and left it working. */
+  background?: boolean;
+}
+
+/**
+ * A background run as the chat's activity indicator reads it: no
+ * transcript, no report — what it is on and how far it is.
+ */
+export interface ChatBackgroundRunRecord {
+  toolUseId: string;
+  taskId: string | null;
+  status: string;
+  /** Sealed, as stored. */
+  task: string;
+  readOnly: boolean;
+  steps: number;
+  maxSteps: number;
+  toolCalls: number;
+  lastTool: string | null;
+  error: string | null;
+  startedAt: Date;
+  finishedAt: Date | null;
 }
 
 export interface ChatSubagentRunRecord {
@@ -80,6 +104,8 @@ export interface ChatSubagentRunRecord {
   task: string;
   instructions: string | null;
   readOnly: boolean;
+  taskId: string | null;
+  background: boolean;
   llmModelId: string | null;
   provider: string | null;
   model: string | null;
@@ -255,4 +281,10 @@ export interface ChatTurnEngineStore {
   stopSubagentRun(chatId: string, toolUseId: string, error: string): Promise<boolean>;
   /** One run by the chat and the tool_use id that started it, or null. */
   getSubagentRunByCall(chatId: string, toolUseId: string): Promise<ChatSubagentRunRecord | null>;
+  /**
+   * The chat's background runs worth showing: those still running, and
+   * those that failed at or after `failedSince`. Oldest first by start,
+   * ties by tool_use id.
+   */
+  listBackgroundSubagentRuns(chatId: string, failedSince: Date): Promise<ChatBackgroundRunRecord[]>;
 }

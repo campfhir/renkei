@@ -15,6 +15,7 @@ import type { AttachmentView, ChatBlock, ChatMessageView, TurnView } from '@/lib
 import {
   askedCall,
   callLine,
+  callSubject,
   cardState,
   compactionView,
   copyMenu,
@@ -40,6 +41,8 @@ import {
   toolIconFor,
   toolLabel,
   turnErrorLine,
+  THINKING_WORDS,
+  thinkingWord,
   workFoldView,
   type Call,
   type CopyState,
@@ -247,14 +250,10 @@ describe('a tool call’s state', () => {
 });
 
 describe('a tool call’s line', () => {
-  it('says calling, called, failed or waiting before the tool’s name', () => {
+  it('is the tool’s name under way or done, and says failed or waiting before it', () => {
     const label = toolLabel('jira_search_issues');
-    expect(callLine('jira_search_issues', 'pending')).toEqual({
-      kind: 'verb',
-      verb: 'Calling ',
-      label,
-    });
-    expect(callLine('jira_search_issues', 'done')).toMatchObject({ verb: 'Called ' });
+    expect(callLine('jira_search_issues', 'pending')).toEqual({ kind: 'verb', verb: '', label });
+    expect(callLine('jira_search_issues', 'done')).toEqual({ kind: 'verb', verb: '', label });
     expect(callLine('jira_search_issues', 'failed')).toMatchObject({ verb: 'Failed: ' });
     expect(callLine('jira_search_issues', 'waiting')).toMatchObject({
       verb: 'Waiting for permission to call ',
@@ -279,6 +278,80 @@ describe('a tool call’s line', () => {
       verb: 'Waiting for permission to call ',
       label: 'Clone repository',
     });
+  });
+
+  it('a tool that acts on something leads with what: the file, the command, the search', () => {
+    expect(callLine('code_read_file', 'done', { path: 'lib/config.ts' })).toEqual({
+      kind: 'verb',
+      verb: 'Read ',
+      label: 'lib/config.ts',
+      code: true,
+    });
+    expect(callLine('code_read_file', 'pending', { path: 'lib/config.ts' })).toMatchObject({
+      verb: 'Reading ',
+      label: 'lib/config.ts',
+    });
+    expect(callLine('code_run', 'done', { command: 'pnpm test\n  --filter web' })).toMatchObject({
+      verb: 'Ran ',
+      label: 'pnpm test --filter web',
+    });
+    expect(callLine('code_grep', 'done', { pattern: 'parseConfig', path: 'lib' })).toMatchObject({
+      verb: 'Searched for ',
+      label: 'parseConfig in lib',
+    });
+    expect(callLine('code_move_file', 'done', { from: 'a.ts', to: 'lib/a.ts' })).toMatchObject({
+      verb: 'Moved ',
+      label: 'a.ts → lib/a.ts',
+    });
+    // The input has not arrived yet (the call is still streaming): the act, on "a file".
+    expect(callLine('code_edit_file', 'pending', {})).toEqual({
+      kind: 'sentence',
+      text: 'Editing a file',
+    });
+    expect(callLine('code_write_file', 'done')).toEqual({ kind: 'sentence', text: 'Wrote a file' });
+  });
+
+  it('a failed or waiting call keeps the tool’s name, and still says what it was about', () => {
+    expect(callLine('code_run', 'failed', { command: 'pnpm build' })).toEqual({
+      kind: 'verb',
+      verb: 'Failed: ',
+      label: 'Run command',
+      subject: 'pnpm build',
+    });
+    expect(callLine('code_delete_file', 'waiting', { path: 'old.ts' })).toEqual({
+      kind: 'verb',
+      verb: 'Waiting for permission to call ',
+      label: 'Delete file',
+      subject: 'old.ts',
+    });
+  });
+
+  it('any other tool carries what its input says it is about after its name', () => {
+    expect(
+      callLine('jira_search_issues', 'done', { jql: 'project = OPS', maxResults: 20 })
+    ).toEqual({
+      kind: 'verb',
+      verb: '',
+      label: toolLabel('jira_search_issues'),
+      subject: 'project = OPS',
+    });
+    expect(callSubject('chat_task_create', { title: 'Write the notes', detail: 'Long…' })).toBe(
+      'Write the notes'
+    );
+    expect(callSubject('project_memory_remember', { note: 'Sprints close on Fridays' })).toBe(
+      'Sprints close on Fridays'
+    );
+    // Nothing telling in the input: the name alone.
+    expect(callLine('jira_list_projects', 'done', { maxResults: 20 })).toEqual({
+      kind: 'verb',
+      verb: '',
+      label: toolLabel('jira_list_projects'),
+    });
+    expect(callSubject('x', null)).toBeNull();
+    // A long one is cut to a line.
+    const long = callSubject('web_fetch', { url: `https://example.com/${'a'.repeat(200)}` }) ?? '';
+    expect(long).toHaveLength(80);
+    expect(long.endsWith('…')).toBe(true);
   });
 
   it('names a code tool by its own label', () => {
@@ -324,7 +397,7 @@ describe('a run of work, folded', () => {
       ...quiet,
       modelMs: 2000,
     });
-    expect(view.label).toEqual({ kind: 'summary', text: '1 tool call · 2s model, 1s tools' });
+    expect(view.label).toEqual({ kind: 'summary', text: '1 tool call · 2s thinking, 1s in tools' });
   });
 
   it('says what is happening right now while the run is live', () => {
@@ -339,7 +412,29 @@ describe('a run of work, folded', () => {
     ).toMatchObject({ kind: 'waiting', name: 'chat_memory_remember' });
     expect(workFoldView([{ kind: 'thinking', text: 'Hmm' }], context).label).toEqual({
       kind: 'thinking',
+      word: 'Thinking',
     });
+  });
+
+  it('a run of thinking keeps one word, picked by where it is; another run may read differently', () => {
+    const context = { ...quiet, live: true, modelMs: 0 };
+    const label = (seed: string) =>
+      workFoldView([{ kind: 'thinking', text: 'Hmm' }], { ...context, seed }).label;
+    expect(label('reply-1:0')).toEqual(label('reply-1:0'));
+    expect(label('reply-1:0')).toEqual({ kind: 'thinking', word: thinkingWord('reply-1:0') });
+    const words = new Set(
+      Array.from({ length: 40 }, (_, index) => thinkingWord(`reply-${index}:0`))
+    );
+    expect(words.size).toBeGreaterThan(3);
+    for (const word of words) expect(THINKING_WORDS).toContain(word);
+    // A call under way still names the call, never a thinking word.
+    expect(
+      workFoldView([call('c1', 'chat_rename')], {
+        ...context,
+        pendingToolCalls: ['c1'],
+        seed: 'reply-1:0',
+      }).label
+    ).toMatchObject({ kind: 'pending' });
   });
 
   it('is a plain line, not an empty fold, when the thinking has no text', () => {
@@ -416,7 +511,7 @@ describe('a rename the person asked for', () => {
     expect(toolIconFor('chat_rename')).toBe('pencil');
     expect(callLine('chat_rename', 'done')).toEqual({
       kind: 'verb',
-      verb: 'Called ',
+      verb: '',
       label: toolLabel('chat_rename'),
     });
   });
@@ -565,7 +660,7 @@ describe('the sub-agent card', () => {
     });
   });
 
-  it('a background sub-agent says it started, not that it reported, and keeps its task as the line', () => {
+  it('a background sub-agent says it was sent off, not that it reported, and names the task its report lands on', () => {
     const view = subagentCardView(
       delegate(
         { task: 'List what merged.\nAll of it.', task_id: 2, background: true },
@@ -576,10 +671,46 @@ describe('the sub-agent card', () => {
       null
     );
     expect(view).toMatchObject({
-      sentence: 'Sub-agent started in the background',
-      inline: 'List what merged.',
+      sentence: 'Sub-agent sent to work in the background',
+      inline: 'on task #2 · List what merged.',
+      taskRef: '#2',
       running: false,
     });
+  });
+
+  it('a background sub-agent’s card follows it while the stream tells: working, then how it ended', () => {
+    const step = delegate(
+      { task: 'List what merged.', task_id: '#2', background: true },
+      { content: 'Started a background sub-agent on #2 “Collect merged changes”.' }
+    );
+    const progress = (status: SubagentProgress['status']): SubagentProgress => ({
+      toolUseId: 'd1',
+      status,
+      steps: 3,
+      maxSteps: 15,
+      toolCalls: 4,
+      lastTool: 'code_read_file',
+      startedAt: 0,
+      finishedAt: status === 'running' ? null : 9,
+    });
+    expect(subagentCardView(step, 'done', progress('running'), '12s')).toMatchObject({
+      sentence: 'Sub-agent working in the background',
+      inline: 'on task #2 · Reading a file · step 3 of 15 · 12s',
+    });
+    const ended = (status: SubagentProgress['status']) =>
+      subagentCardView(step, 'done', progress(status), null).sentence;
+    expect(ended('completed')).toBe('Background sub-agent finished');
+    expect(ended('failed')).toBe('Background sub-agent failed');
+    expect(ended('interrupted')).toBe('Background sub-agent stopped');
+    // A task named by its id, not its number, is not spelt out.
+    expect(
+      subagentCardView(
+        delegate({ task: 'Go', task_id: '0f2c-id', background: true }, { content: 'Started.' }),
+        'done',
+        null,
+        null
+      )
+    ).toMatchObject({ taskRef: null, inline: 'Go' });
   });
 
   it('a code chat’s sub-agent is read-only only when its task says so', () => {
@@ -605,7 +736,7 @@ describe('the sub-agent card', () => {
     expect(view.transcriptLabel).toBe('Follow the sub-agent');
   });
 
-  it('counts its calls and its time while the stream says it works', () => {
+  it('says what it is doing, how far it is and for how long while the stream says it works', () => {
     const progress: SubagentProgress = {
       toolUseId: 'd1',
       status: 'running',
@@ -617,9 +748,26 @@ describe('the sub-agent card', () => {
       finishedAt: null,
     };
     const view = subagentCardView(delegate({ task: 'Go' }), 'pending', progress, '4s');
-    expect(view.inline).toBe('2/8 calls · 1 tool call · 4s');
+    expect(view.inline).toBe(`${toolLabel('jira_search_issues')} · step 2 of 8 · 4s`);
     expect(view.liveCounts).toBe('2 of 8 model calls · 1 tool call');
-    expect(view.lastTool).toMatch(/^Calling /);
+    expect(view.lastTool).toBe(toolLabel('jira_search_issues'));
+    // A tool with words of its own says them; before its first call it is starting.
+    expect(
+      subagentCardView(
+        delegate({ task: 'Go' }),
+        'pending',
+        { ...progress, lastTool: 'code_grep' },
+        null
+      ).inline
+    ).toBe('Searching the code · step 2 of 8');
+    expect(
+      subagentCardView(
+        delegate({ task: 'Go' }),
+        'pending',
+        { ...progress, steps: 0, lastTool: null },
+        null
+      ).inline
+    ).toBe('Starting · step 0 of 8');
   });
 
   it('drops the live counts once the run is over', () => {

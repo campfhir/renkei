@@ -1,0 +1,230 @@
+import type { BackgroundAgentView, ChatBackgroundView } from '@/lib/chat/background-view';
+import {
+  agentLine,
+  agentTitle,
+  backgroundReducer,
+  canAct,
+  countdown,
+  hasActivity,
+  initBackground,
+  panelAgents,
+  pillView,
+  shouldPoll,
+  stopping,
+  unseenFailed,
+  waking,
+  type BackgroundAction,
+  type BackgroundState,
+} from './background-activity.model';
+
+const NOW = new Date('2026-12-02T14:30:18.000Z').getTime();
+const WAKES = '2026-12-02T14:34:00.000Z';
+
+function agent(call: string, patch: Partial<BackgroundAgentView> = {}): BackgroundAgentView {
+  return {
+    toolUseId: call,
+    taskId: `task-${call}`,
+    taskNumber: 2,
+    title: 'Find every caller of parseConfig',
+    status: 'running',
+    readOnly: true,
+    steps: 9,
+    maxSteps: 40,
+    toolCalls: 14,
+    lastTool: 'code_read_file',
+    error: null,
+    startedAt: '2026-12-02T14:20:00.000Z',
+    finishedAt: null,
+    ...patch,
+  };
+}
+
+const view = (patch: Partial<ChatBackgroundView> = {}): ChatBackgroundView => ({
+  agents: [],
+  sleep: null,
+  ...patch,
+});
+
+function run(actions: BackgroundAction[], from: BackgroundState = initBackground()) {
+  return actions.reduce(backgroundReducer, from);
+}
+
+const loaded = (patch: Partial<ChatBackgroundView> = {}): BackgroundAction => ({
+  type: 'loaded',
+  view: view(patch),
+});
+
+describe('the background activity indicator', () => {
+  it('is not drawn when nothing is going on behind the chat', () => {
+    const state = run([loaded()]);
+    expect(hasActivity(state)).toBe(false);
+    expect(pillView(state, NOW)).toBeNull();
+    // Nothing to open, so a press opens nothing.
+    expect(run([{ type: 'toggled' }], state).open).toBe(false);
+  });
+
+  it('counts the sub-agents working in the background', () => {
+    const state = run([loaded({ agents: [agent('a'), agent('b'), agent('c')] })]);
+    expect(pillView(state, NOW)).toMatchObject({ agents: 3, failed: 0, sleepLeft: null });
+    expect(pillView(state, NOW)?.label).toBe('3 background sub-agents working. Show details');
+    const one = run([loaded({ agents: [agent('a')] })]);
+    expect(pillView(one, NOW)?.label).toBe('1 background sub-agent working. Show details');
+  });
+
+  it('counts a sleep down to the second, and by the hour when it is long', () => {
+    const state = run([loaded({ sleep: { deadlineAt: WAKES, reason: 'the staging pipeline' } })]);
+    expect(pillView(state, NOW)).toMatchObject({ agents: 0, sleepLeft: '3:42' });
+    expect(pillView(state, NOW + 1000)?.sleepLeft).toBe('3:41');
+    expect(pillView(state, NOW)?.label).toBe('asleep, 3:42 left. Show details');
+    expect(countdown(WAKES, new Date(WAKES).getTime() + 5000)).toBe('0:00');
+    expect(countdown('2026-12-02T16:35:18.000Z', NOW)).toBe('2h 05m');
+    expect(countdown('2026-12-02T14:30:27.000Z', NOW)).toBe('0:09');
+  });
+
+  it('shows sub-agents and a sleep together', () => {
+    const state = run([
+      loaded({ agents: [agent('a'), agent('b')], sleep: { deadlineAt: WAKES, reason: null } }),
+    ]);
+    expect(pillView(state, NOW)).toMatchObject({ agents: 2, sleepLeft: '3:42' });
+    expect(pillView(state, NOW)?.label).toBe(
+      '2 background sub-agents working, asleep, 3:42 left. Show details'
+    );
+  });
+
+  it('a press opens the details and another closes them; closing when shut does nothing', () => {
+    const shut = run([loaded({ agents: [agent('a')] })]);
+    const open = run([{ type: 'toggled' }], shut);
+    expect(open.open).toBe(true);
+    expect(pillView(open, NOW)?.label).toContain('Hide details');
+    expect(run([{ type: 'toggled' }], open).open).toBe(false);
+    expect(run([{ type: 'closed' }], open).open).toBe(false);
+    expect(run([{ type: 'closed' }], shut)).toBe(shut);
+  });
+
+  it('a row says which task a sub-agent is on, how far it is and what it last reached for', () => {
+    expect(agentTitle(agent('a'))).toBe('#2 Find every caller of parseConfig');
+    expect(agentTitle(agent('a', { taskNumber: null, title: 'Look into the logs' }))).toBe(
+      'Look into the logs'
+    );
+    // What it is doing first, in the words its card in the thread uses, then how far it is.
+    expect(agentLine(agent('a'))).toBe('Reading a file · step 9 of 40');
+    expect(agentLine(agent('a', { lastTool: 'code_run' }))).toBe(
+      'Running a command · step 9 of 40'
+    );
+    expect(agentLine(agent('a', { steps: 0, lastTool: null }))).toBe('Starting · step 0 of 40');
+    // A tool with no words of its own is named.
+    expect(agentLine(agent('a', { lastTool: 'jira_search' }))).toBe('Search · step 9 of 40');
+  });
+
+  it('a failed sub-agent stays on the pill until the details have been opened', () => {
+    const failed = agent('f', { status: 'failed', error: 'model unavailable' });
+    const state = run([loaded({ agents: [agent('a'), failed] })]);
+    expect(pillView(state, NOW)).toMatchObject({ agents: 1, failed: 1 });
+    expect(pillView(state, NOW)?.label).toBe(
+      '1 background sub-agent working, 1 failed. Show details'
+    );
+    expect(agentLine(failed)).toBe('Failed: model unavailable');
+    expect(agentLine({ ...failed, error: null })).toBe('Failed');
+
+    // Opened: it is listed, and no longer counted.
+    const open = run([{ type: 'toggled' }], state);
+    expect(panelAgents(open).map((a) => a.toolUseId)).toEqual(['a', 'f']);
+    expect(unseenFailed(open)).toEqual([]);
+    expect(pillView(open, NOW)?.failed).toBe(0);
+    // It stays listed through a refresh while the details are open…
+    const refreshed = run([loaded({ agents: [agent('a'), failed] })], open);
+    expect(panelAgents(refreshed).map((a) => a.toolUseId)).toEqual(['a', 'f']);
+    // …and is gone once they are shut.
+    const shut = run([{ type: 'closed' }], refreshed);
+    expect(panelAgents(shut).map((a) => a.toolUseId)).toEqual(['a']);
+    expect(pillView(shut, NOW)).toMatchObject({ agents: 1, failed: 0 });
+  });
+
+  it('a failure alone still draws the pill, and one already seen in this browser does not', () => {
+    const failed = agent('f', { status: 'failed' });
+    const fresh = run([loaded({ agents: [failed] })]);
+    expect(pillView(fresh, NOW)).toMatchObject({ agents: 0, failed: 1 });
+    const seen = run([{ type: 'seenRestored', seen: ['f'] }, loaded({ agents: [failed] })]);
+    expect(pillView(seen, NOW)).toBeNull();
+    expect(hasActivity(seen)).toBe(false);
+  });
+
+  it('the details close on their own when the last thing they showed has ended', () => {
+    const open = run([loaded({ agents: [agent('a')] }), { type: 'toggled' }]);
+    const ended = run([loaded()], open);
+    expect(ended.open).toBe(false);
+    expect(pillView(ended, NOW)).toBeNull();
+  });
+
+  it('Stop takes the sub-agent off the list once the server has answered; one press at a time', () => {
+    const open = run([loaded({ agents: [agent('a'), agent('b')] }), { type: 'toggled' }]);
+    const pressed = run([{ type: 'stopPressed', toolUseId: 'a' }], open);
+    expect(stopping(pressed, 'a')).toBe(true);
+    expect(stopping(pressed, 'b')).toBe(false);
+    expect(canAct(pressed)).toBe(false);
+    // A second press while the first is out is ignored.
+    expect(run([{ type: 'stopPressed', toolUseId: 'b' }], pressed)).toBe(pressed);
+    const stopped = run([{ type: 'stopped', toolUseId: 'a' }], pressed);
+    expect(panelAgents(stopped).map((a) => a.toolUseId)).toEqual(['b']);
+    expect(canAct(stopped)).toBe(true);
+    expect(stopped.open).toBe(true);
+  });
+
+  it('a refused stop keeps the sub-agent listed and says why', () => {
+    const pressed = run([
+      loaded({ agents: [agent('a')] }),
+      { type: 'toggled' },
+      { type: 'stopPressed', toolUseId: 'a' },
+    ]);
+    const refused = run([{ type: 'actionFailed', message: 'Could not reach the server' }], pressed);
+    expect(panelAgents(refused)).toHaveLength(1);
+    expect(refused.error).toBe('Could not reach the server');
+    expect(canAct(refused)).toBe(true);
+    expect(run([{ type: 'errorDismissed' }], refused).error).toBeNull();
+  });
+
+  it('Wake now ends the sleep; with nothing else behind the chat the indicator goes', () => {
+    const asleep = run([
+      loaded({ sleep: { deadlineAt: WAKES, reason: 'the staging pipeline' } }),
+      { type: 'toggled' },
+    ]);
+    const pressed = run([{ type: 'wakePressed' }], asleep);
+    expect(waking(pressed)).toBe(true);
+    expect(canAct(pressed)).toBe(false);
+    const woken = run([{ type: 'woken' }], pressed);
+    expect(woken.sleep).toBeNull();
+    expect(woken.open).toBe(false);
+    expect(pillView(woken, NOW)).toBeNull();
+    // Not asleep: the press does nothing.
+    const awake = run([loaded({ agents: [agent('a')] })]);
+    expect(run([{ type: 'wakePressed' }], awake)).toBe(awake);
+  });
+
+  it('a refused wake leaves the chat asleep and says why', () => {
+    const pressed = run([
+      loaded({ sleep: { deadlineAt: WAKES, reason: null } }),
+      { type: 'toggled' },
+      { type: 'wakePressed' },
+    ]);
+    const refused = run([{ type: 'actionFailed', message: 'The assistant is replying.' }], pressed);
+    expect(refused.sleep).not.toBeNull();
+    expect(refused.error).toBe('The assistant is replying.');
+    expect(waking(refused)).toBe(false);
+  });
+
+  it('opens on what the server found behind the chat, with no request of its own', () => {
+    const state = initBackground(
+      view({ agents: [agent('a')], sleep: { deadlineAt: WAKES, reason: null } })
+    );
+    expect(pillView(state, NOW)).toMatchObject({ agents: 1, sleepLeft: '3:42' });
+    expect(pillView(initBackground(null), NOW)).toBeNull();
+    expect(pillView(initBackground(), NOW)).toBeNull();
+  });
+
+  it('keeps asking only while a sub-agent works or the chat sleeps; a quiet chat asks nothing', () => {
+    expect(shouldPoll(run([loaded()]))).toBe(false);
+    expect(shouldPoll(run([loaded({ agents: [agent('a')] })]))).toBe(true);
+    expect(shouldPoll(run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]))).toBe(true);
+    expect(shouldPoll(run([loaded({ agents: [agent('f', { status: 'failed' })] })]))).toBe(false);
+  });
+});

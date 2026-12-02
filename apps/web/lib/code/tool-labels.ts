@@ -9,6 +9,17 @@
 export interface CodeToolLabel {
   /** The name shown after "Called" / "Calling". */
   label: string;
+  /**
+   * The tool as an act on something: "Reading" / "Read", and what it acts
+   * on when the call does not say ("a file"). A call that names its
+   * subject reads "Read lib/config.ts"; one that does not, "Read a file".
+   */
+  act?: { doing: string; done: string; object: string };
+  /**
+   * What someone on this tool is doing right now, for a tool with no
+   * `act` ("Checking what changed"), where "Calling Git status" would not read.
+   */
+  doing?: string;
   /** Full lines for the running, finished and failed states, when the tool reads better as a sentence. */
   pending?: string;
   done?: string;
@@ -25,8 +36,8 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_git_commit: { label: 'Commit' },
   code_git_push: { label: 'Push' },
   code_git_pull: { label: 'Pull' },
-  code_git_status: { label: 'Git status' },
-  code_git_log: { label: 'Git log' },
+  code_git_status: { label: 'Git status', doing: 'Checking what changed' },
+  code_git_log: { label: 'Git log', doing: 'Reading the history' },
   code_git_fetch: { label: 'Fetch' },
   code_git_branch: { label: 'Branches' },
   code_git_rebase: { label: 'Rebase' },
@@ -39,13 +50,26 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_preview_start: { label: 'Start preview' },
   code_preview_stop: { label: 'Stop preview' },
   code_preview_logs: { label: 'Preview logs' },
-  code_run: { label: 'Run command' },
-  code_edit_file: { label: 'Edit file' },
-  code_write_file: { label: 'Write file' },
-  code_delete_file: { label: 'Delete file' },
-  code_move_file: { label: 'Move file' },
-  code_read_file: { label: 'Read file' },
-  code_grep: { label: 'Search code' },
+  code_run: { label: 'Run command', act: { doing: 'Running', done: 'Ran', object: 'a command' } },
+  code_edit_file: {
+    label: 'Edit file',
+    act: { doing: 'Editing', done: 'Edited', object: 'a file' },
+  },
+  code_write_file: {
+    label: 'Write file',
+    act: { doing: 'Writing', done: 'Wrote', object: 'a file' },
+  },
+  code_delete_file: {
+    label: 'Delete file',
+    act: { doing: 'Deleting', done: 'Deleted', object: 'a file' },
+  },
+  code_move_file: { label: 'Move file', act: { doing: 'Moving', done: 'Moved', object: 'a file' } },
+  code_read_file: { label: 'Read file', act: { doing: 'Reading', done: 'Read', object: 'a file' } },
+  code_grep: {
+    label: 'Search code',
+    doing: 'Searching the code',
+    act: { doing: 'Searching for', done: 'Searched for', object: 'text in the code' },
+  },
   code_find: { label: 'Find files' },
   code_ls: { label: 'List directory' },
   code_env_names: { label: 'Environment names' },

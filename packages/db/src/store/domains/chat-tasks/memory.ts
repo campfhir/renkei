@@ -96,6 +96,7 @@ export function memoryChatTasks(tables: MemoryTables): ChatTaskStore {
         events: toJson(wait.events),
         mode: wait.mode,
         deadline_at: wait.deadlineAt,
+        reason: wait.reason ?? null,
         subject: wait.subject,
         roles: toJson(wait.roles),
         created_at: new Date(),

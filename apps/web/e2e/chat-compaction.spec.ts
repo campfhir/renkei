@@ -110,7 +110,8 @@ test.describe('chat compaction', () => {
       await work.locator('> summary').click();
       const call = work.locator('details.chat-fold', { hasText: 'Compact' });
       await expect(call).toBeVisible();
-      await expect(call.locator('> summary')).toContainText('Called');
+      // Done, the step is named by its tool and no more.
+      await expect(call.locator('> summary')).toContainText('Compact');
       await expect(call.locator('> summary svg path').first()).toHaveAttribute('d', PACKAGE_ICON_D);
       await call.locator('> summary').click();
       await expect(call.getByText(/Folded \d+ earlier message/)).toBeVisible();
