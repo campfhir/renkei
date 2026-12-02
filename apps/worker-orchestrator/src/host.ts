@@ -231,6 +231,7 @@ export class OrchestratorHost {
       logger: this.options.logger,
       idleSuspendMs: built.idleSuspendMs,
       idleDeleteMs: built.idleDeleteMs,
+      build: this.options.image?.commit ?? null,
       ...(this.options.archives ? { archives: this.options.archives } : {}),
     });
     this.problemType = 'provider';

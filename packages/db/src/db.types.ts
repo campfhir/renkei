@@ -1731,6 +1731,7 @@ export interface SandboxArchives {
 
 export interface Sandboxes {
   address: string | null;
+  build: string | null;
   created_at: Timestamp;
   error: string | null;
   id: string;

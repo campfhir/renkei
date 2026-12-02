@@ -66,15 +66,25 @@ function setup(
     archives?: boolean;
     retentionMs?: () => Promise<number | null>;
     callbackUrl?: string;
+    /** The release this orchestrator is. */
+    build?: string;
+    /** An upgrade: this orchestrator takes over the other's clock, store and machines. */
+    after?: {
+      clock: { now: number };
+      data: ReturnType<typeof createMemoryDataStore>;
+      provider: FakeSandboxProvider;
+      fakes: ReturnType<typeof archiveFakes>;
+    };
   } = {}
 ) {
-  const clock = { now: Date.UTC(2026, 0, 1) };
-  const data = createMemoryDataStore();
-  const provider = new FakeSandboxProvider(() => clock.now);
+  const clock = overrides.after?.clock ?? { now: Date.UTC(2026, 0, 1) };
+  const data = overrides.after?.data ?? createMemoryDataStore();
+  const provider = overrides.after?.provider ?? new FakeSandboxProvider(() => clock.now);
   const logs: string[] = [];
   const log = (level: string) => (message: string) => void logs.push(`${level}: ${message}`);
-  let ids = 0;
-  const fakes = archiveFakes(provider);
+  // Ids of its own, so an upgraded orchestrator never reuses its predecessor's.
+  let ids = overrides.after ? 1000 : 0;
+  const fakes = overrides.after?.fakes ?? archiveFakes(provider);
   const orchestrator = new Orchestrator({
     ...(overrides.archives
       ? {
@@ -90,6 +100,7 @@ function setup(
     store: () => data.sandboxes,
     masterKey: 'master',
     ...(overrides.callbackUrl ? { callbackUrl: overrides.callbackUrl } : {}),
+    ...(overrides.build ? { build: overrides.build } : {}),
     env: { DATABASE_URL: 'postgres://sandbox', SANDBOX_WORKER_API_KEY: 'from-template' },
     logger: { info: log('info'), warn: log('warn'), error: log('error') },
     now: () => clock.now,
@@ -512,6 +523,72 @@ describe('a sandbox evicted where archives are kept', () => {
 
     expect(await env.orchestrator.ensure('ann')).toEqual(first);
     expect(env.fakes.holdOf('m1')).toBe('ann’s checkout');
+  });
+});
+
+describe('a sandbox made by another release', () => {
+  it('is evicted once idle instead of suspended, and comes back from this release with what it held', async () => {
+    const before = setup({ archives: true, build: 'release-1' });
+    const first = await before.orchestrator.ensure('ann');
+    before.fakes.write('m1', 'ann’s checkout');
+    expect((await before.data.sandboxes.get(first.sandboxId))?.build).toBe('release-1');
+
+    const env = setup({ archives: true, build: 'release-2', after: before });
+    env.clock.now += 16 * MINUTE;
+    expect(await env.orchestrator.sweep()).toMatchObject({
+      removed: 1,
+      outdated: 1,
+      archived: 1,
+      suspended: 0,
+      failures: 0,
+    });
+    expect(env.provider.machines.size).toBe(0);
+
+    const second = await env.orchestrator.ensure('ann');
+    expect(second.sandboxId).not.toBe(first.sandboxId);
+    expect((await env.data.sandboxes.get(second.sandboxId))?.build).toBe('release-2');
+    expect(env.fakes.holdOf('m2')).toBe('ann’s checkout');
+  });
+
+  it('is left alone while it is being called: nothing in flight is cut off', async () => {
+    const before = setup({ archives: true, build: 'release-1' });
+    await before.orchestrator.ensure('ann');
+
+    const env = setup({ archives: true, build: 'release-2', after: before });
+    env.clock.now += 10 * MINUTE;
+    await env.orchestrator.ensure('ann');
+    env.clock.now += 10 * MINUTE;
+    expect(await env.orchestrator.sweep()).toMatchObject({ removed: 0, suspended: 0 });
+    expect(env.provider.machines.size).toBe(1);
+  });
+
+  it('goes at the first sweep when it was already suspended, and one with no release recorded counts as another’s', async () => {
+    const before = setup({ archives: true });
+    const first = await before.orchestrator.ensure('ann');
+    before.clock.now += 16 * MINUTE;
+    expect((await before.orchestrator.sweep()).suspended).toBe(1);
+    expect((await before.data.sandboxes.get(first.sandboxId))?.build).toBeNull();
+
+    const env = setup({ archives: true, build: 'release-2', after: before });
+    env.clock.now += 16 * MINUTE;
+    expect(await env.orchestrator.sweep()).toMatchObject({ removed: 1, outdated: 1, archived: 1 });
+  });
+
+  it('is kept when this release made it', async () => {
+    const env = setup({ archives: true, build: 'release-2' });
+    await env.orchestrator.ensure('ann');
+    env.clock.now += 16 * MINUTE;
+    expect(await env.orchestrator.sweep()).toMatchObject({ removed: 0, outdated: 0, suspended: 1 });
+  });
+
+  it('is only suspended where no archives are kept: an upgrade never costs a scope its work', async () => {
+    const before = setup({ build: 'release-1' });
+    await before.orchestrator.ensure('ann');
+
+    const env = setup({ build: 'release-2', after: before });
+    env.clock.now += 16 * MINUTE;
+    expect(await env.orchestrator.sweep()).toMatchObject({ removed: 0, outdated: 0, suspended: 1 });
+    expect(env.provider.machines.size).toBe(1);
   });
 });
 

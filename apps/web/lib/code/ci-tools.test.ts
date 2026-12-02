@@ -18,6 +18,7 @@ import { resourceCipher } from '@/lib/chat/content-crypto';
 import { errorResult, type LocalToolContext } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { createBlock, listBlocks, parseBlockPayload, publishBlock } from '@/lib/ci/blocks';
+import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { ciTools, type CiToolDeps } from './ci-tools';
 
 const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
@@ -144,6 +145,19 @@ describe('code_pipeline_propose', () => {
     expect(text(result)).toContain('nothing deploys on a pull request');
     expect(text(result)).toContain('there is no block ghost');
     expect(await getDataStore().ciPipelines.get(PROJECT, 'main')).toBeNull();
+  });
+
+  it('says how its host takes several deploy steps for one branch', () => {
+    const described = (repoProvider: string) =>
+      ciTools({ repoProvider, repoFullName: 'acme/site', origin: 'https://r.example' }).find(
+        (entry) => entry.def.name === 'code_pipeline_propose'
+      )?.def.description ?? '';
+    // Bitbucket: one stage, which the builder writes; never a deploy block made a plain step.
+    expect(described(ATLASSIAN_BITBUCKET)).toContain('in one stage that names it');
+    expect(described(ATLASSIAN_BITBUCKET)).toContain('Never make a deploy block a plain step');
+    // GitHub has no stages: each deploy is a job naming the environment.
+    expect(described(GITHUB)).toContain('each is a job of its own that names the environment');
+    expect(described(GITHUB)).not.toContain('stage');
   });
 
   it('refuses a branch with no environment', async () => {

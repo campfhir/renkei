@@ -28,6 +28,21 @@ export const ATLASSIAN_CONFLUENCE_SCOPE_GROUPS: ScopeGroup[] = [
   { id: 'analytics', label: 'Analytics' },
 ];
 
+/**
+ * What GET /rest/api/3/user/search demands, complete: Atlassian answers 401
+ * "scope does not match" if any one is absent. The Jira read bundle carries
+ * them all; each JSM bundle that turns an email into an account id (an
+ * assignee, a participant, a customer) carries them too, and the lookup
+ * (mcp-tools/jira/resolve-user.ts) checks them before it calls.
+ */
+export const JIRA_USER_SEARCH_SCOPES = [
+  'read:application-role:jira',
+  'read:avatar:jira',
+  'read:group:jira',
+  'read:user.property:jira',
+  'read:user:jira',
+] as const;
+
 export const ATLASSIAN_SCOPE_OPTIONS: ScopeOption[] = [
   {
     id: 'jira-read',
@@ -158,9 +173,9 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
       'read:servicedesk:jira-service-management',
       // Cross-family on purpose: JSM request payloads embed user objects, and
       // Atlassian's all-of enforcement demands read:user:jira on most
-      // servicedeskapi endpoints — so the JSM app carries this one Jira-API
-      // scope too.
-      'read:user:jira',
+      // servicedeskapi endpoints — so the JSM app carries it too, with the
+      // rest of what looking a person up by email needs.
+      ...JIRA_USER_SEARCH_SCOPES,
       // The second cross-family one, and for the same kind of reason: the
       // servicedeskapi has no components endpoint at all, so jsm_list_components
       // has to ask the platform for the desk's project. A grant made before
@@ -184,7 +199,7 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
       'write:request.status:jira-service-management',
       'write:request:jira-service-management',
       'delete:request.participant:jira-service-management',
-      'read:user:jira',
+      ...JIRA_USER_SEARCH_SCOPES,
       // Two more cross-family scopes, same reasoning as the reads above:
       // the servicedeskapi cannot set an assignee at all, nor a priority,
       // story points, an estimate, or a custom field the request form does
@@ -210,7 +225,7 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
       'read:servicedesk.customer:jira-service-management',
       'write:servicedesk.customer:jira-service-management',
       'delete:servicedesk.customer:jira-service-management',
-      'read:user:jira',
+      ...JIRA_USER_SEARCH_SCOPES,
     ],
   },
   {

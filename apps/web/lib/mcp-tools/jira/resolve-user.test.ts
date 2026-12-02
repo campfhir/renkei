@@ -1,4 +1,3 @@
- 
 /**
  * The hazard being tested is a SILENT one: Jira accepts an accountId that
  * is really an email, writes nothing, and reports success. So these assert
@@ -7,6 +6,7 @@
 
 import { createUserResolver, looksLikeAccountId, resolveUserId } from './resolve-user';
 import type { JiraAuth } from './jira-auth';
+import { JIRA_USER_SEARCH_SCOPES } from '@/lib/atlassian-scopes';
 
 const fetchMock = jest.fn();
 const auth: JiraAuth = {
@@ -107,6 +107,27 @@ describe('resolveUserId', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason).toContain('403');
+  });
+
+  it('asks for the whole user search scope set, and passes on why a grant without it was refused', async () => {
+    const asked: string[][] = [];
+    const refusing: JiraAuth = {
+      kind: 'oauth',
+      fetch: async (scopes) => {
+        asked.push([...scopes]);
+        return new Response(
+          JSON.stringify({ message: 'This call needs read:group:jira. Reconnect with it.' }),
+          { status: 403 }
+        );
+      },
+    };
+    const result = await resolveUserId(refusing, 'amanda@nems.org');
+    expect(asked[0]).toEqual(expect.arrayContaining([...JIRA_USER_SEARCH_SCOPES]));
+    expect(result).toEqual({
+      ok: false,
+      reason:
+        '"amanda@nems.org" could not be looked up: This call needs read:group:jira. Reconnect with it',
+    });
   });
 });
 

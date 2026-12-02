@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-01',
     entries: [
       {
+        kind: 'changed',
+        title: 'Sandboxes take up an upgrade once they are idle',
+        detail:
+          'A sandbox kept the release and the settings it was made with until it had been idle for a day, so after an upgrade some ran on with old ones. Where sandbox archives are kept, a sandbox made by an earlier release is now archived and removed once it has gone unused for the suspend time, and the next call makes a fresh one with its files unpacked. Services running beside a checkout do not survive this, as with any eviction.',
+      },
+      {
+        kind: 'changed',
+        title: 'Background upkeep leaves people who are away alone',
+        detail:
+          'The checks that keep a person’s Microsoft 365 subscriptions and WebEx webhook alive now skip anyone who has not used Renkei for a week, instead of failing for them on every pass and filling the log. Nothing of theirs is removed, and the checks pick them up again the first time they are back.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Service Management requests take a person by email',
+        detail:
+          'Naming an assignee or a participant by email on a Jira Service Management request failed, because the connection lacked part of what Atlassian requires to look a person up. Reconnect Jira Service Management once to pick up the fix; until then the request is still filed and the reply says which permission is missing. An operator first adds the four new Jira API scopes to the Service Management app in the Atlassian developer console.',
+      },
+      {
         kind: 'added',
         title: 'The assistant can sleep instead of holding a reply open',
         detail:

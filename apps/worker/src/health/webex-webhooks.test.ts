@@ -22,6 +22,7 @@ import {
 } from '@renkei/db';
 import type { WebexWebhook, WebexWebhooksClient } from '@renkei/connector-webex';
 import { sweepWebexWebhooks } from './webex-webhooks';
+import { resetAwayReportsForTests } from './away';
 import { logger } from '../logger';
 import { authedFetch } from '@renkei/delegate-client';
 
@@ -37,6 +38,8 @@ const { getPublicBaseUrl: mockGetPublicBaseUrl, getOrgSettings: mockGetOrgSettin
 interface GrantRow {
   provider_account_id: string;
   metadata: unknown;
+  /** Whose grant it is; nobody's when left out. */
+  subject?: string;
 }
 
 let store: MemoryDataStore;
@@ -57,7 +60,7 @@ function dbWithGrants(rows: GrantRow[]) {
       provider_account_id: row.provider_account_id,
       client_id: 'client',
       display_name: row.provider_account_id,
-      subject: null,
+      subject: 'subject' in row ? (row.subject ?? null) : null,
       encrypted_access_token: 'sealed-a',
       encrypted_refresh_token: 'sealed-r',
       expires_at: new Date('2030-01-01T00:00:00Z'),
@@ -178,6 +181,42 @@ describe('sweepWebexWebhooks', () => {
     // The dead grant registered nothing; the live one still got repaired.
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ targetUrl: TARGET });
+  });
+
+  it('leaves alone a person who has not used Renkei for a week: their grant is not asked for, and nothing is logged about them but one line', async () => {
+    mockGetPublicBaseUrl.mockReturnValue('https://renkei.example.com');
+    resetAwayReportsForTests();
+    const now = new Date('2026-12-01T12:00:00Z');
+    await store.sessions.create({
+      id: 'old-session',
+      subject: 'subj-away',
+      roles: [],
+      expiresAt: new Date('2026-12-20T00:00:00Z'),
+    });
+    await store.sessions.touch('old-session', new Date('2026-11-20T12:00:00Z'));
+    dbWithGrants([{ ...grant, provider_account_id: 'acct-away', subject: 'subj-away' }, grant]);
+    const { client, created } = stubClient([]);
+    const asked: string[] = [];
+
+    await sweepWebexWebhooks({
+      makeClient: () => client,
+      now: () => now,
+      resolveAccess: async (accountId) => {
+        asked.push(accountId);
+        return accountId === 'acct-away' ? null : { auth, subject: 'subj-1', personEmail: null };
+      },
+    });
+
+    expect(asked).toEqual(['acct-1']);
+    expect(created).toHaveLength(1);
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('grant is unusable'),
+      expect.anything()
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('have not used Renkei for 7 days'),
+      expect.objectContaining({ count: 1, subjects: 'subj-away' })
+    );
   });
 
   it('skips a grant checked more recently than the org due-time — no API call, no rewrite', async () => {
