@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-02',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Code chats wait for a sandbox that is still starting',
+        detail:
+          'After an upgrade a code project’s sandbox can take a few minutes to come up. A chat that asked for work in that time lost its code tools with “The tool could not be reached”, and the project could forget its checkout and clone the repository again. The chat now says the sandbox is starting, sleeps a few minutes and carries on by itself, and the project keeps its checkout and the chats’ worktrees.',
+      },
+      {
         kind: 'changed',
         title: 'Tool steps in a reply say what they acted on',
         detail:

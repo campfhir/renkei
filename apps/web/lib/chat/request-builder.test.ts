@@ -493,6 +493,29 @@ describe('buildSystemPrompt', () => {
     expect(cloning).toContain('not usable right now (the clone is still running)');
     expect(cloning).not.toContain('code_edit_file');
     expect(cloning).not.toContain('RENKEI_HEALTH_URL');
+    expect(cloning).not.toContain('chat_sleep (minutes');
+
+    // A sandbox still starting is waited on: the model is told to sleep and look again.
+    const starting = buildSystemPrompt({
+      ...base,
+      project: {
+        name: 'Billing',
+        instructions: null,
+        memoryText: null,
+        files: [],
+        code: {
+          repoFullName: 'acme/billing',
+          branch: '',
+          ready: false,
+          notReady: 'the sandbox is still starting',
+          starting: true,
+          envNames: [],
+        },
+      },
+    });
+    expect(starting).toContain('Its sandbox is still starting (the sandbox is still starting)');
+    expect(starting).toContain('chat_sleep (minutes 3');
+    expect(starting).toContain('do not sleep again');
 
     // A chat outside a code project is told nothing of it.
     const plain = buildSystemPrompt({

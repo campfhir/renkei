@@ -34,6 +34,7 @@ import {
 } from '@renkei/sandbox-client';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { listChatModels } from '@/lib/chat/models';
+import { SANDBOX_STARTING_ADVICE } from '@/lib/chat/request-builder';
 import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
 import { getChatRow } from '@/lib/chat/store';
 import type { PreludeStep, TurnLimits } from '@/lib/chat/turn-runner';
@@ -134,6 +135,25 @@ export const CODE_TURN_LIMITS: Partial<TurnLimits> = {
   toolResultMaxChars: 120_000,
 };
 
+/**
+ * The answer to a code_* call in a turn that has no code tools — a call
+ * the model makes from its memory of earlier turns. Without it the call
+ * goes looking for a connector's tool of that name and comes back as
+ * "could not be reached", which says nothing. Handed to the runner as the
+ * tools this turn goes without (turn-runner.ts `unavailable`).
+ */
+export function codeToolsRefusal(prompt: {
+  notReady: string | null;
+  starting: boolean;
+}): Pick<ReadonlyMap<string, string>, 'has' | 'get'> {
+  const why = prompt.notReady ?? 'not ready';
+  const message = prompt.starting
+    ? `No code_* tool can run in this turn: the project’s sandbox is still starting (${why}). Do not call another. ${SANDBOX_STARTING_ADVICE}`
+    : `No code_* tool can run in this turn: the project’s checkout is not usable right now (${why}). Do not call another; tell the person, and the next message tries again.`;
+  const isCodeTool = (name: string) => name.startsWith('code_');
+  return { has: isCodeTool, get: (name) => (isCodeTool(name) ? message : undefined) };
+}
+
 export interface CodeTurnContext {
   tools: LocalTool[];
   prompt: {
@@ -141,6 +161,12 @@ export interface CodeTurnContext {
     branch: string;
     ready: boolean;
     notReady: string | null;
+    /**
+     * Not ready because the project's sandbox is still coming up (after a
+     * release, a restart): the model is told to sleep and look again
+     * rather than to give up on the repository.
+     */
+    starting: boolean;
     envNames: string[];
     /** The checkout is being cloned as this turn's first step. */
     clonedNow: boolean;
@@ -181,9 +207,9 @@ export async function codeProjectContext(
     clonedNow: false,
     servicesEnabled,
   };
-  const unavailable = (notReady: string, extra: Partial<typeof base> = {}) => ({
+  const unavailable = (notReady: string, extra: { starting?: boolean } = {}) => ({
     tools: [],
-    prompt: { ...base, ...extra, ready: false, notReady },
+    prompt: { ...base, ready: false, notReady, starting: extra.starting === true },
     prelude: null,
   });
   if (!(await sandboxWorkspacesEnabled())) {
@@ -196,7 +222,9 @@ export async function codeProjectContext(
   if (!resolvedBase.ok) {
     // Either the sandbox gave no answer about the checkout it has, or there
     // was none and the clone could not be started: the message says which.
-    return unavailable(`the checkout could not be prepared: ${resolvedBase.message}`);
+    return unavailable(`the checkout could not be prepared: ${resolvedBase.message}`, {
+      starting: resolvedBase.starting === true,
+    });
   }
   let clonedNow = 'cloned' in resolvedBase && resolvedBase.cloned === true;
   let baseWorkspace = resolvedBase.val;
@@ -214,13 +242,17 @@ export async function codeProjectContext(
       // and the turn's first step below waits for it as for any clone.
       const again = await resolveBase(project, actor, target, { notId: baseWorkspace.id });
       if (!again.ok) {
-        return unavailable(`the repository could not be cloned again: ${again.message}`);
+        return unavailable(`the repository could not be cloned again: ${again.message}`, {
+          starting: again.starting === true,
+        });
       }
       clonedNow = true;
       baseWorkspace = again.val;
       workspace = baseWorkspace;
     } else {
-      return unavailable(`the chat's worktree could not be made: ${worktree.message}`);
+      return unavailable(`the chat's worktree could not be made: ${worktree.message}`, {
+        starting: worktree.status === 503,
+      });
     }
   }
   const workspaceRef = { id: workspace.id };
@@ -309,7 +341,7 @@ export async function codeProjectContext(
     };
     return {
       tools,
-      prompt: { ...base, envNames, clonedNow, ready: true, notReady: null },
+      prompt: { ...base, envNames, clonedNow, ready: true, notReady: null, starting: false },
       prelude,
     };
   }
@@ -322,6 +354,7 @@ export async function codeProjectContext(
       clonedNow,
       ready: true,
       notReady: null,
+      starting: false,
     },
     prelude: null,
   };

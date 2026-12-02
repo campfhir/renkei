@@ -306,10 +306,11 @@ export interface TurnPermissions {
   previewOnly?: ReadonlyMap<string, string>;
   /**
    * Tools this chat goes without, with what the model is told instead — a
-   * temporary chat's memory tools (temporary.ts). Never offered, so a call
+   * temporary chat's memory tools (temporary.ts), a code project's tools
+   * while its checkout is not usable (lib/code/turn.ts). Never offered, so a call
    * is a guess or a memory of another chat: refused without asking.
    */
-  unavailable?: ReadonlyMap<string, string>;
+  unavailable?: Pick<ReadonlyMap<string, string>, 'has' | 'get'>;
 }
 
 /** What the model is told in place of a result for a call that was not made. */
