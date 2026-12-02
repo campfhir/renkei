@@ -664,7 +664,12 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
         provider: null,
         model: null,
       };
-      await store.chatThreads.startSubagentRun({ ...start, toolUseId: 'tu-new' });
+      await store.chatThreads.startSubagentRun({
+        ...start,
+        toolUseId: 'tu-new',
+        taskId: uid(1851),
+        background: true,
+      });
       const again = await store.chatThreads.startSubagentRun({ ...start, toolUseId: 'tu-old' });
       const strip = (run: Awaited<ReturnType<DataStore['chatThreads']['getSubagentRunByCall']>>) =>
         run && {
@@ -794,6 +799,64 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
       };
       return [answers, await pick('tu-sub'), await pick('tu-old')];
     },
+  },
+  {
+    method: 'chatThreads.listBackgroundSubagentRuns',
+    name: 'background runs still running or lately failed, oldest first; per chat',
+    fixture: {
+      ...fixture,
+      chat_subagent_runs: [
+        ...(fixture.chat_subagent_runs ?? []),
+        ...[
+          // Started together: the tool_use id breaks the tie.
+          { call: 'tu-bg-b', status: 'running', started: 4, finished: null },
+          { call: 'tu-bg-a', status: 'running', started: 4, finished: null },
+          { call: 'tu-bg-failed', status: 'failed', started: 2, finished: 6 },
+          { call: 'tu-bg-failed-old', status: 'failed', started: 1, finished: 3 },
+          { call: 'tu-bg-done', status: 'completed', started: 1, finished: 6 },
+          { call: 'tu-bg-stopped', status: 'interrupted', started: 1, finished: 6 },
+        ].map((run, index) => ({
+          id: uid(1810 + index),
+          chat_id: CHAT.annA,
+          turn_id: T.done,
+          tool_use_id: run.call,
+          task: `sealed-${run.call}`,
+          status: run.status,
+          max_steps: 8,
+          steps: 3,
+          tool_calls: 5,
+          last_tool: 'code_read_file',
+          error: run.status === 'failed' ? 'model unavailable' : null,
+          task_id: uid(1850 + index),
+          background: true,
+          started_at: at(run.started),
+          updated_at: at(run.started),
+          finished_at: run.finished === null ? null : at(run.finished),
+        })),
+        {
+          id: uid(1820),
+          chat_id: CHAT.annB,
+          turn_id: T.done,
+          tool_use_id: 'tu-bg-other-chat',
+          task: 'sealed-other',
+          max_steps: 8,
+          background: true,
+          started_at: at(4),
+          updated_at: at(4),
+        },
+      ],
+    },
+    run: async (store) => [
+      // The fixture's own running run (tu-sub) is not a background one.
+      await store.chatThreads.listBackgroundSubagentRuns(CHAT.annA, at(5)),
+      (await store.chatThreads.listBackgroundSubagentRuns(CHAT.annA, at(3))).map(
+        (run) => run.toolUseId
+      ),
+      (await store.chatThreads.listBackgroundSubagentRuns(CHAT.annB, at(5))).map(
+        (run) => run.toolUseId
+      ),
+      await store.chatThreads.listBackgroundSubagentRuns(CHAT.annEmpty, at(0)),
+    ],
   },
   {
     method: 'chatThreads.getSubagentRunByCall',

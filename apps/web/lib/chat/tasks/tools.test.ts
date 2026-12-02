@@ -19,16 +19,18 @@ jest.mock('../chat-keys', () => ({
 jest.mock('../start-turn', () => ({ startChatTurn: jest.fn() }));
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import type { LlmProvider, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
 import { resourceCipher } from '../content-crypto';
 import { createLocalToolSet, endsTurn, type LocalToolContext } from '../local-tools';
 import { chatDelegateTool } from '../chat-delegate';
 import { codeDelegateTool, type OpenSubagentCheckout } from '@/lib/code/delegate';
 import { startInBackground } from '../subagent-tasks';
+import { createSubagentRecorder } from '../subagent-runs';
 import { listTasks } from './store';
 import { subagentTaskTools, taskTools, TASK_TOOL_NAMES } from './tools';
-import { cancelTaskWait, getTaskWait, wakeIfReady, type OpenWakeTurn } from './wake';
+import { cancelTaskWait, getTaskWait, wakeIfReady, wakeSleepNow, type OpenWakeTurn } from './wake';
+import { chatBackground } from '../background';
 
 const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
@@ -257,6 +259,70 @@ describe('suspending on tasks', () => {
     expect((await getTaskWait(chatId))?.taskIds).toEqual([]);
   });
 
+  it('a sleep keeps what it is waiting for, sealed, for whoever holds the chat’s key', async () => {
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 4, reason: '  the staging\n pipeline ' });
+    expect((await getTaskWait(chatId, cipher))?.reason).toBe('the staging pipeline');
+    // Without the key the wait is still read, its reason withheld.
+    expect((await getTaskWait(chatId))?.reason).toBeNull();
+    const stored = await getDataStore().chatTasks.getWait(chatId);
+    expect(stored?.reason).toBeTruthy();
+    expect(stored?.reason).not.toContain('pipeline');
+    // chat_task_wait's sleep takes one too; none given, none kept.
+    await call(TASK_TOOL_NAMES.wait, { timeout_minutes: 2, reason: 'the deployment' });
+    expect((await getTaskWait(chatId, cipher))?.reason).toBe('the deployment');
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 2 });
+    expect((await getTaskWait(chatId, cipher))?.reason).toBeNull();
+  });
+
+  it('a long reason is cut to a line', async () => {
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 4, reason: 'x'.repeat(400) });
+    const reason = (await getTaskWait(chatId, cipher))?.reason ?? '';
+    expect(reason).toHaveLength(120);
+    expect(reason.endsWith('…')).toBe(true);
+  });
+
+  it('the person wakes a sleeping chat early: a note says who, and the sleep is gone', async () => {
+    const opened: string[] = [];
+    const open: OpenWakeTurn = async (input) => {
+      opened.push(input.text);
+      return { ok: true };
+    };
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 30 });
+    expect(await wakeSleepNow(chatId, 'Ann Lee', { open })).toBe('woken');
+    expect(opened).toEqual(['Sleep ended early: Ann Lee woke you. Carry on from here.']);
+    expect(await getTaskWait(chatId)).toBeNull();
+    expect(await wakeSleepNow(chatId, 'Ann Lee', { open })).toBe('not-asleep');
+  });
+
+  it('waking is for a sleep only: a chat waiting on tasks is left waiting', async () => {
+    const open: OpenWakeTurn = jest.fn(async () => ({ ok: true as const }));
+    await call(TASK_TOOL_NAMES.create, { title: 'Research', start: true });
+    await call(TASK_TOOL_NAMES.wait, { tasks: [1] });
+    expect(await wakeSleepNow(chatId, 'Ann Lee', { open })).toBe('not-asleep');
+    expect(open).not.toHaveBeenCalled();
+    expect(await getTaskWait(chatId)).not.toBeNull();
+  });
+
+  it('a wake while a reply is under way leaves the sleep, reason and all, to end at its time', async () => {
+    const open: OpenWakeTurn = async () => ({ ok: false, running: true });
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 30, reason: 'the pipeline' });
+    const before = await getTaskWait(chatId, cipher);
+    expect(await wakeSleepNow(chatId, 'Ann Lee', { open })).toBe('running');
+    expect(await getTaskWait(chatId, cipher)).toEqual(before);
+  });
+
+  it('the chat’s background reads its sleep with the reason, and nothing when it is awake', async () => {
+    expect(await chatBackground(chatId, cipher)).toEqual({ agents: [], sleep: null });
+    await call(TASK_TOOL_NAMES.sleep, { minutes: 4, reason: 'the pipeline' });
+    const asleep = await chatBackground(chatId, cipher);
+    expect(asleep.sleep?.reason).toBe('the pipeline');
+    expect(new Date(asleep.sleep!.deadlineAt).getTime()).toBeGreaterThan(Date.now());
+    // A wait on tasks is not a sleep: the tasks dialog says what it waits on.
+    await call(TASK_TOOL_NAMES.create, { title: 'Research', start: true });
+    await call(TASK_TOOL_NAMES.wait, { tasks: [1] });
+    expect((await chatBackground(chatId, cipher)).sleep).toBeNull();
+  });
+
   it('chat_sleep must be told how long', async () => {
     const { result, text } = await call(TASK_TOOL_NAMES.sleep, {});
     expect(endsTurn(result)).toBe(false);
@@ -419,6 +485,48 @@ describe('a sub-agent on a task', () => {
     const [settled] = await listTasks(chatId, cipher);
     expect(settled.status).toBe('completed');
     expect(settled.result).toBe('Nothing alarming.');
+  });
+
+  it('a background sub-agent shows behind the chat, by its task, while it works — a foreground one never does', async () => {
+    await call(TASK_TOOL_NAMES.create, { title: 'Look into it' });
+    await call(TASK_TOOL_NAMES.create, { title: 'A quick check' });
+    let release: (value: LlmResponse) => void = () => {};
+    const held: ResolvedLlm = {
+      ...llmReplying([]),
+      provider: {
+        complete: () =>
+          new Promise((resolve) => {
+            release = (reply) => resolve(ok(reply));
+          }),
+      },
+    };
+    const subagents = createSubagentRecorder(
+      { chatId, turnId: '00000000-0000-4000-8000-0000000000aa', cipher },
+      () => {}
+    );
+    let finished = false;
+    await delegate().execute(
+      { task: 'Go through the logs for anything alarming', task_id: '#1', background: true },
+      context({ llm: held, toolUseId: 'd-bg', subagents, holdTurn: () => () => (finished = true) })
+    );
+    // A foreground one, waited on: it has reported by the time its call answers.
+    await delegate().execute(
+      { task: 'Check one thing', task_id: 2 },
+      context({ llm: llmReplying([done('Fine.')]), toolUseId: 'd-fg', subagents })
+    );
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    const working = await chatBackground(chatId, cipher);
+    expect(working.agents).toHaveLength(1);
+    expect(working.agents[0]).toMatchObject({
+      toolUseId: 'd-bg',
+      taskNumber: 1,
+      title: 'Look into it',
+      status: 'running',
+      readOnly: true,
+    });
+    release(done('Nothing alarming.'));
+    for (let i = 0; i < 50 && !finished; i += 1) await new Promise((r) => setImmediate(r));
+    expect((await chatBackground(chatId, cipher)).agents).toEqual([]);
   });
 
   it('a background sub-agent needs a task, and a finished task is not handed out again', async () => {

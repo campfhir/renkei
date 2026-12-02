@@ -275,6 +275,8 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
           readOnly: true,
           maxSteps: stepsOf(input.maxSteps, CHAT_DELEGATE_DEFAULT_STEPS, CHAT_DELEGATE_MAX_STEPS),
           wallClockMs: CHAT_DELEGATE_WALL_CLOCK_MS,
+          taskId: linked?.id ?? null,
+          background,
           tools: {
             defs: () => [...set.defs(), ...connector.values()],
             run: (name, args, toolUseId) => run(name, args, toolUseId),

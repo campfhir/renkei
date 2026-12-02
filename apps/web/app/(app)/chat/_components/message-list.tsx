@@ -670,6 +670,7 @@ function Reply({
                 pendingToolCalls={pendingToolCalls}
                 live={tail}
                 waitingOn={waitingOn}
+                seed={`${speechKey}:${index}`}
                 onOpenFile={code?.onOpenFile ?? null}
               />
             );
@@ -725,9 +726,12 @@ function WorkFold({
   pendingToolCalls,
   live,
   waitingOn,
+  seed,
   onOpenFile = null,
 }: {
   steps: WorkStep[];
+  /** What picks this run's thinking word: the reply and the run's place in it. */
+  seed: string;
   /** The model calls behind these steps, summed (segment.ts); 0 when unknown. */
   modelMs?: number;
   pendingToolCalls: string[];
@@ -738,7 +742,7 @@ function WorkFold({
   onOpenFile?: ((path: string) => void) | null;
 }) {
   const context = { waitingOn, pendingToolCalls, live };
-  const view = workFoldView(steps, { ...context, modelMs });
+  const view = workFoldView(steps, { ...context, modelMs, seed });
   const isWaiting = (step: Call) => foldCallState(step, context) === 'waiting';
   const isPending = (step: Call) => foldCallState(step, context) === 'pending';
   const { shown, failed } = view;
@@ -754,7 +758,7 @@ function WorkFold({
       </>
     ) : (
       <>
-        Thinking
+        {view.label.word}
         <span className="chat-dots" aria-hidden="true" />
       </>
     );
@@ -945,7 +949,7 @@ function SubagentCard({
     <details className={`chat-fold ${state === 'failed' ? 'chat-fold-error' : ''}`} data-subagent>
       <summary>
         <Icon
-          path={ICONS.group}
+          path={ICONS.subagent}
           className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
         <span className="shrink-0" title={step.block.name}>

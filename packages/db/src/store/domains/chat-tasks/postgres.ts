@@ -59,6 +59,7 @@ export function chatTaskWaitFromRow(row: Selectable<ChatTaskWaits>): ChatTaskWai
     events: stringsOf(row.events).flatMap((e) => EVENTS.filter((event) => event === e)),
     mode: row.mode === 'any' ? 'any' : 'all',
     deadlineAt: row.deadline_at === null ? null : new Date(row.deadline_at),
+    reason: row.reason,
     subject: row.subject,
     roles: stringsOf(row.roles),
     createdAt: new Date(row.created_at),
@@ -189,6 +190,7 @@ export function postgresChatTasks(db: () => Kysely<DB>): ChatTaskStore {
         events: JSON.stringify(wait.events),
         mode: wait.mode,
         deadline_at: wait.deadlineAt,
+        reason: wait.reason ?? null,
         subject: wait.subject,
         roles: JSON.stringify(wait.roles),
       };

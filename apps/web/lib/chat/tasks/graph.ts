@@ -41,6 +41,8 @@ export interface TaskWaitView {
   events: WaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: string | null;
+  /** What a sleep is waiting for, in the model's words; null when it gave none or it could not be opened. */
+  reason?: string | null;
 }
 
 export const TASK_STATUSES: readonly TaskStatus[] = [
@@ -249,6 +251,14 @@ export function dependentsOf(task: ChatTaskView, tasks: readonly ChatTaskView[])
 /** A sleep: a wait on the clock alone — no task named, only the time it ends. */
 export function isSleep(wait: TaskWaitView): wait is TaskWaitView & { deadlineAt: string } {
   return wait.taskIds.length === 0 && wait.deadlineAt !== null;
+}
+
+/** The longest reason a sleep keeps: a clause, not a paragraph. */
+export const SLEEP_REASON_MAX = 120;
+
+/** What the woken turn is told when the person ended a sleep early. */
+export function sleepWokenNoteText(by: string): string {
+  return `Sleep ended early: ${by} woke you. Carry on from here.`;
 }
 
 /**

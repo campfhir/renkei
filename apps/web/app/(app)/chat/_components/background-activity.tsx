@@ -1,0 +1,294 @@
+'use client';
+
+/**
+ * The indicator that floats just above the message box while something
+ * is going on behind the chat: background sub-agents at work, the chat
+ * asleep until a set time, a sub-agent that failed. A pill of icons and
+ * numbers, in any chat — a plain one, a project's, a code project's.
+ * Pressed, it opens a small panel with one row per thing and the two
+ * things the person can do there: stop a sub-agent, wake the chat now.
+ *
+ * What it shows and when is background-activity.model.ts's; this asks
+ * the server, ticks the clock for the countdown and renders.
+ */
+
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { Button, IconButton, chipClass, menuClass, useMenu } from '@renkei/ui';
+import { Icon, ICONS } from '@/components/icons';
+import { chatClient } from '@/lib/chat/client';
+import {
+  BACKGROUND_POLL_MS,
+  agentLine,
+  agentTitle,
+  backgroundReducer,
+  canAct,
+  countdown,
+  initBackground,
+  panelAgents,
+  pillView,
+  shouldPoll,
+  stopping,
+  waking,
+} from './background-activity.model';
+
+/** The failures this browser has looked at are remembered per chat, a convenience and no more. */
+const seenKey = (chatId: string) => `renkei.background-seen.${chatId}`;
+const SEEN_KEPT = 50;
+
+function clockTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+export function BackgroundActivity({
+  chatId,
+  turnRunning,
+  refreshKey,
+  owner,
+  onOpenTasks,
+  onShowSubagent,
+}: {
+  chatId: string;
+  /** A reply is under way: it may start a sub-agent or go to sleep, so keep asking. */
+  turnRunning: boolean;
+  /** Bumped when a turn ends: ask again at once. */
+  refreshKey: number;
+  /** Only the chat's owner stops a sub-agent or wakes the chat. */
+  owner: boolean;
+  onOpenTasks: () => void;
+  /** Open a sub-agent's transcript, by the call that started it. */
+  onShowSubagent: (toolUseId: string) => void;
+}) {
+  const [state, dispatch] = useReducer(backgroundReducer, undefined, initBackground);
+  const [now, setNow] = useState(() => Date.now());
+  const root = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => dispatch({ type: 'closed' }), []);
+  useMenu(state.open, root, close);
+
+  const load = useCallback(async () => {
+    const result = await chatClient.getBackground(chatId);
+    if (result.data) dispatch({ type: 'loaded', view: result.data });
+  }, [chatId]);
+
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey, turnRunning]);
+
+  const polling = shouldPoll(state, turnRunning);
+  useEffect(() => {
+    if (!polling) return;
+    const timer = setInterval(() => void load(), BACKGROUND_POLL_MS);
+    return () => clearInterval(timer);
+  }, [polling, load]);
+
+  // The countdown: a second at a time, only while the chat is asleep.
+  const asleep = state.sleep !== null;
+  useEffect(() => {
+    if (!asleep) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [asleep]);
+
+  useEffect(() => {
+    try {
+      const stored: unknown = JSON.parse(window.localStorage.getItem(seenKey(chatId)) ?? '[]');
+      if (Array.isArray(stored)) {
+        dispatch({
+          type: 'seenRestored',
+          seen: stored.filter((id): id is string => typeof id === 'string'),
+        });
+      }
+    } catch {
+      // No storage here: a failure is shown again after a reload, which is all it costs.
+    }
+  }, [chatId]);
+  useEffect(() => {
+    if (state.seen.length === 0) return;
+    try {
+      window.localStorage.setItem(seenKey(chatId), JSON.stringify(state.seen.slice(-SEEN_KEPT)));
+    } catch {
+      // As above.
+    }
+  }, [chatId, state.seen]);
+
+  const stop = async (toolUseId: string) => {
+    dispatch({ type: 'stopPressed', toolUseId });
+    const result = await chatClient.stopSubagentRun(chatId, toolUseId);
+    dispatch(
+      result.error
+        ? { type: 'actionFailed', message: result.error }
+        : { type: 'stopped', toolUseId }
+    );
+  };
+  const wake = async () => {
+    dispatch({ type: 'wakePressed' });
+    const result = await chatClient.wakeSleep(chatId);
+    dispatch(result.error ? { type: 'actionFailed', message: result.error } : { type: 'woken' });
+  };
+
+  const pill = pillView(state, now);
+  if (!pill) return null;
+  const agents = panelAgents(state);
+  const free = canAct(state);
+
+  return (
+    <div
+      ref={root}
+      data-background-activity
+      className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3"
+    >
+      {state.open ? (
+        <section
+          aria-label="Background activity"
+          data-background-panel
+          className={`${menuClass()} pointer-events-auto absolute bottom-full left-1/2 mb-2 w-[min(25rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-hidden text-sm`}
+        >
+          <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2 dark:border-gray-800">
+            <h2 className="flex-1 text-xs font-semibold">In the background</h2>
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onOpenTasks();
+              }}
+              className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+            >
+              Open tasks
+            </button>
+          </div>
+          <ul className="max-h-72 divide-y divide-gray-200 overflow-y-auto dark:divide-gray-800">
+            {agents.map((agent) => (
+              <li
+                key={agent.toolUseId}
+                data-background-agent={agent.status}
+                className="flex items-center gap-2.5 px-3 py-2"
+              >
+                <Icon
+                  path={agent.status === 'failed' ? ICONS.warning : ICONS.subagent}
+                  className={`h-4 w-4 shrink-0 ${
+                    agent.status === 'failed'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-indigo-500 dark:text-indigo-400'
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      onShowSubagent(agent.toolUseId);
+                    }}
+                    title="Open its transcript"
+                    className="block max-w-full truncate text-left text-[0.8125rem] font-medium hover:underline"
+                  >
+                    {agentTitle(agent)}
+                  </button>
+                  <p className="truncate text-xs text-gray-600 dark:text-gray-400">
+                    {agentLine(agent)}
+                  </p>
+                </div>
+                {owner && agent.status === 'running' ? (
+                  <IconButton
+                    label={`Stop the sub-agent on ${agentTitle(agent)}`}
+                    size="sm"
+                    disabled={!free}
+                    onClick={() => void stop(agent.toolUseId)}
+                    className="shrink-0 border border-gray-300 dark:border-gray-700"
+                  >
+                    <Icon
+                      path={ICONS.stop}
+                      className={`h-3.5 w-3.5 ${stopping(state, agent.toolUseId) ? 'motion-safe:animate-pulse' : ''}`}
+                    />
+                  </IconButton>
+                ) : null}
+              </li>
+            ))}
+            {state.sleep ? (
+              <li data-background-sleep className="flex items-center gap-2.5 px-3 py-2">
+                <Icon
+                  path={ICONS.moon}
+                  className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-300"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[0.8125rem] font-medium">
+                    Asleep until {clockTime(state.sleep.deadlineAt)}
+                  </p>
+                  <p className="truncate text-xs text-gray-600 dark:text-gray-400">
+                    {countdown(state.sleep.deadlineAt, now)} left
+                    {state.sleep.reason ? ` · waiting for ${state.sleep.reason}` : ''}
+                  </p>
+                </div>
+                {owner ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!free}
+                    onClick={() => void wake()}
+                    className="shrink-0 font-medium"
+                  >
+                    {waking(state) ? 'Waking…' : 'Wake now'}
+                  </Button>
+                ) : null}
+              </li>
+            ) : null}
+          </ul>
+          {state.error ? (
+            <p
+              role="alert"
+              className="border-t border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+            >
+              {state.error}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <button
+        type="button"
+        data-background-pill
+        aria-expanded={state.open}
+        aria-label={pill.label}
+        onClick={() => dispatch({ type: 'toggled' })}
+        className={`${chipClass()} pointer-events-auto flex h-9 items-center gap-2 bg-white font-medium tabular-nums shadow-md dark:bg-gray-900 ${
+          pill.failed > 0 ? 'border-amber-500 dark:border-amber-600' : ''
+        }`}
+      >
+        {pill.agents > 0 ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200 motion-safe:animate-pulse dark:bg-blue-400 dark:ring-blue-900"
+            />
+            <Icon path={ICONS.subagent} className="h-4 w-4" />
+            <span data-background-count>{pill.agents}</span>
+          </>
+        ) : null}
+        {pill.failed > 0 ? (
+          <>
+            {pill.agents > 0 ? (
+              <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+            ) : null}
+            <Icon path={ICONS.warning} className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            <span className="text-amber-700 dark:text-amber-400">{pill.failed}</span>
+          </>
+        ) : null}
+        {pill.sleepLeft ? (
+          <>
+            {pill.agents > 0 || pill.failed > 0 ? (
+              <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+            ) : null}
+            <Icon path={ICONS.moon} className="h-4 w-4 text-violet-600 dark:text-violet-300" />
+            <span data-background-sleep-left>{pill.sleepLeft}</span>
+          </>
+        ) : null}
+        <Icon
+          path={ICONS.chevron}
+          className={`h-3 w-3 text-gray-500 ${state.open ? 'rotate-90' : '-rotate-90'}`}
+        />
+      </button>
+    </div>
+  );
+}

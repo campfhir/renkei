@@ -34,6 +34,9 @@ export async function GET(
       },
     });
   }
-  const [wait, active] = await Promise.all([getTaskWait(chatId), getActiveTurn(chatId)]);
+  const [wait, active] = await Promise.all([
+    getTaskWait(chatId, access.cipher),
+    getActiveTurn(chatId),
+  ]);
   return NextResponse.json({ tasks, wait, activeTurn: active ? toTurnView(active) : null });
 }

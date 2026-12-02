@@ -203,6 +203,7 @@ export const chatTaskScenarios: Scenario<DataStore>[] = [
         wait.events,
         wait.mode,
         wait.deadlineAt,
+        wait.reason,
         wait.subject,
         wait.roles,
       ];
@@ -221,12 +222,14 @@ export const chatTaskScenarios: Scenario<DataStore>[] = [
         events: ['completed', 'failed', 'cancelled'],
         mode: 'all',
         deadlineAt: at(40),
+        reason: 'sealed-reason',
         subject: ANN,
         roles: [],
       });
       return {
         replaced: shape(replaced),
         added: shape(added),
+        stored: (await store.chatTasks.getWait(CHAT.annEmpty))?.reason ?? null,
         reread: (await store.chatTasks.listDueWaits(at(60), 10)).map((w) => w.chatId),
       };
     },

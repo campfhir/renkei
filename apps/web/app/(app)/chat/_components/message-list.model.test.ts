@@ -40,6 +40,8 @@ import {
   toolIconFor,
   toolLabel,
   turnErrorLine,
+  THINKING_WORDS,
+  thinkingWord,
   workFoldView,
   type Call,
   type CopyState,
@@ -339,7 +341,29 @@ describe('a run of work, folded', () => {
     ).toMatchObject({ kind: 'waiting', name: 'chat_memory_remember' });
     expect(workFoldView([{ kind: 'thinking', text: 'Hmm' }], context).label).toEqual({
       kind: 'thinking',
+      word: 'Thinking',
     });
+  });
+
+  it('a run of thinking keeps one word, picked by where it is; another run may read differently', () => {
+    const context = { ...quiet, live: true, modelMs: 0 };
+    const label = (seed: string) =>
+      workFoldView([{ kind: 'thinking', text: 'Hmm' }], { ...context, seed }).label;
+    expect(label('reply-1:0')).toEqual(label('reply-1:0'));
+    expect(label('reply-1:0')).toEqual({ kind: 'thinking', word: thinkingWord('reply-1:0') });
+    const words = new Set(
+      Array.from({ length: 40 }, (_, index) => thinkingWord(`reply-${index}:0`))
+    );
+    expect(words.size).toBeGreaterThan(3);
+    for (const word of words) expect(THINKING_WORDS).toContain(word);
+    // A call under way still names the call, never a thinking word.
+    expect(
+      workFoldView([call('c1', 'chat_rename')], {
+        ...context,
+        pendingToolCalls: ['c1'],
+        seed: 'reply-1:0',
+      }).label
+    ).toMatchObject({ kind: 'pending' });
   });
 
   it('is a plain line, not an empty fold, when the thinking has no text', () => {

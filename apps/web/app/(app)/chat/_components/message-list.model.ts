@@ -304,11 +304,38 @@ export function callInputText(block: ToolUseBlock): string {
   return block.partialJson ?? JSON.stringify(block.input, null, 2);
 }
 
+/**
+ * What the thinking line may say. One is picked per run and kept for it
+ * (`thinkingWord`), so a long think reads as one thing and the next as
+ * another. Each ends in the dots the line already draws.
+ */
+export const THINKING_WORDS = [
+  'Thinking',
+  'Pondering',
+  'Mulling it over',
+  'Working it out',
+  'Chewing on it',
+  'Connecting the dots',
+  'Weighing it up',
+  'Puzzling it out',
+] as const;
+
+/**
+ * The word for one run of thinking, chosen by its seed (the reply and the
+ * run's place in it): the same run always reads the same, across renders
+ * and reloads, and no seed reads "Thinking".
+ */
+export function thinkingWord(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return THINKING_WORDS[hash % THINKING_WORDS.length] ?? THINKING_WORDS[0];
+}
+
 /** What a work fold's line says. */
 export type FoldLabel =
   | { kind: 'waiting'; name: string; line: CallLine }
   | { kind: 'pending'; name: string; line: CallLine }
-  | { kind: 'thinking' }
+  | { kind: 'thinking'; word: string }
   | { kind: 'summary'; text: string };
 
 export interface WorkFoldView {
@@ -332,7 +359,7 @@ export interface WorkFoldView {
  */
 export function workFoldView(
   steps: WorkStep[],
-  context: CallContext & { modelMs: number }
+  context: CallContext & { modelMs: number; seed?: string }
 ): WorkFoldView {
   const shown = steps.filter((step) => step.kind !== 'thinking' || step.text.trim() !== '');
   const calls = shown.filter((step): step is Call => step.kind === 'call');
@@ -357,7 +384,7 @@ export function workFoldView(
               name: current.block.name,
               line: callLine(current.block.name, 'pending'),
             }
-          : { kind: 'thinking' };
+          : { kind: 'thinking', word: thinkingWord(context.seed ?? '') };
   } else {
     const parts: string[] = [];
     if (thought) parts.push('Thought');

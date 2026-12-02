@@ -70,6 +70,10 @@ export interface SubagentRecorder {
     maxSteps: number;
     /** What the sub-agent runs on — the turn's own model, or the one the orchestrator picked. */
     model: LlmCallModel | null;
+    /** The task of the chat's list it was handed, if any (subagent-tasks.ts). */
+    taskId?: string | null;
+    /** Its call answered at once and left it working: it shows in the chat's background activity. */
+    background?: boolean;
   }): Promise<string | null>;
   /** After each model call: how far it is and what it last reached for. */
   progress(
@@ -142,6 +146,8 @@ export async function createSubagentRun(input: {
   readOnly: boolean;
   maxSteps: number;
   model: LlmCallModel | null;
+  taskId?: string | null;
+  background?: boolean;
   /** The chat's cipher: a run's rows are sealed like the chat's own. */
   cipher: ContentCipher;
 }): Promise<string | null> {
@@ -161,6 +167,8 @@ export async function createSubagentRun(input: {
     llmModelId: input.model?.llmModelId ?? null,
     provider: input.model?.provider ?? null,
     model: input.model?.model ?? null,
+    taskId: input.taskId ?? null,
+    background: input.background === true,
   });
 }
 

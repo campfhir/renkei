@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import { messageFromRow, subagentRunFromRow, turnFromRow } from './record';
+import { backgroundRunFromRow, messageFromRow, subagentRunFromRow, turnFromRow } from './record';
 import type {
   ChatMessageInsert,
   ChatTurnEngineStore,
@@ -412,6 +412,8 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
           task: run.task,
           instructions: run.instructions,
           read_only: run.readOnly,
+          task_id: run.taskId ?? null,
+          background: run.background ?? false,
           max_steps: run.maxSteps,
           llm_model_id: run.llmModelId,
           provider: run.provider,
@@ -425,6 +427,8 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
             task: run.task,
             instructions: run.instructions,
             read_only: run.readOnly,
+            task_id: run.taskId ?? null,
+            background: run.background ?? false,
             max_steps: run.maxSteps,
             llm_model_id: run.llmModelId,
             provider: run.provider,
@@ -546,6 +550,23 @@ export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStor
         .where('chat_subagent_runs.tool_use_id', '=', toolUseId)
         .executeTakeFirst();
       return row ? subagentRunFromRow({ ...row, model_label: row.model_label ?? null }) : null;
+    },
+    async listBackgroundSubagentRuns(chatId, failedSince) {
+      const rows = await db()
+        .selectFrom('chat_subagent_runs')
+        .selectAll()
+        .where('chat_id', '=', chatId)
+        .where('background', '=', true)
+        .where((eb) =>
+          eb.or([
+            eb('status', '=', 'running'),
+            eb.and([eb('status', '=', 'failed'), eb('finished_at', '>=', failedSince)]),
+          ])
+        )
+        .orderBy('started_at')
+        .orderBy('tool_use_id')
+        .execute();
+      return rows.map(backgroundRunFromRow);
     },
   };
 }

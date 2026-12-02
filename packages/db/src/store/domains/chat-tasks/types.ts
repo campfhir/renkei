@@ -73,13 +73,17 @@ export interface ChatTaskWaitRecord {
   events: ChatTaskWaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: Date | null;
+  /** What a sleep is waiting for, in the model's words, sealed as stored; null when it gave none. */
+  reason: string | null;
   /** Who the woken turn runs as: the chat's owner, with the roles they had when it suspended. */
   subject: string;
   roles: string[];
   createdAt: Date;
 }
 
-export type NewChatTaskWait = Omit<ChatTaskWaitRecord, 'createdAt'>;
+export type NewChatTaskWait = Omit<ChatTaskWaitRecord, 'createdAt' | 'reason'> & {
+  reason?: string | null;
+};
 
 export interface ChatTaskStore {
   /** The chat's tasks, by number. */

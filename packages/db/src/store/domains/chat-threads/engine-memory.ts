@@ -1,6 +1,6 @@
 import { orderBy } from '../../memory/order';
 import { toJson, uniqueViolation, type MemoryTables, type Row } from '../../memory/tables';
-import { messageFromRow, subagentRunFromRow, turnFromRow } from './record';
+import { backgroundRunFromRow, messageFromRow, subagentRunFromRow, turnFromRow } from './record';
 import type {
   ChatMessageInsert,
   ChatTurnEngineStore,
@@ -385,6 +385,8 @@ export function memoryChatTurnEngine(tables: MemoryTables): ChatTurnEngineStore 
           task: run.task,
           instructions: run.instructions,
           read_only: run.readOnly,
+          task_id: run.taskId ?? null,
+          background: run.background ?? false,
           max_steps: run.maxSteps,
           llm_model_id: run.llmModelId,
           provider: run.provider,
@@ -410,6 +412,8 @@ export function memoryChatTurnEngine(tables: MemoryTables): ChatTurnEngineStore 
           task: run.task,
           instructions: run.instructions,
           read_only: run.readOnly,
+          task_id: run.taskId ?? null,
+          background: run.background ?? false,
           max_steps: run.maxSteps,
           llm_model_id: run.llmModelId,
           provider: run.provider,
@@ -509,6 +513,22 @@ export function memoryChatTurnEngine(tables: MemoryTables): ChatTurnEngineStore 
         ? tables.first('llm_model_configs', (r) => r.id === row.llm_model_id)
         : undefined;
       return subagentRunFromRow({ ...row, model_label: config?.label ?? null });
+    },
+    async listBackgroundSubagentRuns(chatId, failedSince) {
+      return orderBy(
+        tables.select(
+          'chat_subagent_runs',
+          (r) =>
+            r.chat_id === chatId &&
+            r.background === true &&
+            (r.status === 'running' ||
+              (r.status === 'failed' &&
+                r.finished_at !== null &&
+                r.finished_at.getTime() >= failedSince.getTime()))
+        ),
+        [(r) => r.started_at],
+        [(r) => r.tool_use_id]
+      ).map(backgroundRunFromRow);
     },
   };
 }

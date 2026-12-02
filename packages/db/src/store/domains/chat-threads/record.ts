@@ -1,6 +1,7 @@
 import type { Selectable } from 'kysely';
 import type { ChatMessages, ChatSubagentRuns, ChatSummaries, ChatTurns } from '../../../db.types';
 import type {
+  ChatBackgroundRunRecord,
   ChatMessageRecord,
   ChatSubagentRunRecord,
   ChatSummaryRecord,
@@ -22,6 +23,8 @@ export function subagentRunFromRow(
     task: row.task,
     instructions: row.instructions,
     readOnly: row.read_only,
+    taskId: row.task_id,
+    background: row.background,
     llmModelId: row.llm_model_id,
     provider: row.provider,
     model: row.model,
@@ -37,6 +40,23 @@ export function subagentRunFromRow(
     outputTokens: row.output_tokens,
     startedAt: date(row.started_at),
     updatedAt: date(row.updated_at),
+    finishedAt: dateOrNull(row.finished_at),
+  };
+}
+
+export function backgroundRunFromRow(row: Selectable<ChatSubagentRuns>): ChatBackgroundRunRecord {
+  return {
+    toolUseId: row.tool_use_id,
+    taskId: row.task_id,
+    status: row.status,
+    task: row.task,
+    readOnly: row.read_only,
+    steps: row.steps,
+    maxSteps: row.max_steps,
+    toolCalls: row.tool_calls,
+    lastTool: row.last_tool,
+    error: row.error,
+    startedAt: date(row.started_at),
     finishedAt: dateOrNull(row.finished_at),
   };
 }

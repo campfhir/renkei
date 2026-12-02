@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-02',
+    entries: [
+      {
+        kind: 'added',
+        title: 'See what is running behind a chat',
+        detail:
+          'While sub-agents work in the background or the assistant is asleep, a small indicator sits just above the message box in any chat, showing how many sub-agents are running and how long until the assistant wakes. Press it to see what each one is doing, stop a sub-agent, or wake the assistant now. The line shown while the assistant thinks also varies its wording from one reply to the next.',
+      },
+    ],
+  },
+  {
     date: '2026-12-01',
     entries: [
       {

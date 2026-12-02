@@ -177,7 +177,9 @@ export default function TasksDialog({
               <Icon path={ICONS.clock} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 {asleep
-                  ? `The assistant is asleep${deadline ? ` until ${deadline}` : ''}. It picks up again on its own.`
+                  ? `The assistant is asleep${deadline ? ` until ${deadline}` : ''}${
+                      state.wait?.reason ? `, waiting for ${state.wait.reason}` : ''
+                    }. It picks up again on its own.`
                   : `The assistant is paused, waiting on ${waiting}. It picks up again when they finish${
                       deadline ? ` or at ${deadline}` : ''
                     }.`}

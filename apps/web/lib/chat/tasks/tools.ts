@@ -32,6 +32,7 @@ import {
   type LocalToolContext,
 } from '../local-tools';
 import {
+  SLEEP_REASON_MAX,
   WAIT_EVENTS,
   findTask,
   isFinished,
@@ -410,8 +411,23 @@ function minutesText(seconds: number): string {
   return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }
 
+/** What the model said it is waiting for, as one short line; null when it said nothing. */
+function reasonOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const line = value.replace(/\s+/g, ' ').trim();
+  if (!line) return null;
+  return line.length <= SLEEP_REASON_MAX ? line : `${line.slice(0, SLEEP_REASON_MAX - 1)}…`;
+}
+
+const REASON_SCHEMA = {
+  type: 'string',
+  maxLength: SLEEP_REASON_MAX,
+  description:
+    'What you are waiting for, in a few words the person reads beside the sleep ("the staging pipeline", "the deployment to finish").',
+};
+
 /** Suspend on the clock alone: a wait that watches no task, so only its deadline wakes the chat. */
-async function sleep(context: LocalToolContext, minutes: number) {
+async function sleep(context: LocalToolContext, minutes: number, reason: string | null) {
   const timeoutSeconds = waitSeconds(minutes);
   await suspendOnTasks({
     chatId: context.chatId,
@@ -421,6 +437,7 @@ async function sleep(context: LocalToolContext, minutes: number) {
     timeoutSeconds,
     session: { subject: context.subject, roles: context.roles ?? [] },
     now: now(),
+    reason: reason ? { text: reason, cipher: context.cipher } : null,
   });
   return textResult(
     `Sleeping for ${minutesText(timeoutSeconds)}. This reply ends here; you will be woken with a note when the time has passed.`,
@@ -451,6 +468,7 @@ function waitTool(): LocalTool {
             description: 'The finishes that wake you (default all three).',
           },
           timeout_minutes: { type: 'number', minimum: 1, maximum: WAIT_MAX_SECONDS / 60 },
+          reason: REASON_SCHEMA,
           cancel: { type: 'boolean' },
         },
       },
@@ -481,7 +499,7 @@ function waitTool(): LocalTool {
           return errorResult(
             'No open tasks to wait on. To wait on the clock alone, give timeout_minutes.'
           );
-        return sleep(context, minutes);
+        return sleep(context, minutes, reasonOf(input.reason));
       }
       const events = eventsOf(input.wake_on);
       if (!events) return errorResult('wake_on lists completed, failed or cancelled.');
@@ -522,13 +540,14 @@ function sleepTool(): LocalTool {
     def: {
       name: TASK_TOOL_NAMES.sleep,
       description:
-        'Sleep: end this reply now and be woken when `minutes` have passed (1 to 1440). Use it to wait for something outside this chat — a build, a deployment, a job elsewhere — then look again; never run `sleep` in a command, which holds the reply open and can do nothing meanwhile. ' +
+        'Sleep: end this reply now and be woken when `minutes` have passed (1 to 1440); give `reason`, a few words on what you are waiting for, which the person sees beside the countdown. Use it to wait for something outside this chat — a build, a deployment, a job elsewhere — then look again; never run `sleep` in a command, which holds the reply open and can do nothing meanwhile. ' +
         'The chat is free for the person to write in while you sleep. It replaces any wait this chat already has: to be woken when tasks finish, with a time limit, use chat_task_wait instead. ' +
         'Say briefly to the person what you are waiting for before calling it; it must be your last call in the reply. chat_task_wait with `cancel` true calls a sleep off.',
       inputSchema: {
         type: 'object',
         properties: {
           minutes: { type: 'number', minimum: 1, maximum: WAIT_MAX_SECONDS / 60 },
+          reason: REASON_SCHEMA,
         },
         required: ['minutes'],
       },
@@ -537,7 +556,7 @@ function sleepTool(): LocalTool {
     async execute(input, context) {
       const minutes = minutesOf(input.minutes);
       if (minutes === null) return errorResult('Say how long to sleep: `minutes`, 1 to 1440.');
-      return sleep(context, minutes);
+      return sleep(context, minutes, reasonOf(input.reason));
     },
   };
 }
