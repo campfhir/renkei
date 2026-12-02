@@ -778,6 +778,9 @@ page names) and makes sandboxes once it is ready — a few minutes after the
 first save and after each upgrade, nothing on a restart. Until then a call
 is told the sandbox is starting. A sandbox must run the orchestrator's
 release; an image imported by hand from another one fails after it boots.
+Sandboxes made before an upgrade are archived and removed as each goes
+idle, and made again from the new release on their scope's next call
+(run `migrate` first: migration 202).
 **Test connection** on that page makes a real test sandbox from the setup
 and waits for its worker to answer before removing it. It runs on the
 orchestrator as a job the page reads every few seconds — each step shown,

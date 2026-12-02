@@ -42,6 +42,18 @@ it before anyone is served — checkouts, uncommitted work and staged
 files are where they were; what was running (a kernel, a dev server)
 starts again.
 
+A sandbox keeps the image and the environment it was made with through
+every suspend and resume, so an upgrade does not reach it by itself. Each
+sandbox records the release that made it (`sandboxes.build`, the
+orchestrator's commit), and where archives are kept the orchestrator
+evicts one **made by another release as soon as it is idle** — when it
+would otherwise have been suspended, or at the next sweep if it already
+was — so the scope's next call gets a machine from the current release
+with the current environment, its files unpacked as after any eviction.
+One that is being called is left until it stops. Without archives an
+eviction would cost the scope its work, so there such a sandbox is only
+suspended and lasts until its idle day is up.
+
 The isolation boundary moves from "a uid inside a shared container" to
 "a machine of your own": in production a hardware-isolated microVM
 ([Azure Container Apps sandboxes](https://learn.microsoft.com/azure/container-apps/sandboxes-overview)),

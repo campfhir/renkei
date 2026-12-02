@@ -140,7 +140,7 @@ async function main(): Promise<void> {
         report.failures;
       if (acted > 0) {
         logger.info(
-          'sandbox sweep: {suspended} suspended, {removed} evicted ({archived} archived first), {recovered} recovered, {orphans} machines without a record removed, {archivesExpired} old archives dropped, {failures} failed',
+          'sandbox sweep: {suspended} suspended, {removed} evicted ({archived} archived first, {outdated} for being another release’s), {recovered} recovered, {orphans} machines without a record removed, {archivesExpired} old archives dropped, {failures} failed',
           { component: `${COMPONENT}/sweep`, ...report }
         );
       }

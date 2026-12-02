@@ -225,6 +225,7 @@ export const EXPECTED_MIGRATIONS = [
   '199-agent-allowed-actions',
   '200-salesforce-ci-blocks',
   '201-pr-subscription-wakes',
+  '202-sandbox-build',
 ];
 
 export interface MigrationStatus {

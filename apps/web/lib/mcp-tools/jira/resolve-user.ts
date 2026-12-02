@@ -22,7 +22,8 @@
  */
 
 import { granularJiraScopes, type JiraAuth } from './jira-auth';
-import { isRecord, isString } from '@renkei/guards';
+import { JIRA_USER_SEARCH_SCOPES } from '@/lib/atlassian-scopes';
+import { isRecord, isString, recordOrNull } from '@renkei/guards';
 
 export type UserResolution = { ok: true; id: string } | { ok: false; reason: string };
 
@@ -70,12 +71,21 @@ export async function resolveUserId(auth: JiraAuth, raw: string): Promise<UserRe
   if (!value) return { ok: false, reason: 'no user was given' };
   if (looksLikeAccountId(value)) return { ok: true, id: value };
 
+  // The search's whole scope set, not a marker: a Jira Service Management
+  // grant made before it carried them all is told to reconnect, by name,
+  // instead of being sent to Atlassian for a 401.
   const response = await auth.fetch(
-    granularJiraScopes('jira_search_users', true),
+    [...granularJiraScopes('jira_search_users', true), ...JIRA_USER_SEARCH_SCOPES],
     `/rest/api/3/user/search?query=${encodeURIComponent(value)}&maxResults=50`
   );
   if (!response.ok) {
-    return { ok: false, reason: `user search failed for "${value}" (HTTP ${response.status})` };
+    const refusal = recordOrNull(await response.json().catch(() => null))?.message;
+    return {
+      ok: false,
+      reason: isString(refusal)
+        ? `"${value}" could not be looked up: ${refusal.replace(/\.$/, '')}`
+        : `user search failed for "${value}" (HTTP ${response.status})`,
+    };
   }
 
   const body: unknown = await response.json().catch(() => null);

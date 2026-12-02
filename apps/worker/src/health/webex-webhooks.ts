@@ -28,6 +28,7 @@ import { getDataStore } from '@renkei/db';
 import { getPublicBaseUrl, getOrgSettings } from '@renkei/settings';
 import { logger } from '../logger';
 import { whoHas } from '../log-actor';
+import { awayCheck } from './away';
 import {
   WebexClient,
   webexUserWebhookTargetUrl,
@@ -70,7 +71,7 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
 
   const store = getDataStore();
 
-  let grantRows: Array<{ accountId: string; metadata: unknown }>;
+  let grantRows: Array<{ accountId: string; subject: string | null; metadata: unknown }>;
   try {
     grantRows = await store.providerGrants.listWithMetadata('webex', {
       equals: { allSpaces: 'true' },
@@ -98,6 +99,9 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
     return ms;
   };
 
+  // Someone who has not used Renkei for a week is left alone: their grant
+  // cannot be opened without them, and asking every pass only fills the log.
+  const away = await awayCheck(now);
   for (const row of grantRows) {
     const metadata: { allSpacesSecret?: unknown; webhookHealthCheckedAt?: unknown } =
       typeof row.metadata === 'object' && row.metadata !== null && !Array.isArray(row.metadata)
@@ -105,6 +109,7 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
         : {};
     const secret = typeof metadata.allSpacesSecret === 'string' ? metadata.allSpacesSecret : null;
     if (!secret) continue;
+    if (away.isAway(row.subject)) continue;
 
     const checkedAt =
       typeof metadata.webhookHealthCheckedAt === 'string'
@@ -180,4 +185,5 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
       );
     }
   }
+  away.report('webex/webhook-health', 'their all-spaces WebEx webhook was not checked');
 }

@@ -22,6 +22,7 @@ export function postgresSandboxes(db: () => Kysely<DB>): SandboxStore {
           state_changed_at: input.at,
           verified_at: input.at,
           subjects: [],
+          build: input.build ?? null,
         })
         // The partial unique index: one sandbox that is not deleted per scope.
         .onConflict((conflict) =>
@@ -100,6 +101,9 @@ export function postgresSandboxes(db: () => Kysely<DB>): SandboxStore {
       }
       if (input.stateChangedBefore) {
         query = query.where('state_changed_at', '<', input.stateChangedBefore);
+      }
+      if (input.buildOtherThan !== undefined) {
+        query = query.where(sql<boolean>`build IS DISTINCT FROM ${input.buildOtherThan}`);
       }
       const rows = await query
         .orderBy('last_active_at', 'asc')

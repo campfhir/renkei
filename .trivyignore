@@ -28,4 +28,7 @@ CVE-2026-102554 exp:2026-12-30
 # advisory is listed in pnpm-workspace.yaml's auditConfig.ignoreGhsas.
 # Listed 2026-12-01; review by 2027-01-31: lift cross-spawn with an
 # override and delete both lines.
+# In the sandbox image the same version is also bundled inside the
+# globally installed Salesforce CLI and pnpm, where an override does not
+# reach: this line stays for that image until those copies have moved.
 CVE-2026-137199 exp:2027-01-31
