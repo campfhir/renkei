@@ -698,6 +698,7 @@ ARG TEMURIN_RELEASE=jdk-21.0.12.1+1
 ARG JDTLS_VERSION=1.63.0
 ARG SALESFORCE_CLI_VERSION=2.159.7
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
+ARG SALESFORCE_CLI_MINIMATCH_VERSION=11.0.7
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
 # worker's own Node. The shell server lints through shellcheck when it
@@ -831,6 +832,13 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # build fails unless that copy is the one in place and still encodes and
 # decodes. Drop the replacement, and the ARG, once a CLI release bundles
 # protobufjs >= 7.6.1.
+#
+# The same for the minimatch inside the CLI's @oclif/core: 11.0.5 has an
+# open HIGH advisory (CVE-2026-140008, quadratic compile time for long
+# wildcard patterns) fixed in 11.0.7, within the range @oclif/core asks for
+# (^11.0.1) and with the same two dependencies, which the bundle already
+# holds. The build fails unless that copy is in place and still matches.
+# Drop it, and its ARG, once a CLI release bundles minimatch >= 11.0.7.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
@@ -839,6 +847,13 @@ RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION
     rm -f protobufjs-${SALESFORCE_CLI_PROTOBUFJS_VERSION}.tgz && \
     node -e "const pb=require('./protobufjs');const T=new pb.Type('T').add(new pb.Field('a',1,'string'));if(require('./protobufjs/package.json').version!==process.argv[1]||T.decode(T.encode({a:'ok'}).finish()).a!=='ok')process.exit(1)" ${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
     chmod -R a+rX protobufjs && \
+    cd @oclif/core/node_modules && \
+    npm pack --silent minimatch@${SALESFORCE_CLI_MINIMATCH_VERSION} && \
+    rm -rf minimatch && mkdir minimatch && \
+    tar -xzf minimatch-${SALESFORCE_CLI_MINIMATCH_VERSION}.tgz -C minimatch --strip-components=1 --no-same-owner && \
+    rm -f minimatch-${SALESFORCE_CLI_MINIMATCH_VERSION}.tgz && \
+    node -e "const {minimatch}=require('./minimatch');if(require('./minimatch/package.json').version!==process.argv[1]||!minimatch('force-app/main/a.cls','force-app/**/*.cls')||minimatch('x.txt','*.cls'))process.exit(1)" ${SALESFORCE_CLI_MINIMATCH_VERSION} && \
+    chmod -R a+rX minimatch && \
     rm -rf /root/.npm && \
     SF_DISABLE_TELEMETRY=true SF_AUTOUPDATE_DISABLE=true sf --version
 
