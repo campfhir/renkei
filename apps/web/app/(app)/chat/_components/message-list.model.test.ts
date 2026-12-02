@@ -589,7 +589,7 @@ describe('the sub-agent card', () => {
     });
   });
 
-  it('a background sub-agent says it started, not that it reported, and keeps its task as the line', () => {
+  it('a background sub-agent says it was sent off, not that it reported, and names the task its report lands on', () => {
     const view = subagentCardView(
       delegate(
         { task: 'List what merged.\nAll of it.', task_id: 2, background: true },
@@ -600,10 +600,46 @@ describe('the sub-agent card', () => {
       null
     );
     expect(view).toMatchObject({
-      sentence: 'Sub-agent started in the background',
-      inline: 'List what merged.',
+      sentence: 'Sub-agent sent to work in the background',
+      inline: 'on task #2 · List what merged.',
+      taskRef: '#2',
       running: false,
     });
+  });
+
+  it('a background sub-agent’s card follows it while the stream tells: working, then how it ended', () => {
+    const step = delegate(
+      { task: 'List what merged.', task_id: '#2', background: true },
+      { content: 'Started a background sub-agent on #2 “Collect merged changes”.' }
+    );
+    const progress = (status: SubagentProgress['status']): SubagentProgress => ({
+      toolUseId: 'd1',
+      status,
+      steps: 3,
+      maxSteps: 15,
+      toolCalls: 4,
+      lastTool: 'code_read_file',
+      startedAt: 0,
+      finishedAt: status === 'running' ? null : 9,
+    });
+    expect(subagentCardView(step, 'done', progress('running'), '12s')).toMatchObject({
+      sentence: 'Sub-agent working in the background',
+      inline: 'on task #2 · Reading a file · step 3 of 15 · 12s',
+    });
+    const ended = (status: SubagentProgress['status']) =>
+      subagentCardView(step, 'done', progress(status), null).sentence;
+    expect(ended('completed')).toBe('Background sub-agent finished');
+    expect(ended('failed')).toBe('Background sub-agent failed');
+    expect(ended('interrupted')).toBe('Background sub-agent stopped');
+    // A task named by its id, not its number, is not spelt out.
+    expect(
+      subagentCardView(
+        delegate({ task: 'Go', task_id: '0f2c-id', background: true }, { content: 'Started.' }),
+        'done',
+        null,
+        null
+      )
+    ).toMatchObject({ taskRef: null, inline: 'Go' });
   });
 
   it('a code chat’s sub-agent is read-only only when its task says so', () => {
@@ -629,7 +665,7 @@ describe('the sub-agent card', () => {
     expect(view.transcriptLabel).toBe('Follow the sub-agent');
   });
 
-  it('counts its calls and its time while the stream says it works', () => {
+  it('says what it is doing, how far it is and for how long while the stream says it works', () => {
     const progress: SubagentProgress = {
       toolUseId: 'd1',
       status: 'running',
@@ -641,9 +677,26 @@ describe('the sub-agent card', () => {
       finishedAt: null,
     };
     const view = subagentCardView(delegate({ task: 'Go' }), 'pending', progress, '4s');
-    expect(view.inline).toBe('2/8 calls · 1 tool call · 4s');
+    expect(view.inline).toMatch(/^Calling .+ · step 2 of 8 · 4s$/);
     expect(view.liveCounts).toBe('2 of 8 model calls · 1 tool call');
     expect(view.lastTool).toMatch(/^Calling /);
+    // A tool with words of its own says them; before its first call it is starting.
+    expect(
+      subagentCardView(
+        delegate({ task: 'Go' }),
+        'pending',
+        { ...progress, lastTool: 'code_grep' },
+        null
+      ).inline
+    ).toBe('Searching the code · step 2 of 8');
+    expect(
+      subagentCardView(
+        delegate({ task: 'Go' }),
+        'pending',
+        { ...progress, steps: 0, lastTool: null },
+        null
+      ).inline
+    ).toBe('Starting · step 0 of 8');
   });
 
   it('drops the live counts once the run is over', () => {

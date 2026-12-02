@@ -557,11 +557,30 @@ export interface SubagentCardView {
   live: SubagentProgress | null;
   /** The folded line after the sentence: progress, the report's first line, or the task's. */
   inline: string;
+  /** The task of the chat's list it was handed, as "#3"; null when it was handed none. */
+  taskRef: string | null;
   /** "2 of 8 model calls · 1 tool call", while it works. */
   liveCounts: string | null;
   /** What it last reached for, while it works. */
   lastTool: string | null;
   transcriptLabel: 'Follow the sub-agent' | 'View transcript';
+}
+
+/**
+ * What someone on this tool is doing right now, for a sub-agent's line:
+ * the tool's own words where it has them ("Reading a file", "Pushing to
+ * the remote"), else "Calling" and its name.
+ */
+export function toolDoing(name: string): string {
+  return codeToolLabel(name)?.doing ?? milestoneSentence(name, 'pending');
+}
+
+/** The task a delegation names, as the list numbers it: 3 and "#3" read "#3"; an id reads as nothing. */
+function taskRefOf(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) return `#${value}`;
+  if (typeof value === 'string' && /^#?\d+$/.test(value.trim()))
+    return `#${value.trim().replace(/^#/, '')}`;
+  return null;
 }
 
 /**
@@ -583,6 +602,7 @@ export function subagentCardView(
     instructions?: unknown;
     model?: unknown;
     background?: unknown;
+    task_id?: unknown;
   } = input;
   const task = typeof record.task === 'string' ? record.task.trim() : '';
   const instructions = typeof record.instructions === 'string' ? record.instructions.trim() : '';
@@ -591,6 +611,19 @@ export function subagentCardView(
   const reportLine = step.result ? firstLine(step.result.content) : '';
   const running = state === 'pending' || state === 'waiting';
   const background = record.background === true;
+  const taskRef = taskRefOf(record.task_id);
+  // A background sub-agent's call answers as it starts (chat-delegate.ts):
+  // the card knows how it is doing only from the stream, while there is one.
+  const backgroundSentence =
+    progress?.status === 'running'
+      ? 'Sub-agent working in the background'
+      : progress?.status === 'completed'
+        ? 'Background sub-agent finished'
+        : progress?.status === 'failed'
+          ? 'Background sub-agent failed'
+          : progress?.status === 'interrupted'
+            ? 'Background sub-agent stopped'
+            : 'Sub-agent sent to work in the background';
   const sentence =
     state === 'waiting'
       ? 'Waiting for permission to start a sub-agent'
@@ -600,18 +633,28 @@ export function subagentCardView(
           : 'Sub-agent working'
         : state === 'failed'
           ? 'The sub-agent failed'
-          : // A background sub-agent's call answers as it starts (chat-delegate.ts):
-            // its report completes its task in the chat's task list, not this card.
+          : // Its report completes its task in the chat's task list, not this card.
             background
-            ? 'Sub-agent started in the background'
+            ? backgroundSentence
             : 'Sub-agent reported';
   const live = progress && progress.status === 'running' ? progress : null;
   const plural = (n: number) => (n === 1 ? '' : 's');
+  // Folded, the line says what matters now: what it is doing and how far
+  // it is while it works; its report once back; before that, what it was
+  // asked. A background one names its task, where its report will land.
+  const onTask = taskRef ? `on task ${taskRef}` : null;
   const inline = live
-    ? `${live.steps}/${live.maxSteps} calls · ${live.toolCalls} tool call${plural(live.toolCalls)}${elapsed ? ` · ${elapsed}` : ''}`
+    ? [
+        ...(background && onTask ? [onTask] : []),
+        live.lastTool ? toolDoing(live.lastTool) : 'Starting',
+        `step ${live.steps} of ${live.maxSteps}`,
+        ...(elapsed ? [elapsed] : []),
+      ].join(' · ')
     : !running && reportLine && !background
       ? reportLine
-      : firstLine(task);
+      : background && onTask
+        ? `${onTask} · ${firstLine(task)}`
+        : firstLine(task);
   return {
     task,
     instructions,
@@ -621,10 +664,11 @@ export function subagentCardView(
     running,
     live,
     inline,
+    taskRef,
     liveCounts: live
       ? `${live.steps} of ${live.maxSteps} model call${plural(live.maxSteps)} · ${live.toolCalls} tool call${plural(live.toolCalls)}`
       : null,
-    lastTool: live?.lastTool ? milestoneSentence(live.lastTool, 'pending') : null,
+    lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
     transcriptLabel: running ? 'Follow the sub-agent' : 'View transcript',
   };
 }

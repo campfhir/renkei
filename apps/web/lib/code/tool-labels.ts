@@ -9,6 +9,11 @@
 export interface CodeToolLabel {
   /** The name shown after "Called" / "Calling". */
   label: string;
+  /**
+   * What someone on this tool is doing right now, as a sub-agent's line
+   * says it ("Reading a file"), where "Calling Read file" would not read.
+   */
+  doing?: string;
   /** Full lines for the running, finished and failed states, when the tool reads better as a sentence. */
   pending?: string;
   done?: string;
@@ -25,8 +30,8 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_git_commit: { label: 'Commit' },
   code_git_push: { label: 'Push' },
   code_git_pull: { label: 'Pull' },
-  code_git_status: { label: 'Git status' },
-  code_git_log: { label: 'Git log' },
+  code_git_status: { label: 'Git status', doing: 'Checking what changed' },
+  code_git_log: { label: 'Git log', doing: 'Reading the history' },
   code_git_fetch: { label: 'Fetch' },
   code_git_branch: { label: 'Branches' },
   code_git_rebase: { label: 'Rebase' },
@@ -39,13 +44,13 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_preview_start: { label: 'Start preview' },
   code_preview_stop: { label: 'Stop preview' },
   code_preview_logs: { label: 'Preview logs' },
-  code_run: { label: 'Run command' },
-  code_edit_file: { label: 'Edit file' },
-  code_write_file: { label: 'Write file' },
-  code_delete_file: { label: 'Delete file' },
-  code_move_file: { label: 'Move file' },
-  code_read_file: { label: 'Read file' },
-  code_grep: { label: 'Search code' },
+  code_run: { label: 'Run command', doing: 'Running a command' },
+  code_edit_file: { label: 'Edit file', doing: 'Editing a file' },
+  code_write_file: { label: 'Write file', doing: 'Writing a file' },
+  code_delete_file: { label: 'Delete file', doing: 'Deleting a file' },
+  code_move_file: { label: 'Move file', doing: 'Moving a file' },
+  code_read_file: { label: 'Read file', doing: 'Reading a file' },
+  code_grep: { label: 'Search code', doing: 'Searching the code' },
   code_find: { label: 'Find files' },
   code_ls: { label: 'List directory' },
   code_env_names: { label: 'Environment names' },

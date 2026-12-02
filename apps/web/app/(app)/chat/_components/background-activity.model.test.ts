@@ -1,5 +1,4 @@
 import type { BackgroundAgentView, ChatBackgroundView } from '@/lib/chat/background-view';
-import { milestoneSentence } from '@/lib/code/milestones';
 import {
   agentLine,
   agentTitle,
@@ -107,11 +106,16 @@ describe('the background activity indicator', () => {
     expect(agentTitle(agent('a', { taskNumber: null, title: 'Look into the logs' }))).toBe(
       'Look into the logs'
     );
-    // The same words the sub-agent's card in the thread uses for a tool under way.
-    expect(agentLine(agent('a'))).toBe(
-      `9 of 40 calls · ${milestoneSentence('code_read_file', 'pending')}`
+    // What it is doing first, in the words its card in the thread uses, then how far it is.
+    expect(agentLine(agent('a'))).toBe('Reading a file · step 9 of 40');
+    expect(agentLine(agent('a', { lastTool: 'code_run' }))).toBe(
+      'Running a command · step 9 of 40'
     );
-    expect(agentLine(agent('a', { steps: 0, lastTool: null }))).toBe('0 of 40 calls · Starting');
+    expect(agentLine(agent('a', { steps: 0, lastTool: null }))).toBe('Starting · step 0 of 40');
+    // A tool with no words of its own is named.
+    expect(agentLine(agent('a', { lastTool: 'jira_search' }))).toMatch(
+      /^Calling .+ · step 9 of 40$/
+    );
   });
 
   it('a failed sub-agent stays on the pill until the details have been opened', () => {

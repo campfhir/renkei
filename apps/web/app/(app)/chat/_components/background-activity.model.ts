@@ -18,7 +18,7 @@ import type {
   BackgroundSleepView,
   ChatBackgroundView,
 } from '@/lib/chat/background-view';
-import { milestoneSentence } from '@/lib/code/milestones';
+import { toolDoing } from './message-list.model';
 
 /** How often the page asks again while there is something to show or a reply is under way. */
 export const BACKGROUND_POLL_MS = 4_000;
@@ -193,9 +193,7 @@ export function agentTitle(agent: BackgroundAgentView): string {
 /** A row's second line: how far a working sub-agent is and what it reached for last, or why one failed. */
 export function agentLine(agent: BackgroundAgentView): string {
   if (agent.status === 'failed') return agent.error ? `Failed: ${agent.error}` : 'Failed';
-  const calls = `${agent.steps} of ${agent.maxSteps} calls`;
-  if (!agent.lastTool) return `${calls} · Starting`;
-  return `${calls} · ${milestoneSentence(agent.lastTool, 'pending')}`;
+  return `${agent.lastTool ? toolDoing(agent.lastTool) : 'Starting'} · step ${agent.steps} of ${agent.maxSteps}`;
 }
 
 /** Whether a press may go out: one at a time. */
