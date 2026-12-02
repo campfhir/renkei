@@ -107,6 +107,47 @@ export function isAtBottom(box: {
   return box.scrollHeight - box.scrollTop - box.clientHeight < PIN_SLACK_PX;
 }
 
+/**
+ * How many passages the agent has written in the thread: its own words,
+ * never a tool call, a thought or a note. One per block of prose, which is
+ * how the thread draws them (lib/chat/segment.ts) — so the nth passage
+ * here is the nth one on screen.
+ */
+export function replyTextCount(messages: ChatMessageView[]): number {
+  let count = 0;
+  for (const message of messages) {
+    if (message.role !== 'assistant') continue;
+    for (const block of message.blocks) {
+      if (block.type === 'text' && block.text.trim()) count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * What the way back offers a reader: nothing while they are at the bottom;
+ * the latest message once they have scrolled up; and, when the agent has
+ * written since they left, that new message — its top, so they read it
+ * from the start rather than land on its end.
+ */
+export type JumpOffer = 'none' | 'latest' | 'message';
+
+/** `leftAt`: how many passages the agent had written when the reader left the bottom; null while they are there. */
+export function jumpOffer(messages: ChatMessageView[], leftAt: number | null): JumpOffer {
+  if (leftAt === null) return 'none';
+  return replyTextCount(messages) > leftAt ? 'message' : 'latest';
+}
+
+/** Which passage a press on "new message" goes to, counting from 0: the first one written since the reader left. */
+export function jumpAnchor(messages: ChatMessageView[], leftAt: number | null): number | null {
+  return jumpOffer(messages, leftAt) === 'message' ? leftAt : null;
+}
+
+/** What the press is called, for a screen reader and the button's words. */
+export function jumpLabel(offer: JumpOffer): string {
+  return offer === 'message' ? 'Jump to the new message' : 'Jump to latest';
+}
+
 /** The line under the thread when a turn ended badly, if it says why. */
 export function turnErrorLine(turn: TurnView | null): string | null {
   if (!turn || turn.status === 'running' || turn.status === 'completed') return null;

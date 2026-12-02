@@ -83,6 +83,7 @@ import {
   turnRequest,
 } from './chat-thread.model';
 import MessageList from './message-list';
+import type { JumpOffer } from './message-list.model';
 import ModelSelect from './model-select';
 import ToolsDialog from './tools-dialog';
 import ShareModal from './share-modal';
@@ -212,9 +213,9 @@ export default function ChatThread({
   // The background indicator floats over the thread's foot: while it is
   // drawn the thread leaves room for it and hands it "Jump to latest".
   const [backgroundShown, setBackgroundShown] = useState(false);
-  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const [jumpOffered, setJumpOffered] = useState<JumpOffer>('none');
   const jumpToLatest = useRef<(() => void) | null>(null);
-  const threadOverlay = useMemo(() => ({ onAway: setAwayFromLatest, jump: jumpToLatest }), []);
+  const threadOverlay = useMemo(() => ({ onOffer: setJumpOffered, jump: jumpToLatest }), []);
   // A question a chart or mockup in the thread offered, on its way to the message box.
   const [offered, setOffered] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1533,7 +1534,7 @@ export default function ChatThread({
                 owner={isOwner}
                 onOpenTasks={() => setTasksOpen(true)}
                 onShowSubagent={setSubagent}
-                away={awayFromLatest}
+                jump={jumpOffered}
                 onJumpToLatest={() => jumpToLatest.current?.()}
                 onShown={setBackgroundShown}
               />

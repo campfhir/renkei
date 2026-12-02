@@ -83,12 +83,12 @@ describe('the background activity indicator', () => {
 
   it('carries the way back to the latest message while the reader has scrolled up', () => {
     const state = run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]);
-    expect(pillView(state, NOW)?.jump).toBe(false);
-    expect(pillView(state, NOW, true)?.jump).toBe(true);
-    // Back at the bottom, it is the indicator alone again.
-    expect(pillView(state, NOW, false)?.jump).toBe(false);
+    expect(pillView(state, NOW)?.jump).toBe('none');
+    expect(pillView(state, NOW, 'latest')?.jump).toBe('latest');
+    // The agent wrote while they were away: the press goes to that message.
+    expect(pillView(state, NOW, 'message')?.jump).toBe('message');
     // With nothing behind the chat there is no pill to carry it: the thread shows its own.
-    expect(pillView(run([loaded()]), NOW, true)).toBeNull();
+    expect(pillView(run([loaded()]), NOW, 'latest')).toBeNull();
   });
 
   it('shows sub-agents and a sleep together', () => {

@@ -213,13 +213,24 @@ test.describe('background activity', () => {
       await expect(agents).toHaveCount(1);
       await expect(pill.locator('[data-background-count]')).toHaveText('1');
 
-      // ── Wake now: the sleep ends and the thread follows the woken turn ──
+      // ── Wake now, read from further up: the sleep ends, the woken turn
+      //    writes, and the way back becomes the way to that new message ──
+      await main.getByText(PROMPT).scrollIntoViewIfNeeded();
+      await expect(main.locator('[data-background-jump="latest"]')).toBeVisible();
       await sleep.getByRole('button', { name: 'Wake now' }).click();
       await expect(main.getByText('Sleep ended early', { exact: false })).toBeVisible({
         timeout: 30_000,
       });
       await expect(main.getByText(FINAL)).toBeVisible({ timeout: 30_000 });
       await settled(page.request, chatId);
+      const toMessage = main.locator('[data-background-jump="message"]');
+      await expect(toMessage).toBeVisible();
+      await expect(toMessage).toHaveAccessibleName('Jump to the new message');
+      await expect(main.getByText(FINAL)).not.toBeInViewport();
+      await shot('background-pill-new-message');
+      await toMessage.click();
+      await expect(main.getByText(FINAL)).toBeInViewport();
+      await expect(toMessage).toHaveCount(0);
       await expect(pill.locator('[data-background-sleep-left]')).toHaveCount(0);
       await expect(pill.locator('[data-background-count]')).toHaveText('1');
 

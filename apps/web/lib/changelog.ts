@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-02',
     entries: [
       {
+        kind: 'added',
+        title: 'The way back to the latest message says when there is a new one',
+        detail:
+          'When you have scrolled up in a chat and the assistant writes a message, the button that takes you back down shows a chat bubble beside its arrow and goes to the top of that new message, so you read it from the start. With nothing new it is the arrow alone and goes to the end, as before.',
+      },
+      {
         kind: 'fixed',
         title: 'The background indicator no longer covers the end of a chat',
         detail:

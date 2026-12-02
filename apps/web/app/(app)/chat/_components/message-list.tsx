@@ -75,6 +75,8 @@ import {
   initialPermissionCardState,
   inlineArtifacts,
   isAtBottom,
+  jumpAnchor,
+  jumpOffer,
   listenState,
   milestoneCardView,
   openCallsOfLatestRow,
@@ -84,6 +86,7 @@ import {
   type PermissionGlyph,
   replyCopies,
   replyEndNote,
+  replyTextCount,
   resultRowsById,
   resultsById,
   showsReplyActions,
@@ -94,6 +97,7 @@ import {
   type Call,
   type CallLine,
   type CopyChoice,
+  type JumpOffer,
   type MilestoneCardView,
 } from './message-list.model';
 import DiffView, { Counts } from '../../code/_components/diff-view';
@@ -173,6 +177,9 @@ export interface ReplySpeech {
   onStop: () => void;
 }
 
+/** How far under the thread's top edge a new message's first line is put when jumped to. */
+const JUMP_MARGIN_PX = 12;
+
 export default function MessageList({
   chatId,
   messages,
@@ -228,7 +235,7 @@ export default function MessageList({
    * thing's to show — it sits where this one would.
    */
   overlay?: {
-    onAway: (away: boolean) => void;
+    onOffer: (offer: JumpOffer) => void;
     /** Given the way to the latest message, for the overlay's own press. */
     jump: RefObject<(() => void) | null>;
   } | null;
@@ -237,16 +244,34 @@ export default function MessageList({
   const [pinned, setPinned] = useState(true);
   const overlaid = overlay != null;
 
+  // How many passages the agent had written when the reader left the
+  // bottom: one written since is a new message, and the way back goes to
+  // its top (message-list.model.ts).
+  const [leftAt, setLeftAt] = useState<number | null>(null);
+  const written = useMemo(() => replyTextCount(messages), [messages]);
+  const offer = jumpOffer(messages, leftAt);
+  const anchor = jumpAnchor(messages, leftAt);
+
   const jumpToLatest = useCallback(() => {
-    setPinned(true);
     const element = scroller.current;
+    const passage = anchor === null ? null : element?.querySelectorAll('[data-reply-text]')[anchor];
+    if (element && passage) {
+      // Its first line under the top edge. It has been shown now: what is
+      // left to offer, if the reader is still short of the end, is the end.
+      const top = passage.getBoundingClientRect().top - element.getBoundingClientRect().top;
+      element.scrollTop += top - JUMP_MARGIN_PX;
+      setLeftAt(written);
+      return;
+    }
+    setPinned(true);
+    setLeftAt(null);
     if (element) element.scrollTop = element.scrollHeight;
-  }, []);
-  const onAway = overlay?.onAway;
+  }, [anchor, written]);
+  const onOffer = overlay?.onOffer;
   const jump = overlay?.jump;
   useEffect(() => {
-    onAway?.(!pinned);
-  }, [onAway, pinned]);
+    onOffer?.(offer);
+  }, [onOffer, offer]);
   useEffect(() => {
     if (!jump) return;
     jump.current = jumpToLatest;
@@ -293,7 +318,9 @@ export default function MessageList({
     <div
       ref={scroller}
       onScroll={(event) => {
-        setPinned(isAtBottom(event.currentTarget));
+        const atBottom = isAtBottom(event.currentTarget);
+        setPinned(atBottom);
+        setLeftAt((left) => (atBottom ? null : (left ?? written)));
       }}
       className={`relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 ${overlaid ? 'pb-14' : 'pb-4'}`}
     >
@@ -336,13 +363,17 @@ export default function MessageList({
         {turnError ? <p className="text-xs text-gray-500">{turnError}</p> : null}
         {compaction ? <CompactionCard progress={compaction} /> : null}
       </div>
-      {!pinned && !overlaid ? (
+      {offer !== 'none' && !overlaid ? (
         <button
           type="button"
+          data-jump={offer}
           onClick={jumpToLatest}
-          className="sticky bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-gray-300 bg-white px-3 py-1 text-xs shadow dark:border-gray-700 dark:bg-gray-900"
+          className="sticky bottom-2 left-1/2 flex w-fit -translate-x-1/2 items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1 text-xs shadow dark:border-gray-700 dark:bg-gray-900"
         >
-          Jump to latest
+          {offer === 'message' ? (
+            <Icon path={ICONS.chat} className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          ) : null}
+          {offer === 'message' ? 'New message' : 'Jump to latest'}
         </button>
       ) : null}
     </div>
@@ -593,7 +624,7 @@ function Reply({
         switch (part.kind) {
           case 'text':
             return (
-              <div key={index}>
+              <div key={index} data-reply-text>
                 <Markdown text={part.text} />
                 {tail ? <Cursor /> : null}
               </div>

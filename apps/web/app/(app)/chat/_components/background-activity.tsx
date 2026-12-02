@@ -31,6 +31,7 @@ import {
   stopping,
   waking,
 } from './background-activity.model';
+import { jumpLabel, type JumpOffer } from './message-list.model';
 
 /** The failures this browser has looked at are remembered per chat, a convenience and no more. */
 const seenKey = (chatId: string) => `renkei.background-seen.${chatId}`;
@@ -51,7 +52,7 @@ export function BackgroundActivity({
   owner,
   onOpenTasks,
   onShowSubagent,
-  away,
+  jump,
   onJumpToLatest,
   onShown,
 }: {
@@ -67,8 +68,8 @@ export function BackgroundActivity({
   onOpenTasks: () => void;
   /** Open a sub-agent's transcript, by the call that started it. */
   onShowSubagent: (toolUseId: string) => void;
-  /** The reader has scrolled up from the latest message: the pill offers the way back. */
-  away: boolean;
+  /** What the thread offers a reader who has scrolled up: the pill carries the way back. */
+  jump: JumpOffer;
   onJumpToLatest: () => void;
   /** Told when the pill appears and when it goes, so the thread can leave room for it at its foot. */
   onShown: (shown: boolean) => void;
@@ -156,7 +157,7 @@ export function BackgroundActivity({
     dispatch(result.error ? { type: 'actionFailed', message: result.error } : { type: 'woken' });
   };
 
-  const pill = pillView(state, now, away);
+  const pill = pillView(state, now, jump);
   const shown = pill !== null;
   useEffect(() => {
     onShown(shown);
@@ -280,15 +281,18 @@ export function BackgroundActivity({
 
       {/* One pill of two presses: the way back to the latest message, then the details. */}
       <div className="pointer-events-auto flex rounded-full shadow-md">
-        {pill.jump ? (
+        {pill.jump !== 'none' ? (
           <button
             type="button"
-            data-background-jump
-            aria-label="Jump to latest"
-            title="Jump to latest"
+            data-background-jump={pill.jump}
+            aria-label={jumpLabel(pill.jump)}
+            title={jumpLabel(pill.jump)}
             onClick={onJumpToLatest}
-            className={`${chipClass()} flex h-9 items-center rounded-r-none border-r-0 bg-white pr-2 dark:bg-gray-900 ${warn}`}
+            className={`${chipClass()} flex h-9 items-center gap-1 rounded-r-none border-r-0 bg-white pr-2 dark:bg-gray-900 ${warn}`}
           >
+            {pill.jump === 'message' ? (
+              <Icon path={ICONS.chat} className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            ) : null}
             <Icon path={ICONS.arrowDown} className="h-4 w-4" />
           </button>
         ) : null}
@@ -301,7 +305,7 @@ export function BackgroundActivity({
           aria-label={pill.label}
           onClick={() => dispatch({ type: 'toggled' })}
           className={`${chipClass()} flex h-9 items-center gap-2 bg-white font-medium tabular-nums dark:bg-gray-900 ${warn} ${
-            pill.jump ? 'rounded-l-none pl-2' : ''
+            pill.jump !== 'none' ? 'rounded-l-none pl-2' : ''
           }`}
         >
           {pill.agents > 0 ? (
