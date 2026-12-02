@@ -513,6 +513,23 @@ export function workFoldView(
   };
 }
 
+/** What a wake note ends on for the model; the person has no use for it. */
+const CARRY_ON = /\s*Carry on from here[^\n]*$/;
+
+/**
+ * A note row the app wrote to wake the chat (a task wait finishing, a
+ * sleep ending, a pull request's update): its text is written for the
+ * model, with every task's result or a review's words in it. The thread
+ * shows its first line; the rest folds under it. Null `detail`: the note
+ * is that one line.
+ */
+export function wakeNoteView(text: string): { headline: string; detail: string | null } {
+  const lines = text.replace(CARRY_ON, '').trim().split('\n');
+  const headline = (lines[0] ?? '').trim().replace(/:$/, '.');
+  const detail = lines.slice(1).join('\n').trim();
+  return { headline, detail: detail || null };
+}
+
 /** How a reply's last row ended, when that is worth a line. */
 export function replyEndNote(
   last: ChatMessageView

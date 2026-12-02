@@ -211,6 +211,17 @@ test.describe('chat tasks', () => {
       await expect(main.getByText(FINAL)).toBeVisible({ timeout: 30_000 });
       await settled(page.request, chatId);
 
+      // The note that woke it is one line; the reports it carried to the
+      // model stay folded under it, at any width.
+      const wake = main.locator('details[data-wake-note]');
+      await expect(wake).not.toHaveAttribute('open');
+      await expect(wake.getByText('Result:', { exact: false })).toBeHidden();
+      await expectNoHorizontalOverflow(page);
+      await shot('chat-tasks-woken.png');
+      await wake.locator('> summary').click();
+      await expect(wake.getByText('Result:', { exact: false })).toBeVisible();
+      await wake.locator('> summary').click();
+
       dialog = await openTasks(page);
       await expect(dialog.locator('[data-tasks-summary]')).toHaveText('4 of 4 completed');
       const finished = dialog.locator('[data-tasks-section="finished"] [data-task]');

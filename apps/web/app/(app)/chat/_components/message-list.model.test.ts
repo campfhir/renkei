@@ -45,6 +45,7 @@ import {
   toolIconFor,
   toolLabel,
   turnErrorLine,
+  wakeNoteView,
   THINKING_WORDS,
   thinkingWord,
   workFoldView,
@@ -613,6 +614,42 @@ describe('a reply’s ending and its actions', () => {
       step: call('i1', 'chat_generate_image', {}, { content: 'ok' }),
     };
     expect(inlineArtifacts(messages, [image], artifacts, rows)).toEqual([]);
+  });
+});
+
+describe('a note that woke the chat', () => {
+  it('a finished task wait shows why it woke, with the tasks and their results folded', () => {
+    const note = [
+      'Task wait finished: the tasks it watched are done.',
+      '- #2 [completed] Collect merged changes',
+      '  Result: Twelve changes merged this quarter.',
+      '- #3 [completed] Check open incidents',
+      'Carry on from here: chat_task_list shows the whole plan.',
+    ].join('\n');
+    expect(wakeNoteView(note)).toEqual({
+      headline: 'Task wait finished: the tasks it watched are done.',
+      detail: [
+        '- #2 [completed] Collect merged changes',
+        '  Result: Twelve changes merged this quarter.',
+        '- #3 [completed] Check open incidents',
+      ].join('\n'),
+    });
+  });
+
+  it('a sleep ending is one line, without the word to the model', () => {
+    expect(
+      wakeNoteView('Sleep finished: the time you asked to wait has passed. Carry on from here.')
+    ).toEqual({ headline: 'Sleep finished: the time you asked to wait has passed.', detail: null });
+  });
+
+  it('a pull request update leads with the pull request and folds what happened', () => {
+    const view = wakeNoteView(
+      'Update on pull request #7 (acme/billing), which this chat is subscribed to:\n\n- CI failed.'
+    );
+    expect(view.headline).toBe(
+      'Update on pull request #7 (acme/billing), which this chat is subscribed to.'
+    );
+    expect(view.detail).toBe('- CI failed.');
   });
 });
 
