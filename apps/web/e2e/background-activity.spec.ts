@@ -171,6 +171,26 @@ test.describe('background activity', () => {
       await expect(pill).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await shot('background-pill-mobile');
+
+      // ── The pill covers nothing: the thread ends with room for it, and on
+      //    a short screen the way back to the latest message is its first press ──
+      await page.setViewportSize({ width: 390, height: 520 });
+      const last = main.getByText(ASLEEP);
+      const clearOfPill = async () => {
+        const [text, over] = await Promise.all([last.boundingBox(), pill.boundingBox()]);
+        return text !== null && over !== null && text.y + text.height <= over.y;
+      };
+      const jump = main.locator('[data-background-jump]');
+      await main.getByText(PROMPT).scrollIntoViewIfNeeded();
+      await expect(jump).toBeVisible();
+      // One way back, not two: the thread's own button stands down for the pill's.
+      await expect(main.getByRole('button', { name: 'Jump to latest' })).toHaveCount(1);
+      await shot('background-pill-jump-mobile');
+      await jump.click();
+      await expect(jump).toHaveCount(0);
+      await expect(last).toBeInViewport();
+      await expect.poll(clearOfPill).toBe(true);
+      await page.setViewportSize({ width: 390, height: 844 });
       await pill.click();
       await expect(panel).toBeVisible();
       await expect(panel.locator('[data-background-agent]')).toHaveCount(2);

@@ -38,6 +38,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import ExternalLink from '@/components/external-link';
@@ -191,6 +192,7 @@ export default function MessageList({
   onAskFromMockup = null,
   onReplyToAgent = null,
   artifacts = [],
+  overlay = null,
 }: {
   chatId: string;
   messages: ChatMessageView[];
@@ -219,9 +221,39 @@ export default function MessageList({
   onAskFromMockup?: ((question: string) => void) | null;
   /** The chat's files tools produced; an image call finds its picture among them. */
   artifacts?: AttachmentView[];
+  /**
+   * Something floats over the foot of the thread (the background
+   * indicator, background-activity.tsx): the thread ends with room for
+   * it, so the last lines scroll clear, and "Jump to latest" is that
+   * thing's to show — it sits where this one would.
+   */
+  overlay?: {
+    onAway: (away: boolean) => void;
+    /** Given the way to the latest message, for the overlay's own press. */
+    jump: RefObject<(() => void) | null>;
+  } | null;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
+  const overlaid = overlay != null;
+
+  const jumpToLatest = useCallback(() => {
+    setPinned(true);
+    const element = scroller.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, []);
+  const onAway = overlay?.onAway;
+  const jump = overlay?.jump;
+  useEffect(() => {
+    onAway?.(!pinned);
+  }, [onAway, pinned]);
+  useEffect(() => {
+    if (!jump) return;
+    jump.current = jumpToLatest;
+    return () => {
+      jump.current = null;
+    };
+  }, [jump, jumpToLatest]);
 
   // Follow the stream while the reader is at the bottom; stop following
   // the moment they scroll up, and offer a way back.
@@ -229,7 +261,8 @@ export default function MessageList({
     const element = scroller.current;
     if (!element || !pinned) return;
     element.scrollTop = element.scrollHeight;
-  }, [messages, compaction, permission, pinned]);
+    // `overlaid`: the room left for the overlay is more to be at the bottom of.
+  }, [messages, compaction, permission, pinned, overlaid]);
 
   // The box itself shrinks when a phone's keyboard opens (chat-frame.tsx),
   // and what is in it grows with no new message (a preview card sizing
@@ -262,7 +295,7 @@ export default function MessageList({
       onScroll={(event) => {
         setPinned(isAtBottom(event.currentTarget));
       }}
-      className="relative min-h-0 flex-1 overflow-y-auto px-4 py-4"
+      className={`relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 ${overlaid ? 'pb-14' : 'pb-4'}`}
     >
       {turns.length === 0 ? empty : null}
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
@@ -303,14 +336,10 @@ export default function MessageList({
         {turnError ? <p className="text-xs text-gray-500">{turnError}</p> : null}
         {compaction ? <CompactionCard progress={compaction} /> : null}
       </div>
-      {!pinned ? (
+      {!pinned && !overlaid ? (
         <button
           type="button"
-          onClick={() => {
-            setPinned(true);
-            const element = scroller.current;
-            if (element) element.scrollTop = element.scrollHeight;
-          }}
+          onClick={jumpToLatest}
           className="sticky bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-gray-300 bg-white px-3 py-1 text-xs shadow dark:border-gray-700 dark:bg-gray-900"
         >
           Jump to latest

@@ -163,10 +163,16 @@ export interface PillView {
   sleepLeft: string | null;
   /** What a screen reader hears for the whole pill. */
   label: string;
+  /**
+   * The way back to the latest message is the pill's first press: the pill
+   * sits where the thread's own "Jump to latest" would, so while it is
+   * drawn it carries that press, for a reader who has scrolled up.
+   */
+  jump: boolean;
 }
 
-/** What the pill shows, or null when there is nothing to show. */
-export function pillView(state: BackgroundState, now: number): PillView | null {
+/** What the pill shows, or null when there is nothing to show. `away`: the reader has scrolled up from the latest message. */
+export function pillView(state: BackgroundState, now: number, away = false): PillView | null {
   if (!hasActivity(state) && !state.open) return null;
   const agents = running(state).length;
   const failed = unseenFailed(state).length;
@@ -183,6 +189,7 @@ export function pillView(state: BackgroundState, now: number): PillView | null {
     label: `${parts.length > 0 ? parts.join(', ') : 'Background activity'}. ${
       state.open ? 'Hide details' : 'Show details'
     }`,
+    jump: away,
   };
 }
 

@@ -81,6 +81,16 @@ describe('the background activity indicator', () => {
     expect(countdown('2026-12-02T14:30:27.000Z', NOW)).toBe('0:09');
   });
 
+  it('carries the way back to the latest message while the reader has scrolled up', () => {
+    const state = run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]);
+    expect(pillView(state, NOW)?.jump).toBe(false);
+    expect(pillView(state, NOW, true)?.jump).toBe(true);
+    // Back at the bottom, it is the indicator alone again.
+    expect(pillView(state, NOW, false)?.jump).toBe(false);
+    // With nothing behind the chat there is no pill to carry it: the thread shows its own.
+    expect(pillView(run([loaded()]), NOW, true)).toBeNull();
+  });
+
   it('shows sub-agents and a sleep together', () => {
     const state = run([
       loaded({ agents: [agent('a'), agent('b')], sleep: { deadlineAt: WAKES, reason: null } }),

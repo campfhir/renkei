@@ -209,6 +209,12 @@ export default function ChatThread({
     initialChat.activeTurn?.status === 'running' ? initialChat.activeTurn.id : null
   );
   const [sending, setSending] = useState(false);
+  // The background indicator floats over the thread's foot: while it is
+  // drawn the thread leaves room for it and hands it "Jump to latest".
+  const [backgroundShown, setBackgroundShown] = useState(false);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const jumpToLatest = useRef<(() => void) | null>(null);
+  const threadOverlay = useMemo(() => ({ onAway: setAwayFromLatest, jump: jumpToLatest }), []);
   // A question a chart or mockup in the thread offered, on its way to the message box.
   const [offered, setOffered] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1443,6 +1449,7 @@ export default function ChatThread({
               code={codeActions}
               subagents={state.subagents}
               artifacts={state.artifacts}
+              overlay={backgroundShown ? threadOverlay : null}
               onShowSubagent={setSubagent}
               onReplyToAgent={agentsOffered ? addressAgent : null}
               onWidgetDecision={isOwner ? beginWidgetTurn : null}
@@ -1526,6 +1533,9 @@ export default function ChatThread({
                 owner={isOwner}
                 onOpenTasks={() => setTasksOpen(true)}
                 onShowSubagent={setSubagent}
+                away={awayFromLatest}
+                onJumpToLatest={() => jumpToLatest.current?.()}
+                onShown={setBackgroundShown}
               />
             </div>
 

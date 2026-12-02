@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'The background indicator no longer covers the end of a chat',
+        detail:
+          'While sub-agents work or the chat sleeps, the thread now ends with room for the indicator above the message box, so the last lines scroll clear of it. When you have scrolled up, the way back to the latest message is the indicator’s first button instead of a separate one hidden behind it.',
+      },
+      {
+        kind: 'fixed',
         title: 'Code chats wait for a sandbox that is still starting',
         detail:
           'After an upgrade a code project’s sandbox can take a few minutes to come up. A chat that asked for work in that time lost its code tools with “The tool could not be reached”, and the project could forget its checkout and clone the repository again. The chat now says the sandbox is starting, sleeps a few minutes and carries on by itself, and the project keeps its checkout and the chats’ worktrees.',
