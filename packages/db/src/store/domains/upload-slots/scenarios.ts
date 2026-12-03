@@ -7,7 +7,7 @@ const FUTURE = new Date(Date.UTC(2099, 0, 1));
 const PAST = new Date(Date.UTC(2001, 0, 1));
 const CREATED = new Date(Date.UTC(2026, 0, 1));
 
-const SLOT = { open: uid(1), expired: uid(2), done: uid(3), bobs: uid(4) };
+const SLOT = { open: uid(1), expired: uid(2), done: uid(3), bobs: uid(4), parts: uid(5) };
 
 function slot(id: string, subject: string, extra: Record<string, unknown> = {}) {
   return {
@@ -19,7 +19,7 @@ function slot(id: string, subject: string, extra: Record<string, unknown> = {}) 
     destination: { issueKey: 'ABC-1', nested: { n: 1 } },
     filename: 'report.pdf',
     content_type: 'application/pdf',
-    max_bytes: 1000,
+    max_bytes: '1000',
     expires_at: FUTURE,
     created_at: CREATED,
     ...extra,
@@ -32,6 +32,7 @@ const fixture = {
     slot(SLOT.expired, 'ann', { expires_at: PAST }),
     slot(SLOT.done, 'ann', { status: 'completed', result: 'sent', completed_at: CREATED }),
     slot(SLOT.bobs, 'bob', { content_type: null }),
+    slot(SLOT.parts, 'ann', { status: 'receiving', max_bytes: '5000000000000' }),
   ],
 };
 
@@ -93,6 +94,33 @@ export const uploadSlotScenarios: Scenario<DataStore>[] = [
       settled(await store.uploadSlots.claim(SLOT.bobs, { subject: 'bob' })),
       settled(await store.uploadSlots.claim(uid(99), { subject: 'ann' })),
       settled(await store.uploadSlots.get(SLOT.expired)),
+    ],
+  },
+  {
+    method: 'uploadSlots.receive',
+    name: 'by hash, once, and then receiving; wrong hash, expired and used refused',
+    fixture,
+    run: async (store) => [
+      await store.uploadSlots.receive(SLOT.open, 'wrong'),
+      await store.uploadSlots.receive(SLOT.open, `hash-${SLOT.open}`),
+      await store.uploadSlots.receive(SLOT.open, `hash-${SLOT.open}`),
+      await store.uploadSlots.receive(SLOT.expired, `hash-${SLOT.expired}`),
+      await store.uploadSlots.receive(SLOT.done, `hash-${SLOT.done}`),
+      await store.uploadSlots.receive(uid(99), 'any'),
+      // One that is receiving is not claimed in one piece any more.
+      settled(await store.uploadSlots.claim(SLOT.open, { subject: 'ann' })),
+    ],
+  },
+  {
+    method: 'uploadSlots.receiving',
+    name: 'only while receiving and only by its hash; a size past 2 GiB reads whole',
+    fixture,
+    run: async (store) => [
+      await store.uploadSlots.receiving(SLOT.parts, `hash-${SLOT.parts}`),
+      await store.uploadSlots.receiving(SLOT.parts, 'wrong'),
+      await store.uploadSlots.receiving(SLOT.open, `hash-${SLOT.open}`),
+      await store.uploadSlots.receiving(SLOT.done, `hash-${SLOT.done}`),
+      await store.uploadSlots.receiving(uid(99), 'any'),
     ],
   },
   {
@@ -173,7 +201,7 @@ export const uploadSlotScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'uploadSlots.pruneSettled',
-    name: 'old terminal slots go, oldest first up to the limit; pending and recent stay',
+    name: 'old terminal and unfinished slots go, oldest first up to the limit; pending and recent stay',
     fixture: {
       upload_slots: [
         slot(uid(11), 'ann', { status: 'completed', created_at: PAST }),
@@ -181,13 +209,14 @@ export const uploadSlotScenarios: Scenario<DataStore>[] = [
         slot(uid(13), 'bob', { status: 'expired', created_at: new Date(Date.UTC(2002, 0, 1)) }),
         slot(uid(14), 'bob', { status: 'pending', created_at: PAST }),
         slot(uid(15), 'bob', { status: 'completed', created_at: FUTURE }),
+        slot(uid(16), 'bob', { status: 'receiving', created_at: new Date(Date.UTC(2003, 0, 1)) }),
       ],
     },
     run: async (store) => {
       const first = await store.uploadSlots.pruneSettled(1, 1);
       const present = async () => {
         const out: string[] = [];
-        for (const n of [11, 12, 13, 14, 15]) {
+        for (const n of [11, 12, 13, 14, 15, 16]) {
           if (await store.uploadSlots.get(uid(n))) out.push(uid(n));
         }
         return out;

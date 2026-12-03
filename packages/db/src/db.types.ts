@@ -1890,7 +1890,7 @@ export interface UploadSlots {
   filename: string;
   id: string;
   kind: string;
-  max_bytes: number;
+  max_bytes: Int8;
   result: string | null;
   status: Generated<string>;
   subject: string;

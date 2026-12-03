@@ -80,5 +80,7 @@ export async function proxy(request: NextRequest) {
  * logged when the upload starts and completes (lib/uploads/uploads.ts).
  */
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/uploads/[^/]+/parts/).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|api/uploads/[^/]+/parts/|api/upload/[^/]+/parts/).*)',
+  ],
 };

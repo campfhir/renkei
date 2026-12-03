@@ -56,10 +56,21 @@ function enqueue(transferId: string) {
   });
 }
 
-export function transferView(record: FileTransferRecord): TransferView {
+/** Where it is going, in words: "data/scan.tiff in Billing API", "/in/scan.tiff on Scans". */
+function destinationWords(record: FileTransferRecord): string {
   const { path, projectName, shareName } = record.destination;
-  const share = record.destinationKind === 'fileshare';
-  const place = isString(path) ? path : share ? 'a share' : 'a workspace';
+  if (record.destinationKind === 'drive') {
+    return `${isString(path) ? path : 'a file'} in OneDrive or SharePoint`;
+  }
+  if (record.destinationKind === 'fileshare') {
+    const place = isString(path) ? path : 'a share';
+    return isString(shareName) ? `${place} on ${shareName}` : place;
+  }
+  const place = isString(path) ? path : 'a workspace';
+  return isString(projectName) ? `${place} in ${projectName}` : place;
+}
+
+export function transferView(record: FileTransferRecord): TransferView {
   return {
     id: record.id,
     filename: record.filename,
@@ -67,13 +78,7 @@ export function transferView(record: FileTransferRecord): TransferView {
     offsetBytes: record.offsetBytes,
     status: transferStatus(record.status),
     reason: record.reason,
-    destination: share
-      ? isString(shareName)
-        ? `${place} on ${shareName}`
-        : place
-      : isString(projectName)
-        ? `${place} in ${projectName}`
-        : place,
+    destination: destinationWords(record),
     createdAt: record.createdAt.toISOString(),
     finishedAt: record.finishedAt ? record.finishedAt.toISOString() : null,
   };
@@ -84,7 +89,7 @@ interface Start {
   artifactId: string;
   /** The project the file is read through, when a project asked. */
   viaProjectId: string | null;
-  destinationKind: 'workspace' | 'fileshare';
+  destinationKind: 'workspace' | 'fileshare' | 'drive';
   destination: Record<string, string>;
   /** "Billing API at data/scan.tiff", "Scans at /in/scan.tiff". */
   place: string;
@@ -198,6 +203,38 @@ export async function startShareTransfer(
     destinationKind: 'fileshare',
     destination: { shareId: input.shareId, shareName: entry.share.name, path },
     place: `${path} on the share "${entry.share.name}"`,
+  });
+}
+
+/**
+ * Starts copying one of the person's readable files into a OneDrive or
+ * SharePoint folder under the file's own name, written with the grant of
+ * the Microsoft account named. The caller found the folder with that
+ * grant (a tool that minted an upload slot for it).
+ */
+export function startDriveTransfer(
+  acting: Acting,
+  input: {
+    artifactId: string;
+    accountId: string;
+    driveId: string;
+    parentItemId: string;
+    /** What Graph does when the folder has the name already: rename, replace or fail. */
+    ifNameTaken: string;
+  }
+): Promise<UploadOutcome<TransferView>> {
+  return start(acting, {
+    artifactId: input.artifactId,
+    viaProjectId: null,
+    destinationKind: 'drive',
+    destination: {
+      accountId: input.accountId,
+      driveId: input.driveId,
+      parentItemId: input.parentItemId,
+      ifNameTaken: input.ifNameTaken,
+      path: NAME,
+    },
+    place: `a drive folder as "${NAME}"`,
   });
 }
 

@@ -229,6 +229,7 @@ export const EXPECTED_MIGRATIONS = [
   '203-background-activity',
   '204-uploads',
   '205-file-transfers',
+  '206-upload-slot-parts',
 ];
 
 export interface MigrationStatus {

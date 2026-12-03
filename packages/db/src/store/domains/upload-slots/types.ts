@@ -15,7 +15,7 @@ export interface UploadSlotRecord {
   filename: string;
   contentType: string | null;
   maxBytes: number;
-  /** `pending`, `completed` or `failed`. */
+  /** `pending`, `receiving` (its file is arriving in parts), `completed`, `failed` or `expired`. */
   status: string;
   result: string | null;
   expiresAt: Date;
@@ -50,6 +50,14 @@ export interface UploadSlotStore {
    * proof does not match.
    */
   claim(slotId: string, proof: UploadSlotClaim): Promise<UploadSlotRecord | null>;
+  /**
+   * Claims a pending, unexpired slot by its bearer's hash for a file
+   * sent in parts: it is `receiving` until `finish`, and its expiry no
+   * longer counts. Single-use like `claim`; null on the same grounds.
+   */
+  receive(slotId: string, tokenHash: string): Promise<UploadSlotRecord | null>;
+  /** The slot, if it is `receiving` and this is its bearer's hash: what each part proves. */
+  receiving(slotId: string, tokenHash: string): Promise<UploadSlotRecord | null>;
   /** Records the outcome: `completed` or `failed`, with its detail, finished now. */
   finish(slotId: string, outcome: { ok: boolean; detail: string }): Promise<void>;
   /** Replaces the destination (OnBase's staging reference rides it). */
@@ -57,8 +65,9 @@ export interface UploadSlotStore {
   /** Mark every pending slot past its expiry `expired` (by the database's clock); returns how many. */
   expireStale(): Promise<number>;
   /**
-   * Delete up to `limit` terminal slots (completed, failed, expired)
-   * created more than `days` days ago, oldest first (ties by id); returns
+   * Delete up to `limit` terminal slots (completed, failed, expired),
+   * and ones left `receiving` by an upload nobody finished, created more
+   * than `days` days ago, oldest first (ties by id); returns
    * how many went.
    */
   pruneSettled(days: number, limit: number): Promise<number>;

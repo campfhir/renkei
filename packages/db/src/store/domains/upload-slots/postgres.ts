@@ -45,6 +45,28 @@ export function postgresUploadSlots(db: () => Kysely<DB>): UploadSlotStore {
       const row = await query.returning(UPLOAD_SLOT_COLUMNS).executeTakeFirst();
       return row ? uploadSlotFromRow(row) : null;
     },
+    async receive(slotId, tokenHash) {
+      const row = await db()
+        .updateTable('upload_slots')
+        .set({ status: 'receiving' })
+        .where('id', '=', slotId)
+        .where('status', '=', 'pending')
+        .where('expires_at', '>', sql<Date>`NOW()`)
+        .where('token_hash', '=', tokenHash)
+        .returning(UPLOAD_SLOT_COLUMNS)
+        .executeTakeFirst();
+      return row ? uploadSlotFromRow(row) : null;
+    },
+    async receiving(slotId, tokenHash) {
+      const row = await db()
+        .selectFrom('upload_slots')
+        .select(UPLOAD_SLOT_COLUMNS)
+        .where('id', '=', slotId)
+        .where('status', '=', 'receiving')
+        .where('token_hash', '=', tokenHash)
+        .executeTakeFirst();
+      return row ? uploadSlotFromRow(row) : null;
+    },
     async finish(slotId, outcome) {
       await db()
         .updateTable('upload_slots')
@@ -76,7 +98,7 @@ export function postgresUploadSlots(db: () => Kysely<DB>): UploadSlotStore {
       const deleted = await sql<{ id: string }>`
         DELETE FROM upload_slots WHERE id IN (
           SELECT id FROM upload_slots
-          WHERE status IN ('completed', 'failed', 'expired')
+          WHERE status IN ('completed', 'failed', 'expired', 'receiving')
             AND created_at < NOW() - make_interval(days => ${days})
           ORDER BY created_at, id
           LIMIT ${limit}

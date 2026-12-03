@@ -53,6 +53,13 @@ const SEALED_CONTENT_TYPE = 'application/octet-stream';
 const COMPONENT = 'uploads';
 
 /** Why a step was refused, as the route answers it. */
+/**
+ * Whose upload it is: a signed-in session, or the person an upload slot
+ * was minted for (lib/uploads/slot-uploads.ts), who holds its bearer and
+ * no session.
+ */
+export type Uploader = Pick<Session, 'subject'> & Partial<Pick<Session, 'actor'>>;
+
 export interface UploadRefusal {
   status: number;
   code: string;
@@ -117,7 +124,7 @@ function smallestPart(): number | undefined {
  * be, chooses its key and its part size, and answers with what to send.
  */
 export async function startUpload(
-  session: Session,
+  session: Uploader,
   body: unknown
 ): Promise<UploadOutcome<UploadView>> {
   if (!(await tenantBlobStoreConfigured())) {
@@ -226,7 +233,7 @@ export async function startUpload(
 }
 
 /** The person's own upload, or null: nobody else is told there is one. */
-async function ownUpload(session: Session, uploadId: string): Promise<UploadRecord | null> {
+async function ownUpload(session: Uploader, uploadId: string): Promise<UploadRecord | null> {
   if (!isUuid(uploadId)) return null;
   const upload = await getDataStore().uploads.get(uploadId);
   return upload && upload.ownerSubject === session.subject ? upload : null;
@@ -246,7 +253,7 @@ function closedReason(upload: UploadRecord): UploadRefusal | null {
 
 /** Which parts are in: what an uploader resuming after a break asks first. */
 export async function uploadStatus(
-  session: Session,
+  session: Uploader,
   uploadId: string
 ): Promise<UploadOutcome<UploadView>> {
   const upload = await ownUpload(session, uploadId);
@@ -255,7 +262,7 @@ export async function uploadStatus(
 }
 
 /** The cipher an upload's parts seal under, resolved again for each request. */
-async function cipherOf(session: Session, upload: UploadRecord): Promise<ContentCipher | null> {
+async function cipherOf(session: Uploader, upload: UploadRecord): Promise<ContentCipher | null> {
   if (upload.keyKind === 'chat') {
     const chat = upload.chatId ? await resolveChatAccess(session.subject, upload.chatId) : null;
     return chat && chat.role === 'owner' ? chat.cipher : null;
@@ -304,7 +311,7 @@ async function* after(
  * safe. A body that is not exactly the part's length stores nothing.
  */
 export async function storePart(
-  session: Session,
+  session: Uploader,
   uploadId: string,
   index: number,
   declaredLength: number | null,
@@ -394,7 +401,7 @@ export interface CompletedUpload {
  * its project as a one-shot upload would be.
  */
 export async function completeUpload(
-  session: Session,
+  session: Uploader,
   uploadId: string
 ): Promise<UploadOutcome<CompletedUpload>> {
   const upload = await ownUpload(session, uploadId);
@@ -526,7 +533,7 @@ async function discard(upload: UploadRecord): Promise<void> {
 
 /** The person gives an upload up. Saying so twice is not an error. */
 export async function abandonUpload(
-  session: Session,
+  session: Uploader,
   uploadId: string
 ): Promise<UploadOutcome<{ abandoned: boolean }>> {
   const upload = await ownUpload(session, uploadId);

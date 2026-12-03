@@ -5,7 +5,10 @@
  * subject so a foreign upload id reads as nonexistent.
  */
 
-jest.mock('@renkei/settings', () => ({ getPublicBaseUrl: jest.fn(() => '') }));
+jest.mock('@renkei/settings', () => ({
+  getPublicBaseUrl: jest.fn(() => ''),
+  getOrgSettings: jest.fn(async () => ({ ok: true, val: { maxUploadBytes: 5 * 1024 ** 4 } })),
+}));
 
 import { createHash } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -42,7 +45,7 @@ function slotRow(extra: Record<string, unknown> = {}) {
     destination: {},
     filename: 'report.pdf',
     content_type: 'application/pdf',
-    max_bytes: 1024,
+    max_bytes: '1024',
     expires_at: new Date(Date.now() + 60_000),
     status: 'pending',
     result: null,
@@ -131,6 +134,31 @@ describe('createUploadSlot', () => {
     );
     if (slot.ok) throw new Error('expected a failure');
     expect(slot.error).toContain('PUBLIC_BASE_URL');
+  });
+
+  it('mints a slot for a share or a drive folder up to the largest upload, and says how a large file goes', async () => {
+    const slot = await createUploadSlot(
+      context({ maxAttachmentBytes: 100 * 1024 * 1024 }),
+      'fileshare-file',
+      { shareId: 's1', path: '/' },
+      { filename: 'scan.tiff', maxBytes: 100 * 1024 * 1024 }
+    );
+    if (!slot.ok) throw new Error(slot.error);
+    expect((await store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(5 * 1024 ** 4);
+    expect(slot.instructions).toContain('up to 5 TB');
+    expect(slot.instructions).toContain('A file over 100 MB goes this way');
+  });
+
+  it('keeps a slot for a form destination within the direct limit', async () => {
+    const slot = await createUploadSlot(
+      context({ maxAttachmentBytes: 100 * 1024 * 1024 }),
+      'jira-attachment',
+      { issueKey: 'PROJ-1' },
+      { filename: 'report.pdf' }
+    );
+    if (!slot.ok) throw new Error(slot.error);
+    expect((await store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(100 * 1024 * 1024);
+    expect(slot.instructions).toContain('up to 100 MB.');
   });
 
   it('hashUploadToken is plain sha256 hex — what the route recomputes', () => {

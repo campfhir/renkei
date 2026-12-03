@@ -8,7 +8,10 @@
  * - the executor's outcome is written back to the slot row.
  */
 
-jest.mock('@renkei/settings', () => ({ getPublicBaseUrl: jest.fn(() => '') }));
+jest.mock('@renkei/settings', () => ({
+  getPublicBaseUrl: jest.fn(() => ''),
+  getOrgSettings: jest.fn(async () => ({ ok: true, val: { maxAttachmentBytes: 64 } })),
+}));
 jest.mock('@/lib/upload-executors', () => ({ completeUploadSlot: jest.fn() }));
 jest.mock('@/lib/logger', () => ({
   logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -41,7 +44,7 @@ async function seedSlot(extra: Record<string, unknown> = {}): Promise<void> {
         destination: { issueKey: 'PROJ-1' },
         filename: 'report.pdf',
         content_type: 'application/pdf',
-        max_bytes: 1024,
+        max_bytes: '1024',
         expires_at: new Date(Date.now() + 60_000),
         status: 'pending',
         result: null,
@@ -112,7 +115,7 @@ describe('POST /api/upload/[slotId]', () => {
   });
 
   it('refuses an oversized body at 413 before the executor runs', async () => {
-    await seedSlot({ max_bytes: 10 });
+    await seedSlot({ max_bytes: '10' });
 
     const response = await post(Buffer.alloc(32), TOKEN);
 
@@ -120,7 +123,17 @@ describe('POST /api/upload/[slotId]', () => {
     expect(mockCompleteUploadSlot).not.toHaveBeenCalled();
     const slot = await store.uploadSlots.get(SLOT_ID);
     expect(slot?.status).toBe('failed');
-    expect(slot?.result).toContain('10-byte limit');
+    expect(slot?.result).toContain('10 B limit');
+  });
+
+  it('takes no more than a direct attachment in one request, whatever the slot was minted for', async () => {
+    await seedSlot({ kind: 'fileshare-file', max_bytes: '5000000000000' });
+
+    const response = await post(Buffer.alloc(65), TOKEN);
+
+    expect(response.status).toBe(413);
+    expect(mockCompleteUploadSlot).not.toHaveBeenCalled();
+    expect((await store.uploadSlots.get(SLOT_ID))?.result).toContain('sent in parts');
   });
 
   it('hands the bytes to completeUploadSlot and reports its outcome', async () => {
@@ -171,6 +184,11 @@ describe('GET /api/upload/[slotId]', () => {
     expect(html).toContain('type="file"');
     // The page lifts the token from the fragment — never from a query param.
     expect(html).toContain('location.hash');
+    // What the script goes by: the slot's limit, the direct limit, and no parts for a form destination.
+    expect(html).toContain('{"max":1024,"direct":64,"parts":false}');
+    // The script is JavaScript that parses.
+    const script = html.split('<script>')[1]?.split('</script>')[0] ?? '';
+    expect(() => new Function(script)).not.toThrow();
   });
 
   it('explains a used slot without offering an upload control', async () => {
