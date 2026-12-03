@@ -69,6 +69,14 @@ export {
 } from './mail-filter';
 export { graphUploadViaSession, UPLOAD_SESSION_CHUNK_BYTES } from './upload-session';
 export {
+  graphCancelUploadSession,
+  graphOpenUploadSession,
+  graphSendSessionPiece,
+  graphSessionOffset,
+  UPLOAD_SESSION_PIECE_BYTES,
+  type SessionPieceAnswer,
+} from './upload-session-pieces';
+export {
   microsoftRefId,
   ownerOfMicrosoftRefId,
   objectIdOfMicrosoftRefId,

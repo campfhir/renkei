@@ -64,6 +64,13 @@ export function memoryFileTransfers(tables: MemoryTables): FileTransferStore {
       );
       return rows.length > 0;
     },
+    async setDestination(transferId, destination) {
+      const rows = tables.update('file_transfers', (r) => r.id === transferId, {
+        destination: toJson(destination),
+        updated_at: new Date(),
+      });
+      return rows.length > 0;
+    },
     async transition(transferId, from, status, reason) {
       const now = new Date();
       const [row] = tables.update(

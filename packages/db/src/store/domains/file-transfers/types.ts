@@ -14,7 +14,11 @@ export interface FileTransferRecord {
   id: string;
   ownerSubject: string;
   artifactId: string;
-  /** What kind of place it is going: `workspace` (a code project's checkout). */
+  /**
+   * What kind of place it is going: `workspace` (a code project's
+   * checkout), `fileshare` (a network share) or `drive` (a OneDrive or
+   * SharePoint folder).
+   */
   destinationKind: string;
   /** Where, in the shape its kind gives it. */
   destination: Record<string, unknown>;
@@ -58,6 +62,12 @@ export interface FileTransferStore {
    * is in any other state: the worker's cue to stop.
    */
   progress(transferId: string, offsetBytes: number): Promise<boolean>;
+  /**
+   * Replaces where a transfer is going, which is also where its mover
+   * keeps what it must find again at the next piece (an upload session
+   * the destination opened). False when it is not there.
+   */
+  setDestination(transferId: string, destination: Record<string, unknown>): Promise<boolean>;
   /**
    * Moves a transfer that is in one of `from` to `status`, with why
    * (`reason`, null to clear it). `done`, `failed` and `cancelled` stamp

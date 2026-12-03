@@ -1,6 +1,7 @@
 /**
  * The filetransfers/move handler: a stored file on its way into a code
- * workspace's checkout or onto a network share, in the background
+ * workspace's checkout, onto a network share or into a OneDrive or
+ * SharePoint folder, in the background
  * (docs/streaming-uploads-design.md, "Transfers"). The queue message is a
  * bare { transferId } pointer; the file_transfers row says what is moving
  * and where to.
@@ -13,7 +14,9 @@
  *
  * The destination's own count of what has arrived is the truth
  * (worker-sandbox's upload-part, the shares worker's write-part, both a
- * partial file beside the target): a piece that starts elsewhere comes
+ * partial file beside the target; for a drive, Graph's upload session,
+ * whose address is kept on the row sealed under the file's own key): a
+ * piece that starts elsewhere comes
  * back with where to carry on, so a slice that died, a redelivery and a
  * resume after a pause all pick up where the bytes really are. The row's
  * offset is only what the person is shown.
@@ -27,6 +30,8 @@
 import { getDataStore, type ArtifactRecord, type FileTransferRecord } from '@renkei/db';
 import { resolveTenantBlobStore, type BlobStore } from '@renkei/blob-store';
 import {
+  decrypt,
+  encrypt,
   openFileChunks,
   parseSealedFileHeader,
   sealedFileSpan,
@@ -43,6 +48,14 @@ import {
   type WireUploadPart,
 } from '@renkei/sandbox-client';
 import { fsDiscardPart, fsWritePart, type FileshareClientError } from '@renkei/fileshares-client';
+import {
+  graphCancelUploadSession,
+  graphOpenUploadSession,
+  graphSendSessionPiece,
+  UPLOAD_SESSION_PIECE_BYTES,
+} from '@renkei/connector-microsoft';
+import type { AuthedFetch } from '@renkei/delegate-client';
+import { resolveMicrosoftAccess } from './microsoft-access';
 import type { EventHandler } from '../handlers';
 import { insertChatNote } from './chat-note';
 import { logger } from '../logger';
@@ -50,14 +63,17 @@ import { whoIs } from '../log-actor';
 
 const COMPONENT = 'filetransfers/move';
 
-/** One piece handed to the checkout: read, opened and sent as a stream. */
+/** One piece handed to a checkout or a share: read, opened and sent as a stream. */
 export const TRANSFER_PIECE_BYTES = 32 * 1_048_576;
+/** A drive's piece is the size Graph takes in one request, and is held in memory once. */
+const pieceBytesFor = (destination: TransferDestination): number =>
+  destination.kind === 'drive' ? UPLOAD_SESSION_PIECE_BYTES : TRANSFER_PIECE_BYTES;
 /** How long one delivery works before it queues the next: well inside the queue's lease. */
 export const TRANSFER_SLICE_MS = 4 * 60_000;
 /** Deliveries a slice that keeps failing gets before the transfer pauses (the queue's own limit). */
 const LAST_ATTEMPT = 5;
 
-/** Where a transfer goes: a code project's checkout, or a folder's file on a share. */
+/** Where a transfer goes: a code project's checkout, a folder's file on a share, or a drive folder. */
 export type TransferDestination =
   | {
       kind: 'workspace';
@@ -67,10 +83,33 @@ export type TransferDestination =
       /** The chat to tell when it ends, if a chat asked for it. */
       chatId: string | null;
     }
-  | { kind: 'fileshare'; shareId: string; path: string; chatId: string | null };
+  | { kind: 'fileshare'; shareId: string; path: string; chatId: string | null }
+  | {
+      kind: 'drive';
+      /** The Microsoft account whose grant writes it. */
+      accountId: string;
+      driveId: string;
+      parentItemId: string;
+      /** What Graph does when the folder already has the name: rename, replace or fail. */
+      ifNameTaken: string;
+      /** The file's name, which is all a drive folder shows of where it is. */
+      path: string;
+      chatId: string | null;
+    };
+
+/**
+ * What a destination must find again at its next piece, in another
+ * process: a drive's upload session. The handler keeps it on the row,
+ * sealed under the file's key.
+ */
+export interface Kept {
+  value: string | null;
+  keep(value: string | null): Promise<void>;
+}
 
 function destinationOf(transfer: FileTransferRecord): TransferDestination | null {
   const { projectId, workspaceId, shareId, path, chatId } = transfer.destination;
+  const { accountId, driveId, parentItemId, ifNameTaken } = transfer.destination;
   const chat = isString(chatId) ? chatId : null;
   if (!isString(path)) return null;
   if (transfer.destinationKind === 'workspace' && isString(projectId) && isString(workspaceId)) {
@@ -79,12 +118,32 @@ function destinationOf(transfer: FileTransferRecord): TransferDestination | null
   if (transfer.destinationKind === 'fileshare' && isString(shareId)) {
     return { kind: 'fileshare', shareId, path, chatId: chat };
   }
+  if (
+    transfer.destinationKind === 'drive' &&
+    isString(accountId) &&
+    isString(driveId) &&
+    isString(parentItemId)
+  ) {
+    const conflict = isString(ifNameTaken) ? ifNameTaken : 'rename';
+    return {
+      kind: 'drive',
+      accountId,
+      driveId,
+      parentItemId,
+      ifNameTaken: conflict,
+      path,
+      chatId: chat,
+    };
+  }
   return null;
 }
 
+const NOUN = { workspace: 'workspace', fileshare: 'share', drive: 'drive' } as const;
+
 /** The place in a sentence: "the workspace at data/scan.tiff", "the share at /in/scan.tiff". */
 function placeOf(destination: TransferDestination): string {
-  return `the ${destination.kind === 'workspace' ? 'workspace' : 'share'} at ${destination.path}`;
+  if (destination.kind === 'drive') return `the drive folder as ${destination.path}`;
+  return `the ${NOUN[destination.kind]} at ${destination.path}`;
 }
 
 export type OpenedKey = { ok: true; key: Buffer } | { ok: false; lapsed: boolean };
@@ -102,10 +161,11 @@ export interface FileTransferDeps {
     subject: string,
     offset: number,
     total: number,
-    body: ReadableStream<Uint8Array>
+    body: ReadableStream<Uint8Array>,
+    kept: Kept
   ): Promise<PieceAnswer>;
   /** Drops what the destination holds of a file that will not be finished. */
-  discard(destination: TransferDestination, subject: string): Promise<void>;
+  discard(destination: TransferDestination, subject: string, kept: Kept): Promise<void>;
   enqueueNext(transferId: string): Promise<boolean>;
   note(chatId: string, text: string): Promise<void>;
   now(): number;
@@ -156,13 +216,94 @@ function shareFailure(error: FileshareClientError): { status: number; message: s
   };
 }
 
+const moved = (offset: number): PieceAnswer => ({
+  ok: true,
+  val: { offset, done: false, moved: true },
+});
+
+/**
+ * One piece into a drive folder through Graph's upload session. The
+ * session is opened at the file's start and its address kept; a piece
+ * for a session that is not there (never opened, or forgotten by Graph
+ * after days idle) starts the file again.
+ */
+async function sendDrivePiece(
+  destination: Extract<TransferDestination, { kind: 'drive' }>,
+  offset: number,
+  total: number,
+  body: ReadableStream<Uint8Array>,
+  kept: Kept
+): Promise<PieceAnswer> {
+  if (total === 0) {
+    await body.cancel();
+    return { ok: false, status: 400, message: 'An empty file cannot be sent to a drive this way.' };
+  }
+  let uploadUrl = kept.value;
+  if (!uploadUrl) {
+    if (offset !== 0) {
+      await body.cancel();
+      return moved(0);
+    }
+    let auth: AuthedFetch;
+    try {
+      auth = (await resolveMicrosoftAccess(destination.accountId)).auth;
+    } catch (error) {
+      await body.cancel();
+      const message = error instanceof Error ? error.message : String(error);
+      // Disconnected is theirs to mend; anything else may pass.
+      return message.startsWith('no microsoft grant')
+        ? { ok: false, status: 403, message: 'Microsoft is no longer connected. Connect it again.' }
+        : { ok: false, status: 502, message };
+    }
+    const opened = await graphOpenUploadSession(
+      auth,
+      `/drives/${destination.driveId}/items/${destination.parentItemId}:/${encodeURIComponent(destination.path)}:/createUploadSession`,
+      {
+        item: {
+          '@microsoft.graph.conflictBehavior': destination.ifNameTaken,
+          name: destination.path,
+        },
+      },
+      { lane: 'background' }
+    );
+    if (!opened.ok) {
+      await body.cancel();
+      const status = typeof opened.err.cause === 'number' ? opened.err.cause : 502;
+      return { ok: false, status, message: opened.err.message ?? 'Graph did not open an upload.' };
+    }
+    uploadUrl = opened.val;
+    await kept.keep(uploadUrl);
+  }
+  const piece = await collected(chunksOf(body));
+  // fetch sends a view on a plain ArrayBuffer.
+  const bytes = new Uint8Array(piece.byteLength);
+  bytes.set(piece);
+  const sent = await graphSendSessionPiece(uploadUrl, { offset, total, bytes });
+  switch (sent.kind) {
+    case 'taken':
+      return { ok: true, val: { offset: sent.offset, done: false, moved: false } };
+    case 'done':
+      await kept.keep(null);
+      return { ok: true, val: { offset: total, done: true, moved: false } };
+    case 'moved':
+      return moved(sent.offset);
+    case 'gone':
+      await kept.keep(null);
+      return moved(0);
+    default:
+      // 507 is the drive's own "no room".
+      return { ok: false, status: sent.status === 507 ? 413 : sent.status, message: sent.message };
+  }
+}
+
 const defaults: FileTransferDeps = {
   async blobStore() {
     const store = await resolveTenantBlobStore();
     return store.ok ? store.val : null;
   },
   openKey,
-  async sendPiece(destination, subject, offset, total, body) {
+  async sendPiece(destination, subject, offset, total, body, kept) {
+    if (destination.kind === 'drive') return sendDrivePiece(destination, offset, total, body, kept);
     if (destination.kind === 'fileshare') {
       const sent = await fsWritePart({ shareId: destination.shareId, subject }, destination.path, {
         offset,
@@ -177,7 +318,12 @@ const defaults: FileTransferDeps = {
     );
     return sent.ok ? sent : { ok: false, ...clientFailure(sent.err) };
   },
-  async discard(destination, subject) {
+  async discard(destination, subject, kept) {
+    if (destination.kind === 'drive') {
+      if (kept.value) await graphCancelUploadSession(kept.value);
+      await kept.keep(null);
+      return;
+    }
     if (destination.kind === 'fileshare') {
       await fsDiscardPart({ shareId: destination.shareId, subject }, destination.path);
       return;
@@ -265,6 +411,39 @@ function streamOf(source: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array>
 
 async function* nothing(): AsyncGenerator<Uint8Array> {}
 
+/**
+ * What the transfer's destination asked to have kept, opened with the
+ * file's key, and the way to keep something new: on the row's
+ * destination as `session`, sealed so that only who can open the file
+ * can use it.
+ */
+function keptWith(transfer: FileTransferRecord, key: Buffer): Kept {
+  const aad = `filetransfer:${transfer.id}`;
+  const sealed = transfer.destination.session;
+  const open = isString(sealed) ? decrypt(sealed, key, aad) : null;
+  const kept: Kept = {
+    value: open?.ok ? open.val : null,
+    async keep(value) {
+      kept.value = value;
+      const { session: _old, ...rest } = transfer.destination;
+      await getDataStore().fileTransfers.setDestination(
+        transfer.id,
+        value === null ? rest : { ...rest, session: encrypt(value, key, aad) }
+      );
+    },
+  };
+  return kept;
+}
+
+/** The same for a transfer whose slice is not being worked: null when the file's key will not open. */
+async function keptFor(transfer: FileTransferRecord, deps: FileTransferDeps): Promise<Kept | null> {
+  if (!isString(transfer.destination.session)) return null;
+  const artifact = await getDataStore().artifacts.get(transfer.artifactId);
+  if (!artifact) return null;
+  const opened = await deps.openKey(artifact, transfer.ownerSubject);
+  return opened.ok ? keptWith(transfer, opened.key) : null;
+}
+
 /** A slice's fault that the next delivery may not meet: the queue brings it again. */
 class Transient extends Error {}
 
@@ -281,7 +460,16 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     // holds of it goes.
     if (transfer?.status === 'cancelled') {
       const left = destinationOf(transfer);
-      if (left) await deps.discard(left, transfer.ownerSubject).catch(() => undefined);
+      if (left) {
+        const kept = await keptFor(transfer, deps).catch(() => null);
+        await deps
+          .discard(
+            left,
+            transfer.ownerSubject,
+            kept ?? { value: null, keep: async () => undefined }
+          )
+          .catch(() => undefined);
+      }
       return;
     }
     // Paused or ended since this was queued: nothing to move.
@@ -368,11 +556,12 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       }
     }
 
+    const kept = keptWith(transfer, opened.key);
     const deadline = deps.now() + TRANSFER_SLICE_MS;
     let offset = Math.min(transfer.offsetBytes, total);
     try {
       for (;;) {
-        const length = Math.min(TRANSFER_PIECE_BYTES, total - offset);
+        const length = Math.min(pieceBytesFor(destination), total - offset);
         let body: ReadableStream<Uint8Array>;
         if (header && length > 0) {
           const span = sealedFileSpan(header, total, offset, offset + length - 1);
@@ -395,13 +584,20 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
           // An empty file: one piece with nothing in it puts it in place.
           body = streamOf(nothing());
         }
-        const sent = await deps.sendPiece(destination, transfer.ownerSubject, offset, total, body);
+        const sent = await deps.sendPiece(
+          destination,
+          transfer.ownerSubject,
+          offset,
+          total,
+          body,
+          kept
+        );
         if (!sent.ok) {
           if (sent.status === 413) {
             await fail(
-              destination.kind === 'workspace'
-                ? 'The workspace has no room for it.'
-                : 'It is larger than the share may take.',
+              destination.kind === 'fileshare'
+                ? 'It is larger than the share may take.'
+                : `The ${NOUN[destination.kind]} has no room for it.`,
               sent.message
             );
             return;
@@ -438,7 +634,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       await transfers.progress(transferId, offset);
       if (event.attempts >= LAST_ATTEMPT) {
         await pause(
-          `The ${destination.kind === 'workspace' ? 'workspace' : 'share'} could not be reached. Resume it to try again.`,
+          `The ${NOUN[destination.kind]} could not be reached. Resume it to try again.`,
           detail
         );
         return;

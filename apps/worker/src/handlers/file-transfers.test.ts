@@ -3,8 +3,25 @@
  * from where the checkout says the file is, until it is whole or the
  * slice's time is up; a pause or a cancel stops it at the next piece; a
  * lapsed sign-in pauses it with why; and what cannot be put right ends
- * it with a reason and tells the chat that asked.
+ * it with a reason and tells the chat that asked. A drive's upload
+ * session is kept between deliveries, sealed; one Graph forgot starts
+ * the file again.
  */
+
+const graph = {
+  open: jest.fn(),
+  send: jest.fn(),
+  cancel: jest.fn(async (_url: string) => undefined),
+};
+jest.mock('@renkei/connector-microsoft', () => ({
+  UPLOAD_SESSION_PIECE_BYTES: 96 * 320 * 1024,
+  graphOpenUploadSession: (...args: unknown[]) => graph.open(...args),
+  graphSendSessionPiece: (...args: unknown[]) => graph.send(...args),
+  graphCancelUploadSession: (url: string) => graph.cancel(url),
+}));
+jest.mock('./microsoft-access', () => ({
+  resolveMicrosoftAccess: async (accountId: string) => ({ auth: `auth of ${accountId}` }),
+}));
 
 jest.mock('../logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -56,7 +73,7 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
 /** A file in the store sealed as an upload seals it, and a transfer of it queued. */
 async function staged(
   plain: Buffer,
-  extra: { chatId?: string; share?: boolean } = {}
+  extra: { chatId?: string; share?: boolean; drive?: boolean } = {}
 ): Promise<{ transferId: string; artifactId: string }> {
   const artifactId = randomUUID();
   const blobKey = `chat/test/${artifactId}`;
@@ -87,11 +104,13 @@ async function staged(
     id: transferId,
     ownerSubject: 'ann',
     artifactId,
-    destinationKind: extra.share ? 'fileshare' : 'workspace',
+    destinationKind: extra.drive ? 'drive' : extra.share ? 'fileshare' : 'workspace',
     destination: {
-      ...(extra.share
-        ? { shareId: 's1', path: '/in/scan.bin' }
-        : { projectId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
+      ...(extra.drive
+        ? { accountId: 'acct-1', driveId: 'd1', parentItemId: 'folder-1', path: 'scan.bin' }
+        : extra.share
+          ? { shareId: 's1', path: '/in/scan.bin' }
+          : { projectId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
       ...(extra.chatId ? { chatId: extra.chatId } : {}),
     },
     filename: 'scan.bin',
@@ -140,7 +159,7 @@ function event(transferId: string, attempts = 1): ClaimedEvent {
   return { id: 'e1', source: 'filetransfers', type: 'move', payload: { transferId }, attempts };
 }
 
-function handler(overrides: Partial<FileTransferDeps>) {
+function handler(overrides: Partial<FileTransferDeps> = {}) {
   const queued: string[] = [];
   const notes: string[] = [];
   const discarded: string[] = [];
@@ -261,6 +280,93 @@ describe('a transfer into a workspace', () => {
     expect(target.state.held.equals(plain)).toBe(true);
     expect(target.state.sentTo).toBe('fileshare:/in/scan.bin as ann');
     expect(notes).toEqual(['"scan.bin" is in the share at /in/scan.bin.']);
+  });
+
+  describe('into a drive folder', () => {
+    const SESSION = 'https://up.example/session-1';
+    /** Graph's side of a session: what it holds, and the pieces it was sent. */
+    function session(total: number) {
+      const ranges: string[] = [];
+      const state = { held: Buffer.alloc(0), ranges };
+      graph.send.mockImplementation(
+        async (_url: string, piece: { offset: number; bytes: Uint8Array }) => {
+          state.ranges.push(`${piece.offset}+${piece.bytes.byteLength}`);
+          if (piece.offset !== state.held.byteLength) {
+            return { kind: 'moved', offset: state.held.byteLength };
+          }
+          state.held = Buffer.concat([state.held, piece.bytes]);
+          return state.held.byteLength === total
+            ? { kind: 'done', item: { id: 'item-1' } }
+            : { kind: 'taken', offset: state.held.byteLength };
+        }
+      );
+      return state;
+    }
+    beforeEach(() => {
+      graph.open.mockReset().mockResolvedValue({ ok: true, val: SESSION });
+      graph.send.mockReset();
+      graph.cancel.mockClear();
+    });
+
+    it('opens one upload, keeps its address sealed, and carries on in it next time', async () => {
+      const piece = 96 * 320 * 1024;
+      const plain = randomBytes(piece + 5 * MIB);
+      const { transferId } = await staged(plain, { drive: true, chatId: 'c1' });
+      const graphSide = session(plain.byteLength);
+      let clock = 0;
+      // The slice's time is up after its first piece.
+      const { handle, notes } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
+
+      await handle(event(transferId));
+      const between = await store.fileTransfers.get(transferId);
+      expect(between).toMatchObject({ status: 'running', offsetBytes: piece });
+      expect(typeof between?.destination.session).toBe('string');
+      expect(JSON.stringify(between?.destination)).not.toContain('up.example');
+
+      await handle(event(transferId));
+      expect(graph.open).toHaveBeenCalledTimes(1);
+      expect(graph.open.mock.calls[0]).toEqual([
+        'auth of acct-1',
+        '/drives/d1/items/folder-1:/scan.bin:/createUploadSession',
+        { item: { '@microsoft.graph.conflictBehavior': 'rename', name: 'scan.bin' } },
+        { lane: 'background' },
+      ]);
+      expect(graph.send.mock.calls.every(([url]) => url === SESSION)).toBe(true);
+      expect(graphSide.ranges).toEqual([`0+${piece}`, `${piece}+${5 * MIB}`]);
+      expect(graphSide.held.equals(plain)).toBe(true);
+      const after = await store.fileTransfers.get(transferId);
+      expect(after).toMatchObject({ status: 'done', offsetBytes: plain.byteLength });
+      expect(after?.destination.session).toBeUndefined();
+      expect(notes).toEqual(['"scan.bin" is in the drive folder as scan.bin.']);
+    });
+
+    it('starts the file again in a new upload when Graph has forgotten the old one', async () => {
+      const plain = randomBytes(2 * MIB);
+      const { transferId } = await staged(plain, { drive: true });
+      const { handle } = handler();
+      graph.send.mockResolvedValueOnce({ kind: 'gone' });
+      graph.send.mockResolvedValue({ kind: 'done', item: {} });
+      await handle(event(transferId));
+      expect(graph.open).toHaveBeenCalledTimes(2);
+      expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+    });
+
+    it('a cancel ends the upload at Graph', async () => {
+      const piece = 96 * 320 * 1024;
+      const { transferId } = await staged(randomBytes(piece + 10), { drive: true });
+      session(piece + 10);
+      let clock = 0;
+      const { handle } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
+      await handle(event(transferId));
+      await store.fileTransfers.transition(transferId, ['running'], 'cancelled', null);
+      const real = createFileTransferHandler({
+        blobStore: async () => blobs,
+        openKey: async () => ({ ok: true, key: KEY }),
+      });
+      await real(event(transferId));
+      expect(graph.cancel).toHaveBeenCalledWith(SESSION);
+      expect((await store.fileTransfers.get(transferId))?.destination.session).toBeUndefined();
+    });
   });
 
   it('removes what the checkout holds once it is cancelled', async () => {

@@ -126,6 +126,19 @@ export const fileTransferScenarios: Scenario<DataStore>[] = [
     }),
   },
   {
+    method: 'fileTransfers.setDestination',
+    name: 'where it is going is replaced whole; one that is not there says so',
+    fixture,
+    run: async (store) => ({
+      set: await store.fileTransfers.setDestination(TRANSFER.running, {
+        driveId: 'd1',
+        session: 'sealed',
+      }),
+      missing: await store.fileTransfers.setDestination(uid(99), {}),
+      after: settled(await store.fileTransfers.get(TRANSFER.running)),
+    }),
+  },
+  {
     method: 'fileTransfers.transition',
     name: 'from a named state only; an end is stamped, a resume clears the reason',
     fixture,

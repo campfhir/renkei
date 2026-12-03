@@ -60,6 +60,15 @@ export function postgresFileTransfers(db: () => Kysely<DB>): FileTransferStore {
         .executeTakeFirst();
       return row !== undefined;
     },
+    async setDestination(transferId, destination) {
+      const row = await db()
+        .updateTable('file_transfers')
+        .set({ destination: JSON.stringify(destination), updated_at: sql<Date>`NOW()` })
+        .where('id', '=', transferId)
+        .returning('id')
+        .executeTakeFirst();
+      return row !== undefined;
+    },
     async transition(transferId, from, status, reason) {
       if (from.length === 0) return null;
       const row = await db()
