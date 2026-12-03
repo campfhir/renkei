@@ -27,10 +27,10 @@ describe('what a person may do with a transfer', () => {
     expect(actionsFor('cancelled')).toEqual([]);
   });
 
-  it('only a resume has the worker pick it up again', () => {
+  it('a resume and a cancel tell the worker; a pause does not', () => {
     expect(moveFor('resume')).toMatchObject({ to: 'queued', requeue: true });
     expect(moveFor('pause')).toMatchObject({ to: 'paused', requeue: false });
-    expect(moveFor('cancel')).toMatchObject({ to: 'cancelled', requeue: false });
+    expect(moveFor('cancel')).toMatchObject({ to: 'cancelled', requeue: true });
   });
 
   it('says why a press did nothing', () => {

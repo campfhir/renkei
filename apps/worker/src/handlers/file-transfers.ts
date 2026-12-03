@@ -18,7 +18,8 @@
  * offset is only what the person is shown.
  *
  * A transfer the person paused or cancelled stops at the next piece
- * (`progress` says so). A key that will not open because their sign-in
+ * (`progress` says so); a cancel queues one more message, and that
+ * delivery removes the partial file. A key that will not open because their sign-in
  * lapsed pauses it with the reason; resuming is theirs.
  */
 
@@ -34,7 +35,12 @@ import {
 import { delegateClient } from '@renkei/delegate-client';
 import { isRecord, isString } from '@renkei/guards';
 import { webhookEventsQueue } from '@renkei/queue';
-import { clientFailure, sbWorkspaceUploadPart, type WireUploadPart } from '@renkei/sandbox-client';
+import {
+  clientFailure,
+  sbWorkspaceUploadCancel,
+  sbWorkspaceUploadPart,
+  type WireUploadPart,
+} from '@renkei/sandbox-client';
 import type { EventHandler } from '../handlers';
 import { insertChatNote } from './chat-note';
 import { logger } from '../logger';
@@ -79,6 +85,8 @@ export interface FileTransferDeps {
     total: number,
     body: ReadableStream<Uint8Array>
   ): Promise<PieceAnswer>;
+  /** Drops what the checkout holds of a file that will not be finished. */
+  discard(destination: WorkspaceDestination): Promise<void>;
   enqueueNext(transferId: string): Promise<boolean>;
   note(chatId: string, text: string): Promise<void>;
   now(): number;
@@ -124,6 +132,12 @@ const defaults: FileTransferDeps = {
       { id: destination.workspaceId, path: destination.path, offset, total, body }
     );
     return sent.ok ? sent : { ok: false, ...clientFailure(sent.err) };
+  },
+  async discard(destination) {
+    await sbWorkspaceUploadCancel(
+      { subject: `code-project:${destination.projectId}` },
+      { id: destination.workspaceId, path: destination.path }
+    );
   },
   async enqueueNext(transferId) {
     return (await enqueueFileTransfer(transferId)).ok;
@@ -214,7 +228,15 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     const transferId = isString(payload.transferId) ? payload.transferId : '';
     const transfers = getDataStore().fileTransfers;
     const transfer = transferId ? await transfers.get(transferId) : null;
-    // Paused, cancelled or ended since this was queued: nothing to move.
+    // A cancelled one is told here once more, after any slice that was
+    // in hand (a transfer's messages never overlap): what the checkout
+    // holds of it goes.
+    if (transfer?.status === 'cancelled') {
+      const left = transfer.destinationKind === 'workspace' ? workspaceDestination(transfer) : null;
+      if (left) await deps.discard(left).catch(() => undefined);
+      return;
+    }
+    // Paused or ended since this was queued: nothing to move.
     if (!transfer || (transfer.status !== 'queued' && transfer.status !== 'running')) {
       return 'skipped';
     }

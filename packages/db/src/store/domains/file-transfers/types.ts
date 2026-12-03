@@ -47,6 +47,12 @@ export interface FileTransferStore {
   /** One person's transfers, the newest first (ties by id), up to `limit`. */
   listByOwner(ownerSubject: string, limit: number): Promise<FileTransferRecord[]>;
   /**
+   * Unfinished transfers (`queued`, `running` or `paused`) nothing has
+   * touched since `before`, the longest idle first (ties by id), up to
+   * `limit`: what the expiry sweep cancels.
+   */
+  listIdle(before: Date, limit: number): Promise<FileTransferRecord[]>;
+  /**
    * Notes that a `queued` or `running` transfer has reached
    * `offsetBytes`, and that it is running. False when it is not there or
    * is in any other state: the worker's cue to stop.

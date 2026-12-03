@@ -41,6 +41,21 @@ export function memoryFileTransfers(tables: MemoryTables): FileTransferStore {
         limit
       ).map(fileTransferFromRow);
     },
+    async listIdle(before, limit) {
+      return page(
+        orderBy(
+          tables.select(
+            'file_transfers',
+            (r) =>
+              (r.status === 'queued' || r.status === 'running' || r.status === 'paused') &&
+              new Date(r.updated_at).getTime() < before.getTime()
+          ),
+          [(r) => r.updated_at],
+          [(r) => r.id]
+        ),
+        limit
+      ).map(fileTransferFromRow);
+    },
     async progress(transferId, offsetBytes) {
       const rows = tables.update(
         'file_transfers',

@@ -1234,6 +1234,15 @@ export interface WireUploadPart {
   created?: boolean;
 }
 
+/** Drops what has arrived of an upload in pieces to `path`; the checkout's files are not touched. */
+export async function sbWorkspaceUploadCancel(
+  target: SandboxTarget,
+  input: { id: string; path: string }
+): Promise<ClientResult<void>> {
+  const result = await workspaceCall('upload-cancel', target, input);
+  return result.ok ? { ok: true, val: undefined } : result;
+}
+
 /** One piece of a file may take this long: it is streamed, and a slow sender is not a dead one. */
 const UPLOAD_PART_TIMEOUT_MS = 10 * 60_000;
 

@@ -28,14 +28,25 @@ export function formatByteSize(bytes: number): string {
   return `${bytes}`;
 }
 
+const PB = 1_125_899_906_842_624;
+
 /**
- * A size for a person to read at a glance, rounded: "812 B", "2.5 MB",
- * "3 GB", "1.2 TB". One decimal past a kilobyte, dropped when it is zero.
+ * A size for a person to read at a glance, rounded to the largest unit
+ * it reaches: "812 B", "2.5 MB", "3 GB", "1.2 TB", "4 PB". One decimal
+ * past a kilobyte, dropped when it is zero.
  */
 export function readableByteSize(bytes: number): string {
   if (bytes < KB) return `${bytes} B`;
   const [unit, name] =
-    bytes < MB ? [KB, 'KB'] : bytes < GB ? [MB, 'MB'] : bytes < TB ? [GB, 'GB'] : [TB, 'TB'];
+    bytes < MB
+      ? [KB, 'KB']
+      : bytes < GB
+        ? [MB, 'MB']
+        : bytes < TB
+          ? [GB, 'GB']
+          : bytes < PB
+            ? [TB, 'TB']
+            : [PB, 'PB'];
   const rounded = Math.round((bytes / unit) * 10) / 10;
   return `${rounded} ${name}`;
 }

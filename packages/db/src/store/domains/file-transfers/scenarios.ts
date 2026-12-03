@@ -96,6 +96,18 @@ export const fileTransferScenarios: Scenario<DataStore>[] = [
     }),
   },
   {
+    method: 'fileTransfers.listIdle',
+    name: 'unfinished and untouched since a moment, the longest idle first, ties by id',
+    fixture,
+    run: async (store) => ({
+      // queued (day 1), then running and paused (both day 3); done and day 5 are out.
+      idle: (await store.fileTransfers.listIdle(at(4), 10)).map((t) => t.id),
+      one: (await store.fileTransfers.listIdle(at(4), 1)).map((t) => t.id),
+      everyone: (await store.fileTransfers.listIdle(at(9), 10)).map((t) => t.id),
+      none: await store.fileTransfers.listIdle(at(1), 10),
+    }),
+  },
+  {
     method: 'fileTransfers.progress',
     name: 'a queued or running one moves on and runs; any other is left and says so',
     fixture,

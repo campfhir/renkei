@@ -135,9 +135,13 @@ function event(transferId: string, attempts = 1): ClaimedEvent {
 function handler(overrides: Partial<FileTransferDeps>) {
   const queued: string[] = [];
   const notes: string[] = [];
+  const discarded: string[] = [];
   const handle = createFileTransferHandler({
     blobStore: async () => blobs,
     openKey: async () => ({ ok: true, key: KEY }),
+    discard: async (destination) => {
+      discarded.push(destination.path);
+    },
     enqueueNext: async (id) => {
       queued.push(id);
       return true;
@@ -148,7 +152,7 @@ function handler(overrides: Partial<FileTransferDeps>) {
     now: () => 0,
     ...overrides,
   });
-  return { handle, queued, notes };
+  return { handle, queued, notes, discarded };
 }
 
 describe('a transfer into a workspace', () => {
@@ -237,6 +241,16 @@ describe('a transfer into a workspace', () => {
     expect(queued).toEqual([]);
     expect(await handle(event(transferId))).toBe('skipped');
     expect((await store.fileTransfers.get(transferId))?.status).toBe('paused');
+  });
+
+  it('removes what the checkout holds once it is cancelled', async () => {
+    const { transferId } = await staged(randomBytes(10));
+    await store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
+    const target = checkout(10);
+    const { handle, discarded } = handler({ sendPiece: target.sendPiece });
+    await handle(event(transferId));
+    expect(target.state.pieces).toBe(0);
+    expect(discarded).toEqual(['data/scan.bin']);
   });
 
   it('pauses with why when the sign-in has lapsed', async () => {

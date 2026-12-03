@@ -38,6 +38,18 @@ export function postgresFileTransfers(db: () => Kysely<DB>): FileTransferStore {
         .execute();
       return rows.map(fileTransferFromRow);
     },
+    async listIdle(before, limit) {
+      const rows = await db()
+        .selectFrom('file_transfers')
+        .selectAll()
+        .where('status', 'in', ['queued', 'running', 'paused'])
+        .where('updated_at', '<', before)
+        .orderBy('updated_at')
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map(fileTransferFromRow);
+    },
     async progress(transferId, offsetBytes) {
       const row = await db()
         .updateTable('file_transfers')

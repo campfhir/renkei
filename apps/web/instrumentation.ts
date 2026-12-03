@@ -175,6 +175,11 @@ export async function register() {
     // and its staged parts dropped. See lib/uploads/uploads.ts.
     const { startUploadExpirySweep } = await import('@/lib/uploads/uploads');
     startUploadExpirySweep();
+
+    // A transfer nothing has moved for a week is cancelled and what it
+    // left in the workspace cleared. See lib/transfers/transfers.ts.
+    const { startTransferExpirySweep } = await import('@/lib/transfers/transfers');
+    startTransferExpirySweep();
   }
 }
 

@@ -48,7 +48,7 @@ export function isTransferAction(value: unknown): value is TransferAction {
 export interface TransferMove {
   from: readonly TransferStatus[];
   to: TransferStatus;
-  /** The worker has to be told to pick it up again. */
+  /** The worker has to be told: to pick it up again, or to clear away what a cancelled one left. */
   requeue: boolean;
 }
 
@@ -56,7 +56,7 @@ const MOVES: Record<TransferAction, TransferMove> = {
   pause: { from: ['queued', 'running'], to: 'paused', requeue: false },
   // A failed one may be tried again: the workspace keeps what arrived.
   resume: { from: ['paused', 'failed'], to: 'queued', requeue: true },
-  cancel: { from: ['queued', 'running', 'paused'], to: 'cancelled', requeue: false },
+  cancel: { from: ['queued', 'running', 'paused'], to: 'cancelled', requeue: true },
 };
 
 export function moveFor(action: TransferAction): TransferMove {

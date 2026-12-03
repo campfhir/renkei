@@ -186,7 +186,7 @@ export async function actOnTransfer(
   const about = { component: COMPONENT, ...acting, transferId, file: record.filename, action };
   if (move.requeue) {
     const queued = await enqueue(transferId);
-    if (!queued.ok) {
+    if (!queued.ok && action === 'resume') {
       await transfers.transition(
         transferId,
         ['queued'],
@@ -199,7 +199,52 @@ export async function actOnTransfer(
       );
       return refused(503, 'queue', 'The transfer could not be queued. Try again.');
     }
+    // A cancel that could not be queued is still a cancel: the partial
+    // file stays until the sandbox prunes it.
   }
   logger.info('{actor} asked to {action} the transfer of "{file}"', about);
   return ok(transferView(moved));
+}
+
+/** An unfinished transfer nothing has touched for this long is cancelled. */
+export const TRANSFER_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+const EXPIRY_SWEEP_MS = 60 * 60 * 1000;
+
+/** Cancels transfers idle past the limit and has the worker clear what they left; answers how many. */
+export async function cancelIdleTransfers(now = Date.now(), limit = 50): Promise<number> {
+  const transfers = getDataStore().fileTransfers;
+  const idle = await transfers.listIdle(new Date(now - TRANSFER_IDLE_MS), limit);
+  let cancelled = 0;
+  for (const record of idle) {
+    const moved = await transfers.transition(
+      record.id,
+      ['queued', 'running', 'paused'],
+      'cancelled',
+      'It made no progress for 7 days.'
+    );
+    if (!moved) continue;
+    cancelled += 1;
+    await enqueue(record.id);
+  }
+  if (cancelled > 0) {
+    logger.info('{count} transfer(s) idle for 7 days were cancelled', {
+      component: COMPONENT,
+      count: cancelled,
+    });
+  }
+  return cancelled;
+}
+
+/** The hourly sweep (instrumentation.ts); answers how to stop it. */
+export function startTransferExpirySweep(intervalMs = EXPIRY_SWEEP_MS): () => void {
+  const timer = setInterval(() => {
+    cancelIdleTransfers().catch((error: unknown) => {
+      logger.error('the sweep of idle transfers failed; nothing was cancelled: {error}', {
+        component: COMPONENT,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  }, intervalMs);
+  timer.unref?.();
+  return () => clearInterval(timer);
 }

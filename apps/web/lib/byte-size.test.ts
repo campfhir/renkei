@@ -61,5 +61,7 @@ describe('readableByteSize', () => {
     expect(readableByteSize(2621451)).toBe('2.5 MB');
     expect(readableByteSize(3 * 1_073_741_824)).toBe('3 GB');
     expect(readableByteSize(1.25 * 1_099_511_627_776)).toBe('1.3 TB');
+    expect(readableByteSize(1024 * 1_099_511_627_776)).toBe('1 PB');
+    expect(readableByteSize(1_048_575)).toBe('1024 KB');
   });
 });
