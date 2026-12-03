@@ -26,7 +26,7 @@
  */
 
 import type { LlmToolDef } from '@renkei/agent-llm';
-import { listServers, slugOfCapabilityKey } from '@renkei/connector-mcp';
+import { listServers, mcpCapabilityKey, slugOfCapabilityKey } from '@renkei/connector-mcp';
 import { HttpMcpClient, mintRunToken, revokeRunToken, type McpClient } from '@renkei/mcp-client';
 import type { McpToolInfo } from '@renkei/mcp-client';
 import { listAvailableTools, type ToolDescriptor } from '@/lib/mcp-tools/tool-catalog';
@@ -128,11 +128,10 @@ export interface DiscoverableTool {
 }
 
 /**
- * A remote MCP server's tools are always among a chat's candidates (never
- * core, so never offered up front): the person chose to connect the server,
- * and find_tools by its name or description is how the model reaches it.
- * Switching one off is the org's (`enabled`, audiences) or the person's
- * (disconnect, hide a tool) — not a per-chat toggle.
+ * Whether a connector key is a remote MCP server's (`mcp-<slug>`). A server
+ * is a connector like any other: the person added it, a chat switches it on
+ * in its Tools dialog under the server's own name, and then its tools are
+ * found with find_tools (never core, so never offered up front).
  */
 export function isMcpServerConnector(connector: string | null): boolean {
   return connector !== null && slugOfCapabilityKey(connector) !== null;
@@ -173,13 +172,7 @@ export function partitionChatTools(
   for (const descriptor of catalog) {
     if (descriptor.appOnly) continue;
     const always = CHAT_ALWAYS_TOOLS.includes(descriptor.name);
-    if (
-      !always &&
-      (!descriptor.connector ||
-        !(wanted.has(descriptor.connector) || isMcpServerConnector(descriptor.connector)))
-    ) {
-      continue;
-    }
+    if (!always && (!descriptor.connector || !wanted.has(descriptor.connector))) continue;
     const live = byName.get(descriptor.name);
     if (!live) continue;
     const def: LlmToolDef = {
@@ -233,6 +226,11 @@ export interface ConnectorOption {
   key: string;
   count: number;
   core: boolean;
+  /**
+   * What to call it where the catalog has no name for the key: a remote
+   * MCP server's own name, as its admin wrote it.
+   */
+  label?: string;
 }
 
 /** The picker's data: connectors the person can offer, with tool counts. */
@@ -243,12 +241,25 @@ export async function listChatConnectors(subject: string): Promise<ConnectorOpti
     if (descriptor.appOnly || descriptor.name.endsWith(PREVIEW_SUFFIX)) continue;
     if (!descriptor.connector) continue;
     if (CHAT_ALWAYS_TOOLS.includes(descriptor.name)) continue;
-    // Remote MCP servers are not picked per chat (isMcpServerConnector).
-    if (isMcpServerConnector(descriptor.connector)) continue;
     counts.set(descriptor.connector, (counts.get(descriptor.connector) ?? 0) + 1);
   }
+  // A remote MCP server goes by its own name; an unreadable server list
+  // leaves its key, which still switches it on.
+  const anyServer = [...counts.keys()].some(isMcpServerConnector);
+  const servers = anyServer ? await listServers() : null;
+  const names = new Map(
+    (servers?.ok ? servers.val : []).map((server) => [mcpCapabilityKey(server.slug), server.name])
+  );
   return [...counts.entries()]
-    .map(([key, count]) => ({ key, count, core: CHAT_CORE_CONNECTORS.includes(key) }))
+    .map(([key, count]) => {
+      const label = names.get(key);
+      return {
+        key,
+        count,
+        core: CHAT_CORE_CONNECTORS.includes(key),
+        ...(label ? { label } : {}),
+      };
+    })
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 
@@ -334,7 +345,6 @@ export async function resolveChatToolSurface(input: {
       !routing.blockedPreviews.has(descriptor.name) &&
       !routing.hidden.has(descriptor.name) &&
       (CHAT_ALWAYS_TOOLS.includes(descriptor.name) ||
-        isMcpServerConnector(descriptor.connector) ||
         (descriptor.connector !== null && input.config.connectors.includes(descriptor.connector)))
   );
   if (candidates.length === 0) {

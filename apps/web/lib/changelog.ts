@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-03',
     entries: [
       {
+        kind: 'added',
+        title: 'MCP servers on an organization credential, with a check that lists their tools',
+        detail:
+          'An admin can reach a server with a token, an API key, a sign-in or an OAuth client ID and secret that the organization holds, and give it a picture. Check tries that credential and says how many tools the server lists; a server that lists none is called out.',
+      },
+      {
+        kind: 'changed',
+        title: 'Each MCP server is a connector of its own',
+        detail:
+          "A server your organization lists is found under its own name and icon in Add connector, has its own card, and is switched on per chat in Tools like Jira or Confluence. An open server, or one on the organization's account, is yours once you add it.",
+      },
+      {
         kind: 'changed',
         title: 'Salesforce starter blocks install CLI 2.161',
         detail:

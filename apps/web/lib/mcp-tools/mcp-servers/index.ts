@@ -21,7 +21,12 @@
  */
 
 import type { McpServer, StandardSchemaWithJSON } from '@modelcontextprotocol/server';
-import { McpAuthRequired, namespacedToolName, type McpListedTool } from '@renkei/connector-mcp';
+import {
+  McpAuthRequired,
+  namespacedToolName,
+  type McpAuthMode,
+  type McpListedTool,
+} from '@renkei/connector-mcp';
 import { getServer } from '@renkei/connector-mcp';
 import type { MCPToolContext } from '../common';
 import { callerFields } from '../common';
@@ -36,6 +41,8 @@ export interface McpServerRegistration {
   name: string;
   url: string;
   transport: 'streamable_http' | 'sse';
+  /** Whose credential a call carries; the delegate decides, this words the refusals. */
+  authMode?: McpAuthMode;
   tools: McpListedTool[];
 }
 

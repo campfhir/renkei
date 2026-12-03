@@ -26,6 +26,9 @@ export function postgresToolSurface(db: () => Kysely<DB>): ToolSurfaceStore {
           UNION ALL
           SELECT MAX(fetched_at) FROM mcp_user_tool_lists
             WHERE subject = ${subject}
+          UNION ALL
+          SELECT MAX(updated_at) FROM user_preferences
+            WHERE subject = ${subject} AND key = 'connectors'
         ) AS sources
       `.execute(db());
       return row.rows[0]?.version ?? null;

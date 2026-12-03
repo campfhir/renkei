@@ -24,6 +24,14 @@ export function connectorLabel(key: string): string {
   return CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === key)?.label ?? key;
 }
 
+/**
+ * What a row is called: the name it came with (a remote MCP server's, as
+ * its admin wrote it), else the catalog's.
+ */
+export function optionLabel(option: Pick<ConnectorOption, 'key' | 'label'>): string {
+  return option.label ?? connectorLabel(option.key);
+}
+
 /** What the dialog is given by the page that holds it. */
 export interface ToolsDialogProps {
   /** The chat's (or project's) own list; null = nothing chosen. */
@@ -208,7 +216,7 @@ export function shownOptions(state: ToolsDialogState): ConnectorOption[] | null 
   if (!needle) return state.options;
   return state.options.filter(
     (option) =>
-      connectorLabel(option.key).toLowerCase().includes(needle) ||
+      optionLabel(option).toLowerCase().includes(needle) ||
       option.key.toLowerCase().includes(needle)
   );
 }

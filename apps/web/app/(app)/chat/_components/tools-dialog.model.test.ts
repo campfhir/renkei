@@ -7,6 +7,7 @@ import {
   listView,
   missingLocked,
   needsConnectors,
+  optionLabel,
   saveDefaultConnectors,
   toggledTools,
   toolsDialogReducer,
@@ -130,6 +131,18 @@ describe('searching', () => {
     const state = toolsDialogReducer(loaded(), { type: 'filterChanged', filter: 'renkei s' });
     const view = listView(state);
     expect(view.kind === 'rows' && view.rows.map((row) => row.key)).toContain('sandbox');
+  });
+
+  test('a remote MCP server goes by the name its admin gave it, and is found by it', () => {
+    const keeper = { ...option('mcp-keeper_docs'), label: 'Keeper Docs' };
+    expect(optionLabel(keeper)).toBe('Keeper Docs');
+    expect(optionLabel(option('sandbox'))).toBe('Renkei sandbox');
+    const state = fold(
+      { type: 'connectorsLoaded', answer: { ...answer, connectors: [option('cards'), keeper] } },
+      { type: 'filterChanged', filter: 'keeper d' }
+    );
+    const view = listView(state);
+    expect(view.kind === 'rows' && view.rows.map((row) => row.key)).toEqual(['mcp-keeper_docs']);
   });
 
   test('says nothing matches, and emptied shows everything again', () => {

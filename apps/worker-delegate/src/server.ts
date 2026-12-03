@@ -27,7 +27,8 @@
  *                     — the sweep's orphan prune.
  *
  * Token ops (grants.ts): api (raw, streaming), oauth/exchange,
- * grant/commit, grant/store, grant/describe, grant/revoke, grant/delete.
+ * grant/commit, grant/store, grant/describe, grant/revoke, grant/delete,
+ * mcp/commit-org.
  * Connector workers (forward.ts): forward/<connector>/<op>.
  * Git for code workspaces (git.ts): grant/git-ticket, and /git/<ticket>/….
  */
@@ -494,6 +495,8 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
     'grant/git-ticket': (body, response) => git.issue(body, response),
     // Discovery and client registration for a remote MCP server's connect flow.
     'mcp/prepare': (body, response) => mcp.prepare(body, response),
+    // An admin's sign-in for everybody, sealed with the deployment key.
+    'mcp/commit-org': (body, response) => grants.commitShared(body, response),
   };
 
   const scopeFor = (context: CallContext): KeyRequestScope => ({
