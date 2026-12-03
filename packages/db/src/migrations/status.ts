@@ -227,6 +227,7 @@ export const EXPECTED_MIGRATIONS = [
   '201-pr-subscription-wakes',
   '202-sandbox-build',
   '203-background-activity',
+  '204-salesforce-ci-blocks-cli',
 ];
 
 export interface MigrationStatus {

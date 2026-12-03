@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-03',
     entries: [
       {
+        kind: 'changed',
+        title: 'Salesforce starter blocks install CLI 2.161',
+        detail:
+          'The two Salesforce pipeline blocks are published again as v2 with the newer CLI, where an organization has not changed its copy. A pipeline built from v1 keeps v1 until it is updated.',
+      },
+      {
+        kind: 'changed',
+        title: 'Code sandboxes come with pnpm 12 and a newer Salesforce CLI',
+        detail:
+          "A code workspace's pnpm is now 12 (a project that names another pnpm in packageManager still gets that one), and the Salesforce CLI is 2.161.",
+      },
+      {
         kind: 'fixed',
         title: 'Pressing a notification opens its chat',
         detail:
