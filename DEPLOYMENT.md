@@ -965,12 +965,14 @@ server {
   ssl_ciphers HIGH:!aNULL:!MD5;
   ssl_prefer_server_ciphers on;
 
-  # /api/upload/{slotId} receives RAW file bytes (the out-of-band upload
-  # endpoint the *_request_*_upload tools mint) — the default 20 MB
-  # attachment cap needs headroom here. Without this, nginx's 1 MB default
-  # rejects any real file with an HTML 413.
-  client_max_body_size 32m;
-  client_body_timeout 60s;
+  # The largest request body is one part of an upload: 100 MiB,
+  # whatever the file's size (see "Large files through
+  # the proxy" below). The same bound covers a one-request upload to
+  # /api/upload/{slotId}, which takes at most the direct attachment
+  # limit (100 MB at most). Without this, nginx's 1 MB default rejects
+  # any real file with an HTML 413.
+  client_max_body_size 128m;
+  client_body_timeout 300s;
 
   # Security headers
   add_header Strict-Transport-Security "max-age=31536000" always;
@@ -993,12 +995,65 @@ server {
     # should never be the layer that gives up first.
     proxy_read_timeout 120s;
     proxy_send_timeout 120s;
-    # Optional for very large uploads: stream the body to the app instead
-    # of buffering it to disk first.
-    # proxy_request_buffering off;
+  }
+
+  # Uploads in parts and downloads: bytes pass straight through, in both
+  # directions, and a slow link gets the time one part needs.
+  location ~ ^/api/(uploads/|upload/[^/]+/parts/|chat/attachments/) {
+    proxy_pass http://jira_mcp;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_max_temp_file_size 0;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
   }
 }
 ```
+
+### Large files through the proxy
+
+A file of any size reaches the app as parts of at most 100 MiB
+(`docs/streaming-uploads-design.md`), each its own `PUT`, three at a
+time for one upload. What the proxy has to allow follows from that, not
+from the "Largest upload" setting:
+
+- **Body size**: one part and a little over — `client_max_body_size
+128m`. Raising "Largest upload" to terabytes needs no change here.
+- **Do not buffer** the part routes (`/api/uploads/…/parts/…`,
+  `/api/upload/{slot}/parts/…`) or downloads (`/api/chat/attachments/…`):
+  with `proxy_request_buffering` on, every part is written to the
+  proxy's disk before the app sees a byte; with `proxy_buffering` on and
+  a temp file allowed, a terabyte download is spooled to the proxy's
+  disk as fast as the app can send it.
+- **Timeouts** are per request, and a request is one part or one
+  download. A 100 MiB part on a 5 Mbit/s uplink takes about three
+  minutes, so give the part routes 300–600s of `client_body_timeout`
+  and `proxy_send_timeout`/`proxy_read_timeout`. `proxy_read_timeout`
+  counts the gap between two reads, not the whole download, so it does
+  not cut a long download that is still moving.
+- **Resuming**: a download answers `Range` and `If-Range`; pass both
+  headers through (nginx does by default) and do not cache these
+  responses. An upload that lost a part sends that part again; nothing
+  at the proxy has to remember it.
+- **Pausing and the session**: every part and every range request is
+  checked against the session, so a sign-in that lapses mid-file stops
+  it until the person signs in again; the parts already stored are kept
+  for a week.
+- Any other proxy needs the same four things: a body limit of 128 MB
+  or more, no request or response buffering on those paths, idle
+  timeouts of minutes, and `Range` passed through. Azure Front Door and
+  Application Gateway cap a request body (check the SKU's limit against
+  100 MiB) and close a connection idle past their own timeout.
+
+Storage is bounded per person, not per organization: "Storage per
+person" under Settings (100GB by default, 0 for no limit) is how much
+one person's files may add up to. Size the blob account for the people
+you have, and for the transfers a worker moves at once.
 
 ### The out-of-band upload endpoint
 
@@ -1028,6 +1083,13 @@ the request's origin is used) for the minted URLs to be reachable.
   check `client_max_body_size` (nginx's default is 1 MB).
 - Check `proxy_read_timeout`/`proxy_send_timeout` cover the app's upload
   budget (120s).
+- A large upload that fails part after part with 413: the body limit is
+  below one part (100 MiB). One that stalls and then fails with 408 or
+  504: the part routes' timeouts are shorter than a part takes on that
+  link.
+- "The file is … and you have … left of …": the person is at "Storage
+  per person"; they delete files under Artifacts, or an admin raises
+  the setting.
 - A 410 from the upload endpoint means the slot expired (15 minutes), was
   already used, or the token is wrong — mint a fresh one.
 - The app itself aborts stalled upstream calls at 15s (reads) / 120s

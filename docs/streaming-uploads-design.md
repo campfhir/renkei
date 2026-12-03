@@ -80,15 +80,44 @@ and the sections below still describe the first idea in places:
 - **A lapsed sign-in pauses a transfer and it stays paused** until the
   person resumes it; it does not resume by itself.
 
-Not built yet: "make a copy I own" of a large file as a transfer (it
-re-seals the bytes under a new key, which today only the web app's
-upload code can do; the worker would need that code shared with it);
-the executor signature (`{ sizeBytes, stream(), bytes() }`) and
-`pipeBody`, which nothing needs now that large files reach a destination
-as transfers; the Files browser's own upload to a share, still one
-request; a large file through a slot from a shell; speed in the list;
-and from step 3, pausing an upload across a page reload and replacing an
-artifact in parts. Steps 6 and 7 are not started.
+Built since, with steps 6 and 7:
+
+- **The part code is shared.** `@renkei/uploads` (`packages/uploads`)
+  holds how a file is cut into parts (`plan.ts`), sealing one part into
+  a block and recording it (`storeUploadPart`), and turning the blocks
+  into the blob (`commitUploadBlocks`). The web app's upload routes and
+  the worker both call it.
+- **"Make a copy I own" of a large file is a transfer.** For a file
+  over the direct limit the copy route starts an upload in the copier's
+  name (`startCopyTransfer`), which checks the size and the allowance
+  and mints the copy's key, and a transfer of kind `copy` that fills it:
+  the worker opens the original with the copier's access, seals each
+  part under the copy's key, and at the last part commits the blob and
+  creates the copier's artifact, carrying the summary across. The route
+  answers 202 with the transfer and the dialog hands over to the
+  transfers list. Such a copy is stored without its text, as an upload
+  that large is, and is attached to no project. Cancelling it gives the
+  upload up, with its blocks and its key.
+- **Step 6, the storage allowance.** `storageQuotaBytes` ("Storage per
+  person" under Settings; 100GB by default, 0 for no limit). What counts
+  is `artifacts.ownedTotals` plus `uploads.reservedBytes`
+  (`lib/uploads/storage-use.ts`); what fits and what a refusal says is
+  `lib/uploads/storage-allowance.ts`. It is checked when an upload
+  starts (so also a slot upload and a large copy), before a small copy,
+  and before a hand-over, against the new owner's room. The Artifacts
+  page shows used of allowed beside the count of the person's files, in
+  amber from nine tenths.
+- **Step 7, the docs**: `docs/chat.md`, `docs/artifacts-design.md`,
+  `DEPLOYMENT.md` ("Large files through the proxy") and the changelog.
+
+Not built: files a chat's tools generate and a replace are not checked
+against the allowance (they are bounded by the direct limit); the
+Artifacts list does not sort by size; the executor signature
+(`{ sizeBytes, stream(), bytes() }`) and `pipeBody`, which nothing needs
+now that large files reach a destination as transfers; the Files
+browser's own upload to a share, still one request; a large file through
+a slot from a shell; speed in the list; and from step 3, pausing an
+upload across a page reload and replacing an artifact in parts.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment

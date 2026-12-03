@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-03',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Upload files far larger than 100MB',
+        detail:
+          'An admin can raise Largest upload under Settings up to 4TB. A large file goes up in parts, survives a dropped connection, and downloads with pause and resume. It is kept under Artifacts until you delete it, and reaches a code project, a network share or a OneDrive or SharePoint folder as a background transfer you can pause, resume or cancel. Files up to the direct attachment limit work as before.',
+      },
+      {
+        kind: 'added',
+        title: 'Copy a large shared file',
+        detail:
+          'Make a copy of a file over the direct attachment limit now runs in the background: follow it in the transfers list on the Artifacts page, where it can be paused, resumed or cancelled.',
+      },
+      {
+        kind: 'added',
+        title: 'Storage per person',
+        detail:
+          "An admin sets how much one person's files may add up to under Settings (100GB by default, 0 for no limit). An upload or a copy that does not fit is refused before anything is sent, the Artifacts page shows how much you use, and deleting files makes room at once.",
+      },
+    ],
+  },
+  {
     date: '2026-12-02',
     entries: [
       {

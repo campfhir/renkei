@@ -14,7 +14,8 @@ be found again.
 - **Artifacts** in the app menu (Workspace group, under Knowledge;
   `/chat/artifacts`): every file they own — uploads and what their chats
   generated — and every file shared with them, each with where it is
-  used. The whole page is a drop target. The list is one page of the
+  used. Beside the count of their files stands how much they store of
+  what one person may ("12.5 GB of 100 GB"). The whole page is a drop target. The list is one page of the
   library at a time (25), chosen in the database by what the URL says
   (`q`, `show`, `project`, `page`), and scrolls in its own box, so the
   filters and the pager stay put; the search finds a file by a word in
@@ -71,7 +72,18 @@ loses it — projects and their member counts, direct shares, the chat it
 came from — and offers **hand-over** instead: the new owner keeps the
 file, every attachment and every share, and the old owner's access ends.
 A **copy** duplicates the bytes under the copier as a new artifact of
-their own; the original's owner is told.
+their own; the original's owner is told. A file over the direct
+attachment limit is copied in the background: the dialog closes on a
+transfer the person follows in the list above their files, and the copy
+appears when its last part is in, without its text and attached to
+nothing ([`streaming-uploads-design.md`](./streaming-uploads-design.md)).
+
+What a person owns counts against the organization's **Storage per
+person** (`storageQuotaBytes`; `lib/uploads/storage-allowance.ts`):
+an upload, a copy or a hand-over that does not fit is refused before any
+byte moves, saying how much room there is. A file shared with someone
+counts against its owner only, and deleting a file gives its room back
+at once.
 
 ## Keys
 
