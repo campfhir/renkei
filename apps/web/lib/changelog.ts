@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-03',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'Pressing a notification opens its chat',
+        detail:
+          'On the Notifications page, pressing a chat’s row could do nothing when the chat was slow to load, as a project’s chat can be, while “Open chat” in the row’s menu worked. The row no longer refreshes the page behind the chat it is opening, which could call the opening off.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Sub-agent and commit steps no longer widen a narrow chat',
+        detail:
+          'On a phone, or with the code pane open beside the chat, a sub-agent’s line naming its model or a commit’s line naming a long branch pushed the thread wider than its column, which then scrolled sideways. The line now shortens to fit.',
+      },
+      {
+        kind: 'fixed',
+        title: 'A finished task wait is one line in the chat',
+        detail:
+          'When a chat woke because its tasks finished, the note in the thread carried every task’s full result as plain text. It now shows why the chat woke, and the tasks and their results open from that line. The same goes for a sleep ending and a pull request’s update.',
+      },
+    ],
+  },
+  {
     date: '2026-12-02',
     entries: [
       {
