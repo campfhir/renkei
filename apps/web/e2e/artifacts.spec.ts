@@ -610,7 +610,7 @@ test('phone: the library and the project card fit the viewport', async ({
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   // Add takes the chooser's first answer, the project: the upload says so.
   const kept = page.waitForRequest(
-    (sent) => sent.method() === 'PUT' && new URL(sent.url()).pathname === '/api/chat/attachments'
+    (sent) => sent.method() === 'POST' && new URL(sent.url()).pathname === '/api/uploads'
   );
   const transfer = await page.evaluateHandle(() => {
     const transfer = new DataTransfer();
@@ -631,9 +631,11 @@ test('phone: the library and the project card fit the viewport', async ({
   await expect(chooser).toBeVisible();
   await shot(page, testInfo, 'artifacts-15-phone-chooser');
   await chooser.getByRole('button', { name: 'Add' }).click();
-  const query = new URL((await kept).url()).searchParams;
-  expect(query.get('keep')).toBe('1');
-  expect(query.get('projectId')).toBe(f.projectId);
+  expect((await kept).postDataJSON()).toMatchObject({
+    filename: 'retry-policy.md',
+    keep: true,
+    projectId: f.projectId,
+  });
   await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
   await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
   await expect(

@@ -42,23 +42,48 @@ function uuidFrom(seed: string): string {
 async function openChat(page: Page) {
   const chatId = await createChat(page.request, { title: 'Applicant review' });
   const uploaded: string[] = [];
+  /** Each started upload's file name, by its id. */
+  const names = new Map<string, string>();
   const ocrRequests: string[][] = [];
-  await page.route('**/chat/attachments?*', async (route) => {
-    const filename = new URL(route.request().url()).searchParams.get('filename') ?? 'file';
-    uploaded.push(filename);
-    const scanned = filename.startsWith('scan-');
+  // The upload in parts, answered here: the start says one part, the part
+  // is taken, and the completion is the stored file (a scan needing OCR
+  // when its name says so).
+  await page.route('**/api/uploads', async (route) => {
+    const { filename, sizeBytes } = route.request().postDataJSON();
+    names.set(uuidFrom(`upload:${filename}`), filename);
     await route.fulfill({
       status: 201,
-      contentType: 'application/json',
-      body: JSON.stringify({
+      json: {
+        upload: {
+          id: uuidFrom(`upload:${filename}`),
+          filename,
+          sizeBytes,
+          partBytes: 8 * 1_048_576,
+          partCount: 1,
+          parts: [],
+          status: 'open',
+          expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        },
+      },
+    });
+  });
+  await page.route('**/api/uploads/*/parts/*', (route) => route.fulfill({ json: { part: 0 } }));
+  await page.route('**/api/uploads/*/complete', async (route) => {
+    const uploadId = new URL(route.request().url()).pathname.split('/')[3];
+    const filename = names.get(uploadId) ?? 'file';
+    uploaded.push(filename);
+    await route.fulfill({
+      status: 201,
+      json: {
         attachment: {
           id: uuidFrom(`att:${filename}`),
           filename,
           contentType: 'application/pdf',
           sizeBytes: 100,
-          extractStatus: scanned ? 'needs_ocr' : 'done',
+          extractStatus: filename.startsWith('scan-') ? 'needs_ocr' : 'done',
         },
-      }),
+        attached: null,
+      },
     });
   });
   await page.route('**/chat/attachments/ocr', async (route) => {

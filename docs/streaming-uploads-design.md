@@ -10,10 +10,15 @@ Step 3 is built on the server: the `uploads` table and store domain, the
 "Largest upload" setting, the five upload routes (`lib/uploads/`), the
 part route out of the request proxy, the expiry sweep, and every file
 write (one-shot uploads, replace, promote, seal in place) going out as
-`renc3b`. Not built yet in step 3: the browser's uploader and its UI (the
-app's screens still send one-shot uploads, so the direct limit is still
-what a person meets), and replacing an existing artifact through an
-upload in parts. The rest is proposed.
+`renc3b`; and in the browser: every screen that uploads an artifact (the
+composer, the Artifacts page, a project's card, the code add-files
+modal) sends it in parts through `lib/uploads/send-upload.ts`, three
+parts at a time, a failed part sent again up to four times
+(`upload.model.ts`). Not built yet in step 3: pausing an upload and
+picking it up after a page reload (the server keeps what it has for a
+week and answers which parts are in, but no screen asks), and replacing
+an existing artifact through an upload in parts (replace stays one-shot,
+within the direct limit). The rest is proposed.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment

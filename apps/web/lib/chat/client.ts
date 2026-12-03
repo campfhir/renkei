@@ -6,6 +6,7 @@
 
 import type { McpToolResult } from '@renkei/mcp-client';
 import { getJson, reportFetchFailure, sendJsonFull } from '@/lib/fetch-json';
+import { uploadInParts } from '@/lib/uploads/send-upload';
 import type { ChatSidebarData } from './sidebar';
 import type {
   AttachmentView,
@@ -30,27 +31,6 @@ import type { TurnView } from './views';
 import type { AgentAskView, AskableAgent, ProjectTeamMember } from './agent-ask-view';
 
 const base = () => `/api/chat`;
-
-/**
- * PUTs a file's bytes. `fetch` cannot report how far an upload has got, so
- * a caller that wants a progress bar gets an XHR whose upload events feed
- * it; the answer comes back as a Response either way.
- */
-function putFile(
-  url: string,
-  file: File,
-  onProgress?: (loaded: number, total: number) => void
-): Promise<Response> {
-  if (!onProgress) return fetch(url, { method: 'PUT', body: file });
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', url);
-    xhr.upload.onprogress = (event) => onProgress(event.loaded, event.total);
-    xhr.onload = () => resolve(new Response(xhr.responseText, { status: xhr.status }));
-    xhr.onerror = () => reject(new TypeError('network error'));
-    xhr.send(file);
-  });
-}
 
 /**
  * The browser's IANA zone, sent with every prompt so the model knows the
@@ -339,32 +319,13 @@ export const chatClient = {
       kind,
     }),
 
+  /** A chat's own file, or a project's: sent in parts (lib/uploads/send-upload.ts). */
   uploadAttachment: async (
     home: { chatId: string } | { projectId: string },
     file: File
   ): Promise<{ data: AttachmentView | null; error: string | null }> => {
-    const query = new URLSearchParams({
-      ...('chatId' in home ? { chatId: home.chatId } : { projectId: home.projectId }),
-      filename: file.name,
-      contentType: file.type || 'application/octet-stream',
-    });
-    try {
-      const response = await fetch(`${base()}/attachments?${query.toString()}`, {
-        method: 'PUT',
-        body: file,
-      });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        const error =
-          typeof body?.error === 'string' ? body.error : `Upload failed (${response.status})`;
-        reportFetchFailure('PUT', `${base()}/attachments`, response.status, error);
-        return { data: null, error };
-      }
-      return { data: body?.attachment ?? null, error: null };
-    } catch (error) {
-      reportFetchFailure('PUT', `${base()}/attachments`, 0, 'Could not reach the server', error);
-      return { data: null, error: 'Could not reach the server' };
-    }
+    const sent = await uploadInParts(home, file);
+    return { data: sent.data?.attachment ?? null, error: sent.error };
   },
 
   /** OCRs unsent files that came up needs_ocr; returns each one's new status. */
@@ -440,31 +401,11 @@ export const chatClient = {
     data: (AttachmentView & { attached?: { mode: 'always' | 'on_demand' } | null }) | null;
     error: string | null;
   }> => {
-    const query = new URLSearchParams({
-      filename: file.name,
-      contentType: file.type || 'application/octet-stream',
-      ...(home.projectId ? { projectId: home.projectId } : {}),
-      ...(home.chatId ? { chatId: home.chatId } : {}),
-      ...(home.keep ? { keep: '1' } : {}),
-      ...(home.mode ? { mode: home.mode } : {}),
-    });
-    try {
-      const response = await putFile(`${base()}/attachments?${query.toString()}`, file, onProgress);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        const error =
-          typeof body?.error === 'string' ? body.error : `Upload failed (${response.status})`;
-        reportFetchFailure('PUT', `${base()}/attachments`, response.status, error);
-        return { data: null, error };
-      }
-      return {
-        data: body?.attachment ? { ...body.attachment, attached: body.attached ?? null } : null,
-        error: null,
-      };
-    } catch (error) {
-      reportFetchFailure('PUT', `${base()}/attachments`, 0, 'Could not reach the server', error);
-      return { data: null, error: 'Could not reach the server' };
-    }
+    const sent = await uploadInParts(home, file, { onProgress });
+    return {
+      data: sent.data ? { ...sent.data.attachment, attached: sent.data.attached } : null,
+      error: sent.error,
+    };
   },
 
   /** Starts OCR on a file the owner holds; the read goes on in the background. */

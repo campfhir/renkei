@@ -15,6 +15,7 @@ import { randomBytes } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createPerson, signIn } from './support/person';
+import { hydrated } from './support/settle';
 
 const MIB = 1_048_576;
 
@@ -159,4 +160,54 @@ test('an upload is its owner’s alone, and one given up takes no more parts', a
   const late = await putPart(page.request, upload.id, 1, content.subarray(MIB));
   expect(late.status()).toBe(410);
   expect((await page.request.post(`/api/uploads/${upload.id}/complete`)).status()).toBe(410);
+});
+
+test('the Artifacts page sends a file in parts, and sends a part that failed again', async ({
+  page,
+  person,
+}) => {
+  expect(person.subject).toBeTruthy();
+  const content = randomBytes(2 * MIB + 99);
+
+  // The second part's first try is lost on the way, as a dropped
+  // connection loses it; every request is noted as it leaves.
+  const sent: string[] = [];
+  let dropped = false;
+  await page.route('**/api/uploads/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/api\/uploads\/[^/]+/, '');
+    sent.push(`${request.method()} ${path}`);
+    if (path === '/parts/1' && !dropped) {
+      dropped = true;
+      await route.fulfill({
+        status: 502,
+        json: { error: 'The file store did not take the part.' },
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/chat/artifacts');
+  await hydrated(page);
+  await page.getByRole('main').getByLabel('Upload artifacts').setInputFiles({
+    name: 'survey.bin',
+    mimeType: 'application/octet-stream',
+    buffer: content,
+  });
+  const list = page.getByRole('region', { name: 'Artifacts' });
+  await expect(list.getByText('survey.bin')).toBeVisible();
+
+  // Three parts, the lost one twice, then the completion: one file.
+  expect(dropped).toBe(true);
+  expect(sent.filter((line) => line === 'PUT /parts/1')).toHaveLength(2);
+  expect(sent.filter((line) => line === 'PUT /parts/0')).toHaveLength(1);
+  expect(sent.filter((line) => line === 'PUT /parts/2')).toHaveLength(1);
+  expect(sent[sent.length - 1]).toBe('POST /complete');
+
+  await list.getByText('survey.bin').click();
+  const details = page.getByRole('complementary', { name: 'Selected artifact' });
+  const href = (await details.getByRole('link', { name: 'survey.bin' }).getAttribute('href')) ?? '';
+  const served = await page.request.get(href);
+  expect((await served.body()).equals(content)).toBe(true);
 });
