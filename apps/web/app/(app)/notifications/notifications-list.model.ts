@@ -364,6 +364,17 @@ export function refLinkAttrs(refUrl: string): { target?: string; rel?: string } 
     : { target: '_blank', rel: 'noopener noreferrer' };
 }
 
+/**
+ * Whether opening the row takes this tab away from the feed: a link in
+ * the app does, the provider's own link opens beside it. A row that
+ * leaves is marked read without redrawing the feed behind it — a redraw
+ * landing while the next page is still loading can call the load off.
+ */
+export function openLeavesFeed(row: NotificationCard): boolean {
+  if (row.refUrl) return refLinkAttrs(row.refUrl).target === undefined;
+  return rowLinks(row).primaryInAppHref !== null;
+}
+
 /** Where one row's links go, and what its menu calls them. */
 export interface RowLinks {
   /** The menu's label for `refUrl`. */

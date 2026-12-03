@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { hydrated } from './support/settle';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, readChat, startTurn } from './support/chat';
 import { openToolPermissions } from './support/tools-dialog';
@@ -302,6 +303,14 @@ test('the permission notification opens the chat in the same tab', async ({
     await expect(link.first()).toHaveAttribute('href', `/chat/${parked.chatId}`);
     await expect(link.first()).not.toHaveAttribute('target', '_blank');
     await shot(page, testInfo, 'notifications-chat-permission.png');
+
+    // A press on the row itself: the chat opens, and the row is read.
+    await hydrated(page);
+    await link.first().click();
+    await expect(page).toHaveURL(new RegExp(`/chat/${parked.chatId}$`));
+    await expect
+      .poll(async () => (await permissionNotification(page.request, parked.chatId))?.readAt ?? null)
+      .not.toBeNull();
 
     // The banner's click path: the open route marks the row read and lands
     // in the chat (an in-app link, whatever the source-app preference says).
