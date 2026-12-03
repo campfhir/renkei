@@ -1220,6 +1220,96 @@ export async function sbWorkspaceMkdir(
   };
 }
 
+/** How a piece of a file sent at an offset landed (`sbWorkspaceUploadPart`). */
+export interface WireUploadPart {
+  /** How much of the file the checkout's upload holds now. */
+  offset: number;
+  /** The file is whole and in the checkout. */
+  done: boolean;
+  /**
+   * The piece did not start where the upload is and was not written;
+   * `offset` says where the next one starts.
+   */
+  moved: boolean;
+  created?: boolean;
+}
+
+/** One piece of a file may take this long: it is streamed, and a slow sender is not a dead one. */
+const UPLOAD_PART_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * One piece of a file of any size, written at `offset` of the upload to
+ * `path` as it arrives: `body` is passed on, never held. `total` is the
+ * file's size; the piece that reaches it moves the file into the
+ * checkout. The worker's count of what has arrived is the truth: a piece
+ * that starts elsewhere comes back `moved` with where to carry on.
+ */
+export async function sbWorkspaceUploadPart(
+  target: SandboxTarget,
+  input: {
+    id: string;
+    path: string;
+    offset: number;
+    total: number;
+    body: ReadableStream<Uint8Array> | Uint8Array<ArrayBuffer>;
+  }
+): Promise<ClientResult<WireUploadPart>> {
+  const cfg = await endpointFor(target);
+  if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
+  const query = new URLSearchParams({
+    subject: target.subject,
+    id: input.id,
+    path: input.path,
+    offset: String(input.offset),
+    total: String(input.total),
+  });
+  let response: Response;
+  try {
+    const init: RequestInit & { duplex: 'half' } = {
+      method: 'POST',
+      headers: { ...sandboxAuthHeaders(cfg), 'content-type': 'application/octet-stream' },
+      body: input.body,
+      // A streamed body is sent as it is read: Node asks for this to be said.
+      duplex: 'half',
+      signal: AbortSignal.timeout(UPLOAD_PART_TIMEOUT_MS),
+    };
+    response = await fetch(`${cfg.url}/v1/workspaces/upload-part?${query.toString()}`, init);
+  } catch (error) {
+    return unreachable(error instanceof Error ? error.message : String(error));
+  }
+  if (!response.ok && response.status !== 409) return opFailure(response);
+  let value: unknown;
+  try {
+    value = await response.json();
+  } catch {
+    return unreachable('The sandbox service answered an unreadable response.');
+  }
+  if (!isRecord(value) || typeof value.offset !== 'number') {
+    // A 409 that is not about the offset (the checkout is still cloning) is a refusal like any other.
+    if (response.status === 409 && isRecord(value) && isRecord(value.error)) {
+      return {
+        ok: false,
+        err: {
+          kind: 'op',
+          type: str(value.error.type) || 'internal',
+          message: optStr(value.error.message),
+          status: 409,
+        },
+      };
+    }
+    return malformed();
+  }
+  return {
+    ok: true,
+    val: {
+      offset: value.offset,
+      done: value.done === true,
+      moved: response.status === 409,
+      ...(typeof value.created === 'boolean' ? { created: value.created } : {}),
+    },
+  };
+}
+
 /**
  * A file uploaded into the checkout as bytes — a person's gesture from the
  * project page, not the model's. The body is the file; the target, the

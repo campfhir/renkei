@@ -123,6 +123,23 @@ function wasTracked(path) {
   return (TREE[folderOf(path)] ?? []).some((entry) => entry.path === path);
 }
 
+/** An uploaded file lands in memory at its path; answers whether the path is new. */
+function landUpload(workspace, path, bytes) {
+  const created = !entryAt(path, workspace);
+  workspace.files.set(path, bytes);
+  if (created) {
+    // Like `write` below: a new path joins its folder's listing (and
+    // its missing folders are made), so `ls` and `find` see it.
+    workspace.removed?.delete(path);
+    const dir = folderOf(path);
+    ensureDirChain(workspace, dir);
+    workspace.extraEntries = workspace.extraEntries ?? new Map();
+    if (!workspace.extraEntries.has(dir)) workspace.extraEntries.set(dir, []);
+    workspace.extraEntries.get(dir).push({ path, kind: 'file', sizeBytes: bytes.byteLength });
+  }
+  return created;
+}
+
 function folderOf(path) {
   const index = path.lastIndexOf('/');
   return index < 0 ? '' : path.slice(0, index);
@@ -3923,6 +3940,46 @@ const server = createServer((request, response) => {
     return error(response, 401, 'unauthorized');
   }
   if (request.method !== 'POST') return error(response, 405, 'method_not_allowed');
+  // A file in pieces, each at its offset: gathered apart from the files,
+  // and landed like an upload when its last byte is in.
+  if (url.pathname === '/v1/workspaces/upload-part') {
+    const query = Object.fromEntries(url.searchParams);
+    if (!query.subject) return error(response, 400, 'bad_request');
+    const workspace = scopeOf(query).workspaces.get(query.id ?? '');
+    if (!workspace) return error(response, 404, 'not_found', 'No such workspace — see the list.');
+    if (!query.path || query.path.startsWith('.git/') || query.path.includes('..'))
+      return error(response, 400, 'bad_path', 'That path is not usable inside the workspace.');
+    const offset = Number(query.offset);
+    const total = Number(query.total);
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+      workspace.partials = workspace.partials ?? new Map();
+      const have =
+        offset === 0 ? Buffer.alloc(0) : (workspace.partials.get(query.path) ?? Buffer.alloc(0));
+      if (offset !== have.byteLength) {
+        return json(response, 409, {
+          error: { type: 'offset_mismatch', message: 'The next piece starts elsewhere.' },
+          offset: have.byteLength,
+        });
+      }
+      const bytes = Buffer.concat([have, ...chunks]);
+      if (bytes.byteLength < total) {
+        workspace.partials.set(query.path, bytes);
+        return json(response, 200, { done: false, offset: bytes.byteLength });
+      }
+      workspace.partials.delete(query.path);
+      const created = landUpload(workspace, query.path, bytes);
+      json(response, 200, {
+        done: true,
+        offset: total,
+        path: query.path,
+        created,
+        sizeBytes: bytes.byteLength,
+      });
+    });
+    return;
+  }
   // The one verb whose body is the file: it lands in memory, by path.
   if (url.pathname === '/v1/workspaces/upload') {
     const query = Object.fromEntries(url.searchParams);
@@ -3945,20 +4002,7 @@ const server = createServer((request, response) => {
       const bytes = Buffer.concat(chunks);
       if (bytes.byteLength === 0)
         return error(response, 400, 'bad_request', 'The request body was empty.');
-      const created = !entryAt(query.path, workspace);
-      workspace.files.set(query.path, bytes);
-      if (created) {
-        // Like `write` below: a new path joins its folder's listing (and
-        // its missing folders are made), so `ls` and `find` see it.
-        workspace.removed?.delete(query.path);
-        const dir = folderOf(query.path);
-        ensureDirChain(workspace, dir);
-        workspace.extraEntries = workspace.extraEntries ?? new Map();
-        if (!workspace.extraEntries.has(dir)) workspace.extraEntries.set(dir, []);
-        workspace.extraEntries
-          .get(dir)
-          .push({ path: query.path, kind: 'file', sizeBytes: bytes.byteLength });
-      }
+      const created = landUpload(workspace, query.path, bytes);
       json(response, 200, { path: query.path, created, sizeBytes: bytes.byteLength });
     });
     return;

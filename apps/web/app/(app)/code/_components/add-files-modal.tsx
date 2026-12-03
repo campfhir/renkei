@@ -31,6 +31,14 @@ import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { uploadFile } from '@/lib/upload-file';
+import { isRecord, isString } from '@renkei/guards';
+import {
+  afterPiece,
+  nextPiece,
+  pieceRetryDelayMs,
+  startPieces,
+  type PieceAnswer,
+} from '@/lib/uploads/pieces';
 import UploadTable, { sizeLabel } from '@/components/uploads/upload-table';
 import { useUploadQueue, type UploadSender } from '@/components/uploads/upload-queue';
 import {
@@ -49,26 +57,66 @@ export { checkoutPath } from './add-files-modal.model';
 
 const inputClass = fieldClass('sm');
 
-/** Puts a file at `path` in the checkout behind `filesBase` (`…/files`). */
+/**
+ * Puts a file at `path` in the checkout behind `filesBase` (`…/files`),
+ * a piece at a time, each at its offset: the checkout's own count of
+ * what has arrived says where the next piece starts, so a piece that was
+ * lost is sent again and the file may be as large as the workspace
+ * allows. Which piece goes next and when to give up are
+ * lib/uploads/pieces.ts.
+ */
 export function checkoutSender(filesBase: string, path: string): UploadSender {
   return async (file, report, signal) => {
-    const url = `${filesBase}?path=${encodeURIComponent(path)}`;
-    let response;
-    try {
-      response = await uploadFile(url, file, { method: 'PUT', onProgress: report, signal });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') throw error;
-      reportFetchFailure('PUT', filesBase, 0, 'Could not reach the server', error);
-      return { ok: false, error: 'Could not reach the server.' };
+    let state = startPieces(file.size);
+    // An empty file has no piece to send: the route says so itself.
+    for (let piece = nextPiece(state) ?? { start: 0, end: 0 }; ;) {
+      const { start } = piece;
+      const url = `${filesBase}?${new URLSearchParams({
+        path,
+        ...(file.size > 0 ? { offset: String(start), total: String(file.size) } : {}),
+      }).toString()}`;
+      let answer: PieceAnswer;
+      try {
+        const response = await uploadFile(url, file.slice(start, piece.end), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          onProgress: (loaded) => report(start + loaded, file.size),
+          signal,
+        });
+        const body = response.body;
+        const offset = isRecord(body) && typeof body.offset === 'number' ? body.offset : null;
+        if (response.status >= 200 && response.status < 300) {
+          answer = {
+            type: 'stored',
+            offset: offset ?? piece.end,
+            done: offset === null || (isRecord(body) && body.done === true),
+          };
+        } else if (response.status === 409 && offset !== null) {
+          answer = { type: 'moved', offset };
+        } else {
+          const message =
+            isRecord(body) && isString(body.error) ? body.error : `Not added (${response.status}).`;
+          reportFetchFailure('PUT', filesBase, response.status, message);
+          answer = {
+            type: 'failed',
+            error: message,
+            retryable: response.status === 408 || response.status === 429 || response.status >= 500,
+          };
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error;
+        reportFetchFailure('PUT', filesBase, 0, 'Could not reach the server', error);
+        answer = { type: 'failed', error: 'Could not reach the server.', retryable: true };
+      }
+      state = afterPiece(state, answer);
+      if (state.done) return { ok: true };
+      if (state.error !== null) return { ok: false, error: state.error };
+      const next = nextPiece(state);
+      if (!next) return { ok: false, error: 'Not added.' };
+      piece = next;
+      const wait = pieceRetryDelayMs(state);
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     }
-    if (response.status >= 200 && response.status < 300) return { ok: true };
-    const body = response.body;
-    const message =
-      typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
-        ? body.error
-        : `Not added (${response.status}).`;
-    reportFetchFailure('PUT', filesBase, response.status, message);
-    return { ok: false, error: message };
   };
 }
 
