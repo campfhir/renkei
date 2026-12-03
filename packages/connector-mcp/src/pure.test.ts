@@ -258,6 +258,11 @@ describe("a server's picture", () => {
     expect(iconTypeOf(text('\0\0\0 ftypavif'))).toBe('image/avif');
     expect(iconTypeOf(bytes(0, 0, 1, 0, 1, 0))).toBe('image/x-icon');
     expect(iconTypeOf(text('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('image/svg+xml');
+    expect(
+      iconTypeOf(
+        text('\ufeff<?xml version="1.0"?><!-- a --><!-- b -->\n<!DOCTYPE svg>\n<SVG>')
+      )
+    ).toBe('image/svg+xml');
     expect(iconTypeOf(text('<?xml version="1.0"?>\n<!-- mark -->\n<svg viewBox="0 0 1 1">'))).toBe(
       'image/svg+xml'
     );
@@ -265,6 +270,8 @@ describe("a server's picture", () => {
 
   it('refuses what is not a picture, whatever it is called', () => {
     expect(iconTypeOf(text('<html><script>alert(1)</script></html>'))).toBeNull();
+    expect(iconTypeOf(text('<!-- <svg> never closed'))).toBeNull();
+    expect(iconTypeOf(text('<!--'.repeat(400) + '-->'.repeat(100)))).toBeNull();
     expect(iconTypeOf(text('%PDF-1.7'))).toBeNull();
     expect(iconTypeOf(bytes())).toBeNull();
   });

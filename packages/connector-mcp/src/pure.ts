@@ -291,6 +291,27 @@ function ascii(bytes: Uint8Array, from: number, length: number): string {
 }
 
 /**
+ * Whether a text opens as an SVG: an optional byte order mark, then any
+ * declaration, comments and doctype, then the root element. Read one piece
+ * at a time from the front, so no input makes it look twice at a character.
+ */
+function startsWithSvgRoot(text: string): boolean {
+  let rest = text.startsWith('\xef\xbb\xbf') ? text.slice(3) : text;
+  for (;;) {
+    rest = rest.trimStart();
+    const lower = rest.slice(0, 9).toLowerCase();
+    let close: string;
+    if (lower.startsWith('<!--')) close = '-->';
+    else if (lower.startsWith('<?xml')) close = '?>';
+    else if (lower.startsWith('<!doctype')) close = '>';
+    else return /^<svg[\s>]/i.test(rest);
+    const end = rest.indexOf(close);
+    if (end < 0) return false;
+    rest = rest.slice(end + close.length);
+  }
+}
+
+/**
  * What an uploaded picture is, by its own bytes: the name and the type a
  * browser sent with it are whatever the person's machine guessed. Null for
  * anything that is not one of the pictures an icon may be.
@@ -302,12 +323,7 @@ export function iconTypeOf(bytes: Uint8Array): McpIconType | null {
   if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') return 'image/webp';
   if (ascii(bytes, 4, 4) === 'ftyp' && /^avi[fs]$/.test(ascii(bytes, 8, 4))) return 'image/avif';
   if (startsWith(bytes, [0x00, 0x00, 0x01, 0x00])) return 'image/x-icon';
-  // SVG is text: an optional byte order mark, declaration, comments and
-  // doctype, then the root element.
-  const head = ascii(bytes, 0, 2048).replace(/^\xef\xbb\xbf/, '');
-  if (/^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) {
-    return 'image/svg+xml';
-  }
+  if (startsWithSvgRoot(ascii(bytes, 0, 2048))) return 'image/svg+xml';
   return null;
 }
 
