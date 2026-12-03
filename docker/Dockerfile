@@ -844,10 +844,8 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # is a release candidate (`latest-rc`), taken ahead of `latest` (2.160.6)
 # because it is the first to bundle patched copies of minimatch, ws,
 # websocket-driver and cross-spawn, which 2.159.7 needed replaced here by
-# hand. The starter CI blocks still pin 2.159.7 (packages/db/src/migrations/
-# 200-salesforce-ci-blocks.ts): a pipeline installs its own CLI on its own
-# runner, and a published block keeps its version until one is published
-# over it.
+# hand. The same version the starter CI blocks pin, as of their v2
+# (packages/db/src/migrations/204-salesforce-ci-blocks-cli.ts).
 #
 # The CLI ships its dependencies inside its own package, and its usage
 # reporter (o11y) pins protobufjs 7.5.6, which has an open HIGH advisory
