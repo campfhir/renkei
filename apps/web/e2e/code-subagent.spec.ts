@@ -35,9 +35,15 @@ const TASK = 'Find every place the invoice job’s retry count is read or writte
 const PROMPT = 'Why does the invoice job retry forever?';
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-  );
+  // The page, and the thread's own scrolling pane: the frame clips the
+  // page, so a card wider than the thread shows as a scrollbar in the pane.
+  const overflow = await page.evaluate(() => {
+    const pane = document.querySelector('[data-chat-scroll]');
+    return Math.max(
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      pane ? pane.scrollWidth - pane.clientWidth : 0
+    );
+  });
   expect(overflow).toBeLessThanOrEqual(0);
 }
 

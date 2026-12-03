@@ -45,6 +45,7 @@ import {
   isUnread as isUnreadIn,
   markAllBanner,
   moreQuery,
+  openLeavesFeed,
   parseMorePage,
   readRequest,
   refLinkAttrs,
@@ -133,12 +134,13 @@ export default function NotificationsList({
   const toggle = (id: string) => dispatch({ type: 'toggle', id });
 
   /** POST /api/notifications; answers whether the server took it. */
-  async function post(body: unknown): Promise<boolean> {
+  async function post(body: unknown, keepalive = false): Promise<boolean> {
     try {
       const response = await fetch(`/api/notifications`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        keepalive,
       });
       if (!response.ok)
         reportFetchFailure(
@@ -166,7 +168,15 @@ export default function NotificationsList({
 
   /** Tapping a card is reading it — every open path funnels through here. */
   const markReadOnOpen = (row: NotificationCard) => {
-    if (isUnread(row)) void setRead([row.id], true);
+    if (!isUnread(row)) return;
+    if (!openLeavesFeed(row)) {
+      void setRead([row.id], true);
+      return;
+    }
+    // The tab is on its way to the row's page: the request outlives this
+    // one (keepalive), and the feed is not redrawn under the navigation.
+    dispatch({ type: 'readChanged', ids: [row.id], read: true });
+    void post(readRequest([row.id], true), true).then(refresh);
   };
 
   /**

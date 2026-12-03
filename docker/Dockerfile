@@ -699,6 +699,9 @@ ARG JDTLS_VERSION=1.63.0
 ARG SALESFORCE_CLI_VERSION=2.159.7
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
 ARG SALESFORCE_CLI_MINIMATCH_VERSION=11.0.7
+ARG SALESFORCE_CLI_WS_VERSION=8.23.0
+ARG SALESFORCE_CLI_WEBSOCKET_DRIVER_VERSION=0.8.1
+ARG SALESFORCE_CLI_WEBSOCKET_EXTENSIONS_VERSION=0.2.0
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
 # worker's own Node. The shell server lints through shellcheck when it
@@ -839,6 +842,19 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # (^11.0.1) and with the same two dependencies, which the bundle already
 # holds. The build fails unless that copy is in place and still matches.
 # Drop it, and its ARG, once a CLI release bundles minimatch >= 11.0.7.
+#
+# And for the CLI's two WebSocket libraries. ws 8.21.3 (under ink, which
+# asks for ^8.20.0) has an open HIGH advisory (CVE-2026-140009, memory
+# exhaustion through automatic pongs) fixed in 8.23.0. websocket-driver
+# 0.7.5 (under faye-websocket, which asks for >=0.5.1) has one CRITICAL and
+# four HIGH (CVE-2026-140001 to 140005: message corruption and denial of
+# service from crafted frames), all fixed by 0.8.1, which in turn needs
+# websocket-extensions >= 0.2.0 where the bundle holds 0.1.4, so that is
+# replaced with it; nothing else in the bundle uses it. The build fails
+# unless the three copies are in place and a message still makes the round
+# trip from faye-websocket's client through a ws server. Drop them, and
+# their ARGs, once a CLI release bundles ws >= 8.23.0 and websocket-driver
+# >= 0.8.1.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
@@ -847,6 +863,20 @@ RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION
     rm -f protobufjs-${SALESFORCE_CLI_PROTOBUFJS_VERSION}.tgz && \
     node -e "const pb=require('./protobufjs');const T=new pb.Type('T').add(new pb.Field('a',1,'string'));if(require('./protobufjs/package.json').version!==process.argv[1]||T.decode(T.encode({a:'ok'}).finish()).a!=='ok')process.exit(1)" ${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
     chmod -R a+rX protobufjs && \
+    npm pack --silent ws@${SALESFORCE_CLI_WS_VERSION} && \
+    rm -rf ws && mkdir ws && \
+    tar -xzf ws-${SALESFORCE_CLI_WS_VERSION}.tgz -C ws --strip-components=1 --no-same-owner && \
+    rm -f ws-${SALESFORCE_CLI_WS_VERSION}.tgz && \
+    npm pack --silent websocket-extensions@${SALESFORCE_CLI_WEBSOCKET_EXTENSIONS_VERSION} && \
+    rm -rf websocket-extensions && mkdir websocket-extensions && \
+    tar -xzf websocket-extensions-${SALESFORCE_CLI_WEBSOCKET_EXTENSIONS_VERSION}.tgz -C websocket-extensions --strip-components=1 --no-same-owner && \
+    rm -f websocket-extensions-${SALESFORCE_CLI_WEBSOCKET_EXTENSIONS_VERSION}.tgz && \
+    npm pack --silent websocket-driver@${SALESFORCE_CLI_WEBSOCKET_DRIVER_VERSION} && \
+    rm -rf websocket-driver && mkdir websocket-driver && \
+    tar -xzf websocket-driver-${SALESFORCE_CLI_WEBSOCKET_DRIVER_VERSION}.tgz -C websocket-driver --strip-components=1 --no-same-owner && \
+    rm -f websocket-driver-${SALESFORCE_CLI_WEBSOCKET_DRIVER_VERSION}.tgz && \
+    node -e "const v=(n)=>require('./'+n+'/package.json').version;const [ws,ext,drv]=process.argv.slice(1);if(v('ws')!==ws||v('websocket-extensions')!==ext||v('websocket-driver')!==drv)process.exit(1);const {WebSocketServer}=require('ws');const Faye=require('faye-websocket');const s=new WebSocketServer({port:0,host:'127.0.0.1'},()=>{const c=new Faye.Client('ws://127.0.0.1:'+s.address().port);c.on('open',()=>c.send('ok'));c.on('message',(e)=>process.exit(e.data==='ok'?0:1))});s.on('connection',(w)=>w.on('message',(m)=>w.send(m.toString())));setTimeout(()=>process.exit(1),5000)" ${SALESFORCE_CLI_WS_VERSION} ${SALESFORCE_CLI_WEBSOCKET_EXTENSIONS_VERSION} ${SALESFORCE_CLI_WEBSOCKET_DRIVER_VERSION} && \
+    chmod -R a+rX ws websocket-extensions websocket-driver && \
     cd @oclif/core/node_modules && \
     npm pack --silent minimatch@${SALESFORCE_CLI_MINIMATCH_VERSION} && \
     rm -rf minimatch && mkdir minimatch && \
