@@ -57,6 +57,8 @@ import {
   type ProviderSpec,
 } from './providers';
 import { isRecord } from '@renkei/guards';
+import { getServer, serverIdOfProvider } from '@renkei/connector-mcp';
+import { OrgCredentials, type OrgCredential } from './mcp-org';
 
 /** Refresh ahead of expiry by this much, as every resolver did before. */
 const COMPONENT = 'worker-delegate/grants';
@@ -217,13 +219,34 @@ const CREDENTIAL_LIFETIME_MS = 100 * 365 * 24 * 3_600_000;
 
 export class Grants {
   private readonly pending = new Map<string, Pending>();
+  private readonly orgCredentials: OrgCredentials;
 
   constructor(
     private readonly encryptionKey: Buffer,
     private readonly logger: DelegateLogger,
     /** Injected in tests; production dials the provider. */
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init)
-  ) {}
+  ) {
+    this.orgCredentials = new OrgCredentials(encryptionKey, logger);
+  }
+
+  /**
+   * The organization's credential for a remote MCP server on one
+   * (`spec.shared`): the same for whoever asks, so no person's key is
+   * involved and nobody has to be signed in.
+   */
+  private async sharedAccess(
+    spec: ProviderSpec,
+    shared: NonNullable<ProviderSpec['shared']>,
+    force = false
+  ): Promise<{ ok: true; credential: OrgCredential } | { ok: false; error: GrantError }> {
+    const config = await providerConfig(spec, this.encryptionKey);
+    return this.orgCredentials.open(
+      { id: shared.serverId, name: shared.serverName },
+      { clientId: shared.clientId, adapter: spec.adapter(config, null) },
+      force
+    );
+  }
 
   /**
    * The grant with a usable access token: read, and refreshed when inside
@@ -389,8 +412,16 @@ export class Grants {
     let credentialUser = '';
     // A fake pending token (the in-memory app's fake OAuth): its identity reads are answered here.
     let fakeConsent: FakeConsent | null = null;
+    // The organization's credential (spec.shared): the header it travels in.
+    let sharedCredential: OrgCredential | null = null;
     if (spec.anonymous) {
       token = '';
+    } else if (spec.shared && !pendingHandle) {
+      const access = await this.sharedAccess(spec, spec.shared);
+      if (!access.ok) return fail(access.error);
+      sharedCredential = access.credential;
+      token = '';
+      retryWithRefresh = access.credential.refreshable;
     } else if (pendingHandle) {
       const pending = this.takePending(pendingHandle, provider, false);
       if (!pending) return fail('NO_PENDING');
@@ -449,7 +480,9 @@ export class Grants {
           signal: AbortSignal.timeout(timeoutMs),
         });
       }
-      if (bearer && spec.credential === 'basic') {
+      if (sharedCredential) {
+        headers.set(sharedCredential.header, sharedCredential.value);
+      } else if (bearer && spec.credential === 'basic') {
         headers.set(
           'authorization',
           `Basic ${Buffer.from(`${credentialUser}:${bearer}`).toString('base64')}`
@@ -487,7 +520,12 @@ export class Grants {
                 .text()
                 .catch(() => '')
             ));
-        if (hop === 0 && expired && retryWithRefresh) {
+        if (hop === 0 && expired && retryWithRefresh && spec.shared && sharedCredential) {
+          const again = await this.sharedAccess(spec, spec.shared, true);
+          if (!again.ok) return fail(again.error);
+          sharedCredential = again.credential;
+          upstream = await send(token, current, hopMethod, hopBody);
+        } else if (hop === 0 && expired && retryWithRefresh) {
           const again = await this.access(provider, { subject, accountId }, true);
           if (!again.ok) return fail(again.error);
           token = again.grant.accessToken;
@@ -771,6 +809,42 @@ export class Grants {
       return fail('GRANT_UNREADABLE', 'the grant could not be stored');
     }
     sendJson(response, 200, { ok: true, accountId });
+  }
+
+  /**
+   * mcp/commit-org: an admin completed the OAuth sign-in of a remote MCP
+   * server that runs on the organization's credential. The handle's tokens
+   * are sealed with the deployment key onto the server's row (mcp-org.ts),
+   * where `grant/commit` would seal them under the person's own key: they
+   * are everybody's from here on, and whoever signed in is only recorded.
+   */
+  async commitShared(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
+    const fail = (type: GrantError, message?: string): void =>
+      sendJson(response, statusForGrantError(type), { error: { type, message } });
+    const provider = str(body.provider);
+    const handle = str(body.handle);
+    const serverId = serverIdOfProvider(provider);
+    if (!serverId || !handle) return fail('bad_request');
+    const server = await getServer(serverId);
+    if (!server.ok || !server.val || !server.val.enabled) return fail('unknown_provider');
+    if (server.val.authMode !== 'org' || server.val.orgAuthKind !== 'oauth') {
+      return fail('bad_request', 'this server does not sign in for the organization');
+    }
+    const pending = this.takePending(handle, provider, true);
+    if (!pending) return fail('NO_PENDING');
+    const stored = await this.orgCredentials.store(serverId, {
+      accessToken: pending.accessToken,
+      refreshToken: pending.refreshToken,
+      expiresAt: pending.expiresAt.getTime(),
+    });
+    if (!stored) {
+      this.logger.error(
+        'an admin signed in to the MCP server "{serverName}" for the organization, but the sign-in was not stored; they saw an error and the server stays unusable',
+        { component: COMPONENT, serverId, serverName: server.val.name }
+      );
+      return fail('GRANT_UNREADABLE', 'the sign-in could not be stored');
+    }
+    sendJson(response, 200, { ok: true });
   }
 
   /**

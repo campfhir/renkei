@@ -354,6 +354,22 @@ export class DelegateGrants {
   }
 
   /**
+   * Seal the tokens behind `handle` as the ORGANIZATION's sign-in to a
+   * remote MCP server (`mcp:<id>`), where `commit` would seal them as one
+   * person's grant. The delegate seals them with the deployment key onto
+   * the server's row; from then on they are everybody's.
+   */
+  async mcpCommitOrg(input: {
+    provider: string;
+    handle: string;
+  }): Promise<Result<void, GrantOpError>> {
+    const answer = await this.transport.call('mcp/commit-org', { ...input });
+    return answer.ok
+      ? ok(undefined)
+      : err(grantOpError(answer.err.type), { message: answer.err.message });
+  }
+
+  /**
    * Discovery and client registration for a remote MCP server, run by the
    * delegate (the process that dials MCP servers and holds their client
    * secrets). Answers what the authorize redirect needs; nothing secret.

@@ -21,6 +21,25 @@ export function serverIdOfProvider(provider: string): string | null {
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
+/**
+ * What an admin's sign-in FOR THE ORGANIZATION is recorded under while the
+ * browser is away at the server (`pending_oidc_signin.provider`). It is not
+ * a grant provider: the code is exchanged as `mcp:<id>`, and the tokens are
+ * sealed on the server's row, not as anyone's grant.
+ */
+export const MCP_ORG_PENDING_PREFIX = 'mcp-org:';
+
+export function mcpOrgPending(serverId: string): string {
+  return `${MCP_ORG_PENDING_PREFIX}${serverId}`;
+}
+
+/** The server id inside a pending organization sign-in, or null when it is not one. */
+export function serverIdOfOrgPending(provider: string): string | null {
+  if (!provider.startsWith(MCP_ORG_PENDING_PREFIX)) return null;
+  const id = provider.slice(MCP_ORG_PENDING_PREFIX.length);
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
 /** The capability key an MCP server's tools are gated on. */
 export function mcpCapabilityKey(slug: string): string {
   return `mcp-${slug}`;
@@ -31,10 +50,22 @@ export function slugOfCapabilityKey(key: string): string | null {
 }
 
 export type McpTransport = 'streamable_http' | 'sse';
-export type McpAuthMode = 'oauth' | 'none';
+/**
+ * Who a server's credential belongs to: `oauth`, each person signs in at
+ * the server and it knows them; `org`, one credential the organization
+ * holds, the same for everybody; `none`, an open server.
+ */
+export type McpAuthMode = 'oauth' | 'org' | 'none';
+/**
+ * What the organization's credential is: a `bearer` token, an API key sent
+ * in a header the admin names (`header`), or tokens from an OAuth sign-in
+ * an admin completed for everybody (`oauth`).
+ */
+export type McpOrgAuthKind = 'bearer' | 'header' | 'oauth';
 
 export const MCP_TRANSPORTS: readonly McpTransport[] = ['streamable_http', 'sse'];
-export const MCP_AUTH_MODES: readonly McpAuthMode[] = ['oauth', 'none'];
+export const MCP_AUTH_MODES: readonly McpAuthMode[] = ['oauth', 'org', 'none'];
+export const MCP_ORG_AUTH_KINDS: readonly McpOrgAuthKind[] = ['bearer', 'header', 'oauth'];
 
 export const MAX_SLUG_LENGTH = 32;
 
@@ -107,6 +138,197 @@ export function checkServerUrl(input: string): UrlCheck {
     return { ok: false, reason: 'The URL must use https.' };
   }
   return { ok: true, url: parsed.toString() };
+}
+
+// ── the organization's credential ──────────────────────────────────────────
+
+/**
+ * Headers an API key may not travel in: the ones that say where a request
+ * goes or how it is framed, and `cookie`. `authorization` is allowed: some
+ * servers want a key there under a scheme of their own.
+ */
+const UNUSABLE_KEY_HEADERS = new Set([
+  'host',
+  'cookie',
+  'content-length',
+  'content-type',
+  'connection',
+  'keep-alive',
+  'transfer-encoding',
+  'te',
+  'trailer',
+  'upgrade',
+  'accept',
+  'mcp-session-id',
+  'mcp-protocol-version',
+]);
+
+/** A header name an API key can be sent in: an HTTP token, not one the request needs itself. */
+export function isUsableKeyHeader(name: string): boolean {
+  return (
+    /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}$/.test(name) &&
+    !UNUSABLE_KEY_HEADERS.has(name.toLowerCase()) &&
+    !name.toLowerCase().startsWith('proxy-')
+  );
+}
+
+/** A token or key as it can go into a header: one line of visible ASCII. */
+export function isUsableSecret(value: string): boolean {
+  return /^[\x21-\x7e][\x20-\x7e]{0,4095}$/.test(value);
+}
+
+/** The tokens of an organization's OAuth sign-in, as they are sealed on the server's row. */
+export interface McpOrgTokens {
+  accessToken: string;
+  refreshToken: string;
+  /** Milliseconds since the epoch. */
+  expiresAt: number;
+}
+
+export function serializeOrgTokens(tokens: McpOrgTokens): string {
+  return JSON.stringify({
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+    expiresAt: tokens.expiresAt,
+  });
+}
+
+/** The opened credential of an `oauth` organization sign-in; null when it is not one. */
+export function parseOrgTokens(opened: string): McpOrgTokens | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(opened);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || typeof value.accessToken !== 'string' || !value.accessToken) return null;
+  return {
+    accessToken: value.accessToken,
+    refreshToken: typeof value.refreshToken === 'string' ? value.refreshToken : '',
+    expiresAt: typeof value.expiresAt === 'number' ? value.expiresAt : 0,
+  };
+}
+
+/**
+ * Whether anybody can use the server as it is set up: an open one always,
+ * one on the organization's credential once that credential is stored. A
+ * server each person signs in to is ready for whoever has signed in.
+ */
+export function readyWithoutSignIn(server: {
+  authMode: McpAuthMode;
+  hasOrgCredential: boolean;
+}): boolean {
+  return server.authMode === 'none' || (server.authMode === 'org' && server.hasOrgCredential);
+}
+
+/**
+ * Whether a person has taken a server up, so its tools are theirs to use:
+ * signed in, where the server signs each person in; added it to their
+ * connectors, where it needs no sign-in of theirs and is ready as set up.
+ * `connected` holds the ids of the servers the person holds a grant on,
+ * `added` the capability keys they added.
+ */
+export function takenUp(
+  server: { id: string; slug: string; authMode: McpAuthMode; hasOrgCredential: boolean },
+  connected: ReadonlySet<string>,
+  added: ReadonlySet<string>
+): boolean {
+  if (server.authMode === 'oauth') return connected.has(server.id);
+  return readyWithoutSignIn(server) && added.has(mcpCapabilityKey(server.slug));
+}
+
+// ── a server's picture ─────────────────────────────────────────────────────
+
+/** The most an uploaded picture may weigh. An icon is drawn at 16 to 24 pixels. */
+export const MAX_ICON_BYTES = 256 * 1024;
+
+export const ICON_TYPES = [
+  'image/png',
+  'image/svg+xml',
+  'image/webp',
+  'image/jpeg',
+  'image/gif',
+  'image/x-icon',
+  'image/avif',
+] as const;
+export type McpIconType = (typeof ICON_TYPES)[number];
+
+function startsWith(bytes: Uint8Array, signature: readonly number[], at = 0): boolean {
+  return signature.every((byte, index) => bytes[at + index] === byte);
+}
+
+function ascii(bytes: Uint8Array, from: number, length: number): string {
+  let text = '';
+  for (let index = from; index < Math.min(bytes.length, from + length); index += 1) {
+    text += String.fromCharCode(bytes[index]);
+  }
+  return text;
+}
+
+/**
+ * What an uploaded picture is, by its own bytes: the name and the type a
+ * browser sent with it are whatever the person's machine guessed. Null for
+ * anything that is not one of the pictures an icon may be.
+ */
+export function iconTypeOf(bytes: Uint8Array): McpIconType | null {
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (ascii(bytes, 0, 6) === 'GIF87a' || ascii(bytes, 0, 6) === 'GIF89a') return 'image/gif';
+  if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') return 'image/webp';
+  if (ascii(bytes, 4, 4) === 'ftyp' && /^avi[fs]$/.test(ascii(bytes, 8, 4))) return 'image/avif';
+  if (startsWith(bytes, [0x00, 0x00, 0x01, 0x00])) return 'image/x-icon';
+  // SVG is text: an optional byte order mark, declaration, comments and
+  // doctype, then the root element.
+  const head = ascii(bytes, 0, 2048).replace(/^\xef\xbb\xbf/, '');
+  if (/^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head)) {
+    return 'image/svg+xml';
+  }
+  return null;
+}
+
+export type IconUrlCheck = { ok: true; url: string | null } | { ok: false; reason: string };
+
+/**
+ * The address of a picture kept somewhere else, normalised; empty is "none".
+ * https only: the page that shows it is https, and a browser will not load
+ * a plain http picture into it.
+ */
+export function checkIconUrl(input: string): IconUrlCheck {
+  const text = input.trim();
+  if (!text) return { ok: true, url: null };
+  let parsed: URL;
+  try {
+    parsed = new URL(text);
+  } catch {
+    return { ok: false, reason: 'The icon address is not a valid URL.' };
+  }
+  if (parsed.protocol !== 'https:') {
+    return { ok: false, reason: 'The icon address must use https.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: 'The icon address must not contain a username or password.' };
+  }
+  const url = parsed.toString();
+  if (url.length > 1024) return { ok: false, reason: 'The icon address is too long.' };
+  return { ok: true, url };
+}
+
+/**
+ * Where the app serves a server's picture, by the server's slug, so
+ * anything that knows only the capability key (`mcp-<slug>`) can draw it.
+ * The plain path is the reference picture where there is one (the uploaded
+ * one otherwise); `uploaded` asks for the uploaded one alone, for when the
+ * reference did not load.
+ */
+export function mcpIconPath(slug: string, which: 'preferred' | 'uploaded' = 'preferred'): string {
+  const path = `/api/mcp-servers/icon/${encodeURIComponent(slug)}`;
+  return which === 'uploaded' ? `${path}?uploaded=1` : path;
+}
+
+/** The pictures to try for a capability key, in order; empty when it is not an MCP server's. */
+export function mcpIconSources(capabilityKey: string): string[] {
+  const slug = slugOfCapabilityKey(capabilityKey);
+  return slug ? [mcpIconPath(slug), mcpIconPath(slug, 'uploaded')] : [];
 }
 
 /** Whether a URL belongs to the same origin as the server — where its token may go. */

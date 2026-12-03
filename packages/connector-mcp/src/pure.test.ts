@@ -1,4 +1,13 @@
 import {
+  checkIconUrl,
+  iconTypeOf,
+  isUsableKeyHeader,
+  isUsableSecret,
+  mcpIconSources,
+  parseOrgTokens,
+  readyWithoutSignIn,
+  serializeOrgTokens,
+  takenUp,
   authServerMetadataUrls,
   checkServerUrl,
   isValidSlug,
@@ -140,5 +149,115 @@ describe('parseStoredTools', () => {
     expect(parseStoredTools([{ nope: 1 }, { name: 'x' }])).toEqual([
       { name: 'x', description: '', inputSchema: { type: 'object' }, readOnly: false },
     ]);
+  });
+});
+
+describe("the organization's credential", () => {
+  it('takes an API key in a header of its own, never one the request needs', () => {
+    expect(isUsableKeyHeader('X-API-Key')).toBe(true);
+    expect(isUsableKeyHeader('Authorization')).toBe(true);
+    expect(isUsableKeyHeader('Host')).toBe(false);
+    expect(isUsableKeyHeader('cookie')).toBe(false);
+    expect(isUsableKeyHeader('Proxy-Authorization')).toBe(false);
+    expect(isUsableKeyHeader('bad header')).toBe(false);
+    expect(isUsableKeyHeader('')).toBe(false);
+  });
+
+  it('refuses a secret that could not sit on one header line', () => {
+    expect(isUsableSecret('sk-live_123')).toBe(true);
+    expect(isUsableSecret('ApiKey abc def')).toBe(true);
+    expect(isUsableSecret('two\nlines')).toBe(false);
+    expect(isUsableSecret(' leading')).toBe(false);
+    expect(isUsableSecret('')).toBe(false);
+  });
+
+  it('round-trips the tokens of an organization sign-in, and reads anything else as none', () => {
+    const tokens = { accessToken: 'a', refreshToken: 'r', expiresAt: 1700000000000 };
+    expect(parseOrgTokens(serializeOrgTokens(tokens))).toEqual(tokens);
+    expect(parseOrgTokens('{"accessToken":"a"}')).toEqual({
+      accessToken: 'a',
+      refreshToken: '',
+      expiresAt: 0,
+    });
+    expect(parseOrgTokens('a plain key')).toBeNull();
+    expect(parseOrgTokens('{"refreshToken":"r"}')).toBeNull();
+  });
+
+  it('is ready for everybody when open, or once the organization credential is stored', () => {
+    expect(readyWithoutSignIn({ authMode: 'none', hasOrgCredential: false })).toBe(true);
+    expect(readyWithoutSignIn({ authMode: 'org', hasOrgCredential: true })).toBe(true);
+    expect(readyWithoutSignIn({ authMode: 'org', hasOrgCredential: false })).toBe(false);
+    expect(readyWithoutSignIn({ authMode: 'oauth', hasOrgCredential: true })).toBe(false);
+  });
+});
+
+describe('taking a server up', () => {
+  const server = { id: 'id-1', slug: 'keeper', hasOrgCredential: false };
+  const nothing = new Set<string>();
+
+  it('takes signing in for a server that signs each person in, added or not', () => {
+    const personal = { ...server, authMode: 'oauth' as const };
+    expect(takenUp(personal, new Set(['id-1']), nothing)).toBe(true);
+    expect(takenUp(personal, nothing, new Set(['mcp-keeper']))).toBe(false);
+  });
+
+  it('takes adding it for an open server', () => {
+    const open = { ...server, authMode: 'none' as const };
+    expect(takenUp(open, nothing, new Set(['mcp-keeper']))).toBe(true);
+    expect(takenUp(open, nothing, new Set(['mcp-other']))).toBe(false);
+    expect(takenUp(open, nothing, nothing)).toBe(false);
+  });
+
+  it('takes adding it for a server on the organization credential, once that is stored', () => {
+    const shared = { ...server, authMode: 'org' as const };
+    expect(takenUp(shared, nothing, new Set(['mcp-keeper']))).toBe(false);
+    expect(takenUp({ ...shared, hasOrgCredential: true }, nothing, new Set(['mcp-keeper']))).toBe(
+      true
+    );
+    expect(takenUp({ ...shared, hasOrgCredential: true }, nothing, nothing)).toBe(false);
+  });
+});
+
+describe("a server's picture", () => {
+  const bytes = (...values: number[]) => new Uint8Array(values);
+  const text = (value: string) => new TextEncoder().encode(value);
+
+  it('knows a picture by its own bytes', () => {
+    expect(iconTypeOf(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0))).toBe('image/png');
+    expect(iconTypeOf(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe('image/jpeg');
+    expect(iconTypeOf(text('GIF89a...'))).toBe('image/gif');
+    expect(iconTypeOf(text('RIFF\0\0\0\0WEBPVP8 '))).toBe('image/webp');
+    expect(iconTypeOf(text('\0\0\0 ftypavif'))).toBe('image/avif');
+    expect(iconTypeOf(bytes(0, 0, 1, 0, 1, 0))).toBe('image/x-icon');
+    expect(iconTypeOf(text('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('image/svg+xml');
+    expect(iconTypeOf(text('<?xml version="1.0"?>\n<!-- mark -->\n<svg viewBox="0 0 1 1">'))).toBe(
+      'image/svg+xml'
+    );
+  });
+
+  it('refuses what is not a picture, whatever it is called', () => {
+    expect(iconTypeOf(text('<html><script>alert(1)</script></html>'))).toBeNull();
+    expect(iconTypeOf(text('%PDF-1.7'))).toBeNull();
+    expect(iconTypeOf(bytes())).toBeNull();
+  });
+
+  it('takes an https address for a picture kept elsewhere, and nothing as none', () => {
+    expect(checkIconUrl('  ')).toEqual({ ok: true, url: null });
+    expect(checkIconUrl('https://cdn.example.com/keeper.png')).toEqual({
+      ok: true,
+      url: 'https://cdn.example.com/keeper.png',
+    });
+    expect(checkIconUrl('http://cdn.example.com/keeper.png').ok).toBe(false);
+    expect(checkIconUrl('https://user:pw@cdn.example.com/a.png').ok).toBe(false);
+    expect(checkIconUrl('data:image/png;base64,AAAA').ok).toBe(false);
+    expect(checkIconUrl('not a url').ok).toBe(false);
+  });
+
+  it('names where a picture is served, for anything that knows only the capability key', () => {
+    expect(mcpIconSources('mcp-keeper_docs')).toEqual([
+      '/api/mcp-servers/icon/keeper_docs',
+      '/api/mcp-servers/icon/keeper_docs?uploaded=1',
+    ]);
+    expect(mcpIconSources('jira')).toEqual([]);
   });
 });

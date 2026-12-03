@@ -190,11 +190,6 @@ const CONNECTOR_CARDS: {
   { title: 'Mirth Connect', card: 'mirth', keywords: 'mirth hl7 interface engine' },
   { title: 'AD Manager', card: 'admanager', keywords: 'active directory ad groups users' },
   {
-    title: 'MCP servers',
-    card: 'mcp-servers',
-    keywords: 'mcp model context protocol tools server',
-  },
-  {
     title: 'Sandbox secrets',
     card: 'browser-secrets',
     keywords: 'secrets credentials sandbox browser passwords',

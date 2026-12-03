@@ -51,6 +51,40 @@ export function postgresMcpServers(db: () => Kysely<DB>): McpServerStore {
       const result = await db().deleteFrom('mcp_servers').where('id', '=', id).executeTakeFirst();
       return Number(result.numDeletedRows ?? 0);
     },
+    async setIcon(id, icon) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const row = await trx
+            .updateTable('mcp_servers')
+            .set({ icon_type: icon?.contentType ?? null, updated_at: new Date() })
+            .where('id', '=', id)
+            .returningAll()
+            .executeTakeFirst();
+          if (!row) return null;
+          if (icon === null) {
+            await trx.deleteFrom('mcp_server_icons').where('server_id', '=', id).execute();
+          } else {
+            const values = { content_type: icon.contentType, data: icon.data };
+            await trx
+              .insertInto('mcp_server_icons')
+              .values({ server_id: id, ...values })
+              .onConflict((oc) =>
+                oc.column('server_id').doUpdateSet({ ...values, updated_at: new Date() })
+              )
+              .execute();
+          }
+          return mcpServerFromRow(row);
+        });
+    },
+    async getIcon(id) {
+      const row = await db()
+        .selectFrom('mcp_server_icons')
+        .select(['content_type', 'data'])
+        .where('server_id', '=', id)
+        .executeTakeFirst();
+      return row ? { contentType: row.content_type, data: row.data } : null;
+    },
     async saveToolList(serverId, subject, tools) {
       const json = JSON.stringify(tools);
       await db()

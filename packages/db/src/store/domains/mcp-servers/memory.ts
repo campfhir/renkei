@@ -33,6 +33,7 @@ export function memoryMcpServers(tables: MemoryTables): McpServerStore {
           ...newServerValues(server),
           id: globalThis.crypto.randomUUID(),
           oauth: null,
+          icon_type: null,
           created_at: now,
           updated_at: now,
         })
@@ -49,7 +50,27 @@ export function memoryMcpServers(tables: MemoryTables): McpServerStore {
     },
     async delete(id) {
       tables.delete('mcp_user_tool_lists', (r) => r.server_id === id);
+      tables.delete('mcp_server_icons', (r) => r.server_id === id);
       return tables.delete('mcp_servers', byId(id)).length;
+    },
+    async setIcon(id, icon) {
+      const now = new Date();
+      const [row] = tables.update('mcp_servers', byId(id), {
+        icon_type: icon?.contentType ?? null,
+        updated_at: now,
+      });
+      if (!row) return null;
+      if (icon === null) {
+        tables.delete('mcp_server_icons', (r) => r.server_id === id);
+      } else {
+        const values = { content_type: icon.contentType, data: icon.data, updated_at: now };
+        tables.upsert('mcp_server_icons', { server_id: id, ...values }, ['server_id'], values);
+      }
+      return mcpServerFromRow(row);
+    },
+    async getIcon(id) {
+      const row = tables.first('mcp_server_icons', (r) => r.server_id === id);
+      return row ? { contentType: row.content_type, data: row.data } : null;
     },
     async saveToolList(serverId, subject, tools) {
       const json = toJson(tools);

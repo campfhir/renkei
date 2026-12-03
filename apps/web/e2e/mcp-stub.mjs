@@ -6,6 +6,10 @@
  *                challenge when the token is missing or unknown)
  *   /sse         the legacy HTTP+SSE transport (GET stream + POST /messages)
  *   /open/mcp    Streamable HTTP with no authorization at all
+ *   /key/mcp     Streamable HTTP behind one API key for everybody, in the
+ *                `x-api-key` header (ORG_KEY): a server on the
+ *                organization's credential. No OAuth challenge: a wrong or
+ *                missing key is a plain 401.
  *   OAuth        protected-resource and authorization-server metadata,
  *                dynamic client registration (public clients), an authorize
  *                endpoint that approves at once and redirects with a code,
@@ -27,6 +31,8 @@ import { createServer } from 'node:http';
 // E2E_MCP_STUB_PORT moves it, for a checkout that runs its own copy.
 const PORT = Number(process.env.E2E_MCP_STUB_PORT ?? 8093);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
+/** The one key `/key/mcp` accepts. Not a secret: it opens only this stub. */
+const ORG_KEY = 'e2e-organization-key';
 
 const clients = new Map();
 const codes = new Map();
@@ -231,11 +237,15 @@ const server = createServer(async (req, res) => {
   }
 
   // ── Streamable HTTP ────────────────────────────────────────────────────
-  if (url.pathname === '/mcp' || url.pathname === '/open/mcp') {
+  if (url.pathname === '/mcp' || url.pathname === '/open/mcp' || url.pathname === '/key/mcp') {
     let who = 'anonymous';
     if (url.pathname === '/mcp') {
       who = accessTokens.get(bearer(req));
       if (!who) return challenge(res);
+    }
+    if (url.pathname === '/key/mcp') {
+      if (req.headers['x-api-key'] !== ORG_KEY) return json(res, 401, { error: 'unauthorized' });
+      who = 'organization';
     }
     if (req.method === 'DELETE') {
       res.writeHead(200);

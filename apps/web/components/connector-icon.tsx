@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { mcpIconSources } from '@renkei/connector-mcp/pure';
 import { resolveLogoFile, GLYPH_ONLY, INVERT_ON_DARK } from '@/lib/connector-logos';
 
 /**
@@ -325,14 +326,63 @@ export default function ConnectorIcon({
   capabilityKey,
   label,
   logo,
+  sources,
   size = 24,
   maxWidth,
   className,
-}: IconProps & { capabilityKey: string; label: string; logo?: string }) {
+}: IconProps & {
+  capabilityKey: string;
+  label: string;
+  logo?: string;
+  /**
+   * For a connector whose picture is not a file this app ships: the
+   * addresses to try, in order. A remote MCP server (`mcp-<slug>`) needs
+   * none passed: its key alone says where its picture is served.
+   */
+  sources?: readonly string[];
+}) {
   // Assume the official asset is present and step down on error, rather than
   // probing first: the common deployment has the logos, and a HEAD request
   // per icon to find out would cost more than the occasional fallback.
   const [logoMissing, setLogoMissing] = useState(false);
+  // How many of `remote` have failed to load.
+  const [remoteFailed, setRemoteFailed] = useState(0);
+
+  // A remote MCP server's picture is the admin's: one kept elsewhere, then
+  // one uploaded here, then the server's initial on a tile.
+  const byKey = mcpIconSources(capabilityKey);
+  const remote = sources ?? byKey;
+  if (sources !== undefined || byKey.length > 0) {
+    if (remoteFailed < remote.length) {
+      return (
+        <img
+          // Keyed by address: a failed picture's element is not reused for the next.
+          key={remote[remoteFailed]}
+          src={remote[remoteFailed]}
+          alt=""
+          height={size}
+          style={{ height: size, width: 'auto', maxWidth: maxWidth ?? size * 4 }}
+          className={`rounded-sm object-contain ${className ?? ''}`}
+          onError={() => setRemoteFailed((count) => count + 1)}
+          // The picture's host learns nothing of the page that shows it.
+          referrerPolicy="no-referrer"
+          aria-hidden="true"
+        />
+      );
+    }
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        className={className}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <InitialGlyph label={label} color="#6B7280" />
+      </svg>
+    );
+  }
 
   const file = resolveLogoFile(capabilityKey, logo);
 

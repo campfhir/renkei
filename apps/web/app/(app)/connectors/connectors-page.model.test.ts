@@ -90,7 +90,7 @@ describe('the connectors page sections', () => {
     const all = connectorCards(
       input({
         shown,
-        mcpServers: [{ authMode: 'none', connected: false }],
+        mcpServers: [{ slug: 'keeper', authMode: 'none', connected: false }],
         browserSecrets: true,
       })
     );
@@ -107,7 +107,7 @@ describe('the connectors page sections', () => {
       'fileshares',
       'mirth',
       'admanager',
-      'mcp-servers',
+      'mcp-keeper',
       'browser-secrets',
     ]);
   });
@@ -213,26 +213,32 @@ describe('the registered-instance cards (file shares, Mirth, AD Manager)', () =>
   });
 });
 
-describe('the MCP servers card', () => {
-  it('shows only when a server is offered', () => {
+describe('the remote MCP servers', () => {
+  const keeper = { slug: 'keeper', authMode: 'oauth', connected: false };
+  const wiki = { slug: 'wiki', authMode: 'none', connected: false };
+
+  it('draws nothing when the person added none', () => {
     expect(connectorCards(input({ mcpServers: [] }))).toEqual([]);
   });
 
-  it('needs setup only for an unconnected server that signs in', () => {
-    expect(sections({ mcpServers: [{ authMode: 'none', connected: false }] }).settled).toEqual([
-      'mcp-servers',
+  it('draws a card per server, each under its own key', () => {
+    expect(connectorCards(input({ mcpServers: [keeper, wiki] }))).toEqual([
+      { kind: 'mcp-server', key: 'mcp-keeper', slug: 'keeper', needsAttention: true },
+      { kind: 'mcp-server', key: 'mcp-wiki', slug: 'wiki', needsAttention: false },
+    ]);
+  });
+
+  it('a server needs setup only while it signs the person in and they have not', () => {
+    expect(sections({ mcpServers: [keeper, wiki] })).toMatchObject({
+      needsSetup: ['mcp-keeper'],
+      settled: ['mcp-wiki'],
+    });
+    expect(sections({ mcpServers: [{ ...keeper, connected: true }] }).settled).toEqual([
+      'mcp-keeper',
     ]);
     expect(
-      sections({
-        mcpServers: [
-          { authMode: 'none', connected: false },
-          { authMode: 'oauth', connected: false },
-        ],
-      }).needsSetup
-    ).toEqual(['mcp-servers']);
-    expect(sections({ mcpServers: [{ authMode: 'oauth', connected: true }] }).settled).toEqual([
-      'mcp-servers',
-    ]);
+      sections({ mcpServers: [{ slug: 'shared', authMode: 'org', connected: false }] }).settled
+    ).toEqual(['mcp-shared']);
   });
 });
 

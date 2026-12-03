@@ -41,4 +41,20 @@ export const toolSurfaceScenarios: Scenario<DataStore>[] = [
       await store.toolSurface.version('cy'),
     ],
   },
+  {
+    method: 'toolSurface.version',
+    name: 'moves when a person changes the connectors they added, and for no other preference',
+    fixture: {
+      settings: [{ key: 'k', value: 1, updated_at: at(2) }],
+      user_preferences: [
+        { subject: 'ann', key: 'connectors', value: { added: ['mcp-docs'] }, updated_at: at(9) },
+        { subject: 'ann', key: 'theme', value: { theme: 'dark' }, updated_at: at(30) },
+        { subject: 'bob', key: 'theme', value: { theme: 'dark' }, updated_at: at(31) },
+      ],
+    },
+    run: async (store) => [
+      await store.toolSurface.version('ann'),
+      await store.toolSurface.version('bob'),
+    ],
+  },
 ];

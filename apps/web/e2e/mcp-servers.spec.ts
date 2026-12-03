@@ -5,16 +5,22 @@
  *
  *   1. an admin lists a server on /admin/mcp, with the context that helps
  *      people and the model find it, and "Check" runs discovery;
- *   2. a person connects it from the Connectors page: the delegate
- *      discovers the authorization server, registers Renkei there
- *      (dynamic registration), the browser signs in at the server (the stub
- *      approves at once) and the callback seals the tokens — then the
- *      server's own tools are listed for them;
- *   3. in chat, find_tools reaches the server by what the admin wrote about
- *      it, its tools become callable, and a read runs straight through the
- *      delegate to the server with the person's token;
- *   4. Disconnect ends the grant;
- *   5. the same page at phone width.
+ *   2. a person finds it by its name under Add connector, adds it, and it
+ *      is a card of its own on the Connectors page;
+ *   3. they connect it: the delegate discovers the authorization server,
+ *      registers Renkei there (dynamic registration), the browser signs in
+ *      at the server (the stub approves at once) and the callback seals the
+ *      tokens — then the server's own tools are listed for them;
+ *   4. in a chat they switch the server on in the Tools dialog, under its
+ *      name; find_tools reaches it by what the admin wrote about it, its
+ *      tools become callable, and a read runs straight through the delegate
+ *      to the server with the person's token;
+ *   5. Disconnect ends the grant;
+ *   6. the same page at phone width.
+ *
+ * And a server on the organization's credential: the admin types an API
+ * key and its header, nobody signs in, and a person who adds the server
+ * has its tools — the stub sees the key, in the header named.
  *
  * What the servers' routes answer is theirs to test, on the memory store:
  * a legacy SSE server and an open one kept and listed back as added, a
@@ -23,9 +29,11 @@
  * person (app/api/mcp-servers/[serverId]/tools/route.test.ts). The SSE
  * transport and its list_changed notice are
  * packages/connector-mcp/src/client.test.ts's. What the Connectors card
- * shows — the SSE / open / connected badges, Connect or Disconnect, an open
- * server listing its tools on first sight, what a refresh or a disconnect
- * leaves — is app/(app)/connectors/mcp-servers-list.model.test.ts's.
+ * shows — the open / organization / connected badges, Connect or
+ * Disconnect, a server with no sign-in listing its tools on first sight,
+ * what a refresh or a disconnect leaves — is
+ * app/(app)/connectors/mcp-server-card.model.test.ts's; the admin form's
+ * rules are app/(app)/admin/mcp/server-manager.model.test.ts's.
  *
  * The person is the test's own; `mcp_servers` and the model roster are
  * organization-wide, so the servers carry distinctive `e2e_` prefixes and
@@ -45,6 +53,9 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, scripted } from './support/stub-model';
 import { LLM_STUB_REPLY } from './constants';
+import { addConnectors } from './support/connectors';
+import { hydrated } from './support/settle';
+import { openToolsDialog } from './support/tools-dialog';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -54,6 +65,9 @@ const COLD = { timeout: 30_000 };
 
 const SERVER_NAME = 'E2E Acme Docs';
 const SLUG = 'e2e_acme_docs';
+const KEY = `mcp-${SLUG}`;
+const SHARED_NAME = 'E2E Shared Claims';
+const SHARED_SLUG = 'e2e_shared_claims';
 const CONTEXT =
   'Insurance policies and claims for the Acme carrier. Use it to look up a policy or file a claim.';
 
@@ -104,6 +118,7 @@ async function stubState(): Promise<{
 async function adminAddsTheServer(page: Page, testInfo: TestInfo) {
   await page.goto('/admin/mcp');
   await expect(page.getByRole('heading', { name: 'MCP servers' })).toBeVisible();
+  await hydrated(page);
   await page.getByRole('button', { name: '+ Add MCP server' }).click();
   await page.getByLabel('Name', { exact: true }).fill(SERVER_NAME);
   await page.getByLabel('Server URL', { exact: true }).fill(`${STUB}/mcp`);
@@ -141,10 +156,24 @@ test('an admin lists a server, a person connects it through the server’s own s
     expect(registered).toBeLessThanOrEqual(1);
     await shot(page, testInfo, 'mcp-02-admin-checked');
 
-    // ── 2. A person connects it: the server signs them in ────────────────
+    // ── 2. A person finds it by name under Add connector, and adds it ────
     await page.goto('/connectors');
+    await hydrated(page);
+    await expect(page.getByRole('main').getByTestId(`mcp-server-${SLUG}`)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add connector' }).click();
+    const catalog = page.getByRole('dialog', { name: 'Add a connector' });
+    await catalog.getByRole('textbox', { name: 'Search connectors' }).fill('acme docs');
+    const offered = catalog.getByRole('listitem').filter({ hasText: SERVER_NAME });
+    await expect(offered).toHaveCount(1);
+    await expect(offered.getByText(CONTEXT)).toBeVisible();
+    await shot(page, testInfo, 'mcp-03a-add-connector');
+    await offered.getByRole('button', { name: 'Add' }).click();
+    // A first connector redraws the page around the dialog, which goes with
+    // the empty page's button; the card is the fact that stays.
+
+    // ── 3. It is a card of its own; the server signs them in ─────────────
     const card = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
-    await expect(card).toBeVisible();
+    await expect(card.getByRole('heading', { name: SERVER_NAME })).toBeVisible();
     await expect(card.getByText(CONTEXT)).toBeVisible();
     await expect(card.getByText('connected')).toHaveCount(0);
     await shot(page, testInfo, 'mcp-03-connect');
@@ -203,7 +232,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     await expect(picker.getByTestId('tool-count')).toContainText('1 of at most');
     await shot(page, testInfo, 'mcp-04c-agent-builder');
 
-    // ── 3. Chat: find_tools reaches the server by what the admin wrote ───
+    // ── 4. Chat: switched on under its name, then found by what the admin wrote ──
     const created = await page.request.post('/api/chat/chats', { data: { llmModelId: modelId } });
     expect(created.status(), await created.text()).toBe(201);
     const { chatId } = await created.json();
@@ -215,6 +244,23 @@ test('an admin lists a server, a person connects it through the server’s own s
     await expect(page.getByRole('heading', { level: 1, name: 'Look up a policy' })).toBeVisible(
       COLD
     );
+    // The server is a connector in the chat's Tools dialog, off until picked.
+    await openToolsDialog(page, () =>
+      page.getByRole('button', { name: 'Tools', exact: true }).click()
+    );
+    const tools = page.getByRole('dialog', { name: 'Tools' });
+    const pick = tools.getByRole('checkbox', { name: new RegExp(SERVER_NAME) });
+    await expect(pick).not.toBeChecked();
+    const pinned = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/chat/chats/${chatId}`) &&
+        response.request().method() === 'PATCH'
+    );
+    await pick.check();
+    expect((await pinned).ok()).toBe(true);
+    await shot(page, testInfo, 'mcp-04d-chat-tools');
+    await tools.getByRole('button', { name: 'Close' }).click();
+
     const box = page.getByRole('textbox', { name: 'Message' });
     await box.fill(
       scripted('Which tools handle claims?', [
@@ -256,7 +302,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     expect((await stubState()).calls[1].name).toBe('file_claim');
     await shot(page, testInfo, 'mcp-06-chat-act');
 
-    // ── 4. Disconnect ends the grant and the cached tools ────────────────
+    // ── 5. Disconnect ends the grant and the cached tools ────────────────
     await page.goto('/connectors');
     const again = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
     await again.getByRole('button', { name: 'Refresh tools' }).click();
@@ -279,6 +325,7 @@ test('the admin list and the connect card at phone width', async ({
   await adminAddsTheServer(page, testInfo);
   await shot(page, testInfo, 'mcp-08-admin-mobile');
 
+  await addConnectors(page.request, [KEY]);
   await page.goto('/connectors');
   const card = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);
   await expect(card.getByRole('link', { name: 'Connect' })).toBeVisible();
@@ -288,4 +335,46 @@ test('the admin list and the connect card at phone width', async ({
   );
   expect(overflow).toBeLessThanOrEqual(0);
   await shot(page, testInfo, 'mcp-09-connect-mobile');
+});
+
+test('a server on the organization’s API key: nobody signs in, and whoever adds it has its tools', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  // ── The admin lists it with the key and the header it goes in ─────────
+  await page.goto('/admin/mcp');
+  await hydrated(page);
+  await page.getByRole('button', { name: '+ Add MCP server' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(SHARED_NAME);
+  await page.getByLabel('Server URL', { exact: true }).fill(`${STUB}/key/mcp`);
+  await page.getByLabel(/^Sign-in/).selectOption('org');
+  await page.getByLabel(/^Credential/).selectOption('header');
+  await page.getByLabel('Header name', { exact: true }).fill('X-API-Key');
+  await page.getByLabel('API key', { exact: true }).fill('e2e-organization-key');
+  await shot(page, testInfo, 'mcp-10-admin-org-key');
+  await page.getByRole('button', { name: 'Add server' }).click();
+  const row = page
+    .getByTestId('mcp-server-list')
+    .getByRole('listitem')
+    .filter({ hasText: SHARED_NAME });
+  await expect(row.getByText('organization account')).toBeVisible();
+
+  // ── Not on the person's page, and none of its tools theirs, until added ──
+  const serverId = await serverIdOf(page, SHARED_SLUG);
+  await page.goto('/connectors');
+  await expect(page.getByRole('main').getByTestId(`mcp-server-${SHARED_SLUG}`)).toHaveCount(0);
+  await addConnectors(page.request, [`mcp-${SHARED_SLUG}`]);
+  await page.reload();
+
+  // ── Added: no Connect, and the card lists the tools with the org's key ──
+  const card = page.getByRole('main').getByTestId(`mcp-server-${SHARED_SLUG}`);
+  await expect(card.getByText('organization account')).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Connect' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Disconnect' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Tools (2)' })).toBeVisible(COLD);
+  const listed = await page.request.get(`/api/mcp-servers/${serverId}/tools`);
+  expect((await listed.json()).tools).toHaveLength(2);
+  // Nobody signed in anywhere: the stub issued no token.
+  expect((await stubState()).tokensIssued).toBe(0);
+  await shot(page, testInfo, 'mcp-11-org-key-card');
 });

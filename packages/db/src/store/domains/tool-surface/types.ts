@@ -6,8 +6,10 @@
 export interface ToolSurfaceStore {
   /**
    * The newest change among the rows that shape a subject's tool surface —
-   * their `provider_grants`, `file_share_connections`, `identities` row and
-   * `mcp_user_tool_lists` (by `fetched_at`), and every `settings`,
+   * their `provider_grants`, `file_share_connections`, `identities` row,
+   * `mcp_user_tool_lists` (by `fetched_at`) and the connectors they added
+   * (`user_preferences` under `connectors`: adding a remote MCP server that
+   * needs no sign-in of theirs is what registers its tools), and every `settings`,
    * `connector_configs`, `file_shares` and `mcp_servers` row — as
    * `YYYYMMDDHH24MISS.US`, or null when none of them has a timestamp.
    * Postgres formats in the session's time zone; memory in UTC (the

@@ -117,7 +117,7 @@ describe('the admin list of MCP servers', () => {
     ).toEqual({ error: 'The transport must be streamable_http or sse.' });
     expect(
       (await add({ name: 'X', url: 'https://mcp.acme.test/mcp', authMode: 'basic' })).body
-    ).toEqual({ error: 'The sign-in mode must be oauth or none.' });
+    ).toEqual({ error: 'The sign-in mode must be oauth, org or none.' });
     expect(await listed()).toEqual([]);
   });
 

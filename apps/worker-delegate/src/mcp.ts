@@ -94,7 +94,15 @@ export class McpPreparer {
     if (!read.ok || !read.val || !read.val.enabled) return fail('unknown_server');
     let server = read.val;
     serverName = server.name;
-    if (server.authMode === 'none') return sendJson(response, 200, { authMode: 'none' });
+    // An open server, and one on a key the organization typed in, have no
+    // sign-in to prepare. One on the organization's own OAuth sign-in is
+    // prepared exactly as a person's is: an admin walks the same flow once.
+    if (
+      server.authMode === 'none' ||
+      (server.authMode === 'org' && server.orgAuthKind !== 'oauth')
+    ) {
+      return sendJson(response, 200, { authMode: 'none' });
+    }
 
     try {
       if (!server.oauth || body.refresh === true) {

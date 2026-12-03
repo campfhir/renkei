@@ -5,11 +5,18 @@
 
 import {
   MCP_AUTH_MODES,
+  MCP_ORG_AUTH_KINDS,
   MCP_TRANSPORTS,
+  checkIconUrl,
   checkServerUrl,
+  isUsableKeyHeader,
+  isUsableSecret,
   isValidSlug,
+  mcpIconPath,
+  sameOrigin,
   slugify,
   type McpAuthMode,
+  type McpOrgAuthKind,
   type McpServer,
   type McpTransport,
 } from '@renkei/connector-mcp';
@@ -30,6 +37,16 @@ export interface ServerInput {
   clientSecret: string | null;
   clearClientSecret: boolean;
   enabled: boolean;
+  /** A picture kept somewhere else; null for none. The uploaded one has its own route. */
+  iconUrl: string | null;
+  /** With `authMode: 'org'`: what the organization's credential is; null otherwise. */
+  orgAuthKind: McpOrgAuthKind | null;
+  /** With `orgAuthKind: 'header'`: the header the key goes in; null otherwise. */
+  orgAuthHeader: string | null;
+  /** A new token or key to seal; null means "leave as is" unless `clearOrgCredential`. */
+  orgSecret: string | null;
+  /** Remove the stored credential (a typed key, or the organization's sign-in). */
+  clearOrgCredential: boolean;
 }
 
 function text(value: unknown): string {
@@ -51,8 +68,38 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
   }
   const authMode = MCP_AUTH_MODES.find((m) => m === body.authMode) ?? 'oauth';
   if (body.authMode !== undefined && authMode !== body.authMode) {
-    return { error: 'The sign-in mode must be oauth or none.' };
+    return { error: 'The sign-in mode must be oauth, org or none.' };
   }
+
+  let orgAuthKind: McpOrgAuthKind | null = null;
+  let orgAuthHeader: string | null = null;
+  let orgSecret: string | null = null;
+  if (authMode === 'org') {
+    orgAuthKind = MCP_ORG_AUTH_KINDS.find((k) => k === body.orgAuthKind) ?? null;
+    if (!orgAuthKind) {
+      return {
+        error: 'Say what the organization credential is: a token, an API key or a sign-in.',
+      };
+    }
+    if (orgAuthKind === 'header') {
+      orgAuthHeader = text(body.orgAuthHeader);
+      if (!isUsableKeyHeader(orgAuthHeader)) {
+        return { error: 'Name the header the API key is sent in, such as X-API-Key.' };
+      }
+    }
+    // A sign-in's tokens come from the sign-in, never from the form.
+    if (orgAuthKind !== 'oauth' && text(body.orgSecret)) {
+      orgSecret = text(body.orgSecret);
+      if (!isUsableSecret(orgSecret)) {
+        return {
+          error: 'The token or key must be one line of plain characters, 4096 at most.',
+        };
+      }
+    }
+  }
+
+  const icon = checkIconUrl(text(body.iconUrl));
+  if (!icon.ok) return { error: icon.reason };
 
   const rawSlug = text(body.slug);
   if (rawSlug && !isValidSlug(rawSlug)) {
@@ -79,6 +126,11 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
       clientSecret: text(body.clientSecret) || null,
       clearClientSecret: body.clearClientSecret === true,
       enabled: body.enabled !== false,
+      iconUrl: icon.url,
+      orgAuthKind,
+      orgAuthHeader,
+      orgSecret,
+      clearOrgCredential: body.clearOrgCredential === true,
     },
   };
 }
@@ -87,6 +139,50 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
 export function slugFor(input: ServerInput): string | null {
   const slug = input.slug ?? slugify(input.name);
   return isValidSlug(slug) ? slug : null;
+}
+
+/** What a save does to the organization's stored credential. */
+export type OrgCredentialChange =
+  { kind: 'keep' } | { kind: 'clear' } | { kind: 'seal'; secret: string };
+
+/**
+ * What saving the form does to the credential the organization holds. A
+ * credential is for one server, held one way: it does not survive the
+ * server moving to another origin, the sign-in mode changing, or the kind
+ * of credential changing (a token is not an API key is not a sign-in), and
+ * a sign-in does not survive a different OAuth client. A new token or key
+ * typed into the form replaces whatever was there; a new header name alone
+ * keeps the key. `before` is null for a server being created.
+ */
+export function orgCredentialChange(
+  before: Pick<McpServer, 'url' | 'authMode' | 'orgAuthKind' | 'clientId'> | null,
+  input: ServerInput
+): OrgCredentialChange {
+  if (input.authMode !== 'org')
+    return before?.authMode === 'org' ? { kind: 'clear' } : { kind: 'keep' };
+  if (input.orgSecret) return { kind: 'seal', secret: input.orgSecret };
+  if (before === null) return { kind: 'keep' };
+  if (input.clearOrgCredential) return { kind: 'clear' };
+  const moved = !sameOrigin(before.url, input.url);
+  const kindChanged = before.authMode !== 'org' || before.orgAuthKind !== input.orgAuthKind;
+  const clientChanged =
+    input.orgAuthKind === 'oauth' &&
+    ((input.clientId !== null && input.clientId !== before.clientId) ||
+      input.clientSecret !== null ||
+      input.clearClientSecret);
+  return moved || kindChanged || clientChanged ? { kind: 'clear' } : { kind: 'keep' };
+}
+
+/**
+ * The pictures to try for a server, in order: the one kept elsewhere, then
+ * the uploaded one. `version` changes when either does, so a browser does
+ * not go on showing the old upload.
+ */
+export function iconSources(
+  server: Pick<McpServer, 'slug' | 'iconUrl' | 'hasIcon' | 'updatedAt'>
+): string[] {
+  const uploaded = `${mcpIconPath(server.slug, 'uploaded')}&v=${server.updatedAt.getTime()}`;
+  return [...(server.iconUrl ? [server.iconUrl] : []), ...(server.hasIcon ? [uploaded] : [])];
 }
 
 /** What the admin screens may know about a server: everything but the secret. */
@@ -103,6 +199,12 @@ export function serverSummary(server: McpServer) {
     clientId: server.clientId,
     hasClientSecret: server.hasClientSecret,
     enabled: server.enabled,
+    iconUrl: server.iconUrl,
+    hasIcon: server.hasIcon,
+    iconSources: iconSources(server),
+    orgAuthKind: server.orgAuthKind,
+    orgAuthHeader: server.orgAuthHeader,
+    hasOrgCredential: server.hasOrgCredential,
     discovered: server.oauth !== null,
     issuer: server.oauth?.issuer ?? null,
     supportsRegistration: Boolean(server.oauth?.registrationEndpoint),

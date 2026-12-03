@@ -16,6 +16,11 @@ export function mcpServerFromRow(row: Selectable<McpServers>): McpServerRecord {
     encryptedClientSecret: row.encrypted_client_secret,
     scopes: row.scopes,
     enabled: row.enabled,
+    iconUrl: row.icon_url,
+    iconType: row.icon_type,
+    orgAuthKind: row.org_auth_kind,
+    orgAuthHeader: row.org_auth_header,
+    encryptedOrgCredential: row.encrypted_org_credential,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -33,6 +38,10 @@ export function newServerValues(server: NewMcpServerRecord) {
     client_id: server.clientId,
     encrypted_client_secret: server.encryptedClientSecret,
     enabled: server.enabled,
+    icon_url: server.iconUrl ?? null,
+    org_auth_kind: server.orgAuthKind ?? null,
+    org_auth_header: server.orgAuthHeader ?? null,
+    encrypted_org_credential: server.encryptedOrgCredential ?? null,
   };
 }
 
@@ -50,6 +59,12 @@ export function patchValues(patch: McpServerPatch) {
     ...(patch.clientId !== undefined ? { client_id: patch.clientId } : {}),
     ...(patch.encryptedClientSecret !== undefined
       ? { encrypted_client_secret: patch.encryptedClientSecret }
+      : {}),
+    ...(patch.iconUrl !== undefined ? { icon_url: patch.iconUrl } : {}),
+    ...(patch.orgAuthKind !== undefined ? { org_auth_kind: patch.orgAuthKind } : {}),
+    ...(patch.orgAuthHeader !== undefined ? { org_auth_header: patch.orgAuthHeader } : {}),
+    ...(patch.encryptedOrgCredential !== undefined
+      ? { encrypted_org_credential: patch.encryptedOrgCredential }
       : {}),
     ...(patch.oauth !== undefined
       ? { oauth: patch.oauth === null ? null : JSON.stringify(patch.oauth) }

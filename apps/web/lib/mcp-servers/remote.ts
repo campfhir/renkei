@@ -20,6 +20,7 @@ import {
   withMcpSession,
   type McpCallResult,
   type McpFetch,
+  type McpAuthMode,
   type McpListedTool,
   type McpServer,
 } from '@renkei/connector-mcp';
@@ -30,9 +31,26 @@ import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 /** The delegate refusals that mean "this person has to connect (again)". */
 const NEEDS_CONNECT = new Set(['NO_GRANT', 'GRANT_REVOKED', 'REFRESH_FAILED', 'GRANT_UNREADABLE']);
 
-/** A fetch for one person on one server, with the delegate's refusals made legible. */
+/**
+ * The delegate's refusals on a server that runs on the organization's
+ * credential: nothing the person can reconnect, an admin has to look.
+ */
+const ORG_CREDENTIAL_FAULTS = new Set([...NEEDS_CONNECT, 'NOT_CONFIGURED']);
+
+export const ORG_CREDENTIAL_MESSAGE =
+  'This server uses a credential your organization holds, and that credential is missing or no longer works. Ask an admin to check the server under Admin, MCP servers.';
+
+/** Whose credential a request to the server carries, when the caller knows. */
+type Dialed = Pick<McpServer, 'id'> & { authMode?: McpAuthMode };
+
+/**
+ * A fetch for one person on one server, with the delegate's refusals made
+ * legible. The delegate decides which credential goes out: the person's own
+ * grant, or for a server on the organization's credential that one, whoever
+ * is asking.
+ */
 export function mcpFetchFor(
-  server: Pick<McpServer, 'id'>,
+  server: Dialed,
   subject: string,
   options: { timeoutMs?: number } = {}
 ): McpFetch {
@@ -42,6 +60,9 @@ export function mcpFetchFor(
     const refusal = delegateRefusal(response);
     if (refusal === null) return response;
     await response.body?.cancel().catch(() => undefined);
+    if (server.authMode === 'org' && ORG_CREDENTIAL_FAULTS.has(refusal)) {
+      throw new McpRemoteError(ORG_CREDENTIAL_MESSAGE);
+    }
     if (NEEDS_CONNECT.has(refusal)) throw new McpAuthRequired(null);
     if (refusal === 'NEEDS_DELEGATION') {
       throw new McpRemoteError('Sign in to Renkei again, then retry; your connections are locked.');
@@ -125,7 +146,7 @@ export function isStale(fetchedAt: Date, now = Date.now()): boolean {
 
 /** One call on the server, as the person. */
 export async function callRemoteTool(
-  server: Pick<McpServer, 'id' | 'url' | 'transport'>,
+  server: Pick<McpServer, 'id' | 'url' | 'transport'> & { authMode?: McpAuthMode },
   subject: string,
   tool: string,
   args: Record<string, unknown>

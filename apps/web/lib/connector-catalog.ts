@@ -33,7 +33,8 @@ export type ConnectorCategory =
   | 'integration'
   | 'crm'
   | 'search'
-  | 'renkei';
+  | 'renkei'
+  | 'organization';
 
 export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
   atlassian: 'Atlassian',
@@ -46,6 +47,9 @@ export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
   crm: 'CRM',
   search: 'Search and knowledge',
   renkei: 'Renkei',
+  // The remote MCP servers an admin lists: each is a connector of its own
+  // under its own name, and what they have in common is who set them up.
+  organization: 'Set up by your organization',
 };
 
 /** The composite card on the connectors page that hosts a product's panel. */
@@ -555,16 +559,17 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     // The FAMILY, not a registered key: each MCP server an admin lists gets
     // its own capability key (`mcp-<prefix>`, mcp_servers.slug) and its own
     // `<prefix>__*` tools, so there is nothing to switch off under 'mcp' —
-    // a server is switched off on its own row, and a person connects each
-    // one from the "MCP servers" section of the connectors page. This entry
-    // is what puts the list on the admin catalog, with the servers
-    // many-per-tenant in mcp_servers (docs/mcp-connector-design.md).
+    // a server is switched off on its own row, and a person adds each one
+    // under its own name (lib/connectors/user-catalog.ts builds an entry
+    // per server). This entry is what puts the list on the admin catalog,
+    // with the servers many-per-tenant in mcp_servers
+    // (docs/mcp-connector-design.md).
     capabilityKey: 'mcp',
     configKey: 'mcp',
     label: 'MCP servers',
     summary:
-      'Remote MCP servers your organization lists — each one signs people in itself, and its ' +
-      'tools are listed live and reached through find_tools by the server’s name.',
+      'Remote MCP servers your organization lists. Each is a connector of its own, under its ' +
+      'own name and icon: people add it, and switch it on in a chat like any other.',
     toolPrefix: '<server>__*',
     category: 'integration',
     keywords: ['mcp', 'model context protocol', 'remote tools', 'server', 'plugin', 'sse'],

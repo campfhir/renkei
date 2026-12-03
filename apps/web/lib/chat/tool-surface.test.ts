@@ -70,15 +70,16 @@ describe('partitionChatTools', () => {
     expect(discoverable[1].def.inputSchema).toEqual({ type: 'object' });
   });
 
-  it('makes a connected MCP server’s tools discoverable whatever the chat’s toolset says', () => {
-    const { eager, discoverable } = partitionChatTools(
-      [
-        descriptor({ name: 'whoami', connector: 'jira' }),
-        descriptor({ name: 'acme__lookup', connector: 'mcp-acme' }),
-      ],
-      [live('whoami'), live('acme__lookup')],
-      { connectors: [] }
-    );
+  it('makes a remote MCP server’s tools discoverable only in a chat that switched the server on', () => {
+    const catalog = [
+      descriptor({ name: 'whoami', connector: 'jira' }),
+      descriptor({ name: 'acme__lookup', connector: 'mcp-acme' }),
+    ];
+    const tools = [live('whoami'), live('acme__lookup')];
+    expect(partitionChatTools(catalog, tools, { connectors: [] }).discoverable).toEqual([]);
+    const { eager, discoverable } = partitionChatTools(catalog, tools, {
+      connectors: ['mcp-acme'],
+    });
     expect(eager.map((tool) => tool.name)).toEqual(['whoami']);
     expect(discoverable.map((entry) => entry.def.name)).toEqual(['acme__lookup']);
     expect(discoverable[0].connector).toBe('mcp-acme');
@@ -242,6 +243,10 @@ describe('tool config', () => {
       connectors: ['jira', 'knowledge'],
     });
     expect(parseToolConfig('{"connectors":["sandbox"]}')).toEqual({ connectors: ['sandbox'] });
+    // A remote MCP server's key carries its slug, underscores and all.
+    expect(parseToolConfig({ connectors: ['mcp-keeper_docs'] })).toEqual({
+      connectors: ['mcp-keeper_docs'],
+    });
     expect(parseToolConfig({ nope: true })).toBeNull();
     expect(parseToolConfig('not json')).toBeNull();
   });

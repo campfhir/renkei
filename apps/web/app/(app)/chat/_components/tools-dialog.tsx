@@ -22,6 +22,7 @@
 
 import { useEffect, useReducer, useState } from 'react';
 import Modal from '@/components/modal';
+import ConnectorIcon from '@/components/connector-icon';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
 import { LoadingLine } from '@/components/skeleton';
@@ -31,6 +32,7 @@ import { defaultToolsReload } from '../../preferences-sync.model';
 import ChatToolAnswers from './chat-tool-answers';
 import {
   connectorLabel,
+  optionLabel,
   effectiveTools,
   explanation as explanationFor,
   footer as footerFor,
@@ -250,14 +252,19 @@ export default function ToolsDialog({
                         disabled={isLocked}
                         aria-label={
                           isLocked
-                            ? `${connectorLabel(option.key)} (always on in a code project)`
+                            ? `${optionLabel(option)} (always on in a code project)`
                             : undefined
                         }
                         onChange={(event) =>
                           onChange(toggledTools(state, model, option.key, event.target.checked))
                         }
                       />
-                      <span className="flex-1">{connectorLabel(option.key)}</span>
+                      <ConnectorIcon
+                        capabilityKey={option.key}
+                        label={optionLabel(option)}
+                        size={16}
+                      />
+                      <span className="flex-1">{optionLabel(option)}</span>
                       {isLocked ? (
                         <Icon path={ICONS.lock} className="h-3.5 w-3.5 text-gray-400" />
                       ) : null}

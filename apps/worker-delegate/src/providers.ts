@@ -98,6 +98,12 @@ export interface ProviderSpec {
   /** An open server (no authorization): requests go out with no credential at all. */
   anonymous?: boolean;
   /**
+   * A remote MCP server on the organization's credential: requests carry
+   * that one credential for whoever asks (mcp-org.ts), never a person's
+   * grant.
+   */
+  shared?: { serverId: string; serverName: string; clientId: string };
+  /**
    * A credential the person typed in rather than one an OAuth exchange
    * minted: stored by `grant/store` (never `oauth/exchange` + `grant/commit`),
    * never refreshed, and sent as HTTP Basic with the grant's `metadata.email`
@@ -322,6 +328,10 @@ export async function resolveProviderSpec(
     hosts: [],
     origins: [origin],
     anonymous: server.authMode === 'none',
+    shared:
+      server.authMode === 'org'
+        ? { serverId: server.id, serverName: server.name, clientId: server.clientId ?? '' }
+        : undefined,
     clientAuth,
     revocationEndpoint: oauth?.revocationEndpoint ?? undefined,
     staticConfig: {

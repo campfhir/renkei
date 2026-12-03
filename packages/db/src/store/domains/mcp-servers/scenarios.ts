@@ -26,9 +26,21 @@ const fixture = {
       encrypted_client_secret: 'sealed',
       scopes: 'read write',
     }),
-    server(2, 'atlas', { enabled: false, context: 'Docs search' }),
+    server(2, 'atlas', {
+      enabled: false,
+      context: 'Docs search',
+      auth_mode: 'org',
+      org_auth_kind: 'header',
+      org_auth_header: 'x-api-key',
+      encrypted_org_credential: 'sealed key',
+      icon_url: 'https://atlas.example.test/logo.png',
+      icon_type: 'image/png',
+    }),
     server(4, 'atlas b'),
     server(3, 'atlas b'),
+  ],
+  mcp_server_icons: [
+    { server_id: id(2), content_type: 'image/png', data: 'cGljdHVyZQ==', updated_at: at(2) },
   ],
   mcp_user_tool_lists: [
     {
@@ -65,6 +77,16 @@ const fresh = {
   clientId: null,
   encryptedClientSecret: null,
   enabled: true,
+};
+
+const freshOrg = {
+  ...fresh,
+  slug: 'fresh_org',
+  authMode: 'org',
+  orgAuthKind: 'header',
+  orgAuthHeader: 'x-api-key',
+  encryptedOrgCredential: 'sealed',
+  iconUrl: 'https://fresh.test/icon.png',
 };
 
 export const mcpServerScenarios: Scenario<DataStore>[] = [
@@ -108,6 +130,7 @@ export const mcpServerScenarios: Scenario<DataStore>[] = [
         created: stable(created),
         read: stable(await store.mcpServers.get(created.id)),
         again,
+        org: stable(await store.mcpServers.create(freshOrg)),
         count: (await store.mcpServers.list()).length,
       };
     },
@@ -127,6 +150,22 @@ export const mcpServerScenarios: Scenario<DataStore>[] = [
       ),
       stable(await store.mcpServers.update(id(2), { oauth: { issuer: 'x' }, scopes: 's' })),
       stable(await store.mcpServers.update(id(3), {})),
+      stable(
+        await store.mcpServers.update(id(4), {
+          authMode: 'org',
+          orgAuthKind: 'bearer',
+          encryptedOrgCredential: 'sealed token',
+          iconUrl: 'https://b.example.test/mark.svg',
+        })
+      ),
+      stable(
+        await store.mcpServers.update(id(2), {
+          orgAuthKind: null,
+          orgAuthHeader: null,
+          encryptedOrgCredential: null,
+          iconUrl: null,
+        })
+      ),
       await store.mcpServers.update(id(9), { name: 'x' }),
       (await store.mcpServers.list()).map((s) => s.name),
     ],
@@ -140,6 +179,42 @@ export const mcpServerScenarios: Scenario<DataStore>[] = [
       await store.mcpServers.delete(id(1)),
       (await store.mcpServers.listToolLists('ann')).map((l) => l.serverId),
       await store.mcpServers.listToolLists('bob'),
+      await store.mcpServers.delete(id(2)),
+      await store.mcpServers.getIcon(id(2)),
+    ],
+  },
+  {
+    method: 'mcpServers.setIcon',
+    name: 'stores, replaces and removes the picture, and says so on the server',
+    fixture,
+    run: async (store) => {
+      const stored = await store.mcpServers.setIcon(id(1), {
+        contentType: 'image/svg+xml',
+        data: 'PHN2Zy8+',
+      });
+      const replaced = await store.mcpServers.setIcon(id(2), {
+        contentType: 'image/webp',
+        data: 'd2VicA==',
+      });
+      const removed = await store.mcpServers.setIcon(id(2), null);
+      return {
+        stored: stable(stored),
+        storedIcon: await store.mcpServers.getIcon(id(1)),
+        replaced: replaced?.iconType,
+        removed: stable(removed),
+        removedIcon: await store.mcpServers.getIcon(id(2)),
+        unknown: await store.mcpServers.setIcon(id(9), null),
+      };
+    },
+  },
+  {
+    method: 'mcpServers.getIcon',
+    name: 'the uploaded picture, null without one',
+    fixture,
+    run: async (store) => [
+      await store.mcpServers.getIcon(id(2)),
+      await store.mcpServers.getIcon(id(1)),
+      await store.mcpServers.getIcon(id(9)),
     ],
   },
   {

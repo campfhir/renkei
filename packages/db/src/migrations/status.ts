@@ -228,6 +228,7 @@ export const EXPECTED_MIGRATIONS = [
   '202-sandbox-build',
   '203-background-activity',
   '204-salesforce-ci-blocks-cli',
+  '205-mcp-server-connectors',
 ];
 
 export interface MigrationStatus {
