@@ -8,13 +8,18 @@
  * A transfer is its starter's: only they see it and act on it. Whether
  * they may read the file and write to the destination is decided when it
  * starts, by the caller for the destination (a code project's route or
- * tool) and here for the file.
+ * tool; for a share, that the person has connected it) and here for the
+ * file.
  */
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore, type ActorFields, type FileTransferRecord } from '@renkei/db';
 import { webhookEventsQueue } from '@renkei/queue';
 import { isString } from '@renkei/guards';
+import {
+  childPath as fileshareChildPath,
+  listSharesWithConnection,
+} from '@renkei/connector-fileshares';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
@@ -52,8 +57,9 @@ function enqueue(transferId: string) {
 }
 
 export function transferView(record: FileTransferRecord): TransferView {
-  const { path, projectName } = record.destination;
-  const place = isString(path) ? path : 'a workspace';
+  const { path, projectName, shareName } = record.destination;
+  const share = record.destinationKind === 'fileshare';
+  const place = isString(path) ? path : share ? 'a share' : 'a workspace';
   return {
     id: record.id,
     filename: record.filename,
@@ -61,31 +67,33 @@ export function transferView(record: FileTransferRecord): TransferView {
     offsetBytes: record.offsetBytes,
     status: transferStatus(record.status),
     reason: record.reason,
-    destination: isString(projectName) ? `${place} in ${projectName}` : place,
+    destination: share
+      ? isString(shareName)
+        ? `${place} on ${shareName}`
+        : place
+      : isString(projectName)
+        ? `${place} in ${projectName}`
+        : place,
     createdAt: record.createdAt.toISOString(),
     finishedAt: record.finishedAt ? record.finishedAt.toISOString() : null,
   };
 }
 
-/**
- * Starts moving one of the person's readable files into a code project's
- * checkout at `path`. The caller has already decided they may write
- * there and found the checkout.
- */
-export async function startWorkspaceTransfer(
-  acting: Acting,
-  input: {
-    artifactId: string;
-    projectId: string;
-    projectName: string;
-    workspaceId: string;
-    path: string;
-    /** The chat to tell when it ends, when a chat asked. */
-    chatId?: string | null;
-  }
-): Promise<UploadOutcome<TransferView>> {
+/** Where a new transfer goes, with the words the log says it in. */
+interface Start {
+  artifactId: string;
+  /** The project the file is read through, when a project asked. */
+  viaProjectId: string | null;
+  destinationKind: 'workspace' | 'fileshare';
+  destination: Record<string, string>;
+  /** "Billing API at data/scan.tiff", "Scans at /in/scan.tiff". */
+  place: string;
+}
+
+/** Checks the person may read the file, keeps the row and tells the worker. */
+async function start(acting: Acting, input: Start): Promise<UploadOutcome<TransferView>> {
   if (!isUuid(input.artifactId)) return refused(404, 'not-found', 'No such file.');
-  const access = await resolveArtifactAccess(acting.subject, input.artifactId, input.projectId);
+  const access = await resolveArtifactAccess(acting.subject, input.artifactId, input.viaProjectId);
   if (!access) return refused(404, 'not-found', 'No such file.');
   // Resolving the cipher also mends a missing wrapping of the key for
   // this person, which is how the worker will open it.
@@ -98,10 +106,63 @@ export async function startWorkspaceTransfer(
   }
   const transfers = getDataStore().fileTransfers;
   const id = randomUUID();
+  const { path } = input.destination;
   await transfers.create({
     id,
     ownerSubject: acting.subject,
     artifactId: access.row.id,
+    destinationKind: input.destinationKind,
+    destination: { ...input.destination, path: fillName(path ?? '', access.row.filename) },
+    filename: access.row.filename,
+    sizeBytes: access.row.sizeBytes,
+  });
+  const about = {
+    component: COMPONENT,
+    ...acting,
+    transferId: id,
+    file: access.row.filename,
+    bytes: access.row.sizeBytes,
+    place: fillName(input.place, access.row.filename),
+  };
+  const queued = await enqueue(id);
+  if (!queued.ok) {
+    // Not a row nothing will ever pick up.
+    await transfers.transition(id, ['queued'], 'failed', 'It could not be queued.');
+    logger.error(
+      '{actor} asked for "{file}" to be copied to {place}, but it could not be queued; nothing was copied',
+      about
+    );
+    return refused(503, 'queue', 'The transfer could not be queued. Try again.');
+  }
+  logger.info('{actor} started copying "{file}" ({bytes} bytes) to {place}', about);
+  const created = await transfers.get(id);
+  return created ? ok(transferView(created)) : refused(500, 'gone', 'The transfer was not kept.');
+}
+
+/** Stands in a path for the file's own name, known only once the file is read. */
+const NAME = '\u0000name';
+const fillName = (text: string, filename: string): string => text.replace(NAME, filename);
+
+/**
+ * Starts moving one of the person's readable files into a code project's
+ * checkout at `path`. The caller has already decided they may write
+ * there and found the checkout.
+ */
+export function startWorkspaceTransfer(
+  acting: Acting,
+  input: {
+    artifactId: string;
+    projectId: string;
+    projectName: string;
+    workspaceId: string;
+    path: string;
+    /** The chat to tell when it ends, when a chat asked. */
+    chatId?: string | null;
+  }
+): Promise<UploadOutcome<TransferView>> {
+  return start(acting, {
+    artifactId: input.artifactId,
+    viaProjectId: input.projectId,
     destinationKind: 'workspace',
     destination: {
       projectId: input.projectId,
@@ -110,37 +171,34 @@ export async function startWorkspaceTransfer(
       path: input.path,
       ...(input.chatId ? { chatId: input.chatId } : {}),
     },
-    filename: access.row.filename,
-    sizeBytes: access.row.sizeBytes,
+    place: `${input.projectName} at ${input.path}`,
   });
-  const queued = await enqueue(id);
-  if (!queued.ok) {
-    // Not a row nothing will ever pick up.
-    await transfers.transition(id, ['queued'], 'failed', 'It could not be queued.');
-    logger.error(
-      '{actor} asked for "{file}" to be put in {project} at {path}, but it could not be queued; nothing was moved',
-      {
-        component: COMPONENT,
-        ...acting,
-        transferId: id,
-        file: access.row.filename,
-        project: input.projectName,
-        path: input.path,
-      }
-    );
-    return refused(503, 'queue', 'The transfer could not be queued. Try again.');
+}
+
+/**
+ * Starts copying one of the person's readable files into `folder` on a
+ * share they have connected, under the file's own name. The share is
+ * written with their own credential, piece by piece; the file server
+ * decides whether the write lands.
+ */
+export async function startShareTransfer(
+  acting: Acting,
+  input: { artifactId: string; shareId: string; folder: string }
+): Promise<UploadOutcome<TransferView>> {
+  const shares = await listSharesWithConnection(acting.subject);
+  if (!shares.ok) return refused(502, 'shares', 'Your shares could not be read. Try again.');
+  const entry = shares.val.find((each) => each.share.id === input.shareId);
+  if (!entry?.connection) {
+    return refused(409, 'not-connected', 'That share is not connected for you.');
   }
-  logger.info('{actor} started putting "{file}" ({bytes} bytes) in {project} at {path}', {
-    component: COMPONENT,
-    ...acting,
-    transferId: id,
-    file: access.row.filename,
-    bytes: access.row.sizeBytes,
-    project: input.projectName,
-    path: input.path,
+  const path = fileshareChildPath(input.folder || '/', NAME);
+  return start(acting, {
+    artifactId: input.artifactId,
+    viaProjectId: null,
+    destinationKind: 'fileshare',
+    destination: { shareId: input.shareId, shareName: entry.share.name, path },
+    place: `${path} on the share "${entry.share.name}"`,
   });
-  const created = await transfers.get(id);
-  return created ? ok(transferView(created)) : refused(500, 'gone', 'The transfer was not kept.');
 }
 
 /** The person's transfers, the newest first. */

@@ -23,7 +23,6 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Readable } from 'node:stream';
 import {
   parseMirthCredentials,
   readConnectionCiphertext as readMirthCiphertext,
@@ -440,7 +439,7 @@ export class Forwarder {
         'content-type': 'application/octet-stream',
         'x-fileshare-credentials': JSON.stringify(credentials),
       },
-      body: Readable.toWeb(request),
+      body: bodyStream(request),
     });
   }
 
@@ -537,4 +536,22 @@ export class Forwarder {
     }
     await relay(upstream, response);
   }
+}
+
+/**
+ * A request's body as the stream fetch sends, a chunk asked for at a
+ * time, so a slow share holds the caller back rather than filling memory.
+ */
+function bodyStream(request: IncomingMessage): ReadableStream<Uint8Array> {
+  const chunks: AsyncIterator<Buffer> = request[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await chunks.next();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    cancel() {
+      request.destroy();
+    },
+  });
 }

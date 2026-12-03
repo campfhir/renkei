@@ -1,4 +1,8 @@
 /**
+ * Starting a copy to a share: only onto a share the person has connected,
+ * to the folder under the file's own name, as a row the worker is told
+ * of.
+ *
  * The idle sweep: an unfinished transfer nothing has moved for a week is
  * cancelled with why, and the worker is told so it clears what was left;
  * a fresh one, and one that already ended, are left alone.
@@ -11,10 +15,18 @@ jest.mock('@renkei/queue', () => ({
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
-jest.mock('@/lib/chat/artifact-access', () => ({ resolveArtifactAccess: jest.fn() }));
+const resolveArtifactAccess = jest.fn();
+jest.mock('@/lib/chat/artifact-access', () => ({
+  resolveArtifactAccess: (...args: unknown[]) => resolveArtifactAccess(...args),
+}));
+const listSharesWithConnection = jest.fn();
+jest.mock('@renkei/connector-fileshares', () => ({
+  childPath: (folder: string, name: string) => `${folder.replace(/\/+$/, '')}/${name}`,
+  listSharesWithConnection: (...args: unknown[]) => listSharesWithConnection(...args),
+}));
 
 import { createMemoryDataStore, registerDataStore, resetDataStore, toJson } from '@renkei/db';
-import { cancelIdleTransfers, TRANSFER_IDLE_MS } from './transfers';
+import { cancelIdleTransfers, startShareTransfer, TRANSFER_IDLE_MS } from './transfers';
 
 const NOW = Date.UTC(2026, 5, 1);
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -68,4 +80,68 @@ it('cancels what has sat for a week and tells the worker; leaves the rest', asyn
   expect(enqueue).toHaveBeenCalledWith(
     expect.objectContaining({ source: 'filetransfers', payload: { transferId: uid(1) } })
   );
+});
+
+describe('a copy to a share', () => {
+  const ann = {
+    subject: 'ann',
+    user: 'Ann',
+    email: 'ann@example.test',
+    actor: 'Ann (ann@example.test)',
+  };
+  const shares = (connected: boolean) => ({
+    ok: true,
+    val: [
+      { share: { id: 's1', name: 'Scans' }, connection: connected ? { username: 'ann' } : null },
+    ],
+  });
+  const readable = () =>
+    resolveArtifactAccess.mockResolvedValue({
+      row: { id: uid(100), filename: 'scan.tiff', sizeBytes: 5_000_000_000 },
+      cipher: { unavailable: false },
+    });
+
+  it('starts as a transfer to the folder under the file’s own name, and the worker is told', async () => {
+    const store = createMemoryDataStore();
+    registerDataStore(store);
+    listSharesWithConnection.mockResolvedValue(shares(true));
+    readable();
+
+    const started = await startShareTransfer(ann, {
+      artifactId: uid(100),
+      shareId: 's1',
+      folder: '/in',
+    });
+
+    expect(started).toMatchObject({
+      ok: true,
+      val: { filename: 'scan.tiff', status: 'queued', destination: '/in/scan.tiff on Scans' },
+    });
+    const [kept] = await store.fileTransfers.listByOwner('ann', 10);
+    expect(kept).toMatchObject({
+      destinationKind: 'fileshare',
+      destination: { shareId: 's1', shareName: 'Scans', path: '/in/scan.tiff' },
+      sizeBytes: 5_000_000_000,
+    });
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'filetransfers', payload: { transferId: kept?.id } })
+    );
+  });
+
+  it('is refused for a share the person has not connected, and nothing is kept', async () => {
+    const store = createMemoryDataStore();
+    registerDataStore(store);
+    listSharesWithConnection.mockResolvedValue(shares(false));
+    readable();
+
+    const started = await startShareTransfer(ann, {
+      artifactId: uid(100),
+      shareId: 's1',
+      folder: '/',
+    });
+
+    expect(started).toMatchObject({ ok: false, refusal: { status: 409, code: 'not-connected' } });
+    expect(await store.fileTransfers.listByOwner('ann', 10)).toEqual([]);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
 });

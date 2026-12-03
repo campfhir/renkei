@@ -56,7 +56,7 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
 /** A file in the store sealed as an upload seals it, and a transfer of it queued. */
 async function staged(
   plain: Buffer,
-  extra: { chatId?: string } = {}
+  extra: { chatId?: string; share?: boolean } = {}
 ): Promise<{ transferId: string; artifactId: string }> {
   const artifactId = randomUUID();
   const blobKey = `chat/test/${artifactId}`;
@@ -87,11 +87,11 @@ async function staged(
     id: transferId,
     ownerSubject: 'ann',
     artifactId,
-    destinationKind: 'workspace',
+    destinationKind: extra.share ? 'fileshare' : 'workspace',
     destination: {
-      projectId: 'p1',
-      workspaceId: 'w1',
-      path: 'data/scan.bin',
+      ...(extra.share
+        ? { shareId: 's1', path: '/in/scan.bin' }
+        : { projectId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
       ...(extra.chatId ? { chatId: extra.chatId } : {}),
     },
     filename: 'scan.bin',
@@ -102,12 +102,20 @@ async function staged(
 
 /** A checkout that keeps what arrives at its own offset, as the sandbox worker does. */
 function checkout(total: number, held = Buffer.alloc(0)) {
-  const state: { held: Buffer; pieces: number; refuse: PieceAnswer | null } = {
+  const state: { held: Buffer; pieces: number; refuse: PieceAnswer | null; sentTo: string } = {
     held,
+    sentTo: '',
     pieces: 0,
     refuse: null,
   };
-  const sendPiece: FileTransferDeps['sendPiece'] = async (_destination, offset, _total, body) => {
+  const sendPiece: FileTransferDeps['sendPiece'] = async (
+    destination,
+    subject,
+    offset,
+    _total,
+    body
+  ) => {
+    state.sentTo = `${destination.kind}:${destination.path} as ${subject}`;
     state.pieces += 1;
     if (state.refuse) {
       await body.cancel();
@@ -139,7 +147,7 @@ function handler(overrides: Partial<FileTransferDeps>) {
   const handle = createFileTransferHandler({
     blobStore: async () => blobs,
     openKey: async () => ({ ok: true, key: KEY }),
-    discard: async (destination) => {
+    discard: async (destination, _subject) => {
       discarded.push(destination.path);
     },
     enqueueNext: async (id) => {
@@ -171,6 +179,7 @@ describe('a transfer into a workspace', () => {
     expect(after?.finishedAt).not.toBeNull();
     expect(queued).toEqual([]);
     expect(notes).toEqual(['"scan.bin" is in the workspace at data/scan.bin.']);
+    expect(target.state.sentTo).toBe('workspace:data/scan.bin as ann');
   });
 
   it('stops when the slice is up, queues the next and carries on from there', async () => {
@@ -243,6 +252,17 @@ describe('a transfer into a workspace', () => {
     expect((await store.fileTransfers.get(transferId))?.status).toBe('paused');
   });
 
+  it('copies to a share as the person whose transfer it is, and says where', async () => {
+    const plain = randomBytes(3 * MIB + 9);
+    const { transferId } = await staged(plain, { chatId: 'c1', share: true });
+    const target = checkout(plain.byteLength);
+    const { handle, notes } = handler({ sendPiece: target.sendPiece });
+    await handle(event(transferId));
+    expect(target.state.held.equals(plain)).toBe(true);
+    expect(target.state.sentTo).toBe('fileshare:/in/scan.bin as ann');
+    expect(notes).toEqual(['"scan.bin" is in the share at /in/scan.bin.']);
+  });
+
   it('removes what the checkout holds once it is cancelled', async () => {
     const { transferId } = await staged(randomBytes(10));
     await store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
@@ -279,7 +299,7 @@ describe('a transfer into a workspace', () => {
       reason: 'The workspace has no room for it.',
     });
     expect(notes).toEqual([
-      '"scan.bin" could not be put in the workspace: The workspace has no room for it.',
+      '"scan.bin" could not be copied to the workspace at data/scan.bin: The workspace has no room for it.',
     ]);
   });
 

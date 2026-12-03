@@ -1,18 +1,19 @@
 /**
  * The filetransfers/move handler: a stored file on its way into a code
- * workspace's checkout, in the background
+ * workspace's checkout or onto a network share, in the background
  * (docs/streaming-uploads-design.md, "Transfers"). The queue message is a
  * bare { transferId } pointer; the file_transfers row says what is moving
  * and where to.
  *
  * One delivery moves a SLICE: pieces of the file, opened from the store a
- * range at a time and passed on to the checkout at their offset, until
+ * range at a time and passed on to the destination at their offset, until
  * the file is whole or the slice's time is up — well inside the queue's
  * lease — and then the handler queues the next slice. Nothing is held: a
  * file of any size moves in the memory of one piece's chunks.
  *
- * The checkout's own count of what has arrived is the truth
- * (worker-sandbox's upload-part): a piece that starts elsewhere comes
+ * The destination's own count of what has arrived is the truth
+ * (worker-sandbox's upload-part, the shares worker's write-part, both a
+ * partial file beside the target): a piece that starts elsewhere comes
  * back with where to carry on, so a slice that died, a redelivery and a
  * resume after a pause all pick up where the bytes really are. The row's
  * offset is only what the person is shown.
@@ -41,6 +42,7 @@ import {
   sbWorkspaceUploadPart,
   type WireUploadPart,
 } from '@renkei/sandbox-client';
+import { fsDiscardPart, fsWritePart, type FileshareClientError } from '@renkei/fileshares-client';
 import type { EventHandler } from '../handlers';
 import { insertChatNote } from './chat-note';
 import { logger } from '../logger';
@@ -55,19 +57,34 @@ export const TRANSFER_SLICE_MS = 4 * 60_000;
 /** Deliveries a slice that keeps failing gets before the transfer pauses (the queue's own limit). */
 const LAST_ATTEMPT = 5;
 
-/** Where a `workspace` transfer goes. */
-interface WorkspaceDestination {
-  projectId: string;
-  workspaceId: string;
-  path: string;
-  /** The chat to tell when it ends, if a chat asked for it. */
-  chatId: string | null;
+/** Where a transfer goes: a code project's checkout, or a folder's file on a share. */
+export type TransferDestination =
+  | {
+      kind: 'workspace';
+      projectId: string;
+      workspaceId: string;
+      path: string;
+      /** The chat to tell when it ends, if a chat asked for it. */
+      chatId: string | null;
+    }
+  | { kind: 'fileshare'; shareId: string; path: string; chatId: string | null };
+
+function destinationOf(transfer: FileTransferRecord): TransferDestination | null {
+  const { projectId, workspaceId, shareId, path, chatId } = transfer.destination;
+  const chat = isString(chatId) ? chatId : null;
+  if (!isString(path)) return null;
+  if (transfer.destinationKind === 'workspace' && isString(projectId) && isString(workspaceId)) {
+    return { kind: 'workspace', projectId, workspaceId, path, chatId: chat };
+  }
+  if (transfer.destinationKind === 'fileshare' && isString(shareId)) {
+    return { kind: 'fileshare', shareId, path, chatId: chat };
+  }
+  return null;
 }
 
-function workspaceDestination(transfer: FileTransferRecord): WorkspaceDestination | null {
-  const { projectId, workspaceId, path, chatId } = transfer.destination;
-  if (!isString(projectId) || !isString(workspaceId) || !isString(path)) return null;
-  return { projectId, workspaceId, path, chatId: isString(chatId) ? chatId : null };
+/** The place in a sentence: "the workspace at data/scan.tiff", "the share at /in/scan.tiff". */
+function placeOf(destination: TransferDestination): string {
+  return `the ${destination.kind === 'workspace' ? 'workspace' : 'share'} at ${destination.path}`;
 }
 
 export type OpenedKey = { ok: true; key: Buffer } | { ok: false; lapsed: boolean };
@@ -79,14 +96,16 @@ export type PieceAnswer =
 export interface FileTransferDeps {
   blobStore(): Promise<BlobStore | null>;
   openKey(artifact: ArtifactRecord, subject: string): Promise<OpenedKey>;
+  /** `subject` is whose transfer it is: a share is written with their own credential. */
   sendPiece(
-    destination: WorkspaceDestination,
+    destination: TransferDestination,
+    subject: string,
     offset: number,
     total: number,
     body: ReadableStream<Uint8Array>
   ): Promise<PieceAnswer>;
-  /** Drops what the checkout holds of a file that will not be finished. */
-  discard(destination: WorkspaceDestination): Promise<void>;
+  /** Drops what the destination holds of a file that will not be finished. */
+  discard(destination: TransferDestination, subject: string): Promise<void>;
   enqueueNext(transferId: string): Promise<boolean>;
   note(chatId: string, text: string): Promise<void>;
   now(): number;
@@ -120,20 +139,49 @@ async function openKey(artifact: ArtifactRecord, subject: string): Promise<Opene
   return { ok: false, lapsed };
 }
 
+/** A share's refusal as a status and words: the worker's own status, or 502 when it was not reached. */
+function shareFailure(error: FileshareClientError): { status: number; message: string } {
+  if (error.kind === 'unconfigured') {
+    return { status: 503, message: 'File shares are not configured on this deployment.' };
+  }
+  if (error.kind === 'unreachable') {
+    return { status: 502, message: 'The file share service could not be reached.' };
+  }
+  if (error.type === 'not_connected') {
+    return { status: 403, message: 'Connect the share with your own account first.' };
+  }
+  return {
+    status: error.status,
+    message: error.message ?? `The share refused it (${error.type}).`,
+  };
+}
+
 const defaults: FileTransferDeps = {
   async blobStore() {
     const store = await resolveTenantBlobStore();
     return store.ok ? store.val : null;
   },
   openKey,
-  async sendPiece(destination, offset, total, body) {
+  async sendPiece(destination, subject, offset, total, body) {
+    if (destination.kind === 'fileshare') {
+      const sent = await fsWritePart({ shareId: destination.shareId, subject }, destination.path, {
+        offset,
+        total,
+        body,
+      });
+      return sent.ok ? sent : { ok: false, ...shareFailure(sent.err) };
+    }
     const sent = await sbWorkspaceUploadPart(
       { subject: `code-project:${destination.projectId}` },
       { id: destination.workspaceId, path: destination.path, offset, total, body }
     );
     return sent.ok ? sent : { ok: false, ...clientFailure(sent.err) };
   },
-  async discard(destination) {
+  async discard(destination, subject) {
+    if (destination.kind === 'fileshare') {
+      await fsDiscardPart({ shareId: destination.shareId, subject }, destination.path);
+      return;
+    }
     await sbWorkspaceUploadCancel(
       { subject: `code-project:${destination.projectId}` },
       { id: destination.workspaceId, path: destination.path }
@@ -229,11 +277,11 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     const transfers = getDataStore().fileTransfers;
     const transfer = transferId ? await transfers.get(transferId) : null;
     // A cancelled one is told here once more, after any slice that was
-    // in hand (a transfer's messages never overlap): what the checkout
+    // in hand (a transfer's messages never overlap): what the destination
     // holds of it goes.
     if (transfer?.status === 'cancelled') {
-      const left = transfer.destinationKind === 'workspace' ? workspaceDestination(transfer) : null;
-      if (left) await deps.discard(left).catch(() => undefined);
+      const left = destinationOf(transfer);
+      if (left) await deps.discard(left, transfer.ownerSubject).catch(() => undefined);
       return;
     }
     // Paused or ended since this was queued: nothing to move.
@@ -247,10 +295,14 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     const fail = async (reason: string, detail: string): Promise<void> => {
       await transfers.transition(transferId, ['queued', 'running'], 'failed', reason);
       logger.warn(
-        'the transfer of "{file}" for {actor} failed ({detail}); the file was not put in the workspace',
+        'the transfer of "{file}" for {actor} failed ({detail}); the file was not copied',
         { ...about, detail }
       );
-      await tell(transfer, `"${transfer.filename}" could not be put in the workspace: ${reason}`);
+      const place = destinationOf(transfer);
+      await tell(
+        transfer,
+        `"${transfer.filename}" could not be copied to ${place ? placeOf(place) : 'where it was going'}: ${reason}`
+      );
     };
     const pause = async (reason: string, detail: string): Promise<void> => {
       await transfers.transition(transferId, ['queued', 'running'], 'paused', reason);
@@ -260,7 +312,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       );
     };
     const tell = async (of: FileTransferRecord, text: string): Promise<void> => {
-      const chatId = workspaceDestination(of)?.chatId;
+      const chatId = destinationOf(of)?.chatId;
       if (!chatId) return;
       try {
         await deps.note(chatId, text);
@@ -272,8 +324,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       }
     };
 
-    const destination =
-      transfer.destinationKind === 'workspace' ? workspaceDestination(transfer) : null;
+    const destination = destinationOf(transfer);
     if (!destination) {
       await fail('It names no place this version can put a file.', 'unknown destination');
       return;
@@ -344,32 +395,37 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
           // An empty file: one piece with nothing in it puts it in place.
           body = streamOf(nothing());
         }
-        const sent = await deps.sendPiece(destination, offset, total, body);
+        const sent = await deps.sendPiece(destination, transfer.ownerSubject, offset, total, body);
         if (!sent.ok) {
           if (sent.status === 413) {
-            await fail('The workspace has no room for it.', sent.message);
+            await fail(
+              destination.kind === 'workspace'
+                ? 'The workspace has no room for it.'
+                : 'It is larger than the share may take.',
+              sent.message
+            );
             return;
           }
           if (sent.status >= 500 || sent.status === 409) throw new Transient(sent.message);
-          await fail(sent.message, `the checkout refused it (${sent.status})`);
+          await fail(sent.message, `the destination refused it (${sent.status})`);
           return;
         }
-        // Where the checkout says the file is, whether or not this piece was the one it wanted.
+        // Where the destination says the file is, whether or not this piece was the one it wanted.
         offset = sent.val.offset;
         if (sent.val.done) {
           await transfers.progress(transferId, total);
           const done = await transfers.transition(transferId, ['queued', 'running'], 'done', null);
           if (done) {
-            logger.info('"{file}" of {actor} is in the workspace at {path}, {bytes} bytes', {
+            logger.info('"{file}" of {actor} is in {place}, {bytes} bytes', {
               ...about,
-              path: destination.path,
+              place: placeOf(destination),
               bytes: total,
             });
-            await tell(done, `"${transfer.filename}" is in the workspace at ${destination.path}.`);
+            await tell(done, `"${transfer.filename}" is in ${placeOf(destination)}.`);
           }
           return;
         }
-        // Paused or cancelled meanwhile: stop here; the checkout keeps what arrived.
+        // Paused or cancelled meanwhile: stop here; the destination keeps what arrived.
         if (!(await transfers.progress(transferId, offset))) return;
         if (deps.now() >= deadline) break;
       }
@@ -381,7 +437,10 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       }
       await transfers.progress(transferId, offset);
       if (event.attempts >= LAST_ATTEMPT) {
-        await pause('The workspace could not be reached. Resume it to try again.', detail);
+        await pause(
+          `The ${destination.kind === 'workspace' ? 'workspace' : 'share'} could not be reached. Resume it to try again.`,
+          detail
+        );
         return;
       }
       throw error;
