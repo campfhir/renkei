@@ -1,9 +1,12 @@
 # Streaming uploads — design
 
-Status: step 1 of "Order of work" is built (the `renc3b` envelope in
-`@renkei/crypto`, blocks and ranges in `@renkei/blob-store`,
-`sealStream`/`openStream` on `ContentCipher`); nothing uses them yet.
-The rest is proposed.
+Status: steps 1 and 2 of "Order of work" are built. Step 1: the `renc3b`
+envelope in `@renkei/crypto`, blocks and ranges in `@renkei/blob-store`,
+`sealStream`/`openStream` on `ContentCipher`. Step 2:
+`openAttachmentStream`, the download route streaming and answering
+`Range`, and `readAttachmentBytes` refusing a file over 100MB. No upload
+writes `renc3b` yet, so every stored file still takes the whole-file
+path. The rest is proposed.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment

@@ -77,9 +77,13 @@ export {
   openFileChunk,
   sealFileStream,
   openFileStream,
+  sealedFileSpan,
+  openFileChunks,
+  SEALED_FILE_HEADER_MAX_BYTES,
   SEALED_FILE_MAGIC,
   SEALED_FILE_CHUNK_BYTES,
   type SealedFileHeader,
+  type SealedFileSpan,
 } from './sealed-file';
 export {
   generateX25519KeyPair,

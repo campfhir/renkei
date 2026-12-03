@@ -25,11 +25,13 @@ import {
   isResourceEncrypted,
   isResourceSealedBytes,
   openBytesWithResourceKey,
+  openFileChunks,
   openFileStream,
   parseResourceBytesEnvelope,
   parseResourceEnvelope,
   sealBytesWithResourceKey,
   sealFileStream,
+  type SealedFileHeader,
 } from '@renkei/crypto';
 import type { ResourceKey } from '@renkei/user-keys';
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -75,6 +77,19 @@ export interface ContentCipher {
    * the chunks before that point.
    */
   openStream(sealed: AsyncIterable<Uint8Array>): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
+  /**
+   * Part of a `renc3b` file opened as it passes: the stored bytes from
+   * the start of chunk `firstChunk` on, of a file of `chunkCount` chunks
+   * under `header` (`sealedFileSpan` in `@renkei/crypto`). Refused at once
+   * when there is no key or the header names another; a chunk that will
+   * not open throws from the stream, as with `openStream`.
+   */
+  openChunks(
+    header: SealedFileHeader,
+    sealed: AsyncIterable<Uint8Array>,
+    firstChunk: number,
+    chunkCount: number
+  ): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
 }
 
 const MARKERS = {
@@ -123,6 +138,12 @@ export function resourceCipher(resource: ResourceKey): ContentCipher {
     },
     sealStream: (source) => ok(sealFileStream(source, resource.id, resource.key)),
     openStream: (sealed) => ok(openFileStream(sealed, resource.id, resource.key)),
+    openChunks: (header, sealed, firstChunk, chunkCount) =>
+      header.keyId === resource.id
+        ? ok(openFileChunks(sealed, header, resource.key, firstChunk, chunkCount))
+        : err('CONTENT_KEY' as const, {
+            message: `The file is sealed under another key (${header.keyId.slice(0, 8)}…).`,
+          }),
   };
 }
 
@@ -153,6 +174,7 @@ export function unavailableCipher(reason: CipherUnavailable): ContentCipher {
     openBytes: () => err('CONTENT_KEY' as const, { message }),
     sealStream: () => err('CONTENT_KEY' as const, { message }),
     openStream: () => err('CONTENT_KEY' as const, { message }),
+    openChunks: () => err('CONTENT_KEY' as const, { message }),
   };
 }
 

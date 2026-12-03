@@ -40,6 +40,9 @@ const SALT_LENGTH = 32;
 const TAG_LENGTH = 16;
 const NONCE_LENGTH = 12;
 const FILE_KEY_INFO = 'renkei sealed file v3';
+/** The longest a header can be (a 255-byte key id): what to read from the front of a stored file to have it whole. */
+export const SEALED_FILE_HEADER_MAX_BYTES =
+  SEALED_FILE_MAGIC.byteLength + 1 + 255 + SALT_LENGTH + 4;
 
 export interface SealedFileHeader {
   keyId: string;
@@ -130,6 +133,44 @@ export function plainFileLength(header: SealedFileHeader, sealedBytes: number): 
   // An empty last chunk is the empty file's, and no other's.
   if (rest === TAG_LENGTH && full > 0) return null;
   return full * header.chunkBytes + rest - TAG_LENGTH;
+}
+
+/** Where in storage the chunks that hold part of a file are, and where that part starts in the first of them. */
+export interface SealedFileSpan {
+  /** The first chunk of the span, and how many chunks the whole file has. */
+  firstChunk: number;
+  chunkCount: number;
+  /** The span in the stored file: from the start of its first chunk to the end of its last. */
+  offset: number;
+  length: number;
+  /** How many opened bytes of the first chunk come before `start`. */
+  skip: number;
+}
+
+/**
+ * The chunks holding bytes `start` to `end`, both included, of a file of
+ * `plainBytes`. The caller keeps the range inside the file.
+ */
+export function sealedFileSpan(
+  header: SealedFileHeader,
+  plainBytes: number,
+  start: number,
+  end: number
+): SealedFileSpan {
+  if (start < 0 || end < start || end >= plainBytes) {
+    throw new RangeError('the range is not inside the file');
+  }
+  const whole = header.chunkBytes + TAG_LENGTH;
+  const firstChunk = Math.floor(start / header.chunkBytes);
+  const lastChunk = Math.floor(end / header.chunkBytes);
+  const body = sealedFileLength(header, plainBytes) - header.bytes.byteLength;
+  return {
+    firstChunk,
+    chunkCount: sealedFileChunkCount(header, plainBytes),
+    offset: header.bytes.byteLength + firstChunk * whole,
+    length: Math.min((lastChunk + 1) * whole, body) - firstChunk * whole,
+    skip: start - firstChunk * header.chunkBytes,
+  };
 }
 
 /**
@@ -302,6 +343,30 @@ export async function* openFileStream(
   let index = 0;
   for await (const { piece, final } of inPieces(rest(), header.chunkBytes + TAG_LENGTH)) {
     const opened = openFileChunk(header, fileKey, index, final, piece);
+    if (!opened.ok) throw new DecryptionError(opened.err.message ?? 'the file could not be opened');
+    if (opened.val.byteLength > 0) yield opened.val;
+    index += 1;
+  }
+}
+
+/**
+ * Part of a sealed file opened as it passes: `sealed` is the stored bytes
+ * from the start of chunk `firstChunk` on, as many whole chunks as the
+ * caller wants (`sealedFileSpan`), of a file of `chunkCount` chunks under
+ * `header`. Throws `DecryptionError` as `openFileStream` does, and when
+ * the bytes stop in the middle of a chunk.
+ */
+export async function* openFileChunks(
+  sealed: AsyncIterable<Uint8Array>,
+  header: SealedFileHeader,
+  key: Buffer,
+  firstChunk: number,
+  chunkCount: number
+): AsyncGenerator<Buffer> {
+  const fileKey = sealedFileKey(header, key);
+  let index = firstChunk;
+  for await (const { piece } of inPieces(sealed, header.chunkBytes + TAG_LENGTH)) {
+    const opened = openFileChunk(header, fileKey, index, index === chunkCount - 1, piece);
     if (!opened.ok) throw new DecryptionError(opened.err.message ?? 'the file could not be opened');
     if (opened.val.byteLength > 0) yield opened.val;
     index += 1;

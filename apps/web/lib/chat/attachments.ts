@@ -17,7 +17,13 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { LlmContentBlock } from '@renkei/agent-llm';
 import { chatAttachmentKey, resolveTenantBlobStore, type BlobStore } from '@renkei/blob-store';
-import { isResourceSealedBytes } from '@renkei/crypto';
+import {
+  isResourceSealedBytes,
+  isSealedFile,
+  parseSealedFileHeader,
+  sealedFileSpan,
+  SEALED_FILE_HEADER_MAX_BYTES,
+} from '@renkei/crypto';
 import { extractText, isExtractableCandidate } from '@renkei/document-text';
 import {
   callMistralOcr,
@@ -83,8 +89,19 @@ const TEXT_TYPES = new Set([
 
 export type AttachmentError = 'UNCONFIGURED' | 'TOO_LARGE' | 'STORE' | 'CONTENT_KEY' | 'DB_ERROR';
 
-/** Why a file's bytes could not be read back. */
-export type ReadBytesError = 'UNCONFIGURED' | 'NOT_FOUND' | 'STORE' | 'CONTENT_KEY';
+/**
+ * Why a file's bytes could not be read back. `TOO_LARGE` is a file over
+ * what is ever held whole: it is read as a stream or not at all.
+ */
+export type ReadBytesError = 'UNCONFIGURED' | 'NOT_FOUND' | 'STORE' | 'CONTENT_KEY' | 'TOO_LARGE';
+
+/**
+ * The largest file `readAttachmentBytes` will hold whole: the top of the
+ * range an organization may set its direct attachment limit to
+ * (docs/streaming-uploads-design.md). A reader with a lower limit of its
+ * own checks that itself.
+ */
+export const DIRECT_READ_MAX_BYTES = 104_857_600;
 
 /** What the store is told a sealed object is: nothing it could serve or sniff. */
 const SEALED_CONTENT_TYPE = 'application/octet-stream';
@@ -508,11 +525,19 @@ export async function createAttachment(input: {
  * as it is and is sealed in place on the way, under that same key, so the
  * store holds it sealed from then on; a reader whose cipher cannot seal
  * (no key, as the marker says) still reads it, and leaves it for the next.
+ *
+ * The whole file comes back in memory, so a file over
+ * `DIRECT_READ_MAX_BYTES` is refused before any of it is fetched; pass
+ * the row's `sizeBytes` so that it can be. `openAttachmentStream` reads a
+ * file of any size.
  */
 export async function readAttachmentBytes(
-  file: { blobKey: string; filename?: string; ownerSubject?: string },
+  file: { blobKey: string; sizeBytes?: number; filename?: string; ownerSubject?: string },
   cipher: ContentCipher
 ): Promise<Result<Uint8Array, ReadBytesError>> {
+  if (file.sizeBytes !== undefined && file.sizeBytes > DIRECT_READ_MAX_BYTES) {
+    return err('TOO_LARGE' as const);
+  }
   const store = await resolveTenantBlobStore();
   if (!store.ok) return err('UNCONFIGURED' as const);
   const object = await store.val.getObject(file.blobKey);
@@ -520,6 +545,17 @@ export async function readAttachmentBytes(
     return object.err.type === 'NOT_FOUND'
       ? err('NOT_FOUND' as const)
       : err('STORE' as const, { message: object.err.message });
+  }
+  if (isSealedFile(object.val.bytes)) {
+    const opening = cipher.openStream(once(object.val.bytes));
+    if (!opening.ok) return err('CONTENT_KEY' as const, { message: opening.err.message });
+    try {
+      const parts: Uint8Array[] = [];
+      for await (const part of opening.val) parts.push(part);
+      return ok(Buffer.concat(parts));
+    } catch (error) {
+      return err('CONTENT_KEY' as const, { message: messageOf(error) });
+    }
   }
   if (isResourceSealedBytes(object.val.bytes)) {
     const opened = openBytes(object.val.bytes, cipher);
@@ -529,6 +565,131 @@ export async function readAttachmentBytes(
   }
   await sealInPlace(store.val, file, object.val.bytes, cipher);
   return ok(object.val.bytes);
+}
+
+/** A file's content on its way out, and how many bytes it will come to. */
+export interface AttachmentStream {
+  body: AsyncIterable<Uint8Array>;
+  length: number;
+}
+
+/**
+ * A file's content as a stream, all of it or bytes `range.start` to
+ * `range.end` (both included, inside the file), opened under the key the
+ * caller resolved for the row. A file sealed in chunks is never held:
+ * only the chunks the range touches are fetched, and each is handed on
+ * as it is opened. A file from before that (sealed in one pass, or in
+ * the clear) is small, and is read whole as `readAttachmentBytes` reads
+ * it.
+ *
+ * What can be known before the first byte is an error here. A chunk that
+ * will not open after that (a changed or shortened file) throws from the
+ * stream, and the caller's response ends there, short of its length.
+ */
+export async function openAttachmentStream(
+  file: { blobKey: string; sizeBytes: number; filename?: string; ownerSubject?: string },
+  cipher: ContentCipher,
+  range?: { start: number; end: number }
+): Promise<Result<AttachmentStream, ReadBytesError>> {
+  const store = await resolveTenantBlobStore();
+  if (!store.ok) return err('UNCONFIGURED' as const);
+  // The front of the object says how it is sealed.
+  const front = await store.val.getObjectRange(file.blobKey, 0, SEALED_FILE_HEADER_MAX_BYTES);
+  if (!front.ok && front.err.type !== 'OUT_OF_RANGE') {
+    return front.err.type === 'NOT_FOUND'
+      ? err('NOT_FOUND' as const)
+      : err('STORE' as const, { message: front.err.message });
+  }
+  let start: Buffer;
+  try {
+    // Nothing stored at all is an empty file from before files were sealed.
+    start = front.ok ? await collected(chunksOf(front.val.body)) : Buffer.alloc(0);
+  } catch (error) {
+    return err('STORE' as const, { message: messageOf(error) });
+  }
+
+  if (!isSealedFile(start)) {
+    const whole = await readAttachmentBytes(file, cipher);
+    if (!whole.ok) return whole;
+    const bytes = range ? whole.val.subarray(range.start, range.end + 1) : whole.val;
+    return ok({ body: once(bytes), length: bytes.byteLength });
+  }
+
+  const header = parseSealedFileHeader(start);
+  if (!header) return err('CONTENT_KEY' as const, { message: 'The file could not be opened.' });
+  if (file.sizeBytes === 0) {
+    // An empty file is still opened, so a wrong key is said rather than hidden.
+    const sealed = await store.val.getObjectStream(file.blobKey);
+    if (!sealed.ok) return err('STORE' as const, { message: sealed.err.message });
+    const opening = cipher.openStream(chunksOf(sealed.val.body));
+    if (!opening.ok) return err('CONTENT_KEY' as const, { message: opening.err.message });
+    return ok({ body: opening.val, length: 0 });
+  }
+  const from = range?.start ?? 0;
+  const to = range?.end ?? file.sizeBytes - 1;
+  const span = sealedFileSpan(header, file.sizeBytes, from, to);
+  const sealed = await store.val.getObjectRange(file.blobKey, span.offset, span.length);
+  if (!sealed.ok) return err('STORE' as const, { message: sealed.err.message });
+  const opening = cipher.openChunks(
+    header,
+    chunksOf(sealed.val.body),
+    span.firstChunk,
+    span.chunkCount
+  );
+  if (!opening.ok) {
+    await sealed.val.body.cancel().catch(() => undefined);
+    return err('CONTENT_KEY' as const, { message: opening.err.message });
+  }
+  const length = to - from + 1;
+  return ok({ body: trimmed(opening.val, span.skip, length), length });
+}
+
+/** A web stream read a chunk at a time; a reader that stops early lets go of it. */
+async function* chunksOf(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) return;
+      yield next.value;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
+
+/** Bytes already in hand, as the stream a reader of streams expects. */
+async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  if (bytes.byteLength > 0) yield bytes;
+}
+
+async function collected(source: AsyncIterable<Uint8Array>): Promise<Buffer> {
+  const parts: Uint8Array[] = [];
+  for await (const part of source) parts.push(part);
+  return Buffer.concat(parts);
+}
+
+/** `length` bytes of `source` after its first `skip`; a source that ends sooner is an error, not a short answer. */
+async function* trimmed(
+  source: AsyncIterable<Uint8Array>,
+  skip: number,
+  length: number
+): AsyncGenerator<Uint8Array> {
+  let toSkip = skip;
+  let left = length;
+  for await (const chunk of source) {
+    const part = chunk.subarray(Math.min(toSkip, chunk.byteLength), toSkip + left);
+    toSkip = Math.max(0, toSkip - chunk.byteLength);
+    if (part.byteLength === 0) continue;
+    left -= part.byteLength;
+    yield part;
+    if (left === 0) return;
+  }
+  if (left > 0) throw new Error(`the file ended ${left} bytes short of what was asked for`);
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Seals a file the store still holds in the clear; best effort, the read already has the bytes. */

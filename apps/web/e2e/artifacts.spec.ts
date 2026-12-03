@@ -480,6 +480,20 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
   const served = await page.request.get(href);
   expect(served.ok()).toBe(true);
   expect(await served.text()).toContain('Money fields are snake_case');
+  // A download can be picked up where it stopped: the route says it takes
+  // ranges, serves one as those bytes and no others, and refuses one
+  // past the end of the file.
+  expect(served.headers()['accept-ranges']).toBe('bytes');
+  const etag = served.headers().etag;
+  const part = await page.request.get(href, {
+    headers: { Range: 'bytes=2-16', 'If-Range': etag },
+  });
+  expect(part.status()).toBe(206);
+  expect(part.headers()['content-range']).toBe('bytes 2-16/60');
+  expect(await part.text()).toBe('API style guide');
+  const past = await page.request.get(href, { headers: { Range: 'bytes=60-' } });
+  expect(past.status()).toBe(416);
+  expect(past.headers()['content-range']).toBe('bytes */60');
 
   // The digest: asked of the org's default model after the upload's
   // response, stored in the clear, and shown.

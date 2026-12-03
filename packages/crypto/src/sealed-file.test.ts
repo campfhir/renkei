@@ -11,6 +11,7 @@ import {
   isSealedFile,
   newSealedFileHeader,
   openFileChunk,
+  openFileChunks,
   openFileStream,
   parseSealedFileHeader,
   plainFileLength,
@@ -20,6 +21,7 @@ import {
   sealedFileHeaderLength,
   sealedFileKey,
   sealedFileLength,
+  sealedFileSpan,
   SEALED_FILE_CHUNK_BYTES,
   SEALED_FILE_MAGIC,
 } from './sealed-file';
@@ -197,6 +199,73 @@ describe('a sealed file that was changed', () => {
       DecryptionError
     );
     await expect(open(new Uint8Array(0))).rejects.toThrow(DecryptionError);
+  });
+});
+
+describe('part of a sealed file', () => {
+  const plain = randomBytes(5 * CHUNK + 9);
+
+  /** Bytes `start` to `end` of the file, read from storage the way a ranged download does. */
+  async function part(sealed: Buffer, start: number, end: number): Promise<Buffer> {
+    const header = parseSealedFileHeader(sealed)!;
+    const span = sealedFileSpan(header, plain.byteLength, start, end);
+    const stored = sealed.subarray(span.offset, span.offset + span.length);
+    const opened = await collect(
+      openFileChunks(cut(stored, 29), header, key, span.firstChunk, span.chunkCount)
+    );
+    return opened.subarray(span.skip, span.skip + end - start + 1);
+  }
+
+  it('opens from the start, the middle and the end without the rest', async () => {
+    const sealed = await seal(plain);
+    const last = plain.byteLength - 1;
+    for (const [start, end] of [
+      [0, 0],
+      [0, CHUNK - 1],
+      [CHUNK - 1, CHUNK],
+      [2 * CHUNK + 3, 4 * CHUNK + 1],
+      [5 * CHUNK, last],
+      [last, last],
+      [0, last],
+    ]) {
+      expect((await part(sealed, start, end)).equals(plain.subarray(start, end + 1))).toBe(true);
+    }
+  });
+
+  it('reads only the chunks the range touches', async () => {
+    const header = parseSealedFileHeader(await seal(plain))!;
+    const span = sealedFileSpan(header, plain.byteLength, CHUNK + 5, 2 * CHUNK + 5);
+    expect(span.firstChunk).toBe(1);
+    expect(span.chunkCount).toBe(6);
+    expect(span.offset).toBe(header.bytes.byteLength + CHUNK + TAG);
+    expect(span.length).toBe(2 * (CHUNK + TAG));
+    expect(span.skip).toBe(5);
+    // The last chunk is short, and the span ends where the file does.
+    const tail = sealedFileSpan(header, plain.byteLength, 5 * CHUNK, plain.byteLength - 1);
+    expect(tail.length).toBe(9 + TAG);
+  });
+
+  it('refuses a range that is not inside the file', async () => {
+    const header = newSealedFileHeader(keyId, CHUNK);
+    expect(() => sealedFileSpan(header, 100, 0, 100)).toThrow(RangeError);
+    expect(() => sealedFileSpan(header, 100, 5, 4)).toThrow(RangeError);
+    expect(() => sealedFileSpan(header, 0, 0, 0)).toThrow(RangeError);
+  });
+
+  it('does not open when the stored bytes stop inside a chunk, or belong elsewhere', async () => {
+    const sealed = await seal(plain);
+    const header = parseSealedFileHeader(sealed)!;
+    const span = sealedFileSpan(header, plain.byteLength, CHUNK, 3 * CHUNK - 1);
+    const stored = sealed.subarray(span.offset, span.offset + span.length);
+    const open = (bytes: Buffer, firstChunk: number, wrongKey = key) =>
+      collect(openFileChunks(cut(bytes, 29), header, wrongKey, firstChunk, span.chunkCount));
+    await expect(open(stored.subarray(0, stored.byteLength - 3), 1)).rejects.toThrow(
+      DecryptionError
+    );
+    // The right bytes read as if they started one chunk later.
+    await expect(open(stored, 2)).rejects.toThrow(DecryptionError);
+    await expect(open(stored, 1, generateDataKey())).rejects.toThrow(DecryptionError);
+    await expect(open(Buffer.alloc(0), 1)).rejects.toThrow(DecryptionError);
   });
 });
 
