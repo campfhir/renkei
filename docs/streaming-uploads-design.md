@@ -20,21 +20,51 @@ week and answers which parts are in, but no screen asks), and replacing
 an existing artifact through an upload in parts (replace stays one-shot,
 within the direct limit).
 
-Steps 4 and 5 are built for one destination, a code project's checkout:
+Steps 4 and 5 are built:
 
-- **Step 4, the checkout.** The sandbox worker takes a file in pieces at
-  offsets (`/v1/workspaces/upload-part`: a partial file beside the
-  checkout, its own length the truth, renamed into place at the end);
-  `sbWorkspaceUploadPart` streams a piece to it; the code add-files
-  modal sends pieces of 8 MiB (`lib/uploads/pieces.ts`), so a file put
-  into a checkout is bounded by the workspace's size, not 50 MiB.
+- **Step 4, destinations that take a file in pieces.** Each keeps its
+  own count of what has arrived, and a piece that starts anywhere else
+  is answered with where to carry on.
+  - *A code project's checkout.* The sandbox worker's
+    `/v1/workspaces/upload-part`: a partial file beside the checkout,
+    renamed into place at the end. `sbWorkspaceUploadPart` streams a
+    piece to it; the code add-files modal sends pieces of 8 MiB
+    (`lib/uploads/pieces.ts`), so a file put into a checkout is bounded
+    by the workspace's size, not 50 MiB.
+  - *A network share.* `ShareBackend.writeAt` (SMB and SFTP), the
+    shares worker's `/v1/write-part` (4 MiB blocks onto a
+    `.name.renkei-partial` beside the target, renamed over it when
+    whole), the delegate's `forward/fileshares/write-part`, which
+    streams the body through after opening the person's credential, and
+    `fsWritePart` / `fsDiscardPart`.
+  - *A OneDrive or SharePoint folder.* A Graph upload session worked a
+    piece at a time (`connector-microsoft/src/upload-session-pieces.ts`):
+    30 MiB pieces, Graph's `nextExpectedRanges` the truth, a session
+    Graph forgot starts the file again. The session's address is kept
+    on the transfer between deliveries, sealed under the file's key.
+  - OnBase does not stream and is not planned to: it stays within the
+    direct limit.
 - **Step 5, transfers.** The `file_transfers` table and store domain;
   the `filetransfers/move` handler in `apps/worker`
-  (`handlers/file-transfers.ts`); the routes that start one
-  (`POST /api/code/projects/{id}/transfers`, and under a chat), list
-  them (`GET /api/transfers`) and pause, resume or cancel one
+  (`handlers/file-transfers.ts`), for the three destinations above; the
+  routes that start one (`POST /api/code/projects/{id}/transfers`, and
+  under a chat; "Copy to a network share" for a file over the direct
+  limit; a slot upload, below), list them (`GET /api/transfers`,
+  `?projectId=` for one project's) and pause, resume or cancel one
   (`POST /api/transfers/{id}`); the `code_add_chat_file` tool; and the
-  transfers list on the Artifacts page (`transfers-panel.model.ts`).
+  transfers list on the Artifacts page and above a code project's file
+  tree (`transfers-panel.model.ts`), with sizes in B to PB. Cancel
+  removes what the destination holds of the file, and a transfer nothing
+  has moved for 7 days is cancelled.
+- **Upload slots.** `upload_slots.max_bytes` is a `bigint` (migration
+  206). A slot for a share or a drive folder is minted up to "Largest
+  upload" (`lib/uploads/slot-plan.ts`); its page sends a file over the
+  direct limit in parts on the slot's bearer (`/api/upload/{slot}/parts`,
+  `…/parts/{n}`, `…/complete`: `lib/uploads/slot-uploads.ts`), the slot
+  `receiving` meanwhile; the file becomes the person's artifact and its
+  copy to the destination starts as a transfer. One request to a slot
+  takes no more than a direct attachment. From a shell (`curl`) a slot
+  still takes one request only.
 
 Three things were built differently from what this document first said,
 and the sections below still describe the first idea in places:
@@ -50,14 +80,15 @@ and the sections below still describe the first idea in places:
 - **A lapsed sign-in pauses a transfer and it stays paused** until the
   person resumes it; it does not resume by itself.
 
-Not built yet: shares, OneDrive/SharePoint and OnBase as streaming
-destinations (a write through the delegate is buffered up to 512 MiB, so
-these need ranged requests of a few MiB each); the executor signature;
-upload slots over the direct limit; `pipeBody`; a copy as a transfer;
-Cancel removing the partial file (the worker has the verb, nothing
-calls it; a partial is pruned after a week); cancelling a transfer that
-has made no progress for 7 days; the list in the code pane; speed in
-the list. Steps 6 and 7 are not started.
+Not built yet: "make a copy I own" of a large file as a transfer (it
+re-seals the bytes under a new key, which today only the web app's
+upload code can do; the worker would need that code shared with it);
+the executor signature (`{ sizeBytes, stream(), bytes() }`) and
+`pipeBody`, which nothing needs now that large files reach a destination
+as transfers; the Files browser's own upload to a share, still one
+request; a large file through a slot from a shell; speed in the list;
+and from step 3, pausing an upload across a page reload and replacing an
+artifact in parts. Steps 6 and 7 are not started.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment
