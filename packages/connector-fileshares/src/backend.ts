@@ -34,6 +34,14 @@ export interface ShareBackend {
   /** Reads at most maxBytes; a larger file is a 'too_large' error, not a truncation. */
   read(path: string, maxBytes: number): Promise<Result<Uint8Array, BackendError>>;
   write(path: string, bytes: Uint8Array): Promise<Result<void, BackendError>>;
+  /**
+   * Writes `bytes` into the file at `offset`: at 0 the file is made, or
+   * emptied first; past 0 it must exist already and be exactly `offset`
+   * long, which the caller has just checked (SMB writes at the offset,
+   * SFTP appends). The block of a file written in pieces (service.ts's
+   * serviceWritePart).
+   */
+  writeAt(path: string, offset: number, bytes: Uint8Array): Promise<Result<void, BackendError>>;
   mkdir(path: string): Promise<Result<void, BackendError>>;
   /**
    * Remove one entry. `kind` comes from a prior stat and selects the

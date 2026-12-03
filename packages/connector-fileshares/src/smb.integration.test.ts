@@ -136,4 +136,50 @@ describeLive('smb backend (live)', () => {
       await backend.close();
     }
   }, 30_000);
+  it('writes a file in blocks at offsets and renames it into place', async () => {
+    const opened = openSmbBackend(share(), {
+      protocol: 'smb',
+      username: user ?? '',
+      password: password ?? '',
+    });
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    const backend = opened.val;
+    try {
+      const dir = `/itest-parts-${Date.now()}`;
+      expect((await backend.mkdir(dir)).ok).toBe(true);
+      const partial = `${dir}/.big.bin.renkei-partial`;
+      // Three blocks that do not line up with the protocol's own write size.
+      const blocks = [1, 2, 3].map((value) => new Uint8Array(700_001).fill(value));
+      let at = 0;
+      for (const block of blocks) {
+        const written = await backend.writeAt(partial, at, block);
+        if (!written.ok) console.log('WRITE AT ERR', written.err.type, written.err.message);
+        expect(written.ok).toBe(true);
+        at += block.byteLength;
+        const size = await backend.stat(partial);
+        expect(size.ok && size.val.size).toBe(at);
+      }
+      // A block at the start begins the file again.
+      expect((await backend.writeAt(partial, 0, blocks[0]!)).ok).toBe(true);
+      const again = await backend.stat(partial);
+      expect(again.ok && again.val.size).toBe(700_001);
+      expect((await backend.writeAt(partial, 700_001, blocks[1]!)).ok).toBe(true);
+
+      expect((await backend.rename(partial, `${dir}/big.bin`)).ok).toBe(true);
+      const read = await backend.read(`${dir}/big.bin`, 10_000_000);
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.val.byteLength).toBe(1_400_002);
+        expect(read.val[0]).toBe(1);
+        expect(read.val[700_000]).toBe(1);
+        expect(read.val[700_001]).toBe(2);
+        expect(read.val[1_400_001]).toBe(2);
+      }
+      await backend.remove(`${dir}/big.bin`, 'file');
+      await backend.remove(dir, 'dir');
+    } finally {
+      await backend.close();
+    }
+  });
 });

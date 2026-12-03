@@ -269,6 +269,139 @@ export async function serviceWriteFile(
   return ok({ share: shareRef(connection.val.share), path: path.val });
 }
 
+/** A file written in pieces is gathered here, beside where it will go, until it is whole. */
+export function partialPathFor(path: string): string {
+  const cut = path.lastIndexOf('/');
+  return `${path.slice(0, cut + 1)}.${path.slice(cut + 1)}.renkei-partial`;
+}
+
+/** One block handed to the share at a time: what a write holds in memory. */
+export const WRITE_BLOCK_BYTES = 4 * 1_048_576;
+
+export interface WritePartResult {
+  share: ShareRef;
+  path: string;
+  /** How much of the file the share holds now. */
+  offset: number;
+  /** The file is whole and at `path`. */
+  done: boolean;
+  /** The piece did not start where the share's copy ends and was not written. */
+  moved: boolean;
+}
+
+/** `source` cut into blocks of `size` (the last may be shorter), each a buffer of its own. */
+async function* inBlocks(source: AsyncIterable<Uint8Array>, size: number): AsyncGenerator<Buffer> {
+  let held: Buffer[] = [];
+  let bytes = 0;
+  for await (const part of source) {
+    let rest = Buffer.from(part.buffer, part.byteOffset, part.byteLength);
+    while (bytes + rest.byteLength >= size) {
+      const take = size - bytes;
+      yield Buffer.concat([...held, rest.subarray(0, take)], size);
+      rest = rest.subarray(take);
+      held = [];
+      bytes = 0;
+    }
+    if (rest.byteLength > 0) {
+      // Copied: the source may reuse the memory once it is asked for more.
+      held.push(Buffer.from(rest));
+      bytes += rest.byteLength;
+    }
+  }
+  if (bytes > 0) yield Buffer.concat(held, bytes);
+}
+
+/**
+ * One piece of a file of `total` bytes, written as it arrives: `source`
+ * is never held, only a block of it at a time. The piece goes onto a
+ * partial file beside `rawPath`; the piece that reaches `total` moves it
+ * into place, over a file already there. What the share holds is the
+ * truth: a piece that starts anywhere but its end is not written and
+ * comes back `moved` with where to carry on. A piece at 0 starts the
+ * file over.
+ */
+export async function serviceWritePart(
+  deps: ServiceDeps,
+  target: SubjectTarget,
+  rawPath: string,
+  piece: { offset: number; total: number; source: AsyncIterable<Uint8Array> },
+  maxBytes: number
+): Promise<Result<WritePartResult, ServiceError>> {
+  const connection = await resolveConnection(deps, target);
+  if (!connection.ok) return connection;
+  const path = normalizePath(rawPath);
+  if (!path.ok) return badPath(path.err.type);
+  if (path.val === '/') return err('bad_path' as const, { message: 'That is not a file.' });
+  const { offset, total } = piece;
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(total) || offset < 0) {
+    return err('bad_path' as const, { message: 'offset and total say where the piece goes.' });
+  }
+  if (total > maxBytes || offset > total) {
+    return err('too_large' as const, { message: `The file exceeds the ${maxBytes}-byte limit.` });
+  }
+  const partial = partialPathFor(path.val);
+  const share = shareRef(connection.val.share);
+
+  return withShareSession<WritePartResult>(deps, connection.val, async (backend) => {
+    if (offset > 0) {
+      const there = await backend.stat(partial);
+      if (!there.ok && there.err.type !== 'not_found') return there;
+      const have = there.ok ? (there.val.size ?? 0) : 0;
+      if (have !== offset) {
+        return ok({ share, path: path.val, offset: have, done: false, moved: true });
+      }
+    }
+    let at = offset;
+    for await (const block of inBlocks(piece.source, WRITE_BLOCK_BYTES)) {
+      if (at + block.byteLength > total) {
+        return err('too_large' as const, { message: 'The piece runs past the size of the file.' });
+      }
+      const written = await backend.writeAt(partial, at, block);
+      if (!written.ok) return written;
+      at += block.byteLength;
+    }
+    if (total === 0) {
+      const made = await backend.writeAt(partial, 0, new Uint8Array(0));
+      if (!made.ok) return made;
+    }
+    if (at < total) return ok({ share, path: path.val, offset: at, done: false, moved: false });
+
+    // Whole: into place, over what is there (rename itself never replaces).
+    const existing = await backend.stat(path.val);
+    if (existing.ok) {
+      if (existing.val.kind === 'dir') {
+        return err('exists' as const, { message: 'A folder is at that path.' });
+      }
+      const removed = await backend.remove(path.val, 'file');
+      if (!removed.ok) return removed;
+    } else if (existing.err.type !== 'not_found') {
+      return existing;
+    }
+    const placed = await backend.rename(partial, path.val);
+    if (!placed.ok) return placed;
+    return ok({ share, path: path.val, offset: total, done: true, moved: false });
+  });
+}
+
+/** Drops what has arrived of a file written in pieces to `rawPath`. */
+export async function serviceDiscardPart(
+  deps: ServiceDeps,
+  target: SubjectTarget,
+  rawPath: string
+): Promise<Result<{ share: ShareRef; path: string }, ServiceError>> {
+  const connection = await resolveConnection(deps, target);
+  if (!connection.ok) return connection;
+  const path = normalizePath(rawPath);
+  if (!path.ok) return badPath(path.err.type);
+  if (path.val === '/') return err('bad_path' as const, { message: 'That is not a file.' });
+  const dropped = await withShareSession(deps, connection.val, async (backend) => {
+    const removed = await backend.remove(partialPathFor(path.val), 'file');
+    return !removed.ok && removed.err.type !== 'not_found' ? removed : ok(undefined);
+  });
+  if (!dropped.ok) return dropped;
+  return ok({ share: shareRef(connection.val.share), path: path.val });
+}
+
 export async function serviceMakeFolder(
   deps: ServiceDeps,
   target: SubjectTarget,
