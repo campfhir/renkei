@@ -50,6 +50,7 @@ export const WEB_ONLY_OPS: ReadonlySet<string> = new Set([
   'grant/commit',
   'oauth/exchange',
   'mcp/prepare',
+  'mcp/commit-org',
   'grant/git-ticket',
 ]);
 

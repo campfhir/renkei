@@ -18,8 +18,11 @@ import {
   MCP_TRANSPORTS,
   parseStoredTools,
   readStoredOAuth,
+  MCP_ORG_AUTH_KINDS,
   type McpAuthMode,
+  type McpIconType,
   type McpListedTool,
+  type McpOrgAuthKind,
   type McpOAuthMetadata,
   type McpTransport,
 } from './pure';
@@ -40,6 +43,16 @@ export interface McpServer {
   hasClientSecret: boolean;
   scopes: string | null;
   enabled: boolean;
+  /** A picture kept somewhere else (https); shown where it loads. */
+  iconUrl: string | null;
+  /** Whether a picture was uploaded: shown where there is no reference, or it does not load. */
+  hasIcon: boolean;
+  /** With `authMode: 'org'`: what the organization's credential is. */
+  orgAuthKind: McpOrgAuthKind | null;
+  /** With `orgAuthKind: 'header'`: the header the key is sent in. */
+  orgAuthHeader: string | null;
+  /** Whether the organization's credential is stored (a key typed in, or a sign-in completed). */
+  hasOrgCredential: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,6 +71,11 @@ function fromRecord(row: McpServerRecord): McpServer {
     hasClientSecret: Boolean(row.encryptedClientSecret),
     scopes: row.scopes,
     enabled: row.enabled,
+    iconUrl: row.iconUrl,
+    hasIcon: Boolean(row.iconType),
+    orgAuthKind: MCP_ORG_AUTH_KINDS.find((k) => k === row.orgAuthKind) ?? null,
+    orgAuthHeader: row.orgAuthHeader,
+    hasOrgCredential: Boolean(row.encryptedOrgCredential),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -86,6 +104,20 @@ export async function getSealedClientSecret(
   return row.ok ? ok(row.val?.encryptedClientSecret ?? null) : row;
 }
 
+/** The organization's sealed credential and what kind it is, for the delegate alone. */
+export async function getSealedOrgCredential(
+  id: string
+): Promise<
+  Result<{ kind: McpOrgAuthKind; header: string | null; sealed: string } | null, StoreError>
+> {
+  const row = await wrapAsync(() => getDataStore().mcpServers.get(id), 'DB_ERROR' as const);
+  if (!row.ok) return row;
+  const kind = MCP_ORG_AUTH_KINDS.find((k) => k === row.val?.orgAuthKind);
+  const sealed = row.val?.encryptedOrgCredential;
+  if (!kind || !sealed) return ok(null);
+  return ok({ kind, header: row.val?.orgAuthHeader ?? null, sealed });
+}
+
 export interface NewServer {
   slug: string;
   name: string;
@@ -98,6 +130,11 @@ export interface NewServer {
   /** Already sealed; null leaves a public client. */
   encryptedClientSecret: string | null;
   enabled: boolean;
+  iconUrl?: string | null;
+  orgAuthKind?: McpOrgAuthKind | null;
+  orgAuthHeader?: string | null;
+  /** Already sealed with the deployment key; null when there is none yet. */
+  encryptedOrgCredential?: string | null;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -129,6 +166,11 @@ export interface ServerPatch {
   encryptedClientSecret?: string | null;
   /** Discovery's answer; `null` clears it (the URL changed). */
   oauth?: McpOAuthMetadata | null;
+  iconUrl?: string | null;
+  orgAuthKind?: McpOrgAuthKind | null;
+  orgAuthHeader?: string | null;
+  /** `undefined` keeps the stored credential; `null` clears it. */
+  encryptedOrgCredential?: string | null;
 }
 
 export async function updateServer(
@@ -146,6 +188,46 @@ export async function updateServer(
 export async function deleteServer(id: string): Promise<Result<void, StoreError>> {
   const deleted = await wrapAsync(() => getDataStore().mcpServers.delete(id), 'DB_ERROR' as const);
   return deleted.ok ? ok(undefined) : deleted;
+}
+
+// ── a server's uploaded picture ────────────────────────────────────────────
+
+export interface ServerIcon {
+  contentType: McpIconType;
+  bytes: Uint8Array;
+}
+
+/** Store the uploaded picture, or with null remove it. */
+export async function setServerIcon(
+  id: string,
+  icon: ServerIcon | null
+): Promise<Result<McpServer, StoreError>> {
+  const row = await wrapAsync(
+    () =>
+      getDataStore().mcpServers.setIcon(
+        id,
+        icon && {
+          contentType: icon.contentType,
+          data: Buffer.from(icon.bytes).toString('base64'),
+        }
+      ),
+    'DB_ERROR' as const
+  );
+  if (!row.ok) return row;
+  return row.val ? ok(fromRecord(row.val)) : err('NOT_FOUND' as const);
+}
+
+/** The uploaded picture's bytes and media type; null when there is none. */
+export async function getServerIcon(
+  id: string
+): Promise<Result<{ contentType: string; bytes: Uint8Array } | null, StoreError>> {
+  const row = await wrapAsync(() => getDataStore().mcpServers.getIcon(id), 'DB_ERROR' as const);
+  if (!row.ok) return row;
+  if (!row.val) return ok(null);
+  return ok({
+    contentType: row.val.contentType,
+    bytes: new Uint8Array(Buffer.from(row.val.data, 'base64')),
+  });
 }
 
 // ── each person's cached tool list ─────────────────────────────────────────

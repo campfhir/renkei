@@ -11,7 +11,12 @@ import { createServer, listServers } from '@renkei/connector-mcp';
 import { encrypt, loadKeyring } from '@renkei/crypto';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { parseServerPayload, serverSummary, slugFor } from '@/lib/mcp-servers/parse';
+import {
+  orgCredentialChange,
+  parseServerPayload,
+  serverSummary,
+  slugFor,
+} from '@/lib/mcp-servers/parse';
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -69,6 +74,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     encryptedClientSecret = encrypt(input.clientSecret, key.val);
   }
 
+  // The organization's token or key, sealed with the deployment key like
+  // the client secret above: it is the organization's, not this admin's.
+  let encryptedOrgCredential: string | null = null;
+  const change = orgCredentialChange(null, input);
+  if (change.kind === 'seal') {
+    const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
+    if (!key.ok) {
+      logger.error(
+        '{actor} registered the MCP server "{name}" with an organization credential, but the token encryption key could not be loaded; nothing was saved: {error}',
+        {
+          component: 'api/admin/mcp-servers',
+          ...who(session),
+          name: input.name,
+          url: input.url,
+          error: key.err.message ?? key.err.type,
+        }
+      );
+      return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+    }
+    encryptedOrgCredential = encrypt(change.secret, key.val);
+  }
+
   const created = await createServer({
     slug,
     name: input.name,
@@ -80,6 +107,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     clientId: input.clientId,
     encryptedClientSecret,
     enabled: input.enabled,
+    iconUrl: input.iconUrl,
+    orgAuthKind: input.orgAuthKind,
+    orgAuthHeader: input.orgAuthHeader,
+    encryptedOrgCredential,
   });
   if (!created.ok) {
     if (created.err.type === 'SLUG_TAKEN') {
@@ -105,7 +136,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     action: 'mcp.server.created',
     targetKind: 'mcp-server',
     targetLabel: input.name,
-    details: { url: input.url, transport: input.transport, authMode: input.authMode },
+    details: {
+      url: input.url,
+      transport: input.transport,
+      authMode: input.authMode,
+      ...(input.orgAuthKind ? { orgAuthKind: input.orgAuthKind } : {}),
+    },
   });
   invalidateToolCatalogCache();
   return NextResponse.json({ server: serverSummary(created.val) }, { status: 201 });

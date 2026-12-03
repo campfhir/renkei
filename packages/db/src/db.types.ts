@@ -1270,6 +1270,13 @@ export interface MirthInstanceConnections {
   username: string;
 }
 
+export interface McpServerIcons {
+  content_type: string;
+  data: string;
+  server_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface McpServers {
   auth_mode: Generated<string>;
   client_id: string | null;
@@ -1277,9 +1284,14 @@ export interface McpServers {
   created_at: Generated<Timestamp>;
   enabled: Generated<boolean>;
   encrypted_client_secret: string | null;
+  encrypted_org_credential: string | null;
+  icon_type: string | null;
+  icon_url: string | null;
   id: Generated<string>;
   name: string;
   oauth: Json | null;
+  org_auth_header: string | null;
+  org_auth_kind: string | null;
   scopes: string | null;
   slug: string;
   transport: Generated<string>;
@@ -2053,6 +2065,7 @@ export interface DB {
   log_attr_blob: LogAttrBlob;
   logs: Logs;
   mail_bulk_jobs: MailBulkJobs;
+  mcp_server_icons: McpServerIcons;
   mcp_servers: McpServers;
   mcp_user_tool_lists: McpUserToolLists;
   mirth_instance_connections: MirthInstanceConnections;

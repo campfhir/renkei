@@ -7,6 +7,14 @@
 # version by fetching a @pnpm/exe.<platform> binary it cannot verify against
 # this lockfile — so the version is pinned here instead.
 ARG PNPM_VERSION=10.34.6
+# The pnpm left on the sandbox image's PATH for a code workspace's own
+# commands, put there once the image's own install is done (see that stage).
+# Not the repository's: pnpm 10 bundles tar 7.5.22 and cross-spawn 7.0.6,
+# both with open advisories and no pnpm 10 release that fixes them; 12
+# bundles tar 8 and no cross-spawn. It reads a pnpm 9, 10 or 11 lockfile as
+# it is, and in a project whose package.json names another pnpm in
+# "packageManager" it fetches and runs that one.
+ARG SANDBOX_PNPM_VERSION=12.25.1
 # The build's git commit, baked into every stage's environment so the loggers
 # can stamp each row with the exact code that produced it (version 0.1.0+sha),
 # and the app's version (apps/web/package.json), which the web app shows
@@ -696,9 +704,10 @@ ARG RUSTUP_VERSION=1.29.1
 ARG RUST_TOOLCHAIN=1.99.0
 ARG TEMURIN_RELEASE=jdk-21.0.12.1+1
 ARG JDTLS_VERSION=1.63.0
-ARG SALESFORCE_CLI_VERSION=2.159.7
+ARG SALESFORCE_CLI_VERSION=2.161.15
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
-ARG SALESFORCE_CLI_MINIMATCH_VERSION=11.0.7
+ARG SALESFORCE_CLI_TAR_VERSION=8.0.5
+ARG SALESFORCE_CLI_NPM_TAR_VERSION=7.5.24
 
 # TypeScript/JavaScript, Python and shell: Node-based, beside the
 # worker's own Node. The shell server lints through shellcheck when it
@@ -727,12 +736,23 @@ RUN npm install -g \
 # — which is what a different bash-language-server release will do, so a
 # version bump there means re-reading this. Drop all of it, and install the
 # server globally above again, once upstream ships a zod 4 release.
+#
+# The same package.json overrides minimatch to 11.0.10: editorconfig 3.0.2
+# (how the server reads a project's .editorconfig for shfmt) asks for
+# ~10.2.4, and the 10 line has no release with the fixes for
+# GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. editorconfig uses Minimatch
+# and escape(), the same in 11; the build fails unless a section still
+# matches the files it names and no others. Drop the override once
+# editorconfig asks for minimatch >= 11.0.8.
 COPY docker/bash-language-server /usr/local/lib/bash-language-server
 RUN cd /usr/local/lib/bash-language-server && \
     npm ci --omit=dev --no-audit --no-fund && \
     rm -rf /root/.npm && \
     node apply-zod4.mjs node_modules/bash-language-server/out/config.js && \
     node verify-zod4.mjs node_modules/bash-language-server/out && \
+    mkdir -p /tmp/ec/sub && printf 'root = true\n\n[*.sh]\nindent_size = 3\n\n[sub/**.{bash,zsh}]\nindent_style = tab\n' > /tmp/ec/.editorconfig && \
+    node -e "const ec=require('editorconfig');if(require('minimatch/package.json').version!=='11.0.10'||ec.parseSync('/tmp/ec/x.sh').indent_size!==3||ec.parseSync('/tmp/ec/sub/y.bash').indent_style!=='tab'||ec.parseSync('/tmp/ec/x.txt').indent_size!==undefined)process.exit(1)" && \
+    rm -rf /tmp/ec && \
     ln -s /usr/local/lib/bash-language-server/node_modules/.bin/bash-language-server /usr/local/bin/bash-language-server && \
     chmod -R a+rX /usr/local/lib/bash-language-server && \
     bash-language-server --version
@@ -820,9 +840,12 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # converting metadata pulled from an org into source format and the
 # project's own offline commands. No org is ever signed in to from here —
 # a deploy is the project's pipeline's (docs/salesforce-ci-design.md) — so
-# it holds no credential; its state goes under the caller's HOME. The same
-# version the starter CI blocks pin (packages/db/src/migrations/
-# 200-salesforce-ci-blocks.ts).
+# it holds no credential; its state goes under the caller's HOME. 2.161.15
+# is a release candidate (`latest-rc`), taken ahead of `latest` (2.160.6)
+# because it is the first to bundle patched copies of minimatch, ws,
+# websocket-driver and cross-spawn, which 2.159.7 needed replaced here by
+# hand. The same version the starter CI blocks pin, as of their v2
+# (packages/db/src/migrations/204-salesforce-ci-blocks-cli.ts).
 #
 # The CLI ships its dependencies inside its own package, and its usage
 # reporter (o11y) pins protobufjs 7.5.6, which has an open HIGH advisory
@@ -833,12 +856,20 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 # decodes. Drop the replacement, and the ARG, once a CLI release bundles
 # protobufjs >= 7.6.1.
 #
-# The same for the minimatch inside the CLI's @oclif/core: 11.0.5 has an
-# open HIGH advisory (CVE-2026-140008, quadratic compile time for long
-# wildcard patterns) fixed in 11.0.7, within the range @oclif/core asks for
-# (^11.0.1) and with the same two dependencies, which the bundle already
-# holds. The build fails unless that copy is in place and still matches.
-# Drop it, and its ARG, once a CLI release bundles minimatch >= 11.0.7.
+# The same for its two copies of tar (nineteen HIGH advisories published
+# together, CVE-2026-140230 to 140252; one fixed in 7.5.24, the rest only
+# in tar 8). The CLI's own copy, 7.5.24, is used by its templates alone,
+# to unpack a custom template repository with extract({cwd, strip, file});
+# tar 8 answers that call the same way and has no dependencies, so that
+# copy is replaced with it, and the build fails unless it is in place and
+# still unpacks a stripped archive. The copy inside the npm the CLI
+# bundles (for `sf plugins install`) cannot follow: npm 11 and 12 call
+# tar.c() as a stream, which tar 8 no longer returns, so `npm pack` fails
+# on it. That copy goes from 7.5.22 to 7.5.24, inside the range npm asks
+# for (^7.5.22) with the same dependencies, and the build fails unless
+# that npm still packs and installs; the advisories 7.5.24 leaves open
+# stay baselined for it in .trivyignore. Drop each replacement, and its
+# ARG, once a CLI release bundles tar >= 8.0.2 there.
 RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION} && \
     cd /usr/local/lib/node_modules/@salesforce/cli/node_modules && \
     npm pack --silent protobufjs@${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
@@ -847,14 +878,21 @@ RUN npm install -g --no-audit --no-fund @salesforce/cli@${SALESFORCE_CLI_VERSION
     rm -f protobufjs-${SALESFORCE_CLI_PROTOBUFJS_VERSION}.tgz && \
     node -e "const pb=require('./protobufjs');const T=new pb.Type('T').add(new pb.Field('a',1,'string'));if(require('./protobufjs/package.json').version!==process.argv[1]||T.decode(T.encode({a:'ok'}).finish()).a!=='ok')process.exit(1)" ${SALESFORCE_CLI_PROTOBUFJS_VERSION} && \
     chmod -R a+rX protobufjs && \
-    cd @oclif/core/node_modules && \
-    npm pack --silent minimatch@${SALESFORCE_CLI_MINIMATCH_VERSION} && \
-    rm -rf minimatch && mkdir minimatch && \
-    tar -xzf minimatch-${SALESFORCE_CLI_MINIMATCH_VERSION}.tgz -C minimatch --strip-components=1 --no-same-owner && \
-    rm -f minimatch-${SALESFORCE_CLI_MINIMATCH_VERSION}.tgz && \
-    node -e "const {minimatch}=require('./minimatch');if(require('./minimatch/package.json').version!==process.argv[1]||!minimatch('force-app/main/a.cls','force-app/**/*.cls')||minimatch('x.txt','*.cls'))process.exit(1)" ${SALESFORCE_CLI_MINIMATCH_VERSION} && \
-    chmod -R a+rX minimatch && \
-    rm -rf /root/.npm && \
+    npm pack --silent tar@${SALESFORCE_CLI_TAR_VERSION} tar@${SALESFORCE_CLI_NPM_TAR_VERSION} && \
+    rm -rf tar npm/node_modules/tar && mkdir tar npm/node_modules/tar && \
+    tar -xzf tar-${SALESFORCE_CLI_TAR_VERSION}.tgz -C tar --strip-components=1 --no-same-owner && \
+    tar -xzf tar-${SALESFORCE_CLI_NPM_TAR_VERSION}.tgz -C npm/node_modules/tar --strip-components=1 --no-same-owner && \
+    rm -f tar-${SALESFORCE_CLI_TAR_VERSION}.tgz tar-${SALESFORCE_CLI_NPM_TAR_VERSION}.tgz && \
+    chmod -R a+rX tar npm/node_modules/tar && \
+    mkdir -p /tmp/tarcheck/src/top/sub /tmp/tarcheck/out /tmp/tarcheck/pkg /tmp/tarcheck/app && \
+    echo ok > /tmp/tarcheck/src/top/sub/f.txt && tar -czf /tmp/tarcheck/t.tgz -C /tmp/tarcheck/src top && \
+    node -e "const v=(d)=>require(d+'/package.json').version;const [own,inner]=process.argv.slice(1);if(v('./tar')!==own||v('./npm/node_modules/tar')!==inner)process.exit(1);require('./tar').extract({cwd:'/tmp/tarcheck/out',strip:1,file:'/tmp/tarcheck/t.tgz'}).then(()=>process.exit(require('fs').readFileSync('/tmp/tarcheck/out/sub/f.txt','utf8').trim()==='ok'?0:1),()=>process.exit(1))" ${SALESFORCE_CLI_TAR_VERSION} ${SALESFORCE_CLI_NPM_TAR_VERSION} && \
+    (cd /tmp/tarcheck/pkg && echo '{"name":"tarcheck","version":"1.0.0","files":["a.txt"]}' > package.json && echo ok > a.txt && \
+      node /usr/local/lib/node_modules/@salesforce/cli/node_modules/npm/bin/npm-cli.js pack --silent --pack-destination /tmp/tarcheck >/dev/null) && \
+    (cd /tmp/tarcheck/app && echo '{"name":"app","version":"1.0.0"}' > package.json && \
+      node /usr/local/lib/node_modules/@salesforce/cli/node_modules/npm/bin/npm-cli.js install --no-audit --no-fund --silent /tmp/tarcheck/tarcheck-1.0.0.tgz && \
+      test "$(cat node_modules/tarcheck/a.txt)" = ok) && \
+    rm -rf /tmp/tarcheck /root/.npm && \
     SF_DISABLE_TELEMETRY=true SF_AUTOUPDATE_DISABLE=true sf --version
 
 # Created before anything it owns — see the runtime stage for why a trailing
@@ -891,7 +929,14 @@ COPY --chown=worker:nodejs apps/worker-sandbox/tsconfig.json ./apps/worker-sandb
 # /runs is a third place, with no volume: a script run's throwaway
 # directory (src/scripts.ts) lives there for the run and is removed with
 # it, and whatever a crash leaves is removed at the next boot.
+#
+# The image's own install is finished, so the repository's pnpm is swapped
+# here for the one a workspace gets (SANDBOX_PNPM_VERSION, at the top),
+# while npm is still here to do it.
+ARG SANDBOX_PNPM_VERSION
 RUN mkdir -p /data /workspaces /runs && chown worker:nodejs /data && chmod 711 /workspaces /runs && \
+    npm install -g --no-audit --no-fund pnpm@${SANDBOX_PNPM_VERSION} && rm -rf /root/.npm && \
+    (cd / && test "$(pnpm --version)" = "${SANDBOX_PNPM_VERSION}") && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 

@@ -93,6 +93,7 @@ import {
   subagentCardView,
   toolIconFor,
   turnErrorLine,
+  wakeNoteView,
   workFoldView,
   type Call,
   type CallLine,
@@ -317,6 +318,7 @@ export default function MessageList({
   return (
     <div
       ref={scroller}
+      data-chat-scroll
       onScroll={(event) => {
         const atBottom = isAtBottom(event.currentTarget);
         setPinned(atBottom);
@@ -986,6 +988,12 @@ export function StepList({
 }
 
 /**
+ * A qualifier on a card's folded line (a model, a branch): it shrinks to
+ * nothing before the sentence beside it loses a letter.
+ */
+const GIVES_WAY = 'min-w-0 shrink-[99] truncate';
+
+/**
  * A sub-agent's card: the task it was given, how far it is while it
  * works (from the stream: model calls, tool calls, what it last reached
  * for), and its report once it is back — the one thing the chat's own
@@ -1022,13 +1030,16 @@ function SubagentCard({
           path={ICONS.subagent}
           className={`h-3.5 w-3.5 shrink-0 ${state === 'failed' ? 'text-red-500' : 'text-indigo-500 dark:text-indigo-400'}`}
         />
-        <span className="shrink-0" title={step.block.name}>
+        {/* In a narrow thread (a phone, or beside the code pane) the line
+            gives way instead of widening the thread: the model's name and
+            "read-only" first, the sentence last. */}
+        <span className="min-w-0 truncate" title={step.block.name}>
           {sentence}
         </span>
         {state === 'pending' ? <span className="chat-dots shrink-0" aria-hidden="true" /> : null}
-        {readOnly ? <span className="shrink-0 text-gray-400">read-only</span> : null}
+        {readOnly ? <span className={`${GIVES_WAY} text-gray-400`}>read-only</span> : null}
         {model ? (
-          <span className="shrink-0 text-gray-400" data-subagent-model>
+          <span className={`${GIVES_WAY} text-gray-400`} title={model} data-subagent-model>
             on {model}
           </span>
         ) : null}
@@ -1108,6 +1119,7 @@ function PersonNote({
   onOpenFile: ((path: string) => void) | null;
 }) {
   const note = parseNote(text);
+  if (!note) return <WakeNote text={text} />;
   const linkClass = 'font-mono text-gray-700 hover:underline dark:text-gray-300';
   return (
     <p
@@ -1158,6 +1170,39 @@ function PersonNote({
         )}
       </span>
     </p>
+  );
+}
+
+/**
+ * A note the app woke the chat with — a task wait finishing, a sleep
+ * ending, a pull request's update. Its text is the model's to read (each
+ * task's result is in it); the thread shows why the chat woke, and folds
+ * the rest under that line.
+ */
+function WakeNote({ text }: { text: string }) {
+  const { headline, detail } = wakeNoteView(text);
+  const icon = <Icon path={ICONS.clock} className="h-3.5 w-3.5 shrink-0" />;
+  if (!detail) {
+    return (
+      <p className="my-2 flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+        {icon}
+        <span className="min-w-0 break-words">{headline}</span>
+      </p>
+    );
+  }
+  return (
+    <details className="chat-fold" data-wake-note>
+      <summary>
+        {icon}
+        <span className="min-w-0 truncate" title={headline}>
+          {headline}
+        </span>
+        <Icon path={ICONS.chevron} className="chat-fold-chevron h-3.5 w-3.5 text-gray-400" />
+      </summary>
+      <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-400">
+        {detail}
+      </p>
+    </details>
   );
 }
 
@@ -1214,11 +1259,15 @@ function MilestoneCard({
     >
       <summary>
         <Icon path={ICONS[toolIconFor(name)]} className={`h-3.5 w-3.5 shrink-0 ${iconTone}`} />
-        <span className="shrink-0" title={name}>
+        <span className="min-w-0 truncate" title={name}>
           {sentence}
         </span>
         {state === 'pending' ? <span className="chat-dots shrink-0" aria-hidden="true" /> : null}
-        {commit ? <span className="shrink-0 text-gray-400">on {commit.branch}</span> : null}
+        {commit ? (
+          <span className={`${GIVES_WAY} text-gray-400`} title={commit.branch}>
+            on {commit.branch}
+          </span>
+        ) : null}
         {inline ? (
           <span
             className={`min-w-0 flex-1 truncate ${failLine ? 'text-red-600 dark:text-red-400' : 'text-gray-400'} ${commit && !failLine ? 'font-mono' : ''}`}

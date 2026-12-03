@@ -18,7 +18,7 @@ import {
 import { encrypt, loadKeyring } from '@renkei/crypto';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { parseServerPayload, serverSummary } from '@/lib/mcp-servers/parse';
+import { orgCredentialChange, parseServerPayload, serverSummary } from '@/lib/mcp-servers/parse';
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -81,6 +81,9 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
     context: input.context,
     scopes: input.scopes,
     enabled: input.enabled,
+    iconUrl: input.iconUrl,
+    orgAuthKind: input.orgAuthKind,
+    orgAuthHeader: input.orgAuthHeader,
   };
 
   // What invalidates a connection: a different server, no longer asking for
@@ -126,6 +129,33 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
     patch.encryptedClientSecret = null;
   }
 
+  // The organization's credential: kept, removed, or replaced by the token
+  // or key just typed (lib/mcp-servers/parse.ts says which and why).
+  const orgChange = orgCredentialChange(before, input);
+  if (orgChange.kind === 'seal') {
+    const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
+    if (!key.ok) {
+      logger.error(
+        '{actor} saved the MCP server "{name}" with a new organization credential, but the token encryption key could not be loaded; nothing was saved: {error}',
+        {
+          component: 'api/admin/mcp-servers',
+          ...who(session),
+          serverId,
+          name: input.name,
+          error: key.err.message ?? key.err.type,
+        }
+      );
+      return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+    }
+    patch.encryptedOrgCredential = encrypt(orgChange.secret, key.val);
+  } else if (orgChange.kind === 'clear') {
+    patch.encryptedOrgCredential = null;
+  }
+  // Tools are listed per person with whatever credential the server took:
+  // a different organization credential may list different ones.
+  const orgCredentialChanged =
+    orgChange.kind !== 'keep' || (before.orgAuthHeader ?? null) !== input.orgAuthHeader;
+
   const updated = await updateServer(serverId, patch);
   if (!updated.ok) {
     logger.error(
@@ -145,13 +175,20 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
     const store = getDataStore();
     await store.providerGrants.deleteForProvider(mcpProvider(serverId));
     await store.mcpServers.clearToolListsForServer(serverId);
+  } else if (orgCredentialChanged) {
+    await getDataStore().mcpServers.clearToolListsForServer(serverId);
   }
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'mcp.server.updated',
     targetKind: 'mcp-server',
     targetLabel: input.name,
-    details: { connectionsEnded: moved || modeChanged || clientChanged || scopesChanged },
+    details: {
+      connectionsEnded: moved || modeChanged || clientChanged || scopesChanged,
+      ...(orgChange.kind !== 'keep'
+        ? { organizationCredential: orgChange.kind === 'seal' ? 'replaced' : 'removed' }
+        : {}),
+    },
   });
   invalidateToolCatalogCache();
   return NextResponse.json({ server: serverSummary(updated.val) });

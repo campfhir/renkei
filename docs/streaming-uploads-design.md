@@ -57,7 +57,7 @@ Steps 4 and 5 are built:
   removes what the destination holds of the file, and a transfer nothing
   has moved for 7 days is cancelled.
 - **Upload slots.** `upload_slots.max_bytes` is a `bigint` (migration
-  206). A slot for a share or a drive folder is minted up to "Largest
+  208). A slot for a share or a drive folder is minted up to "Largest
   upload" (`lib/uploads/slot-plan.ts`); its page sends a file over the
   direct limit in parts on the slot's bearer (`/api/upload/{slot}/parts`,
   `…/parts/{n}`, `…/complete`: `lib/uploads/slot-uploads.ts`), the slot

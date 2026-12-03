@@ -66,6 +66,48 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           "An admin sets how much one person's files may add up to under Settings (100GB by default, 0 for no limit). An upload or a copy that does not fit is refused before anything is sent, the Artifacts page shows how much you use, and deleting files makes room at once.",
       },
+      {
+        kind: 'added',
+        title: 'MCP servers on an organization credential, with a check that lists their tools',
+        detail:
+          'An admin can reach a server with a token, an API key, a sign-in or an OAuth client ID and secret that the organization holds, and give it a picture. Check tries that credential and says how many tools the server lists; a server that lists none is called out.',
+      },
+      {
+        kind: 'changed',
+        title: 'Each MCP server is a connector of its own',
+        detail:
+          "A server your organization lists is found under its own name and icon in Add connector, has its own card, and is switched on per chat in Tools like Jira or Confluence. An open server, or one on the organization's account, is yours once you add it.",
+      },
+      {
+        kind: 'changed',
+        title: 'Salesforce starter blocks install CLI 2.161',
+        detail:
+          'The two Salesforce pipeline blocks are published again as v2 with the newer CLI, where an organization has not changed its copy. A pipeline built from v1 keeps v1 until it is updated.',
+      },
+      {
+        kind: 'changed',
+        title: 'Code sandboxes come with pnpm 12 and a newer Salesforce CLI',
+        detail:
+          "A code workspace's pnpm is now 12 (a project that names another pnpm in packageManager still gets that one), and the Salesforce CLI is 2.161.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Pressing a notification opens its chat',
+        detail:
+          'On the Notifications page, pressing a chat’s row could do nothing when the chat was slow to load, as a project’s chat can be, while “Open chat” in the row’s menu worked. The row no longer refreshes the page behind the chat it is opening, which could call the opening off.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Sub-agent and commit steps no longer widen a narrow chat',
+        detail:
+          'On a phone, or with the code pane open beside the chat, a sub-agent’s line naming its model or a commit’s line naming a long branch pushed the thread wider than its column, which then scrolled sideways. The line now shortens to fit.',
+      },
+      {
+        kind: 'fixed',
+        title: 'A finished task wait is one line in the chat',
+        detail:
+          'When a chat woke because its tasks finished, the note in the thread carried every task’s full result as plain text. It now shows why the chat woke, and the tasks and their results open from that line. The same goes for a sleep ending and a pull request’s update.',
+      },
     ],
   },
   {

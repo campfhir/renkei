@@ -227,9 +227,11 @@ export const EXPECTED_MIGRATIONS = [
   '201-pr-subscription-wakes',
   '202-sandbox-build',
   '203-background-activity',
-  '204-uploads',
-  '205-file-transfers',
-  '206-upload-slot-parts',
+  '204-salesforce-ci-blocks-cli',
+  '205-mcp-server-connectors',
+  '206-uploads',
+  '207-file-transfers',
+  '208-upload-slot-parts',
 ];
 
 export interface MigrationStatus {

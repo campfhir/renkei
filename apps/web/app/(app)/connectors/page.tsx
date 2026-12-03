@@ -20,7 +20,7 @@ import SalesforceConnector, { SalesforceOrphanedConnections } from './salesforce
 import HylandConnector from './hyland-connector';
 import McpEndpoint from './mcp-endpoint';
 import FilesharesConnector from './fileshares-connector';
-import McpServersConnector from './mcp-servers-connector';
+import McpServerCard from './mcp-server-card';
 import MirthConnector from './mirth-connector';
 import AdManagerConnector from './admanager-connector';
 import SandboxSecrets from './sandbox-secrets';
@@ -28,12 +28,8 @@ import { AddConnectorButton, RemovableProducts } from './catalog-controls';
 import type { CatalogItem } from './add-connector-modal';
 import { listSharesWithConnection } from '@renkei/connector-fileshares';
 import { listInstancesWithConnection } from '@renkei/connector-mirth';
-import {
-  connectedServerIds,
-  getToolLists,
-  listServers,
-  mcpCapabilityKey,
-} from '@renkei/connector-mcp';
+import { getToolLists, mcpCapabilityKey } from '@renkei/connector-mcp';
+import { iconSources } from '@/lib/mcp-servers/parse';
 import { listInstancesWithConnection as listAdManagerInstancesWithConnection } from '@renkei/connector-admanager';
 import { sandboxBrowserEnabled, sbSecretsList } from '@/lib/sandbox/service-client';
 import {
@@ -102,7 +98,7 @@ import {
 } from './connectors-page.model';
 
 /** The label the catalog gives a capability key, for the remove links. */
-function labelOf(capabilityKey: string): string {
+function catalogLabelOf(capabilityKey: string): string {
   return connectorEntryFor(capabilityKey)?.label ?? capabilityKey;
 }
 
@@ -137,7 +133,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       fresh: true,
     });
     const enabledConfigs = await getDataStore().connectorConfigs.list({ enabledOnly: true });
-    return { audienceAllows, catalog: userCatalog, configs: enabledConfigs };
+    return { catalog: userCatalog, configs: enabledConfigs };
   }, 'DB_ERROR' as const);
   if (!loaded.ok) {
     return (
@@ -147,7 +143,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       </div>
     );
   }
-  const { audienceAllows, catalog, configs } = loaded.val;
+  const { catalog, configs } = loaded.val;
   const { shown, grants } = catalog;
 
   const settingsOf = (connector: string) =>
@@ -302,30 +298,32 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const enabledConfig = new Set(configs.map((c) => c.connector));
   const products = atlassianProducts(shown, enabledConfig);
   const catalogItems: CatalogItem[] = catalogItemsOf(catalog);
-  const removable = (keys: readonly string[]) => removableProducts(catalog, keys, labelOf);
 
-  // Remote MCP servers: the admin's list, every enabled one in this
-  // person's audience. The server owns sign-in, so "connected" is simply
-  // whether this person holds a grant on it.
-  const mcpServerRows = await listServers();
-  const mcpConnected = await connectedServerIds(session.subject);
-  const mcpToolLists = await getToolLists(session.subject);
-  const mcpServerViews =
-    mcpServerRows.ok && mcpConnected.ok
-      ? mcpServerRows.val
-          .filter((server) => server.enabled && audienceAllows(mcpCapabilityKey(server.slug)))
-          .map((server) => ({
-            id: server.id,
-            slug: server.slug,
-            name: server.name,
-            host: new URL(server.url).host,
-            transport: server.transport,
-            authMode: server.authMode,
-            context: server.context,
-            connected: mcpConnected.val.includes(server.id),
-            toolCount: mcpToolLists.ok ? (mcpToolLists.val.get(server.id)?.tools.length ?? 0) : 0,
-          }))
-      : [];
+  // Remote MCP servers: each one this person added (or signed in to) is a
+  // card of its own, under its own name. The server owns sign-in, so
+  // "connected" is simply whether this person holds a grant on it.
+  const shownMcpServers = catalog.mcpServers.filter((server) =>
+    shown.has(mcpCapabilityKey(server.slug))
+  );
+  const mcpToolLists = shownMcpServers.length > 0 ? await getToolLists(session.subject) : null;
+  const mcpServerViews = shownMcpServers.map((server) => ({
+    id: server.id,
+    slug: server.slug,
+    name: server.name,
+    host: new URL(server.url).host,
+    transport: server.transport,
+    authMode: server.authMode,
+    iconSources: iconSources(server),
+    context: server.context,
+    connected: catalog.connected.has(mcpCapabilityKey(server.slug)),
+    toolCount: mcpToolLists?.ok ? (mcpToolLists.val.get(server.id)?.tools.length ?? 0) : 0,
+  }));
+  const mcpLabels = new Map(
+    catalog.mcpServers.map((server) => [mcpCapabilityKey(server.slug), server.name])
+  );
+  const labelOf = (capabilityKey: string) =>
+    mcpLabels.get(capabilityKey) ?? catalogLabelOf(capabilityKey);
+  const removable = (keys: readonly string[]) => removableProducts(catalog, keys, labelOf);
 
   const microsoftKeys = microsoftShownKeys(shown);
   const anyCard = anyConnectorCard(shown, mcpServerViews.length);
@@ -358,6 +356,16 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   });
 
   function renderCard(card: ConnectorCard): React.ReactNode {
+    if (card.kind === 'mcp-server') {
+      const server = mcpServerViews.find((candidate) => candidate.slug === card.slug);
+      if (!server) return null;
+      return (
+        <>
+          <McpServerCard initial={server} />
+          <RemovableProducts products={removable([card.key])} />
+        </>
+      );
+    }
     if (card.kind === 'salesforce') {
       const entry = salesforceKinds.find(({ kind }) => kind.key === card.kindKey);
       const org = entry?.connectors.find((candidate) => candidate.key === card.orgKey);
@@ -605,8 +613,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             <RemovableProducts products={removable(['admanager'])} />
           </>
         );
-      case 'mcp-servers':
-        return <McpServersConnector servers={mcpServerViews} />;
       case 'browser-secrets':
         // Not an "add and connect" surface: it never counts as needing setup.
         return <SandboxSecrets secrets={browserSecrets?.ok ? browserSecrets.val : []} />;

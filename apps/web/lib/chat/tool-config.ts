@@ -122,7 +122,8 @@ export interface ChatToolConfig {
   connectors: string[];
 }
 
-const CONNECTOR_KEY = /^[a-z][a-z0-9-]{0,63}$/;
+// A remote MCP server's key is `mcp-<slug>`, and a slug may hold underscores.
+const CONNECTOR_KEY = /^[a-z][a-z0-9_-]{0,63}$/;
 
 export function parseToolConfig(value: unknown): ChatToolConfig | null {
   let parsed: unknown = value;

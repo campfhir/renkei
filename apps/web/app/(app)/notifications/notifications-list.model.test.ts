@@ -21,6 +21,7 @@ import {
   isUnread,
   markAllBanner,
   moreQuery,
+  openLeavesFeed,
   parseMorePage,
   readRequest,
   refLinkAttrs,
@@ -230,6 +231,21 @@ describe('the whole row', () => {
 
   it('once something is selected, every click selects', () => {
     expect(rowClick(run([{ type: 'toggle', id: 'a' }]), NO_KEYS)).toBe('select');
+  });
+});
+
+describe('opening a row', () => {
+  it('a chat or an agent takes this tab away from the feed', () => {
+    expect(openLeavesFeed(card('a', { kind: 'chat_reply', refUrl: '/chat/c1' }))).toBe(true);
+    expect(openLeavesFeed(card('a'))).toBe(true);
+  });
+
+  it('the provider’s own link opens beside the feed, which stays', () => {
+    expect(openLeavesFeed(card('a', { kind: 'act', refUrl: 'https://x.test/OPS-1' }))).toBe(false);
+  });
+
+  it('a row with nothing to open stays too', () => {
+    expect(openLeavesFeed(card('a', { kind: 'act', agentId: null }))).toBe(false);
   });
 });
 

@@ -10,7 +10,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@campfhir/safe-functions": "^0.1.3",
+    "@campfhir/safe-functions": "^0.2.0",
     "@renkei/delegate-client": "workspace:*",
     "@renkei/gates": "workspace:*",
     "@renkei/guards": "workspace:*",

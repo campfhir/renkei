@@ -24,7 +24,7 @@ catalog:
 # library, published and consumed in the same sitting.
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
-  - '@campfhir/safe-functions@0.1.3'
+  - '@campfhir/safe-functions@0.2.0'
 # The CI gate is `pnpm audit --prod --audit-level=high` (the `security` job
 # in .github/workflows/ci.yml): a NEW high or critical advisory against a
 # production dependency fails the build. The advisories below were already
@@ -33,7 +33,8 @@ minimumReleaseAgeExclude:
 # date. An entry past its date is overdue, not permanent: fix the
 # dependency and delete the line, or renew the date with a reason. The image
 # scan's baseline is separate (.trivyignore, by CVE id); the two are not
-# required to match.
+# required to match. Nothing is baselined at present (no
+# auditConfig.ignoreGhsas).
 # Unmaintained parsers on untrusted-input paths, reviewed 2026-10-31. No
 # automated gate flags these (their CVEs are CVE.org records with commit
 # ranges only, so `pnpm audit`, OSV and Trivy report them clean): re-check
@@ -46,18 +47,6 @@ minimumReleaseAgeExclude:
 #                            Parses responses from SMB shares
 #                            (connector-fileshares); SMB 2.0.2/2.1 only,
 #                            unsigned. Next review: 2027-01-31.
-# Baselined advisories:
-#   GHSA-ghv9-86vm-4v8m  cross-spawn 7.0.6 under worker-admanager →
-#                        @campfhir/safe-functions → eslint: command
-#                        injection when spawning batch files on Windows.
-#                        Every worker runs on Linux, and nothing spawns
-#                        through eslint at run time. Fixed in 7.1.0,
-#                        published 2026-11-28 after two years without a
-#                        release; left unlifted until it has settled.
-#                        Listed 2026-12-01. Next review: 2027-01-31.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-ghv9-86vm-4v8m
 patchedDependencies:
   '@tryjsky/v9u-smb2': patches/@tryjsky__v9u-smb2.patch
 overrides:
@@ -87,3 +76,16 @@ overrides:
   # helper that used it is commented out in pptxgenjs 4.0.1), so the lift
   # to 2.x changes nothing at run time and retires the audit baseline.
   'image-size@<2.0.4': '2.0.4'
+  # glob 10 and 13 and minimatch 9 under jest (reporters, and
+  # babel-plugin-istanbul → test-exclude): jest 30.5.2 is the latest and
+  # still asks for them. glob 13's own patched release (13.0.7) is inside
+  # the range of the second glob advisory, so the lift is to 14; both
+  # callers use `glob`/`glob.sync` with cwd, ignore and dot, unchanged
+  # across the majors. Test tooling only; drop once jest moves its pins.
+  'glob@>=9.0.0 <14.0.6': '14.0.7'
+  'minimatch@>=7.0.0 <11.0.8': '11.0.10'
+  # cross-spawn 7.0.6 under eslint and jest (GHSA-ghv9-86vm-4v8m, command
+  # injection when spawning batch files on Windows; fixed in 7.1.0): 7.1.2
+  # is the same major by the same maintainer, and its diff against 7.0.6
+  # is the Windows escaping alone.
+  'cross-spawn@<7.1.0': '7.1.2'

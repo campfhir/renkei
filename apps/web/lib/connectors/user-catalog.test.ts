@@ -4,7 +4,8 @@
  * connection somebody already has never loses its card to a preference.
  */
 
-import { availableEntries, connectedKeys, shownKeys } from './user-catalog';
+import type { McpServer } from '@renkei/connector-mcp';
+import { availableEntries, connectedKeys, mcpServerEntries, shownKeys } from './user-catalog';
 
 const labels = (entries: { label: string }[]) => entries.map((entry) => entry.label);
 
@@ -102,5 +103,70 @@ describe('shownKeys', () => {
   it('hides a card the org no longer offers, added or connected', () => {
     // The grant stays; the projection already unregistered the tools.
     expect([...shownKeys(['onbase'], new Set(['atlassian-bitbucket']), offered)]).toEqual([]);
+  });
+});
+
+describe('mcpServerEntries', () => {
+  const server = (overrides: Partial<McpServer> = {}): McpServer => ({
+    id: 'srv-1',
+    slug: 'keeper',
+    name: 'Keeper Docs',
+    url: 'https://keeper.example.test/mcp',
+    transport: 'streamable_http',
+    authMode: 'oauth',
+    context: 'Policies and procedures.\nAsk for a policy by number.',
+    oauth: null,
+    clientId: null,
+    hasClientSecret: false,
+    scopes: null,
+    enabled: true,
+    iconUrl: null,
+    hasIcon: false,
+    orgAuthKind: null,
+    orgAuthHeader: null,
+    hasOrgCredential: false,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+    ...overrides,
+  });
+  const entries = (servers: McpServer[], disabledConnectors: string[] = []) =>
+    mcpServerEntries({ servers, disabledConnectors });
+
+  it('offers a server under its own name, not as "MCP"', () => {
+    expect(entries([server()])).toMatchObject([
+      {
+        capabilityKey: 'mcp-keeper',
+        label: 'Keeper Docs',
+        summary: 'Policies and procedures.',
+        toolPrefix: 'keeper__*',
+        grantProviders: ['mcp:srv-1'],
+      },
+    ]);
+  });
+
+  it('says where the tools come from when the admin wrote nothing about the server', () => {
+    expect(entries([server({ context: '' })])[0]?.summary).toBe('Tools from keeper.example.test.');
+  });
+
+  it('holds no grant provider for a server nobody signs in to', () => {
+    expect(entries([server({ authMode: 'none' })])[0]?.grantProviders).toEqual([]);
+  });
+
+  it('holds back a server on the organization’s credential until that credential is stored', () => {
+    const shared = server({ authMode: 'org', orgAuthKind: 'bearer' });
+    expect(entries([shared])).toEqual([]);
+    expect(labels(entries([{ ...shared, hasOrgCredential: true }]))).toEqual(['Keeper Docs']);
+  });
+
+  it('drops a server the admin disabled, the org switched off, or the audience excludes', () => {
+    expect(entries([server({ enabled: false })])).toEqual([]);
+    expect(entries([server()], ['mcp-keeper'])).toEqual([]);
+    expect(
+      mcpServerEntries({
+        servers: [server()],
+        disabledConnectors: [],
+        audienceAllows: (key) => key !== 'mcp-keeper',
+      })
+    ).toEqual([]);
   });
 });

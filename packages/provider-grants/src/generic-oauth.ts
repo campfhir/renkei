@@ -27,6 +27,31 @@ export class GenericOAuthAdapter implements ProviderAdapter {
     refreshToken: string
   ): Promise<Result<RefreshedTokens, RefreshError>> {
     const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken });
+    return this.tokens(clientId, form, refreshToken);
+  }
+
+  /**
+   * A token for the client itself (RFC 6749 §4.4): nobody signs in, the
+   * client ID and secret are the credential. There is no refresh token to
+   * keep; when the access token runs out, this is asked again. `resource`
+   * names the server the token is for (RFC 8707), where one is given.
+   */
+  async clientCredentials(
+    clientId: string,
+    request: { scope?: string; resource?: string } = {}
+  ): Promise<Result<RefreshedTokens, RefreshError>> {
+    const form = new URLSearchParams({ grant_type: 'client_credentials' });
+    if (request.scope) form.set('scope', request.scope);
+    if (request.resource) form.set('resource', request.resource);
+    return this.tokens(clientId, form, '');
+  }
+
+  /** One request to the token endpoint, authenticated as the client. */
+  private async tokens(
+    clientId: string,
+    form: URLSearchParams,
+    refreshToken: string
+  ): Promise<Result<RefreshedTokens, RefreshError>> {
     const headers: Record<string, string> = {
       'content-type': 'application/x-www-form-urlencoded',
       accept: 'application/json',
@@ -62,7 +87,7 @@ export class GenericOAuthAdapter implements ProviderAdapter {
     if (!response.ok) {
       if (record.error === 'invalid_grant') return err('GRANT_REVOKED' as const);
       return err('REFRESH_FAILED' as const, {
-        message: `Token refresh failed (${response.status})${oauthErrorSuffix(record)}`,
+        message: `The token endpoint refused the request (${response.status})${oauthErrorSuffix(record)}`,
       });
     }
     if (typeof record.access_token !== 'string' || !record.access_token) {

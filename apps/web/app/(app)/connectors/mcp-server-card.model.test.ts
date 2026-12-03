@@ -10,7 +10,7 @@ import {
   type McpServerCardAction,
   type McpServerCardState,
   type McpServerView,
-} from './mcp-servers-list.model';
+} from './mcp-server-card.model';
 
 function server(overrides: Partial<McpServerView> = {}): McpServerView {
   return {
@@ -20,6 +20,7 @@ function server(overrides: Partial<McpServerView> = {}): McpServerView {
     host: 'mcp.acme.test',
     transport: 'streamable_http',
     authMode: 'oauth',
+    iconSources: [],
     context: 'Insurance policies.',
     connected: false,
     toolCount: 0,
@@ -50,6 +51,10 @@ describe('an MCP server card: badges', () => {
   it('shows "open" for a server without sign-in, connected or not', () => {
     expect(statusBadge(server({ authMode: 'none' }))).toBe('open');
   });
+
+  it('shows "organization account" for a server everybody reaches on the organization’s credential', () => {
+    expect(statusBadge(server({ authMode: 'org' }))).toBe('organization account');
+  });
 });
 
 describe('an MCP server card: buttons', () => {
@@ -78,6 +83,13 @@ describe('an MCP server card: buttons', () => {
     });
   });
 
+  it('offers no Connect and no Disconnect on the organization’s credential: it is not the person’s to end', () => {
+    expect(cardButtons(init(server({ authMode: 'org', toolCount: 1 })))).toMatchObject({
+      kind: 'usable',
+      disconnect: false,
+    });
+  });
+
   it('says Working… while a refresh is out, and Hide tools while the list is open', () => {
     const state = fold(
       init(server({ connected: true })),
@@ -97,6 +109,7 @@ describe('an MCP server card: buttons', () => {
 describe('an MCP server card: the tool list', () => {
   it('asks an open server for its tools the first time the card shows, when none are listed', () => {
     expect(listsOnFirstSight(server({ authMode: 'none' }))).toBe(true);
+    expect(listsOnFirstSight(server({ authMode: 'org' }))).toBe(true);
     expect(listsOnFirstSight(server({ authMode: 'none', toolCount: 2 }))).toBe(false);
     expect(listsOnFirstSight(server({ connected: true }))).toBe(false);
   });

@@ -188,8 +188,8 @@ export interface CardsInput {
   fileshares: readonly { connected: boolean }[];
   mirth: readonly { connected: boolean }[];
   admanager: readonly { connected: boolean }[];
-  /** The remote MCP servers offered to this person. */
-  mcpServers: readonly { authMode: string; connected: boolean }[];
+  /** The remote MCP servers with a card on the page, in the page's order. */
+  mcpServers: readonly { slug: string; authMode: string; connected: boolean }[];
   /** Whether the deployment runs the sandbox browser (its secrets card). */
   browserSecrets: boolean;
 }
@@ -207,7 +207,6 @@ export type SingleCardKey =
   | 'fileshares'
   | 'mirth'
   | 'admanager'
-  | 'mcp-servers'
   | 'browser-secrets';
 
 export type ConnectorCard =
@@ -221,7 +220,9 @@ export type ConnectorCard =
       last: boolean;
       needsAttention: boolean;
     }
-  | { kind: 'salesforce-removed'; key: string; kindKey: string; needsAttention: true };
+  | { kind: 'salesforce-removed'; key: string; kindKey: string; needsAttention: true }
+  /** One remote MCP server; `key` is its capability key, `mcp-<slug>`. */
+  | { kind: 'mcp-server'; key: string; slug: string; needsAttention: boolean };
 
 /**
  * The page's cards in their fixed order, each tagged with whether it has
@@ -230,9 +231,10 @@ export type ConnectorCard =
  * A single-grant card needs setup until it is connected. Microsoft is one
  * consent for every panel, so it too is simply "not connected". Atlassian
  * and Hyland need setup while any product they host is unconnected; file
- * shares, Mirth and AD Manager while any registered one is; MCP servers
- * while any OAuth server is (a server with no sign-in has nothing to
- * finish). A connection to a Salesforce org since removed always does.
+ * shares, Mirth and AD Manager while any registered one is. A remote MCP
+ * server is a card of its own, and needs setup only where it signs each
+ * person in and this one has not (an open server, or one on the
+ * organization's credential, has nothing to finish). A connection to a Salesforce org since removed always does.
  * The browser secrets card never does: nothing is added there.
  */
 export function connectorCards(input: CardsInput): ConnectorCard[] {
@@ -294,11 +296,13 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   if (shown.has('fileshares')) single('fileshares', anyUnconnected(input.fileshares));
   if (shown.has('mirth')) single('mirth', anyUnconnected(input.mirth));
   if (shown.has('admanager')) single('admanager', anyUnconnected(input.admanager));
-  if (input.mcpServers.length > 0) {
-    single(
-      'mcp-servers',
-      input.mcpServers.some((server) => server.authMode === 'oauth' && !server.connected)
-    );
+  for (const server of input.mcpServers) {
+    cards.push({
+      kind: 'mcp-server',
+      key: `mcp-${server.slug}`,
+      slug: server.slug,
+      needsAttention: server.authMode === 'oauth' && !server.connected,
+    });
   }
   if (input.browserSecrets) single('browser-secrets', false);
   return cards;

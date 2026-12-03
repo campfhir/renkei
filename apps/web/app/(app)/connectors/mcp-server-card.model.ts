@@ -1,11 +1,14 @@
 /**
- * One remote MCP server's card on the Connectors page (mcp-servers-list.tsx):
+ * One remote MCP server's card on the Connectors page (mcp-server-card.tsx):
  * its badges, which buttons it offers, and what each answer from the
- * server's routes leaves on it.
+ * server's routes leaves on it. A server is a connector of its own, under
+ * the name and picture its admin gave it; the card is on the page because
+ * the person added it.
  *
  * A server that signs people in (`oauth`) offers Connect until the person
- * has connected; an open one (`none`) is usable at once, and since it has
- * no connect step to list its tools after, the card asks for them the
+ * has connected. One on the organization's credential (`org`) and an open
+ * one (`none`) are usable the moment they are added, and since they have
+ * no connect step to list their tools after, the card asks for them the
  * first time it is seen (`listsOnFirstSight`). The component makes the
  * calls (GET and POST …/tools, DELETE …/grant) and dispatches the answers.
  */
@@ -16,7 +19,9 @@ export interface McpServerView {
   name: string;
   host: string;
   transport: 'streamable_http' | 'sse';
-  authMode: 'oauth' | 'none';
+  authMode: 'oauth' | 'org' | 'none';
+  /** Where its picture may be, in the order to try (lib/mcp-servers/parse.ts). */
+  iconSources: string[];
   context: string;
   connected: boolean;
   toolCount: number;
@@ -102,14 +107,14 @@ export function loadsOnToggle(state: McpServerCardState): boolean {
   return !state.open && state.tools === null;
 }
 
-/** An open server with nothing listed yet is asked for its tools when the card first shows. */
+/** A server with no sign-in of the person's own and nothing listed yet is asked for its tools when the card first shows. */
 export function listsOnFirstSight(server: McpServerView): boolean {
-  return server.authMode === 'none' && server.toolCount === 0;
+  return server.authMode !== 'oauth' && server.toolCount === 0;
 }
 
-/** The person can use the server: it is open, or they have connected. */
+/** The person can use the server: it asks nothing of them, or they have connected. */
 export function usable(server: McpServerView): boolean {
-  return server.authMode === 'none' || server.connected;
+  return server.authMode !== 'oauth' || server.connected;
 }
 
 /** The transport badge. */
@@ -117,10 +122,17 @@ export function transportLabel(server: McpServerView): string {
   return server.transport === 'sse' ? 'SSE' : 'Streamable HTTP';
 }
 
-/** The green badge: "open" for a server without sign-in, "connected" once signed in, else none. */
-export function statusBadge(server: McpServerView): 'open' | 'connected' | null {
+/**
+ * The green badge: "open" for a server without sign-in, "organization
+ * account" for one everybody reaches on the organization's credential,
+ * "connected" once the person signed in, else none.
+ */
+export function statusBadge(
+  server: McpServerView
+): 'open' | 'organization account' | 'connected' | null {
   if (!usable(server)) return null;
-  return server.authMode === 'none' ? 'open' : 'connected';
+  if (server.authMode === 'none') return 'open';
+  return server.authMode === 'org' ? 'organization account' : 'connected';
 }
 
 /** The buttons the card offers: Connect, or the tools, a refresh and (when signed in) Disconnect. */

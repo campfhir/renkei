@@ -24,6 +24,14 @@ import { listSharesWithConnection } from '@renkei/connector-fileshares';
 import { listInstancesWithConnection } from '@renkei/connector-mirth';
 import { listInstancesWithConnection as listAdManagerInstancesWithConnection } from '@renkei/connector-admanager';
 import {
+  connectedServerIds,
+  listServers,
+  mcpCapabilityKey,
+  mcpProvider,
+  readyWithoutSignIn,
+  type McpServer,
+} from '@renkei/connector-mcp';
+import {
   CONNECTOR_CATALOG,
   userConnectableConnectors,
   type ConnectorEntry,
@@ -49,6 +57,8 @@ export interface UserCatalog {
   added: string[];
   /** This person's grants by provider, for the cards' connection state. */
   grants: Map<string, GrantSummary>;
+  /** The remote MCP servers among `available`, for their cards. */
+  mcpServers: McpServer[];
 }
 
 /**
@@ -78,6 +88,57 @@ export function availableEntries(input: {
     if (entry.capabilityKey === 'admanager') return input.anyAdManagerInstances === true;
     return input.enabledConfigKeys.has(entry.configKey);
   });
+}
+
+/** The most of an admin's context a catalog row shows: its first line, clipped. */
+const SUMMARY_CHARS = 160;
+
+function summaryOf(server: Pick<McpServer, 'context' | 'url'>): string {
+  const line =
+    server.context
+      .split('\n')
+      .find((text) => text.trim())
+      ?.trim() ?? '';
+  if (!line) return `Tools from ${new URL(server.url).host}.`;
+  return line.length > SUMMARY_CHARS ? `${line.slice(0, SUMMARY_CHARS - 1)}…` : line;
+}
+
+/**
+ * The remote MCP servers this person may add, each as a catalog entry of
+ * its own under the name its admin gave it — "Keeper Docs", not "MCP".
+ * MCP is how the server is reached; what a person looks for is the server.
+ *
+ * Offered: every server the org enabled, did not switch off under its
+ * capability key (`mcp-<slug>`), and meant for this person, that somebody
+ * could actually use — one on the organization's credential is held back
+ * until that credential is stored, since adding it would add nothing. A
+ * person searching finds a server by its name, by what its admin wrote
+ * about it, and by its host.
+ */
+export function mcpServerEntries(input: {
+  servers: readonly McpServer[];
+  disabledConnectors: readonly string[];
+  audienceAllows?: (capabilityKey: string) => boolean;
+}): ConnectorEntry[] {
+  const disabled = new Set(input.disabledConnectors);
+  const allows = input.audienceAllows ?? (() => true);
+  return input.servers
+    .filter((server) => server.enabled)
+    .filter((server) => server.authMode === 'oauth' || readyWithoutSignIn(server))
+    .map((server) => ({ server, key: mcpCapabilityKey(server.slug) }))
+    .filter(({ key }) => !disabled.has(key) && allows(key))
+    .map(({ server, key }) => ({
+      capabilityKey: key,
+      configKey: 'mcp',
+      label: server.name,
+      summary: summaryOf(server),
+      toolPrefix: `${server.slug}__*`,
+      category: 'organization' as const,
+      keywords: [new URL(server.url).host, server.context, 'mcp'],
+      grantProviders: server.authMode === 'oauth' ? [mcpProvider(server.id)] : [],
+      userConnectable: true,
+      togglable: true,
+    }));
 }
 
 /** Which capability keys a set of grant providers (and share / Mirth / ADManager Plus connections) means are connected. */
@@ -143,36 +204,66 @@ export async function resolveUserCatalog(
     fresh?: boolean;
   } = {}
 ): Promise<UserCatalog> {
-  const [configs, settings, shares, mirthInstances, admanagerInstances, grants, prefs] =
-    await Promise.all([
-      getDataStore().connectorConfigs.list({ enabledOnly: true }),
-      getOrgSettings(),
-      listSharesWithConnection(subject),
-      listInstancesWithConnection(subject),
-      listAdManagerInstancesWithConnection(subject),
-      grantsFor(subject),
-      getConnectorPrefs(subject, { fresh: options.fresh }),
-    ]);
+  const [
+    configs,
+    settings,
+    shares,
+    mirthInstances,
+    admanagerInstances,
+    grants,
+    prefs,
+    servers,
+    mcpConnected,
+  ] = await Promise.all([
+    getDataStore().connectorConfigs.list({ enabledOnly: true }),
+    getOrgSettings(),
+    listSharesWithConnection(subject),
+    listInstancesWithConnection(subject),
+    listAdManagerInstancesWithConnection(subject),
+    grantsFor(subject),
+    getConnectorPrefs(subject, { fresh: options.fresh }),
+    listServers(),
+    connectedServerIds(subject),
+  ]);
 
   const shareRows = shares.ok ? shares.val : [];
   const mirthRows = mirthInstances.ok ? mirthInstances.val : [];
   const admanagerRows = admanagerInstances.ok ? admanagerInstances.val : [];
-  const available = availableEntries({
+  const disabledConnectors = settings.ok ? settings.val.disabledConnectors : [];
+  // An unreadable server list offers none: the page has nothing to draw for one.
+  const mcpEntries = mcpServerEntries({
+    servers: servers.ok ? servers.val : [],
+    disabledConnectors,
+    audienceAllows: options.audienceAllows,
+  });
+  const offeredKeys = new Set(mcpEntries.map((entry) => entry.capabilityKey));
+  const mcpServers = (servers.ok ? servers.val : []).filter((server) =>
+    offeredKeys.has(mcpCapabilityKey(server.slug))
+  );
+  const builtIn = availableEntries({
     enabledConfigKeys: new Set(configs.map((row) => row.connector)),
     anyShares: shareRows.length > 0,
     anyMirthInstances: mirthRows.length > 0,
     anyAdManagerInstances: admanagerRows.length > 0,
     // Unreadable settings read as nothing disabled: the projection, which
     // gates the tools, makes its own read and fails its own way.
-    disabledConnectors: settings.ok ? settings.val.disabledConnectors : [],
+    disabledConnectors,
     audienceAllows: options.audienceAllows,
   });
+  const available = [...builtIn, ...mcpEntries];
   const connected = connectedKeys(
     new Set(grants.keys()),
     shareRows.some((row) => row.connection !== null),
     mirthRows.some((row) => row.connection !== null),
     admanagerRows.some((row) => row.connection !== null)
   );
+  // A server that signs each person in is connected once they hold its grant.
+  const signedIn = new Set(mcpConnected.ok ? mcpConnected.val : []);
+  for (const server of mcpServers) {
+    if (server.authMode === 'oauth' && signedIn.has(server.id)) {
+      connected.add(mcpCapabilityKey(server.slug));
+    }
+  }
 
   return {
     available,
@@ -180,5 +271,6 @@ export async function resolveUserCatalog(
     connected,
     added: prefs.added,
     grants,
+    mcpServers,
   };
 }

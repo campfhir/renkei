@@ -7,127 +7,64 @@
  * sign-in mode or client ends everyone's connection; the form says so
  * before it is saved. "Check" runs discovery through the delegate and
  * reports what it found, without anyone's token.
+ *
+ * What the form starts with, what Save sends and when it is off, and what
+ * a row says are server-manager.model.ts's; this makes the calls and draws.
+ * The picked picture's bytes stay here (a File is not state a reducer
+ * holds) and go up after the server itself is saved.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getJson, sendJson, sendJsonFull } from '@/lib/fetch-json';
 import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
-
-interface ServerRow {
-  id: string;
-  slug: string;
-  name: string;
-  url: string;
-  transport: 'streamable_http' | 'sse';
-  authMode: 'oauth' | 'none';
-  context: string;
-  scopes: string | null;
-  clientId: string | null;
-  hasClientSecret: boolean;
-  enabled: boolean;
-  discovered: boolean;
-  issuer: string | null;
-  supportsRegistration: boolean;
-}
-
-interface Draft {
-  id: string | null;
-  name: string;
-  slug: string;
-  url: string;
-  transport: 'streamable_http' | 'sse';
-  authMode: 'oauth' | 'none';
-  context: string;
-  scopes: string;
-  clientId: string;
-  clientSecret: string;
-  clearClientSecret: boolean;
-  hasClientSecret: boolean;
-  enabled: boolean;
-}
-
-interface CheckResponse {
-  ok: boolean;
-  open?: boolean;
-  problem?: string;
-  message?: string;
-  server: ServerRow;
-}
+import ConnectorIcon from '@/components/connector-icon';
+import {
+  canSave,
+  checkAfterSave,
+  checkText,
+  clientSettings,
+  iconProblem,
+  iconStep,
+  init,
+  isChecking,
+  orgSecretLabel,
+  orgSignIn,
+  reducer,
+  rowBadges,
+  saveRequest,
+  type CheckResponse,
+  type Draft,
+  type ServerRow,
+} from './server-manager.model';
 
 const inputClass = fieldClass('sm');
-const emptyDraft = (): Draft => ({
-  id: null,
-  name: '',
-  slug: '',
-  url: '',
-  transport: 'streamable_http',
-  authMode: 'oauth',
-  context: '',
-  scopes: '',
-  clientId: '',
-  clientSecret: '',
-  clearClientSecret: false,
-  hasClientSecret: false,
-  enabled: true,
-});
+const linkClass = 'text-blue-600 hover:underline dark:text-blue-400';
 
-const draftOf = (row: ServerRow): Draft => ({
-  id: row.id,
-  name: row.name,
-  slug: row.slug,
-  url: row.url,
-  transport: row.transport,
-  authMode: row.authMode,
-  context: row.context,
-  scopes: row.scopes ?? '',
-  clientId: row.clientId ?? '',
-  clientSecret: '',
-  clearClientSecret: false,
-  hasClientSecret: row.hasClientSecret,
-  enabled: row.enabled,
-});
-
-function payload(draft: Draft): Record<string, unknown> {
-  return {
-    name: draft.name,
-    ...(draft.id ? {} : { slug: draft.slug }),
-    url: draft.url,
-    transport: draft.transport,
-    authMode: draft.authMode,
-    context: draft.context,
-    scopes: draft.scopes,
-    clientId: draft.clientId,
-    ...(draft.clientSecret ? { clientSecret: draft.clientSecret } : {}),
-    clearClientSecret: draft.clearClientSecret,
-    enabled: draft.enabled,
-  };
-}
-
-export function checkText(result: CheckResponse): string {
-  if (!result.ok) return result.message ?? 'The server could not be checked.';
-  if (result.open) return 'Reachable — this server asked for no sign-in, so anyone can use it.';
-  if (result.server.authMode === 'none') return 'Reachable — no sign-in is used for this server.';
-  const registration = result.server.clientId
-    ? 'Renkei has a client registered there.'
-    : result.server.supportsRegistration
-      ? 'Renkei will register itself on first connect.'
-      : 'It offers no automatic registration: enter the client ID it issued for Renkei.';
-  return `Reachable — signs in at ${result.server.issuer ?? 'its authorization server'}. ${registration}`;
+/** Send the picked picture as the request's body; the server reads what it is from its bytes. */
+async function uploadIcon(serverId: string, file: File): Promise<string | null> {
+  const response = await fetch(`/api/admin/mcp-servers/${serverId}/icon`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  }).catch(() => null);
+  if (response?.ok) return null;
+  const answer: unknown = await response?.json().catch(() => null);
+  const message =
+    typeof answer === 'object' && answer !== null && 'error' in answer ? answer.error : null;
+  return typeof message === 'string' ? message : 'The picture was not saved.';
 }
 
 export default function ServerManager() {
-  const [servers, setServers] = useState<ServerRow[]>([]);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [state, dispatch] = useReducer(reducer, undefined, init);
+  const { servers, draft, error, notes } = state;
+  const pickedFile = useRef<File | null>(null);
 
   const load = useCallback(async () => {
     const { data, error: loadError } = await getJson<{ servers: ServerRow[] }>(
       '/api/admin/mcp-servers'
     );
-    if (loadError) setError(loadError);
-    else setServers(data?.servers ?? []);
+    if (loadError) dispatch({ type: 'failed', error: loadError });
+    else dispatch({ type: 'serversLoaded', servers: data?.servers ?? [] });
   }, []);
 
   useEffect(() => {
@@ -136,45 +73,127 @@ export default function ServerManager() {
 
   const save = async () => {
     if (!draft) return;
-    setBusy(true);
-    setError(null);
-    const saveError = await sendJson(
-      draft.id ? `/api/admin/mcp-servers/${draft.id}` : '/api/admin/mcp-servers',
-      draft.id ? 'PATCH' : 'POST',
-      payload(draft)
+    dispatch({ type: 'saveStarted' });
+    const request = saveRequest(draft);
+    const { data, error: saveError } = await sendJsonFull<{ server: ServerRow }>(
+      request.url,
+      request.method,
+      request.body
     );
-    setBusy(false);
-    if (saveError) {
-      setError(saveError);
+    if (saveError || !data) {
+      dispatch({ type: 'saveFailed', error: saveError ?? 'The server was not saved.' });
       return;
     }
-    setDraft(null);
+    // The server is saved; its picture is a second step on its own route.
+    const step = iconStep(draft);
+    const iconError =
+      step === 'upload' && pickedFile.current
+        ? await uploadIcon(data.server.id, pickedFile.current)
+        : step === 'remove'
+          ? await sendJson(`/api/admin/mcp-servers/${data.server.id}/icon`, 'DELETE')
+          : null;
+    pickedFile.current = null;
+    dispatch({ type: 'saved' });
+    if (iconError) {
+      dispatch({ type: 'failed', error: `${data.server.name} was saved, but: ${iconError}` });
+    }
     await load();
+    // A saved server is checked at once: that it is there, that its
+    // credential works, and that it lists tools.
+    const toCheck = checkAfterSave(data.server);
+    if (toCheck) await check(toCheck);
   };
 
+  // What is being checked right now, kept beside the state so that two
+  // presses in one tick, or a press during the check a save starts, do not
+  // both go out.
+  const checking = useRef(new Set<string>());
+
   const check = async (id: string) => {
-    setNotes((current) => ({ ...current, [id]: 'Checking…' }));
+    if (checking.current.has(id)) return;
+    checking.current.add(id);
+    dispatch({ type: 'checkStarted', id });
     const { data, error: checkError } = await sendJsonFull<CheckResponse>(
       `/api/admin/mcp-servers/${id}/check`,
       'POST',
       {}
     );
-    setNotes((current) => ({
-      ...current,
-      [id]: checkError || !data ? (checkError ?? 'The check did not answer.') : checkText(data),
-    }));
+    dispatch({
+      type: 'checkAnswered',
+      id,
+      text: checkError || !data ? (checkError ?? 'The check did not answer.') : checkText(data),
+    });
+    checking.current.delete(id);
     await load();
   };
 
   const remove = async (row: ServerRow) => {
     if (!window.confirm(`Delete ${row.name}? Everyone's connection to it ends.`)) return;
     const deleteError = await sendJson(`/api/admin/mcp-servers/${row.id}`, 'DELETE');
-    if (deleteError) setError(deleteError);
+    if (deleteError) dispatch({ type: 'failed', error: deleteError });
     else await load();
   };
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => (current ? { ...current, [key]: value } : current));
+    dispatch({ type: 'draftChanged', patch: { [key]: value } });
+
+  const pickIcon = (file: File | undefined) => {
+    pickedFile.current = file ?? null;
+    if (file) dispatch({ type: 'iconPicked', name: file.name, size: file.size });
+    else dispatch({ type: 'iconUnpicked' });
+  };
+
+  const cancel = () => {
+    pickedFile.current = null;
+    dispatch({ type: 'cancelled' });
+  };
+
+  const editing = draft?.id ? servers.find((row) => row.id === draft.id) : undefined;
+  const pictureProblem = draft ? iconProblem(draft) : null;
+
+  const clientFields = draft ? (
+    <>
+      <label className="block">
+        <span className="mb-1 block font-medium">Client ID</span>
+        <input
+          className={`${inputClass} font-mono`}
+          value={draft.clientId}
+          onChange={(event) => set('clientId', event.target.value)}
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1 block font-medium">
+          Client secret {draft.hasClientSecret ? '(stored — type to replace)' : ''}
+        </span>
+        <input
+          type="password"
+          autoComplete="off"
+          className={`${inputClass} font-mono`}
+          value={draft.clientSecret}
+          onChange={(event) => set('clientSecret', event.target.value)}
+        />
+      </label>
+      {draft.hasClientSecret ? (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={draft.clearClientSecret}
+            onChange={(event) => set('clearClientSecret', event.target.checked)}
+          />
+          Remove the stored secret
+        </label>
+      ) : null}
+      <label className="block">
+        <span className="mb-1 block font-medium">Scopes (optional)</span>
+        <input
+          className={`${inputClass} font-mono`}
+          value={draft.scopes}
+          onChange={(event) => set('scopes', event.target.value)}
+          placeholder="what the server advertises"
+        />
+      </label>
+    </>
+  ) : null;
 
   return (
     <div className="space-y-4">
@@ -187,20 +206,22 @@ export default function ServerManager() {
           <li key={row.id} className="rounded-md border border-gray-200 p-3 dark:border-gray-800">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+                  <ConnectorIcon
+                    capabilityKey={`mcp-${row.slug}`}
+                    label={row.name}
+                    size={18}
+                    sources={row.iconSources}
+                  />
                   {row.name}
-                  <code className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal dark:bg-gray-800">
+                  <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal dark:bg-gray-800">
                     {row.slug}__*
                   </code>
-                  <span className={`${badgeClass('neutral', 'outline')} ml-2`}>
-                    {row.transport === 'sse' ? 'SSE' : 'Streamable HTTP'}
-                  </span>
-                  {row.authMode === 'none' ? (
-                    <span className={`${badgeClass('amber', 'outline')} ml-2`}>no sign-in</span>
-                  ) : null}
-                  {!row.enabled ? (
-                    <span className={`${badgeClass('neutral', 'outline')} ml-2`}>off</span>
-                  ) : null}
+                  {rowBadges(row).map((badge) => (
+                    <span key={badge.text} className={badgeClass(badge.tone, 'outline')}>
+                      {badge.text}
+                    </span>
+                  ))}
                 </p>
                 <p className="mt-1 truncate font-mono text-xs text-gray-500 dark:text-gray-400">
                   {row.url}
@@ -211,17 +232,23 @@ export default function ServerManager() {
                   </p>
                 ) : null}
               </div>
-              <div className="flex shrink-0 gap-3 text-sm font-medium">
+              <div className="flex shrink-0 flex-wrap gap-3 text-sm font-medium">
+                {orgSignIn(row) ? (
+                  <a href={orgSignIn(row)?.href} className={linkClass}>
+                    {orgSignIn(row)?.label}
+                  </a>
+                ) : null}
                 <button
                   type="button"
+                  disabled={isChecking(state, row.id)}
                   onClick={() => void check(row.id)}
-                  className="text-blue-600 hover:underline dark:text-blue-400"
+                  className={`${linkClass} disabled:opacity-50`}
                 >
                   Check
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDraft(draftOf(row))}
+                  onClick={() => dispatch({ type: 'editPressed', server: row })}
                   className="text-blue-600 hover:underline dark:text-blue-400"
                 >
                   Edit
@@ -288,13 +315,151 @@ export default function ServerManager() {
                 className={inputClass}
                 value={draft.authMode}
                 onChange={(event) =>
-                  set('authMode', event.target.value === 'none' ? 'none' : 'oauth')
+                  set(
+                    'authMode',
+                    event.target.value === 'none'
+                      ? 'none'
+                      : event.target.value === 'org'
+                        ? 'org'
+                        : 'oauth'
+                  )
                 }
               >
-                <option value="oauth">The server signs people in (OAuth)</option>
+                <option value="oauth">Each person signs in at the server (OAuth)</option>
+                <option value="org">Everyone uses the organization&apos;s credential</option>
                 <option value="none">None — an open server</option>
               </select>
             </label>
+          </div>
+
+          {draft.authMode === 'org' ? (
+            <div className="space-y-3 rounded-md border border-gray-200 p-3 dark:border-gray-800">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                One credential for everybody who adds this server. It is sealed with the
+                organization&apos;s key, not yours: any admin can replace or remove it, and nobody
+                can read it back.
+              </p>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Credential</span>
+                <select
+                  className={inputClass}
+                  value={draft.orgAuthKind}
+                  onChange={(event) =>
+                    set(
+                      'orgAuthKind',
+                      event.target.value === 'header'
+                        ? 'header'
+                        : event.target.value === 'oauth'
+                          ? 'oauth'
+                          : event.target.value === 'client'
+                            ? 'client'
+                            : 'bearer'
+                    )
+                  }
+                >
+                  <option value="bearer">A token (sent as a bearer token)</option>
+                  <option value="header">An API key in a header</option>
+                  <option value="oauth">A sign-in an admin completes (OAuth)</option>
+                  <option value="client">A client ID and secret (OAuth client credentials)</option>
+                </select>
+              </label>
+              {draft.orgAuthKind === 'header' ? (
+                <label className="block text-sm">
+                  <span className="mb-1 block font-medium">Header name</span>
+                  <input
+                    className={`${inputClass} font-mono`}
+                    value={draft.orgAuthHeader}
+                    onChange={(event) => set('orgAuthHeader', event.target.value)}
+                    placeholder="X-API-Key"
+                  />
+                </label>
+              ) : null}
+              {draft.orgAuthKind === 'oauth' ? (
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Save the server, then use “Sign in for the organization” on its row. Nobody is
+                  offered the server until that sign-in is done.
+                </p>
+              ) : draft.orgAuthKind === 'client' ? (
+                <>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Nobody signs in: Renkei asks the server&apos;s authorization server for a token
+                    with this client ID and secret, and again whenever the token runs out.
+                  </p>
+                  {clientFields}
+                </>
+              ) : (
+                <label className="block text-sm">
+                  <span className="mb-1 block font-medium">{orgSecretLabel(draft)}</span>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    className={`${inputClass} font-mono`}
+                    value={draft.orgSecret}
+                    onChange={(event) => set('orgSecret', event.target.value)}
+                  />
+                </label>
+              )}
+              {draft.storedOrgKind && draft.orgAuthKind !== 'client' ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.clearOrgCredential}
+                    onChange={(event) => set('clearOrgCredential', event.target.checked)}
+                  />
+                  Remove the stored credential
+                </label>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="space-y-2 text-sm">
+            <span className="block font-medium">Icon</span>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Shown beside the server&apos;s name wherever people pick it. Link a picture, upload
+              one (PNG, SVG, WebP, JPEG, GIF or ICO, 256 KB at most), or both: the upload shows
+              where the link does not load.
+            </p>
+            <label className="block">
+              <span className="mb-1 block">Picture address</span>
+              <input
+                className={`${inputClass} font-mono`}
+                value={draft.iconUrl}
+                onChange={(event) => set('iconUrl', event.target.value)}
+                placeholder="https://example.com/logo.svg"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              {editing ? (
+                <ConnectorIcon
+                  capabilityKey={`mcp-${editing.slug}`}
+                  label={editing.name}
+                  size={24}
+                  sources={editing.iconSources}
+                />
+              ) : null}
+              <label className="block">
+                <span className="sr-only">Upload a picture</span>
+                <input
+                  type="file"
+                  accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif,image/x-icon,.ico"
+                  onChange={(event) => pickIcon(event.target.files?.[0])}
+                  className="text-xs"
+                />
+              </label>
+              {draft.hasIcon && !draft.pickedIcon ? (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={draft.removeIcon}
+                    onChange={(event) => set('removeIcon', event.target.checked)}
+                  />
+                  Remove the uploaded picture
+                </label>
+              ) : null}
+            </div>
+            {pictureProblem ? (
+              <p className="text-red-600 dark:text-red-400">{pictureProblem}</p>
+            ) : null}
           </div>
 
           <label className="block text-sm">
@@ -326,7 +491,7 @@ export default function ServerManager() {
             </label>
           ) : null}
 
-          {draft.authMode === 'oauth' ? (
+          {draft && clientSettings(draft) === 'advanced' ? (
             <details className="text-sm">
               <summary className="cursor-pointer font-medium">Advanced sign-in settings</summary>
               <div className="mt-3 space-y-3">
@@ -334,45 +499,7 @@ export default function ServerManager() {
                   Renkei registers itself with the server automatically when the server allows it.
                   Fill these in only for a server that issued a client for Renkei by hand.
                 </p>
-                <label className="block">
-                  <span className="mb-1 block font-medium">Client ID</span>
-                  <input
-                    className={`${inputClass} font-mono`}
-                    value={draft.clientId}
-                    onChange={(event) => set('clientId', event.target.value)}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block font-medium">
-                    Client secret {draft.hasClientSecret ? '(stored — type to replace)' : ''}
-                  </span>
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    className={`${inputClass} font-mono`}
-                    value={draft.clientSecret}
-                    onChange={(event) => set('clientSecret', event.target.value)}
-                  />
-                </label>
-                {draft.hasClientSecret ? (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={draft.clearClientSecret}
-                      onChange={(event) => set('clearClientSecret', event.target.checked)}
-                    />
-                    Remove the stored secret
-                  </label>
-                ) : null}
-                <label className="block">
-                  <span className="mb-1 block font-medium">Scopes (optional)</span>
-                  <input
-                    className={`${inputClass} font-mono`}
-                    value={draft.scopes}
-                    onChange={(event) => set('scopes', event.target.value)}
-                    placeholder="what the server advertises"
-                  />
-                </label>
+                {clientFields}
               </div>
             </details>
           ) : null}
@@ -389,24 +516,21 @@ export default function ServerManager() {
           {draft.id ? (
             <p className="text-xs text-amber-700 dark:text-amber-400">
               Changing the server&apos;s address, its sign-in mode, or its client ends
-              everyone&apos;s connection to it.
+              everyone&apos;s connection to it, and removes the organization&apos;s credential where
+              it has one.
             </p>
           ) : null}
 
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy || !draft.name.trim() || !draft.url.trim()}
+              disabled={!canSave(state)}
               onClick={() => void save()}
               className={buttonClass()}
             >
               {draft.id ? 'Save changes' : 'Add server'}
             </button>
-            <button
-              type="button"
-              onClick={() => setDraft(null)}
-              className={buttonClass('secondary')}
-            >
+            <button type="button" onClick={cancel} className={buttonClass('secondary')}>
               Cancel
             </button>
           </div>
@@ -414,7 +538,7 @@ export default function ServerManager() {
       ) : (
         <button
           type="button"
-          onClick={() => setDraft(emptyDraft())}
+          onClick={() => dispatch({ type: 'addPressed' })}
           className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
         >
           + Add MCP server

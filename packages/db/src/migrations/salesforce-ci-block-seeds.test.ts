@@ -17,9 +17,17 @@ import {
 } from '@renkei/ci-blocks';
 import { STARTER_BLOCKS } from './183-ci-blocks';
 import { FABRIC_STARTER_BLOCKS } from './189-fabric-ci-blocks';
-import { SALESFORCE_STARTER_BLOCKS } from './200-salesforce-ci-blocks';
+import { SALESFORCE_STARTER_BLOCKS as SEEDED } from './200-salesforce-ci-blocks';
+import { SALESFORCE_CLI_PIN, withSalesforceCliPin } from './204-salesforce-ci-blocks-cli';
 
-const blocks = SALESFORCE_STARTER_BLOCKS.map((block) => [block.key, block] as const);
+/** Each block as migration 200 seeds it (v1) and as migration 204 publishes it again (v2). */
+const SALESFORCE_STARTER_BLOCKS = SEEDED.flatMap((block) => [
+  block,
+  { ...block, definition: withSalesforceCliPin(block.definition) },
+]);
+const blocks = SALESFORCE_STARTER_BLOCKS.map(
+  (block, index) => [`${block.key} v${(index % 2) + 1}`, block] as const
+);
 
 /** The block's commands as a GitHub job would run them, every input at its default. */
 function scriptOf(block: (typeof SALESFORCE_STARTER_BLOCKS)[number]): string {
@@ -59,14 +67,28 @@ describe('the Salesforce starter blocks', () => {
   });
 
   it('only the check is a dry run', () => {
-    const [validate, deploy] = SALESFORCE_STARTER_BLOCKS.map(scriptOf);
-    expect(validate).toContain('--dry-run');
-    expect(deploy).not.toContain('--dry-run');
+    const [validate, validateV2, deploy, deployV2] = SALESFORCE_STARTER_BLOCKS.map(scriptOf);
+    for (const script of [validate, validateV2]) expect(script).toContain('--dry-run');
+    for (const script of [deploy, deployV2]) expect(script).not.toContain('--dry-run');
+  });
+
+  it('v2 is v1 with the CLI pin moved and nothing else', () => {
+    for (const block of SEEDED) {
+      const v1 = scriptOf(block);
+      const v2 = scriptOf({ ...block, definition: withSalesforceCliPin(block.definition) });
+      expect(v1).toContain(`@salesforce/cli@${SALESFORCE_CLI_PIN.from}`);
+      expect(v2).toContain(`@salesforce/cli@${SALESFORCE_CLI_PIN.to}`);
+      expect(v2).not.toContain(SALESFORCE_CLI_PIN.from);
+      expect(v2.replace(SALESFORCE_CLI_PIN.to, SALESFORCE_CLI_PIN.from)).toBe(v1);
+      const { commands: _v1, ...rest } = block.definition;
+      const { commands: _v2, ...restV2 } = withSalesforceCliPin(block.definition);
+      expect(restV2).toEqual(rest);
+    }
   });
 
   it('do not take a key an earlier migration seeded', () => {
     const earlier = [...STARTER_BLOCKS, ...FABRIC_STARTER_BLOCKS].map((block) => block.key);
-    const keys = SALESFORCE_STARTER_BLOCKS.map((block) => block.key);
+    const keys = SEEDED.map((block) => block.key);
     expect(keys).toEqual(['salesforce-validate', 'salesforce-deploy']);
     for (const key of keys) expect(earlier).not.toContain(key);
   });

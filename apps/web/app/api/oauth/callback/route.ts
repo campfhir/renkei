@@ -57,7 +57,8 @@ import {
   type ExchangeOutcome,
   type GrantOpError,
 } from '@renkei/delegate-client';
-import { getServer, serverIdOfProvider } from '@renkei/connector-mcp';
+import { getServer, serverIdOfOrgPending, serverIdOfProvider } from '@renkei/connector-mcp';
+import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { refreshToolList } from '@/lib/mcp-servers/remote';
 import { ensureWatching } from '@/lib/mcp-servers/watch';
 import { getGitHubApp } from '@/lib/github-app';
@@ -527,6 +528,18 @@ async function handleCallback(
         pendingSignIn.scopes,
         pendingSignIn.codeVerifier,
         ONBASE_ADMIN_SPEC
+      );
+    }
+
+    // An admin signing the organization in to a remote MCP server.
+    const mcpOrgServerId = serverIdOfOrgPending(pendingSignIn.provider ?? '');
+    if (mcpOrgServerId) {
+      return handleMcpOrgCallback(
+        request,
+        pendingSignIn.subject,
+        code,
+        pendingSignIn.codeVerifier,
+        mcpOrgServerId
       );
     }
 
@@ -2285,6 +2298,78 @@ async function handleMcpServerCallback(
   });
   invalidateToolCatalogCache(subject);
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+}
+
+/**
+ * Complete an admin's sign-in to a remote MCP server FOR THE ORGANIZATION.
+ * The code is exchanged exactly as a person's is, but the tokens are not
+ * anyone's grant: the delegate seals them with the deployment key on the
+ * server's row (`mcp/commit-org`), and they are used for everybody who adds
+ * the server. Who signed in is recorded and nothing more: the sign-in does
+ * not depend on them afterwards.
+ */
+async function handleMcpOrgCallback(
+  request: NextRequest,
+  subject: string | null,
+  code: string,
+  codeVerifier: string | null,
+  serverId: string
+): Promise<NextResponse> {
+  if (!subject || !codeVerifier) {
+    return NextResponse.json({ error: 'Start the sign-in again' }, { status: 400 });
+  }
+  // Asked again here, not only where the sign-in started: storing a
+  // credential for everybody is an operator's act at the moment it happens.
+  const operator = await checkAccess([ROLE_OPERATOR]);
+  if (!operator || operator.subject !== subject) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const server = await getServer(serverId);
+  if (!server.ok || !server.val || !server.val.enabled) {
+    return NextResponse.json({ error: 'That MCP server is no longer available' }, { status: 404 });
+  }
+  const actor = await whoIs(subject);
+  const provider = `mcp:${serverId}`;
+  const label = server.val.name;
+  const originResult = await getOrigin(request);
+  if (!originResult.ok) return originFailed(label, actor, originResult.err);
+
+  const exchanged = await delegateGrants().exchange({
+    provider,
+    form: {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: `${originResult.val}/api/oauth/callback`,
+      code_verifier: codeVerifier,
+      resource: server.val.url,
+    },
+  });
+  if (!exchanged.ok) return exchangeFailed(label, actor, exchanged.err);
+  logExchanged(label, actor, exchanged.val);
+
+  const stored = await delegateGrants().mcpCommitOrg({ provider, handle: exchanged.val.handle });
+  if (!stored.ok) return storeFailed(label, actor, stored.err);
+
+  // Whatever anyone had listed was listed without this sign-in.
+  await getDataStore().mcpServers.clearToolListsForServer(serverId);
+  logger.info(
+    '{actor} signed the organization in to MCP server "{label}"; everyone who adds it now uses that sign-in',
+    {
+      component: 'auth/oauth',
+      ...actor,
+      label,
+      server: server.val.slug,
+    }
+  );
+  recordAuditEvent({
+    actorSubject: subject,
+    action: 'mcp.server.updated',
+    targetKind: 'mcp-server',
+    targetLabel: label,
+    details: { organizationCredential: 'signed in' },
+  });
+  invalidateToolCatalogCache();
+  return NextResponse.redirect(new URL(`/admin/mcp`, originResult.val));
 }
 
 /** Which of the two Hyland connectors handleOnBaseCallback is completing. */

@@ -94,7 +94,9 @@ import {
   getToolLists,
   listServers,
   mcpCapabilityKey,
+  takenUp,
 } from '@renkei/connector-mcp';
+import { getConnectorPrefs } from '@renkei/user-prefs';
 import { isStale, refreshInBackground } from '@/lib/mcp-servers/remote';
 import { ensureWatching } from '@/lib/mcp-servers/watch';
 import { registerMcpServerTools, type McpServerRegistration } from '@/lib/mcp-tools/mcp-servers';
@@ -205,8 +207,17 @@ export interface ConnectorAvailability {
 }
 
 /**
- * The caller's remote MCP servers with their cached tools. A connected
- * server whose list is missing or stale is refreshed in the background —
+ * The caller's remote MCP servers with their cached tools.
+ *
+ * A server is the caller's to use when the org enabled it and they took it
+ * up: by signing in, where the server signs each person in; by adding it on
+ * their Connectors page, where it needs no sign-in of theirs (an open
+ * server, or one on a credential the organization holds). Adding is the
+ * whole of taking up such a server, so here, and only for these, a
+ * person's catalog selection decides whether tools register. A server on
+ * the organization's credential that has none stored yet is nobody's.
+ *
+ * A server whose list is missing or stale is refreshed in the background —
  * never awaited, since this runs on every tools request.
  */
 async function resolveMcpServers(subject: string): Promise<McpServerRegistration[]> {
@@ -214,15 +225,19 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
   if (!servers.ok) return [];
   const enabled = servers.val.filter((server) => server.enabled);
   if (enabled.length === 0) return [];
-  const [connected, lists] = await Promise.all([
+  const [connected, lists, prefs] = await Promise.all([
     connectedServerIds(subject),
     getToolLists(subject),
+    // Fresh: the selection is saved by a route in another module graph, and
+    // an added server must be usable on the very next request.
+    getConnectorPrefs(subject, { fresh: true }),
   ]);
   if (!connected.ok || !lists.ok) return [];
-  const connectedIds = new Set(connected.val);
+  const taken = enabled.filter((server) =>
+    takenUp(server, new Set(connected.val), new Set(prefs.added))
+  );
   const entries: McpServerRegistration[] = [];
-  for (const server of enabled) {
-    if (server.authMode === 'oauth' && !connectedIds.has(server.id)) continue;
+  for (const server of taken) {
     const cached = lists.val.get(server.id);
     if (!cached || isStale(cached.fetchedAt)) refreshInBackground(server, subject);
     // Where the server announces tool changes, hear them (watch.ts); where
@@ -235,6 +250,7 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
       name: server.name,
       url: server.url,
       transport: server.transport,
+      authMode: server.authMode,
       tools: cached.tools,
     });
   }
