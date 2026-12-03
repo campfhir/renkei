@@ -12,6 +12,7 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 import { NextRequest } from 'next/server';
 import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
+import { BUILT_IN_CODE_THEMES } from '@renkei/user-prefs';
 import { GET, PATCH } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -191,7 +192,27 @@ describe('PATCH /api/preferences — every document', () => {
   it('changes one field of the theme and leaves its other field alone', async () => {
     await patch({ theme: { codeLineNumbers: true } });
     await patch({ theme: { mode: 'dark' } });
-    expect((await all()).theme).toEqual({ mode: 'dark', codeLineNumbers: true });
+    expect((await all()).theme).toMatchObject({ mode: 'dark', codeLineNumbers: true });
+  });
+
+  it('saves a person’s own code theme and their pick for each scheme', async () => {
+    const dusk = {
+      id: 'dusk',
+      name: 'Dusk',
+      scheme: 'dark',
+      colors: { ...BUILT_IN_CODE_THEMES.dark.colors, strings: '#123456' },
+    };
+    await patch({
+      theme: { codeThemes: [dusk], darkCodeTheme: 'own:dusk', lightCodeTheme: 'org:renkei-light' },
+    });
+    expect((await all()).theme).toMatchObject({
+      codeThemes: [dusk],
+      darkCodeTheme: 'own:dusk',
+      lightCodeTheme: 'org:renkei-light',
+    });
+    // Picking again leaves the theme itself as it was.
+    await patch({ theme: { darkCodeTheme: null } });
+    expect((await all()).theme).toMatchObject({ codeThemes: [dusk], darkCodeTheme: null });
   });
 
   it('a voice patch twice leaves the same voice preferences', async () => {

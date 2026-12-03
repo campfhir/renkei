@@ -17,14 +17,18 @@
  * pane's models altogether.
  *
  * Two themes are defined here, `renkei-light` and `renkei-dark`: Monaco's
- * own `vs` and `vs-dark` with the token colours of the chat's code blocks
- * (the `--hl-*` palette in globals.css), so a file in the pane and the
- * same code quoted in a reply read alike. Monaco takes literal colours,
- * not CSS variables, so the palette is written out again here.
+ * own `vs` and `vs-dark` with the token colours of the code theme this
+ * person sees on a light and on a dark page (lib/code-theme-colors.ts,
+ * the same themes the chat's code blocks are drawn in), so a file in the
+ * pane and the same code quoted in a reply read alike. Monaco takes
+ * literal colours, not CSS variables, so the themes are defined again
+ * when the person's theme changes.
  */
 
 import { loader } from '@monaco-editor/react';
 import * as monacoEditor from 'monaco-editor';
+import type { CodeColors } from '@renkei/user-prefs/prefs';
+import { codeThemeColors, onCodeThemeColors } from '@/lib/code-theme-colors';
 import { PANE_LANGUAGE_ALIASES } from './pane-languages';
 // monaco-editor 0.56 reorganized its ESM entry points behind an exports
 // map: `monaco-editor/<path>` resolves to `esm/vs/<path>`, and the deep
@@ -42,37 +46,14 @@ import {
 
 export const MONACO_THEME = { light: 'renkei-light', dark: 'renkei-dark' } as const;
 
-/** The chat's code palette, light and dark, as Monaco wants it: hex. */
-const PALETTE = {
-  light: {
-    comment: '6b7280',
-    keyword: '7e22ce',
-    type: '0f766e',
-    string: '047857',
-    key: '0369a1',
-    number: 'b45309',
-    title: '1d4ed8',
-    variable: 'be123c',
-    punctuation: '6b7280',
-    invalid: 'b91c1c',
-    foreground: '171717',
-    background: 'ffffff',
-  },
-  dark: {
-    comment: '9ca3af',
-    keyword: 'd8b4fe',
-    type: '5eead4',
-    string: '6ee7b7',
-    key: '7dd3fc',
-    number: 'fcd34d',
-    title: '93c5fd',
-    variable: 'fda4af',
-    punctuation: '9ca3af',
-    invalid: 'fca5a5',
-    foreground: 'ededed',
-    background: '0a0a0a',
-  },
+/** The page behind the code, which a theme does not change. */
+const SURFACE = {
+  light: { foreground: '#171717', background: '#ffffff' },
+  dark: { foreground: '#ededed', background: '#0a0a0a' },
 } as const;
+
+/** A theme's colour as Monaco's token rules want it: hex without the `#`. */
+const bare = (color: string) => color.replace(/^#/, '');
 
 /**
  * Monarch token names, by the role they play — a prefix matches every
@@ -80,12 +61,24 @@ const PALETTE = {
  * whose tokenizer names things unusually (YAML keys are `type`; JSON's
  * true/false/null are `keyword`).
  */
-function themeRules(scheme: keyof typeof PALETTE): monacoEditor.editor.ITokenThemeRule[] {
-  const c = PALETTE[scheme];
+function themeRules(colors: CodeColors): monacoEditor.editor.ITokenThemeRule[] {
+  const c = {
+    comment: bare(colors.comments),
+    keyword: bare(colors.keywords),
+    type: bare(colors.types),
+    title: bare(colors.functions),
+    string: bare(colors.strings),
+    number: bare(colors.numbers),
+    boolean: bare(colors.booleans),
+    key: bare(colors.properties),
+    variable: bare(colors.identifiers),
+    punctuation: bare(colors.punctuation),
+    invalid: bare(colors.deletions),
+  };
   return [
     { token: 'comment', foreground: c.comment, fontStyle: 'italic' },
     { token: 'keyword', foreground: c.keyword },
-    { token: 'keyword.json', foreground: c.number },
+    { token: 'keyword.json', foreground: c.boolean },
     { token: 'metatag', foreground: c.keyword },
     { token: 'annotation', foreground: c.key },
     { token: 'type', foreground: c.type },
@@ -100,7 +93,7 @@ function themeRules(scheme: keyof typeof PALETTE): monacoEditor.editor.ITokenThe
     { token: 'attribute.name', foreground: c.key },
     { token: 'key', foreground: c.key },
     { token: 'number', foreground: c.number },
-    { token: 'constant', foreground: c.number },
+    { token: 'constant', foreground: c.boolean },
     { token: 'tag', foreground: c.title },
     { token: 'variable', foreground: c.variable },
     { token: 'delimiter', foreground: c.punctuation },
@@ -121,8 +114,8 @@ function themeRules(scheme: keyof typeof PALETTE): monacoEditor.editor.ITokenThe
     { token: 'struct', foreground: c.type },
     { token: 'typeParameter', foreground: c.type },
     { token: 'property', foreground: c.key },
-    { token: 'enumMember', foreground: c.number },
-    { token: 'variable.readonly', foreground: c.number },
+    { token: 'enumMember', foreground: c.boolean },
+    { token: 'variable.readonly', foreground: c.boolean },
     { token: 'parameter', foreground: c.variable },
     { token: 'macro', foreground: c.keyword },
     { token: 'decorator', foreground: c.key },
@@ -130,17 +123,37 @@ function themeRules(scheme: keyof typeof PALETTE): monacoEditor.editor.ITokenThe
 }
 
 function defineThemes(): void {
+  const colors = codeThemeColors();
   for (const scheme of ['light', 'dark'] as const) {
     monacoEditor.editor.defineTheme(MONACO_THEME[scheme], {
       base: scheme === 'dark' ? 'vs-dark' : 'vs',
       inherit: true,
-      rules: themeRules(scheme),
+      rules: themeRules(colors[scheme]),
       colors: {
-        'editor.foreground': `#${PALETTE[scheme].foreground}`,
-        'editor.background': `#${PALETTE[scheme].background}`,
+        'editor.foreground': SURFACE[scheme].foreground,
+        'editor.background': SURFACE[scheme].background,
       },
     });
   }
+}
+
+/** Whether the page is dark right now, as use-dark-theme.ts reads it. */
+function pageIsDark(): boolean {
+  const theme = document.documentElement.dataset.theme;
+  return (
+    theme === 'dark' ||
+    (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  );
+}
+
+/**
+ * The person's code theme changed while Monaco is loaded: the two themes
+ * are defined again, and the one in use is set again, since Monaco keeps
+ * drawing a theme as it was when it was last set.
+ */
+function redefineThemes(): void {
+  defineThemes();
+  monacoEditor.editor.setTheme(pageIsDark() ? MONACO_THEME.dark : MONACO_THEME.light);
 }
 
 let configured = false;
@@ -188,6 +201,7 @@ export function configureMonacoOnce(): void {
   };
 
   defineThemes();
+  onCodeThemeColors(redefineThemes);
   registerPaneLanguages();
   loader.config({ monaco: monacoEditor });
 }

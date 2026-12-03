@@ -309,6 +309,7 @@ export default function CodePane({
     <FileBody
       lsp={pane.lsp}
       file={active}
+      place={pane.place?.path === active.path ? pane.place : null}
       touch={touch}
       canEdit={canEdit}
       notebookKernelUrl={`${base}/notebook/kernel`}
@@ -658,6 +659,7 @@ function statusWord(file: CodePaneFile, dirty: boolean, canEdit: boolean): strin
 /** The editor with the file's own messages around it: loading, errors, read-only reasons, the conflict banner. */
 function FileBody({
   file,
+  place,
   touch,
   canEdit,
   notebookKernelUrl,
@@ -669,6 +671,8 @@ function FileBody({
   lsp,
 }: {
   file: CodePaneFile;
+  /** The place in this file last asked for (a file reference pressed in a reply). */
+  place: CodePaneHandle['place'];
   touch: boolean;
   canEdit: boolean;
   /** Where a notebook's cells are sent to run. */
@@ -713,6 +717,7 @@ function FileBody({
       value={file.text}
       readOnly={readOnly}
       touch={touch}
+      place={place}
       lsp={touch ? null : lsp}
       onChange={onChange}
       onSave={onSave}

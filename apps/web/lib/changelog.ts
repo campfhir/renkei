@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-03',
     entries: [
       {
+        kind: 'changed',
+        title: 'Default tools are a table you can search',
+        detail:
+          'Under Preferences, the default tools for new chats and for new code projects list each connector with what it does and how many tools it brings. Search narrows the list, and the box in the heading turns every connector shown on or off.',
+      },
+      {
+        kind: 'added',
+        title: 'Code themes',
+        detail:
+          "Choose the colours code is drawn in, in replies and in the code editor: one theme for light pages and one for dark, from your organization's themes or ones you make yourself, under Preferences › Code projects. An admin edits the organization's themes and its defaults under Settings › General.",
+      },
+      {
+        kind: 'added',
+        title: "Files in a code chat's replies open in the editor",
+        detail:
+          'In a code project, a file the reply names is a link: press it and the code pane opens that file at the line and column it points to.',
+      },
+      {
         kind: 'added',
         title: 'Upload files far larger than 100MB',
         detail:

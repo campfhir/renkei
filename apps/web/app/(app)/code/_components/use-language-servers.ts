@@ -54,6 +54,8 @@ export interface LanguageServersHandle {
   saved: (path: string) => void;
   /** Start a language's server again after a failure or an exit. */
   retry: (language: string) => void;
+  /** Put the cursor at a place in a file: now if it is the one on screen, else once it is shown. */
+  revealAt: (path: string, range: Monaco.IRange) => void;
 }
 
 interface Availability {
@@ -168,6 +170,14 @@ export function useLanguageServers({
     editor.revealRangeInCenter(pending.range);
     editor.focus();
   }, []);
+
+  const revealAt = useCallback(
+    (path: string, range: Monaco.IRange) => {
+      reveal.current = { path, range };
+      revealIfPending(path);
+    },
+    [revealIfPending]
+  );
 
   const loadModel = useCallback(
     async (path: string): Promise<Monaco.editor.ITextModel | null> => {
@@ -405,7 +415,16 @@ export function useLanguageServers({
   }, []);
 
   return useMemo(
-    () => ({ statusFor, editorMounted, editorUnmounted, modelShown, closed, saved, retry }),
-    [statusFor, editorMounted, editorUnmounted, modelShown, closed, saved, retry]
+    () => ({
+      statusFor,
+      editorMounted,
+      editorUnmounted,
+      modelShown,
+      closed,
+      saved,
+      retry,
+      revealAt,
+    }),
+    [statusFor, editorMounted, editorUnmounted, modelShown, closed, saved, retry, revealAt]
   );
 }

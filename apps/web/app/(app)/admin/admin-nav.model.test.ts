@@ -72,13 +72,14 @@ describe('Settings’ groups', () => {
   it('every heading is on one group’s page and no other', () => {
     const headings = SETTINGS_GROUPS.flatMap((group) => [...group.parts, ...group.also]);
     expect(new Set(headings).size).toBe(headings.length);
-    expect(headings).toHaveLength(14);
+    expect(headings).toHaveLength(15);
   });
 
   it('finds the page a heading is on, the form’s or one beside it', () => {
     expect(settingsGroupOf('Request limits')?.id).toBe('access');
     expect(settingsGroupOf('Locked high-risk tools')?.id).toBe('safety');
     expect(settingsGroupOf('Identity')?.id).toBe('general');
+    expect(settingsGroupOf('Code themes')?.id).toBe('general');
     expect(settingsGroupOf('Nothing')).toBeNull();
   });
 

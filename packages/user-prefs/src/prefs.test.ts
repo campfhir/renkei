@@ -28,6 +28,7 @@ import {
   parseConnectorPrefs,
   DEFAULT_CONNECTOR_PREFS,
   parseThemePrefs,
+  BUILT_IN_CODE_THEMES,
   DEFAULT_THEME_PREFS,
   parseVoicePrefs,
   DEFAULT_VOICE_PREFS,
@@ -353,20 +354,46 @@ describe('parseThemePrefs', () => {
   });
 
   it('keeps a valid mode', () => {
-    expect(parseThemePrefs({ mode: 'light' })).toEqual({ mode: 'light', codeLineNumbers: false });
-    expect(parseThemePrefs({ mode: 'dark' })).toEqual({ mode: 'dark', codeLineNumbers: false });
-    expect(parseThemePrefs({ mode: 'auto' })).toEqual({ mode: 'auto', codeLineNumbers: false });
+    expect(parseThemePrefs({ mode: 'light' })).toEqual({ ...DEFAULT_THEME_PREFS, mode: 'light' });
+    expect(parseThemePrefs({ mode: 'dark' })).toEqual({ ...DEFAULT_THEME_PREFS, mode: 'dark' });
+    expect(parseThemePrefs({ mode: 'auto' })).toEqual({ ...DEFAULT_THEME_PREFS, mode: 'auto' });
   });
 
   it('keeps a valid codeLineNumbers alongside the mode', () => {
     expect(parseThemePrefs({ mode: 'dark', codeLineNumbers: true })).toEqual({
+      ...DEFAULT_THEME_PREFS,
       mode: 'dark',
       codeLineNumbers: true,
     });
     expect(parseThemePrefs({ mode: 'dark', codeLineNumbers: 'yes' })).toEqual({
+      ...DEFAULT_THEME_PREFS,
       mode: 'dark',
-      codeLineNumbers: false,
     });
+  });
+
+  it('keeps the person’s own code themes and a pick for each scheme', () => {
+    const dusk = {
+      id: 'dusk',
+      name: 'Dusk',
+      scheme: 'dark',
+      colors: BUILT_IN_CODE_THEMES.dark.colors,
+    };
+    expect(
+      parseThemePrefs({
+        codeThemes: [dusk, 'junk'],
+        lightCodeTheme: 'org:renkei-light',
+        darkCodeTheme: 'own:dusk',
+      })
+    ).toEqual({
+      ...DEFAULT_THEME_PREFS,
+      codeThemes: [dusk],
+      lightCodeTheme: 'org:renkei-light',
+      darkCodeTheme: 'own:dusk',
+    });
+    // A pick that is not `org:<id>` or `own:<id>` follows the organization.
+    expect(parseThemePrefs({ lightCodeTheme: 'dusk', darkCodeTheme: 3 })).toEqual(
+      DEFAULT_THEME_PREFS
+    );
   });
 
   it('falls back to auto for an unrecognised mode', () => {

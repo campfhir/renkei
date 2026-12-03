@@ -22,6 +22,11 @@ export type ToastCorner = 'bottom-left' | 'bottom-right';
  */
 export { ACT_CATEGORIES, type ActCategory } from '@renkei/tool-outcomes';
 
+import { parseCodeThemeList, parseCodeThemeRef, type CodeTheme } from './code-themes';
+
+/** Code themes are part of the theme preferences; one import serves a page that needs both. */
+export * from './code-themes';
+
 /**
  * One event, three places it can reach someone: the in-app feed (and the
  * push it triggers while Renkei is closed), an email, a WebEx message. Not
@@ -544,9 +549,28 @@ export interface ThemePrefs {
    * copied — see apps/web/app/(app)/chat/_components/markdown.tsx.
    */
   codeLineNumbers: boolean;
+  /**
+   * Code themes this person made (code-themes.ts), beside the
+   * organization's. Empty by default.
+   */
+  codeThemes: CodeTheme[];
+  /**
+   * The theme code is drawn in on a light page and on a dark one:
+   * `org:<id>` for one of the organization's, `own:<id>` for one of
+   * `codeThemes`. Null, the default, follows the organization's default
+   * for that scheme, as does a pick whose theme has since been deleted.
+   */
+  lightCodeTheme: string | null;
+  darkCodeTheme: string | null;
 }
 
-export const DEFAULT_THEME_PREFS: ThemePrefs = { mode: 'auto', codeLineNumbers: false };
+export const DEFAULT_THEME_PREFS: ThemePrefs = {
+  mode: 'auto',
+  codeLineNumbers: false,
+  codeThemes: [],
+  lightCodeTheme: null,
+  darkCodeTheme: null,
+};
 
 /** Survives whatever jsonb hands back; anything unrecognisable is 'auto'/off. */
 export function parseThemePrefs(stored: unknown): ThemePrefs {
@@ -558,6 +582,9 @@ export function parseThemePrefs(stored: unknown): ThemePrefs {
   return {
     mode,
     codeLineNumbers: boolOr(raw.codeLineNumbers, DEFAULT_THEME_PREFS.codeLineNumbers),
+    codeThemes: parseCodeThemeList(raw.codeThemes),
+    lightCodeTheme: parseCodeThemeRef(raw.lightCodeTheme),
+    darkCodeTheme: parseCodeThemeRef(raw.darkCodeTheme),
   };
 }
 

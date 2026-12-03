@@ -5,7 +5,8 @@
  * builds elements straight from the syntax tree, raw HTML in the source is
  * skipped rather than injected, and the only overrides are ones that make
  * the output safe and usable (links open elsewhere and never carry a
- * referrer, code blocks copy, tables scroll instead of widening the page).
+ * referrer, a reference to a file in the checkout opens it in the code
+ * pane, code blocks copy, tables scroll instead of widening the page).
  * Each body cell also carries its column header as `data-label`, so on
  * narrow screens the stylesheet can stack a row into a "Header: value" card
  * instead of squeezing every column into a few characters' width. Copying
@@ -50,6 +51,8 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { Icon, ICONS } from '@/components/icons';
 import { useCodeLineNumbers } from '@/components/code-display-context';
+import { useOpenFileLink } from '@/components/file-link-context';
+import { fileLinkLabel, parseFileLink } from '@/lib/chat/file-links';
 import { CODE_GRAMMARS } from '@/lib/chat/code-grammars';
 import { classifyImageSource } from '@/lib/chat/markdown-image-source';
 import { CODE_ALIASES, languageFromClassName, languageLabel } from '@/lib/chat/code-languages';
@@ -305,13 +308,41 @@ function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   );
 }
 
+/**
+ * A link. One whose target is a file in the checkout (lib/chat/file-links.ts:
+ * `src/app.ts#L42C7`, the way a code project's replies are told to name a
+ * file) is a press that opens the file at that place in the code pane; where
+ * no pane is there to open it in, it is the reference as text. Every other
+ * link opens elsewhere and never carries a referrer.
+ */
+function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const openFile = useOpenFileLink();
+  const file = parseFileLink(href);
+  if (!file) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+        {children}
+      </a>
+    );
+  }
+  if (!openFile) return <span className="chat-file-ref">{children}</span>;
+  return (
+    <button
+      type="button"
+      className="chat-file-link"
+      title={`Open ${fileLinkLabel(file)}`}
+      data-file-path={file.path}
+      data-file-line={file.line ?? undefined}
+      onClick={() => openFile(file)}
+    >
+      {children}
+    </button>
+  );
+}
+
 const MARKDOWN_COMPONENTS: Components = {
   img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} />,
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) => <MarkdownLink href={href}>{children}</MarkdownLink>,
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   table: ({ children }) => (
     <div className="chat-table overflow-x-auto">

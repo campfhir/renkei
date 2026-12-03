@@ -2,12 +2,14 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getOrgSettings } from '@renkei/settings';
+import { getOrgCodeThemes } from '@renkei/user-prefs';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { listSizeRequests } from '@/lib/code/size-requests';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcSummary } from '@/lib/tenant-operations';
 import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import CoachTarget from '@/components/coach-marks/anchor';
+import CodeThemesEditor from '@/components/code-themes-editor';
 import HighRiskForm from '../../../preferences/high-risk-form';
 import { SETTINGS_HREF, settingsGroup } from '../../admin-nav.model';
 import { editableSettings } from '../editable-settings';
@@ -19,8 +21,8 @@ import { cardClass } from '@renkei/ui';
 /**
  * One group of Settings: the parts of the form the group holds, saved
  * together, and under them whatever else belongs with it and saves on
- * its own — the locked tools under Safety, sign-in under General, the
- * checkout size requests under Sandbox & code. Each page reads only what
+ * its own — the locked tools under Safety, sign-in and the code themes
+ * under General, the checkout size requests under Sandbox & code. Each page reads only what
  * it shows.
  */
 export default async function SettingsGroupPage({
@@ -73,6 +75,11 @@ export default async function SettingsGroupPage({
       ) : null}
       {group.id === 'sandbox' ? <SizeRequests requests={await listSizeRequests()} /> : null}
       {group.id === 'general' ? <Identity /> : null}
+      {group.id === 'general' ? (
+        <div id="code-themes" className="mt-4 scroll-mt-20">
+          <CodeThemesEditor init={{ owner: 'org', org: await getOrgCodeThemes({ fresh: true }) }} />
+        </div>
+      ) : null}
     </div>
   );
 }

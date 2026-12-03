@@ -15,11 +15,13 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useMemo, useRef, type KeyboardEvent, type UIEvent } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent, type UIEvent } from 'react';
 import { highlightedTokens } from '@/components/code-tokens';
 import { LoadingLine } from '@/components/skeleton';
 import { highlighterLanguageFor } from '@/lib/code/language';
 import type { LanguageServersHandle } from './use-language-servers';
+import type { CodePaneHandle } from './use-code-pane';
+import { offsetOfPlace } from '@/lib/chat/file-links';
 
 const CodeMonaco = dynamic(() => import('./code-monaco'), {
   ssr: false,
@@ -33,6 +35,11 @@ export interface CodeEditorProps {
   readOnly: boolean;
   /** A touch screen: the text area, not Monaco. */
   touch: boolean;
+  /**
+   * A place in this file to show, each time its `seq` changes. The text
+   * area reads it; Monaco is told through `lsp` (the pane's `open`).
+   */
+  place?: CodePaneHandle['place'];
   /** The pane's language servers; Monaco attaches the file to its language's. The text area has none. */
   lsp: LanguageServersHandle | null;
   onChange: (value: string) => void;
@@ -41,7 +48,8 @@ export interface CodeEditorProps {
 
 export default function CodeEditor(props: CodeEditorProps) {
   if (props.touch) return <TextAreaEditor {...props} />;
-  return <CodeMonaco {...props} />;
+  const { place: _textAreaOnly, touch: _touch, ...monaco } = props;
+  return <CodeMonaco {...monaco} />;
 }
 
 /** The keys a phone keyboard hides that code needs most. */
@@ -57,9 +65,29 @@ const ACCESSORY_KEYS: { label: string; insert: string; cursorBack?: number }[] =
   { label: '`', insert: '``', cursorBack: 1 },
 ];
 
-function TextAreaEditor({ path, language, value, readOnly, onChange, onSave }: CodeEditorProps) {
+function TextAreaEditor({
+  path,
+  language,
+  value,
+  readOnly,
+  place,
+  onChange,
+  onSave,
+}: CodeEditorProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   const backdrop = useRef<HTMLPreElement>(null);
+  // A file reference pressed in a reply: the caret goes to the place and
+  // the line is scrolled a third of the way down the area.
+  const placeSeq = place?.path === path ? place.seq : null;
+  useEffect(() => {
+    const element = area.current;
+    if (!element || !place || placeSeq === null) return;
+    const at = offsetOfPlace(element.value, place.line, place.column ?? 1);
+    element.setSelectionRange(at, at);
+    const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 20;
+    element.scrollTop = Math.max(0, (place.line - 1) * lineHeight - element.clientHeight / 3);
+    // The effect runs for a new press (`seq`), not for every keystroke after it.
+  }, [placeSeq]);
   const tokens = useMemo(
     () => highlightedTokens(value, highlighterLanguageFor(language)),
     [value, language]

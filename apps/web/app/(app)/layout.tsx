@@ -7,7 +7,13 @@ import { ROLE_OPERATOR } from '@/lib/access';
 import { getIdentityDisplay } from '@/lib/identity';
 import { signInUrl } from '@/lib/sign-in-url';
 import { PATHNAME_HEADER, safeReturnPath } from '@/lib/return-path';
-import { getCoachMarkPrefs, getNotificationPrefs, getThemePrefs } from '@renkei/user-prefs';
+import {
+  getCoachMarkPrefs,
+  getNotificationPrefs,
+  getOrgCodeThemes,
+  getThemePrefs,
+  resolveCodeTheme,
+} from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
 import { chatSidebarActiveSince, loadChatSidebar } from '@/lib/chat/sidebar';
 import { listCoachMarkProgress } from '@/lib/coach-marks/store';
@@ -19,6 +25,7 @@ import KeyGuard from '@/components/key-guard';
 import ClientErrorReporter from '@/components/client-error-reporter';
 import ThemeScript from '@/components/theme-script';
 import ThemeSync from '@/components/theme-sync';
+import CodeThemeStyle from '@/components/code-theme-style';
 import { CodeLineNumbersProvider } from '@/components/code-display-context';
 import { UploadQueueProvider } from '@/components/uploads/upload-queue';
 import { AssistantDockProvider } from '@/components/assistant-dock/assistant-dock';
@@ -98,6 +105,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     theme,
     coachMarks,
     orgSettings,
+    orgCodeThemes,
     chats,
     coachMarkProgress,
     pendingChanges,
@@ -108,6 +116,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     getThemePrefs(session.subject, { fresh: true }),
     getCoachMarkPrefs(session.subject, { fresh: true }),
     getOrgSettings(),
+    getOrgCodeThemes(),
     loadChatSidebar(session.subject, { since: chatSidebarActiveSince() }).catch(() => null),
     listCoachMarkProgress(session.subject),
     isOperator ? countChangesAwaitingReview().catch(() => null) : null,
@@ -135,6 +144,12 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     <CodeLineNumbersProvider value={theme.codeLineNumbers}>
       <ThemeScript />
       <ThemeSync mode={theme.mode} />
+      {/* The code theme for each scheme: this person's pick, else the
+          organization's default, else the built-in. */}
+      <CodeThemeStyle
+        light={resolveCodeTheme('light', theme, orgCodeThemes).colors}
+        dark={resolveCodeTheme('dark', theme, orgCodeThemes).colors}
+      />
       {/* A preference changed outside its own form (the chat's model, another
           tab): this shell is rendered again, which is what carries the new
           theme and gutter into the two above. */}
