@@ -685,6 +685,97 @@ describe('uploading', () => {
   });
 });
 
+describe('uploading in pieces', () => {
+  async function part(query: Record<string, string>, body: Uint8Array<ArrayBuffer>) {
+    const response = await fetch(
+      `${enabledBase}/v1/workspaces/upload-part?${new URLSearchParams(query).toString()}`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/octet-stream' },
+        body,
+      }
+    );
+    return { status: response.status, json: await response.json() };
+  }
+  const verb = async (name: string, body: Record<string, unknown>) => {
+    const response = await fetch(`${enabledBase}/v1/workspaces/${name}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ...TARGET, id: 'ws-1', ...body }),
+    });
+    return { status: response.status, json: await response.json() };
+  };
+  const content = new Uint8Array(Array.from({ length: 3000 }, (_, index) => index % 251));
+  const at = (path: string, offset: number) => ({
+    ...TARGET,
+    id: 'ws-1',
+    path,
+    offset: String(offset),
+    total: String(content.byteLength),
+  });
+  const inCheckout = (path: string) => join(workspaceDir(STORAGE_KEY), path);
+
+  it('gathers the pieces beside the checkout and moves the file in when the last one lands', async () => {
+    const first = await part(at('data/big.bin', 0), content.slice(0, 1000));
+    expect(first).toEqual({ status: 200, json: { done: false, offset: 1000 } });
+    // Nothing shows in the checkout until the file is whole.
+    await expect(readFile(inCheckout('data/big.bin'))).rejects.toThrow();
+    expect((await verb('upload-status', { path: 'data/big.bin' })).json).toEqual({ offset: 1000 });
+    const second = await part(at('data/big.bin', 1000), content.slice(1000, 2500));
+    expect(second.json).toEqual({ done: false, offset: 2500 });
+    const last = await part(at('data/big.bin', 2500), content.slice(2500));
+    expect(last.json).toEqual({
+      done: true,
+      offset: 3000,
+      path: 'data/big.bin',
+      created: true,
+      sizeBytes: 3000,
+    });
+    expect(new Uint8Array(await readFile(inCheckout('data/big.bin')))).toEqual(content);
+    expect((await verb('upload-status', { path: 'data/big.bin' })).json).toEqual({ offset: 0 });
+  });
+
+  it('answers a piece that starts in the wrong place with where the upload really is', async () => {
+    await part(at('data/resume.bin', 0), content.slice(0, 700));
+    const skipped = await part(at('data/resume.bin', 900), content.slice(900, 1200));
+    expect(skipped.status).toBe(409);
+    expect(skipped.json.offset).toBe(700);
+    // Carrying on from there finishes the same file.
+    const rest = await part(at('data/resume.bin', 700), content.slice(700));
+    expect(rest.json.done).toBe(true);
+    expect(new Uint8Array(await readFile(inCheckout('data/resume.bin')))).toEqual(content);
+  });
+
+  it('starts over from offset 0, and replaces a file that was there', async () => {
+    await part(at('data/again.bin', 0), content.slice(0, 2000));
+    await part(at('data/again.bin', 0), content.slice(0, 100));
+    expect((await verb('upload-status', { path: 'data/again.bin' })).json).toEqual({ offset: 100 });
+    const rest = await part(at('data/again.bin', 100), content.slice(100));
+    expect(rest.json).toMatchObject({ done: true, created: true });
+    const again = await part(at('data/again.bin', 0), content);
+    expect(again.json).toMatchObject({ done: true, created: false });
+  });
+
+  it('refuses a piece that runs past the file, a path outside the checkout, and a file over the limit', async () => {
+    const long = await part({ ...at('data/long.bin', 0), total: '10' }, content.slice(0, 11));
+    expect(long.status).toBe(413);
+    expect((await verb('upload-status', { path: 'data/long.bin' })).json).toEqual({ offset: 0 });
+    expect((await part(at('../escape.bin', 0), content)).status).toBe(400);
+    expect((await part(at('.git/config', 0), content)).status).toBe(400);
+    expect((await part({ ...at('x.bin', 0), offset: '5000' }, content)).status).toBe(400);
+    expect((await part({ ...at('x.bin', 0), id: 'ws-9' }, content)).status).toBe(404);
+    const huge = await part({ ...at('x.bin', 0), total: String(2 ** 50) }, content);
+    expect(huge.status).toBe(413);
+    expect(huge.json.error.type).toBe('quota_exceeded');
+  });
+
+  it('drops what has arrived when the upload is cancelled', async () => {
+    await part(at('data/cancel.bin', 0), content.slice(0, 500));
+    expect((await verb('upload-cancel', { path: 'data/cancel.bin' })).json).toEqual({ ok: true });
+    expect((await verb('upload-status', { path: 'data/cancel.bin' })).json).toEqual({ offset: 0 });
+  });
+});
+
 describe('downloading', () => {
   // Its own files: the git tests above commit, clean and discard in this
   // checkout, so what beforeAll wrote at the top is not relied on here.

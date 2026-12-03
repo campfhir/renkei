@@ -46,7 +46,7 @@
 
 import { constants as fsConstants } from 'node:fs';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import {
   chmod,
@@ -1104,6 +1104,133 @@ export async function writeWorkspaceFile(
   }
   await chownIf(path, identity);
   return { created, sizeBytes: bytes.byteLength };
+}
+
+/**
+ * A file on its way into a checkout in pieces (the Files pane's large
+ * uploads, and transfers of stored artifacts): the pieces gather in a
+ * partial file beside the checkout, not in it, so a half-arrived file
+ * never shows in `git status`, the tree or a build. Each write names the
+ * offset it starts at, the partial's length is the one truth about how
+ * far the upload has got, and the file moves into the checkout whole
+ * when its last byte is in (docs/streaming-uploads-design.md).
+ */
+function uploadsDir(storageKey: string): string {
+  return join(callerDir(storageKey), '.uploads');
+}
+
+function uploadPartialPath(storageKey: string, relativePath: string): string {
+  const name = createHash('sha256').update(`${storageKey}\0${relativePath}`).digest('hex');
+  return join(uploadsDir(storageKey), `${name}.partial`);
+}
+
+/** Partials nobody has written to in this long are dropped. */
+const UPLOAD_PARTIAL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** How much of an upload to `relativePath` has arrived: the partial's length, 0 when there is none. */
+export async function uploadPartialLength(
+  storageKey: string,
+  relativePath: string
+): Promise<number> {
+  try {
+    return (await stat(uploadPartialPath(storageKey, relativePath))).size;
+  } catch (error) {
+    if (errnoCode(error) === 'ENOENT') return 0;
+    throw error;
+  }
+}
+
+export type UploadPartResult =
+  /** The piece is in; `length` is how much of the file has arrived. */
+  | { ok: true; length: number }
+  /** The piece does not start where the partial ends; `length` says where that is. */
+  | { ok: false; error: 'offset'; length: number }
+  /** The piece ran past `maxBytes`; what it had written was taken back. */
+  | { ok: false; error: 'too_large'; length: number };
+
+/**
+ * Writes one piece of an upload at `offset`. An offset of 0 starts the
+ * upload over; any other must be the partial's length. A source that
+ * fails part way (a dropped connection) throws, and what it had written
+ * stays: the caller asks the length again and carries on from there.
+ */
+export async function writeUploadPart(
+  storageKey: string,
+  relativePath: string,
+  offset: number,
+  source: AsyncIterable<Uint8Array>,
+  maxBytes: number
+): Promise<UploadPartResult> {
+  const dir = uploadsDir(storageKey);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await pruneUploadPartials(dir);
+  const partial = uploadPartialPath(storageKey, relativePath);
+  const have = await uploadPartialLength(storageKey, relativePath);
+  if (offset !== 0 && offset !== have) return { ok: false, error: 'offset', length: have };
+  const { O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = fsConstants;
+  const handle = await open(
+    partial,
+    offset === 0 ? O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW : O_WRONLY | O_NOFOLLOW,
+    0o600
+  );
+  try {
+    let position = offset;
+    for await (const chunk of source) {
+      if (position + chunk.byteLength - offset > maxBytes) {
+        await handle.truncate(offset);
+        return { ok: false, error: 'too_large', length: offset };
+      }
+      await handle.write(chunk, 0, chunk.byteLength, position);
+      position += chunk.byteLength;
+    }
+    return { ok: true, length: position };
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Moves a finished upload into the checkout at `relativePath`, replacing
+ * a file that is there. The rename replaces a symbolic link at the final
+ * component rather than writing through it; a directory there is refused.
+ */
+export async function finishUpload(
+  storageKey: string,
+  relativePath: string,
+  identity: ExecIdentity | null
+): Promise<{ created: boolean; sizeBytes: number }> {
+  const dir = workspaceDir(storageKey);
+  const path = await containedPath(dir, relativePath);
+  const root = await realpath(dir);
+  await ensureParentDirs(path, root, identity);
+  let created = true;
+  try {
+    const existing = await lstat(path);
+    if (existing.isDirectory()) throw new WorkspacePathError(`${relativePath} is a directory.`);
+    created = false;
+  } catch (error) {
+    if (errnoCode(error) !== 'ENOENT') throw error;
+  }
+  const partial = uploadPartialPath(storageKey, relativePath);
+  const sizeBytes = (await stat(partial)).size;
+  await chmod(partial, 0o644);
+  await chownIf(partial, identity);
+  await rename(partial, path);
+  return { created, sizeBytes };
+}
+
+/** Drops what has arrived of an upload to `relativePath`; nothing to drop is not an error. */
+export async function discardUpload(storageKey: string, relativePath: string): Promise<void> {
+  await rm(uploadPartialPath(storageKey, relativePath), { force: true });
+}
+
+async function pruneUploadPartials(dir: string): Promise<void> {
+  const cutoff = Date.now() - UPLOAD_PARTIAL_MAX_AGE_MS;
+  for (const name of await readdir(dir)) {
+    const path = join(dir, name);
+    const info = await stat(path).catch(() => null);
+    if (info && info.mtimeMs < cutoff) await rm(path, { force: true });
+  }
 }
 
 /**
