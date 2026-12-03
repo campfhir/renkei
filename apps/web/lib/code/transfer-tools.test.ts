@@ -64,7 +64,7 @@ describe('code_add_chat_file', () => {
       }
     );
     expect(result.isError).toBeFalsy();
-    expect(text(result)).toContain('Started putting "scan.tiff" (3GB) at data/scan.tiff');
+    expect(text(result)).toContain('Started putting "scan.tiff" (3 GB) at data/scan.tiff');
   });
 
   it('refuses a file of another chat that the project does not hold', async () => {

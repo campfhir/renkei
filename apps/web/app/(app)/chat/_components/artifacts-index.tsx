@@ -41,6 +41,8 @@ import AttachArtifactsPicker from './attach-to-project-modal';
 import { CopyArtifactModal, DeleteArtifactModal, RenameArtifactModal } from './artifact-dialogs';
 import { BulkAddModal, BulkDeleteModal } from './artifact-bulk-dialogs';
 import type { BulkJobView } from '@/lib/chat/artifact-bulk-job';
+import type { TransferView } from '@/lib/transfers/transfers.model';
+import TransfersPanel from './transfers-panel';
 import ArtifactUploadModal from './artifact-upload-modal';
 import OcrPanel from './artifact-ocr-panel';
 import { ModeToggle, sizeOf, statusFor, TypeBadge } from './artifact-bits';
@@ -103,6 +105,8 @@ export default function ArtifactsIndex({
   projects,
   selectedId,
   jobs,
+  transfers,
+  now,
 }: {
   /** The page the server chose for `query`. */
   page: LibraryPage;
@@ -115,6 +119,9 @@ export default function ArtifactsIndex({
   selectedId: string | null;
   /** This person's bulk jobs on the server: live ones, and finished ones with failures not closed. */
   jobs: BulkJobView[];
+  /** This person's transfers into workspaces, and the server's clock when they were read. */
+  transfers: TransferView[];
+  now: number;
 }) {
   const router = useRouter();
   const narrow = useMediaQuery(NARROW);
@@ -731,6 +738,8 @@ export default function ArtifactsIndex({
             {page.owned.count} of yours · {sizeOf(page.owned.bytes)}
           </span>
         </div>
+
+        <TransfersPanel transfers={transfers} now={now} />
 
         {jobs.length > 0 ? (
           <ul aria-label="Bulk jobs" className="flex shrink-0 flex-col gap-2">

@@ -3949,6 +3949,12 @@ const server = createServer((request, response) => {
     if (!workspace) return error(response, 404, 'not_found', 'No such workspace — see the list.');
     if (!query.path || query.path.startsWith('.git/') || query.path.includes('..'))
       return error(response, 400, 'bad_path', 'That path is not usable inside the workspace.');
+    // A path under `worker-away/` is never taken: a worker that is
+    // restarting, for a spec that needs an upload to stay on its way.
+    if (query.path.startsWith('worker-away/')) {
+      request.resume();
+      return error(response, 503, 'shutting_down', 'The sandbox service is restarting.');
+    }
     const offset = Number(query.offset);
     const total = Number(query.total);
     const chunks = [];

@@ -6,7 +6,9 @@
  * here (lib/memory-workers.ts) — opening it from the store and handing
  * it to the (stubbed) sandbox worker in pieces, and the checkout's tree
  * showing it. What only this shows is the whole path: route, queue,
- * handler, key, store and sandbox together.
+ * handler, key, store and sandbox together — and then the list on the
+ * Artifacts page, where one press each of Pause, Resume and Cancel
+ * reaches the server and is drawn, at a desk's width and a phone's.
  *
  * What a press does to a transfer in each state is
  * `lib/transfers/transfers.model.test.ts`'s; how the handler slices,
@@ -14,12 +16,14 @@
  * `apps/worker/src/handlers/file-transfers.test.ts`'s.
  */
 
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createPerson } from './support/person';
 import { removeModel } from './support/stub-model';
 import { setUpCode, stageCodeProject } from './support/code-host';
+import { hydrated } from './support/settle';
 
 const MIB = 1_048_576;
 
@@ -113,8 +117,8 @@ test('a stored file is put into a checkout in the background and shows in its tr
     expect((await file.json()).sizeBytes).toBe(content.byteLength);
 
     // It is in the person's list; a finished one takes no more presses.
-    const list = await (await page.request.get('/api/transfers')).json();
-    expect(list.transfers.map((row: { id: string }) => row.id)).toContain(transfer.id);
+    const mine = await (await page.request.get('/api/transfers')).json();
+    expect(mine.transfers.map((row: { id: string }) => row.id)).toContain(transfer.id);
     const late = await page.request.post(`/api/transfers/${transfer.id}`, {
       data: { action: 'cancel' },
     });
@@ -133,6 +137,55 @@ test('a stored file is put into a checkout in the background and shows in its tr
     expect(elsewhere.status()).toBe(404);
     const theirs = await (await request.get('/api/transfers', { headers: other.headers })).json();
     expect(theirs.transfers).toEqual([]);
+
+    // ── The list on the Artifacts page: the finished one, and one that
+    //    cannot land (the stub's worker is "restarting" for this path),
+    //    paused, resumed and cancelled by its buttons ──
+    const stuck = await page.request.post(transfersOf, {
+      data: { artifactId, path: `worker-away/ledger-${tag}.txt` },
+    });
+    expect(stuck.status()).toBe(202);
+    const stuckId = String((await stuck.json()).transfer.id);
+    const statusOf = async () =>
+      (await (await page.request.get(`/api/transfers/${stuckId}`)).json()).transfer.status;
+
+    await page.goto('/chat/artifacts');
+    await hydrated(page);
+    const list = page.getByRole('main').getByRole('region', { name: 'Transfers' });
+    const done = list.getByRole('listitem').filter({ hasText: `data/ledger-${tag}.txt` });
+    await expect(done.getByText('Done', { exact: true })).toBeVisible();
+    await expect(done.getByRole('button')).toHaveCount(0);
+
+    const row = list.getByRole('listitem').filter({ hasText: `worker-away/ledger-${tag}.txt` });
+    await row.getByRole('button', { name: /^Pause/ }).click();
+    await expect(row.getByText('Paused', { exact: true })).toBeVisible();
+    expect(await statusOf()).toBe('paused');
+
+    await row.getByRole('button', { name: /^Resume/ }).click();
+    await expect(row.getByRole('button', { name: /^Pause/ })).toBeVisible();
+    expect(['queued', 'running']).toContain(await statusOf());
+
+    await row.getByRole('button', { name: /^Cancel/ }).click();
+    await expect(row.getByText('Cancelled', { exact: true })).toBeVisible();
+    await expect(row.getByRole('button')).toHaveCount(0);
+    expect(await statusOf()).toBe('cancelled');
+
+    // A phone's width: the list still fits the page.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(row.getByText('Cancelled', { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    ).toBe(true);
+    await page.screenshot({
+      path: path.join(
+        import.meta.dirname,
+        '..',
+        'test-results',
+        'screens',
+        testInfo.project.name,
+        'transfers-phone.png'
+      ),
+    });
   } finally {
     await removeModel(page.request, modelId);
   }

@@ -1,4 +1,4 @@
-import { formatByteSize, parseByteSize } from './byte-size';
+import { readableByteSize, formatByteSize, parseByteSize } from './byte-size';
 
 describe('parseByteSize', () => {
   it('reads a unit-suffixed size in binary units', () => {
@@ -50,5 +50,16 @@ describe('formatByteSize', () => {
     for (const bytes of [73_400_320, 1_048_576, 2_147_483_648, 1_000_000]) {
       expect(parseByteSize(formatByteSize(bytes))).toBe(bytes);
     }
+  });
+});
+
+describe('readableByteSize', () => {
+  it('rounds to the unit a person would say', () => {
+    expect(readableByteSize(0)).toBe('0 B');
+    expect(readableByteSize(812)).toBe('812 B');
+    expect(readableByteSize(1536)).toBe('1.5 KB');
+    expect(readableByteSize(2621451)).toBe('2.5 MB');
+    expect(readableByteSize(3 * 1_073_741_824)).toBe('3 GB');
+    expect(readableByteSize(1.25 * 1_099_511_627_776)).toBe('1.3 TB');
   });
 });

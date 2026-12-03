@@ -13,7 +13,7 @@ import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools'
 import { getAttachment } from '@/lib/chat/attachments';
 import { getProjectRow } from '@/lib/chat/projects';
 import { whoIs } from '@/lib/log-actor';
-import { formatByteSize } from '@/lib/byte-size';
+import { readableByteSize } from '@/lib/byte-size';
 import { startWorkspaceTransfer } from '@/lib/transfers/transfers';
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -73,7 +73,7 @@ export function transferTools(binding: { ref: { id: string } }): LocalTool[] {
         );
         if (!started.ok) return errorResult(started.refusal.message);
         return textResult(
-          `Started putting "${row.filename}" (${formatByteSize(row.sizeBytes)}) at ${path.path} in the ` +
+          `Started putting "${row.filename}" (${readableByteSize(row.sizeBytes)}) at ${path.path} in the ` +
             'background. A note in this chat says when it is there; there is nothing to wait for.'
         );
       },

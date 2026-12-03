@@ -10,6 +10,7 @@ import { digestPendingArtifactIds } from '@/lib/chat/artifact-digest';
 import { listProjectsById } from '@/lib/chat/projects';
 import { listAccessibleProjectIds } from '@/lib/chat/access';
 import { listShownBulkJobs } from '@/lib/chat/artifact-bulk-job';
+import { listTransfers } from '@/lib/transfers/transfers';
 import ArtifactsIndex from '../_components/artifacts-index';
 
 /**
@@ -33,12 +34,13 @@ export default async function ArtifactsPage({
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/chat/artifacts`));
   const query = parseLibraryQuery(await searchParams);
-  const [page, uploads, projectIds, settings, jobs] = await Promise.all([
+  const [page, uploads, projectIds, settings, jobs, transfers] = await Promise.all([
     queryLibrary(session.subject, query),
     tenantBlobStoreConfigured(),
     listAccessibleProjectIds(session.subject),
     getOrgSettings(),
     listShownBulkJobs(session.subject),
+    listTransfers(session.subject),
   ]);
   const digests = settings.ok && settings.val.artifactDigestEnabled;
   const projects = (await listProjectsById(projectIds, { orderBy: 'name' })).map((project) => ({
@@ -64,6 +66,8 @@ export default async function ArtifactsPage({
       projects={projects}
       selectedId={query.focus}
       jobs={jobs}
+      transfers={transfers}
+      now={Date.now()}
     />
   );
 }

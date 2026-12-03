@@ -27,3 +27,15 @@ export function formatByteSize(bytes: number): string {
   if (bytes >= KB && bytes % KB === 0) return `${bytes / KB}KB`;
   return `${bytes}`;
 }
+
+/**
+ * A size for a person to read at a glance, rounded: "812 B", "2.5 MB",
+ * "3 GB", "1.2 TB". One decimal past a kilobyte, dropped when it is zero.
+ */
+export function readableByteSize(bytes: number): string {
+  if (bytes < KB) return `${bytes} B`;
+  const [unit, name] =
+    bytes < MB ? [KB, 'KB'] : bytes < GB ? [MB, 'MB'] : bytes < TB ? [GB, 'GB'] : [TB, 'TB'];
+  const rounded = Math.round((bytes / unit) * 10) / 10;
+  return `${rounded} ${name}`;
+}
