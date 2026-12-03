@@ -36,7 +36,7 @@ import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { recordDocumentUsage } from '@/lib/usage/document-usage';
-import { openBytes, openText, sealBytes, sealText, type ContentCipher } from './content-crypto';
+import { openBytes, openText, sealText, type ContentCipher } from './content-crypto';
 import type { OutboundRedactor } from './outbound-redaction';
 import type { AttachmentView } from './views';
 
@@ -487,10 +487,8 @@ export async function createAttachment(input: {
     sealedText = sealed.val;
   }
 
-  const sealedBytes = sealBytes(input.bytes, input.cipher);
-  if (!sealedBytes.ok) return err('CONTENT_KEY' as const, { message: sealedBytes.err.message });
-  const put = await store.val.putObject(key.val, sealedBytes.val, SEALED_CONTENT_TYPE);
-  if (!put.ok) return err('STORE' as const, { message: put.err.message });
+  const put = await storeSealed(store.val, key.val, input.bytes, input.cipher);
+  if (!put.ok) return err(put.err.type, { message: put.err.message });
   try {
     const inserted = await getDataStore().artifacts.create({
       id,
@@ -513,6 +511,95 @@ export async function createAttachment(input: {
   } catch (error) {
     // Never leave bytes without a row: the sweep would not know about them.
     await store.val.deleteObject(key.val);
+    return err('DB_ERROR' as const, {
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Bytes in hand written to the store sealed, as `renc3b`: the same
+ * envelope a file uploaded in parts ends up in, so every file written
+ * from here on reads the same way, whole or by range.
+ */
+export async function storeSealed(
+  store: BlobStore,
+  blobKey: string,
+  bytes: Uint8Array,
+  cipher: ContentCipher
+): Promise<Result<void, 'CONTENT_KEY' | 'STORE'>> {
+  const sealing = cipher.sealStream(once(bytes));
+  if (!sealing.ok) return err('CONTENT_KEY' as const, { message: sealing.err.message });
+  const put = await store.putObjectStream(blobKey, sealing.val, SEALED_CONTENT_TYPE);
+  return put.ok ? ok(undefined) : err('STORE' as const, { message: put.err.message });
+}
+
+/**
+ * The row for a file that is already in the store, sealed under `cipher`:
+ * an upload in parts, completed (lib/uploads). A file within
+ * `directLimit` is read back once for its text, as `createAttachment`
+ * extracts it; a larger one is stored without text (`too_large`) and is
+ * never read whole by anything.
+ */
+export async function createAttachmentFromStored(input: {
+  id: string;
+  ownerSubject: string;
+  chatId: string | null;
+  blobKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  directLimit: number;
+  redactor: OutboundRedactor | null;
+  cipher: ContentCipher;
+  key: { kind: 'chat'; ref: string } | { kind: 'artifact' };
+}): Promise<Result<AttachmentRow, AttachmentError>> {
+  const filename = cleanFilename(input.filename);
+  const contentType = cleanContentType(input.contentType);
+  let extracted: { text: string | null; status: string } = { text: null, status: 'too_large' };
+  if (input.sizeBytes <= Math.min(input.directLimit, DIRECT_READ_MAX_BYTES)) {
+    const bytes = await readAttachmentBytes(
+      { blobKey: input.blobKey, sizeBytes: input.sizeBytes },
+      input.cipher
+    );
+    if (!bytes.ok) {
+      return err(bytes.err.type === 'CONTENT_KEY' ? ('CONTENT_KEY' as const) : ('STORE' as const), {
+        message: bytes.err.message,
+      });
+    }
+    // What the store holds is what was sealed part by part; a length that
+    // differs from what the upload declared is not the file the person sent.
+    if (bytes.val.byteLength !== input.sizeBytes) {
+      return err('STORE' as const, { message: 'the stored file is not the size the upload said' });
+    }
+    extracted = await extract(bytes.val, filename, contentType, input.ownerSubject);
+  }
+  let sealedText: string | null = null;
+  if (extracted.text !== null) {
+    const text = input.redactor ? input.redactor.apply(extracted.text).text : extracted.text;
+    const sealed = sealText(text, input.cipher);
+    if (!sealed.ok) return err('CONTENT_KEY' as const);
+    sealedText = sealed.val;
+  }
+  try {
+    const inserted = await getDataStore().artifacts.create({
+      id: input.id,
+      ownerSubject: input.ownerSubject,
+      chatId: input.chatId,
+      messageId: null,
+      origin: 'upload',
+      keyKind: input.key.kind,
+      keyRef: input.key.kind === 'chat' ? input.key.ref : null,
+      blobKey: input.blobKey,
+      filename,
+      contentType,
+      sizeBytes: input.sizeBytes,
+      extractedText: sealedText,
+      extractStatus: extracted.status,
+      digestStatus: sealedText !== null || isDescribablePicture(contentType) ? 'pending' : 'none',
+    });
+    return ok(recordOf(inserted));
+  } catch (error) {
     return err('DB_ERROR' as const, {
       message: error instanceof Error ? error.message : String(error),
     });
@@ -700,9 +787,7 @@ async function sealInPlace(
   cipher: ContentCipher
 ): Promise<void> {
   if (cipher.unavailable || cipher.keyId === null) return;
-  const sealed = sealBytes(bytes, cipher);
-  if (!sealed.ok) return;
-  const put = await store.putObject(file.blobKey, sealed.val, SEALED_CONTENT_TYPE);
+  const put = await storeSealed(store, file.blobKey, bytes, cipher);
   if (!put.ok) {
     const owner = file.ownerSubject ? await whoIs(file.ownerSubject) : null;
     logger.warn(

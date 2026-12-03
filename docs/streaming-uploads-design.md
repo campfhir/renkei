@@ -4,9 +4,16 @@ Status: steps 1 and 2 of "Order of work" are built. Step 1: the `renc3b`
 envelope in `@renkei/crypto`, blocks and ranges in `@renkei/blob-store`,
 `sealStream`/`openStream` on `ContentCipher`. Step 2:
 `openAttachmentStream`, the download route streaming and answering
-`Range`, and `readAttachmentBytes` refusing a file over 100MB. No upload
-writes `renc3b` yet, so every stored file still takes the whole-file
-path. The rest is proposed.
+`Range`, and `readAttachmentBytes` refusing a file over 100MB.
+
+Step 3 is built on the server: the `uploads` table and store domain, the
+"Largest upload" setting, the five upload routes (`lib/uploads/`), the
+part route out of the request proxy, the expiry sweep, and every file
+write (one-shot uploads, replace, promote, seal in place) going out as
+`renc3b`. Not built yet in step 3: the browser's uploader and its UI (the
+app's screens still send one-shot uploads, so the direct limit is still
+what a person meets), and replacing an existing artifact through an
+upload in parts. The rest is proposed.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment
@@ -155,16 +162,22 @@ bounded and extraction needs it.
 
 ### Next's proxy
 
-`proxy.ts` matches every path, and Next buffers the body of a request
-the proxy runs on (that is what `proxyClientMaxBodySize` sizes). The
-part route and the one-shot byte routes are taken out of the proxy's
-`matcher`, so their bodies reach the handler as a stream. Their request
-log line moves into the handlers. `proxyClientMaxBodySize` then returns
-to a small value. **To verify when building**: the installed Next
-(16.4.6) docs were not available while writing this, so the buffering
-behaviour and the matcher exclusion need checking against
-`node_modules/next/dist/docs/` and with a test that uploads a large
-body and watches the process's memory.
+`proxy.ts` matches every path, and Next holds in memory the body of a
+request the proxy runs on, up to `proxyClientMaxBodySize`, cutting it
+off silently past that
+(`node_modules/next/dist/docs/…/proxyClientMaxBodySize.md`). The part
+route (`/api/uploads/{id}/parts/{n}`) is taken out of the proxy's
+`matcher`, so its body reaches the handler as a stream. It loses what
+the proxy did for it: its ids are checked by the handler, and the
+upload is logged when it starts and completes rather than once a part.
+
+The one-shot byte routes stay behind the proxy: they are bounded by the
+direct limit and keep a copy in memory anyway, so
+`proxyClientMaxBodySize` stays at 110mb for them.
+
+**Not yet measured**: that the part route does not buffer follows from
+Next's documentation and from the proxy not running on it; the process's
+memory under a 100 MiB part has not been watched.
 
 ### Slow connections
 

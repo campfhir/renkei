@@ -40,6 +40,7 @@ import {
   isOcrCandidate,
   listReferencesOf,
   readAttachmentBytes,
+  storeSealed,
   removeProjectReference,
   setReferenceMode,
   type AttachmentError,
@@ -56,13 +57,7 @@ import {
   shareKey,
   wrapKeyUnder,
 } from './chat-keys';
-import {
-  openText,
-  resourceCipher,
-  sealBytes,
-  sealText,
-  type ContentCipher,
-} from './content-crypto';
+import { openText, resourceCipher, sealText, type ContentCipher } from './content-crypto';
 import type { OutboundRedactor } from './outbound-redaction';
 import { notifyArtifactEvent } from './artifact-notifications';
 
@@ -161,9 +156,8 @@ export async function promoteKey(
   const bytes = await readAttachmentBytes(row, access.cipher);
   if (bytes.ok) {
     const store = await resolveTenantBlobStore();
-    const resealed = sealBytes(bytes.val, own);
-    if (!store.ok || !resealed.ok) return err('CONTENT_KEY' as const);
-    const put = await store.val.putObject(row.blobKey, resealed.val, 'application/octet-stream');
+    if (!store.ok) return err('CONTENT_KEY' as const);
+    const put = await storeSealed(store.val, row.blobKey, bytes.val, own);
     if (!put.ok) return err('CONTENT_KEY' as const);
   } else if (bytes.err.type === 'CONTENT_KEY' || bytes.err.type === 'STORE') {
     // No bytes at all (no store, or none kept for this row) is nothing to
@@ -242,6 +236,24 @@ export async function attachToProject(input: {
     input.actorSubject
   );
   return ok({ referenceId: reference.referenceId, mode: input.mode });
+}
+
+/**
+ * A file just uploaded for a project, attached to it the way the
+ * uploader asked, or on demand when "always" would not fit the budget:
+ * over the budget, it still lands. Null when it could not be attached.
+ */
+export async function attachUploadToProject(input: {
+  actorSubject: string;
+  artifactId: string;
+  projectId: string;
+  mode: ReferenceMode;
+}): Promise<{ mode: ReferenceMode } | null> {
+  const result = await attachToProject(input);
+  if (result.ok) return { mode: result.val.mode };
+  if (result.err.type !== 'BUDGET' && result.err.type !== 'INVALID') return null;
+  const onDemand = await attachToProject({ ...input, mode: 'on_demand' });
+  return onDemand.ok ? { mode: 'on_demand' } : null;
 }
 
 async function alwaysBudgetCheck(

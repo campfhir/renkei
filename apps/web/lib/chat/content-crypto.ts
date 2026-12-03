@@ -31,6 +31,8 @@ import {
   parseResourceEnvelope,
   sealBytesWithResourceKey,
   sealFileStream,
+  sealFileChunks,
+  newSealedFileHeader,
   type SealedFileHeader,
 } from '@renkei/crypto';
 import type { ResourceKey } from '@renkei/user-keys';
@@ -90,6 +92,25 @@ export interface ContentCipher {
     firstChunk: number,
     chunkCount: number
   ): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
+  /**
+   * The header of a new `renc3b` file under this key, for a file written
+   * in parts: every part seals under the one header. Refused when there
+   * is no key.
+   */
+  newFileHeader(): Result<SealedFileHeader, 'CONTENT_KEY'>;
+  /**
+   * One part of a file written in parts, sealed as it passes: the plain
+   * bytes from the start of chunk `firstChunk` on, `final` when they run
+   * to the file's end (`sealFileChunks` in `@renkei/crypto`). The header
+   * is not in what comes out. Refused at once when there is no key or
+   * the header names another.
+   */
+  sealChunks(
+    header: SealedFileHeader,
+    source: AsyncIterable<Uint8Array>,
+    firstChunk: number,
+    final: boolean
+  ): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
 }
 
 const MARKERS = {
@@ -144,6 +165,13 @@ export function resourceCipher(resource: ResourceKey): ContentCipher {
         : err('CONTENT_KEY' as const, {
             message: `The file is sealed under another key (${header.keyId.slice(0, 8)}…).`,
           }),
+    newFileHeader: () => ok(newSealedFileHeader(resource.id)),
+    sealChunks: (header, source, firstChunk, final) =>
+      header.keyId === resource.id
+        ? ok(sealFileChunks(source, header, resource.key, firstChunk, final))
+        : err('CONTENT_KEY' as const, {
+            message: `The upload was started under another key (${header.keyId.slice(0, 8)}…).`,
+          }),
   };
 }
 
@@ -175,6 +203,8 @@ export function unavailableCipher(reason: CipherUnavailable): ContentCipher {
     sealStream: () => err('CONTENT_KEY' as const, { message }),
     openStream: () => err('CONTENT_KEY' as const, { message }),
     openChunks: () => err('CONTENT_KEY' as const, { message }),
+    newFileHeader: () => err('CONTENT_KEY' as const, { message }),
+    sealChunks: () => err('CONTENT_KEY' as const, { message }),
   };
 }
 

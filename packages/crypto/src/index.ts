@@ -76,6 +76,7 @@ export {
   sealFileChunk,
   openFileChunk,
   sealFileStream,
+  sealFileChunks,
   openFileStream,
   sealedFileSpan,
   openFileChunks,

@@ -29,7 +29,7 @@ import {
   type AttachmentError,
   type ReferenceMode,
 } from '@/lib/chat/attachments';
-import { attachToProject, createOwnedArtifact } from '@/lib/chat/artifact-library';
+import { attachUploadToProject, createOwnedArtifact } from '@/lib/chat/artifact-library';
 import { deferDigest } from '@/lib/chat/artifact-digest';
 import { createOutboundRedactor } from '@/lib/chat/outbound-redaction';
 import { logger } from '@/lib/logger';
@@ -175,30 +175,14 @@ export async function PUT(request: NextRequest): Promise<Response> {
   }
   // The summary and keywords for the search index, asked for after the reply.
   deferDigest(session.subject, [created.val], after);
-  let attached: { mode: ReferenceMode } | null = null;
-  if (projectId) {
-    const result = await attachToProject({
-      actorSubject: session.subject,
-      artifactId: created.val.id,
-      projectId,
-      mode,
-    });
-    // Over the budget, it still lands — on demand.
-    attached = result.ok
-      ? { mode: result.val.mode }
-      : result.err.type === 'BUDGET' || result.err.type === 'INVALID'
-        ? (
-            await attachToProject({
-              actorSubject: session.subject,
-              artifactId: created.val.id,
-              projectId,
-              mode: 'on_demand',
-            })
-          ).ok
-          ? { mode: 'on_demand' }
-          : null
-        : null;
-  }
+  const attached = projectId
+    ? await attachUploadToProject({
+        actorSubject: session.subject,
+        artifactId: created.val.id,
+        projectId,
+        mode,
+      })
+    : null;
   return NextResponse.json(
     { attachment: toAttachmentView(created.val), attached },
     { status: 201 }

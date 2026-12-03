@@ -291,6 +291,29 @@ export async function* sealFileStream(
 }
 
 /**
+ * A run of a file's chunks sealed as it passes, for a file written in
+ * parts: `source` is the plain bytes from the start of chunk `firstChunk`
+ * on, and `final` says whether it runs to the file's end. The header is
+ * not part of what comes out; whoever stores chunk 0 puts it in front.
+ * A run that is not the file's last must be whole chunks: one that ends
+ * part way through a chunk throws `RangeError`.
+ */
+export async function* sealFileChunks(
+  source: AsyncIterable<Uint8Array>,
+  header: SealedFileHeader,
+  key: Buffer,
+  firstChunk: number,
+  final: boolean
+): AsyncGenerator<Buffer> {
+  const fileKey = sealedFileKey(header, key);
+  let index = firstChunk;
+  for await (const { piece, final: last } of inPieces(source, header.chunkBytes)) {
+    yield sealFileChunk(header, fileKey, index, final && last, piece);
+    index += 1;
+  }
+}
+
+/**
  * A sealed file opened as it passes, with the key it names. Nothing of a
  * chunk is handed on before its tag is checked. Throws `DecryptionError`
  * where it stops: bytes that are not a sealed file, a file sealed under

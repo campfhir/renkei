@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createLocalBlobStore, resolveTenantBlobStore, type BlobStore } from '@renkei/blob-store';
-import { sealFileStream } from '@renkei/crypto';
+import { isSealedFile, sealFileStream } from '@renkei/crypto';
 import {
   DIRECT_READ_MAX_BYTES,
   massUploadManifest,
@@ -72,7 +72,16 @@ describe('readAttachmentBytes', () => {
     key: Buffer.alloc(32, 9),
   });
   const file = { blobKey: 'chat/t/a1' };
-  const putObject = jest.fn(async () => ok(undefined));
+  /** What the store was last handed to write, read to its end as a store reads it. */
+  let written: Buffer | null = null;
+  const putObjectStream = jest.fn(
+    async (_key: string, body: AsyncIterable<Uint8Array>, _contentType: string) => {
+      const parts: Uint8Array[] = [];
+      for await (const part of body) parts.push(part);
+      written = Buffer.concat(parts);
+      return ok({ sizeBytes: written.byteLength });
+    }
+  );
   const holding = (bytes: Uint8Array | null, error: 'NOT_FOUND' | 'PROVIDER_ERROR' = 'NOT_FOUND') =>
     storeMock.mockResolvedValue(
       ok({
@@ -83,7 +92,7 @@ describe('readAttachmentBytes', () => {
         getObject: jest.fn(async () =>
           bytes ? ok({ bytes, contentType: null }) : err(error, { message: 'no' })
         ),
-        putObject,
+        putObjectStream,
       } as never)
     );
 
@@ -94,7 +103,7 @@ describe('readAttachmentBytes', () => {
     holding(sealed.ok ? sealed.val : Buffer.alloc(0));
     const read = await readAttachmentBytes(file, cipher);
     expect(read.ok && Buffer.from(read.val).toString()).toBe('the file');
-    expect(putObject).not.toHaveBeenCalled();
+    expect(putObjectStream).not.toHaveBeenCalled();
   });
 
   it('answers a file sealed under another key, or opened with no key, as CONTENT_KEY', async () => {
@@ -105,30 +114,28 @@ describe('readAttachmentBytes', () => {
     expect(!wrong.ok && wrong.err.message).toMatch(/another key \(00000000…\)/);
     const none = await readAttachmentBytes(file, unavailableCipher('delegation'));
     expect(!none.ok && none.err.type).toBe('CONTENT_KEY');
-    expect(putObject).not.toHaveBeenCalled();
+    expect(putObjectStream).not.toHaveBeenCalled();
   });
 
   it('reads a file stored in the clear and seals it in place under the reader’s key', async () => {
     holding(Buffer.from('plain file'));
     const read = await readAttachmentBytes(file, cipher);
     expect(read.ok && Buffer.from(read.val).toString()).toBe('plain file');
-    expect(putObject).toHaveBeenCalledTimes(1);
-    const [key, written, contentType] = putObject.mock.calls[0] as unknown as [
-      string,
-      Uint8Array,
-      string,
-    ];
-    expect(key).toBe('chat/t/a1');
-    expect(contentType).toBe('application/octet-stream');
-    const reopened = cipher.openBytes(written);
-    expect(reopened.ok && reopened.val.toString()).toBe('plain file');
+    expect(putObjectStream).toHaveBeenCalledTimes(1);
+    expect(putObjectStream.mock.calls[0][0]).toBe('chat/t/a1');
+    expect(putObjectStream.mock.calls[0][2]).toBe('application/octet-stream');
+    // Sealed in pieces (renc3b), as every file written from here on is.
+    expect(written !== null && isSealedFile(written)).toBe(true);
+    holding(written);
+    const reopened = await readAttachmentBytes(file, cipher);
+    expect(reopened.ok && Buffer.from(reopened.val).toString()).toBe('plain file');
   });
 
   it('leaves a file in the clear for the next reader when this one has no key to seal with', async () => {
     holding(Buffer.from('plain file'));
     const read = await readAttachmentBytes(file, unavailableCipher('no-key'));
     expect(read.ok && Buffer.from(read.val).toString()).toBe('plain file');
-    expect(putObject).not.toHaveBeenCalled();
+    expect(putObjectStream).not.toHaveBeenCalled();
   });
 
   it('opens a file sealed in chunks, and says CONTENT_KEY for one under another key', async () => {
@@ -146,7 +153,7 @@ describe('readAttachmentBytes', () => {
     expect(read.ok && Buffer.from(read.val).toString()).toBe('the file, in chunks');
     const wrong = await readAttachmentBytes(file, other);
     expect(!wrong.ok && wrong.err.type).toBe('CONTENT_KEY');
-    expect(putObject).not.toHaveBeenCalled();
+    expect(putObjectStream).not.toHaveBeenCalled();
   });
 
   it('refuses a file over what is ever held whole, before fetching any of it', async () => {

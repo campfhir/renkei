@@ -9,7 +9,7 @@
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { fileCipherFor } from './artifact-access';
 import { listAttachments, type AttachmentRow } from './attachments';
-import { resourceCipher } from './content-crypto';
+import { resourceCipher, type ContentCipher } from './content-crypto';
 import { loadSourceImage, pickSourceImage, type ImageFile } from './image-source';
 
 // The rows are faked; the read of their bytes is the real one, over a faked store.
@@ -44,6 +44,30 @@ const chat = [
   file('fox.png'),
   file('photo.png', 'upload'),
 ];
+
+/** The fake store's stream writer: what was written is kept whole, as a store would hold it. */
+const written: { key: string; bytes: Buffer }[] = [];
+const putObject = jest.fn(async (key: string, body: AsyncIterable<Uint8Array>) => {
+  const parts: Uint8Array[] = [];
+  for await (const part of body) parts.push(part);
+  written.push({ key, bytes: Buffer.concat(parts) });
+  return { ok: true, val: { sizeBytes: written[written.length - 1].bytes.byteLength } };
+});
+/** A file sealed in pieces, opened again under `cipher`. */
+async function reopen(
+  cipher: { openStream: ContentCipher['openStream'] },
+  sealed: Buffer
+): Promise<Buffer> {
+  const opening = cipher.openStream(
+    (async function* () {
+      yield sealed;
+    })()
+  );
+  if (!opening.ok) throw new Error('no key');
+  const parts: Uint8Array[] = [];
+  for await (const part of opening.val) parts.push(part);
+  return Buffer.concat(parts);
+}
 
 describe('pickSourceImage', () => {
   it('takes "last", or nothing, to be the newest picture a tool drew — not the newest upload', () => {
@@ -136,7 +160,6 @@ describe('loadSourceImage', () => {
     updatedAt: new Date(0),
     ...over,
   });
-  const putObject = jest.fn(async () => ok(undefined));
   const store = (bytes: Uint8Array | null) =>
     resolveTenantBlobStore.mockResolvedValue(
       ok({
@@ -145,7 +168,7 @@ describe('loadSourceImage', () => {
             ? ok({ bytes, contentType: 'image/png' })
             : err('NOT_FOUND' as never, { message: 'gone' })
         ),
-        putObject,
+        putObjectStream: putObject,
       })
     );
 
@@ -179,10 +202,9 @@ describe('loadSourceImage', () => {
     const loaded = await loadSourceImage(SCOPE, 'last');
     expect(loaded.ok && loaded.image.bytes.subarray(1, 4).toString()).toBe('PNG');
     expect(putObject).toHaveBeenCalledTimes(1);
-    const [key, written] = putObject.mock.calls[0] as unknown as [string, Uint8Array];
-    expect(key).toBe('chat/t/a1');
-    const reopened = chatCipher.openBytes(written);
-    expect(reopened.ok && reopened.val.equals(PNG)).toBe(true);
+    const last = written[written.length - 1];
+    expect(last.key).toBe('chat/t/a1');
+    expect((await reopen(chatCipher, last.bytes)).equals(PNG)).toBe(true);
   });
 
   it('refuses a picture no key opens for this person', async () => {

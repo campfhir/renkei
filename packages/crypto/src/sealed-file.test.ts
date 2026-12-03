@@ -16,6 +16,7 @@ import {
   parseSealedFileHeader,
   plainFileLength,
   sealFileChunk,
+  sealFileChunks,
   sealFileStream,
   sealedFileChunkCount,
   sealedFileHeaderLength,
@@ -324,6 +325,41 @@ describe('one chunk of a sealed file', () => {
       RangeError
     );
     expect(openFileChunk(header, fileKey, 0, true, randomBytes(TAG - 1)).ok).toBe(false);
+  });
+});
+
+describe('a file sealed in parts', () => {
+  it('is the same sealed file as one sealed in a single pass, whatever order the parts went in', async () => {
+    const plain = randomBytes(CHUNK * 7 + 5);
+    const header = newSealedFileHeader(keyId, CHUNK);
+    const partBytes = CHUNK * 3;
+    const parts: Buffer[] = [];
+    for (const index of [2, 0, 1]) {
+      const part = plain.subarray(index * partBytes, (index + 1) * partBytes);
+      parts[index] = await collect(
+        sealFileChunks(cut(part, 41), header, key, index * 3, index === 2)
+      );
+    }
+    const sealed = Buffer.concat([header.bytes, ...parts]);
+    expect(sealed.byteLength).toBe(sealedFileLength(header, plain.byteLength));
+    expect((await collect(openFileStream(cut(sealed, 53), keyId, key))).equals(plain)).toBe(true);
+  });
+
+  it('refuses a part that stops inside a chunk when it is not the last', async () => {
+    const header = newSealedFileHeader(keyId, CHUNK);
+    await expect(
+      collect(sealFileChunks(cut(randomBytes(CHUNK + 1), 16), header, key, 0, false))
+    ).rejects.toThrow(RangeError);
+  });
+
+  it('does not open when its last part is missing', async () => {
+    const header = newSealedFileHeader(keyId, CHUNK);
+    const first = await collect(
+      sealFileChunks(cut(randomBytes(CHUNK * 2), 16), header, key, 0, false)
+    );
+    await expect(
+      collect(openFileStream(cut(Buffer.concat([header.bytes, first]), 50), keyId, key))
+    ).rejects.toThrow(DecryptionError);
   });
 });
 

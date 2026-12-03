@@ -170,6 +170,11 @@ export async function register() {
     // that took them went away. See lib/chat/artifact-bulk-job.ts.
     const { startBulkJobRecovery } = await import('@/lib/chat/artifact-bulk-job');
     startBulkJobRecovery();
+
+    // An upload in parts that nobody completed within a week is given up
+    // and its staged parts dropped. See lib/uploads/uploads.ts.
+    const { startUploadExpirySweep } = await import('@/lib/uploads/uploads');
+    startUploadExpirySweep();
   }
 }
 

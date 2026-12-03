@@ -59,7 +59,7 @@ const BLOBS =
   (process.env.BLOB_STORE_PROVIDER ?? 'local') === 'local'
     ? (process.env.BLOB_STORE_LOCAL_DIR ?? path.join(RESULTS, 'blobs'))
     : null;
-const SEALED_MAGIC = Buffer.from('renc2b\0', 'latin1');
+const SEALED_MAGIC = Buffer.from('renc3b\0', 'latin1');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 /** A first visit compiles the page on the dev server; a real upload extracts text. */
 const COLD = { timeout: 30_000 };
