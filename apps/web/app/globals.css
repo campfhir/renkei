@@ -865,6 +865,28 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-blue-600);
   text-decoration: underline;
 }
+/* A file of the checkout named in a reply (markdown.tsx's MarkdownLink): a
+ * press that opens it in the code pane, set in the code face so a path
+ * reads as one; where there is no pane, the same words as plain text. */
+.chat-markdown :is(.chat-file-link, .chat-file-ref) {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.chat-markdown .chat-file-link {
+  color: var(--color-blue-600);
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.chat-markdown .chat-file-link:hover,
+.chat-markdown .chat-file-link:focus-visible {
+  text-decoration-style: solid;
+}
+.chat-markdown :is(.chat-file-link, .chat-file-ref) code {
+  font-size: 1em;
+}
 .chat-markdown blockquote {
   border-left: 3px solid var(--color-gray-300);
   color: var(--color-gray-600);
@@ -1150,7 +1172,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .chat-markdown a {
+  :root:not([data-theme='light']) .chat-markdown :is(a, .chat-file-link) {
     color: var(--color-blue-400);
   }
   :root:not([data-theme='light']) .chat-markdown blockquote {
@@ -1214,7 +1236,7 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-:root[data-theme='dark'] .chat-markdown a {
+:root[data-theme='dark'] .chat-markdown :is(a, .chat-file-link) {
   color: var(--color-blue-400);
 }
 :root[data-theme='dark'] .chat-markdown blockquote {
@@ -1283,7 +1305,7 @@ input[type='number']::-webkit-inner-spin-button {
  * `.chat-markdown-user a` alone would still lose to
  * `:root[data-theme='dark'] .chat-markdown a` regardless of source order.
  */
-.chat-markdown.chat-markdown-user a {
+.chat-markdown.chat-markdown-user :is(a, .chat-file-link) {
   color: #fff;
   text-decoration-color: rgba(255, 255, 255, 0.6);
 }

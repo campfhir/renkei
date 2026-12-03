@@ -67,6 +67,13 @@ interface StatPayload {
   available: boolean;
 }
 
+/** A place in a file: lines and columns count from 1. */
+export interface FilePlace {
+  line: number;
+  column?: number | null;
+  endLine?: number | null;
+}
+
 export interface CodePaneHandle {
   tabs: string[];
   active: string | null;
@@ -78,7 +85,10 @@ export interface CodePaneHandle {
   dirtyPaths: string[];
   /** Files this browser saved from the pane, for the commit dialog's tags. */
   editedHere: ReadonlySet<string>;
-  open: (path: string) => void;
+  /** Show a file, at a place in it when one is given (a file reference pressed in a reply). */
+  open: (path: string, at?: FilePlace) => void;
+  /** The place last asked for, for the editor that has no Monaco to reveal it (code-editor.tsx). */
+  place: (FilePlace & { path: string; seq: number }) | null;
   close: (path: string) => void;
   activate: (path: string | null) => void;
   setText: (path: string, text: string) => void;
@@ -242,7 +252,7 @@ export function useCodePane({
     if (enabled && projectId) void refreshChanged();
   }, [enabled, projectId, refreshChanged]);
 
-  const open = useCallback(
+  const openTab = useCallback(
     (path: string) => {
       setTabs((current) => (current.includes(path) ? current : [...current, path]));
       setActive(path);
@@ -256,14 +266,34 @@ export function useCodePane({
 
   // One language server per language the worker has, started as files
   // of it are shown; a definition elsewhere opens that file here.
-  const openRef = useRef(open);
-  openRef.current = open;
+  const openRef = useRef(openTab);
+  openRef.current = openTab;
   const lsp = useLanguageServers({
     base,
     enabled: enabled && projectId !== null,
     checkoutReady: available,
     openFile: (path) => openRef.current(path),
   });
+
+  const [place, setPlace] = useState<CodePaneHandle['place']>(null);
+  const revealAt = lsp.revealAt;
+  const open = useCallback(
+    (path: string, at?: FilePlace) => {
+      openTab(path);
+      if (!at) return;
+      const column = at.column ?? 1;
+      const endLine = at.endLine ?? at.line;
+      // Monaco takes it from here; the text area reads `place`.
+      revealAt(path, {
+        startLineNumber: at.line,
+        startColumn: column,
+        endLineNumber: endLine,
+        endColumn: endLine === at.line ? column : 1,
+      });
+      setPlace((current) => ({ ...at, path, seq: (current?.seq ?? 0) + 1 }));
+    },
+    [openTab, revealAt]
+  );
 
   // Restored tabs need their files read once the pane is on screen.
   useEffect(() => {
@@ -446,6 +476,7 @@ export function useCodePane({
     dirtyPaths,
     editedHere,
     open,
+    place,
     close,
     activate: setActive,
     setText,

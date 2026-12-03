@@ -34,6 +34,7 @@ import { signIn, type Person } from './support/person';
 import { toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
 import { openToolsDialog } from './support/tools-dialog';
+import { hydrated } from './support/settle';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -738,6 +739,54 @@ test.describe('code projects', () => {
     await shot('code-pane-desktop-hidden.png');
     await main.getByRole('button', { name: 'Show the code' }).click();
     await expect(openFiles.getByRole('tab', { name: /billing\.ts/ })).toBeVisible();
+  });
+
+  test('a file named in a reply opens at its line in the code pane', async ({
+    page: desktop,
+    browser,
+    person,
+  }, testInfo) => {
+    // The phone the old `mobile` project was: a touch device (see above).
+    const mobile = testInfo.project.name === 'desktop-dark';
+    const page = mobile ? await phonePage(browser, person) : desktop;
+    const main = page.getByRole('main');
+    await runFirstTurn(page, ids, true);
+    // The reply names a file the way a code project's replies are told to:
+    // a Markdown link to the repository path, the line after the #.
+    await askAndWait(page.request, ids.seededChatId, {
+      text: scripted('Where is the retry cap?', [
+        { text: 'The cap is read in [src/billing.ts:3](src/billing.ts#L3).' },
+      ]),
+      llmModelId: ids.modelId,
+    });
+    await page.goto(`/chat/${ids.seededChatId}`);
+    await expect(page.getByRole('heading', { name: ids.seededChatTitle })).toBeVisible();
+    await hydrated(page);
+
+    const link = main.getByRole('button', { name: 'src/billing.ts:3' });
+    await expect(link).toHaveAttribute('title', 'Open src/billing.ts:3');
+    await link.click();
+
+    if (mobile) {
+      // A phone: the press switches to the Code tab, and the text area's
+      // caret is at the start of the third line.
+      const area = main.getByLabel('Contents of src/billing.ts');
+      await expect(area).toHaveValue(/MAX_ATTEMPTS/);
+      await expect
+        .poll(() =>
+          area.evaluate((element: HTMLTextAreaElement) => {
+            const before = element.value.slice(0, element.selectionStart);
+            return { line: before.split('\n').length, atLineStart: /(^|\n)$/.test(before) };
+          })
+        )
+        .toEqual({ line: 3, atLineStart: true });
+      return;
+    }
+    // Beside the chat: the file is a tab of the pane, with the cursor on line 3.
+    await expect(main.getByRole('tab', { name: /billing\.ts/ })).toBeVisible({ timeout: 20_000 });
+    await expect(main.locator('.monaco-editor .active-line-number')).toHaveText('3', {
+      timeout: 20_000,
+    });
   });
 
   test('the code pane: a language server behind the editor', async ({

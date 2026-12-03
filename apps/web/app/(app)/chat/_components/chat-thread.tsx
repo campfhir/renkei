@@ -110,6 +110,8 @@ import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import CodePane from '../../code/_components/code-pane';
 import { useCodePane } from '../../code/_components/use-code-pane';
+import { FileLinkProvider } from '@/components/file-link-context';
+import type { FileLink } from '@/lib/chat/file-links';
 import UploadIndicator from '@/components/uploads/upload-indicator';
 import { clientLogger } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
@@ -481,6 +483,20 @@ export default function ChatThread({
   const openInPane = useCallback(
     (path: string) => {
       openPaneFile(path);
+      if (paneMode === 'tabs') setPaneTab('code');
+      else if (!paneOpen) togglePane();
+    },
+    [openPaneFile, paneMode, paneOpen, togglePane]
+  );
+  // A file named in a reply (markdown.tsx's MarkdownLink) opens at its place.
+  const openFileLink = useCallback(
+    (link: FileLink) => {
+      openPaneFile(
+        link.path,
+        link.line === null
+          ? undefined
+          : { line: link.line, column: link.column, endLine: link.endLine }
+      );
       if (paneMode === 'tabs') setPaneTab('code');
       else if (!paneOpen) togglePane();
     },
@@ -1248,139 +1264,127 @@ export default function ChatThread({
     (lastTurn?.status === 'failed' || lastTurn?.status === 'interrupted');
 
   return (
-    <div ref={frameRef} className="flex h-full min-h-0 min-w-0">
-      {codePane && paneMode === 'split' && paneOpen ? (
-        <>
-          <div
-            style={{ width: `${Math.round(codeRatio * 1000) / 10}%` }}
-            className="flex min-w-0 shrink-0 flex-col"
-          >
-            {codePane}
-          </div>
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize the code pane"
-            onPointerDown={startResize}
-            className="w-1 shrink-0 cursor-col-resize border-r border-gray-200 hover:bg-blue-400 dark:border-gray-800 dark:hover:bg-blue-600"
-          />
-        </>
-      ) : null}
-      <div ref={chatColumnRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-          {backHref && !(codePane && paneMode === 'split' && paneOpen) ? (
-            <Link
-              href={backHref}
-              aria-label="Back to project"
-              title="Back to the project"
-              className={`${iconButtonClass('sm')} shrink-0`}
+    <FileLinkProvider value={codeProjectId ? openFileLink : null}>
+      <div ref={frameRef} className="flex h-full min-h-0 min-w-0">
+        {codePane && paneMode === 'split' && paneOpen ? (
+          <>
+            <div
+              style={{ width: `${Math.round(codeRatio * 1000) / 10}%` }}
+              className="flex min-w-0 shrink-0 flex-col"
             >
-              <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
-            </Link>
-          ) : null}
-          <ChatTitle
-            title={title}
-            project={
-              chat.projectId && chat.projectName
-                ? {
-                    id: chat.projectId,
-                    name: chat.projectName,
-                    href: projectHref(chat.projectId, chat.projectKind),
-                    branch,
+              {codePane}
+            </div>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize the code pane"
+              onPointerDown={startResize}
+              className="w-1 shrink-0 cursor-col-resize border-r border-gray-200 hover:bg-blue-400 dark:border-gray-800 dark:hover:bg-blue-600"
+            />
+          </>
+        ) : null}
+        <div ref={chatColumnRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
+            {backHref && !(codePane && paneMode === 'split' && paneOpen) ? (
+              <Link
+                href={backHref}
+                aria-label="Back to project"
+                title="Back to the project"
+                className={`${iconButtonClass('sm')} shrink-0`}
+              >
+                <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
+              </Link>
+            ) : null}
+            <ChatTitle
+              title={title}
+              project={
+                chat.projectId && chat.projectName
+                  ? {
+                      id: chat.projectId,
+                      name: chat.projectName,
+                      href: projectHref(chat.projectId, chat.projectKind),
+                      branch,
+                    }
+                  : null
+              }
+              canRename={isOwner}
+              onRename={rename}
+              /* No inline switcher here: the title bar has no reliable
+                 room for one (a wide viewport still narrows this column
+                 when the code pane sits beside it), so switching always
+                 goes through "Switch branch" in the overflow menu (the
+                 `overflow` items above) and this stays the plain
+                 read-only label ChatTitle renders on its own from
+                 `project.branch`. */
+            />
+            {chat.temporary ? (
+              <TemporaryChatMark chatId={chat.id} updatedAt={chat.updatedAt} running={running} />
+            ) : null}
+            {codePane ? (
+              paneMode === 'tabs' ? (
+                <div
+                  role="tablist"
+                  aria-label="Chat or code"
+                  className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
+                >
+                  {(['chat', 'code'] as const).map((which) => (
+                    <button
+                      key={which}
+                      type="button"
+                      role="tab"
+                      aria-selected={paneTab === which}
+                      aria-label={which === 'chat' ? 'Chat' : 'Code'}
+                      onClick={() => setPaneTab(which)}
+                      className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ${
+                        paneTab === which
+                          ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-gray-100'
+                          : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                      }`}
+                    >
+                      <Icon
+                        path={which === 'chat' ? ICONS.chat : ICONS.code}
+                        className="h-3.5 w-3.5"
+                      />
+                      {!compact ? <span>{which === 'chat' ? 'Chat' : 'Code'}</span> : null}
+                      {which === 'code' && pane.dirtyPaths.length > 0 ? (
+                        <span
+                          className={countClass('amber')}
+                          title={`${pane.dirtyPaths.length} file${pane.dirtyPaths.length === 1 ? '' : 's'} with unsaved edits`}
+                        >
+                          {pane.dirtyPaths.length}
+                        </span>
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={togglePane}
+                  aria-pressed={paneOpen}
+                  aria-label={paneOpen ? 'Hide the code' : 'Show the code'}
+                  title={
+                    paneOpen
+                      ? 'Hide the repository’s files'
+                      : 'Show the repository’s files beside the chat'
                   }
-                : null
-            }
-            canRename={isOwner}
-            onRename={rename}
-            /* No inline switcher here: the title bar has no reliable
-               room for one (a wide viewport still narrows this column
-               when the code pane sits beside it), so switching always
-               goes through "Switch branch" in the overflow menu (the
-               `overflow` items above) and this stays the plain
-               read-only label ChatTitle renders on its own from
-               `project.branch`. */
-          />
-          {chat.temporary ? (
-            <TemporaryChatMark chatId={chat.id} updatedAt={chat.updatedAt} running={running} />
-          ) : null}
-          {codePane ? (
-            paneMode === 'tabs' ? (
-              <div
-                role="tablist"
-                aria-label="Chat or code"
-                className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
-              >
-                {(['chat', 'code'] as const).map((which) => (
-                  <button
-                    key={which}
-                    type="button"
-                    role="tab"
-                    aria-selected={paneTab === which}
-                    aria-label={which === 'chat' ? 'Chat' : 'Code'}
-                    onClick={() => setPaneTab(which)}
-                    className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ${
-                      paneTab === which
-                        ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-gray-100'
-                        : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
-                    }`}
-                  >
-                    <Icon
-                      path={which === 'chat' ? ICONS.chat : ICONS.code}
-                      className="h-3.5 w-3.5"
-                    />
-                    {!compact ? <span>{which === 'chat' ? 'Chat' : 'Code'}</span> : null}
-                    {which === 'code' && pane.dirtyPaths.length > 0 ? (
-                      <span
-                        className={countClass('amber')}
-                        title={`${pane.dirtyPaths.length} file${pane.dirtyPaths.length === 1 ? '' : 's'} with unsaved edits`}
-                      >
-                        {pane.dirtyPaths.length}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={togglePane}
-                aria-pressed={paneOpen}
-                aria-label={paneOpen ? 'Hide the code' : 'Show the code'}
-                title={
-                  paneOpen
-                    ? 'Hide the repository’s files'
-                    : 'Show the repository’s files beside the chat'
-                }
-                className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
-                  paneOpen
-                    ? 'border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
-                    : 'border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900'
-                }`}
-              >
-                <Icon path={ICONS.code} className="h-4 w-4" />
-                {!compact ? <span>Code</span> : null}
-              </button>
-            )
-          ) : null}
-          <ArtifactsMenu artifacts={state.artifacts} />
-          {/* Uploads running from Add files (or a drop on the tree): shown
-              at every width, since the sends outlive the dialog. */}
-          <UploadIndicator compact={compact} />
-          {compact ? (
-            isOwner ? (
-              <ToolsDialog
-                selected={connectors}
-                onChange={changeConnectors}
-                locked={codeProjectId ? CODE_PROJECT_CONNECTORS : undefined}
-                kind={codeProjectId ? 'code' : 'chat'}
-                projectDefault={chat.projectToolConfig?.connectors ?? null}
-                chatId={chat.id}
-              />
-            ) : null
-          ) : (
-            <>
-              {codeProjectId ? <CodeChatButtons tools={codeTools} canEdit={isOwner} /> : null}
-              {isOwner ? (
+                  className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
+                    paneOpen
+                      ? 'border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
+                      : 'border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900'
+                  }`}
+                >
+                  <Icon path={ICONS.code} className="h-4 w-4" />
+                  {!compact ? <span>Code</span> : null}
+                </button>
+              )
+            ) : null}
+            <ArtifactsMenu artifacts={state.artifacts} />
+            {/* Uploads running from Add files (or a drop on the tree): shown
+                at every width, since the sends outlive the dialog. */}
+            <UploadIndicator compact={compact} />
+            {compact ? (
+              isOwner ? (
                 <ToolsDialog
                   selected={connectors}
                   onChange={changeConnectors}
@@ -1389,435 +1393,455 @@ export default function ChatThread({
                   projectDefault={chat.projectToolConfig?.connectors ?? null}
                   chatId={chat.id}
                 />
+              ) : null
+            ) : (
+              <>
+                {codeProjectId ? <CodeChatButtons tools={codeTools} canEdit={isOwner} /> : null}
+                {isOwner ? (
+                  <ToolsDialog
+                    selected={connectors}
+                    onChange={changeConnectors}
+                    locked={codeProjectId ? CODE_PROJECT_CONNECTORS : undefined}
+                    kind={codeProjectId ? 'code' : 'chat'}
+                    projectDefault={chat.projectToolConfig?.connectors ?? null}
+                    chatId={chat.id}
+                  />
+                ) : null}
+              </>
+            )}
+            <OverflowMenu items={overflow} />
+          </header>
+          {codeTools.modals}
+          {subagent ? (
+            <SubagentModal
+              chatId={chat.id}
+              toolUseId={subagent}
+              notStarted={
+                running &&
+                !state.messages.some((message) =>
+                  message.blocks.some(
+                    (block) => block.type === 'tool_result' && block.toolUseId === subagent
+                  )
+                )
+              }
+              isOwner={isOwner}
+              onClose={() => setSubagent(null)}
+            />
+          ) : null}
+
+          {codePane && paneMode === 'tabs' && paneTab === 'code' ? (
+            <div className="flex min-h-0 flex-1 flex-col">{codePane}</div>
+          ) : (
+            <>
+              {!isOwner ? (
+                <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  Shared by {chat.ownerName ?? 'its owner'} — you can read this chat and watch it
+                  live. Only the owner can continue it.
+                </div>
+              ) : null}
+
+              <MessageList
+                chatId={chat.id}
+                messages={state.messages}
+                pendingToolCalls={state.pendingToolCalls}
+                running={running}
+                turn={state.turn}
+                compaction={state.compaction}
+                promptActions={
+                  promptActionsOffered({ isOwner, running, sending })
+                    ? {
+                        onResend: (message) => sendDispatch({ type: 'resendAsked', message }),
+                        onEdit: (message) => sendDispatch({ type: 'editStarted', message }),
+                      }
+                    : null
+                }
+                permission={
+                  state.pendingPermission && running
+                    ? {
+                        pending: state.pendingPermission,
+                        canDecide: isOwner,
+                        onDecide: decidePermission,
+                      }
+                    : null
+                }
+                code={codeActions}
+                subagents={state.subagents}
+                artifacts={state.artifacts}
+                overlay={backgroundShown ? threadOverlay : null}
+                onShowSubagent={setSubagent}
+                onReplyToAgent={agentsOffered ? addressAgent : null}
+                onWidgetDecision={isOwner ? beginWidgetTurn : null}
+                onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}
+                onAskFromMockup={isOwner ? (text) => setOffered({ text }) : null}
+                speech={
+                  voice && speechQueue
+                    ? {
+                        playingKey: speech.state === 'idle' ? null : speech.owner,
+                        paused: speech.state === 'paused',
+                        onListen: listen,
+                        onPause: pauseReading,
+                        onResume: resumeReading,
+                        onStop: stopReading,
+                      }
+                    : null
+                }
+                empty={
+                  state.messages.length === 0 ? (
+                    <EmptyState
+                      hasModel={currentModel !== null}
+                      temporary={chat.temporary}
+                      agents={
+                        agentsOffered ? { projectId: chat.projectId, onAsk: addressAgent } : null
+                      }
+                    />
+                  ) : null
+                }
+              />
+
+              {canRetry ? (
+                <div className="px-4 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => lastPrompt.current && void submit(lastPrompt.current)}
+                    className={buttonClass('secondary', 'sm')}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : null}
+              {error ? (
+                <p
+                  role="alert"
+                  className="mx-4 mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                >
+                  {error}
+                </p>
+              ) : null}
+
+              {chat.keyUnavailable === 'delegation' || chat.keyUnavailable === 'not-enrolled' ? (
+                <div
+                  data-testid="chat-key-unavailable-notice"
+                  role="status"
+                  className="border-t border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                >
+                  <p>
+                    <span className="font-medium">
+                      {chat.keyUnavailable === 'not-enrolled'
+                        ? 'Your encryption key is not set up yet.'
+                        : 'Your encryption key is not connected to this session.'}
+                    </span>{' '}
+                    This chat cannot be read or continued until it is. Renkei reconnects it from
+                    this browser; if that does not happen within a moment, sign in again.
+                  </p>
+                  <div className="mt-2">
+                    <Link href={`/preferences/security`} className={buttonClass()}>
+                      Encryption key in Preferences
+                    </Link>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Floats over the foot of the thread, just above the message box. */}
+              <div className="relative h-0">
+                <BackgroundActivity
+                  chatId={chat.id}
+                  initial={initialChat.background ?? null}
+                  refreshKey={checkoutVersion}
+                  subagents={Object.keys(state.subagents).length}
+                  owner={isOwner}
+                  onOpenTasks={() => setTasksOpen(true)}
+                  onShowSubagent={setSubagent}
+                  jump={jumpOffered}
+                  onJumpToLatest={() => jumpToLatest.current?.()}
+                  onShown={setBackgroundShown}
+                />
+              </div>
+
+              {isOwner ? (
+                <Composer
+                  chatId={chat.id}
+                  draft={initialChat.draft}
+                  disabled={sending || models.length === 0}
+                  sendBlocked={currentModel?.limitReached ?? null}
+                  running={running}
+                  queue={queueView}
+                  onRemoveQueued={removeQueued}
+                  onClearQueue={() => sendDispatch({ type: 'queueCleared' })}
+                  uploads={uploadsEnabled}
+                  dropZone={chatColumnRef}
+                  massUploadThreshold={massUploadThreshold}
+                  onSubmit={onComposerSubmit}
+                  onCompact={queueOrCompact}
+                  editing={editing ? { text: promptTextOf(editing) } : null}
+                  offered={offered}
+                  onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
+                  project={
+                    chat.projectId
+                      ? { id: chat.projectId, name: chat.projectName ?? 'this project' }
+                      : null
+                  }
+                  pathCompletions={
+                    codeProjectId ? { projectId: codeProjectId, chatId: chat.id } : null
+                  }
+                  agents={
+                    agentsOffered
+                      ? {
+                          projectId: chat.projectId,
+                          addressRequest,
+                          // Only an empty chat takes `?agent=`: a reload later leaves it alone.
+                          preferAgentId: state.messages.length === 0 ? addressAgentId : null,
+                        }
+                      : null
+                  }
+                  onStop={stop}
+                  modelControl={
+                    <ModelSelect
+                      models={models}
+                      value={modelId}
+                      onChange={changeModel}
+                      thinking={thinking}
+                      onThinking={changeThinking}
+                      hasHistory={state.messages.length > 0}
+                      contextTokens={initialChat.contextTokens}
+                      onCompact={state.messages.length > 0 ? () => void queueOrCompact() : null}
+                      mode={
+                        codeProjectId
+                          ? {
+                              kind: 'auto',
+                              on: autoMode,
+                              onChange: (on) => void changeAutoMode(on),
+                              disabled: models.length === 0,
+                            }
+                          : temporaryOffered
+                            ? {
+                                kind: 'temporary',
+                                on: chat.temporary,
+                                onChange: (on) => void changeTemporary(on),
+                              }
+                            : null
+                      }
+                    />
+                  }
+                  modeControl={
+                    codeProjectId ? (
+                      <AutoModeToggle
+                        on={autoMode}
+                        onChange={changeAutoMode}
+                        disabled={models.length === 0}
+                      />
+                    ) : temporaryOffered ? (
+                      <TemporaryChatToggle on={chat.temporary} onChange={changeTemporary} />
+                    ) : null
+                  }
+                  dictation={
+                    voice
+                      ? {
+                          locale: voicePrefs.locale ?? voice.defaultLocale,
+                          detectLanguage: voicePrefs.detectLanguage,
+                          onHeard: setHeardLocale,
+                          accent: voicePrefs.userAccent,
+                          echoCancellation,
+                          microphone,
+                        }
+                      : null
+                  }
+                  voiceControl={
+                    voice && speechQueue ? (
+                      <VoiceMenu
+                        prefs={voicePrefs}
+                        defaults={{ voice: voice.defaultVoice, locale: voice.defaultLocale }}
+                        queueState={speech.state}
+                        levels={speechQueue}
+                        echoCancellation={echoCancellation}
+                        onEchoCancellation={changeEchoCancellation}
+                        microphone={microphone}
+                        onMicrophone={changeMicrophone}
+                        audioOutput={audioOutput}
+                        onAudioOutput={changeAudioOutput}
+                        onChange={changeVoicePrefs}
+                        onStopReading={stopReading}
+                        onStartVoiceMode={() => setVoiceMode(true)}
+                        onPrime={() => speechQueue.prime()}
+                        disabled={models.length === 0}
+                      />
+                    ) : null
+                  }
+                  voicePanel={
+                    voice && speechQueue
+                      ? (level) => (
+                          <VoiceMenu
+                            embedded={level}
+                            prefs={voicePrefs}
+                            defaults={{ voice: voice.defaultVoice, locale: voice.defaultLocale }}
+                            queueState={speech.state}
+                            levels={speechQueue}
+                            echoCancellation={echoCancellation}
+                            onEchoCancellation={changeEchoCancellation}
+                            microphone={microphone}
+                            onMicrophone={changeMicrophone}
+                            audioOutput={audioOutput}
+                            onAudioOutput={changeAudioOutput}
+                            onChange={changeVoicePrefs}
+                            onStopReading={stopReading}
+                            onStartVoiceMode={() => setVoiceMode(true)}
+                            onPrime={() => speechQueue.prime()}
+                            disabled={models.length === 0}
+                          />
+                        )
+                      : undefined
+                  }
+                  onVoiceOpen={speechQueue ? () => speechQueue.prime() : undefined}
+                />
               ) : null}
             </>
           )}
-          <OverflowMenu items={overflow} />
-        </header>
-        {codeTools.modals}
-        {subagent ? (
-          <SubagentModal
-            chatId={chat.id}
-            toolUseId={subagent}
-            notStarted={
-              running &&
-              !state.messages.some((message) =>
-                message.blocks.some(
-                  (block) => block.type === 'tool_result' && block.toolUseId === subagent
-                )
-              )
+        </div>
+        {voiceMode && voice && speechQueue ? (
+          <VoiceMode
+            locale={voicePrefs.locale ?? voice.defaultLocale}
+            detectLanguage={voicePrefs.detectLanguage}
+            onHeard={setHeardLocale}
+            queue={speechQueue}
+            queueState={speech.owner === LIVE_REPLY_OWNER ? speech.state : 'idle'}
+            running={running}
+            accent={voicePrefs.accent}
+            userAccent={voicePrefs.userAccent}
+            echoCancellation={echoCancellation}
+            microphone={microphone}
+            pushToTalk={voicePrefs.pushToTalk}
+            replyText={lastTurn ? replyProse(state.messages, lastTurn.id) : ''}
+            activity={voiceActivity}
+            thinking={voiceThinking}
+            permission={
+              state.pendingPermission && running
+                ? {
+                    pending: state.pendingPermission,
+                    canDecide: isOwner,
+                    onDecide: decidePermission,
+                  }
+                : null
             }
-            isOwner={isOwner}
-            onClose={() => setSubagent(null)}
+            queued={queue.length}
+            onSend={voiceSend}
+            onCorrect={correctVoiceSend}
+            onInterrupt={() => void stop()}
+            onClose={() => setVoiceMode(false)}
           />
         ) : null}
-
-        {codePane && paneMode === 'tabs' && paneTab === 'code' ? (
-          <div className="flex min-h-0 flex-1 flex-col">{codePane}</div>
-        ) : (
-          <>
-            {!isOwner ? (
-              <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-                Shared by {chat.ownerName ?? 'its owner'} — you can read this chat and watch it
-                live. Only the owner can continue it.
-              </div>
-            ) : null}
-
-            <MessageList
-              chatId={chat.id}
-              messages={state.messages}
-              pendingToolCalls={state.pendingToolCalls}
-              running={running}
-              turn={state.turn}
-              compaction={state.compaction}
-              promptActions={
-                promptActionsOffered({ isOwner, running, sending })
-                  ? {
-                      onResend: (message) => sendDispatch({ type: 'resendAsked', message }),
-                      onEdit: (message) => sendDispatch({ type: 'editStarted', message }),
-                    }
-                  : null
-              }
-              permission={
-                state.pendingPermission && running
-                  ? {
-                      pending: state.pendingPermission,
-                      canDecide: isOwner,
-                      onDecide: decidePermission,
-                    }
-                  : null
-              }
-              code={codeActions}
-              subagents={state.subagents}
-              artifacts={state.artifacts}
-              overlay={backgroundShown ? threadOverlay : null}
-              onShowSubagent={setSubagent}
-              onReplyToAgent={agentsOffered ? addressAgent : null}
-              onWidgetDecision={isOwner ? beginWidgetTurn : null}
-              onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}
-              onAskFromMockup={isOwner ? (text) => setOffered({ text }) : null}
-              speech={
-                voice && speechQueue
-                  ? {
-                      playingKey: speech.state === 'idle' ? null : speech.owner,
-                      paused: speech.state === 'paused',
-                      onListen: listen,
-                      onPause: pauseReading,
-                      onResume: resumeReading,
-                      onStop: stopReading,
-                    }
-                  : null
-              }
-              empty={
-                state.messages.length === 0 ? (
-                  <EmptyState
-                    hasModel={currentModel !== null}
-                    temporary={chat.temporary}
-                    agents={
-                      agentsOffered ? { projectId: chat.projectId, onAsk: addressAgent } : null
-                    }
-                  />
-                ) : null
-              }
-            />
-
-            {canRetry ? (
-              <div className="px-4 pb-1">
-                <button
-                  type="button"
-                  onClick={() => lastPrompt.current && void submit(lastPrompt.current)}
-                  className={buttonClass('secondary', 'sm')}
-                >
-                  Retry
-                </button>
-              </div>
-            ) : null}
-            {error ? (
-              <p
-                role="alert"
-                className="mx-4 mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
-              >
-                {error}
-              </p>
-            ) : null}
-
-            {chat.keyUnavailable === 'delegation' || chat.keyUnavailable === 'not-enrolled' ? (
-              <div
-                data-testid="chat-key-unavailable-notice"
-                role="status"
-                className="border-t border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
-              >
-                <p>
-                  <span className="font-medium">
-                    {chat.keyUnavailable === 'not-enrolled'
-                      ? 'Your encryption key is not set up yet.'
-                      : 'Your encryption key is not connected to this session.'}
-                  </span>{' '}
-                  This chat cannot be read or continued until it is. Renkei reconnects it from this
-                  browser; if that does not happen within a moment, sign in again.
-                </p>
-                <div className="mt-2">
-                  <Link href={`/preferences/security`} className={buttonClass()}>
-                    Encryption key in Preferences
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Floats over the foot of the thread, just above the message box. */}
-            <div className="relative h-0">
-              <BackgroundActivity
-                chatId={chat.id}
-                initial={initialChat.background ?? null}
-                refreshKey={checkoutVersion}
-                subagents={Object.keys(state.subagents).length}
-                owner={isOwner}
-                onOpenTasks={() => setTasksOpen(true)}
-                onShowSubagent={setSubagent}
-                jump={jumpOffered}
-                onJumpToLatest={() => jumpToLatest.current?.()}
-                onShown={setBackgroundShown}
-              />
-            </div>
-
-            {isOwner ? (
-              <Composer
-                chatId={chat.id}
-                draft={initialChat.draft}
-                disabled={sending || models.length === 0}
-                sendBlocked={currentModel?.limitReached ?? null}
-                running={running}
-                queue={queueView}
-                onRemoveQueued={removeQueued}
-                onClearQueue={() => sendDispatch({ type: 'queueCleared' })}
-                uploads={uploadsEnabled}
-                dropZone={chatColumnRef}
-                massUploadThreshold={massUploadThreshold}
-                onSubmit={onComposerSubmit}
-                onCompact={queueOrCompact}
-                editing={editing ? { text: promptTextOf(editing) } : null}
-                offered={offered}
-                onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
-                project={
-                  chat.projectId
-                    ? { id: chat.projectId, name: chat.projectName ?? 'this project' }
-                    : null
-                }
-                pathCompletions={
-                  codeProjectId ? { projectId: codeProjectId, chatId: chat.id } : null
-                }
-                agents={
-                  agentsOffered
-                    ? {
-                        projectId: chat.projectId,
-                        addressRequest,
-                        // Only an empty chat takes `?agent=`: a reload later leaves it alone.
-                        preferAgentId: state.messages.length === 0 ? addressAgentId : null,
-                      }
-                    : null
-                }
-                onStop={stop}
-                modelControl={
-                  <ModelSelect
-                    models={models}
-                    value={modelId}
-                    onChange={changeModel}
-                    thinking={thinking}
-                    onThinking={changeThinking}
-                    hasHistory={state.messages.length > 0}
-                    contextTokens={initialChat.contextTokens}
-                    onCompact={state.messages.length > 0 ? () => void queueOrCompact() : null}
-                    mode={
-                      codeProjectId
-                        ? {
-                            kind: 'auto',
-                            on: autoMode,
-                            onChange: (on) => void changeAutoMode(on),
-                            disabled: models.length === 0,
-                          }
-                        : temporaryOffered
-                          ? {
-                              kind: 'temporary',
-                              on: chat.temporary,
-                              onChange: (on) => void changeTemporary(on),
-                            }
-                          : null
-                    }
-                  />
-                }
-                modeControl={
-                  codeProjectId ? (
-                    <AutoModeToggle
-                      on={autoMode}
-                      onChange={changeAutoMode}
-                      disabled={models.length === 0}
-                    />
-                  ) : temporaryOffered ? (
-                    <TemporaryChatToggle on={chat.temporary} onChange={changeTemporary} />
-                  ) : null
-                }
-                dictation={
-                  voice
-                    ? {
-                        locale: voicePrefs.locale ?? voice.defaultLocale,
-                        detectLanguage: voicePrefs.detectLanguage,
-                        onHeard: setHeardLocale,
-                        accent: voicePrefs.userAccent,
-                        echoCancellation,
-                        microphone,
-                      }
-                    : null
-                }
-                voiceControl={
-                  voice && speechQueue ? (
-                    <VoiceMenu
-                      prefs={voicePrefs}
-                      defaults={{ voice: voice.defaultVoice, locale: voice.defaultLocale }}
-                      queueState={speech.state}
-                      levels={speechQueue}
-                      echoCancellation={echoCancellation}
-                      onEchoCancellation={changeEchoCancellation}
-                      microphone={microphone}
-                      onMicrophone={changeMicrophone}
-                      audioOutput={audioOutput}
-                      onAudioOutput={changeAudioOutput}
-                      onChange={changeVoicePrefs}
-                      onStopReading={stopReading}
-                      onStartVoiceMode={() => setVoiceMode(true)}
-                      onPrime={() => speechQueue.prime()}
-                      disabled={models.length === 0}
-                    />
-                  ) : null
-                }
-                voicePanel={
-                  voice && speechQueue
-                    ? (level) => (
-                        <VoiceMenu
-                          embedded={level}
-                          prefs={voicePrefs}
-                          defaults={{ voice: voice.defaultVoice, locale: voice.defaultLocale }}
-                          queueState={speech.state}
-                          levels={speechQueue}
-                          echoCancellation={echoCancellation}
-                          onEchoCancellation={changeEchoCancellation}
-                          microphone={microphone}
-                          onMicrophone={changeMicrophone}
-                          audioOutput={audioOutput}
-                          onAudioOutput={changeAudioOutput}
-                          onChange={changeVoicePrefs}
-                          onStopReading={stopReading}
-                          onStartVoiceMode={() => setVoiceMode(true)}
-                          onPrime={() => speechQueue.prime()}
-                          disabled={models.length === 0}
-                        />
-                      )
-                    : undefined
-                }
-                onVoiceOpen={speechQueue ? () => speechQueue.prime() : undefined}
-              />
-            ) : null}
-          </>
-        )}
-      </div>
-      {voiceMode && voice && speechQueue ? (
-        <VoiceMode
-          locale={voicePrefs.locale ?? voice.defaultLocale}
-          detectLanguage={voicePrefs.detectLanguage}
-          onHeard={setHeardLocale}
-          queue={speechQueue}
-          queueState={speech.owner === LIVE_REPLY_OWNER ? speech.state : 'idle'}
-          running={running}
-          accent={voicePrefs.accent}
-          userAccent={voicePrefs.userAccent}
-          echoCancellation={echoCancellation}
-          microphone={microphone}
-          pushToTalk={voicePrefs.pushToTalk}
-          replyText={lastTurn ? replyProse(state.messages, lastTurn.id) : ''}
-          activity={voiceActivity}
-          thinking={voiceThinking}
-          permission={
-            state.pendingPermission && running
-              ? { pending: state.pendingPermission, canDecide: isOwner, onDecide: decidePermission }
-              : null
-          }
-          queued={queue.length}
-          onSend={voiceSend}
-          onCorrect={correctVoiceSend}
-          onInterrupt={() => void stop()}
-          onClose={() => setVoiceMode(false)}
-        />
-      ) : null}
-      {confirmResend ? (
-        <Modal
-          title="Resend this message?"
-          onClose={() => sendDispatch({ type: 'resendDismissed' })}
-        >
-          <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
-            The message is sent again as it was. Every reply after it, and any files those replies
-            produced, are removed.
-          </p>
-          <DialogFooter
-            busy={sending}
-            error={null}
-            label="Resend"
-            onCancel={() => sendDispatch({ type: 'resendDismissed' })}
-            onConfirm={() => {
-              const message = confirmResend;
-              sendDispatch({ type: 'resendDismissed' });
-              void resend(message, null);
-            }}
-          />
-        </Modal>
-      ) : null}
-      {moving ? (
-        <MoveChatDialog
-          chatId={chat.id}
-          currentProjectId={chat.projectId}
-          onMoved={(project) => {
-            setMoving(false);
-            // The page holds its own copy of the chat: the header follows at once.
-            setChat((current) => ({
-              ...current,
-              projectId: project?.id ?? null,
-              projectName: project?.name ?? null,
-              projectKind: project ? 'chat' : null,
-            }));
-            router.refresh();
-          }}
-          onClose={() => setMoving(false)}
-        />
-      ) : null}
-      {tasksOpen ? (
-        <TasksDialog
-          chatId={chat.id}
-          chatTitle={chat.title}
-          isOwner={isOwner}
-          onClose={() => setTasksOpen(false)}
-        />
-      ) : null}
-      {share ? (
-        <ShareModal
-          kind="chat"
-          resourceId={chat.id}
-          title={`Share “${chat.title ?? 'New chat'}”`}
-          onClose={() => setShare(false)}
-        />
-      ) : null}
-      {manageDialog === 'rename' ? (
-        <Modal title="Rename chat" onClose={() => sendDispatch({ type: 'dialogClosed' })}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void runManage(async () => {
-                const request = renameRequest(renameDraft);
-                if ('error' in request) return request;
-                const saved = await rename(request.title);
-                return { error: saved ? null : 'The chat could not be renamed.' };
-              });
-            }}
-            className="space-y-3"
+        {confirmResend ? (
+          <Modal
+            title="Resend this message?"
+            onClose={() => sendDispatch({ type: 'resendDismissed' })}
           >
-            <input
-              autoFocus
-              value={renameDraft}
-              onChange={(event) => sendDispatch({ type: 'renameTyped', text: event.target.value })}
-              maxLength={200}
-              className={fieldClass('sm')}
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+              The message is sent again as it was. Every reply after it, and any files those replies
+              produced, are removed.
+            </p>
+            <DialogFooter
+              busy={sending}
+              error={null}
+              label="Resend"
+              onCancel={() => sendDispatch({ type: 'resendDismissed' })}
+              onConfirm={() => {
+                const message = confirmResend;
+                sendDispatch({ type: 'resendDismissed' });
+                void resend(message, null);
+              }}
             />
+          </Modal>
+        ) : null}
+        {moving ? (
+          <MoveChatDialog
+            chatId={chat.id}
+            currentProjectId={chat.projectId}
+            onMoved={(project) => {
+              setMoving(false);
+              // The page holds its own copy of the chat: the header follows at once.
+              setChat((current) => ({
+                ...current,
+                projectId: project?.id ?? null,
+                projectName: project?.name ?? null,
+                projectKind: project ? 'chat' : null,
+              }));
+              router.refresh();
+            }}
+            onClose={() => setMoving(false)}
+          />
+        ) : null}
+        {tasksOpen ? (
+          <TasksDialog
+            chatId={chat.id}
+            chatTitle={chat.title}
+            isOwner={isOwner}
+            onClose={() => setTasksOpen(false)}
+          />
+        ) : null}
+        {share ? (
+          <ShareModal
+            kind="chat"
+            resourceId={chat.id}
+            title={`Share “${chat.title ?? 'New chat'}”`}
+            onClose={() => setShare(false)}
+          />
+        ) : null}
+        {manageDialog === 'rename' ? (
+          <Modal title="Rename chat" onClose={() => sendDispatch({ type: 'dialogClosed' })}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void runManage(async () => {
+                  const request = renameRequest(renameDraft);
+                  if ('error' in request) return request;
+                  const saved = await rename(request.title);
+                  return { error: saved ? null : 'The chat could not be renamed.' };
+                });
+              }}
+              className="space-y-3"
+            >
+              <input
+                autoFocus
+                value={renameDraft}
+                onChange={(event) =>
+                  sendDispatch({ type: 'renameTyped', text: event.target.value })
+                }
+                maxLength={200}
+                className={fieldClass('sm')}
+              />
+              <DialogFooter
+                busy={manageBusy}
+                error={manageError}
+                label="Rename"
+                onCancel={() => sendDispatch({ type: 'dialogClosed' })}
+              />
+            </form>
+          </Modal>
+        ) : null}
+        {manageDialog === 'delete' ? (
+          <Modal title="Delete chat" onClose={() => sendDispatch({ type: 'dialogClosed' })}>
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+              This deletes the chat, its messages and its files for everyone it was shared with.
+            </p>
             <DialogFooter
               busy={manageBusy}
               error={manageError}
-              label="Rename"
+              label="Delete"
+              danger
               onCancel={() => sendDispatch({ type: 'dialogClosed' })}
+              onConfirm={deleteChat}
             />
-          </form>
-        </Modal>
-      ) : null}
-      {manageDialog === 'delete' ? (
-        <Modal title="Delete chat" onClose={() => sendDispatch({ type: 'dialogClosed' })}>
-          <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
-            This deletes the chat, its messages and its files for everyone it was shared with.
-          </p>
-          <DialogFooter
-            busy={manageBusy}
-            error={manageError}
-            label="Delete"
-            danger
-            onCancel={() => sendDispatch({ type: 'dialogClosed' })}
-            onConfirm={deleteChat}
+          </Modal>
+        ) : null}
+        {manageDialog === 'branch' && codeProjectId ? (
+          <BranchPickerModal
+            projectId={codeProjectId}
+            chatId={chat.id}
+            branch={branch}
+            onClose={() => sendDispatch({ type: 'dialogClosed' })}
+            onSwitched={setBranchOverride}
           />
-        </Modal>
-      ) : null}
-      {manageDialog === 'branch' && codeProjectId ? (
-        <BranchPickerModal
-          projectId={codeProjectId}
-          chatId={chat.id}
-          branch={branch}
-          onClose={() => sendDispatch({ type: 'dialogClosed' })}
-          onSwitched={setBranchOverride}
-        />
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </FileLinkProvider>
   );
 }
 
