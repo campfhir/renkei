@@ -259,9 +259,7 @@ describe("a server's picture", () => {
     expect(iconTypeOf(bytes(0, 0, 1, 0, 1, 0))).toBe('image/x-icon');
     expect(iconTypeOf(text('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('image/svg+xml');
     expect(
-      iconTypeOf(
-        text('\ufeff<?xml version="1.0"?><!-- a --><!-- b -->\n<!DOCTYPE svg>\n<SVG>')
-      )
+      iconTypeOf(text('\ufeff<?xml version="1.0"?><!-- a --><!-- b -->\n<!DOCTYPE svg>\n<SVG>'))
     ).toBe('image/svg+xml');
     expect(iconTypeOf(text('<?xml version="1.0"?>\n<!-- mark -->\n<svg viewBox="0 0 1 1">'))).toBe(
       'image/svg+xml'
