@@ -472,23 +472,19 @@ Each step leaves the app working and can merge alone.
 - A stored file outlives its chat and is deleted by its owner.
 - Moving a stored file is a background transfer that can pause and
   resume; a download resumes through `Range`.
+- The storage allowance defaults to 100GB per person; 0 means no limit.
+  There is no organization-wide total.
+- Transfers run in the general `apps/worker`, a small fixed number at
+  once per instance; they move to a worker of their own if they crowd
+  other work.
+- When a person's sign-in or key delegation lapses during an upload or
+  a transfer, it pauses, keeps what is stored, and carries on when they
+  sign in again.
+- Code project files are bounded by the workspace's size only, not by
+  `maxUploadBytes`.
 
 ## Open questions
 
-1. **The allowance's default** (proposed 100GB per person, 0 for no
-   limit), and whether an organization-wide total is wanted as well.
-2. **Which worker runs transfers.** A transfer holds a connection to
-   the store and one to the destination for hours. Proposed: the
-   general `apps/worker`, with a small fixed number of transfers at
-   once per instance; a worker of its own if that crowds other work.
-3. **Integrity of a part in transit.** TLS and the exact length check
+1. **Integrity of a part in transit.** TLS and the exact length check
    are what this design relies on. A per-part checksum header could be
    added, but hashing 100 MiB in the browser holds the part in memory.
-4. **Session lifetime during a long upload.** Each part resolves the
-   person's key through the delegate. If their delegation or session
-   lapses mid-upload the parts fail and the upload pauses until they
-   sign in again; the stored parts are kept. Confirm that is acceptable
-   for an upload that runs for days.
-5. **Code project files.** They live in the sandbox workspace, so their
-   ceiling is the workspace's size. Should the route also honour
-   `maxUploadBytes`, or only the workspace's limit?
