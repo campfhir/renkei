@@ -186,6 +186,22 @@ test('a stored file is put into a checkout in the background and shows in its tr
         'transfers-phone.png'
       ),
     });
+
+    // ── The project's own transfers sit above its file tree, in the chat ──
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    const inPane = page.getByRole('main').getByRole('region', { name: 'Transfers' });
+    await expect(
+      inPane.getByRole('listitem').filter({ hasText: `data/ledger-${tag}.txt` })
+    ).toContainText('Done');
+    await expect(
+      inPane.getByRole('listitem').filter({ hasText: `worker-away/ledger-${tag}.txt` })
+    ).toContainText('Cancelled');
+    const scoped = await (
+      await page.request.get(`/api/transfers?projectId=${randomUUID()}`)
+    ).json();
+    expect(scoped.transfers).toEqual([]);
   } finally {
     await removeModel(page.request, modelId);
   }

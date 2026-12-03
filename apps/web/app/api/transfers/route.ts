@@ -1,6 +1,7 @@
 /**
- * The person's transfers: stored files on their way into a workspace in
- * the background, the newest first (lib/transfers/transfers.ts).
+ * The person's transfers: stored files on their way somewhere in the
+ * background, the newest first (lib/transfers/transfers.ts).
+ * `?projectId=` keeps those into one code project's checkout.
  */
 
 import type { NextRequest } from 'next/server';
@@ -13,5 +14,8 @@ export const runtime = 'nodejs';
 export async function GET(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
-  return NextResponse.json({ transfers: await listTransfers(ready.context.session.subject) });
+  const projectId = request.nextUrl.searchParams.get('projectId');
+  return NextResponse.json({
+    transfers: await listTransfers(ready.context.session.subject, { projectId }),
+  });
 }

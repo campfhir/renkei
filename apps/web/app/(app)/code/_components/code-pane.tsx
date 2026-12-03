@@ -38,6 +38,7 @@ import CommitDialog, { FileDiffInline } from './commit-dialog';
 import DiffView, { Counts } from './diff-view';
 import NotebookView from './notebook-view';
 import RepoTree, { type FileMark, type RepoTreeHandle } from './repo-tree';
+import TransfersPanel from '@/app/(app)/chat/_components/transfers-panel';
 import type { CodePaneFile, CodePaneHandle } from './use-code-pane';
 import type { LanguageServersHandle, LanguageServerStatus } from './use-language-servers';
 import { buttonClass, countClass, iconButtonClass } from '@renkei/ui';
@@ -265,6 +266,13 @@ export default function CodePane({
           <span className="truncate font-mono normal-case tracking-normal">{pane.branch}</span>
         </h3>
       ) : null}
+      {/* Large files on their way into this checkout; nothing when there are none. */}
+      <div className="mb-2 empty:hidden">
+        <TransfersPanel
+          source={`/api/transfers?projectId=${encodeURIComponent(projectId)}`}
+          refreshKey={refreshKey}
+        />
+      </div>
       <h3 className="mb-1 flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
         <span className="flex-1">Files</span>
         {canEdit && pane.available ? (

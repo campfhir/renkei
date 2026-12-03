@@ -74,7 +74,8 @@ export async function proxy(request: NextRequest) {
 
 /**
  * Every path but Next's static files, and but the parts of an upload
- * (`/api/uploads/{id}/parts/{n}`): Next holds the whole body of a request
+ * (`/api/uploads/{id}/parts/{n}`, and an upload slot's,
+ * `/api/upload/{slot}/parts/{n}`): Next holds the whole body of a request
  * the proxy runs on in memory, and a part is up to 100 MiB sent several
  * at a time. A part's route checks its own ids, and what was uploaded is
  * logged when the upload starts and completes (lib/uploads/uploads.ts).

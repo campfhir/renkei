@@ -32,7 +32,7 @@ import { getOrgSettings } from '@renkei/settings';
 import { readableByteSize } from '@/lib/byte-size';
 import { slotStreams } from '@/lib/uploads/slot-plan';
 import { bearerOf } from './bearer';
-import { slotPage } from './page';
+import { slotPage } from './slot-page';
 
 async function directLimit(): Promise<number> {
   const settings = await getOrgSettings();

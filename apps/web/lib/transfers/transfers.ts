@@ -238,10 +238,19 @@ export function startDriveTransfer(
   });
 }
 
-/** The person's transfers, the newest first. */
-export async function listTransfers(subject: string): Promise<TransferView[]> {
+/**
+ * The person's transfers, the newest first: all of them, or those into
+ * one code project's checkout (the list in its code pane).
+ */
+export async function listTransfers(
+  subject: string,
+  only: { projectId?: string | null } = {}
+): Promise<TransferView[]> {
   const records = await getDataStore().fileTransfers.listByOwner(subject, TRANSFER_LIST_LIMIT);
-  return records.map(transferView);
+  const wanted = only.projectId
+    ? records.filter((record) => record.destination.projectId === only.projectId)
+    : records;
+  return wanted.map(transferView);
 }
 
 /** One of the person's transfers; anyone else's reads as not there. */
