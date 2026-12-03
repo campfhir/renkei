@@ -1838,6 +1838,32 @@ export interface ToolCalls {
   tool: string;
 }
 
+export interface UploadParts {
+  part_index: number;
+  upload_id: string;
+}
+
+export interface Uploads {
+  artifact_id: string;
+  blob_key: string;
+  chat_id: string | null;
+  completed_at: Timestamp | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  filename: string;
+  header: string;
+  id: string;
+  key_kind: string;
+  mode: string | null;
+  owner_subject: string;
+  part_bytes: number;
+  part_count: number;
+  project_id: string | null;
+  size_bytes: Int8;
+  status: Generated<string>;
+}
+
 export interface UploadSlots {
   account_id: string;
   completed_at: Timestamp | null;
@@ -2059,7 +2085,9 @@ export interface DB {
   tool_calls: ToolCalls;
   image_usage: ImageUsage;
   document_usage: DocumentUsage;
+  upload_parts: UploadParts;
   upload_slots: UploadSlots;
+  uploads: Uploads;
   user_encryption_keys: UserEncryptionKeys;
   user_preferences: UserPreferences;
   voice_usage: VoiceUsage;

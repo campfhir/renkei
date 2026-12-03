@@ -52,6 +52,7 @@ export interface EditableSettings {
   logLevel: LogLevel;
   maxJqlResults: number;
   maxAttachmentBytes: number;
+  maxUploadBytes: number;
   massUploadThreshold: number;
   rateLimitPerUserPerMinute: number;
   accessTokenTtlMinutes: number;

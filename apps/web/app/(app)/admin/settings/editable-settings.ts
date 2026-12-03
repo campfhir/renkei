@@ -19,6 +19,7 @@ export function editableSettings(settings: OrgSettings): EditableSettings {
     logLevel: settings.logLevel,
     maxJqlResults: settings.maxJqlResults,
     maxAttachmentBytes: settings.maxAttachmentBytes,
+    maxUploadBytes: settings.maxUploadBytes,
     massUploadThreshold: settings.massUploadThreshold,
     rateLimitPerUserPerMinute: settings.rateLimitPerUserPerMinute,
     accessTokenTtlMinutes: settings.accessTokenTtlMinutes,

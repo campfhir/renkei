@@ -7,6 +7,8 @@ describe('parseByteSize', () => {
     expect(parseByteSize('100mb')).toBe(104_857_600);
     expect(parseByteSize('2GB')).toBe(2_147_483_648);
     expect(parseByteSize('512KB')).toBe(524_288);
+    expect(parseByteSize('4TB')).toBe(4_398_046_511_104);
+    expect(parseByteSize('1.5tb')).toBe(1_649_267_441_664);
   });
 
   it('allows a space before the unit and decimal sizes', () => {
@@ -34,6 +36,9 @@ describe('formatByteSize', () => {
     expect(formatByteSize(104_857_600)).toBe('100MB');
     expect(formatByteSize(2_147_483_648)).toBe('2GB');
     expect(formatByteSize(524_288)).toBe('512KB');
+    expect(formatByteSize(4_398_046_511_104)).toBe('4TB');
+    // 1.5TB is not a whole number of terabytes: the next unit down says it.
+    expect(formatByteSize(1_649_267_441_664)).toBe('1536GB');
   });
 
   it('falls back to bytes when no unit fits exactly', () => {

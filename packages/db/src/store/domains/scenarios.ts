@@ -65,6 +65,7 @@ import { toolUsageScenarios } from './tool-usage/scenarios';
 import { tokenLimitScenarios } from './token-limits/scenarios';
 import { knowledgeChunkScenarios } from './knowledge-chunks/scenarios';
 import { uploadSlotScenarios } from './upload-slots/scenarios';
+import { uploadScenarios } from './uploads/scenarios';
 import { chatTurnEngineScenarios } from './chat-threads/engine-scenarios';
 import { platformSettingScenarios } from './platform-settings/scenarios';
 import { userKeyScenarios } from './user-keys/scenarios';
@@ -170,6 +171,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...pendingSigninScenarios,
   ...webhookSubscriptionScenarios,
   ...uploadSlotScenarios,
+  ...uploadScenarios,
   ...chatTurnEngineScenarios,
   ...platformSettingScenarios,
   ...userKeyScenarios,

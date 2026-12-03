@@ -39,6 +39,7 @@ const STORED: EditableSettings = {
   logLevel: 'info',
   maxJqlResults: 100,
   maxAttachmentBytes: 20 * MB,
+  maxUploadBytes: 20 * MB,
   massUploadThreshold: 20,
   rateLimitPerUserPerMinute: 120,
   accessTokenTtlMinutes: 60,

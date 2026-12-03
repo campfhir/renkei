@@ -124,7 +124,17 @@ export interface OrgSettings {
    */
   sandboxScriptsAllowNetwork: boolean;
   maxJqlResults: number;
+  /**
+   * The direct attachment limit: the largest file held whole in memory, to
+   * be read into a prompt, have its text extracted, or go to a connector.
+   */
   maxAttachmentBytes: number;
+  /**
+   * The largest file the store takes at all, sent in parts and never held
+   * whole (docs/streaming-uploads-design.md). Never below the direct
+   * limit, which is also what it is until an operator raises it.
+   */
+  maxUploadBytes: number;
   /**
    * A chat upload of more files than this is a mass upload: the composer
    * warns first, the prompt carries a manifest instead of each file's text,
@@ -470,6 +480,7 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   sandboxScriptsAllowNetwork: false,
   maxJqlResults: 100,
   maxAttachmentBytes: 20_971_520, // 20MB
+  maxUploadBytes: 20_971_520, // the direct limit, until raised
   massUploadThreshold: 10,
   rateLimitPerUserPerMinute: 60,
   accessTokenTtlMinutes: 60,
@@ -620,6 +631,10 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
     ),
     maxJqlResults: Number(coerce(stored.get('max_jql_results'), d.maxJqlResults)),
     maxAttachmentBytes: Number(coerce(stored.get('max_attachment_bytes'), d.maxAttachmentBytes)),
+    maxUploadBytes: Math.max(
+      Number(coerce(stored.get('max_attachment_bytes'), d.maxAttachmentBytes)),
+      Number(coerce(stored.get('max_upload_bytes'), d.maxUploadBytes))
+    ),
     massUploadThreshold: Number(coerce(stored.get('mass_upload_threshold'), d.massUploadThreshold)),
     rateLimitPerUserPerMinute: Number(
       coerce(stored.get('rate_limit_per_user_per_minute'), d.rateLimitPerUserPerMinute)
@@ -795,6 +810,7 @@ export async function setOrgSettings(
     ['sandbox_scripts_allow_network', updates.sandboxScriptsAllowNetwork],
     ['max_jql_results', updates.maxJqlResults],
     ['max_attachment_bytes', updates.maxAttachmentBytes],
+    ['max_upload_bytes', updates.maxUploadBytes],
     ['mass_upload_threshold', updates.massUploadThreshold],
     ['rate_limit_per_user_per_minute', updates.rateLimitPerUserPerMinute],
     ['access_token_ttl_minutes', updates.accessTokenTtlMinutes],

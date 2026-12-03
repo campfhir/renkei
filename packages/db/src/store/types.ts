@@ -107,6 +107,7 @@ export type * from './domains/knowledge-chunks';
 export type * from './domains/pending-signins';
 export type * from './domains/webhook-subscriptions';
 export type * from './domains/upload-slots';
+export type * from './domains/uploads';
 export type * from './domains/platform-settings';
 export type * from './domains/user-keys';
 export type * from './domains/queues';
