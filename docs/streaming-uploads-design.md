@@ -18,7 +18,46 @@ parts at a time, a failed part sent again up to four times
 picking it up after a page reload (the server keeps what it has for a
 week and answers which parts are in, but no screen asks), and replacing
 an existing artifact through an upload in parts (replace stays one-shot,
-within the direct limit). The rest is proposed.
+within the direct limit).
+
+Steps 4 and 5 are built for one destination, a code project's checkout:
+
+- **Step 4, the checkout.** The sandbox worker takes a file in pieces at
+  offsets (`/v1/workspaces/upload-part`: a partial file beside the
+  checkout, its own length the truth, renamed into place at the end);
+  `sbWorkspaceUploadPart` streams a piece to it; the code add-files
+  modal sends pieces of 8 MiB (`lib/uploads/pieces.ts`), so a file put
+  into a checkout is bounded by the workspace's size, not 50 MiB.
+- **Step 5, transfers.** The `file_transfers` table and store domain;
+  the `filetransfers/move` handler in `apps/worker`
+  (`handlers/file-transfers.ts`); the routes that start one
+  (`POST /api/code/projects/{id}/transfers`, and under a chat), list
+  them (`GET /api/transfers`) and pause, resume or cancel one
+  (`POST /api/transfers/{id}`); the `code_add_chat_file` tool; and the
+  transfers list on the Artifacts page (`transfers-panel.model.ts`).
+
+Three things were built differently from what this document first said,
+and the sections below still describe the first idea in places:
+
+- **The sandbox destination is a code workspace's checkout**, not the
+  chat's scratch space: `chat_attach_to_sandbox` writes to scratch,
+  which is 200 MB, so a large file has nowhere to go there.
+- **A transfer rides the events queue in slices.** One delivery moves
+  pieces for up to four minutes, inside the queue's ten-minute lease,
+  then queues the next slice; there is no long-running claim. The row's
+  offset is written after every piece (32 MiB), which is what the list
+  shows.
+- **A lapsed sign-in pauses a transfer and it stays paused** until the
+  person resumes it; it does not resume by itself.
+
+Not built yet: shares, OneDrive/SharePoint and OnBase as streaming
+destinations (a write through the delegate is buffered up to 512 MiB, so
+these need ranged requests of a few MiB each); the executor signature;
+upload slots over the direct limit; `pipeBody`; a copy as a transfer;
+Cancel removing the partial file (the worker has the verb, nothing
+calls it; a partial is pruned after a week); cancelling a transfer that
+has made no progress for 7 days; the list in the code pane; speed in
+the list. Steps 6 and 7 are not started.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment
