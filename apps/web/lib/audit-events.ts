@@ -166,6 +166,8 @@ export type AuditAction =
   | 'code.previews.stopped'
   | 'code.previews.opened'
   | 'code.files.uploaded'
+  /** A stored file started on its way into a checkout in the background (lib/transfers). */
+  | 'code.files.transfer_started'
   /** A file or folder of a checkout, or the whole checkout, downloaded as the person's offline copy. */
   | 'code.files.downloaded'
   /** A file saved from the code pane into the checkout, uncommitted. */

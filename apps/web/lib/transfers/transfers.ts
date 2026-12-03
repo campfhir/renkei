@@ -1,0 +1,205 @@
+/**
+ * Transfers: a stored file put somewhere else in the background
+ * (docs/streaming-uploads-design.md, "Transfers"). This starts one, lists
+ * a person's, and applies pause, resume and cancel; the moving is the
+ * worker's (apps/worker/src/handlers/file-transfers.ts), told by a
+ * message on the events queue that names the row.
+ *
+ * A transfer is its starter's: only they see it and act on it. Whether
+ * they may read the file and write to the destination is decided when it
+ * starts, by the caller for the destination (a code project's route or
+ * tool) and here for the file.
+ */
+
+import { randomUUID } from 'node:crypto';
+import { getDataStore, type ActorFields, type FileTransferRecord } from '@renkei/db';
+import { webhookEventsQueue } from '@renkei/queue';
+import { isString } from '@renkei/guards';
+import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
+import { isUuid } from '@/lib/uuid';
+import { logger } from '@/lib/logger';
+import type { UploadOutcome, UploadRefusal } from '@/lib/uploads/uploads';
+import {
+  moveFor,
+  refusalFor,
+  transferStatus,
+  type TransferAction,
+  type TransferView,
+} from './transfers.model';
+
+const COMPONENT = 'transfers';
+
+/** How many of a person's transfers the list shows, the newest first. */
+export const TRANSFER_LIST_LIMIT = 100;
+
+const ok = <T>(val: T): UploadOutcome<T> => ({ ok: true, val });
+const refused = (status: number, code: string, message: string) => {
+  const refusal: UploadRefusal = { status, code, message };
+  return { ok: false as const, refusal };
+};
+
+/** Log attributes naming who is acting: `who(session)`, or a tool's caller fields. */
+export type Acting = ActorFields;
+
+function enqueue(transferId: string) {
+  return webhookEventsQueue().producer.enqueue({
+    source: 'filetransfers',
+    type: 'move',
+    payload: { transferId },
+    // A transfer's slices never overlap, whoever queued them.
+    orderingKey: `filetransfer:${transferId}`,
+  });
+}
+
+export function transferView(record: FileTransferRecord): TransferView {
+  const { path, projectName } = record.destination;
+  const place = isString(path) ? path : 'a workspace';
+  return {
+    id: record.id,
+    filename: record.filename,
+    sizeBytes: record.sizeBytes,
+    offsetBytes: record.offsetBytes,
+    status: transferStatus(record.status),
+    reason: record.reason,
+    destination: isString(projectName) ? `${place} in ${projectName}` : place,
+    createdAt: record.createdAt.toISOString(),
+    finishedAt: record.finishedAt ? record.finishedAt.toISOString() : null,
+  };
+}
+
+/**
+ * Starts moving one of the person's readable files into a code project's
+ * checkout at `path`. The caller has already decided they may write
+ * there and found the checkout.
+ */
+export async function startWorkspaceTransfer(
+  acting: Acting,
+  input: {
+    artifactId: string;
+    projectId: string;
+    projectName: string;
+    workspaceId: string;
+    path: string;
+    /** The chat to tell when it ends, when a chat asked. */
+    chatId?: string | null;
+  }
+): Promise<UploadOutcome<TransferView>> {
+  if (!isUuid(input.artifactId)) return refused(404, 'not-found', 'No such file.');
+  const access = await resolveArtifactAccess(acting.subject, input.artifactId, input.projectId);
+  if (!access) return refused(404, 'not-found', 'No such file.');
+  // Resolving the cipher also mends a missing wrapping of the key for
+  // this person, which is how the worker will open it.
+  if (access.cipher.unavailable) {
+    return refused(
+      409,
+      'locked',
+      'The file cannot be opened right now. Sign in again, then try once more.'
+    );
+  }
+  const transfers = getDataStore().fileTransfers;
+  const id = randomUUID();
+  await transfers.create({
+    id,
+    ownerSubject: acting.subject,
+    artifactId: access.row.id,
+    destinationKind: 'workspace',
+    destination: {
+      projectId: input.projectId,
+      projectName: input.projectName,
+      workspaceId: input.workspaceId,
+      path: input.path,
+      ...(input.chatId ? { chatId: input.chatId } : {}),
+    },
+    filename: access.row.filename,
+    sizeBytes: access.row.sizeBytes,
+  });
+  const queued = await enqueue(id);
+  if (!queued.ok) {
+    // Not a row nothing will ever pick up.
+    await transfers.transition(id, ['queued'], 'failed', 'It could not be queued.');
+    logger.error(
+      '{actor} asked for "{file}" to be put in {project} at {path}, but it could not be queued; nothing was moved',
+      {
+        component: COMPONENT,
+        ...acting,
+        transferId: id,
+        file: access.row.filename,
+        project: input.projectName,
+        path: input.path,
+      }
+    );
+    return refused(503, 'queue', 'The transfer could not be queued. Try again.');
+  }
+  logger.info('{actor} started putting "{file}" ({bytes} bytes) in {project} at {path}', {
+    component: COMPONENT,
+    ...acting,
+    transferId: id,
+    file: access.row.filename,
+    bytes: access.row.sizeBytes,
+    project: input.projectName,
+    path: input.path,
+  });
+  const created = await transfers.get(id);
+  return created ? ok(transferView(created)) : refused(500, 'gone', 'The transfer was not kept.');
+}
+
+/** The person's transfers, the newest first. */
+export async function listTransfers(subject: string): Promise<TransferView[]> {
+  const records = await getDataStore().fileTransfers.listByOwner(subject, TRANSFER_LIST_LIMIT);
+  return records.map(transferView);
+}
+
+/** One of the person's transfers; anyone else's reads as not there. */
+async function own(subject: string, transferId: string): Promise<FileTransferRecord | null> {
+  if (!isUuid(transferId)) return null;
+  const record = await getDataStore().fileTransfers.get(transferId);
+  return record && record.ownerSubject === subject ? record : null;
+}
+
+export async function getTransfer(
+  subject: string,
+  transferId: string
+): Promise<UploadOutcome<TransferView>> {
+  const record = await own(subject, transferId);
+  return record ? ok(transferView(record)) : refused(404, 'not-found', 'No such transfer.');
+}
+
+/**
+ * Pause, resume or cancel. A pause or cancel takes effect at the
+ * worker's next piece; what has reached the workspace stays there, so a
+ * resume carries on from it.
+ */
+export async function actOnTransfer(
+  acting: Acting,
+  transferId: string,
+  action: TransferAction
+): Promise<UploadOutcome<TransferView>> {
+  const record = await own(acting.subject, transferId);
+  if (!record) return refused(404, 'not-found', 'No such transfer.');
+  const move = moveFor(action);
+  const transfers = getDataStore().fileTransfers;
+  const moved = await transfers.transition(transferId, move.from, move.to, null);
+  if (!moved) {
+    const now = await transfers.get(transferId);
+    return refused(409, 'state', refusalFor(action, transferStatus(now?.status ?? record.status)));
+  }
+  const about = { component: COMPONENT, ...acting, transferId, file: record.filename, action };
+  if (move.requeue) {
+    const queued = await enqueue(transferId);
+    if (!queued.ok) {
+      await transfers.transition(
+        transferId,
+        ['queued'],
+        'paused',
+        'It could not be queued to carry on. Resume it to try again.'
+      );
+      logger.error(
+        '{actor} resumed the transfer of "{file}", but it could not be queued; it stays paused',
+        about
+      );
+      return refused(503, 'queue', 'The transfer could not be queued. Try again.');
+    }
+  }
+  logger.info('{actor} asked to {action} the transfer of "{file}"', about);
+  return ok(transferView(moved));
+}
