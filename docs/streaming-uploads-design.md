@@ -214,8 +214,8 @@ row, wrapped under the resource key, so that a copy or a promotion
 re-wraps 32 bytes instead of re-sealing the file. It was set aside
 because stored files always have a key of their own, which already
 removes re-sealing from sharing and attaching, and because it would put
-key material in a second place. Copying a stored file does re-seal it
-(see "Copies").
+key material in a second place. Copying a stored file does re-seal it,
+as a transfer.
 
 ## The blob store
 
@@ -251,15 +251,17 @@ for everything else. Each current reader:
 | Reader | Change |
 | --- | --- |
 | Download (`attachments/[id]/route.ts`) | streams; sends `Content-Length` (the plaintext size is in the row); answers `Range`, so a browser resumes a broken download |
-| Copy to a share (`…/copy/route.ts`) | streams to the share worker |
-| Stage into the sandbox (`sandbox-file-tools.ts`) | streams to the sandbox worker, bounded by the workspace's size |
+| Copy to a share (`…/copy/route.ts`) | within the direct limit, as now; a stored file starts a transfer |
+| Stage into the sandbox (`sandbox-file-tools.ts`) | within the direct limit, as now; a stored file starts a transfer, bounded by the workspace's size |
 | Preview, chart source, image source, OCR, digest, prompt blocks | unchanged; they refuse a stored file with a message that says why |
-| Copy an artifact, promote, replace (`artifact-library.ts`) | stream from one seal to another |
+| Copy an artifact (`artifact-library.ts`) | within the direct limit, as now; a stored file starts a transfer |
+| Promote, replace | stream from one seal to another (promotion only ever applies to small files under a chat's key) |
 | Seal-in-place of a pre-envelope file | unchanged; those files are small |
 
 ## Where a file can go
 
-A destination either streams or is bounded by the direct limit.
+A destination either streams or is bounded by the direct limit. A
+stored file reaches a streaming destination as a transfer (below).
 
 | Destination | Streams | Notes |
 | --- | --- | --- |
@@ -280,31 +282,115 @@ ones keep calling `bytes()`.
 `maxUploadBytes` and its page uses the parts protocol with the slot's
 bearer token; a slot for a form destination stays one request within the
 direct limit. A streamed slot upload goes to the store first and is
-forwarded on completion, so a vendor failure does not cost the person
+forwarded as a transfer, so a vendor failure does not cost the person
 the upload.
 
 **Workers**: `@renkei/worker-kit` keeps `readBody` for JSON and gains a
 capped `pipeBody` for byte endpoints. The fileshares, OnBase and sandbox
 workers' byte endpoints use it.
 
-## Copies
+## Transfers: moving a stored file in the background
 
-Copying a stored file re-seals it under the copy's key, which for a
-terabyte file takes as long as an upload. A copy over the direct limit
-runs as a background job with progress, on the batch-jobs machinery
-(`docs/batch-jobs-design.md`), and the copy appears in the library when
-it finishes. Until that is built, a copy of a stored file is refused
-with a message that says so.
+A file within the direct limit moves inside the request or tool call
+that asked, as now. A stored file cannot: staging a terabyte into a
+sandbox takes hours, longer than any tool call, request or browser tab
+should be held. Every move of a stored file out of the store is a
+**transfer**: a row that says from where, to where and how far it has
+got, worked in the background, and able to stop and carry on.
 
-## Storage use
+What is a transfer:
+
+- pulling an artifact into a sandbox workspace (`chat_attach_to_sandbox`
+  and the Files UI);
+- copying an artifact to a network share, OneDrive/SharePoint or OnBase;
+- forwarding a completed slot upload to its destination;
+- "make a copy I own" of a file someone shared, which re-seals the bytes
+  under the copy's key.
+
+How it runs:
+
+- **Start** checks access and room at the destination (the workspace's
+  free space, the person's storage allowance for a copy), creates a
+  `file_transfers` row and enqueues one message on `@renkei/queue`. The
+  caller gets the transfer's id at once. A tool call answers the model
+  "the file is being brought into the sandbox; it will be at `<path>`
+  when the transfer finishes", and the chat is told when it does, the
+  way a finished agent run is.
+- **The worker** reads the source in ranges (`getObjectRange`, opened
+  chunk by chunk) and writes them to the destination, recording the
+  offset reached every few seconds.
+- **Resume.** A transfer that was interrupted (a worker restart, the
+  destination away, the person pressing Pause) is claimed again and
+  carries on from where the *destination* says it is, not from the row's
+  last note. Each destination has a way to say so:
+
+  | Destination | How it resumes |
+  | --- | --- |
+  | Sandbox workspace | the worker writes to a hidden partial file and answers its length; a write names its offset; the file is renamed into place at the end |
+  | SFTP / SMB share | the same: a partial file, write at offset, rename |
+  | OneDrive / SharePoint | the upload session's `nextExpectedRanges` |
+  | OnBase | the parts already accepted |
+  | Another artifact (a copy) | the blocks already put, as with an upload |
+
+- **Unlike a batch job's item**, a transfer is meant to be re-run after
+  a crash: writing the same range twice costs nothing and bills nothing.
+  That is why it is its own small table and handler rather than a kind
+  under `batch_jobs`, whose rule is that an item found `processing` on
+  redelivery fails instead of running again
+  (`docs/batch-jobs-design.md`).
+- **Keys.** The worker opens the file through the delegate under the
+  starter's access, so their key must be delegated (signed in, or their
+  automation delegation standing), as a promotion needs now. If it
+  lapses the transfer pauses with that reason and resumes when they are
+  back.
+- **What a person sees.** A transfers list (on the Artifacts page and
+  in the sandbox's Files pane): the file, where it is going, how far,
+  how fast, with Pause, Resume and Cancel. Cancel removes the partial
+  file. Its rules are a model (`transfers.model.ts`).
+- **Expiry.** A transfer that makes no progress for 7 days is cancelled
+  and its partial file removed.
+
+### Downloads to a person's own computer
+
+A browser download is not a transfer: the bytes go to the person, not
+to a place the server can write. It is pausable and resumable through
+`Range`: the download route answers `Accept-Ranges: bytes`, a stable
+`ETag` (the artifact id and when it was last replaced) and `206` for a
+range, which is what a browser's own download manager uses to pause,
+resume and recover from a dropped connection. The same route serves
+command-line tools (`curl -C -`). Each range request passes the session
+check again, so a resumed download needs a live session.
+
+## Storage allowance
 
 Nothing today limits how much one person stores, because 100MB files
-made it moot. With terabyte files it is not. This design adds a
-per-person storage allowance as an org setting (`storageQuotaBytes`,
-checked at start against the sum of the person's `artifacts.size_bytes`
-plus their open uploads) and shows usage on the Artifacts page. The
-default and whether an organization-wide total is also wanted are open
-questions below.
+made it moot. With terabyte files it is not.
+
+- **The setting**: `storageQuotaBytes`, per person, set by an admin
+  with the same byte-size field. Proposed default 100GB; 0 means no
+  limit.
+- **What counts**: the files a person owns (the sum of their
+  `artifacts.size_bytes`) plus what their open uploads and copies have
+  reserved. A file shared with them counts against its owner only.
+- **It is a level, not a meter.** Deleting a file gives its room back
+  at once; so does cancelling an upload. Nothing is counted
+  cumulatively.
+- **Where it is checked**: at the start of an upload or a copy, against
+  the declared size, so a person is told before sending anything. The
+  refusal says how far over they are and links to their files.
+- **Making room.** The Artifacts page shows used and allowed, and sorts
+  by size, so the largest files are the first thing a person sees when
+  they need room. Deleting there is the existing delete, with its "who
+  loses this" impact line.
+- A file handed over (`transferArtifact`) counts against the new owner
+  and is refused if it does not fit.
+
+## Retention
+
+A stored file is an artifact with its own key, so under today's rules
+it outlives the chat it was uploaded in: `chatRetentionDays` does not
+remove it. It goes when its owner deletes it. That is intended; the
+storage allowance is what keeps this bounded.
 
 ## Data
 
@@ -317,6 +403,11 @@ questions below.
 - `upload_slots.max_bytes` and `sandbox_files.size_bytes` to `bigint`.
 - `artifacts.extract_status` gains `too_large`. No new column: the
   envelope's magic says how a file is sealed.
+- New table `file_transfers` and store domain `file-transfers`: id,
+  starter, source artifact, destination (kind and where), size, offset
+  reached, state (`queued`, `running`, `paused`, `done`, `failed`,
+  `cancelled`), reason, timestamps. Its claim is a queue claim, like the
+  other queues'.
 - `platform` settings: `max_upload_bytes`, `storage_quota_bytes`.
 
 ## The browser
@@ -363,29 +454,41 @@ Each step leaves the app working and can merge alone.
    This is the step that lifts the limit for artifacts.
 4. **Destinations.** Sandbox, shares, Graph and OnBase streaming; the
    executor signature; upload slots; `pipeBody` in the workers.
-5. **Storage allowance and background copies.**
-6. **Docs.** `docs/chat.md`, `docs/artifacts-design.md`, `DEPLOYMENT.md`
+5. **Transfers.** The `file-transfers` domain, its queue and handler;
+   offset writes in the sandbox and share workers; the transfers list.
+   Until this merges, a stored file can be uploaded, downloaded, shared
+   and deleted, and moving it anywhere else is refused with a message
+   that says so.
+6. **Storage allowance.** Can merge any time after step 3, and should
+   merge before an organization raises `maxUploadBytes` far.
+7. **Docs.** `docs/chat.md`, `docs/artifacts-design.md`, `DEPLOYMENT.md`
    (reverse proxy body limit and timeouts), the changelog.
+
+## Decided
+
+- `maxUploadBytes` defaults to the direct limit until an admin raises
+  it.
+- A storage allowance per person, which deleting files frees.
+- A stored file outlives its chat and is deleted by its owner.
+- Moving a stored file is a background transfer that can pause and
+  resume; a download resumes through `Range`.
 
 ## Open questions
 
-1. **Default for `maxUploadBytes`.** Proposed: equal to the direct limit
-   until an admin raises it. An alternative is a higher default (say
-   5GB) so the feature is on without configuration.
-2. **Storage allowance.** Per person only, or an organization total as
-   well? What default? Without one, a single upload can fill the storage
-   account.
-3. **Retention.** `chatRetentionDays` deletes a chat's files. A stored
-   file is an artifact of its own and outlives the chat under today's
-   rules; confirm that is what is wanted for terabyte files.
-4. **Integrity of a part in transit.** TLS and the exact length check
+1. **The allowance's default** (proposed 100GB per person, 0 for no
+   limit), and whether an organization-wide total is wanted as well.
+2. **Which worker runs transfers.** A transfer holds a connection to
+   the store and one to the destination for hours. Proposed: the
+   general `apps/worker`, with a small fixed number of transfers at
+   once per instance; a worker of its own if that crowds other work.
+3. **Integrity of a part in transit.** TLS and the exact length check
    are what this design relies on. A per-part checksum header could be
    added, but hashing 100 MiB in the browser holds the part in memory.
-5. **Session lifetime during a long upload.** Each part resolves the
+4. **Session lifetime during a long upload.** Each part resolves the
    person's key through the delegate. If their delegation or session
    lapses mid-upload the parts fail and the upload pauses until they
    sign in again; the stored parts are kept. Confirm that is acceptable
    for an upload that runs for days.
-6. **Code project files.** They live in the sandbox workspace, so their
+5. **Code project files.** They live in the sandbox workspace, so their
    ceiling is the workspace's size. Should the route also honour
    `maxUploadBytes`, or only the workspace's limit?
