@@ -20,17 +20,15 @@
 # still bundles guava 33.7.1.
 CVE-2026-102554 exp:2026-12-30
 
-# cross-spawn 7.0.6 under safe-functions' eslint (CVE-2026-137199,
+# cross-spawn 7.0.6 in the sandbox image (CVE-2026-137199,
 # GHSA-ghv9-86vm-4v8m: command injection when spawning batch files on
-# Windows; fixed in 7.1.0). Every image is Linux and nothing spawns through
-# eslint at run time. 7.1.0 was published 2026-11-28 after two years
-# without a release, so it is left unlifted until it has settled; the same
-# advisory is listed in pnpm-workspace.yaml's auditConfig.ignoreGhsas.
-# Listed 2026-12-01; review by 2027-01-31: lift cross-spawn with an
-# override and delete both lines.
-# In the sandbox image the same version is also bundled inside the
-# globally installed Salesforce CLI and pnpm, where an override does not
-# reach: this line stays for that image until those copies have moved.
+# Windows; fixed in 7.1.0), bundled inside the globally installed
+# Salesforce CLI and pnpm, where an override does not reach. Every image
+# is Linux. The workspace's own copies are lifted to 7.1.2 by an override
+# in pnpm-workspace.yaml (2026-12-03), so this line is for those bundled
+# copies alone.
+# Listed 2026-12-01; review by 2027-01-31: delete once PNPM_VERSION and
+# SALESFORCE_CLI_VERSION bundle cross-spawn >= 7.1.0.
 CVE-2026-137199 exp:2027-01-31
 
 # tar 7.5.22 in the sandbox image, in three bundled copies an override does

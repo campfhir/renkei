@@ -18,6 +18,9 @@ overrides:
   echarts@<6.1.0: 6.1.0
   katex@<0.18.2: 0.18.2
   image-size@<2.0.4: 2.0.4
+  glob@>=9.0.0 <14.0.6: 14.0.7
+  minimatch@>=7.0.0 <11.0.8: 11.0.10
+  cross-spawn@<7.1.0: 7.1.2
 
 patchedDependencies:
   '@tryjsky/v9u-smb2':
@@ -29,8 +32,8 @@ importers:
   .:
     devDependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.13.0(jiti@2.7.0))
@@ -285,8 +288,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
@@ -439,8 +442,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-admanager':
         specifier: workspace:*
         version: link:../../packages/connector-admanager
@@ -485,8 +488,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/agent-llm':
         specifier: workspace:*
         version: link:../../packages/agent-llm
@@ -555,8 +558,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-admanager':
         specifier: workspace:*
         version: link:../../packages/connector-admanager
@@ -625,8 +628,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-fileshares':
         specifier: workspace:*
         version: link:../../packages/connector-fileshares
@@ -671,8 +674,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-mirth':
         specifier: workspace:*
         version: link:../../packages/connector-mirth
@@ -717,8 +720,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-config':
         specifier: workspace:*
         version: link:../../packages/connector-config
@@ -766,8 +769,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/blob-store':
         specifier: workspace:*
         version: link:../../packages/blob-store
@@ -827,8 +830,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-sandbox':
         specifier: workspace:*
         version: link:../../packages/connector-sandbox
@@ -873,8 +876,8 @@ importers:
   packages/agent-llm:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -901,8 +904,8 @@ importers:
   packages/agents:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -972,8 +975,8 @@ importers:
   packages/blob-store:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/connector-config':
         specifier: workspace:*
         version: link:../connector-config
@@ -1046,8 +1049,8 @@ importers:
   packages/connector-admanager:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1080,8 +1083,8 @@ importers:
   packages/connector-atlassian:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1114,8 +1117,8 @@ importers:
   packages/connector-config:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1176,8 +1179,8 @@ importers:
   packages/connector-fileshares:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1222,8 +1225,8 @@ importers:
   packages/connector-mcp:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1253,8 +1256,8 @@ importers:
   packages/connector-microsoft:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1287,8 +1290,8 @@ importers:
   packages/connector-mirth:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1352,8 +1355,8 @@ importers:
   packages/connector-onbase:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0
@@ -1433,8 +1436,8 @@ importers:
   packages/connector-sandbox:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/guards':
         specifier: workspace:*
         version: link:../guards
@@ -1458,8 +1461,8 @@ importers:
   packages/connector-webex:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1492,8 +1495,8 @@ importers:
   packages/connector-zoom:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/delegate-client':
         specifier: workspace:*
         version: link:../delegate-client
@@ -1526,8 +1529,8 @@ importers:
   packages/crypto:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0
@@ -1551,8 +1554,8 @@ importers:
         specifier: ^0.7.1
         version: 0.7.1(kysely@0.29.7)(pg@8.23.1)(react@19.3.1)
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/guards':
         specifier: workspace:*
         version: link:../guards
@@ -1597,8 +1600,8 @@ importers:
   packages/delegate-client:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/guards':
         specifier: workspace:*
         version: link:../guards
@@ -1668,8 +1671,8 @@ importers:
   packages/document-text:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       pdfjs-dist:
         specifier: 'catalog:'
         version: 6.4.299
@@ -1693,8 +1696,8 @@ importers:
   packages/email-sanitizer:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -1755,8 +1758,8 @@ importers:
   packages/gates:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
       '@types/jest':
         specifier: ^30.0.0
@@ -1795,8 +1798,8 @@ importers:
   packages/knowledge:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/agent-llm':
         specifier: workspace:*
         version: link:../agent-llm
@@ -1909,8 +1912,8 @@ importers:
   packages/provider-grants:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1943,8 +1946,8 @@ importers:
   packages/queue:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -2070,8 +2073,8 @@ importers:
   packages/settings:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -2147,8 +2150,8 @@ importers:
   packages/user-keys:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -2178,8 +2181,8 @@ importers:
   packages/user-prefs:
     dependencies:
       '@campfhir/safe-functions':
-        specifier: ^0.1.3
-        version: 0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^0.2.0
+        version: 0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       '@renkei/db':
         specifier: workspace:*
         version: link:../db
@@ -2560,9 +2563,9 @@ packages:
       pg:
         optional: true
 
-  '@campfhir/safe-functions@0.1.3':
-    resolution: {integrity: sha512-Ger/9p+tJB7tPppfj45norMUsE61n3Wy68BxiM6BB2gOphr/R4GEuv80UJdxZdmP3IQ/UwutM/U3RnpfhrI2Fg==}
-    engines: {node: '>=18'}
+  '@campfhir/safe-functions@0.2.0':
+    resolution: {integrity: sha512-b/CMxVIewsEmcKTGK/KEhljIf3cBGdG+Inj8zXvuvlgCP65BTQByhWJXq83tX8pj1pZU1r4JGbw5Impf237k1g==}
+    engines: {node: '>=22'}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=5.0.0'
@@ -2989,9 +2992,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@isaacs/cliui@8.0.2':
-    resolution: {integrity: sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==}
-    engines: {node: '>=12'}
+  '@isaacs/nonrecursive-glob-match@1.1.0':
+    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
   '@istanbuljs/load-nyc-config@1.1.0':
     resolution: {integrity: sha512-VjeHSlIzpv/NyD3N0YuHfXOPDIixcA1q2ZV98wsMqcYlPmv2n3Yb2lYP9XMElnaFVXg5A7YLTeLu6V84uQDjmQ==}
@@ -3394,10 +3396,6 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@pkgjs/parseargs@0.11.0':
-    resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
-    engines: {node: '>=14'}
-
   '@pkgr/core@0.3.6':
     resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
     engines: {node: ^14.18.0 || >=16.0.0}
@@ -3754,12 +3752,28 @@ packages:
     peerDependencies:
       typescript: '>=4.8.4 <6.1.0'
 
+  '@typescript-eslint/project-service@8.74.0':
+    resolution: {integrity: sha512-z/mymuE+JlEeSFIv3Mo70EvgG1Zz74Hl0IDfExfXutARAP834bt+MppTD7mVAwmZO0GdxdOAi0jbTam749eH6g==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      typescript: '>=4.8.4 <6.1.0'
+
   '@typescript-eslint/scope-manager@8.72.0':
     resolution: {integrity: sha512-JewPyJOYcXBSAS7PIgufscHOwZqhTGyBRiQJhhuDln66tMchxvvt7nJ90JKKIoOelmdHA3kAQbm9cEUHc4JSEA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@typescript-eslint/scope-manager@8.74.0':
+    resolution: {integrity: sha512-kpOdpu4CpWN5U38ox3f727DwWRBtUAVhyUJtqTBYe5gf2wYoxac7PgKP14txrxN7ICVtcjlLdzjqfRgpSnDKvQ==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
   '@typescript-eslint/tsconfig-utils@8.72.0':
     resolution: {integrity: sha512-0vbxCf7xLVPSjcOdm6eQbgViH8EDJ8xnl1laLT9yoqSz2YmcSfSg5Vdl0JUvZf6rcuJ0ZivJIuMD4edTg8obaA==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/tsconfig-utils@8.74.0':
+    resolution: {integrity: sha512-p07wAuaS6BjCYgOSXKJi4YhvTnAf7fiG37e9THcpnYaQEt2QiTTYZWKwUFNgeRiywiMudazhzgddAirZ0GgHtQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       typescript: '>=4.8.4 <6.1.0'
@@ -3775,11 +3789,25 @@ packages:
     resolution: {integrity: sha512-Adfoy59kxNEjT5E5fnyrp7GpHYuWs8ONbdohu4ez6IU46qDq8LltG90tLmkucZB2uhYL8mqBjtXqGd8yhfjXqQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@typescript-eslint/types@8.74.0':
+    resolution: {integrity: sha512-MpnMrJCVNpP1iVL8NiHkQZgQqIMBH5ewDGUPBh1pqQXwFtMFjsl1M03QcYPXmv6stCKEiF0PN7CGbU1ZbXFzEA==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
   '@typescript-eslint/typescript-estree@8.72.0':
     resolution: {integrity: sha512-gwLfFgWcw15tN2KXDCJvxEOQjPn+P3j/n3eSqkZ5sX4VpW9Cosodr+tWwBZRvJT3TcKx6HnPRGZMCNAiP1Xhug==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       typescript: '>=4.8.4 <6.1.0'
+
+  '@typescript-eslint/typescript-estree@8.74.0':
+    resolution: {integrity: sha512-wL348k6l92DNG+kPP5rVpKwNBoz7a3xRZy3TPKc1uymQttd7u7gcMv3eENmcuh4CjC4mO3FTM0DYstFXMyDLuw==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
+      typescript: '>=4.8.4 <6.1.0'
+    peerDependenciesMeta:
+      '@typescript/native':
+        optional: true
 
   '@typescript-eslint/utils@8.72.0':
     resolution: {integrity: sha512-0up3oArJZBYnzOaEXKo8DmI43QvMZyPoFEt9LWzRJcyl/RcJjfKKPebknN1VbTgXBf3M/KggUh5uUMdURLnseg==}
@@ -3788,8 +3816,19 @@ packages:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
+  '@typescript-eslint/utils@8.74.0':
+    resolution: {integrity: sha512-IpWXPxXXomzxyTcvjhZJexgdvtTR1TooLAPpuxzaGqQ8BHll1lf4Ysp/BTE/l0U5TJ+x1j7B4bEM8pLRrvY+XA==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    peerDependencies:
+      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
+      typescript: '>=4.8.4 <6.1.0'
+
   '@typescript-eslint/visitor-keys@8.72.0':
     resolution: {integrity: sha512-E2mroviasaWecDzTGiGMtuEguuLVOeRggnrIn93CJuxYJzQBHbyymlT08aVQydbBal5538o+JkBKXh2sRuCyIA==}
+    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@typescript-eslint/visitor-keys@8.74.0':
+    resolution: {integrity: sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@typespec/ts-http-runtime@0.3.10':
@@ -3951,10 +3990,6 @@ packages:
     resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
     engines: {node: '>=8'}
 
-  ansi-regex@6.4.0:
-    resolution: {integrity: sha512-KzTVk2tCWAHtYrvvvaP8bJKJq2pVinhLcGEQdtLIYPbmNGNyYe8QwNaTUYQp2J7/vIsUKt5QCqAfUkYyG9DkOw==}
-    engines: {node: '>=12'}
-
   ansi-styles@4.3.0:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
@@ -3962,10 +3997,6 @@ packages:
   ansi-styles@5.2.0:
     resolution: {integrity: sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA==}
     engines: {node: '>=10'}
-
-  ansi-styles@6.2.3:
-    resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
-    engines: {node: '>=12'}
 
   anymatch@3.1.3:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
@@ -4340,8 +4371,8 @@ packages:
     resolution: {integrity: sha512-NT7w2JVU7DFroFdYkeq8cywxrgjPHWkdX1wjpRQXPX5Asews3tA+Ght6lddQO5Mkumffp3X7GEqku3epj2toIw==}
     engines: {node: '>= 10'}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   csstype@3.2.3:
@@ -4638,9 +4669,6 @@ packages:
 
   duplexer2@0.1.4:
     resolution: {integrity: sha512-asLFVfWWtJ90ZyOUHMqk7/S2w2guQKxUI2itj3d92ADHhxUSbCMGi1f1cBcJ7xM1To+pE/Khbwo1yuNbMEPKeA==}
-
-  eastasianwidth@0.2.0:
-    resolution: {integrity: sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA==}
 
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
@@ -4950,10 +4978,6 @@ packages:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
     engines: {node: '>= 0.4'}
 
-  foreground-child@3.3.1:
-    resolution: {integrity: sha512-gIXjKqtFuWEgzFRJA9WCQeSJLZDjgJUOMCMzxtvFq/37KojM1BFGufqsCy0r4qSQmYLsZYMeyRqzIWOMup03sw==}
-    engines: {node: '>=14'}
-
   fs-constants@1.0.0:
     resolution: {integrity: sha512-y6OAwoSIf7FyjMIv94u+b5rdheZEjzR63GTyZJm5qh4Bi+2YgwLCcI/fPFZkL5PSixOt6ZNKm+w+Hfp/Bciwow==}
 
@@ -5023,13 +5047,8 @@ packages:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
 
-  glob@10.5.0:
-    resolution: {integrity: sha512-DfXN8DfhJ7NH3Oe7cFmu3NCu1wKbkReJ8TorzSAFbSKrlNaQSKfIzqYqVY8zlbs2NLBbWpRiU52GX2PbaBVNkg==}
-    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-    hasBin: true
-
-  glob@13.0.6:
-    resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
+  glob@14.0.7:
+    resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
     engines: {node: 18 || 20 || >=22}
 
   glob@7.2.3:
@@ -5407,9 +5426,6 @@ packages:
   iterator.prototype@1.1.5:
     resolution: {integrity: sha512-H0dkQoCa3b2VEeKQBOxFph+JAbcrQdE7KC0UkqwpLmv2EC4P41QXP+rqo9wYodACiG5/WM5s9oDApTU8utwj9g==}
     engines: {node: '>= 0.4'}
-
-  jackspeak@3.4.3:
-    resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
 
   jest-changed-files@30.5.1:
     resolution: {integrity: sha512-0+bvMM/ENhDI29Z8q1r4HxiDIi4G5tnBmSw4esfPQoj9q8Nik7KIyuxHkTVnnniJQf05SxpGaKDQ+4h28ynGPg==}
@@ -5842,9 +5858,6 @@ packages:
   lowlight@3.3.0:
     resolution: {integrity: sha512-0JNhgFoPvP6U6lE/UdVsSq99tn6DhjjpAj5MxG49ewd2mOBVtwWYIT8ClyABhq198aXXODMU6Ox8DrGy/CpTZQ==}
 
-  lru-cache@10.4.3:
-    resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
-
   lru-cache@11.5.3:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
     engines: {node: 20 || >=22}
@@ -6052,9 +6065,9 @@ packages:
   minimalistic-assert@1.0.1:
     resolution: {integrity: sha512-UtJcAD4yEaGtjPezWuO9wC4nwUnVH/8/Im3yEHQP4b67cXlD/Qr9hdITCU1xDbSEXg2XKNaP8jsReV7vQd00/A==}
 
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
-    engines: {node: 18 || 20 || >=22}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
@@ -6062,10 +6075,6 @@ packages:
   minimatch@5.1.9:
     resolution: {integrity: sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw==}
     engines: {node: '>=10'}
-
-  minimatch@9.0.9:
-    resolution: {integrity: sha512-OBwBN9AL4dqmETlpS2zasx+vTeWclWzkblfZk7KTA5j3jeOONz/tRCnZomUyvNg83wL5Zv9Ss6HMJXAgL8R2Yg==}
-    engines: {node: '>=16 || 14 >=14.17'}
 
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
@@ -6226,9 +6235,6 @@ packages:
     resolution: {integrity: sha512-R4nPAVTAU0B9D35/Gk3uJf/7XYbQcyohSKdvAxIRSNghFl4e71hVoGnBNQz9cWaXxO2I10KTC+3jMdvvoKw6dQ==}
     engines: {node: '>=6'}
 
-  package-json-from-dist@1.0.1:
-    resolution: {integrity: sha512-UEZIS3/by4OC8vL3P2dTXRETpebLI2NiI5vIrjaD/5UtrkFX/tNbwjTSRAGC/+7CAo2pIcBaRgWmcBBHcsaCIw==}
-
   package-manager-detector@1.9.0:
     resolution: {integrity: sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==}
 
@@ -6267,12 +6273,8 @@ packages:
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
 
-  path-scurry@1.11.1:
-    resolution: {integrity: sha512-Xa4Nw17FS9ApQFJ9umLiJS4orGjm7ZzwUrwamcGQuHSzDyth9boKDaycYdDcZDuqYATXw4HFXgaqWTctW/v1HA==}
-    engines: {node: '>=16 || 14 >=14.18'}
-
-  path-scurry@2.0.2:
-    resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
+  path-scurry@3.0.3:
+    resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
 
   pdfjs-dist@6.4.299:
@@ -6734,10 +6736,6 @@ packages:
     resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
     engines: {node: '>=8'}
 
-  string-width@5.1.2:
-    resolution: {integrity: sha512-HnLOCR3vjcY8beoNLtcjZ5/nxn2afmME6lhrDrebokqMap+XbeW8n9TXpPDOqdGK5qcI3oT0GKTW6wC7EMiVqA==}
-    engines: {node: '>=12'}
-
   string.prototype.includes@2.0.1:
     resolution: {integrity: sha512-o7+c9bW6zpAdJHTtujeePODAhkuicdAryFsfVKwA+wGw89wJ4GTY484WTucM9hLtDEOpOvI+aHnzqnC5lHp4Rg==}
     engines: {node: '>= 0.4'}
@@ -6773,10 +6771,6 @@ packages:
   strip-ansi@6.0.1:
     resolution: {integrity: sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==}
     engines: {node: '>=8'}
-
-  strip-ansi@7.2.0:
-    resolution: {integrity: sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==}
-    engines: {node: '>=12'}
 
   strip-bom@3.0.0:
     resolution: {integrity: sha512-vavAMRXOgBVNF6nyEEmL3DBK19iRpDcoIwW+swQ+CbGiu7lju6t+JklA1MHweoWtadgt4ISVUsXLyDq34ddcwA==}
@@ -7105,10 +7099,6 @@ packages:
   wrap-ansi@7.0.0:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
-
-  wrap-ansi@8.1.0:
-    resolution: {integrity: sha512-si7QWI6zUMq56bESFvagtmzMdGOtoxfR+Sez11Mobfc7tm+VkUckk9bW2UeffTGVUbOksxmSw0AA2gs8g71NCQ==}
-    engines: {node: '>=12'}
 
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
@@ -7517,13 +7507,14 @@ snapshots:
       kysely: 0.29.7
       pg: 8.23.1
 
-  '@campfhir/safe-functions@0.1.3(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)':
+  '@campfhir/safe-functions@0.2.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
-      '@typescript-eslint/utils': 8.72.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)
       eslint: 10.13.0(jiti@2.7.0)
-      minimatch: 10.2.6
+      minimatch: 11.0.10
       typescript: 5.9.3
     transitivePeerDependencies:
+      - '@typescript/native'
       - supports-color
 
   '@chevrotain/cst-dts-gen@13.2.0':
@@ -7656,7 +7647,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 10.2.6
+      minimatch: 11.0.10
     transitivePeerDependencies:
       - supports-color
 
@@ -7829,14 +7820,7 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@isaacs/cliui@8.0.2':
-    dependencies:
-      string-width: 5.1.2
-      string-width-cjs: string-width@4.2.3
-      strip-ansi: 7.2.0
-      strip-ansi-cjs: strip-ansi@6.0.1
-      wrap-ansi: 8.1.0
-      wrap-ansi-cjs: wrap-ansi@7.0.0
+  '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@istanbuljs/load-nyc-config@1.1.0':
     dependencies:
@@ -7950,7 +7934,7 @@ snapshots:
       chalk: 4.1.2
       collect-v8-coverage: 1.0.3
       exit-x: 0.2.2
-      glob: 13.0.6
+      glob: 14.0.7
       graceful-fs: 4.2.11
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-instrument: 6.0.3
@@ -8259,9 +8243,6 @@ snapshots:
       '@parcel/watcher-win32-x64': 2.6.0
 
   '@pinojs/redact@0.4.0': {}
-
-  '@pkgjs/parseargs@0.11.0':
-    optional: true
 
   '@pkgr/core@0.3.6': {}
 
@@ -8656,12 +8637,30 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@typescript-eslint/project-service@8.74.0(typescript@5.9.3)':
+    dependencies:
+      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.9.3)
+      '@typescript-eslint/types': 8.74.0
+      debug: 4.4.3
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
   '@typescript-eslint/scope-manager@8.72.0':
     dependencies:
       '@typescript-eslint/types': 8.72.0
       '@typescript-eslint/visitor-keys': 8.72.0
 
+  '@typescript-eslint/scope-manager@8.74.0':
+    dependencies:
+      '@typescript-eslint/types': 8.74.0
+      '@typescript-eslint/visitor-keys': 8.74.0
+
   '@typescript-eslint/tsconfig-utils@8.72.0(typescript@5.9.3)':
+    dependencies:
+      typescript: 5.9.3
+
+  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@5.9.3)':
     dependencies:
       typescript: 5.9.3
 
@@ -8679,6 +8678,8 @@ snapshots:
 
   '@typescript-eslint/types@8.72.0': {}
 
+  '@typescript-eslint/types@8.74.0': {}
+
   '@typescript-eslint/typescript-estree@8.72.0(typescript@5.9.3)':
     dependencies:
       '@typescript-eslint/project-service': 8.72.0(typescript@5.9.3)
@@ -8686,7 +8687,22 @@ snapshots:
       '@typescript-eslint/types': 8.72.0
       '@typescript-eslint/visitor-keys': 8.72.0
       debug: 4.4.3
-      minimatch: 10.2.6
+      minimatch: 11.0.10
+      semver: 7.8.5
+      tinyglobby: 0.2.17
+      ts-api-utils: 2.5.0(typescript@5.9.3)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  '@typescript-eslint/typescript-estree@8.74.0(typescript@5.9.3)':
+    dependencies:
+      '@typescript-eslint/project-service': 8.74.0(typescript@5.9.3)
+      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.9.3)
+      '@typescript-eslint/types': 8.74.0
+      '@typescript-eslint/visitor-keys': 8.74.0
+      debug: 4.4.3
+      minimatch: 11.0.10
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -8705,9 +8721,26 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@typescript-eslint/utils@8.74.0(eslint@10.13.0(jiti@2.7.0))(typescript@5.9.3)':
+    dependencies:
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.13.0(jiti@2.7.0))
+      '@typescript-eslint/scope-manager': 8.74.0
+      '@typescript-eslint/types': 8.74.0
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.9.3)
+      eslint: 10.13.0(jiti@2.7.0)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - '@typescript/native'
+      - supports-color
+
   '@typescript-eslint/visitor-keys@8.72.0':
     dependencies:
       '@typescript-eslint/types': 8.72.0
+      eslint-visitor-keys: 5.0.1
+
+  '@typescript-eslint/visitor-keys@8.74.0':
+    dependencies:
+      '@typescript-eslint/types': 8.74.0
       eslint-visitor-keys: 5.0.1
 
   '@typespec/ts-http-runtime@0.3.10':
@@ -8819,15 +8852,11 @@ snapshots:
 
   ansi-regex@5.0.1: {}
 
-  ansi-regex@6.4.0: {}
-
   ansi-styles@4.3.0:
     dependencies:
       color-convert: 2.0.1
 
   ansi-styles@5.2.0: {}
-
-  ansi-styles@6.2.3: {}
 
   anymatch@3.1.3:
     dependencies:
@@ -9269,7 +9298,7 @@ snapshots:
       crc-32: 1.2.2
       readable-stream: 3.6.2
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -9578,8 +9607,6 @@ snapshots:
   duplexer2@0.1.4:
     dependencies:
       readable-stream: 2.3.8
-
-  eastasianwidth@0.2.0: {}
 
   ecdsa-sig-formatter@1.0.11:
     dependencies:
@@ -9926,7 +9953,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -9942,7 +9969,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 10.2.6
+      minimatch: 11.0.10
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -9986,7 +10013,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -10086,11 +10113,6 @@ snapshots:
     dependencies:
       is-callable: 1.2.7
 
-  foreground-child@3.3.1:
-    dependencies:
-      cross-spawn: 7.0.6
-      signal-exit: 4.1.0
-
   fs-constants@1.0.0: {}
 
   fs.realpath@1.0.0: {}
@@ -10167,20 +10189,11 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@10.5.0:
+  glob@14.0.7:
     dependencies:
-      foreground-child: 3.3.1
-      jackspeak: 3.4.3
-      minimatch: 9.0.9
+      minimatch: 11.0.10
       minipass: 7.1.3
-      package-json-from-dist: 1.0.1
-      path-scurry: 1.11.1
-
-  glob@13.0.6:
-    dependencies:
-      minimatch: 10.2.6
-      minipass: 7.1.3
-      path-scurry: 2.0.2
+      path-scurry: 3.0.3
 
   glob@7.2.3:
     dependencies:
@@ -10572,12 +10585,6 @@ snapshots:
       has-symbols: 1.1.0
       set-function-name: 2.0.2
 
-  jackspeak@3.4.3:
-    dependencies:
-      '@isaacs/cliui': 8.0.2
-    optionalDependencies:
-      '@pkgjs/parseargs': 0.11.0
-
   jest-changed-files@30.5.1:
     dependencies:
       execa: 5.1.1
@@ -10640,7 +10647,7 @@ snapshots:
       chalk: 4.1.2
       ci-info: 4.4.0
       deepmerge: 4.3.1
-      glob: 13.0.6
+      glob: 14.0.7
       graceful-fs: 4.2.11
       jest-circus: 30.5.2
       jest-docblock: 30.5.0
@@ -10796,7 +10803,7 @@ snapshots:
       cjs-module-lexer: 2.3.0
       collect-v8-coverage: 1.0.3
       es-module-lexer: 2.3.2
-      glob: 13.0.6
+      glob: 14.0.7
       graceful-fs: 4.2.11
       jest-haste-map: 30.5.1
       jest-message-util: 30.5.1
@@ -11138,8 +11145,6 @@ snapshots:
       '@types/hast': 3.0.5
       devlop: 1.1.0
       highlight.js: 11.11.2
-
-  lru-cache@10.4.3: {}
 
   lru-cache@11.5.3: {}
 
@@ -11568,8 +11573,9 @@ snapshots:
 
   minimalistic-assert@1.0.1: {}
 
-  minimatch@10.2.6:
+  minimatch@11.0.10:
     dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
   minimatch@3.1.5:
@@ -11577,10 +11583,6 @@ snapshots:
       brace-expansion: 1.1.21
 
   minimatch@5.1.9:
-    dependencies:
-      brace-expansion: 2.1.7
-
-  minimatch@9.0.9:
     dependencies:
       brace-expansion: 2.1.7
 
@@ -11752,8 +11754,6 @@ snapshots:
 
   p-try@2.2.0: {}
 
-  package-json-from-dist@1.0.1: {}
-
   package-manager-detector@1.9.0: {}
 
   pako@0.2.9: {}
@@ -11791,12 +11791,7 @@ snapshots:
 
   path-parse@1.0.7: {}
 
-  path-scurry@1.11.1:
-    dependencies:
-      lru-cache: 10.4.3
-      minipass: 7.1.3
-
-  path-scurry@2.0.2:
+  path-scurry@3.0.3:
     dependencies:
       lru-cache: 11.5.3
       minipass: 7.1.3
@@ -12346,12 +12341,6 @@ snapshots:
       is-fullwidth-code-point: 3.0.0
       strip-ansi: 6.0.1
 
-  string-width@5.1.2:
-    dependencies:
-      eastasianwidth: 0.2.0
-      emoji-regex: 9.2.2
-      strip-ansi: 7.2.0
-
   string.prototype.includes@2.0.1:
     dependencies:
       call-bind: 1.0.9
@@ -12420,10 +12409,6 @@ snapshots:
     dependencies:
       ansi-regex: 5.0.1
 
-  strip-ansi@7.2.0:
-    dependencies:
-      ansi-regex: 6.4.0
-
   strip-bom@3.0.0: {}
 
   strip-bom@4.0.0: {}
@@ -12478,8 +12463,8 @@ snapshots:
   test-exclude@7.0.2:
     dependencies:
       '@istanbuljs/schema': 0.1.6
-      glob: 10.5.0
-      minimatch: 10.2.6
+      glob: 14.0.7
+      minimatch: 11.0.10
 
   thread-stream@4.2.0:
     dependencies:
@@ -12828,12 +12813,6 @@ snapshots:
       ansi-styles: 4.3.0
       string-width: 4.2.3
       strip-ansi: 6.0.1
-
-  wrap-ansi@8.1.0:
-    dependencies:
-      ansi-styles: 6.2.3
-      string-width: 5.1.2
-      strip-ansi: 7.2.0
 
   wrappy@1.0.2: {}
 
