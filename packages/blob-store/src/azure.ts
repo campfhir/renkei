@@ -388,6 +388,13 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
         return err('PROVIDER_ERROR' as const, { message: 'Azure Blob returned no body.' });
       }
       const size = sent.val.headers.get('content-length');
+      // A range that starts exactly at the end: the service refuses it,
+      // Azurite answers it with nothing. Both are the same to a caller.
+      if (size === '0') {
+        idle.done();
+        await sent.val.body.cancel().catch(() => undefined);
+        return err('OUT_OF_RANGE' as const);
+      }
       const stream: BlobObjectStream = {
         body: watched(sent.val.body, idle),
         contentType: sent.val.headers.get('content-type'),
