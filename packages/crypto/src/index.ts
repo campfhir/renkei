@@ -65,6 +65,23 @@ export {
   OWN_KEY_PASSPHRASE_MAX_CHARS,
 } from './keys';
 export {
+  isSealedFile,
+  newSealedFileHeader,
+  parseSealedFileHeader,
+  sealedFileHeaderLength,
+  sealedFileChunkCount,
+  sealedFileLength,
+  plainFileLength,
+  sealedFileKey,
+  sealFileChunk,
+  openFileChunk,
+  sealFileStream,
+  openFileStream,
+  SEALED_FILE_MAGIC,
+  SEALED_FILE_CHUNK_BYTES,
+  type SealedFileHeader,
+} from './sealed-file';
+export {
   generateX25519KeyPair,
   x25519PublicKeyOf,
   x25519KeyPairFromSecret,

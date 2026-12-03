@@ -1,7 +1,9 @@
 # Streaming uploads — design
 
-Status: proposed, nothing built. Written to decide the shape before any
-code changes.
+Status: step 1 of "Order of work" is built (the `renc3b` envelope in
+`@renkei/crypto`, blocks and ranges in `@renkei/blob-store`,
+`sealStream`/`openStream` on `ContentCipher`); nothing uses them yet.
+The rest is proposed.
 
 Today a file is one buffer from the moment it arrives to the moment it
 is stored, and again every time it is read. That is why "Max attachment
@@ -184,7 +186,7 @@ chunk i  ciphertext of up to <chunk size> plaintext bytes · tag (16)
 ```
 
 - **File key**: HKDF-SHA256 of the resource key with the header's random
-  salt and the key id as info. Each file has its own key, so nonces can
+  salt and the header itself as info. Each file has its own key, so nonces can
   be counters.
 - **Nonce** of chunk `i`: an 11-byte big-endian counter and one final
   byte, 1 on the last chunk and 0 otherwise. A file cut short, or with
@@ -224,8 +226,12 @@ as a transfer.
 ```ts
 putBlock(key, index, body: AsyncIterable<Uint8Array>, length: number)
 commitBlocks(key, count: number, contentType: string)
+discardBlocks(key)
 getObjectRange(key, offset: number, length: number)   // a stream
 ```
+
+A range that starts at or past the object's end is a new error,
+`OUT_OF_RANGE`.
 
 - **Azure**: `putBlock` is Put Block with the body streamed (the
   shared-key signature covers the length, not the content, so the length

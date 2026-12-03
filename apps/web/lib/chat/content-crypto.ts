@@ -25,9 +25,11 @@ import {
   isResourceEncrypted,
   isResourceSealedBytes,
   openBytesWithResourceKey,
+  openFileStream,
   parseResourceBytesEnvelope,
   parseResourceEnvelope,
   sealBytesWithResourceKey,
+  sealFileStream,
 } from '@renkei/crypto';
 import type { ResourceKey } from '@renkei/user-keys';
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -60,6 +62,19 @@ export interface ContentCipher {
    * that will not open is an error with the reason, and the caller says so.
    */
   openBytes(sealed: Uint8Array): Result<Buffer, 'CONTENT_KEY'>;
+  /**
+   * A file's content sealed as it passes, a chunk at a time (`renc3b`), so
+   * a file of any size is never held whole. Refused at once when there is
+   * no key.
+   */
+  sealStream(source: AsyncIterable<Uint8Array>): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
+  /**
+   * A `renc3b` file opened as it passes. Refused at once when there is no
+   * key; a file that will not open (another key, a changed or shortened
+   * file) throws `DecryptionError` from the stream where it stops, after
+   * the chunks before that point.
+   */
+  openStream(sealed: AsyncIterable<Uint8Array>): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
 }
 
 const MARKERS = {
@@ -106,6 +121,8 @@ export function resourceCipher(resource: ResourceKey): ContentCipher {
             : 'The file could not be opened.',
       });
     },
+    sealStream: (source) => ok(sealFileStream(source, resource.id, resource.key)),
+    openStream: (sealed) => ok(openFileStream(sealed, resource.id, resource.key)),
   };
 }
 
@@ -134,6 +151,8 @@ export function unavailableCipher(reason: CipherUnavailable): ContentCipher {
     open: () => MARKERS[reason],
     sealBytes: () => err('CONTENT_KEY' as const, { message }),
     openBytes: () => err('CONTENT_KEY' as const, { message }),
+    sealStream: () => err('CONTENT_KEY' as const, { message }),
+    openStream: () => err('CONTENT_KEY' as const, { message }),
   };
 }
 
