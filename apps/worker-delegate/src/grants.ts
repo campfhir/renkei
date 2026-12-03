@@ -242,8 +242,8 @@ export class Grants {
   ): Promise<{ ok: true; credential: OrgCredential } | { ok: false; error: GrantError }> {
     const config = await providerConfig(spec, this.encryptionKey);
     return this.orgCredentials.open(
-      { id: shared.serverId, name: shared.serverName },
-      { clientId: shared.clientId, adapter: spec.adapter(config, null) },
+      { id: shared.serverId, name: shared.serverName, orgAuthKind: shared.kind },
+      { clientId: shared.clientId, adapter: spec.adapter(config, null), mint: shared.mint },
       force
     );
   }

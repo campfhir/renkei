@@ -13,9 +13,12 @@ import { readConnectorConfigCached, type ConnectorConfig } from '@renkei/connect
 import {
   getServer,
   getSealedClientSecret,
+  scopeToRequest,
   serverIdOfProvider,
   tokenClientAuth,
+  type McpOrgAuthKind,
 } from '@renkei/connector-mcp';
+import type { Result } from '@campfhir/safe-functions/types';
 import { decrypt } from '@renkei/crypto';
 import {
   ATLASSIAN,
@@ -49,6 +52,8 @@ import {
   ZoomAdapter,
   type ProviderAdapter,
   type ProviderGrant,
+  type RefreshedTokens,
+  type RefreshError,
 } from '@renkei/provider-grants';
 import {
   findOrg,
@@ -102,7 +107,14 @@ export interface ProviderSpec {
    * that one credential for whoever asks (mcp-org.ts), never a person's
    * grant.
    */
-  shared?: { serverId: string; serverName: string; clientId: string };
+  shared?: {
+    serverId: string;
+    serverName: string;
+    clientId: string;
+    kind: McpOrgAuthKind | null;
+    /** With client credentials: asks for a token for the client itself; null when it cannot. */
+    mint: (() => Promise<Result<RefreshedTokens, RefreshError>>) | null;
+  };
   /**
    * A credential the person typed in rather than one an OAuth exchange
    * minted: stored by `grant/store` (never `oauth/exchange` + `grant/commit`),
@@ -322,6 +334,19 @@ export async function resolveProviderSpec(
   const oauth = server.oauth;
   const clientAuth = tokenClientAuth(oauth?.tokenAuthMethods ?? [], secret !== '');
   const origin = new URL(server.url).origin;
+  const clientId = server.clientId ?? '';
+  const adapter = oauth
+    ? new GenericOAuthAdapter(provider, oauth.tokenEndpoint, secret, clientAuth)
+    : null;
+  // Client credentials need all three: the client, its secret, and where to ask.
+  const mint =
+    server.orgAuthKind === 'client' && adapter && oauth && clientId && secret
+      ? () =>
+          adapter.clientCredentials(clientId, {
+            scope: scopeToRequest(server.scopes, oauth),
+            resource: server.url,
+          })
+      : null;
   return {
     connector: provider,
     tokenEndpoint: oauth?.tokenEndpoint ?? null,
@@ -330,18 +355,23 @@ export async function resolveProviderSpec(
     anonymous: server.authMode === 'none',
     shared:
       server.authMode === 'org'
-        ? { serverId: server.id, serverName: server.name, clientId: server.clientId ?? '' }
+        ? {
+            serverId: server.id,
+            serverName: server.name,
+            clientId,
+            kind: server.orgAuthKind,
+            mint,
+          }
         : undefined,
     clientAuth,
     revocationEndpoint: oauth?.revocationEndpoint ?? undefined,
     staticConfig: {
       connector: provider,
       enabled: true,
-      settings: { clientId: server.clientId ?? '' },
+      settings: { clientId },
       secrets: secret ? { clientSecret: secret } : {},
     },
-    adapter: () =>
-      oauth ? new GenericOAuthAdapter(provider, oauth.tokenEndpoint, secret, clientAuth) : null,
+    adapter: () => adapter,
   };
 }
 

@@ -1,16 +1,18 @@
 import {
   canSave,
+  checkAfterSave,
   checkText,
+  clientSettings,
   iconProblem,
   iconStep,
   init,
+  isChecking,
   MAX_ICON_BYTES,
   orgSecretLabel,
   orgSignIn,
   reducer,
   rowBadges,
   saveRequest,
-  showsClientSettings,
   type Draft,
   type ServerManagerAction,
   type ServerManagerState,
@@ -18,13 +20,13 @@ import {
 } from './server-manager.model';
 
 function row(overrides: Partial<ServerRow> = {}): ServerRow {
-  return {
+  const server = {
     id: 'srv-1',
     slug: 'keeper',
     name: 'Keeper Docs',
     url: 'https://keeper.example.test/mcp',
-    transport: 'streamable_http',
-    authMode: 'oauth',
+    transport: 'streamable_http' as const,
+    authMode: 'oauth' as const,
     context: 'Policies.',
     scopes: null,
     clientId: null,
@@ -41,6 +43,13 @@ function row(overrides: Partial<ServerRow> = {}): ServerRow {
     supportsRegistration: true,
     ...overrides,
   };
+  // Offered as set up, the way the server reckons it, unless a test says otherwise.
+  const ready =
+    server.authMode !== 'org' ||
+    (server.orgAuthKind === 'client'
+      ? Boolean(server.clientId) && server.hasClientSecret && server.discovered
+      : server.hasOrgCredential);
+  return { ready, ...server, ...overrides };
 }
 
 const fold = (...actions: ServerManagerAction[]): ServerManagerState =>
@@ -152,6 +161,55 @@ describe('the MCP server form: when Save is on', () => {
       typed({ orgAuthKind: 'header', orgAuthHeader: 'X-API-Key' })
     );
     expect(canSave(switched)).toBe(false);
+  });
+
+  it('client credentials need the client ID and its secret, typed or already stored', () => {
+    const client = typed({ authMode: 'org', orgAuthKind: 'client' });
+    expect(canSave(fold({ type: 'addPressed' }, named, client))).toBe(false);
+    expect(
+      canSave(fold({ type: 'addPressed' }, named, client, typed({ clientId: 'renkei' })))
+    ).toBe(false);
+    expect(
+      canSave(
+        fold(
+          { type: 'addPressed' },
+          named,
+          client,
+          typed({ clientId: 'renkei', clientSecret: 's' })
+        )
+      )
+    ).toBe(true);
+    const stored = row({
+      authMode: 'org',
+      orgAuthKind: 'client',
+      clientId: 'renkei',
+      hasClientSecret: true,
+    });
+    expect(canSave(fold({ type: 'editPressed', server: stored }))).toBe(true);
+    expect(
+      canSave(fold({ type: 'editPressed', server: stored }, typed({ clearClientSecret: true })))
+    ).toBe(false);
+  });
+
+  it('client credentials send the client ID and secret, and no typed token', () => {
+    const state = fold(
+      { type: 'addPressed' },
+      named,
+      typed({
+        authMode: 'org',
+        orgAuthKind: 'client',
+        clientId: 'renkei',
+        clientSecret: 's3cret',
+        orgSecret: 'typed before switching',
+      })
+    );
+    const body = saveRequest(draftOf(state)).body;
+    expect(body).toMatchObject({
+      orgAuthKind: 'client',
+      clientId: 'renkei',
+      clientSecret: 's3cret',
+    });
+    expect(body).not.toHaveProperty('orgSecret');
   });
 
   it('an organization sign-in asks nothing of the form: it is done from the saved row', () => {
@@ -295,12 +353,13 @@ describe('the MCP server form: the uploaded picture', () => {
 });
 
 describe('the MCP server form: what it shows', () => {
-  it('offers the OAuth client fields where somebody signs in, a person or an admin', () => {
+  it('tucks the OAuth client fields away where somebody signs in, and sets them out where they are the credential', () => {
     const draft = (patch: Partial<Draft>) => draftOf(fold({ type: 'addPressed' }, typed(patch)));
-    expect(showsClientSettings(draft({ authMode: 'oauth' }))).toBe(true);
-    expect(showsClientSettings(draft({ authMode: 'org', orgAuthKind: 'oauth' }))).toBe(true);
-    expect(showsClientSettings(draft({ authMode: 'org', orgAuthKind: 'bearer' }))).toBe(false);
-    expect(showsClientSettings(draft({ authMode: 'none' }))).toBe(false);
+    expect(clientSettings(draft({ authMode: 'oauth' }))).toBe('advanced');
+    expect(clientSettings(draft({ authMode: 'org', orgAuthKind: 'oauth' }))).toBe('advanced');
+    expect(clientSettings(draft({ authMode: 'org', orgAuthKind: 'client' }))).toBe('required');
+    expect(clientSettings(draft({ authMode: 'org', orgAuthKind: 'bearer' }))).toBe('hidden');
+    expect(clientSettings(draft({ authMode: 'none' }))).toBe('hidden');
   });
 
   it('says a stored token or key is replaced by typing', () => {
@@ -330,8 +389,10 @@ describe('an MCP server’s row', () => {
 
   it('says whether the organization’s credential is there yet', () => {
     const shared = row({ authMode: 'org', orgAuthKind: 'bearer' });
-    expect(texts(shared)).toContain('no credential yet');
-    expect(texts({ ...shared, hasOrgCredential: true })).toContain('organization account');
+    expect(texts(shared)).toContain('not ready yet');
+    expect(
+      texts(row({ authMode: 'org', orgAuthKind: 'bearer', hasOrgCredential: true }))
+    ).toContain('organization account');
   });
 
   it('offers the organization’s sign-in only on a server that uses one', () => {
@@ -347,9 +408,24 @@ describe('an MCP server’s row', () => {
 });
 
 describe('checking an MCP server', () => {
+  const two = { count: 2, names: ['lookup_policy', 'file_claim'] };
+
+  it('a saved server is checked at once, unless it is switched off', () => {
+    expect(checkAfterSave(row())).toBe('srv-1');
+    expect(checkAfterSave(row({ enabled: false }))).toBeNull();
+  });
+
   it('remembers what each server’s last check said', () => {
     const state = fold({ type: 'checkStarted', id: 'srv-1' });
     expect(state.notes).toEqual({ 'srv-1': 'Checking…' });
+    expect(isChecking(state, 'srv-1')).toBe(true);
+    expect(isChecking(state, 'srv-2')).toBe(false);
+    expect(
+      isChecking(
+        reducer(state, { type: 'checkAnswered', id: 'srv-1', text: 'Reachable.' }),
+        'srv-1'
+      )
+    ).toBe(false);
     expect(
       reducer(state, { type: 'checkAnswered', id: 'srv-1', text: 'Reachable.' }).notes
     ).toEqual({ 'srv-1': 'Reachable.' });
@@ -361,7 +437,7 @@ describe('checking an MCP server', () => {
   });
 
   it('says where a server signs people in and how Renkei is registered there', () => {
-    expect(checkText({ ok: true, server: row() })).toBe(
+    expect(checkText({ ok: true, server: row() })).toContain(
       'Reachable — signs in at https://login.example.test. Renkei will register itself on first connect.'
     );
     expect(checkText({ ok: true, server: row({ clientId: 'abc' }) })).toContain(
@@ -372,25 +448,95 @@ describe('checking an MCP server', () => {
     );
   });
 
-  it('says an open server is open', () => {
-    expect(checkText({ ok: true, open: true, server: row() })).toContain('anyone can use it');
-    expect(checkText({ ok: true, server: row({ authMode: 'none' }) })).toBe(
+  it('a server each person signs in to shows its tools only to an admin who is connected', () => {
+    expect(checkText({ ok: true, server: row(), tools: null })).toContain(
+      'Connect it yourself on the Connectors page to see the tools it lists.'
+    );
+    expect(checkText({ ok: true, server: row(), tools: two })).toContain(
+      'It lists 2 tools: lookup_policy, file_claim.'
+    );
+  });
+
+  it('says an open server is open, and what it lists', () => {
+    expect(checkText({ ok: true, open: true, server: row(), tools: two })).toBe(
+      'Reachable — this server asked for no sign-in, so anyone can use it. It lists 2 tools: lookup_policy, file_claim.'
+    );
+    expect(checkText({ ok: true, server: row({ authMode: 'none' }), tools: two })).toContain(
       'Reachable — no sign-in is used for this server.'
     );
   });
 
-  it('says whether the organization’s credential is in place', () => {
+  it('names the first tools and counts the rest', () => {
+    const many = { count: 11, names: ['a', 'b', 'c'] };
+    expect(checkText({ ok: true, server: row({ authMode: 'none' }), tools: many })).toContain(
+      'It lists 11 tools: a, b, c and 8 more.'
+    );
+    const one = { count: 1, names: ['only'] };
+    expect(checkText({ ok: true, server: row({ authMode: 'none' }), tools: one })).toContain(
+      'It lists 1 tool: only.'
+    );
+  });
+
+  it('says a server that lists no tools gives a chat nothing to find', () => {
+    const none = { count: 0, names: [] };
+    expect(checkText({ ok: true, server: row({ authMode: 'none' }), tools: none })).toContain(
+      'It lists no tools, so there is nothing for a chat to find or call'
+    );
+  });
+
+  it('says the credential did not work when the server refused it', () => {
+    const key = row({ authMode: 'org', orgAuthKind: 'header', hasOrgCredential: true });
+    expect(
+      checkText({
+        ok: true,
+        server: key,
+        tools: null,
+        toolsProblem: 'The server refused the organization’s credential.',
+      })
+    ).toBe(
+      'Reachable — everyone uses the credential the organization holds. Its tools could not be listed: The server refused the organization’s credential.'
+    );
+  });
+
+  it('does not ask for tools where the organization’s credential is not there yet', () => {
     const key = row({ authMode: 'org', orgAuthKind: 'header' });
-    expect(checkText({ ok: true, server: key })).toContain('no token or key is stored yet');
-    expect(checkText({ ok: true, server: { ...key, hasOrgCredential: true } })).toBe(
-      'Reachable — everyone uses the credential the organization holds.'
+    expect(checkText({ ok: true, server: key, tools: null })).toBe(
+      'Reachable — but no token or key is stored yet, so nobody is offered this server.'
     );
     const signIn = row({ authMode: 'org', orgAuthKind: 'oauth' });
-    expect(checkText({ ok: true, server: signIn })).toContain(
+    expect(checkText({ ok: true, server: signIn, tools: null })).toContain(
       'until an admin signs in for the organization'
     );
-    expect(checkText({ ok: true, server: { ...signIn, hasOrgCredential: true } })).toContain(
-      'An admin has signed in for the organization.'
+    expect(checkText({ ok: true, server: signIn, tools: null })).not.toContain(
+      'Connect it yourself'
     );
+  });
+
+  it('says an admin has signed in for the organization, and what that sign-in lists', () => {
+    const signedIn = row({ authMode: 'org', orgAuthKind: 'oauth', hasOrgCredential: true });
+    const text = checkText({ ok: true, server: signedIn, tools: two });
+    expect(text).toContain('An admin has signed in for the organization.');
+    expect(text).toContain('It lists 2 tools');
+  });
+
+  it('says client credentials get Renkei its own token, and what that token lists', () => {
+    const client = row({
+      authMode: 'org',
+      orgAuthKind: 'client',
+      clientId: 'renkei',
+      hasClientSecret: true,
+    });
+    expect(checkText({ ok: true, server: client, tools: two })).toBe(
+      'Reachable — Renkei gets its own token at https://login.example.test with the client ID and secret. It lists 2 tools: lookup_policy, file_claim.'
+    );
+    expect(
+      checkText({
+        ok: true,
+        server: client,
+        tools: null,
+        toolsProblem:
+          'No token could be obtained with the client ID and secret; check them and the scopes.',
+      })
+    ).toContain('Its tools could not be listed: No token could be obtained');
   });
 });

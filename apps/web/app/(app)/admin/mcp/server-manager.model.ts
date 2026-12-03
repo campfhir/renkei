@@ -5,11 +5,17 @@
  *
  * A server is reached one of three ways. Each person signs in at the
  * server (`oauth`); everybody uses one credential the organization holds
- * (`org`: a token, an API key in a named header, or a sign-in an admin
- * completes for everybody); or nobody signs in at all (`none`). The
- * organization's token or key is typed here and never comes back: the
- * form only knows whether one is stored. Its sign-in is not in the form
- * at all: it is a link on the saved server's row.
+ * (`org`: a token, an API key in a named header, a sign-in an admin
+ * completes for everybody, or the client ID and secret the server issued
+ * for Renkei, with nobody signing in); or nobody signs in at all (`none`).
+ * The organization's token, key or client secret is typed here and never
+ * comes back: the form only knows whether one is stored. Its sign-in is
+ * not in the form at all: it is a link on the saved server's row.
+ *
+ * A save is followed by a check (`checkAfterSave`), and a check says three
+ * things: whether the server is there, whether the credential people would
+ * reach it on works, and how many tools it lists. A server that lists none
+ * gives a chat nothing to find, so that is said as a problem.
  *
  * A server's picture is a reference to one kept elsewhere, an uploaded
  * file, or both (the upload shows where the reference does not load). The
@@ -18,7 +24,7 @@
 
 export type Transport = 'streamable_http' | 'sse';
 export type AuthMode = 'oauth' | 'org' | 'none';
-export type OrgAuthKind = 'bearer' | 'header' | 'oauth';
+export type OrgAuthKind = 'bearer' | 'header' | 'oauth' | 'client';
 
 /** The most an uploaded picture may weigh (MAX_ICON_BYTES, @renkei/connector-mcp). */
 export const MAX_ICON_BYTES = 256 * 1024;
@@ -42,6 +48,8 @@ export interface ServerRow {
   orgAuthKind: OrgAuthKind | null;
   orgAuthHeader: string | null;
   hasOrgCredential: boolean;
+  /** Whether people are offered it as set up. */
+  ready: boolean;
   discovered: boolean;
   issuer: string | null;
   supportsRegistration: boolean;
@@ -83,6 +91,10 @@ export interface CheckResponse {
   problem?: string;
   message?: string;
   server: ServerRow;
+  /** What the server lists with the credential people would use; null when it was not asked. */
+  tools?: { count: number; names: string[] } | null;
+  /** Why its tools could not be listed. */
+  toolsProblem?: string | null;
 }
 
 export interface ServerManagerState {
@@ -203,7 +215,7 @@ export function reducer(
       // The form stays as typed, with why.
       return { ...state, busy: false, error: action.error };
     case 'checkStarted':
-      return { ...state, notes: { ...state.notes, [action.id]: 'Checking…' } };
+      return { ...state, notes: { ...state.notes, [action.id]: CHECKING } };
     case 'checkAnswered':
       return { ...state, notes: { ...state.notes, [action.id]: action.text } };
   }
@@ -211,10 +223,18 @@ export function reducer(
 
 /** Whether the form holds the credential the organization would use, or says to drop it. */
 function orgSecretMissing(draft: Draft): boolean {
-  if (draft.authMode !== 'org' || draft.orgAuthKind === 'oauth') return false;
+  if (draft.authMode !== 'org') return false;
+  if (draft.orgAuthKind === 'oauth' || draft.orgAuthKind === 'client') return false;
   if (draft.orgSecret.trim()) return false;
   if (draft.clearOrgCredential) return false;
   return draft.storedOrgKind !== draft.orgAuthKind;
+}
+
+/** Client credentials are a client ID and its secret: both, typed or already stored. */
+function clientMissing(draft: Draft): boolean {
+  if (draft.authMode !== 'org' || draft.orgAuthKind !== 'client') return false;
+  const secret = draft.clientSecret.trim() || (draft.hasClientSecret && !draft.clearClientSecret);
+  return !draft.clientId.trim() || !secret;
 }
 
 /** Why the picked file cannot be the server's picture, or null. */
@@ -228,7 +248,8 @@ export function iconProblem(draft: Draft): string | null {
 /**
  * Save is on once the server has a name and an address, an API key has the
  * header it goes in, a token or key is typed where none of that kind is
- * stored, and a picked picture is one that can be uploaded.
+ * stored, client credentials have their client ID and secret, and a picked
+ * picture is one that can be uploaded.
  */
 export function canSave(state: ServerManagerState): boolean {
   const draft = state.draft;
@@ -237,12 +258,20 @@ export function canSave(state: ServerManagerState): boolean {
   if (draft.authMode === 'org' && draft.orgAuthKind === 'header' && !draft.orgAuthHeader.trim()) {
     return false;
   }
-  return !orgSecretMissing(draft) && iconProblem(draft) === null;
+  return !orgSecretMissing(draft) && !clientMissing(draft) && iconProblem(draft) === null;
 }
 
-/** Whether the OAuth client fields apply: the server signs somebody in, each person or an admin. */
-export function showsClientSettings(draft: Draft): boolean {
-  return draft.authMode === 'oauth' || (draft.authMode === 'org' && draft.orgAuthKind === 'oauth');
+/**
+ * Where the OAuth client fields go. `required`: they are the credential
+ * itself (client credentials) and sit in the open. `advanced`: somebody
+ * signs in, a person or an admin, and Renkei usually registers its own
+ * client, so they are tucked away. `hidden`: no OAuth at all.
+ */
+export function clientSettings(draft: Draft): 'required' | 'advanced' | 'hidden' {
+  if (draft.authMode === 'oauth') return 'advanced';
+  if (draft.authMode !== 'org') return 'hidden';
+  if (draft.orgAuthKind === 'client') return 'required';
+  return draft.orgAuthKind === 'oauth' ? 'advanced' : 'hidden';
 }
 
 /** The label of the token or key field: what it is, and whether typing replaces one. */
@@ -277,7 +306,9 @@ export function saveRequest(draft: Draft): {
       iconUrl: draft.iconUrl,
       ...(org ? { orgAuthKind: draft.orgAuthKind } : {}),
       ...(org && draft.orgAuthKind === 'header' ? { orgAuthHeader: draft.orgAuthHeader } : {}),
-      ...(org && draft.orgAuthKind !== 'oauth' && draft.orgSecret.trim()
+      ...(org &&
+      (draft.orgAuthKind === 'bearer' || draft.orgAuthKind === 'header') &&
+      draft.orgSecret.trim()
         ? { orgSecret: draft.orgSecret.trim() }
         : {}),
       ...(org && draft.clearOrgCredential ? { clearOrgCredential: true } : {}),
@@ -299,9 +330,9 @@ export function rowBadges(row: ServerRow): { text: string; tone: 'neutral' | 'am
   if (row.authMode === 'none') badges.push({ text: 'no sign-in', tone: 'amber' });
   if (row.authMode === 'org') {
     badges.push(
-      row.hasOrgCredential
+      row.ready
         ? { text: 'organization account', tone: 'blue' }
-        : { text: 'no credential yet', tone: 'amber' }
+        : { text: 'not ready yet', tone: 'amber' }
     );
   }
   if (!row.enabled) badges.push({ text: 'off', tone: 'neutral' });
@@ -320,12 +351,43 @@ export function orgSignIn(row: ServerRow): { href: string; label: string } | nul
   };
 }
 
-/** What a check found, in a sentence. */
-export function checkText(result: CheckResponse): string {
-  if (!result.ok) return result.message ?? 'The server could not be checked.';
+const CHECKING = 'Checking…';
+
+/**
+ * Whether a check of this server is out. A second one is not started
+ * beside it: two at once would each register Renkei at a server that has
+ * no client yet.
+ */
+export function isChecking(state: ServerManagerState, id: string): boolean {
+  return state.notes[id] === CHECKING;
+}
+
+/** Which server a save is followed by a check of: the one just saved, whenever it is offered. */
+export function checkAfterSave(saved: ServerRow): string | null {
+  return saved.enabled ? saved.id : null;
+}
+
+/** What the server lists, as a sentence: how many, the first few by name, or why not. */
+function toolsText(result: CheckResponse): string {
+  if (result.toolsProblem) return ` Its tools could not be listed: ${result.toolsProblem}`;
+  const tools = result.tools;
+  if (!tools) return ' Connect it yourself on the Connectors page to see the tools it lists.';
+  if (tools.count === 0) {
+    return ' It lists no tools, so there is nothing for a chat to find or call: check the server, or what this credential may see there.';
+  }
+  const more = tools.count - tools.names.length;
+  const names = tools.names.join(', ') + (more > 0 ? ` and ${more} more` : '');
+  return ` It lists ${tools.count} ${tools.count === 1 ? 'tool' : 'tools'}: ${names}.`;
+}
+
+/** How the server is reached, as the check found it. */
+function reachedText(result: CheckResponse): string {
   if (result.open) return 'Reachable — this server asked for no sign-in, so anyone can use it.';
   const server = result.server;
   if (server.authMode === 'none') return 'Reachable — no sign-in is used for this server.';
+  if (server.authMode === 'org' && server.orgAuthKind === 'client') {
+    return `Reachable — Renkei gets its own token at ${server.issuer ?? 'the authorization server'} with the client ID and secret.`;
+  }
   if (server.authMode === 'org' && server.orgAuthKind !== 'oauth') {
     return server.hasOrgCredential
       ? 'Reachable — everyone uses the credential the organization holds.'
@@ -341,4 +403,16 @@ export function checkText(result: CheckResponse): string {
   return server.hasOrgCredential
     ? `${reached} An admin has signed in for the organization.`
     : `${reached} Nobody is offered this server until an admin signs in for the organization.`;
+}
+
+/**
+ * What a check found: how the server is reached, then what it lists. The
+ * tools are left out where there was no credential in place to ask with.
+ */
+export function checkText(result: CheckResponse): string {
+  if (!result.ok) return result.message ?? 'The server could not be checked.';
+  const reached = reachedText(result);
+  const server = result.server;
+  const nothingToAskWith = server.authMode === 'org' && !server.ready && !result.toolsProblem;
+  return nothingToAskWith ? reached : reached + toolsText(result);
 }

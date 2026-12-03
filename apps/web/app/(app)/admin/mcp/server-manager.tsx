@@ -20,16 +20,18 @@ import { badgeClass, buttonClass, fieldClass } from '@renkei/ui';
 import ConnectorIcon from '@/components/connector-icon';
 import {
   canSave,
+  checkAfterSave,
   checkText,
+  clientSettings,
   iconProblem,
   iconStep,
   init,
+  isChecking,
   orgSecretLabel,
   orgSignIn,
   reducer,
   rowBadges,
   saveRequest,
-  showsClientSettings,
   type CheckResponse,
   type Draft,
   type ServerRow,
@@ -96,9 +98,20 @@ export default function ServerManager() {
       dispatch({ type: 'failed', error: `${data.server.name} was saved, but: ${iconError}` });
     }
     await load();
+    // A saved server is checked at once: that it is there, that its
+    // credential works, and that it lists tools.
+    const toCheck = checkAfterSave(data.server);
+    if (toCheck) await check(toCheck);
   };
 
+  // What is being checked right now, kept beside the state so that two
+  // presses in one tick, or a press during the check a save starts, do not
+  // both go out.
+  const checking = useRef(new Set<string>());
+
   const check = async (id: string) => {
+    if (checking.current.has(id)) return;
+    checking.current.add(id);
     dispatch({ type: 'checkStarted', id });
     const { data, error: checkError } = await sendJsonFull<CheckResponse>(
       `/api/admin/mcp-servers/${id}/check`,
@@ -110,6 +123,7 @@ export default function ServerManager() {
       id,
       text: checkError || !data ? (checkError ?? 'The check did not answer.') : checkText(data),
     });
+    checking.current.delete(id);
     await load();
   };
 
@@ -136,6 +150,50 @@ export default function ServerManager() {
 
   const editing = draft?.id ? servers.find((row) => row.id === draft.id) : undefined;
   const pictureProblem = draft ? iconProblem(draft) : null;
+
+  const clientFields = draft ? (
+    <>
+      <label className="block">
+        <span className="mb-1 block font-medium">Client ID</span>
+        <input
+          className={`${inputClass} font-mono`}
+          value={draft.clientId}
+          onChange={(event) => set('clientId', event.target.value)}
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1 block font-medium">
+          Client secret {draft.hasClientSecret ? '(stored — type to replace)' : ''}
+        </span>
+        <input
+          type="password"
+          autoComplete="off"
+          className={`${inputClass} font-mono`}
+          value={draft.clientSecret}
+          onChange={(event) => set('clientSecret', event.target.value)}
+        />
+      </label>
+      {draft.hasClientSecret ? (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={draft.clearClientSecret}
+            onChange={(event) => set('clearClientSecret', event.target.checked)}
+          />
+          Remove the stored secret
+        </label>
+      ) : null}
+      <label className="block">
+        <span className="mb-1 block font-medium">Scopes (optional)</span>
+        <input
+          className={`${inputClass} font-mono`}
+          value={draft.scopes}
+          onChange={(event) => set('scopes', event.target.value)}
+          placeholder="what the server advertises"
+        />
+      </label>
+    </>
+  ) : null;
 
   return (
     <div className="space-y-4">
@@ -180,7 +238,12 @@ export default function ServerManager() {
                     {orgSignIn(row)?.label}
                   </a>
                 ) : null}
-                <button type="button" onClick={() => void check(row.id)} className={linkClass}>
+                <button
+                  type="button"
+                  disabled={isChecking(state, row.id)}
+                  onClick={() => void check(row.id)}
+                  className={`${linkClass} disabled:opacity-50`}
+                >
                   Check
                 </button>
                 <button
@@ -288,13 +351,16 @@ export default function ServerManager() {
                         ? 'header'
                         : event.target.value === 'oauth'
                           ? 'oauth'
-                          : 'bearer'
+                          : event.target.value === 'client'
+                            ? 'client'
+                            : 'bearer'
                     )
                   }
                 >
                   <option value="bearer">A token (sent as a bearer token)</option>
                   <option value="header">An API key in a header</option>
                   <option value="oauth">A sign-in an admin completes (OAuth)</option>
+                  <option value="client">A client ID and secret (OAuth client credentials)</option>
                 </select>
               </label>
               {draft.orgAuthKind === 'header' ? (
@@ -313,6 +379,14 @@ export default function ServerManager() {
                   Save the server, then use “Sign in for the organization” on its row. Nobody is
                   offered the server until that sign-in is done.
                 </p>
+              ) : draft.orgAuthKind === 'client' ? (
+                <>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Nobody signs in: Renkei asks the server&apos;s authorization server for a token
+                    with this client ID and secret, and again whenever the token runs out.
+                  </p>
+                  {clientFields}
+                </>
               ) : (
                 <label className="block text-sm">
                   <span className="mb-1 block font-medium">{orgSecretLabel(draft)}</span>
@@ -325,7 +399,7 @@ export default function ServerManager() {
                   />
                 </label>
               )}
-              {draft.storedOrgKind ? (
+              {draft.storedOrgKind && draft.orgAuthKind !== 'client' ? (
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -417,7 +491,7 @@ export default function ServerManager() {
             </label>
           ) : null}
 
-          {showsClientSettings(draft) ? (
+          {draft && clientSettings(draft) === 'advanced' ? (
             <details className="text-sm">
               <summary className="cursor-pointer font-medium">Advanced sign-in settings</summary>
               <div className="mt-3 space-y-3">
@@ -425,45 +499,7 @@ export default function ServerManager() {
                   Renkei registers itself with the server automatically when the server allows it.
                   Fill these in only for a server that issued a client for Renkei by hand.
                 </p>
-                <label className="block">
-                  <span className="mb-1 block font-medium">Client ID</span>
-                  <input
-                    className={`${inputClass} font-mono`}
-                    value={draft.clientId}
-                    onChange={(event) => set('clientId', event.target.value)}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block font-medium">
-                    Client secret {draft.hasClientSecret ? '(stored — type to replace)' : ''}
-                  </span>
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    className={`${inputClass} font-mono`}
-                    value={draft.clientSecret}
-                    onChange={(event) => set('clientSecret', event.target.value)}
-                  />
-                </label>
-                {draft.hasClientSecret ? (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={draft.clearClientSecret}
-                      onChange={(event) => set('clearClientSecret', event.target.checked)}
-                    />
-                    Remove the stored secret
-                  </label>
-                ) : null}
-                <label className="block">
-                  <span className="mb-1 block font-medium">Scopes (optional)</span>
-                  <input
-                    className={`${inputClass} font-mono`}
-                    value={draft.scopes}
-                    onChange={(event) => set('scopes', event.target.value)}
-                    placeholder="what the server advertises"
-                  />
-                </label>
+                {clientFields}
               </div>
             </details>
           ) : null}

@@ -177,4 +177,65 @@ describe("the organization's credential on an MCP server", () => {
       credential: { header: 'authorization', value: 'Bearer a1', refreshable: false },
     });
   });
+
+  describe('client credentials: a token for Renkei itself, nobody signing in', () => {
+    /** A token endpoint that answers each ask from a script and counts them. */
+    function endpoint(answers: Array<'refused' | string>) {
+      const asked = { count: 0 };
+      const mint = async () => {
+        asked.count += 1;
+        const answer = answers.shift() ?? 'refused';
+        if (answer === 'refused') return err('REFRESH_FAILED' as const);
+        return ok({
+          accessToken: answer,
+          refreshToken: '',
+          expiresAt: new Date(Date.now() + HOUR),
+        });
+      };
+      return { asked, refresh: { clientId: 'client', adapter: adapter([]), mint } };
+    }
+
+    it('asks for a token the first time, keeps it, and does not ask again while it lasts', async () => {
+      const keeper = await server('client', null);
+      const { asked, refresh } = endpoint(['c1']);
+      expect(await credentials.open(keeper, refresh)).toEqual({
+        ok: true,
+        credential: { header: 'authorization', value: 'Bearer c1', refreshable: true },
+      });
+      expect(await storedTokens(keeper.id)).toMatchObject({ accessToken: 'c1', refreshToken: '' });
+      const again = await credentials.open(keeper, refresh);
+      expect(again.ok && again.credential.value).toBe('Bearer c1');
+      expect(asked.count).toBe(1);
+    });
+
+    it('asks again when the token is about to run out, or the server just refused it', async () => {
+      const due = { accessToken: 'c1', refreshToken: '', expiresAt: Date.now() + 30_000 };
+      const keeper = await server('client', serializeOrgTokens(due));
+      const { asked, refresh } = endpoint(['c2', 'c3']);
+      const renewed = await credentials.open(keeper, refresh);
+      expect(renewed.ok && renewed.credential.value).toBe('Bearer c2');
+      const forced = await credentials.open(keeper, refresh, true);
+      expect(forced.ok && forced.credential.value).toBe('Bearer c3');
+      expect(asked.count).toBe(2);
+    });
+
+    it('says nothing is configured while the client, its secret or the token endpoint is missing', async () => {
+      const keeper = await server('client', null);
+      expect(await credentials.open(keeper, { ...noRefresh, mint: null })).toEqual({
+        ok: false,
+        error: 'NOT_CONFIGURED',
+      });
+    });
+
+    it('refuses the request when the token endpoint refuses the client, and removes nothing', async () => {
+      const due = { accessToken: 'c1', refreshToken: '', expiresAt: Date.now() + 30_000 };
+      const keeper = await server('client', serializeOrgTokens(due));
+      const { refresh } = endpoint(['refused']);
+      expect(await credentials.open(keeper, refresh)).toEqual({
+        ok: false,
+        error: 'REFRESH_FAILED',
+      });
+      expect(await storedTokens(keeper.id)).toMatchObject({ accessToken: 'c1' });
+    });
+  });
 });

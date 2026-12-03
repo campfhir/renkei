@@ -58,14 +58,21 @@ export type McpTransport = 'streamable_http' | 'sse';
 export type McpAuthMode = 'oauth' | 'org' | 'none';
 /**
  * What the organization's credential is: a `bearer` token, an API key sent
- * in a header the admin names (`header`), or tokens from an OAuth sign-in
- * an admin completed for everybody (`oauth`).
+ * in a header the admin names (`header`), tokens from an OAuth sign-in an
+ * admin completed for everybody (`oauth`), or tokens the server's
+ * authorization server gives Renkei itself for its client ID and secret,
+ * with nobody signing in (`client`, the client-credentials grant).
  */
-export type McpOrgAuthKind = 'bearer' | 'header' | 'oauth';
+export type McpOrgAuthKind = 'bearer' | 'header' | 'oauth' | 'client';
 
 export const MCP_TRANSPORTS: readonly McpTransport[] = ['streamable_http', 'sse'];
 export const MCP_AUTH_MODES: readonly McpAuthMode[] = ['oauth', 'org', 'none'];
-export const MCP_ORG_AUTH_KINDS: readonly McpOrgAuthKind[] = ['bearer', 'header', 'oauth'];
+export const MCP_ORG_AUTH_KINDS: readonly McpOrgAuthKind[] = [
+  'bearer',
+  'header',
+  'oauth',
+  'client',
+];
 
 export const MAX_SLUG_LENGTH = 32;
 
@@ -209,16 +216,34 @@ export function parseOrgTokens(opened: string): McpOrgTokens | null {
   };
 }
 
+/** What readiness is read from: how a server is reached, and what is in place for it. */
+export interface McpReadiness {
+  authMode: McpAuthMode;
+  orgAuthKind: McpOrgAuthKind | null;
+  /** A token or key typed in, or the tokens of a sign-in. */
+  hasOrgCredential: boolean;
+  clientId: string | null;
+  hasClientSecret: boolean;
+  /** The authorization server's endpoints, once a check found them. */
+  oauth: unknown;
+}
+
 /**
  * Whether anybody can use the server as it is set up: an open one always,
- * one on the organization's credential once that credential is stored. A
- * server each person signs in to is ready for whoever has signed in.
+ * one on the organization's credential once that credential is in place.
+ * For a token, a key or an admin's sign-in that means it is stored. For
+ * client credentials nothing is stored ahead of time (the token is asked
+ * for when first needed), so it means the client ID, its secret and the
+ * token endpoint a check found are all there. A server each person signs
+ * in to is ready for whoever has signed in.
  */
-export function readyWithoutSignIn(server: {
-  authMode: McpAuthMode;
-  hasOrgCredential: boolean;
-}): boolean {
-  return server.authMode === 'none' || (server.authMode === 'org' && server.hasOrgCredential);
+export function readyWithoutSignIn(server: McpReadiness): boolean {
+  if (server.authMode === 'none') return true;
+  if (server.authMode !== 'org') return false;
+  if (server.orgAuthKind === 'client') {
+    return Boolean(server.clientId) && server.hasClientSecret && Boolean(server.oauth);
+  }
+  return server.hasOrgCredential;
 }
 
 /**
@@ -229,7 +254,7 @@ export function readyWithoutSignIn(server: {
  * `added` the capability keys they added.
  */
 export function takenUp(
-  server: { id: string; slug: string; authMode: McpAuthMode; hasOrgCredential: boolean },
+  server: McpReadiness & { id: string; slug: string },
   connected: ReadonlySet<string>,
   added: ReadonlySet<string>
 ): boolean {

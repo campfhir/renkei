@@ -11,7 +11,12 @@ import { createServer, listServers } from '@renkei/connector-mcp';
 import { encrypt, loadKeyring } from '@renkei/crypto';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { orgCredentialChange, parseServerPayload, serverSummary, slugFor } from '@/lib/mcp-servers/parse';
+import {
+  orgCredentialChange,
+  parseServerPayload,
+  serverSummary,
+  slugFor,
+} from '@/lib/mcp-servers/parse';
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';

@@ -10,10 +10,14 @@
  * in, and any admin can replace or remove it. It lives on the server's own
  * row and is opened only here.
  *
- * Three kinds: a bearer token and an API key in a named header are sent as
+ * Four kinds: a bearer token and an API key in a named header are sent as
  * typed and never change; the tokens of an OAuth sign-in an admin completed
  * for everybody are refreshed here when due (and once more when the server
- * answers 401), behind the same cross-process lock a grant's refresh takes.
+ * answers 401), behind the same cross-process lock a grant's refresh takes;
+ * and with client credentials there is no sign-in at all: the token is
+ * asked for with the server's client ID and secret the first time it is
+ * needed, kept here like a sign-in's, and asked for again when it runs out
+ * or the server refuses it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -24,9 +28,11 @@ import {
   parseOrgTokens,
   serializeOrgTokens,
   updateServer,
+  type McpOrgAuthKind,
   type McpOrgTokens,
 } from '@renkei/connector-mcp';
-import type { ProviderAdapter } from '@renkei/provider-grants';
+import type { Result } from '@campfhir/safe-functions/types';
+import type { ProviderAdapter, RefreshedTokens, RefreshError } from '@renkei/provider-grants';
 import type { DelegateLogger } from './grants';
 
 const COMPONENT = 'worker-delegate/mcp-org';
@@ -61,14 +67,27 @@ export interface OrgRefresh {
   clientId: string;
   /** Null when the server has no token endpoint on record (discovery never ran). */
   adapter: ProviderAdapter | null;
+  /**
+   * With client credentials: asks the token endpoint for a token for the
+   * client itself. Null when the client ID, its secret or the token
+   * endpoint is missing.
+   */
+  mint?: (() => Promise<Result<RefreshedTokens, RefreshError>>) | null;
 }
 
-function bearer(tokens: McpOrgTokens): OrgCredential {
-  return {
-    header: 'authorization',
-    value: `Bearer ${tokens.accessToken}`,
-    refreshable: tokens.refreshToken !== '',
-  };
+/** The server a credential is opened for. */
+export interface OrgServer {
+  id: string;
+  name: string;
+  orgAuthKind?: McpOrgAuthKind | null;
+}
+
+function bearer(tokens: McpOrgTokens, renewable = tokens.refreshToken !== ''): OrgCredential {
+  return { header: 'authorization', value: `Bearer ${tokens.accessToken}`, refreshable: renewable };
+}
+
+function isDue(tokens: McpOrgTokens): boolean {
+  return tokens.expiresAt > 0 && tokens.expiresAt - Date.now() < REFRESH_MARGIN_MS;
 }
 
 async function waitForLock(provider: string): Promise<void> {
@@ -95,11 +114,8 @@ export class OrgCredentials {
    * sign-in that is about to expire or `force` says the server just
    * refused the one we had.
    */
-  async open(
-    server: { id: string; name: string },
-    refresh: OrgRefresh,
-    force = false
-  ): Promise<OrgCredentialResult> {
+  async open(server: OrgServer, refresh: OrgRefresh, force = false): Promise<OrgCredentialResult> {
+    if (server.orgAuthKind === 'client') return this.openClient(server, refresh, force);
     const read = await this.read(server);
     if (!read.ok) return read;
     if (read.kind !== 'oauth') {
@@ -109,9 +125,31 @@ export class OrgCredentials {
       };
     }
     const tokens = read.tokens;
-    const due = tokens.expiresAt > 0 && tokens.expiresAt - Date.now() < REFRESH_MARGIN_MS;
-    if (!(due || force) || !tokens.refreshToken) return { ok: true, credential: bearer(tokens) };
-    return this.refresh(server, tokens, refresh);
+    if (!(isDue(tokens) || force) || !tokens.refreshToken) {
+      return { ok: true, credential: bearer(tokens) };
+    }
+    return this.renew(server, refresh, (adapter) =>
+      adapter.refreshTokens(refresh.clientId, tokens.refreshToken)
+    );
+  }
+
+  /**
+   * Client credentials: the token kept from last time while it lasts, else
+   * a new one. Nothing stored is not a fault here; it is the first use.
+   */
+  private async openClient(
+    server: OrgServer,
+    refresh: OrgRefresh,
+    force: boolean
+  ): Promise<OrgCredentialResult> {
+    const kept = await this.read(server);
+    if (kept.ok && kept.kind === 'oauth' && !force && !isDue(kept.tokens)) {
+      return { ok: true, credential: bearer(kept.tokens, true) };
+    }
+    if (!kept.ok && kept.error === 'GRANT_UNREADABLE') return kept;
+    const mint = refresh.mint;
+    if (!mint) return { ok: false, error: 'NOT_CONFIGURED' };
+    return this.renew(server, refresh, () => mint());
   }
 
   /** Seal the tokens of an organization sign-in onto the server's row. */
@@ -122,10 +160,9 @@ export class OrgCredentials {
     return saved.ok;
   }
 
-  private async read(server: {
-    id: string;
-    name: string;
-  }): Promise<
+  private async read(
+    server: OrgServer
+  ): Promise<
     | { ok: true; kind: 'static'; header: string; value: string }
     | { ok: true; kind: 'oauth'; tokens: McpOrgTokens }
     | { ok: false; error: OrgCredentialError }
@@ -156,18 +193,24 @@ export class OrgCredentials {
     return { ok: true, kind: 'oauth', tokens };
   }
 
-  private async refresh(
-    server: { id: string; name: string },
-    tokens: McpOrgTokens,
-    refresh: OrgRefresh
+  /**
+   * New tokens, from a refresh or from the client's own credentials, behind
+   * the lock: one process asks, the others wait and use what it stored.
+   */
+  private async renew(
+    server: OrgServer,
+    refresh: OrgRefresh,
+    ask: (adapter: ProviderAdapter) => Promise<Result<RefreshedTokens, RefreshError>>
   ): Promise<OrgCredentialResult> {
     const about = { component: COMPONENT, serverId: server.id, serverName: server.name };
-    if (!refresh.adapter) {
+    const byClient = server.orgAuthKind === 'client';
+    const adapter = refresh.adapter;
+    if (!adapter) {
       this.logger.warn(
-        'the organization sign-in to the MCP server "{serverName}" is due a token refresh, but the server has no token endpoint on record; the request was refused',
+        'the organization credential of the MCP server "{serverName}" needs a new token, but the server has no token endpoint on record; the request was refused until an admin checks the server',
         about
       );
-      return { ok: false, error: 'REFRESH_FAILED' };
+      return { ok: false, error: byClient ? 'NOT_CONFIGURED' : 'REFRESH_FAILED' };
     }
     const provider = mcpProvider(server.id);
     const locks = getDataStore().providerGrants;
@@ -175,18 +218,20 @@ export class OrgCredentials {
       .acquireRefreshLock(provider, LOCK_ACCOUNT, new Date())
       .catch(() => false);
     if (!held) {
-      // Someone else is refreshing: wait them out and use what they stored.
+      // Someone else is asking: wait them out and use what they stored.
       await waitForLock(provider);
       const again = await this.read(server);
       if (!again.ok) return again;
       if (again.kind !== 'oauth') return { ok: false, error: 'NOT_CONFIGURED' };
-      return { ok: true, credential: bearer(again.tokens) };
+      return { ok: true, credential: bearer(again.tokens, byClient || undefined) };
     }
     try {
-      const refreshed = await refresh.adapter.refreshTokens(refresh.clientId, tokens.refreshToken);
-      if (!refreshed.ok) {
-        if (refreshed.err.type === 'GRANT_REVOKED') {
-          // The one verdict that removes a credential: it will never work again.
+      const renewed = await ask(adapter);
+      if (!renewed.ok) {
+        // A withdrawn sign-in will never work again, so it is removed. A
+        // refused client is the admin's ID or secret: nothing of theirs is
+        // removed, the token kept from before simply is not replaced.
+        if (renewed.err.type === 'GRANT_REVOKED' && !byClient) {
           await updateServer(server.id, { encryptedOrgCredential: null });
           this.logger.error(
             'the organization sign-in to the MCP server "{serverName}" was withdrawn by its authorization server; the stored sign-in was removed and nobody can use the server until an admin signs in again',
@@ -195,23 +240,23 @@ export class OrgCredentials {
           return { ok: false, error: 'GRANT_REVOKED' };
         }
         this.logger.warn(
-          'the organization sign-in to the MCP server "{serverName}" could not be refreshed; the request was refused and the stored sign-in stays: {error}',
-          { ...about, error: refreshed.err.message ?? refreshed.err.type }
+          'a new token for the organization credential of the MCP server "{serverName}" could not be obtained; the request was refused and what is stored stays: {error}',
+          { ...about, error: renewed.err.message ?? renewed.err.type }
         );
         return { ok: false, error: 'REFRESH_FAILED' };
       }
       const next: McpOrgTokens = {
-        accessToken: refreshed.val.accessToken,
-        refreshToken: refreshed.val.refreshToken,
-        expiresAt: refreshed.val.expiresAt.getTime(),
+        accessToken: renewed.val.accessToken,
+        refreshToken: byClient ? '' : renewed.val.refreshToken,
+        expiresAt: renewed.val.expiresAt.getTime(),
       };
       if (!(await this.store(server.id, next))) {
         this.logger.error(
-          'the organization sign-in to the MCP server "{serverName}" was refreshed, but the new tokens were not saved; this request goes out on them and the next refreshes again',
+          'a new token for the organization credential of the MCP server "{serverName}" was obtained, but not saved; this request goes out on it and the next asks again',
           about
         );
       }
-      return { ok: true, credential: bearer(next) };
+      return { ok: true, credential: bearer(next, byClient || undefined) };
     } finally {
       await locks.releaseRefreshLock(provider, LOCK_ACCOUNT).catch(() => undefined);
     }

@@ -90,6 +90,7 @@ describe('a server on the organization credential', () => {
     authMode: 'org' as const,
     orgAuthKind: 'bearer' as const,
     clientId: null,
+    scopes: null,
   };
 
   it('keeps the stored credential when nothing about it changed', () => {
@@ -142,6 +143,24 @@ describe('a server on the organization credential', () => {
     expect(
       orgCredentialChange(signedIn, input({ ...org, orgAuthKind: 'oauth', clientId: 'old' }))
     ).toEqual({ kind: 'keep' });
+  });
+
+  it('drops the token kept for client credentials when the client or its scopes change', () => {
+    const client = { ...stored, orgAuthKind: 'client' as const, clientId: 'renkei' };
+    const same = { ...org, orgAuthKind: 'client', clientId: 'renkei' };
+    expect(orgCredentialChange(client, input(same))).toEqual({ kind: 'keep' });
+    expect(orgCredentialChange(client, input({ ...same, clientSecret: 'rotated' }))).toEqual({
+      kind: 'clear',
+    });
+    expect(orgCredentialChange(client, input({ ...same, scopes: 'claims.read' }))).toEqual({
+      kind: 'clear',
+    });
+  });
+
+  it('takes client credentials as a kind, and never a typed token with them', () => {
+    expect(
+      input({ ...org, orgAuthKind: 'client', clientId: 'renkei', orgSecret: 'ignored' })
+    ).toMatchObject({ orgAuthKind: 'client', clientId: 'renkei', orgSecret: null });
   });
 });
 

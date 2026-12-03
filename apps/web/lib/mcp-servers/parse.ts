@@ -13,6 +13,7 @@ import {
   isUsableSecret,
   isValidSlug,
   mcpIconPath,
+  readyWithoutSignIn,
   sameOrigin,
   slugify,
   type McpAuthMode,
@@ -78,7 +79,8 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
     orgAuthKind = MCP_ORG_AUTH_KINDS.find((k) => k === body.orgAuthKind) ?? null;
     if (!orgAuthKind) {
       return {
-        error: 'Say what the organization credential is: a token, an API key or a sign-in.',
+        error:
+          'Say what the organization credential is: a token, an API key, a sign-in or client credentials.',
       };
     }
     if (orgAuthKind === 'header') {
@@ -87,8 +89,9 @@ export function parseServerPayload(body: unknown): { input: ServerInput } | { er
         return { error: 'Name the header the API key is sent in, such as X-API-Key.' };
       }
     }
-    // A sign-in's tokens come from the sign-in, never from the form.
-    if (orgAuthKind !== 'oauth' && text(body.orgSecret)) {
+    // A token or a key is typed; a sign-in's tokens come from the sign-in,
+    // and client credentials are the client ID and secret, not this field.
+    if ((orgAuthKind === 'bearer' || orgAuthKind === 'header') && text(body.orgSecret)) {
       orgSecret = text(body.orgSecret);
       if (!isUsableSecret(orgSecret)) {
         return {
@@ -150,12 +153,13 @@ export type OrgCredentialChange =
  * credential is for one server, held one way: it does not survive the
  * server moving to another origin, the sign-in mode changing, or the kind
  * of credential changing (a token is not an API key is not a sign-in), and
- * a sign-in does not survive a different OAuth client. A new token or key
+ * a sign-in, or a token kept for client credentials, does not survive a
+ * different OAuth client or different scopes. A new token or key
  * typed into the form replaces whatever was there; a new header name alone
  * keeps the key. `before` is null for a server being created.
  */
 export function orgCredentialChange(
-  before: Pick<McpServer, 'url' | 'authMode' | 'orgAuthKind' | 'clientId'> | null,
+  before: Pick<McpServer, 'url' | 'authMode' | 'orgAuthKind' | 'clientId' | 'scopes'> | null,
   input: ServerInput
 ): OrgCredentialChange {
   if (input.authMode !== 'org')
@@ -166,10 +170,11 @@ export function orgCredentialChange(
   const moved = !sameOrigin(before.url, input.url);
   const kindChanged = before.authMode !== 'org' || before.orgAuthKind !== input.orgAuthKind;
   const clientChanged =
-    input.orgAuthKind === 'oauth' &&
+    (input.orgAuthKind === 'oauth' || input.orgAuthKind === 'client') &&
     ((input.clientId !== null && input.clientId !== before.clientId) ||
       input.clientSecret !== null ||
-      input.clearClientSecret);
+      input.clearClientSecret ||
+      input.scopes !== before.scopes);
   return moved || kindChanged || clientChanged ? { kind: 'clear' } : { kind: 'keep' };
 }
 
@@ -205,6 +210,8 @@ export function serverSummary(server: McpServer) {
     orgAuthKind: server.orgAuthKind,
     orgAuthHeader: server.orgAuthHeader,
     hasOrgCredential: server.hasOrgCredential,
+    /** Whether people are offered it as set up; always true where each person signs in. */
+    ready: server.authMode === 'oauth' || readyWithoutSignIn(server),
     discovered: server.oauth !== null,
     issuer: server.oauth?.issuer ?? null,
     supportsRegistration: Boolean(server.oauth?.registrationEndpoint),

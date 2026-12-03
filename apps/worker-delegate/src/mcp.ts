@@ -97,10 +97,11 @@ export class McpPreparer {
     // An open server, and one on a key the organization typed in, have no
     // sign-in to prepare. One on the organization's own OAuth sign-in is
     // prepared exactly as a person's is: an admin walks the same flow once.
-    if (
-      server.authMode === 'none' ||
-      (server.authMode === 'org' && server.orgAuthKind !== 'oauth')
-    ) {
+    // One on client credentials has nobody to send anywhere, but its token
+    // endpoint has to be found, and the client has to be the admin's: there
+    // is no registering a client that is itself the credential.
+    const orgKind = server.authMode === 'org' ? server.orgAuthKind : null;
+    if (server.authMode === 'none' || orgKind === 'bearer' || orgKind === 'header') {
       return sendJson(response, 200, { authMode: 'none' });
     }
 
@@ -114,6 +115,16 @@ export class McpPreparer {
       }
       const oauth = server.oauth;
       if (!oauth) return fail('DISCOVERY_FAILED');
+
+      if (orgKind === 'client') {
+        if (!server.clientId || !server.hasClientSecret) {
+          return fail(
+            'NEEDS_CLIENT',
+            'Enter the client ID and the client secret the server issued for Renkei.'
+          );
+        }
+        return sendJson(response, 200, { authMode: 'none' });
+      }
 
       if (!server.clientId) {
         if (!oauth.registrationEndpoint) {

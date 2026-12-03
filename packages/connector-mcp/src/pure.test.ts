@@ -6,6 +6,7 @@ import {
   mcpIconSources,
   parseOrgTokens,
   readyWithoutSignIn,
+  type McpReadiness,
   serializeOrgTokens,
   takenUp,
   authServerMetadataUrls,
@@ -25,6 +26,18 @@ import {
   splitNamespacedToolName,
   tokenClientAuth,
 } from './pure';
+
+/** A server as readiness reads it: nothing in place unless said. */
+function setUp(overrides: Partial<McpReadiness> & Pick<McpReadiness, 'authMode'>): McpReadiness {
+  return {
+    orgAuthKind: null,
+    hasOrgCredential: false,
+    clientId: null,
+    hasClientSecret: false,
+    oauth: null,
+    ...overrides,
+  };
+}
 
 describe('names', () => {
   it('slugifies display names into tool-safe slugs', () => {
@@ -184,15 +197,30 @@ describe("the organization's credential", () => {
   });
 
   it('is ready for everybody when open, or once the organization credential is stored', () => {
-    expect(readyWithoutSignIn({ authMode: 'none', hasOrgCredential: false })).toBe(true);
-    expect(readyWithoutSignIn({ authMode: 'org', hasOrgCredential: true })).toBe(true);
-    expect(readyWithoutSignIn({ authMode: 'org', hasOrgCredential: false })).toBe(false);
-    expect(readyWithoutSignIn({ authMode: 'oauth', hasOrgCredential: true })).toBe(false);
+    expect(readyWithoutSignIn(setUp({ authMode: 'none' }))).toBe(true);
+    expect(readyWithoutSignIn(setUp({ authMode: 'org', hasOrgCredential: true }))).toBe(true);
+    expect(readyWithoutSignIn(setUp({ authMode: 'org' }))).toBe(false);
+    expect(readyWithoutSignIn(setUp({ authMode: 'oauth', hasOrgCredential: true }))).toBe(false);
+  });
+
+  it('is ready on client credentials once the client, its secret and the token endpoint are there', () => {
+    const client = setUp({
+      authMode: 'org',
+      orgAuthKind: 'client',
+      clientId: 'renkei',
+      hasClientSecret: true,
+      oauth: { tokenEndpoint: 'https://auth.example/token' },
+    });
+    // No token is kept ahead of time: it is asked for when first needed.
+    expect(readyWithoutSignIn(client)).toBe(true);
+    expect(readyWithoutSignIn({ ...client, clientId: null })).toBe(false);
+    expect(readyWithoutSignIn({ ...client, hasClientSecret: false })).toBe(false);
+    expect(readyWithoutSignIn({ ...client, oauth: null })).toBe(false);
   });
 });
 
 describe('taking a server up', () => {
-  const server = { id: 'id-1', slug: 'keeper', hasOrgCredential: false };
+  const server = { ...setUp({ authMode: 'none' }), id: 'id-1', slug: 'keeper' };
   const nothing = new Set<string>();
 
   it('takes signing in for a server that signs each person in, added or not', () => {

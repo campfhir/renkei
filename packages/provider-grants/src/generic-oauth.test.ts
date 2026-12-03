@@ -59,4 +59,37 @@ describe('GenericOAuthAdapter', () => {
     expect(!revoked.ok && revoked.err.type).toBe('GRANT_REVOKED');
     expect(!transient.ok && transient.err.type).toBe('REFRESH_FAILED');
   });
+
+  it('asks for a token for the client itself, naming the scope and the server it is for', async () => {
+    const seen: { headers: Record<string, string>; body: URLSearchParams }[] = [];
+    const record: typeof fetch = async (_url, init) => {
+      seen.push({
+        headers: Object.fromEntries(new Headers(init?.headers).entries()),
+        body: new URLSearchParams(String(init?.body)),
+      });
+      return new Response(JSON.stringify({ access_token: 'a', expires_in: 60 }), { status: 200 });
+    };
+    const adapter = new GenericOAuthAdapter('p', 'https://a/t', 's', 'basic', record);
+    const result = await adapter.clientCredentials('c', {
+      scope: 'mcp',
+      resource: 'https://mcp.example/mcp',
+    });
+    expect(result.ok && result.val).toMatchObject({ accessToken: 'a', refreshToken: '' });
+    expect(seen[0].body.get('grant_type')).toBe('client_credentials');
+    expect(seen[0].body.get('scope')).toBe('mcp');
+    expect(seen[0].body.get('resource')).toBe('https://mcp.example/mcp');
+    expect(seen[0].headers.authorization).toMatch(/^Basic /);
+  });
+
+  it('says so when the token endpoint refuses the client', async () => {
+    const refused = await new GenericOAuthAdapter(
+      'p',
+      'https://a/t',
+      'wrong',
+      'body',
+      answer(401, { error: 'invalid_client' })
+    ).clientCredentials('c');
+    expect(!refused.ok && refused.err.type).toBe('REFRESH_FAILED');
+    expect(!refused.ok && refused.err.message).toContain('401');
+  });
 });

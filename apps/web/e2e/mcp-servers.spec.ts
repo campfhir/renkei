@@ -18,9 +18,12 @@
  *   5. Disconnect ends the grant;
  *   6. the same page at phone width.
  *
- * And a server on the organization's credential: the admin types an API
- * key and its header, nobody signs in, and a person who adds the server
- * has its tools — the stub sees the key, in the header named.
+ * And a server on the organization's credential, where nobody signs in and
+ * a person who adds the server has its tools: on an API key in a header
+ * the admin names (a wrong key is caught by the check that follows the
+ * save, which asks the server for its tools with it), and on OAuth client
+ * credentials (the delegate gets Renkei its own token with the client ID
+ * and secret).
  *
  * What the servers' routes answer is theirs to test, on the memory store:
  * a legacy SSE server and an open one kept and listed back as added, a
@@ -68,6 +71,8 @@ const SLUG = 'e2e_acme_docs';
 const KEY = `mcp-${SLUG}`;
 const SHARED_NAME = 'E2E Shared Claims';
 const SHARED_SLUG = 'e2e_shared_claims';
+const CLIENT_NAME = 'E2E Client Claims';
+const CLIENT_SLUG = 'e2e_client_claims';
 const CONTEXT =
   'Insurance policies and claims for the Acme carrier. Use it to look up a policy or file a claim.';
 
@@ -110,6 +115,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 async function stubState(): Promise<{
   registrations: number;
   tokensIssued: number;
+  clientTokens: number;
   calls: { name: string; args: Record<string, unknown>; who: string }[];
 }> {
   return (await fetch(`${STUB}/__state`)).json();
@@ -144,7 +150,7 @@ test('an admin lists a server, a person connects it through the server’s own s
   try {
     // ── 1. The admin lists the server and checks it ─────────────────────
     const row = await adminAddsTheServer(page, testInfo);
-    await row.getByRole('button', { name: 'Check' }).click();
+    // The save is followed by a check; nobody has to press it.
     await expect(row.getByText(/Reachable — signs in at http:\/\/127\.0\.0\.1:8093/)).toBeVisible(
       COLD
     );
@@ -350,14 +356,24 @@ test('a server on the organization’s API key: nobody signs in, and whoever add
   await page.getByLabel(/^Sign-in/).selectOption('org');
   await page.getByLabel(/^Credential/).selectOption('header');
   await page.getByLabel('Header name', { exact: true }).fill('X-API-Key');
-  await page.getByLabel('API key', { exact: true }).fill('e2e-organization-key');
-  await shot(page, testInfo, 'mcp-10-admin-org-key');
+  // A wrong key first: the save is followed by a check, which tries it.
+  await page.getByLabel('API key', { exact: true }).fill('not-the-key');
   await page.getByRole('button', { name: 'Add server' }).click();
   const row = page
     .getByTestId('mcp-server-list')
     .getByRole('listitem')
     .filter({ hasText: SHARED_NAME });
   await expect(row.getByText('organization account')).toBeVisible();
+  await expect(
+    row.getByText(/Its tools could not be listed: The server refused the organization’s credential/)
+  ).toBeVisible(COLD);
+
+  // The right key: the check lists what the server offers with it.
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel(/^API key/).fill('e2e-organization-key');
+  await shot(page, testInfo, 'mcp-10-admin-org-key');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(row.getByText(/It lists 2 tools: lookup_policy, file_claim\./)).toBeVisible(COLD);
 
   // ── Not on the person's page, and none of its tools theirs, until added ──
   const serverId = await serverIdOf(page, SHARED_SLUG);
@@ -377,4 +393,47 @@ test('a server on the organization’s API key: nobody signs in, and whoever add
   // Nobody signed in anywhere: the stub issued no token.
   expect((await stubState()).tokensIssued).toBe(0);
   await shot(page, testInfo, 'mcp-11-org-key-card');
+});
+
+test('a server on OAuth client credentials: Renkei gets its own token, and the check lists the tools', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  await page.goto('/admin/mcp');
+  await hydrated(page);
+  await page.getByRole('button', { name: '+ Add MCP server' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(CLIENT_NAME);
+  await page.getByLabel('Server URL', { exact: true }).fill(`${STUB}/mcp`);
+  await page.getByLabel(/^Sign-in/).selectOption('org');
+  await page.getByLabel(/^Credential/).selectOption('client');
+  // The client ID and secret are the credential, so Save waits for both.
+  await expect(page.getByRole('button', { name: 'Add server' })).toBeDisabled();
+  await page.getByLabel('Client ID', { exact: true }).fill('e2e-organization-client');
+  await page.getByLabel(/^Client secret/).fill('e2e-organization-secret');
+  await shot(page, testInfo, 'mcp-12-admin-client-credentials');
+  await page.getByRole('button', { name: 'Add server' }).click();
+
+  // Saved, then checked: the token endpoint is found, a token is had with
+  // the client's own credentials, and the server lists its tools on it.
+  const row = page
+    .getByTestId('mcp-server-list')
+    .getByRole('listitem')
+    .filter({ hasText: CLIENT_NAME });
+  await expect(
+    row.getByText(/Renkei gets its own token at http:\/\/127\.0\.0\.1:8093/)
+  ).toBeVisible(COLD);
+  await expect(row.getByText(/It lists 2 tools: lookup_policy, file_claim\./)).toBeVisible();
+  await expect(row.getByText('organization account')).toBeVisible();
+  expect((await stubState()).clientTokens).toBe(1);
+
+  // A person who adds it has its tools, and nobody was sent anywhere to sign in.
+  await addConnectors(page.request, [`mcp-${CLIENT_SLUG}`]);
+  await page.goto('/connectors');
+  const card = page.getByRole('main').getByTestId(`mcp-server-${CLIENT_SLUG}`);
+  await expect(card.getByText('organization account')).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Connect' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Tools (2)' })).toBeVisible(COLD);
+  // The token from the check is kept and used again, not asked for per person.
+  expect((await stubState()).clientTokens).toBe(1);
+  await shot(page, testInfo, 'mcp-13-client-credentials-card');
 });

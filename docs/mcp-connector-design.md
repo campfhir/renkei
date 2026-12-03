@@ -16,15 +16,22 @@ Written alongside the change that built it. An admin lists remote MCP servers, a
 | client ID / secret, scopes     | Optional. Renkei registers itself automatically (below); fill these in only for a server that issued a client by hand. The secret is write-only and sealed with `TOKEN_ENCRYPTION_KEY`.     |
 | enabled                        | The org-wide off switch for this server.                                                                                                                                                    |
 
-**Check** runs discovery now (and registration where the server allows it) through the delegate and says what it found — a wrong URL, an authorization server Renkei cannot register with, or a server that turns out to need no sign-in. Saving a different server origin, sign-in mode or client **ends everyone's connection** to it (a token issued by one server must never reach another); the form says so first.
+**Check** answers three things, and runs by itself after every save of an offered server:
+
+1. _Is it there?_ Discovery now (and registration where the server allows it) through the delegate: a wrong URL, an authorization server Renkei cannot register with, a client ID or secret still missing, or a server that turns out to need no sign-in.
+2. _Does the credential work?_ The server is then asked for its tools with the credential people would reach it on: none for an open server, the organization's for a server on one. A wrong token or key, or a client the token endpoint refuses, shows here and not when the first person tries. A server each person signs in to is asked only where the admin checking is connected to it themselves; there is nobody else's token to use.
+3. _Does it list tools?_ The answer says how many and names the first few. A server that lists none gives a chat nothing to find or call, so that is reported as a problem.
+
+Nothing from a check is stored: it is the list at that moment, and a server may change what it lists whenever its API changes. Each person's own list is kept current separately ("Tools: listed live", below). Saving a different server origin, sign-in mode or client **ends everyone's connection** to it (a token issued by one server must never reach another); the form says so first.
 
 ### The organization's credential (`org`)
 
-One credential for everybody who adds the server, of one of three kinds (`org_auth_kind`):
+One credential for everybody who adds the server, of one of four kinds (`org_auth_kind`):
 
 - `bearer`: a token, sent as `Authorization: Bearer …`;
 - `header`: an API key, sent as typed in the header the admin names (`org_auth_header`);
 - `oauth`: the tokens of a sign-in an admin completes once, from **Sign in for the organization** on the server's row (`/api/admin/mcp-servers/<id>/authorize`, the same authorization-code flow as a person's, committed with the delegate's `mcp/commit-org`).
+- `client`: OAuth client credentials. Nobody signs in: the delegate asks the server's authorization server for a token with the client ID and secret the server issued for Renkei (the same fields a hand-issued client uses), keeps it like a sign-in's, and asks again when it runs out or the server answers 401. Nothing is stored ahead of time, so such a server is ready once the client ID, its secret and the token endpoint a check found are all there. A refused client removes nothing: it is the admin's ID or secret to correct.
 
 It is **not a grant**. A grant is sealed under its owner's key and opens only while that person's key is delegated. This credential is sealed with the deployment key (`TOKEN_ENCRYPTION_KEY`), the key that seals every secret that is the organization's and nobody's in particular, and kept on the server's own row (`encrypted_org_credential`): it works whoever asks, no admin's own key is involved, any admin can replace or remove it, and nobody can read it back. Only the delegate opens it (`apps/worker-delegate/src/mcp-org.ts`); an OAuth sign-in is refreshed there when due and once more on a 401, behind the same lock a grant's refresh takes, and a sign-in the authorization server withdrew is removed so the admin page says to sign in again.
 
@@ -86,8 +93,6 @@ Because `mcp-<slug>` is a capability key, the existing gates apply per server: t
 ## Not done / follow-ups
 
 - No per-server audience screen: `connectorAudiences` already accepts `mcp-<slug>` keys and the connectors page honours them, but the audience editor lists only catalog entries.
-- The organization's OAuth credential is an admin's authorization-code sign-in. The client-credentials grant (a client ID and secret with nobody signing in) is not offered.
-- "Check" on a server with a token or API key confirms the server is reachable; it does not try the key. A wrong key shows when the first person's card lists no tools and says why.
 - A server's name is shown on the Connectors page, in Add connector and in the chat Tools dialog. The agent builder's tool picker, the usage page and the permissions list still show the tool prefix.
 - Only tools are supported for now. A server's resources and prompts (and their own list-changed notices) are not surfaced; the client and watch are shaped so they can be added.
 - Acts have no preview card. Cards are drawn per known tool; a generic card that merely prints arguments is exactly what `act-preview.ts` rules out.

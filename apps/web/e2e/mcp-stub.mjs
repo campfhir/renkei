@@ -13,8 +13,9 @@
  *   OAuth        protected-resource and authorization-server metadata,
  *                dynamic client registration (public clients), an authorize
  *                endpoint that approves at once and redirects with a code,
- *                and a token endpoint (authorization_code with PKCE, and
- *                refresh_token)
+ *                and a token endpoint (authorization_code with PKCE,
+ *                refresh_token, and client_credentials for the one client
+ *                ORG_CLIENT, which gets a token with nobody signing in)
  *
  * Tools: `lookup_policy` (readOnlyHint) and `file_claim` (an act). Calls echo
  * which bearer made them, so a spec can tell whose token arrived.
@@ -33,13 +34,15 @@ const PORT = Number(process.env.E2E_MCP_STUB_PORT ?? 8093);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 /** The one key `/key/mcp` accepts. Not a secret: it opens only this stub. */
 const ORG_KEY = 'e2e-organization-key';
+/** The one client the token endpoint gives a token of its own (client_credentials). */
+const ORG_CLIENT = { id: 'e2e-organization-client', secret: 'e2e-organization-secret' };
 
 const clients = new Map();
 const codes = new Map();
 const accessTokens = new Map();
 const refreshTokens = new Map();
 const sseSessions = new Map();
-const state = { registrations: 0, tokensIssued: 0, refreshes: 0, calls: [] };
+const state = { registrations: 0, tokensIssued: 0, clientTokens: 0, refreshes: 0, calls: [] };
 
 const BASE_TOOLS = [
   {
@@ -140,6 +143,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/__reset') {
     state.registrations = 0;
     state.tokensIssued = 0;
+    state.clientTokens = 0;
     state.refreshes = 0;
     state.calls = [];
     TOOLS = [...BASE_TOOLS];
@@ -162,7 +166,7 @@ const server = createServer(async (req, res) => {
       authorization_endpoint: `${ORIGIN}/authorize`,
       token_endpoint: `${ORIGIN}/token`,
       registration_endpoint: `${ORIGIN}/register`,
-      token_endpoint_auth_methods_supported: ['none'],
+      token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
       code_challenge_methods_supported: ['S256'],
       scopes_supported: ['mcp'],
     });
@@ -219,6 +223,16 @@ const server = createServer(async (req, res) => {
       who = refreshTokens.get(form.get('refresh_token') ?? '');
       if (!who) return json(res, 400, { error: 'invalid_grant' });
       state.refreshes += 1;
+    } else if (grant === 'client_credentials') {
+      // Nobody signs in: the client's own ID and secret are the credential.
+      if (
+        form.get('client_id') !== ORG_CLIENT.id ||
+        form.get('client_secret') !== ORG_CLIENT.secret
+      ) {
+        return json(res, 401, { error: 'invalid_client' });
+      }
+      who = `client:${ORG_CLIENT.id}`;
+      state.clientTokens += 1;
     } else {
       return json(res, 400, { error: 'unsupported_grant_type' });
     }
