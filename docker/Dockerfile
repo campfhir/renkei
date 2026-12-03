@@ -698,7 +698,7 @@ ARG TEMURIN_RELEASE=jdk-21.0.12.1+1
 ARG JDTLS_VERSION=1.63.0
 ARG SALESFORCE_CLI_VERSION=2.159.7
 ARG SALESFORCE_CLI_PROTOBUFJS_VERSION=7.6.6
-ARG SALESFORCE_CLI_MINIMATCH_VERSION=11.0.7
+ARG SALESFORCE_CLI_MINIMATCH_VERSION=11.0.10
 ARG SALESFORCE_CLI_WS_VERSION=8.23.0
 ARG SALESFORCE_CLI_WEBSOCKET_DRIVER_VERSION=0.8.1
 ARG SALESFORCE_CLI_WEBSOCKET_EXTENSIONS_VERSION=0.2.0
@@ -730,12 +730,23 @@ RUN npm install -g \
 # — which is what a different bash-language-server release will do, so a
 # version bump there means re-reading this. Drop all of it, and install the
 # server globally above again, once upstream ships a zod 4 release.
+#
+# The same package.json overrides minimatch to 11.0.10: editorconfig 3.0.2
+# (how the server reads a project's .editorconfig for shfmt) asks for
+# ~10.2.4, and the 10 line has no release with the fixes for
+# GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. editorconfig uses Minimatch
+# and escape(), the same in 11; the build fails unless a section still
+# matches the files it names and no others. Drop the override once
+# editorconfig asks for minimatch >= 11.0.8.
 COPY docker/bash-language-server /usr/local/lib/bash-language-server
 RUN cd /usr/local/lib/bash-language-server && \
     npm ci --omit=dev --no-audit --no-fund && \
     rm -rf /root/.npm && \
     node apply-zod4.mjs node_modules/bash-language-server/out/config.js && \
     node verify-zod4.mjs node_modules/bash-language-server/out && \
+    mkdir -p /tmp/ec/sub && printf 'root = true\n\n[*.sh]\nindent_size = 3\n\n[sub/**.{bash,zsh}]\nindent_style = tab\n' > /tmp/ec/.editorconfig && \
+    node -e "const ec=require('editorconfig');if(require('minimatch/package.json').version!=='11.0.10'||ec.parseSync('/tmp/ec/x.sh').indent_size!==3||ec.parseSync('/tmp/ec/sub/y.bash').indent_style!=='tab'||ec.parseSync('/tmp/ec/x.txt').indent_size!==undefined)process.exit(1)" && \
+    rm -rf /tmp/ec && \
     ln -s /usr/local/lib/bash-language-server/node_modules/.bin/bash-language-server /usr/local/bin/bash-language-server && \
     chmod -R a+rX /usr/local/lib/bash-language-server && \
     bash-language-server --version
@@ -838,10 +849,12 @@ RUN ARCH="$(dpkg --print-architecture)" && \
 #
 # The same for the minimatch inside the CLI's @oclif/core: 11.0.5 has an
 # open HIGH advisory (CVE-2026-140008, quadratic compile time for long
-# wildcard patterns) fixed in 11.0.7, within the range @oclif/core asks for
-# (^11.0.1) and with the same two dependencies, which the bundle already
-# holds. The build fails unless that copy is in place and still matches.
-# Drop it, and its ARG, once a CLI release bundles minimatch >= 11.0.7.
+# wildcard patterns) fixed in 11.0.7, and escape() matching more or less
+# than its input (GHSA-c859-jr93-m5j4) is fixed in 11.0.8; 11.0.10 is
+# within the range @oclif/core asks for (^11.0.1) and has the same two
+# dependencies, which the bundle already holds. The build fails unless that
+# copy is in place and still matches. Drop it, and its ARG, once a CLI
+# release bundles minimatch >= 11.0.8.
 #
 # And for the CLI's two WebSocket libraries. ws 8.21.3 (under ink, which
 # asks for ^8.20.0) has an open HIGH advisory (CVE-2026-140009, memory
