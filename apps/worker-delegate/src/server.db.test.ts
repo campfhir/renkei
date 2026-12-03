@@ -21,6 +21,10 @@ import {
 } from '@renkei/provider-grants';
 import { invalidateConnectorConfigCache, setConnectorConfig } from '@renkei/connector-config';
 import { createInstance, deleteInstance, upsertConnection } from '@renkei/connector-mirth';
+import {
+  createShare,
+  upsertConnection as upsertShareConnection,
+} from '@renkei/connector-fileshares';
 import { sealForSubject } from '@renkei/user-keys';
 import { Readable } from 'node:stream';
 import { setKeyVault } from '@renkei/user-keys';
@@ -1196,6 +1200,110 @@ describeDb('worker-delegate', () => {
     expect(gitCalls.at(-1)?.url).toBe('https://github.com/acme/demo.git/git-receive-pack');
 
     expect((await op('grant/delete', { provider: GITHUB, accountId })).status).toBe(200);
+  });
+
+  it("streams a piece of a file to the share worker with the person's own credential", async () => {
+    process.env.FILESHARES_WORKER_URL = 'http://shares.test';
+    process.env.FILESHARES_WORKER_API_KEY = 'shares-worker-key';
+    const share = await createShare({
+      name: `Scans ${randomUUID().slice(0, 8)}`,
+      protocol: 'sftp',
+      host: 'nas.example.test',
+      port: null,
+      shareName: null,
+      rootPath: '/srv/scans',
+      caseInsensitive: false,
+      enabled: true,
+      hostKeyFingerprint: null,
+    });
+    if (!share.ok) throw new Error('share not created');
+    const sealed = await sealForSubject(
+      owner,
+      JSON.stringify({ protocol: 'sftp', username: 'alice', password: 'pw-secret' })
+    );
+    if (!sealed.ok) throw new Error('credential not sealed');
+    const stored = await upsertShareConnection(share.val, owner, {
+      encryptedCredentials: sealed.val,
+      username: 'alice',
+      toolAccess: 'read_write',
+      allowDelete: false,
+    });
+    if (!stored.ok) throw new Error('connection not stored');
+
+    // The worker's stand-in reads the body it is handed as a stream and
+    // answers with how much arrived: the piece was never one buffer here.
+    const MIB = 1_048_576;
+    let streamed = false;
+    scriptedAnswers.push((_url, init) => {
+      const body = init?.body;
+      streamed = body instanceof ReadableStream;
+      const counted = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          let received = 0;
+          if (body instanceof ReadableStream) {
+            for await (const part of body) received += part.byteLength;
+          }
+          controller.enqueue(
+            new TextEncoder().encode(JSON.stringify({ offset: 4 * MIB + received, done: false }))
+          );
+          controller.close();
+        },
+      });
+      return new Response(counted, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const query = new URLSearchParams({
+      shareId: share.val,
+      subject: owner,
+      path: '/in/scan.bin',
+      offset: String(4 * MIB),
+      total: String(64 * MIB),
+    });
+    const piece = await fetch(`${base}/v1/forward/fileshares/write-part?${query}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/octet-stream' },
+      body: new Uint8Array(6 * MIB),
+    });
+    expect(piece.status).toBe(200);
+    expect(await piece.json()).toEqual({ offset: 10 * MIB, done: false });
+    expect(streamed).toBe(true);
+    const call = upstreamCalls.at(-1);
+    expect(call?.url).toBe(`http://shares.test/v1/write-part?${query}`);
+    expect(call?.authorization).toBe('Bearer shares-worker-key');
+    expect(JSON.parse(call?.headers['x-fileshare-credentials'] ?? '{}')).toMatchObject({
+      username: 'alice',
+      password: 'pw-secret',
+    });
+
+    // The worker's "starts elsewhere" answer reaches the caller as it is.
+    scriptedAnswers.push(
+      () =>
+        new Response(JSON.stringify({ error: { type: 'offset_mismatch' }, offset: 123 }), {
+          status: 409,
+          headers: { 'content-type': 'application/json' },
+        })
+    );
+    const moved = await fetch(`${base}/v1/forward/fileshares/write-part?${query}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}` },
+      body: new Uint8Array(10),
+    });
+    expect(moved.status).toBe(409);
+    expect(await moved.json()).toMatchObject({ offset: 123 });
+
+    // Somebody who has not connected the share sends nothing on.
+    const before = upstreamCalls.length;
+    const stranger = new URLSearchParams(query);
+    stranger.set('subject', friend);
+    const refused = await fetch(`${base}/v1/forward/fileshares/write-part?${stranger}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}` },
+      body: new Uint8Array(10),
+    });
+    expect(refused.status).toBe(403);
+    expect(upstreamCalls.length).toBe(before);
   });
 
   it("forwards a Mirth op to its worker with the person's credential attached, never a stored one", async () => {

@@ -23,6 +23,7 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import {
   parseMirthCredentials,
   readConnectionCiphertext as readMirthCiphertext,
@@ -87,6 +88,8 @@ const CONNECTORS: Record<
       'move',
       'rename',
       'write',
+      'write-part',
+      'discard-part',
     ],
     through: ['test-connection'],
   },
@@ -182,6 +185,12 @@ export class Forwarder {
     // The two raw ops: a file's bytes in (fileshares write) and OnBase's chunked upload.
     if (connector === 'fileshares' && workerOp === 'write') {
       await this.forwardShareWrite(worker, url, request, response);
+      return true;
+    }
+    // A piece of a file of any size: the body goes on to the worker as it
+    // arrives. Nothing of it is held here.
+    if (connector === 'fileshares' && workerOp === 'write-part') {
+      await this.forwardSharePart(worker, url, request, response);
       return true;
     }
     if (connector === 'onbase' && workerOp === 'put-bytes') {
@@ -349,45 +358,100 @@ export class Forwarder {
     }
   }
 
+  /**
+   * The person's own credential for the share a raw write names, opened
+   * under their key; null once the refusal has been answered.
+   */
+  private async shareCredentialsFor(
+    url: URL,
+    response: ServerResponse,
+    what: string
+  ): Promise<ShareCredentials | null> {
+    const shareId = url.searchParams.get('shareId') ?? '';
+    const subject = url.searchParams.get('subject') ?? '';
+    if (!shareId || !subject) {
+      fail(response, 400, 'bad_request');
+      return null;
+    }
+    const ciphertext = await readShareCiphertext(shareId, subject);
+    if (!ciphertext.ok) {
+      this.logger.error(
+        'the file share credential of {actor} for share {id} could not be read; the {what} was not forwarded: {error}',
+        {
+          component: COMPONENT,
+          ...pseudonym(subject),
+          connector: 'fileshares',
+          id: shareId,
+          what,
+          error: ciphertext.err.message ?? ciphertext.err.type,
+        }
+      );
+      fail(response, 500, 'store');
+      return null;
+    }
+    if (ciphertext.val === null) {
+      fail(response, 403, 'not_connected');
+      return null;
+    }
+    const opened = await this.open(subject, ciphertext.val, 'fileshares');
+    if (!opened.ok) {
+      fail(response, opened.status, opened.type, opened.message);
+      return null;
+    }
+    const credentials: ShareCredentials | null = parseShareCredentials(opened.value);
+    if (!credentials) {
+      this.logger.warn(
+        'the file share credential of {actor} for share {id} opened but is not a usable credential; the {what} was not forwarded and they must reconnect',
+        {
+          component: COMPONENT,
+          ...pseudonym(subject),
+          connector: 'fileshares',
+          id: shareId,
+          what,
+        }
+      );
+      fail(response, 503, 'bad_credentials');
+      return null;
+    }
+    return credentials;
+  }
+
+  /**
+   * `write-part`: one piece of a file, streamed. The credential is opened
+   * first, as for a whole write; then the request is the body of the
+   * call to the worker, read only as fast as the worker takes it. A piece
+   * cannot be sent twice from here, so nothing is retried: the caller
+   * asks again from where the share says the file is.
+   */
+  private async forwardSharePart(
+    worker: { url: string; apiKey: string },
+    url: URL,
+    request: IncomingMessage,
+    response: ServerResponse
+  ): Promise<void> {
+    const credentials = await this.shareCredentialsFor(url, response, 'piece');
+    if (!credentials) {
+      request.resume();
+      return;
+    }
+    await this.send(worker, `write-part${url.search}`, response, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-fileshare-credentials': JSON.stringify(credentials),
+      },
+      body: Readable.toWeb(request),
+    });
+  }
+
   private async forwardShareWrite(
     worker: { url: string; apiKey: string },
     url: URL,
     request: IncomingMessage,
     response: ServerResponse
   ): Promise<void> {
-    const shareId = url.searchParams.get('shareId') ?? '';
-    const subject = url.searchParams.get('subject') ?? '';
-    if (!shareId || !subject) return fail(response, 400, 'bad_request');
-    const ciphertext = await readShareCiphertext(shareId, subject);
-    if (!ciphertext.ok) {
-      this.logger.error(
-        'the file share credential of {actor} for share {id} could not be read; the write was not forwarded: {error}',
-        {
-          component: COMPONENT,
-          ...pseudonym(subject),
-          connector: 'fileshares',
-          id: shareId,
-          error: ciphertext.err.message ?? ciphertext.err.type,
-        }
-      );
-      return fail(response, 500, 'store');
-    }
-    if (ciphertext.val === null) return fail(response, 403, 'not_connected');
-    const opened = await this.open(subject, ciphertext.val, 'fileshares');
-    if (!opened.ok) return fail(response, opened.status, opened.type, opened.message);
-    const credentials: ShareCredentials | null = parseShareCredentials(opened.value);
-    if (!credentials) {
-      this.logger.warn(
-        'the file share credential of {actor} for share {id} opened but is not a usable credential; the write was not forwarded and they must reconnect',
-        {
-          component: COMPONENT,
-          ...pseudonym(subject),
-          connector: 'fileshares',
-          id: shareId,
-        }
-      );
-      return fail(response, 503, 'bad_credentials');
-    }
+    const credentials = await this.shareCredentialsFor(url, response, 'write');
+    if (!credentials) return;
     const bytes = await readBody(request, MAX_RAW_BYTES);
     if (bytes === null) return fail(response, 413, 'too_large');
     await this.send(worker, `write${url.search}`, response, {
@@ -438,17 +502,20 @@ export class Forwarder {
     init: {
       method: string;
       headers: Record<string, string>;
-      body: string | Uint8Array<ArrayBuffer>;
+      body: string | Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array>;
     }
   ): Promise<void> {
     let upstream: Response;
     try {
-      upstream = await this.fetchImpl(`${worker.url}/v1/${opAndQuery}`, {
+      const call: RequestInit & { duplex?: 'half' } = {
         method: init.method,
         headers: { ...init.headers, authorization: `Bearer ${worker.apiKey}` },
         body: init.body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+        // A streamed body is sent as it is read: Node asks for this to be said.
+        ...(init.body instanceof ReadableStream ? { duplex: 'half' } : {}),
+      };
+      upstream = await this.fetchImpl(`${worker.url}/v1/${opAndQuery}`, call);
     } catch (error) {
       const timedOut = error instanceof Error && error.name === 'TimeoutError';
       this.logger.error(
