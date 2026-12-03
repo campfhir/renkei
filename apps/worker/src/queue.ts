@@ -38,7 +38,9 @@ export type { ClaimedMessage as ClaimedEvent, Disposition } from '@renkei/queue'
  * agents, and a fixated instance that never lists 'batch' leaves them
  * unclaimed. Likewise 'deployments': the web app and the deployment-health
  * sweep enqueue deployment and health changes on that source
- * (deployments/changes.ts), and nothing else tells people about them.
+ * (deployments/changes.ts), and nothing else tells people about them. And
+ * 'filetransfers': a stored file moving into a workspace is queued there
+ * a slice at a time (handlers/file-transfers.ts).
  */
 function eventSourcesFromEnv(): readonly string[] | undefined {
   const raw = process.env.WORKER_EVENT_SOURCES;

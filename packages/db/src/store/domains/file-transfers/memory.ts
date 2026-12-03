@@ -54,7 +54,12 @@ export function memoryFileTransfers(tables: MemoryTables): FileTransferStore {
       const [row] = tables.update(
         'file_transfers',
         (r) => r.id === transferId && from.some((state) => state === r.status),
-        { status, reason, updated_at: now, ...(FINISHED.includes(status) ? { finished_at: now } : {}) }
+        {
+          status,
+          reason,
+          updated_at: now,
+          ...(FINISHED.includes(status) ? { finished_at: now } : {}),
+        }
       );
       return row ? fileTransferFromRow(row) : null;
     },

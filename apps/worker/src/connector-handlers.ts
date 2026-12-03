@@ -24,6 +24,7 @@ import { createDeploymentsChangeHandler } from './deployments/changes';
 import { createDomainDispatchHandler } from './handlers/domain-dispatch';
 import { createAgentRunFailedHandler } from './handlers/agent-run-failed';
 import { createMailBulkJobHandler } from './handlers/mail-bulk-jobs';
+import { createFileTransferHandler } from './handlers/file-transfers';
 import { logger } from './logger';
 
 /**
@@ -57,6 +58,9 @@ export function registerConnectorHandlers(): void {
   // Async Outlook bulk mail actions — submitted by the MCP tool as a bare
   // {jobId} pointer; the mail_bulk_jobs row is the source of truth.
   registerHandler('mailjobs', 'bulk-action', createMailBulkJobHandler());
+  // A stored file on its way into a code workspace, a slice at a time —
+  // a bare {transferId} pointer; the file_transfers row is the truth.
+  registerHandler('filetransfers', 'move', createFileTransferHandler());
   // Emitted by worker-agents when a run fails; delivery of the owner's
   // notification belongs here, where the connector paths live. (run.reply
   // is gone: agents that answer in a room do it as a STEP now.)

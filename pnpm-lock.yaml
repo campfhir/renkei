@@ -338,6 +338,9 @@ importers:
       '@renkei/batch-jobs-store':
         specifier: workspace:*
         version: link:../../packages/batch-jobs-store
+      '@renkei/blob-store':
+        specifier: workspace:*
+        version: link:../../packages/blob-store
       '@renkei/ci-blocks':
         specifier: workspace:*
         version: link:../../packages/ci-blocks
