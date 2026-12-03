@@ -59,7 +59,7 @@ const BLOBS =
   (process.env.BLOB_STORE_PROVIDER ?? 'local') === 'local'
     ? (process.env.BLOB_STORE_LOCAL_DIR ?? path.join(RESULTS, 'blobs'))
     : null;
-const SEALED_MAGIC = Buffer.from('renc2b\0', 'latin1');
+const SEALED_MAGIC = Buffer.from('renc3b\0', 'latin1');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 /** A first visit compiles the page on the dev server; a real upload extracts text. */
 const COLD = { timeout: 30_000 };
@@ -480,6 +480,20 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
   const served = await page.request.get(href);
   expect(served.ok()).toBe(true);
   expect(await served.text()).toContain('Money fields are snake_case');
+  // A download can be picked up where it stopped: the route says it takes
+  // ranges, serves one as those bytes and no others, and refuses one
+  // past the end of the file.
+  expect(served.headers()['accept-ranges']).toBe('bytes');
+  const etag = served.headers().etag;
+  const part = await page.request.get(href, {
+    headers: { Range: 'bytes=2-16', 'If-Range': etag },
+  });
+  expect(part.status()).toBe(206);
+  expect(part.headers()['content-range']).toBe('bytes 2-16/60');
+  expect(await part.text()).toBe('API style guide');
+  const past = await page.request.get(href, { headers: { Range: 'bytes=60-' } });
+  expect(past.status()).toBe(416);
+  expect(past.headers()['content-range']).toBe('bytes */60');
 
   // The digest: asked of the org's default model after the upload's
   // response, stored in the clear, and shown.
@@ -596,7 +610,7 @@ test('phone: the library and the project card fit the viewport', async ({
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   // Add takes the chooser's first answer, the project: the upload says so.
   const kept = page.waitForRequest(
-    (sent) => sent.method() === 'PUT' && new URL(sent.url()).pathname === '/api/chat/attachments'
+    (sent) => sent.method() === 'POST' && new URL(sent.url()).pathname === '/api/uploads'
   );
   const transfer = await page.evaluateHandle(() => {
     const transfer = new DataTransfer();
@@ -617,9 +631,11 @@ test('phone: the library and the project card fit the viewport', async ({
   await expect(chooser).toBeVisible();
   await shot(page, testInfo, 'artifacts-15-phone-chooser');
   await chooser.getByRole('button', { name: 'Add' }).click();
-  const query = new URL((await kept).url()).searchParams;
-  expect(query.get('keep')).toBe('1');
-  expect(query.get('projectId')).toBe(f.projectId);
+  expect((await kept).postDataJSON()).toMatchObject({
+    filename: 'retry-policy.md',
+    keep: true,
+    projectId: f.projectId,
+  });
   await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
   await page.getByRole('button', { name: 'Files, prompts and voice' }).click();
   await expect(

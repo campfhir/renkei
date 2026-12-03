@@ -69,6 +69,8 @@ import { knowledgeChunks } from './knowledge-chunks';
 import { pendingSignins } from './pending-signins';
 import { webhookSubscriptions } from './webhook-subscriptions';
 import { uploadSlots } from './upload-slots';
+import { fileTransfers } from './file-transfers';
+import { uploads } from './uploads';
 import { platformSettings } from './platform-settings';
 import { userKeys } from './user-keys';
 import { queues } from './queues';
@@ -168,6 +170,8 @@ export const DOMAINS = {
   pendingSignins,
   webhookSubscriptions,
   uploadSlots,
+  fileTransfers,
+  uploads,
   platformSettings,
   userKeys,
   queues,

@@ -136,6 +136,7 @@ describe('the set', () => {
   it('names every verb and marks the reads', () => {
     const set = tools();
     expect([...set.keys()].sort()).toEqual([
+      'code_add_chat_file',
       'code_ci_block_draft',
       'code_ci_blocks',
       'code_clone',

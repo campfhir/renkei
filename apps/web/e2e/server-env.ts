@@ -26,6 +26,10 @@ export function memoryServerEnv(): Record<string, string> {
     // request (production caches them for a minute in each server
     // bundle), so a switch a spec flips shows at once.
     RENKEI_CONFIG_CACHE_TTL_MS: '0',
+    // An upload is cut into megabyte parts here (8 MiB and up in
+    // production), so a spec sends a file of a few parts without sending
+    // a file of tens of megabytes (lib/uploads/plan.ts).
+    RENKEI_UPLOAD_PART_BYTES: '1048576',
     // The server starts its own delegate (lib/memory-delegate.ts) at
     // this URL with this key: named here, never made up at boot, since
     // `next dev` rebuilds and reloads every page when the environment

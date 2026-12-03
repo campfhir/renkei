@@ -266,6 +266,26 @@ export async function openSftpBackend(
       }
     },
 
+    async writeAt(path, offset, bytes) {
+      const resolved = await resolveForCreate(path);
+      if (!resolved.ok) return resolved;
+      try {
+        await withTimeout(
+          'sftp put at offset',
+          TRANSFER_TIMEOUT_MS,
+          client.put(Buffer.from(bytes), resolved.val, {
+            // Past the start the block is appended: the caller has just
+            // seen the file be exactly `offset` long.
+            writeStreamOptions: { flags: offset === 0 ? 'w' : 'a' },
+          })
+        );
+        return ok(undefined);
+      } catch (cause) {
+        const info = mapError('put', cause);
+        return err(info.kind, { message: info.message });
+      }
+    },
+
     async mkdir(path) {
       const resolved = await resolveForCreate(path);
       if (!resolved.ok) return resolved;

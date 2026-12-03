@@ -58,6 +58,8 @@ export function readBytesError(error: ReadBytesError): Response {
         'content-key',
         'The file is sealed under a key this session cannot open. Sign in again.'
       );
+    case 'TOO_LARGE':
+      return jsonError(413, 'too-large', 'The file is too large for this. Download it instead.');
     default:
       return jsonError(502, 'store', 'The file is unavailable.');
   }

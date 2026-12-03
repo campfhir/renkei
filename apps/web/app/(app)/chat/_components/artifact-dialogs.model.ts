@@ -174,6 +174,18 @@ export function copyRequest(state: CopyState): {
   };
 }
 
+/**
+ * What the server made of Make a copy: the copy itself, or, for a file
+ * too large to copy while the person waits, a copy on its way in the
+ * background that the transfers list follows.
+ */
+export type CopyAnswer = { kind: 'made'; artifactId: string } | { kind: 'background' };
+
+export function copyAnswer(data: { artifactId?: string; transfer?: unknown }): CopyAnswer | null {
+  if (data.artifactId) return { kind: 'made', artifactId: data.artifactId };
+  return data.transfer ? { kind: 'background' } : null;
+}
+
 // ---- Rename --------------------------------------------------------------
 
 export interface RenameState {

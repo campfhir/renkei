@@ -21,7 +21,7 @@ export function memoryUploadSlots(tables: MemoryTables): UploadSlotStore {
         destination: toJson(input.destination),
         filename: input.filename,
         content_type: input.contentType,
-        max_bytes: input.maxBytes,
+        max_bytes: String(input.maxBytes),
         expires_at: input.expiresAt,
         status: 'pending',
         result: null,
@@ -45,6 +45,28 @@ export function memoryUploadSlots(tables: MemoryTables): UploadSlotStore {
           r.expires_at.getTime() > now.getTime() &&
           ('tokenHash' in proof ? r.token_hash === proof.tokenHash : r.subject === proof.subject),
         { status: 'completed', completed_at: now }
+      );
+      return row ? uploadSlotFromRow(row) : null;
+    },
+    async receive(id, tokenHash) {
+      const wanted = id;
+      const now = new Date();
+      const [row] = tables.update(
+        'upload_slots',
+        (r) =>
+          r.id === wanted &&
+          r.status === 'pending' &&
+          r.expires_at.getTime() > now.getTime() &&
+          r.token_hash === tokenHash,
+        { status: 'receiving' }
+      );
+      return row ? uploadSlotFromRow(row) : null;
+    },
+    async receiving(id, tokenHash) {
+      const wanted = id;
+      const row = tables.first(
+        'upload_slots',
+        (r) => r.id === wanted && r.status === 'receiving' && r.token_hash === tokenHash
       );
       return row ? uploadSlotFromRow(row) : null;
     },
@@ -78,7 +100,7 @@ export function memoryUploadSlots(tables: MemoryTables): UploadSlotStore {
             tables.select(
               'upload_slots',
               (r) =>
-                ['completed', 'failed', 'expired'].includes(r.status) &&
+                ['completed', 'failed', 'expired', 'receiving'].includes(r.status) &&
                 r.created_at.getTime() < cutoff
             ),
             [(r) => r.created_at],

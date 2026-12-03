@@ -19,10 +19,12 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { getDataStore, type UploadSlotRecord } from '@renkei/db';
-import { getPublicBaseUrl } from '@renkei/settings';
+import { getOrgSettings, getPublicBaseUrl } from '@renkei/settings';
 import type { MCPToolContext } from './common';
 import { callerFields } from './common';
 import { logger } from '@/lib/logger';
+import { readableByteSize } from '@/lib/byte-size';
+import { slotLimit, slotStreams } from '@/lib/uploads/slot-plan';
 
 export const UPLOAD_SLOT_TTL_MS = 15 * 60_000;
 export const DEFAULT_UPLOAD_MAX_BYTES = 20_971_520; // 20MB
@@ -65,7 +67,14 @@ export async function createUploadSlot(
   }
   const uploadId = randomUUID();
   const token = randomBytes(32).toString('base64url');
-  const maxBytes = file.maxBytes ?? context.maxAttachmentBytes ?? DEFAULT_UPLOAD_MAX_BYTES;
+  const direct = file.maxBytes ?? context.maxAttachmentBytes ?? DEFAULT_UPLOAD_MAX_BYTES;
+  // A destination that takes a file in pieces may be sent the
+  // organization's largest upload (lib/uploads/slot-plan.ts).
+  const settings = slotStreams(kind) ? await getOrgSettings() : null;
+  const maxBytes = slotLimit(kind, {
+    direct,
+    largest: settings?.ok ? settings.val.maxUploadBytes : direct,
+  });
   try {
     await getDataStore().uploadSlots.create({
       id: uploadId,
@@ -95,12 +104,15 @@ export async function createUploadSlot(
 
   const url = `${base.replace(/\/$/, '')}/api/upload/${uploadId}`;
   const minutes = Math.round(UPLOAD_SLOT_TTL_MS / 60_000);
-  const megabytes = Math.floor(maxBytes / 1_048_576);
   const instructions = [
-    `Upload endpoint ready for "${file.filename}" (id ${uploadId}); single-use, expires in ${minutes} minutes, up to ${megabytes} MB.`,
+    `Upload endpoint ready for "${file.filename}" (id ${uploadId}); single-use, expires in ${minutes} minutes, up to ${readableByteSize(maxBytes)}.`,
     'Send the RAW file bytes (not base64) one of these ways:',
-    `- From a shell: curl -sS -X POST --data-binary @'${file.filename}' -H 'Authorization: Bearer ${token}' '${url}'`,
-    `- In a browser, open: ${url}#${token} and pick the file.`,
+    `- From a shell: curl -sS -X POST --data-binary @'${file.filename}' -H 'Authorization: Bearer ${token}' '${url}'` +
+      (maxBytes > direct ? ` (a file up to ${readableByteSize(direct)})` : ''),
+    `- In a browser, open: ${url}#${token} and pick the file.` +
+      (maxBytes > direct
+        ? ` A file over ${readableByteSize(direct)} goes this way: it is stored, then copied to its destination in the background.`
+        : ''),
     `The response reports the outcome; check_file_upload with uploadId "${uploadId}" confirms it.`,
   ].join('\n');
   return { ok: true, uploadId, instructions };
@@ -171,7 +183,8 @@ export function registerUploadStatusTool(server: McpServer, context: MCPToolCont
       title: 'Renkei · Read — Check a requested file upload',
       description:
         'Status of an upload endpoint minted by a *_request_*_upload tool: pending (waiting ' +
-        'for bytes), completed, failed, or expired — with the destination outcome.',
+        'for bytes), receiving (a large file arriving in parts), completed, failed, or expired — ' +
+        'with the destination outcome.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         uploadId: z.string().uuid().describe('The id the *_request_*_upload tool returned'),
@@ -201,6 +214,7 @@ export function registerUploadStatusTool(server: McpServer, context: MCPToolCont
       const lines = [
         `Upload ${slot.id} ("${slot.filename}", ${slot.kind}): ${expired ? 'expired' : slot.status}.`,
         ...(slot.result ? [slot.result] : []),
+        ...(slot.status === 'receiving' ? ['The file is arriving in parts.'] : []),
         ...(slot.status === 'pending' && !expired
           ? ['Waiting for the bytes — POST them to the endpoint from the request step.']
           : []),

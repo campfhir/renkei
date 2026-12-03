@@ -100,6 +100,10 @@ import {
   runShell,
   workspaceDir,
   writeWorkspaceFile,
+  writeUploadPart,
+  finishUpload,
+  discardUpload,
+  uploadPartialLength,
   type RunInput,
   type RunResult,
   parseGitProxy,
@@ -1677,6 +1681,8 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     edit,
     rm: removeFile,
     mv: moveFile,
+    'upload-status': uploadStatus,
+    'upload-cancel': uploadCancel,
     exec,
     'git-status': gitStatus,
     'git-diff': gitDiff,
@@ -1747,6 +1753,144 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       }
       throw error;
     }
+  }
+
+  /**
+   * `/v1/workspaces/upload-part` — one piece of a file of any size, its
+   * body written at `offset` of the upload's partial file as it arrives
+   * (never held whole). `total` is the file's size: the piece that
+   * brings the partial to it moves the file into the checkout. A piece
+   * that does not start where the partial ends is answered 409 with
+   * where that is, so a caller that lost its place carries on from the
+   * truth. The file is bounded by the workspace's size limit only.
+   */
+  async function handleUploadPart(
+    request: AsyncIterable<Uint8Array>,
+    url: URL,
+    response: ServerResponse
+  ): Promise<void> {
+    const subject = url.searchParams.get('subject') ?? '';
+    const id = url.searchParams.get('id') ?? '';
+    if (!subject || !id) return sendError(response, 400, 'bad_request');
+    if (!(await enabled(response))) return;
+    const path = validateWorkspacePath(url.searchParams.get('path'), { forWrite: true });
+    if (!path.ok || !path.path)
+      return sendError(
+        response,
+        400,
+        'bad_path',
+        path.ok ? 'A file path is required.' : path.message
+      );
+    const offset = Number(url.searchParams.get('offset') ?? '');
+    const total = Number(url.searchParams.get('total') ?? '');
+    if (
+      !Number.isSafeInteger(offset) ||
+      !Number.isSafeInteger(total) ||
+      total < 1 ||
+      offset < 0 ||
+      offset >= total
+    ) {
+      return sendError(
+        response,
+        400,
+        'bad_request',
+        'offset and total say where the piece starts and how large the file is.'
+      );
+    }
+    const workspace = await loadReady({ subject }, { id }, response);
+    if (!workspace) return;
+    if (workspace.sizeBytes + total > (await limitFor(workspace))) {
+      return sendError(
+        response,
+        413,
+        'quota_exceeded',
+        'The file does not fit in the workspace’s size limit; remove some files first, or ask an admin for a larger limit.'
+      );
+    }
+    try {
+      const written = await writeUploadPart(
+        workspace.storageKey,
+        path.path,
+        offset,
+        request,
+        total - offset
+      );
+      if (!written.ok && written.error === 'offset') {
+        return sendJson(response, 409, {
+          error: {
+            type: 'offset_mismatch',
+            message: `The upload has ${written.length} bytes; the next piece starts there.`,
+          },
+          offset: written.length,
+        });
+      }
+      if (!written.ok) {
+        return sendError(
+          response,
+          413,
+          'too_large',
+          `The file is ${total} bytes; the piece ran past that.`
+        );
+      }
+      if (written.length < total) {
+        return sendJson(response, 200, { done: false, offset: written.length });
+      }
+      const finished = await finishUpload(workspace.storageKey, path.path, identityFor(workspace));
+      await store.touchWorkspace(workspace.id);
+      sendJson(response, 200, {
+        done: true,
+        offset: total,
+        path: path.path,
+        created: finished.created,
+        sizeBytes: finished.sizeBytes,
+      });
+    } catch (error) {
+      if (error instanceof WorkspacePathError) {
+        return sendError(response, 400, 'bad_path', error.message);
+      }
+      throw error;
+    }
+  }
+
+  /** `upload-status`: how much of an upload to `path` has arrived, so a caller knows where to carry on. */
+  async function uploadStatus(
+    workspace: store.StoredWorkspace,
+    _env: OpenedEnv,
+    body: Body,
+    response: ServerResponse
+  ) {
+    const path = validateWorkspacePath(body.path, { forWrite: true });
+    if (!path.ok || !path.path) {
+      return sendError(
+        response,
+        400,
+        'bad_path',
+        path.ok ? 'A file path is required.' : path.message
+      );
+    }
+    sendJson(response, 200, {
+      offset: await uploadPartialLength(workspace.storageKey, path.path),
+    });
+  }
+
+  /** `upload-cancel`: drops what has arrived of an upload to `path`. */
+  async function uploadCancel(
+    workspace: store.StoredWorkspace,
+    _env: OpenedEnv,
+    body: Body,
+    response: ServerResponse
+  ) {
+    const path = validateWorkspacePath(body.path, { forWrite: true });
+    if (!path.ok || !path.path) {
+      return sendError(
+        response,
+        400,
+        'bad_path',
+        path.ok ? 'A file path is required.' : path.message
+      );
+    }
+    await discardUpload(workspace.storageKey, path.path);
+    sendJson(response, 200, { ok: true });
   }
 
   // ─── Language servers ──────────────────────────────────────────────────
@@ -2063,7 +2207,17 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
   const openEnv = (target: store.WorkspaceTarget): Promise<OpenedEnv> =>
     envSecretsEnabled() ? openCallerEnv(target) : Promise.resolve(EMPTY_ENV);
 
-  return { handleWorkspaces, handleUpload, handleEnv, sweep, lsp, kernels, loadReady, openEnv };
+  return {
+    handleWorkspaces,
+    handleUpload,
+    handleUploadPart,
+    handleEnv,
+    sweep,
+    lsp,
+    kernels,
+    loadReady,
+    openEnv,
+  };
 }
 
 /** Exposed for tests: the contained-path check the file verbs rely on. */

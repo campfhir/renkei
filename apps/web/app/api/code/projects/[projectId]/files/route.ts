@@ -51,6 +51,7 @@ import {
   sbWorkspaceRead,
   sbWorkspaceRemove,
   sbWorkspaceUpload,
+  sbWorkspaceUploadPart,
   sbWorkspaceWrite,
 } from '@renkei/sandbox-client';
 import { GITHUB } from '@renkei/provider-grants';
@@ -68,6 +69,7 @@ import { codeProjectContext } from '@/lib/code/route-access';
 import { codeProjectTarget } from '@/lib/code/scope';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
+import { who } from '@/lib/log-actor';
 
 export async function GET(
   request: NextRequest,
@@ -98,15 +100,18 @@ export async function GET(
     if (!read.ok) {
       const failure = clientFailure(read.err);
       if (failure.status !== 400 && failure.status !== 404) {
-        logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-          component: 'api/code/projects/files',
-          subject: session.subject,
-          projectId,
-          chatId,
-          operation: 'read',
-          status: failure.status,
-          error: 'message' in read.err && read.err.message ? read.err.message : failure.message,
-        });
+        logger[failure.status >= 500 ? 'error' : 'warn'](
+          'Sandbox request failed ({status}): {error}',
+          {
+            component: 'api/code/projects/files',
+            subject: session.subject,
+            projectId,
+            chatId,
+            operation: 'read',
+            status: failure.status,
+            error: 'message' in read.err && read.err.message ? read.err.message : failure.message,
+          }
+        );
       }
       if (failure.status === 415) {
         return NextResponse.json({
@@ -184,6 +189,58 @@ export async function PUT(
   });
   if (!path.ok || !path.path)
     return jsonError(400, 'invalid', path.ok ? 'Say where the file goes.' : path.message);
+  // A file sent in pieces, each at its offset (lib/uploads/pieces.ts): the
+  // body goes on to the checkout as it arrives, and the file may be as
+  // large as the workspace allows.
+  const query = new URL(request.url).searchParams;
+  if (query.has('total')) {
+    const offset = Number(query.get('offset') ?? '');
+    const total = Number(query.get('total'));
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(total) || !request.body) {
+      return jsonError(400, 'invalid', 'offset and total say where the piece starts.');
+    }
+    const piece = await sbWorkspaceUploadPart(codeProjectTarget(projectId), {
+      id: workspaceId,
+      path: path.path,
+      offset,
+      total,
+      body: request.body,
+    });
+    if (!piece.ok) {
+      const failure = clientFailure(piece.err);
+      if (failure.status !== 400 && failure.status !== 404 && failure.status !== 413) {
+        logger[failure.status >= 500 ? 'error' : 'warn'](
+          '{actor} sent a piece of "{path}" to the checkout of {project}, but it was not written ({status}); the piece can be sent again: {error}',
+          {
+            component: 'api/code/projects/files',
+            ...who(session),
+            projectId,
+            chatId,
+            project: project.name,
+            path: path.path,
+            status: failure.status,
+            error:
+              'message' in piece.err && piece.err.message ? piece.err.message : failure.message,
+          }
+        );
+      }
+      return jsonError(failure.status, 'upload', failure.message);
+    }
+    if (piece.val.done) {
+      recordAuditEvent({
+        actorSubject: session.subject,
+        action: 'code.files.uploaded',
+        targetKind: 'code_project',
+        targetLabel: project.name,
+        details: { projectId, path: path.path, sizeBytes: total },
+      });
+    }
+    return NextResponse.json(
+      { offset: piece.val.offset, done: piece.val.done },
+      { status: piece.val.moved ? 409 : 200 }
+    );
+  }
+
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (declared > UPLOAD_MAX_BYTES) return jsonError(413, 'too-large', tooLarge());
   const bytes = new Uint8Array(await request.arrayBuffer());
@@ -219,15 +276,19 @@ export async function PUT(
   if (!written.ok) {
     const failure = clientFailure(written.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/files',
-        subject: session.subject,
-        projectId,
-        chatId,
-        operation: 'written',
-        status: failure.status,
-        error: 'message' in written.err && written.err.message ? written.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/files',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'written',
+          status: failure.status,
+          error:
+            'message' in written.err && written.err.message ? written.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'upload', failure.message);
   }
@@ -279,15 +340,18 @@ export async function POST(
     if (!made.ok) {
       const failure = clientFailure(made.err);
       if (failure.status !== 400 && failure.status !== 404) {
-        logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-          component: 'api/code/projects/files',
-          subject: session.subject,
-          projectId,
-          chatId,
-          operation: 'made',
-          status: failure.status,
-          error: 'message' in made.err && made.err.message ? made.err.message : failure.message,
-        });
+        logger[failure.status >= 500 ? 'error' : 'warn'](
+          'Sandbox request failed ({status}): {error}',
+          {
+            component: 'api/code/projects/files',
+            subject: session.subject,
+            projectId,
+            chatId,
+            operation: 'made',
+            status: failure.status,
+            error: 'message' in made.err && made.err.message ? made.err.message : failure.message,
+          }
+        );
       }
       return jsonError(failure.status, 'create', failure.message);
     }
@@ -314,15 +378,19 @@ export async function POST(
   if (!written.ok) {
     const failure = clientFailure(written.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/files',
-        subject: session.subject,
-        projectId,
-        chatId,
-        operation: 'written',
-        status: failure.status,
-        error: 'message' in written.err && written.err.message ? written.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/files',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'written',
+          status: failure.status,
+          error:
+            'message' in written.err && written.err.message ? written.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'create', failure.message);
   }
@@ -362,15 +430,19 @@ export async function DELETE(
   if (!removed.ok) {
     const failure = clientFailure(removed.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/files',
-        subject: session.subject,
-        projectId,
-        chatId,
-        operation: 'removed',
-        status: failure.status,
-        error: 'message' in removed.err && removed.err.message ? removed.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/files',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'removed',
+          status: failure.status,
+          error:
+            'message' in removed.err && removed.err.message ? removed.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'remove', failure.message);
   }
@@ -417,15 +489,18 @@ export async function PATCH(
   if (!moved.ok) {
     const failure = clientFailure(moved.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/files',
-        subject: session.subject,
-        projectId,
-        chatId,
-        operation: 'moved',
-        status: failure.status,
-        error: 'message' in moved.err && moved.err.message ? moved.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/files',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'moved',
+          status: failure.status,
+          error: 'message' in moved.err && moved.err.message ? moved.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'move', failure.message);
   }

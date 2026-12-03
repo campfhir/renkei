@@ -68,6 +68,27 @@ describe('org settings', () => {
     expect(DEFAULT_ORG_SETTINGS.chatRetentionDays).toBe(365);
   });
 
+  it('lets the largest upload follow the direct limit until it is raised, and never sit below it', async () => {
+    stubStore();
+    const untouched = await getOrgSettings();
+    expect(untouched.ok && untouched.val.maxUploadBytes).toBe(
+      DEFAULT_ORG_SETTINGS.maxAttachmentBytes
+    );
+
+    await setOrgSettings({ maxAttachmentBytes: 50_000_000 });
+    const followed = await getOrgSettings();
+    expect(followed.ok && followed.val.maxUploadBytes).toBe(50_000_000);
+
+    await setOrgSettings({ maxUploadBytes: 2_000_000_000_000 });
+    const raised = await getOrgSettings();
+    expect(raised.ok && raised.val.maxUploadBytes).toBe(2_000_000_000_000);
+    expect(raised.ok && raised.val.maxAttachmentBytes).toBe(50_000_000);
+
+    await setOrgSettings({ maxUploadBytes: 1_048_576 });
+    const below = await getOrgSettings();
+    expect(below.ok && below.val.maxUploadBytes).toBe(50_000_000);
+  });
+
   it('overrides only what was stored, per key', async () => {
     stubStore();
     await setOrgSettings({ readOnly: true, maxAttachmentBytes: 1024 });

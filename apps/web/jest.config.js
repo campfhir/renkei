@@ -37,6 +37,8 @@ export default {
     '^@renkei/connector-webex$': '<rootDir>/../../packages/connector-webex/src/index.ts',
     '^@renkei/connector-fileshares$': '<rootDir>/../../packages/connector-fileshares/src/index.ts',
     '^@renkei/fileshares-client$': '<rootDir>/../../packages/fileshares-client/src/index.ts',
+    '^@renkei/uploads$': '<rootDir>/../../packages/uploads/src/index.ts',
+    '^@renkei/uploads/plan$': '<rootDir>/../../packages/uploads/src/plan.ts',
     '^@renkei/sandbox-client$': '<rootDir>/../../packages/sandbox-client/src/index.ts',
     '^@renkei/batch-jobs-store$': '<rootDir>/../../packages/batch-jobs-store/src/index.ts',
     '^@renkei/connector-mistral-ocr$':

@@ -30,7 +30,7 @@ export function uploadSlotFromRow(row: UploadSlotRow): UploadSlotRecord {
     destination: row.destination,
     filename: row.filename,
     contentType: row.content_type,
-    maxBytes: row.max_bytes,
+    maxBytes: Number(row.max_bytes),
     status: row.status,
     result: row.result,
     expiresAt: new Date(row.expires_at),

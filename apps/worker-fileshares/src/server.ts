@@ -41,6 +41,8 @@ import {
   serviceStatEntry,
   serviceTestConnection,
   serviceWriteFile,
+  serviceWritePart,
+  serviceDiscardPart,
 } from '@renkei/connector-fileshares';
 import type { ServiceDeps, ServiceError, SubjectTarget } from '@renkei/connector-fileshares';
 import { actorAttrs } from '@renkei/db';
@@ -55,6 +57,8 @@ export interface FileshareServerDeps {
    * so tests need no settings store; production uses orgTransferLimit.
    */
   maxTransferBytes?: () => Promise<number>;
+  /** The largest file `/v1/write-part` takes in pieces; production uses orgUploadLimit. */
+  maxUploadBytes?: () => Promise<number>;
 }
 
 const DEFAULT_TRANSFER_BYTES = 20_971_520;
@@ -64,6 +68,12 @@ const MAX_JSON_BYTES = 1_048_576;
 export async function orgTransferLimit(): Promise<number> {
   const settings = await getOrgSettings();
   return settings.ok ? settings.val.maxAttachmentBytes : DEFAULT_TRANSFER_BYTES;
+}
+
+/** The largest file a share takes in pieces: the organization's largest upload. */
+export async function orgUploadLimit(): Promise<number> {
+  const settings = await getOrgSettings();
+  return settings.ok ? settings.val.maxUploadBytes : DEFAULT_TRANSFER_BYTES;
 }
 
 /** Map a service error tag onto the HTTP status this server answers. */
@@ -268,6 +278,20 @@ function makeJsonHandlers(transferLimit: () => Promise<number>): Record<string, 
       sendJson(response, 200, { share: removed.val.share, path: removed.val.path });
     },
 
+    async 'discard-part'(deps, body, response) {
+      const target = targetOf(body);
+      if (!target) return sendJson(response, 400, { error: { type: 'bad_request' } });
+      const dropped = await serviceDiscardPart(deps, target, str(body.path));
+      if (!dropped.ok)
+        return sendServiceError(response, dropped.err, {
+          op: 'discard-part',
+          shareId: target.shareId,
+          subject: target.subject,
+          path: str(body.path),
+        });
+      sendJson(response, 200, { share: dropped.val.share, path: dropped.val.path });
+    },
+
     async 'remove-preview'(deps, body, response) {
       const target = targetOf(body);
       if (!target) return sendJson(response, 400, { error: { type: 'bad_request' } });
@@ -348,6 +372,7 @@ function makeJsonHandlers(transferLimit: () => Promise<number>): Record<string, 
 export function createFileshareServer(deps: FileshareServerDeps): Server {
   const serviceDeps: ServiceDeps = {};
   const transferLimit = deps.maxTransferBytes ?? orgTransferLimit;
+  const uploadLimit = deps.maxUploadBytes ?? orgUploadLimit;
   const jsonHandlers = makeJsonHandlers(transferLimit);
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -401,6 +426,60 @@ export function createFileshareServer(deps: FileshareServerDeps): Server {
         });
       }
       return sendJson(response, 200, { share: written.val.share, path: written.val.path });
+    }
+
+    // A file in pieces (serviceWritePart): the body is one piece, passed
+    // on to the share as it arrives and never held; `offset` and `total`
+    // say where it goes. A piece that starts elsewhere is answered 409
+    // with where the share's copy ends.
+    if (url.pathname === '/v1/write-part') {
+      const target: SubjectTarget = {
+        shareId: url.searchParams.get('shareId') ?? '',
+        subject: url.searchParams.get('subject') ?? '',
+        credentials: credentialsFromHeader(request.headers['x-fileshare-credentials']),
+      };
+      const path = url.searchParams.get('path') ?? '';
+      const offset = Number(url.searchParams.get('offset') ?? '');
+      const total = Number(url.searchParams.get('total') ?? '');
+      if (
+        !target.shareId ||
+        !target.subject ||
+        !path ||
+        !Number.isSafeInteger(offset) ||
+        !Number.isSafeInteger(total)
+      ) {
+        return sendJson(response, 400, { error: { type: 'bad_request' } });
+      }
+      const written = await serviceWritePart(
+        serviceDeps,
+        target,
+        path,
+        { offset, total, source: request },
+        await uploadLimit()
+      );
+      if (!written.ok) {
+        // What is left of the body is not wanted; let the sender finish.
+        request.resume();
+        return sendServiceError(response, written.err, {
+          op: 'write-part',
+          shareId: target.shareId,
+          subject: target.subject,
+          path,
+        });
+      }
+      if (written.val.moved) {
+        request.resume();
+        return sendJson(response, 409, {
+          error: { type: 'offset_mismatch', message: 'The next piece starts elsewhere.' },
+          offset: written.val.offset,
+        });
+      }
+      return sendJson(response, 200, {
+        share: written.val.share,
+        path: written.val.path,
+        offset: written.val.offset,
+        done: written.val.done,
+      });
     }
 
     const op = url.pathname.startsWith('/v1/') ? url.pathname.slice('/v1/'.length) : '';

@@ -2,7 +2,8 @@
  * Azure Blob Storage over fetch with Shared Key auth: Put Blob (block
  * blob, single request — a chat upload is whole and bounded), Put Block
  * and Put Block List for a streamed write of unknown length (a sandbox's
- * archive), Get Blob, Delete Blob, and Create Container. Works unchanged
+ * archive) and for an object written in blocks, Get Blob whole or by
+ * range, Delete Blob, and Create Container. Works unchanged
  * against Azurite when the endpoint carries the emulator's account path.
  */
 
@@ -15,12 +16,82 @@ import type { BlobError, BlobObject, BlobObjectStream, BlobStore } from './contr
 
 const API_VERSION = '2023-11-03';
 const REQUEST_TIMEOUT_MS = 90_000;
+/**
+ * How long a block on its way in, or a range on its way out, may go
+ * without a byte moving. Their size is the caller's, so a limit on the
+ * whole request would be a limit on the connection's speed.
+ */
+const IDLE_TIMEOUT_MS = 90_000;
 /** How much of a streamed write is held and sent at once. A block blob takes 50,000 of them. */
 const BLOCK_BYTES = 8 * 1_048_576;
 
 /** Block ids must be base64 and all of one length within a blob. */
 function blockId(index: number): string {
   return Buffer.from(`block-${String(index).padStart(8, '0')}`).toString('base64');
+}
+
+/** A body sent as it arrives; `length` is what it will come to, which the signature and the service need first. */
+interface StreamedBody {
+  stream: AsyncIterable<Uint8Array>;
+  length: number;
+}
+
+/** An abort that fires when `touch` has not been called for `ms`. */
+function idleTimeout(ms: number): { signal: AbortSignal; touch: () => void; done: () => void } {
+  const controller = new AbortController();
+  const expire = () => controller.abort(new Error(`no bytes moved for ${ms / 1000}s`));
+  let timer = setTimeout(expire, ms);
+  return {
+    signal: controller.signal,
+    touch: () => {
+      clearTimeout(timer);
+      timer = setTimeout(expire, ms);
+    },
+    done: () => clearTimeout(timer),
+  };
+}
+
+/** `source` as a request body, pulled a chunk at a time so nothing queues ahead of the socket. */
+function requestStreamOf(source: AsyncIterable<Uint8Array>): ReadableStream<Uint8Array> {
+  const iterator = source[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await iterator.next();
+      if (next.done) return controller.close();
+      controller.enqueue(next.value);
+    },
+    async cancel() {
+      await iterator.return?.();
+    },
+  });
+}
+
+/** `body` handed on as it is, telling `idle` of each chunk and when it is over. */
+function watched(
+  body: ReadableStream<Uint8Array>,
+  idle: { touch: () => void; done: () => void }
+): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await reader.read();
+        if (next.done) {
+          idle.done();
+          return controller.close();
+        }
+        idle.touch();
+        controller.enqueue(next.value);
+      } catch (error) {
+        idle.done();
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      idle.done();
+      await reader.cancel(reason);
+    },
+  });
 }
 
 function encodePath(key: string): string {
@@ -61,14 +132,16 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
     resourcePath: string,
     query: Record<string, string>,
     extraHeaders: Record<string, string>,
-    body?: Uint8Array
+    body?: Uint8Array | StreamedBody,
+    // A streamed body or a ranged read brings its own; anything else is bounded as a whole.
+    signal: AbortSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   ): Promise<Result<Response, BlobError>> => {
     const headers: Record<string, string> = {
       'x-ms-date': new Date().toUTCString(),
       'x-ms-version': API_VERSION,
       ...extraHeaders,
     };
-    const contentLength = body ? body.byteLength : 0;
+    const contentLength = !body ? 0 : body instanceof Uint8Array ? body.byteLength : body.length;
     headers.authorization = authorizationHeader(
       {
         verb,
@@ -84,18 +157,24 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
     const url = `${config.endpoint}${encodePath(resourcePath)}${search ? `?${search}` : ''}`;
     // Copy into a plain ArrayBuffer: BodyInit rejects a view over a
     // possibly-shared buffer, and the copy is bounded by the upload cap.
-    let payload: ArrayBuffer | undefined;
-    if (body) {
+    let payload: ArrayBuffer | ReadableStream<Uint8Array> | undefined;
+    if (body instanceof Uint8Array) {
       payload = new ArrayBuffer(body.byteLength);
       new Uint8Array(payload).set(body);
+    } else if (body) {
+      payload = requestStreamOf(body.stream);
     }
+    // `duplex` is what fetch asks for with a streamed body; the DOM's
+    // RequestInit does not name it yet.
+    const init: RequestInit & { duplex?: 'half' } = {
+      method: verb,
+      headers: { ...headers, ...(body ? { 'content-length': String(contentLength) } : {}) },
+      body: payload,
+      signal,
+      ...(payload instanceof ReadableStream ? { duplex: 'half' } : {}),
+    };
     try {
-      const response = await fetch(url, {
-        method: verb,
-        headers: { ...headers, ...(body ? { 'content-length': String(contentLength) } : {}) },
-        body: payload,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
+      const response = await fetch(url, init);
       return ok(response);
     } catch (error) {
       return err('NETWORK' as const, {
@@ -211,6 +290,57 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
       return ok({ sizeBytes });
     },
 
+    async putBlock(key, index, body, length) {
+      const ready = await store.ensureContainer();
+      if (!ready.ok) return ready;
+      const idle = idleTimeout(IDLE_TIMEOUT_MS);
+      const counted = async function* (): AsyncGenerator<Uint8Array> {
+        for await (const chunk of body) {
+          idle.touch();
+          yield chunk;
+        }
+      };
+      // The service holds the request to its Content-Length: a body that
+      // ends short or runs long fails the request, and stages nothing.
+      const sent = await send(
+        'PUT',
+        blobPath(key),
+        { comp: 'block', blockid: blockId(index) },
+        {},
+        { stream: counted(), length },
+        idle.signal
+      );
+      idle.done();
+      if (!sent.ok) return sent;
+      if (!sent.val.ok) return refused(sent.val);
+      return ok(undefined);
+    },
+
+    async commitBlocks(key, count, contentType) {
+      const ids = Array.from({ length: count }, (_, index) => blockId(index));
+      const list = new TextEncoder().encode(
+        `<?xml version="1.0" encoding="utf-8"?><BlockList>${ids
+          .map((id) => `<Latest>${id}</Latest>`)
+          .join('')}</BlockList>`
+      );
+      const committed = await send(
+        'PUT',
+        blobPath(key),
+        { comp: 'blocklist' },
+        { 'x-ms-blob-content-type': contentType || 'application/octet-stream' },
+        list
+      );
+      if (!committed.ok) return committed;
+      if (!committed.val.ok) return refused(committed.val);
+      return ok(undefined);
+    },
+
+    // The service drops blocks that are not committed within a week, and
+    // has no call to drop them sooner.
+    async discardBlocks() {
+      return ok(undefined);
+    },
+
     async getObject(key) {
       const streamed = await store.getObjectStream(key);
       if (!streamed.ok) return streamed;
@@ -237,6 +367,38 @@ export function createAzureBlobStore(config: AzureBlobConfig): BlobStore {
         body: sent.val.body,
         contentType: sent.val.headers.get('content-type'),
         contentLength: length && /^\d+$/.test(length) ? Number(length) : null,
+      };
+      return ok(stream);
+    },
+
+    async getObjectRange(key, offset, length) {
+      const idle = idleTimeout(IDLE_TIMEOUT_MS);
+      const sent = await send(
+        'GET',
+        blobPath(key),
+        {},
+        { 'x-ms-range': `bytes=${offset}-${offset + length - 1}` },
+        undefined,
+        idle.signal
+      );
+      if (!sent.ok || !sent.val.ok || !sent.val.body) {
+        idle.done();
+        if (!sent.ok) return sent;
+        if (!sent.val.ok) return refused(sent.val);
+        return err('PROVIDER_ERROR' as const, { message: 'Azure Blob returned no body.' });
+      }
+      const size = sent.val.headers.get('content-length');
+      // A range that starts exactly at the end: the service refuses it,
+      // Azurite answers it with nothing. Both are the same to a caller.
+      if (size === '0') {
+        idle.done();
+        await sent.val.body.cancel().catch(() => undefined);
+        return err('OUT_OF_RANGE' as const);
+      }
+      const stream: BlobObjectStream = {
+        body: watched(sent.val.body, idle),
+        contentType: sent.val.headers.get('content-type'),
+        contentLength: size && /^\d+$/.test(size) ? Number(size) : null,
       };
       return ok(stream);
     },

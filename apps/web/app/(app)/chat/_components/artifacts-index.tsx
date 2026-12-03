@@ -20,7 +20,15 @@
  * pressed and what the server answers is artifacts-index.model.ts.
  */
 
-import { useCallback, useEffect, useReducer, useRef, useTransition, type DragEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useTransition,
+  type DragEvent,
+} from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
@@ -41,6 +49,9 @@ import AttachArtifactsPicker from './attach-to-project-modal';
 import { CopyArtifactModal, DeleteArtifactModal, RenameArtifactModal } from './artifact-dialogs';
 import { BulkAddModal, BulkDeleteModal } from './artifact-bulk-dialogs';
 import type { BulkJobView } from '@/lib/chat/artifact-bulk-job';
+import type { TransferView } from '@/lib/transfers/transfers.model';
+import TransfersPanel from './transfers-panel';
+import { nearlyFull, usageWords, type StorageUse } from '@/lib/uploads/storage-allowance';
 import ArtifactUploadModal from './artifact-upload-modal';
 import OcrPanel from './artifact-ocr-panel';
 import { ModeToggle, sizeOf, statusFor, TypeBadge } from './artifact-bits';
@@ -103,6 +114,9 @@ export default function ArtifactsIndex({
   projects,
   selectedId,
   jobs,
+  transfers,
+  storage,
+  now,
 }: {
   /** The page the server chose for `query`. */
   page: LibraryPage;
@@ -115,6 +129,11 @@ export default function ArtifactsIndex({
   selectedId: string | null;
   /** This person's bulk jobs on the server: live ones, and finished ones with failures not closed. */
   jobs: BulkJobView[];
+  /** This person's transfers into workspaces, and the server's clock when they were read. */
+  transfers: TransferView[];
+  /** What this person stores against the organization's allowance. */
+  storage: StorageUse;
+  now: number;
 }) {
   const router = useRouter();
   const narrow = useMediaQuery(NARROW);
@@ -204,6 +223,8 @@ export default function ArtifactsIndex({
   );
   const goTo = (toPage: number) => navigate(latest.current.filters, clampPage(page, toPage));
   /** Selects a file and turns to the page it is on. */
+  // Counts the copies started in the background: the transfers list reads again at each.
+  const [transferTick, setTransferTick] = useState(0);
   const reveal = (id: string) => {
     dispatch({ type: 'revealed', id });
     navigate(latest.current.filters, 1, id);
@@ -577,6 +598,7 @@ export default function ArtifactsIndex({
           item={current}
           projects={projects}
           onDone={(artifactId) => reveal(artifactId)}
+          onStarted={() => setTransferTick((tick) => tick + 1)}
           onClose={() => dispatch({ type: 'dialogClosed' })}
         />
       ) : null}
@@ -727,10 +749,19 @@ export default function ArtifactsIndex({
               ))}
             </select>
           ) : null}
-          <span className="ml-auto text-xs text-gray-500">
-            {page.owned.count} of yours · {sizeOf(page.owned.bytes)}
+          <span
+            className={`ml-auto text-xs ${nearlyFull(storage) ? 'text-amber-700 dark:text-amber-400' : 'text-gray-500'}`}
+            title={
+              storage.quotaBytes > 0
+                ? 'Your files against what one person may store. Deleting files makes room.'
+                : undefined
+            }
+          >
+            {page.owned.count} of yours · {usageWords(storage)}
           </span>
         </div>
+
+        <TransfersPanel transfers={transfers} now={now} refreshKey={transferTick || undefined} />
 
         {jobs.length > 0 ? (
           <ul aria-label="Bulk jobs" className="flex shrink-0 flex-col gap-2">

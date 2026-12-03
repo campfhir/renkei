@@ -229,6 +229,9 @@ export const EXPECTED_MIGRATIONS = [
   '203-background-activity',
   '204-salesforce-ci-blocks-cli',
   '205-mcp-server-connectors',
+  '206-uploads',
+  '207-file-transfers',
+  '208-upload-slot-parts',
 ];
 
 export interface MigrationStatus {

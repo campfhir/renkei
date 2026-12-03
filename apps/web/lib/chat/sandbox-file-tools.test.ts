@@ -38,7 +38,7 @@ import {
   pickByName,
   sandboxFileTools,
 } from './sandbox-file-tools';
-import { resourceCipher } from './content-crypto';
+import { resourceCipher, type ContentCipher } from './content-crypto';
 
 const readMock = jest.mocked(sbReadFile);
 const writeMock = jest.mocked(sbWriteFile);
@@ -112,7 +112,29 @@ const documentsOf = (meta: Record<string, unknown>): Doc[] =>
 
 const tools = createLocalToolSet(sandboxFileTools());
 
-const putMock = jest.fn(async () => ({ ok: true, val: undefined }));
+/** The fake store's stream writer: what was written is kept whole, as a store would hold it. */
+const written: { key: string; bytes: Buffer }[] = [];
+const putMock = jest.fn(async (key: string, body: AsyncIterable<Uint8Array>) => {
+  const parts: Uint8Array[] = [];
+  for await (const part of body) parts.push(part);
+  written.push({ key, bytes: Buffer.concat(parts) });
+  return { ok: true, val: { sizeBytes: written[written.length - 1].bytes.byteLength } };
+});
+/** A file sealed in pieces, opened again under `cipher`. */
+async function reopen(
+  cipher: { openStream: ContentCipher['openStream'] },
+  sealed: Buffer
+): Promise<Buffer> {
+  const opening = cipher.openStream(
+    (async function* () {
+      yield sealed;
+    })()
+  );
+  if (!opening.ok) throw new Error('no key');
+  const parts: Uint8Array[] = [];
+  for await (const part of opening.val) parts.push(part);
+  return Buffer.concat(parts);
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -128,7 +150,7 @@ beforeEach(() => {
           val: { bytes: sealed.ok ? sealed.val : Buffer.alloc(0), contentType: 'image/png' },
         };
       }),
-      putObject: putMock,
+      putObjectStream: putMock,
     },
   } as never);
   writeMock.mockResolvedValue({ ok: true, val: { ...STAGED, filename: 'cover.png' } } as never);
@@ -282,7 +304,7 @@ describe(ATTACH_TO_SANDBOX_TOOL, () => {
           ok: true,
           val: { bytes: Buffer.from('plain bytes'), contentType: 'image/png' },
         })),
-        putObject: putMock,
+        putObjectStream: putMock,
       },
     } as never);
     listMock.mockResolvedValue([row('cover.png', { origin: 'model' })]);
@@ -294,10 +316,9 @@ describe(ATTACH_TO_SANDBOX_TOOL, () => {
       Buffer.from('plain bytes')
     );
     expect(putMock).toHaveBeenCalledTimes(1);
-    const [key, written] = putMock.mock.calls[0] as unknown as [string, Uint8Array];
-    expect(key).toBe('blob/cover.png');
-    const reopened = testCipher.openBytes(written);
-    expect(reopened.ok && reopened.val.toString()).toBe('plain bytes');
+    const last = written[written.length - 1];
+    expect(last.key).toBe('blob/cover.png');
+    expect((await reopen(testCipher, last.bytes)).toString()).toBe('plain bytes');
   });
 
   it('refuses a file no key opens for this person, and one sealed under another key', async () => {

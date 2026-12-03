@@ -317,6 +317,28 @@ export function openSmbBackend(
       }
     },
 
+    async writeAt(path, offset, bytes) {
+      const target = resolve(path);
+      if (!target.ok) return target;
+      try {
+        // 'w' makes the file or empties it (FILE_OVERWRITE_IF); 'r+' opens
+        // the one that is there (FILE_OPEN). The handle is closed when the
+        // stream ends, so a reissue after a wedge opens its own.
+        const options = { flags: offset === 0 ? 'w' : 'r+', start: offset };
+        await run('smb write at offset', TRANSFER_TIMEOUT_MS, async (c) => {
+          const stream = await c.createWriteStream(target.val, options);
+          await new Promise<void>((done, failed) => {
+            stream.once('error', failed);
+            stream.end(Buffer.from(bytes), () => done());
+          });
+        });
+        return ok(undefined);
+      } catch (cause) {
+        const info = mapError('writeFile', cause);
+        return err(info.kind, { message: info.message });
+      }
+    },
+
     async mkdir(path) {
       const target = resolve(path);
       if (!target.ok) return target;

@@ -17,10 +17,9 @@ test('an upload the server refuses is reported to the log with its reason', asyn
   person: _person,
 }) => {
   await page.goto('/chat/artifacts');
-  await page.route('**/api/chat/attachments?*', (route) =>
-    route.request().method() === 'PUT'
-      ? route.fulfill({ status: 500, json: { error: 'object store unavailable' } })
-      : route.fallback()
+  // The file's parts go up; putting it together is what fails.
+  await page.route('**/api/uploads/*/complete', (route) =>
+    route.fulfill({ status: 500, json: { error: 'object store unavailable' } })
   );
   const reported = page.waitForRequest(
     (request) =>
@@ -49,8 +48,8 @@ test('an upload the server refuses is reported to the log with its reason', asyn
     component: 'fetch',
     page: '/chat/artifacts',
     attrs: {
-      method: 'PUT',
-      path: '/api/chat/attachments',
+      method: 'POST',
+      path: expect.stringMatching(/^\/api\/uploads\/[0-9a-f-]+\/complete$/),
       status: 500,
       detail: 'object store unavailable',
     },

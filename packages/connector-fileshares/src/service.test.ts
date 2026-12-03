@@ -41,6 +41,9 @@ import {
   serviceStatEntry,
   serviceTestConnection,
   serviceWriteFile,
+  serviceWritePart,
+  serviceDiscardPart,
+  WRITE_BLOCK_BYTES,
   type ServiceDeps,
 } from './service';
 
@@ -133,15 +136,30 @@ function fakeBackend(tree: Record<string, RawEntry[] | Uint8Array>): {
       calls.writes.push(path);
       return { ok: true, val: undefined };
     },
+    async writeAt(path, offset, bytes) {
+      const have = tree[path];
+      const before = have instanceof Uint8Array && offset > 0 ? have : new Uint8Array(0);
+      const next = new Uint8Array(offset + bytes.byteLength);
+      next.set(before.subarray(0, offset));
+      next.set(bytes, offset);
+      tree[path] = next;
+      calls.writes.push(`${path}@${offset}+${bytes.byteLength}`);
+      return { ok: true, val: undefined };
+    },
     async mkdir() {
       return { ok: true, val: undefined };
     },
     async remove(path, kind) {
       calls.removes.push({ path, kind });
+      delete tree[path];
       return { ok: true, val: undefined };
     },
     async rename(from, to) {
       calls.renames.push({ from, to });
+      if (tree[from] !== undefined) {
+        tree[to] = tree[from];
+        delete tree[from];
+      }
       return { ok: true, val: undefined };
     },
     async close() {},
@@ -370,5 +388,148 @@ describe('test connection', () => {
       password: 'pw',
     });
     expect(missing).toMatchObject({ ok: false, err: { type: 'no_share' } });
+  });
+});
+
+describe('a file written in pieces', () => {
+  const MIB = 1_048_576;
+  async function* pieces(...parts: Uint8Array[]): AsyncGenerator<Uint8Array> {
+    for (const part of parts) yield part;
+  }
+  const filled = (length: number, value: number) => new Uint8Array(length).fill(value);
+  const PARTIAL = '/in/.scan.bin.renkei-partial';
+
+  it('gathers beside the file, a block at a time, and moves into place when whole', async () => {
+    const tree: Record<string, RawEntry[] | Uint8Array> = {};
+    getShare.mockResolvedValue(shareRow());
+    const calls = arm(tree);
+    const total = WRITE_BLOCK_BYTES + 3 * MIB;
+
+    // The source's own cuts do not matter: blocks are the service's.
+    const first = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 0, total, source: pieces(filled(MIB, 1), filled(WRITE_BLOCK_BYTES, 2)) },
+      total
+    );
+    expect(first).toMatchObject({
+      ok: true,
+      val: { offset: WRITE_BLOCK_BYTES + MIB, done: false, moved: false },
+    });
+    expect(calls.writes).toEqual([
+      `${PARTIAL}@0+${WRITE_BLOCK_BYTES}`,
+      `${PARTIAL}@${WRITE_BLOCK_BYTES}+${MIB}`,
+    ]);
+    expect(calls.renames).toEqual([]);
+
+    const last = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: WRITE_BLOCK_BYTES + MIB, total, source: pieces(filled(2 * MIB, 3)) },
+      total
+    );
+    expect(last).toMatchObject({
+      ok: true,
+      val: { offset: total, done: true, path: '/in/scan.bin' },
+    });
+    expect(calls.renames).toEqual([{ from: PARTIAL, to: '/in/scan.bin' }]);
+    const whole = tree['/in/scan.bin'];
+    expect(whole instanceof Uint8Array && whole.byteLength).toBe(total);
+    expect(tree[PARTIAL]).toBeUndefined();
+  });
+
+  it('does not write a piece that starts elsewhere, and says where to carry on', async () => {
+    const calls = arm({ [PARTIAL]: filled(100, 1) });
+    const result = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 60, total: 200, source: pieces(filled(140, 2)) },
+      1000
+    );
+    expect(result).toMatchObject({ ok: true, val: { offset: 100, moved: true, done: false } });
+    expect(calls.writes).toEqual([]);
+  });
+
+  it('a piece at the start begins the file again', async () => {
+    const tree: Record<string, RawEntry[] | Uint8Array> = { [PARTIAL]: filled(100, 1) };
+    arm(tree);
+    const result = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 0, total: 200, source: pieces(filled(50, 2)) },
+      1000
+    );
+    expect(result).toMatchObject({ ok: true, val: { offset: 50, moved: false } });
+    const partial = tree[PARTIAL];
+    expect(partial instanceof Uint8Array && partial.byteLength).toBe(50);
+  });
+
+  it('replaces a file already at the path, and refuses a folder there', async () => {
+    const calls = arm({ '/in/scan.bin': filled(5, 9) });
+    const replaced = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 0, total: 3, source: pieces(filled(3, 1)) },
+      1000
+    );
+    expect(replaced).toMatchObject({ ok: true, val: { done: true } });
+    expect(calls.removes).toEqual([{ path: '/in/scan.bin', kind: 'file' }]);
+
+    arm({ '/in/scan.bin': [] });
+    const folder = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 0, total: 3, source: pieces(filled(3, 1)) },
+      1000
+    );
+    expect(folder).toMatchObject({ ok: false, err: { type: 'exists' } });
+  });
+
+  it('refuses a file over the limit and a piece that runs past the size', async () => {
+    const calls = arm({});
+    const big = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 0, total: 11, source: pieces(filled(11, 1)) },
+      10
+    );
+    expect(big).toMatchObject({ ok: false, err: { type: 'too_large' } });
+    expect(calls.writes).toEqual([]);
+    const long = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/scan.bin',
+      { offset: 0, total: 5, source: pieces(filled(6, 1)) },
+      10
+    );
+    expect(long).toMatchObject({ ok: false, err: { type: 'too_large' } });
+  });
+
+  it('puts an empty file in place', async () => {
+    const tree: Record<string, RawEntry[] | Uint8Array> = {};
+    arm(tree);
+    const result = await serviceWritePart(
+      deps(),
+      target(),
+      '/in/empty.txt',
+      { offset: 0, total: 0, source: pieces() },
+      10
+    );
+    expect(result).toMatchObject({ ok: true, val: { done: true, offset: 0 } });
+    expect(tree['/in/empty.txt']).toBeInstanceOf(Uint8Array);
+  });
+
+  it('a discard drops what had arrived and leaves the file', async () => {
+    const calls = arm({ [PARTIAL]: filled(10, 1), '/in/scan.bin': filled(3, 1) });
+    const result = await serviceDiscardPart(deps(), target(), '/in/scan.bin');
+    expect(result.ok).toBe(true);
+    expect(calls.removes).toEqual([{ path: PARTIAL, kind: 'file' }]);
   });
 });

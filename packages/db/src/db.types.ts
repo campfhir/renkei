@@ -1067,6 +1067,22 @@ export interface FileShares {
   updated_at: Generated<Timestamp>;
 }
 
+export interface FileTransfers {
+  artifact_id: string;
+  created_at: Generated<Timestamp>;
+  destination: Json;
+  destination_kind: string;
+  filename: string;
+  finished_at: Timestamp | null;
+  id: string;
+  offset_bytes: Generated<Int8>;
+  owner_subject: string;
+  reason: string | null;
+  size_bytes: Int8;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ImageUsage {
   created_at: Generated<Timestamp>;
   height: number | null;
@@ -1850,6 +1866,32 @@ export interface ToolCalls {
   tool: string;
 }
 
+export interface UploadParts {
+  part_index: number;
+  upload_id: string;
+}
+
+export interface Uploads {
+  artifact_id: string;
+  blob_key: string;
+  chat_id: string | null;
+  completed_at: Timestamp | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  filename: string;
+  header: string;
+  id: string;
+  key_kind: string;
+  mode: string | null;
+  owner_subject: string;
+  part_bytes: number;
+  part_count: number;
+  project_id: string | null;
+  size_bytes: Int8;
+  status: Generated<string>;
+}
+
 export interface UploadSlots {
   account_id: string;
   completed_at: Timestamp | null;
@@ -1860,7 +1902,7 @@ export interface UploadSlots {
   filename: string;
   id: string;
   kind: string;
-  max_bytes: number;
+  max_bytes: Int8;
   result: string | null;
   status: Generated<string>;
   subject: string;
@@ -2010,6 +2052,7 @@ export interface DB {
   events_dead_letters: EventsDeadLetters;
   file_share_connections: FileShareConnections;
   file_shares: FileShares;
+  file_transfers: FileTransfers;
   identities: Identities;
   jira_admin_change_requests: JiraAdminChangeRequests;
   jira_admin_space_templates: JiraAdminSpaceTemplates;
@@ -2072,7 +2115,9 @@ export interface DB {
   tool_calls: ToolCalls;
   image_usage: ImageUsage;
   document_usage: DocumentUsage;
+  upload_parts: UploadParts;
   upload_slots: UploadSlots;
+  uploads: Uploads;
   user_encryption_keys: UserEncryptionKeys;
   user_preferences: UserPreferences;
   voice_usage: VoiceUsage;

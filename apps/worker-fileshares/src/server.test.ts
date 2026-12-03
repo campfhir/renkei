@@ -17,6 +17,8 @@ jest.mock('@renkei/connector-fileshares', () => {
     serviceStatEntry: jest.fn(),
     serviceReadFile: jest.fn(),
     serviceWriteFile: jest.fn(),
+    serviceWritePart: jest.fn(),
+    serviceDiscardPart: jest.fn(),
     serviceMakeFolder: jest.fn(),
     serviceRemoveEntry: jest.fn(),
     servicePreviewRemove: jest.fn(),
@@ -35,6 +37,7 @@ const mocked = jest.requireMock<{
   serviceStatEntry: jest.Mock;
   serviceReadFile: jest.Mock;
   serviceWriteFile: jest.Mock;
+  serviceWritePart: jest.Mock;
   serviceRemoveEntry: jest.Mock;
   serviceMoveEntry: jest.Mock;
   serviceTestConnection: jest.Mock;
@@ -48,6 +51,7 @@ beforeAll(async () => {
   server = createFileshareServer({
     apiKeys: [API_KEY],
     maxTransferBytes: async () => 1024,
+    maxUploadBytes: async () => 1_000_000,
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address() as AddressInfo;
@@ -259,6 +263,82 @@ describe('file bytes', () => {
     });
     expect(response.status).toBe(400);
     expect(mocked.serviceWriteFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('a file in pieces', () => {
+  const query = (extra: Record<string, string>) =>
+    new URLSearchParams({ ...TARGET_QUERY, path: '/big.bin', ...extra });
+  const send = (params: Record<string, string>, body: Uint8Array) =>
+    fetch(`${base}/v1/write-part?${query(params)}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/octet-stream' },
+      body,
+    });
+
+  it('hands the piece to the service as a stream, with where it goes and the upload limit', async () => {
+    let received = 0;
+    mocked.serviceWritePart.mockImplementation(
+      async (
+        _deps: unknown,
+        _target: unknown,
+        _path: unknown,
+        piece: { source: AsyncIterable<Uint8Array> }
+      ) => {
+        for await (const part of piece.source) received += part.byteLength;
+        return {
+          ok: true,
+          val: {
+            share: { id: 'share-1', name: 'Accounting' },
+            path: '/big.bin',
+            offset: 5000,
+            done: false,
+            moved: false,
+          },
+        };
+      }
+    );
+    // Past the direct transfer limit (1024 here): a piece is not bound by it.
+    const response = await send({ offset: '1000', total: '9000' }, new Uint8Array(4000));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ offset: 5000, done: false, path: '/big.bin' });
+    expect(received).toBe(4000);
+    const [, target, path, piece, limit] = mocked.serviceWritePart.mock.calls[0];
+    expect(target).toEqual(TARGET);
+    expect(path).toBe('/big.bin');
+    expect(piece).toMatchObject({ offset: 1000, total: 9000 });
+    expect(limit).toBe(1_000_000);
+  });
+
+  it('answers 409 with where the share is when the piece starts elsewhere', async () => {
+    mocked.serviceWritePart.mockResolvedValue({
+      ok: true,
+      val: {
+        share: { id: 'share-1', name: 'Accounting' },
+        path: '/big.bin',
+        offset: 300,
+        done: false,
+        moved: true,
+      },
+    });
+    const response = await send({ offset: '0', total: '9000' }, new Uint8Array(10));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { type: 'offset_mismatch' },
+      offset: 300,
+    });
+  });
+
+  it('refuses a piece that does not say where it goes', async () => {
+    const response = await send({ offset: 'x', total: '9000' }, new Uint8Array(10));
+    expect(response.status).toBe(400);
+    expect(mocked.serviceWritePart).not.toHaveBeenCalled();
+  });
+
+  it('says a file over the limit is too large', async () => {
+    mocked.serviceWritePart.mockResolvedValue({ ok: false, err: { type: 'too_large' } });
+    const response = await send({ offset: '0', total: '9000' }, new Uint8Array(10));
+    expect(response.status).toBe(413);
   });
 });
 

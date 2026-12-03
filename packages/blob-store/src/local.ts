@@ -6,6 +6,9 @@
  * real bytes. Not for a deployment: nothing here is replicated, and the
  * directory is whatever the environment said.
  *
+ * An object written in blocks has each block as a file in `<object>.blocks/`
+ * until the commit joins them into the object and removes the directory.
+ *
  * Keys are the store's own (`chat/<domain>/<uuid>`, keys.ts), so they
  * become paths as they are; anything that could step outside the root is
  * refused as NOT_FOUND rather than resolved.
@@ -49,6 +52,9 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
     return target.startsWith(root + path.sep) ? target : null;
   };
   const metaOf = (file: string): string => `${file}.meta.json`;
+  const blocksOf = (file: string): string => `${file}.blocks`;
+  const blockOf = (file: string, index: number): string =>
+    path.join(blocksOf(file), String(index).padStart(8, '0'));
 
   const store: BlobStore = {
     provider: 'local',
@@ -100,6 +106,73 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
       }
     },
 
+    async putBlock(key, index, body, length) {
+      const file = pathOf(key);
+      if (!file) return err('NOT_FOUND' as const);
+      const partial = `${blockOf(file, index)}.${randomUUID()}.partial`;
+      try {
+        await mkdir(blocksOf(file), { recursive: true });
+        let received = 0;
+        const counted = async function* (): AsyncGenerator<Uint8Array> {
+          for await (const chunk of body) {
+            received += chunk.byteLength;
+            if (received > length) throw new Error(`the block ran past its ${length} bytes`);
+            yield chunk;
+          }
+        };
+        await pipeline(Readable.from(counted()), createWriteStream(partial));
+        if (received !== length) {
+          throw new Error(`the block ended at ${received} of its ${length} bytes`);
+        }
+        await rename(partial, blockOf(file, index));
+        return ok(undefined);
+      } catch (error) {
+        await rm(partial, { force: true }).catch(() => undefined);
+        return failure(error);
+      }
+    },
+
+    async commitBlocks(key, count, contentType) {
+      const file = pathOf(key);
+      if (!file) return err('NOT_FOUND' as const);
+      const partial = `${file}.${randomUUID()}.partial`;
+      try {
+        // Every block is looked for before anything is written.
+        for (let index = 0; index < count; index += 1) {
+          try {
+            await stat(blockOf(file, index));
+          } catch {
+            return err('PROVIDER_ERROR' as const, { message: `Block ${index} was never put.` });
+          }
+        }
+        await mkdir(path.dirname(file), { recursive: true });
+        const joined = async function* (): AsyncGenerator<Uint8Array> {
+          for (let index = 0; index < count; index += 1) {
+            yield* createReadStream(blockOf(file, index));
+          }
+        };
+        await pipeline(Readable.from(joined()), createWriteStream(partial));
+        await rename(partial, file);
+        await writeFile(metaOf(file), JSON.stringify({ contentType }));
+        await rm(blocksOf(file), { recursive: true, force: true });
+        return ok(undefined);
+      } catch (error) {
+        await rm(partial, { force: true }).catch(() => undefined);
+        return failure(error);
+      }
+    },
+
+    async discardBlocks(key) {
+      const file = pathOf(key);
+      if (!file) return err('NOT_FOUND' as const);
+      try {
+        await rm(blocksOf(file), { recursive: true, force: true });
+        return ok(undefined);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+
     async getObject(key) {
       const file = pathOf(key);
       if (!file) return err('NOT_FOUND' as const);
@@ -131,6 +204,24 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
       }
     },
 
+    async getObjectRange(key, offset, length) {
+      const file = pathOf(key);
+      if (!file) return err('NOT_FOUND' as const);
+      try {
+        const [size, contentType] = await Promise.all([stat(file), readContentType(metaOf(file))]);
+        if (offset >= size.size) return err('OUT_OF_RANGE' as const);
+        const contentLength = Math.min(length, size.size - offset);
+        const stream: BlobObjectStream = {
+          body: webStreamOf(file, { start: offset, end: offset + contentLength - 1 }),
+          contentType,
+          contentLength,
+        };
+        return ok(stream);
+      } catch (error) {
+        return failure(error);
+      }
+    },
+
     async deleteObject(key) {
       const file = pathOf(key);
       if (!file) return err('NOT_FOUND' as const);
@@ -152,23 +243,29 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
 }
 
 /**
- * The file as a web stream. Node's `Readable.toWeb` returns its own
- * `ReadableStream<any>`, which the web app's DOM typing of the contract
- * does not accept; a stream built on the contract's own type does.
+ * The file, or the bytes of it from `start` to `end` inclusive, as a web
+ * stream, read as it is asked for: a slow reader holds the file back
+ * rather than have it queue in memory. Node's `Readable.toWeb` returns
+ * its own `ReadableStream<any>`, which the web app's DOM typing of the
+ * contract does not accept; a stream built on the contract's own type
+ * does.
  */
-function webStreamOf(file: string): ReadableStream<Uint8Array> {
-  const source = createReadStream(file);
+function webStreamOf(
+  file: string,
+  range?: { start: number; end: number }
+): ReadableStream<Uint8Array> {
+  const source = createReadStream(file, range);
+  const chunks: AsyncIterator<Buffer | string> = source[Symbol.asyncIterator]();
   return new ReadableStream<Uint8Array>({
-    start(controller) {
-      source.on('data', (chunk: Buffer | string) => {
-        controller.enqueue(
-          typeof chunk === 'string'
-            ? new TextEncoder().encode(chunk)
-            : new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)
-        );
-      });
-      source.on('end', () => controller.close());
-      source.on('error', (error) => controller.error(error));
+    async pull(controller) {
+      const next = await chunks.next();
+      if (next.done) return controller.close();
+      const chunk = next.value;
+      controller.enqueue(
+        typeof chunk === 'string'
+          ? new TextEncoder().encode(chunk)
+          : new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+      );
     },
     cancel() {
       source.destroy();

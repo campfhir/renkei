@@ -36,6 +36,7 @@ function plainText(body: string): string {
 function kindOf(status: number): BlobError {
   if (status === 404) return 'NOT_FOUND';
   if (status === 401 || status === 403) return 'AUTH';
+  if (status === 416) return 'OUT_OF_RANGE';
   return 'PROVIDER_ERROR';
 }
 

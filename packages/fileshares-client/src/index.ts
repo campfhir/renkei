@@ -288,6 +288,96 @@ export async function fsWriteFile(
   }
 }
 
+/** How a piece of a file written at an offset landed (`fsWritePart`). */
+export interface WireWritePart {
+  /** How much of the file the share holds now. */
+  offset: number;
+  /** The file is whole and at its path. */
+  done: boolean;
+  /**
+   * The piece did not start where the share's copy ends and was not
+   * written; `offset` says where the next one starts.
+   */
+  moved: boolean;
+}
+
+/** One piece of a file may take this long: it is streamed, and a slow share is not a dead one. */
+const WRITE_PART_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * One piece of a file of any size, written at `offset` as it arrives:
+ * `body` is passed on through the delegate to the share, never held.
+ * `total` is the file's size; the piece that reaches it moves the file
+ * into place, over one already there. The share's own count of what has
+ * arrived is the truth: a piece that starts elsewhere comes back `moved`
+ * with where to carry on, and a piece at 0 starts the file over.
+ */
+export async function fsWritePart(
+  target: FileshareTarget,
+  path: string,
+  piece: {
+    offset: number;
+    total: number;
+    body: ReadableStream<Uint8Array> | Uint8Array<ArrayBuffer>;
+  }
+): Promise<ClientResult<WireWritePart>> {
+  const cfg = config();
+  if (!cfg) return { ok: false, err: { kind: 'unconfigured' } };
+  const query = new URLSearchParams({
+    ...target,
+    path,
+    offset: String(piece.offset),
+    total: String(piece.total),
+  });
+  let response: Response;
+  try {
+    const init: RequestInit & { duplex: 'half' } = {
+      method: 'POST',
+      headers: { authorization: `Bearer ${cfg.key}`, 'content-type': 'application/octet-stream' },
+      body: piece.body,
+      // A streamed body is sent as it is read: Node asks for this to be said.
+      duplex: 'half',
+      signal: AbortSignal.timeout(WRITE_PART_TIMEOUT_MS),
+    };
+    response = await fetch(`${cfg.url}/write-part?${query.toString()}`, init);
+  } catch (error) {
+    return unreachable(error instanceof Error ? error.message : String(error));
+  }
+  if (!response.ok && response.status !== 409) return opFailure(response);
+  let parsed: unknown;
+  try {
+    parsed = await response.json();
+  } catch {
+    return unreachable('The file share service answered an unreadable response.');
+  }
+  if (!isRecord(parsed) || typeof parsed.offset !== 'number') {
+    // A 409 that is not about the offset (something is at the path) is a refusal like any other.
+    const error = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : {};
+    return {
+      ok: false,
+      err: {
+        kind: 'op',
+        type: str(error.type) || 'internal',
+        message: optStr(error.message),
+        status: response.status,
+      },
+    };
+  }
+  return {
+    ok: true,
+    val: { offset: parsed.offset, done: parsed.done === true, moved: response.status === 409 },
+  };
+}
+
+/** Drops what has arrived of a file written in pieces to `path`; the file itself is not touched. */
+export async function fsDiscardPart(
+  target: FileshareTarget,
+  path: string
+): Promise<ClientResult<void>> {
+  const called = await callOp('discard-part', { ...target, path });
+  return called.ok ? { ok: true, val: undefined } : called;
+}
+
 export async function fsMakeFolder(
   target: FileshareTarget,
   path: string

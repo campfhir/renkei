@@ -55,6 +55,7 @@ const nextConfig: NextConfig = {
     '@renkei/ci-blocks',
     '@renkei/mcp-client',
     '@renkei/blob-store',
+    '@renkei/uploads',
     '@renkei/voice',
   ],
   // The cleaner-script sandbox: left external so its .wasm file resolves

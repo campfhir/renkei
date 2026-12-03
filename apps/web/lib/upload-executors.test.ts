@@ -642,7 +642,7 @@ async function storeWithClaimedSlot() {
         destination: { issueKey: 'PROJ-1' },
         filename: 'report.pdf',
         content_type: 'application/pdf',
-        max_bytes: 1024,
+        max_bytes: '1024',
         status: 'completed',
         expires_at: new Date(Date.now() + 60_000),
       },

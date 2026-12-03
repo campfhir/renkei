@@ -1074,6 +1074,12 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
         handleWrite(request, url, response)
       );
     }
+    // A piece of a file of any size, written to the checkout's upload as it arrives.
+    if (url.pathname === '/v1/workspaces/upload-part') {
+      return withRequestScope('workspaces/upload-part', url.searchParams.get('subject') ?? '', () =>
+        workspaces.handleUploadPart(request, url, response)
+      );
+    }
     // So is a file uploaded into a code workspace's checkout.
     if (url.pathname === '/v1/workspaces/upload') {
       const bytes = await readBody(request, UPLOAD_MAX_BYTES);

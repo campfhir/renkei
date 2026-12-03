@@ -479,14 +479,36 @@ export function SettingsForm({
             {numberInput('maxJqlResults', '1–1,000')}
           </Row>
           <Row
-            label="Max attachment size"
-            hint="Largest attachment a tool will upload or download. Type a size with a unit, such as 70MB or 2GB."
+            label="Direct attachment limit"
+            hint="Largest file read whole: put in front of a model, searched for its text, or uploaded or downloaded by a tool. A larger file is stored and can be downloaded and shared, but is not read. Type a size with a unit, such as 70MB."
           >
             <ByteSizeInput
               label="maxAttachmentBytes"
               value={values.maxAttachmentBytes}
               onChange={(bytes) => set('maxAttachmentBytes', bytes)}
               range="1MB–100MB"
+            />
+          </Row>
+          <Row
+            label="Largest upload"
+            hint="Largest file a person can upload at all. It is sent in parts and never below the direct attachment limit. Type a size with a unit, such as 50GB or 2TB."
+          >
+            <ByteSizeInput
+              label="maxUploadBytes"
+              value={values.maxUploadBytes}
+              onChange={(bytes) => set('maxUploadBytes', bytes)}
+              range="1MB–4TB"
+            />
+          </Row>
+          <Row
+            label="Storage per person"
+            hint="How much one person's files may add up to, counting uploads still on their way. A person at the limit deletes files to make room. Type a size with a unit, such as 100GB or 2TB; 0 means no limit."
+          >
+            <ByteSizeInput
+              label="storageQuotaBytes"
+              value={values.storageQuotaBytes}
+              onChange={(bytes) => set('storageQuotaBytes', bytes)}
+              range="0–1024TB"
             />
           </Row>
           <Row
