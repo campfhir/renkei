@@ -1,7 +1,7 @@
 /**
  * Code themes end to end: an administrator adds a theme to the
  * organization's list on Settings › General; a person picks it for light
- * pages on Preferences › Appearance and a reply's code is drawn in it;
+ * pages on Preferences › Code projects and a reply's code is drawn in it;
  * the person then makes a theme of their own from it, changes a colour,
  * and the reply follows. What the editor may do — names, defaults, what
  * Save sends, what a deleted theme falls back to — is
@@ -87,7 +87,7 @@ test('an organization theme, a person’s pick, and a theme of their own colour 
     await expect(orgCard.getByText('Saved.')).toBeVisible();
 
     // ── The person is offered it, picks it for light pages, and saves ──
-    await page.goto('/preferences/appearance');
+    await page.goto('/preferences/code');
     await hydrated(page);
     const card = page.getByRole('region', { name: 'Code themes' });
     const onLight = card.getByLabel('On light pages');
@@ -109,7 +109,7 @@ test('an organization theme, a person’s pick, and a theme of their own colour 
 
     // ── A theme of the person's own starts from the one in use, is picked
     //    as it is made, and changes one colour ──
-    await page.goto('/preferences/appearance');
+    await page.goto('/preferences/code');
     await hydrated(page);
     await card.getByRole('button', { name: 'New light theme' }).click();
     await card.getByLabel('Name', { exact: true }).fill(`Mine ${tag}`);

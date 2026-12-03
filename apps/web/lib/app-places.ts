@@ -107,6 +107,14 @@ const SETTINGS: AppPlaceEntry[] = [
     operatorOnly: false,
   },
   {
+    title: 'Code themes',
+    where: 'Preferences · Code projects',
+    href: `${PREFERENCES}/code#code-themes-heading`,
+    keywords: 'syntax highlighting colours colors theme code appearance',
+    section: 'Settings',
+    operatorOnly: false,
+  },
+  {
     title: 'High-risk tools for agents',
     where: 'Preferences · Agents',
     href: `${PREFERENCES}/agents`,

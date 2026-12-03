@@ -6,10 +6,11 @@
  * theme colours (comments, keywords, strings, numbers, booleans, …).
  *
  * One screen for two owners (code-themes-editor.model.ts, which holds
- * what it may do and what Save sends). On Preferences › Appearance a
- * person picks from the organization's themes and their own, and makes
- * and edits their own. On Settings › General an administrator edits the
- * organization's list and picks its default for each scheme.
+ * what it may do and what Save sends). On Preferences › Code projects,
+ * under Appearance, a person picks from the organization's themes and
+ * their own, and makes and edits their own. On Settings › General an
+ * administrator edits the organization's list and picks its default for
+ * each scheme.
  *
  * Nothing changes outside this card until Save: the sample beside a
  * theme's colours is drawn here, in those colours, by the same highlighter

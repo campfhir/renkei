@@ -37,6 +37,7 @@ export default async function ChatsPage(): Promise<React.ReactNode> {
       <DefaultToolsForm
         connectors={chatToolOptions(chatConnectors)}
         initialDefault={chatDefault?.connectors ?? null}
+        baseline={chatConnectors.filter((option) => option.core).map((option) => option.key)}
       />
     </PreferencesSectionBody>
   );

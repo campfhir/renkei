@@ -2,7 +2,7 @@
  * The code themes editor (code-themes-editor.tsx), as a reducer: one
  * screen for two owners. A person picks the theme code is drawn in on a
  * light page and on a dark one, from the organization's themes and their
- * own, and makes, edits and deletes their own (Preferences › Appearance).
+ * own, and makes, edits and deletes their own (Preferences › Code projects, under Appearance).
  * An administrator does the same with the organization's list, where the
  * pick is the organization's default for each scheme (Settings ›
  * General). What a theme is, and how a pick is resolved, is
