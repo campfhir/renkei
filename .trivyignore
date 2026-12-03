@@ -20,36 +20,21 @@
 # still bundles guava 33.7.1.
 CVE-2026-102554 exp:2026-12-30
 
-# cross-spawn 7.0.6 in the sandbox image (CVE-2026-137199,
-# GHSA-ghv9-86vm-4v8m: command injection when spawning batch files on
-# Windows; fixed in 7.1.0), bundled inside the globally installed
-# Salesforce CLI and pnpm, where an override does not reach. Every image
-# is Linux. The workspace's own copies are lifted to 7.1.2 by an override
-# in pnpm-workspace.yaml (2026-12-03), so this line is for those bundled
-# copies alone.
-# Listed 2026-12-01; review by 2027-01-31: delete once PNPM_VERSION and
-# SALESFORCE_CLI_VERSION bundle cross-spawn >= 7.1.0.
-CVE-2026-137199 exp:2027-01-31
-
-# tar 7.5.22 in the sandbox image, in three bundled copies an override does
-# not reach: inside the globally installed pnpm
-# (usr/local/lib/node_modules/pnpm/dist/node_modules/tar), inside the
-# Salesforce CLI (…/@salesforce/cli/node_modules/tar, which its templates
-# ask for as ^7.5.22) and inside the npm that CLI bundles
-# (…/@salesforce/cli/node_modules/npm/node_modules/tar). Nineteen HIGH
-# advisories published together; one is fixed in 7.5.24, the rest only in
-# tar 8.0.0 to 8.0.2, a new major. No release of npm (12.2.3), of pnpm 10
-# (10.34.9, the line the repository is on) or of the Salesforce CLI
-# (2.160.6) bundles a fixed tar yet; pnpm 12.25.1 bundles 8.0.2, two
-# majors on. A major version is not swapped into a package manager's
-# internals at build time the way the CLI's ws and websocket-driver are
-# (docker/Dockerfile). These copies unpack what npm, pnpm and the CLI's
-# templates fetch inside a person's sandbox. Not a workspace dependency,
-# so no auditConfig counterpart.
-# Listed 2026-12-03; review by 2027-01-02: bump PNPM_VERSION (a pnpm 10
-# release with tar >= 8.0.2, or the move to pnpm 12) and
-# SALESFORCE_CLI_VERSION once a release bundles it, and delete these
-# lines, or renew with what is still waited on.
+# tar 7.5.24 in the sandbox image, in the one bundled copy that cannot
+# move to tar 8: inside the npm the Salesforce CLI bundles
+# (…/@salesforce/cli/node_modules/npm/node_modules/tar). Eighteen HIGH
+# advisories published together and fixed only in tar 8.0.0 to 8.0.2, a
+# new major; npm 11 and 12 (12.2.3 is the latest) call tar.c() as a
+# stream, which tar 8 no longer returns, so `npm pack` fails on it and
+# no npm release bundles tar 8 yet. docker/Dockerfile raises that copy
+# from 7.5.22 to 7.5.24, which closes CVE-2026-140242. The image's other
+# copies are on tar 8: the CLI's own is replaced with 8.0.5 and the
+# workspace pnpm is 12, which bundles 8.0.2. This copy unpacks what
+# `sf plugins install` fetches inside a person's sandbox. Not a workspace
+# dependency, so no auditConfig counterpart.
+# Listed 2026-12-03; review by 2027-01-02: bump SALESFORCE_CLI_VERSION
+# once a release bundles an npm with tar >= 8.0.2 and delete these lines,
+# or renew with what is still waited on.
 CVE-2026-140230 exp:2027-01-02
 CVE-2026-140231 exp:2027-01-02
 CVE-2026-140234 exp:2027-01-02
@@ -59,7 +44,6 @@ CVE-2026-140238 exp:2027-01-02
 CVE-2026-140239 exp:2027-01-02
 CVE-2026-140240 exp:2027-01-02
 CVE-2026-140241 exp:2027-01-02
-CVE-2026-140242 exp:2027-01-02
 CVE-2026-140244 exp:2027-01-02
 CVE-2026-140245 exp:2027-01-02
 CVE-2026-140246 exp:2027-01-02
