@@ -1067,6 +1067,22 @@ export interface FileShares {
   updated_at: Generated<Timestamp>;
 }
 
+export interface FileTransfers {
+  artifact_id: string;
+  created_at: Generated<Timestamp>;
+  destination: Json;
+  destination_kind: string;
+  filename: string;
+  finished_at: Timestamp | null;
+  id: string;
+  offset_bytes: Generated<Int8>;
+  owner_subject: string;
+  reason: string | null;
+  size_bytes: Int8;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ImageUsage {
   created_at: Generated<Timestamp>;
   height: number | null;
@@ -2024,6 +2040,7 @@ export interface DB {
   events_dead_letters: EventsDeadLetters;
   file_share_connections: FileShareConnections;
   file_shares: FileShares;
+  file_transfers: FileTransfers;
   identities: Identities;
   jira_admin_change_requests: JiraAdminChangeRequests;
   jira_admin_space_templates: JiraAdminSpaceTemplates;

@@ -228,6 +228,7 @@ export const EXPECTED_MIGRATIONS = [
   '202-sandbox-build',
   '203-background-activity',
   '204-uploads',
+  '205-file-transfers',
 ];
 
 export interface MigrationStatus {
