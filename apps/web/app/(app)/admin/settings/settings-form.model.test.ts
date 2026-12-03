@@ -40,6 +40,7 @@ const STORED: EditableSettings = {
   maxJqlResults: 100,
   maxAttachmentBytes: 20 * MB,
   maxUploadBytes: 20 * MB,
+  storageQuotaBytes: 100 * GB,
   massUploadThreshold: 20,
   rateLimitPerUserPerMinute: 120,
   accessTokenTtlMinutes: 60,

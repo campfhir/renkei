@@ -24,6 +24,7 @@ import { TypeBadge } from './artifact-bits';
 import { personName, personSuggestions, type Person } from './share-modal.model';
 import {
   aloneLine,
+  copyAnswer,
   copyReducer,
   copyRequest,
   deleteFooter,
@@ -248,11 +249,14 @@ export function CopyArtifactModal({
   item,
   projects,
   onDone,
+  onStarted,
   onClose,
 }: {
   item: LibraryItem;
   projects: { id: string; name: string }[];
   onDone: (artifactId: string) => void;
+  /** The file is large: the copy is being made in the background. */
+  onStarted: () => void;
   onClose: () => void;
 }) {
   const [state, dispatch] = useReducer(copyReducer, item.filename, initialCopy);
@@ -261,12 +265,14 @@ export function CopyArtifactModal({
   const copy = async () => {
     dispatch({ type: 'sent' });
     const result = await chatClient.copyArtifact(item.id, copyRequest(state));
-    if (result.error || !result.data) {
+    const answer = result.error || !result.data ? null : copyAnswer(result.data);
+    if (!answer) {
       dispatch({ type: 'failed', error: result.error });
       return;
     }
     dispatch({ type: 'done' });
-    onDone(result.data.artifactId);
+    if (answer.kind === 'made') onDone(answer.artifactId);
+    else onStarted();
     onClose();
   };
 

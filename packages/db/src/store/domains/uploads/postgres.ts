@@ -95,5 +95,14 @@ export function postgresUploads(db: () => Kysely<DB>): UploadStore {
         .execute();
       return rows.map(uploadFromRow);
     },
+    async reservedBytes(ownerSubject) {
+      const row = await db()
+        .selectFrom('uploads')
+        .select((eb) => eb.fn.coalesce(eb.fn.sum<string>('size_bytes'), sql<string>`0`).as('bytes'))
+        .where('owner_subject', '=', ownerSubject)
+        .where('status', '=', 'open')
+        .executeTakeFirstOrThrow();
+      return Number(row.bytes);
+    },
   };
 }

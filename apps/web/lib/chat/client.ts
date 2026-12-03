@@ -474,7 +474,12 @@ export const chatClient = {
     artifactId: string,
     input: { filename?: string; attachProjectId?: string | null; mode?: 'always' | 'on_demand' }
   ) =>
-    sendJsonFull<{ artifactId: string }>(`${base()}/artifacts/${artifactId}/copy`, 'POST', input),
+    // A file over the direct limit answers with the transfer making the copy.
+    sendJsonFull<{ artifactId?: string; transfer?: { id: string } }>(
+      `${base()}/artifacts/${artifactId}/copy`,
+      'POST',
+      input
+    ),
 
   projectArtifacts: (projectId: string) =>
     getJson<{

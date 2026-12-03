@@ -35,6 +35,8 @@ const NUMERIC_BOUNDS = {
   maxAttachmentBytes: [1_048_576, 104_857_600], // 1MB..100MB
   // 4TB: 50,000 parts of 100MB, the most the store's blocks hold, is a little more.
   maxUploadBytes: [1_048_576, 4_398_046_511_104],
+  // 0 = no limit on what one person stores; a petabyte is the typo guard.
+  storageQuotaBytes: [0, 1_125_899_906_842_624],
   massUploadThreshold: [2, 500],
   rateLimitPerUserPerMinute: [1, 10_000],
   accessTokenTtlMinutes: [5, 1_440],
@@ -98,6 +100,7 @@ const NUMERIC_KEYS = [
   'maxJqlResults',
   'maxAttachmentBytes',
   'maxUploadBytes',
+  'storageQuotaBytes',
   'massUploadThreshold',
   'rateLimitPerUserPerMinute',
   'accessTokenTtlMinutes',
@@ -164,6 +167,7 @@ function editable(settings: OrgSettings): Record<EditableKey, EditableValue> {
     maxJqlResults: settings.maxJqlResults,
     maxAttachmentBytes: settings.maxAttachmentBytes,
     maxUploadBytes: settings.maxUploadBytes,
+    storageQuotaBytes: settings.storageQuotaBytes,
     massUploadThreshold: settings.massUploadThreshold,
     rateLimitPerUserPerMinute: settings.rateLimitPerUserPerMinute,
     accessTokenTtlMinutes: settings.accessTokenTtlMinutes,

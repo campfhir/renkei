@@ -197,6 +197,8 @@ test('the Artifacts page sends a file in parts, and sends a part that failed aga
   });
   const list = page.getByRole('region', { name: 'Artifacts' });
   await expect(list.getByText('survey.bin')).toBeVisible();
+  // What it took of the room one person has is said beside the count of their files.
+  await expect(page.getByRole('main').getByText(/1 of yours · \S+ MB of 100 GB/)).toBeVisible();
 
   // Three parts, the lost one twice, then the completion: one file.
   expect(dropped).toBe(true);

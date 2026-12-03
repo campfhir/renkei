@@ -74,6 +74,13 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'the x-renkei-seed-token header matches RENKEI_MEMORY_SEED_TOKEN; it is the memory UI ' +
     "suite's sign-in, and on Postgres it never answers",
   'api/upload/[slotId]/route.ts': 'opaque per-slot bearer, single-use claim, expiring',
+  'api/upload/[slotId]/parts/route.ts':
+    'the same per-slot bearer, checked against its hash (lib/uploads/slot-uploads.ts): it starts ' +
+    'the one upload the slot was minted for',
+  'api/upload/[slotId]/parts/[index]/route.ts':
+    'the same per-slot bearer, checked on every part while the slot is receiving',
+  'api/upload/[slotId]/complete/route.ts':
+    'the same per-slot bearer; completing ends the slot, so it works once',
   'api/health/check-in/route.ts':
     'an application’s health check-in: the bearer token issued for one environment of one code ' +
     'project (lib/ci/health.ts), kept only as a SHA-256 hash; all it can do is record that ' +

@@ -1,7 +1,8 @@
 /**
  * The filetransfers/move handler: a stored file on its way into a code
- * workspace's checkout, onto a network share or into a OneDrive or
- * SharePoint folder, in the background
+ * workspace's checkout, onto a network share, into a OneDrive or
+ * SharePoint folder, or into a copy of itself that someone else owns, in
+ * the background
  * (docs/streaming-uploads-design.md, "Transfers"). The queue message is a
  * bare { transferId } pointer; the file_transfers row says what is moving
  * and where to.
@@ -15,8 +16,9 @@
  * The destination's own count of what has arrived is the truth
  * (worker-sandbox's upload-part, the shares worker's write-part, both a
  * partial file beside the target; for a drive, Graph's upload session,
- * whose address is kept on the row sealed under the file's own key): a
- * piece that starts elsewhere comes
+ * whose address is kept on the row sealed under the file's own key; for
+ * a copy, the parts its upload has recorded): a piece that starts
+ * elsewhere comes
  * back with where to carry on, so a slice that died, a redelivery and a
  * resume after a pause all pick up where the bytes really are. The row's
  * offset is only what the person is shown.
@@ -49,6 +51,13 @@ import {
 } from '@renkei/sandbox-client';
 import { fsDiscardPart, fsWritePart, type FileshareClientError } from '@renkei/fileshares-client';
 import {
+  commitUploadBlocks,
+  missingParts,
+  partLength,
+  sealPartWith,
+  storeUploadPart,
+} from '@renkei/uploads';
+import {
   graphCancelUploadSession,
   graphOpenUploadSession,
   graphSendSessionPiece,
@@ -66,8 +75,13 @@ const COMPONENT = 'filetransfers/move';
 /** One piece handed to a checkout or a share: read, opened and sent as a stream. */
 export const TRANSFER_PIECE_BYTES = 32 * 1_048_576;
 /** A drive's piece is the size Graph takes in one request, and is held in memory once. */
-const pieceBytesFor = (destination: TransferDestination): number =>
-  destination.kind === 'drive' ? UPLOAD_SESSION_PIECE_BYTES : TRANSFER_PIECE_BYTES;
+async function pieceBytesFor(destination: TransferDestination): Promise<number> {
+  if (destination.kind === 'drive') return UPLOAD_SESSION_PIECE_BYTES;
+  if (destination.kind !== 'copy') return TRANSFER_PIECE_BYTES;
+  // A copy is written in the parts its upload was planned in.
+  const upload = await getDataStore().uploads.get(destination.uploadId);
+  return upload?.partBytes ?? TRANSFER_PIECE_BYTES;
+}
 /** How long one delivery works before it queues the next: well inside the queue's lease. */
 export const TRANSFER_SLICE_MS = 4 * 60_000;
 /** Deliveries a slice that keeps failing gets before the transfer pauses (the queue's own limit). */
@@ -95,6 +109,16 @@ export type TransferDestination =
       /** The file's name, which is all a drive folder shows of where it is. */
       path: string;
       chatId: string | null;
+    }
+  | {
+      /** A copy of the file under a key of the copier's own: an upload in the store (@renkei/uploads). */
+      kind: 'copy';
+      uploadId: string;
+      /** The file it is a copy of, for its summary and search terms. */
+      sourceId: string;
+      /** The copy's name. */
+      path: string;
+      chatId: string | null;
     };
 
 /**
@@ -109,9 +133,12 @@ export interface Kept {
 
 function destinationOf(transfer: FileTransferRecord): TransferDestination | null {
   const { projectId, workspaceId, shareId, path, chatId } = transfer.destination;
-  const { accountId, driveId, parentItemId, ifNameTaken } = transfer.destination;
   const chat = isString(chatId) ? chatId : null;
   if (!isString(path)) return null;
+  const { accountId, driveId, parentItemId, ifNameTaken, uploadId } = transfer.destination;
+  if (transfer.destinationKind === 'copy' && isString(uploadId)) {
+    return { kind: 'copy', uploadId, sourceId: transfer.artifactId, path, chatId: chat };
+  }
   if (transfer.destinationKind === 'workspace' && isString(projectId) && isString(workspaceId)) {
     return { kind: 'workspace', projectId, workspaceId, path, chatId: chat };
   }
@@ -138,11 +165,17 @@ function destinationOf(transfer: FileTransferRecord): TransferDestination | null
   return null;
 }
 
-const NOUN = { workspace: 'workspace', fileshare: 'share', drive: 'drive' } as const;
+const NOUN = {
+  workspace: 'workspace',
+  fileshare: 'share',
+  drive: 'drive',
+  copy: 'file store',
+} as const;
 
 /** The place in a sentence: "the workspace at data/scan.tiff", "the share at /in/scan.tiff". */
 function placeOf(destination: TransferDestination): string {
   if (destination.kind === 'drive') return `the drive folder as ${destination.path}`;
+  if (destination.kind === 'copy') return `your artifacts as ${destination.path}`;
   return `the ${NOUN[destination.kind]} at ${destination.path}`;
 }
 
@@ -155,6 +188,8 @@ export type PieceAnswer =
 export interface FileTransferDeps {
   blobStore(): Promise<BlobStore | null>;
   openKey(artifact: ArtifactRecord, subject: string): Promise<OpenedKey>;
+  /** The key a copy is sealed under: the new artifact's own, opened as its owner. */
+  openCopyKey(artifactId: string, ownerSubject: string): Promise<OpenedKey>;
   /** `subject` is whose transfer it is: a share is written with their own credential. */
   sendPiece(
     destination: TransferDestination,
@@ -296,14 +331,135 @@ async function sendDrivePiece(
   }
 }
 
+/**
+ * One part of a copy: the file's plain bytes sealed under the copy's own
+ * key into a block of its blob, as an upload's part is
+ * (`storeUploadPart`). The parts the upload has recorded say where the
+ * copy is; with the last one in, the blocks become the blob and the copy
+ * becomes the copier's artifact.
+ */
+async function sendCopyPiece(
+  deps: FileTransferDeps,
+  destination: Extract<TransferDestination, { kind: 'copy' }>,
+  offset: number,
+  total: number,
+  body: ReadableStream<Uint8Array>
+): Promise<PieceAnswer> {
+  const refuse = async (status: number, message: string): Promise<PieceAnswer> => {
+    await body.cancel();
+    return { ok: false, status, message };
+  };
+  const data = getDataStore();
+  const upload = await data.uploads.get(destination.uploadId);
+  if (!upload) return refuse(410, 'The copy was given up.');
+  if (upload.status === 'completed') {
+    await body.cancel();
+    return { ok: true, val: { offset: total, done: true, moved: false } };
+  }
+  if (upload.status !== 'open') return refuse(410, 'The copy was given up.');
+  const store = await deps.blobStore();
+  if (!store) return refuse(503, 'File storage is not configured.');
+
+  const missing = missingParts(upload, await data.uploads.parts(upload.id));
+  const next = missing[0];
+  if (next !== undefined) {
+    const at = next * upload.partBytes;
+    if (offset !== at) {
+      await body.cancel();
+      return moved(at);
+    }
+    const opened = await deps.openCopyKey(upload.artifactId, upload.ownerSubject);
+    if (!opened.ok) {
+      return refuse(opened.lapsed ? 401 : 500, 'The key for the copy did not open.');
+    }
+    const header = parseSealedFileHeader(Buffer.from(upload.header, 'base64'));
+    const stored = await storeUploadPart(
+      store,
+      upload,
+      next,
+      partLength(upload, next),
+      chunksOf(body),
+      header ? sealPartWith(header.keyId, opened.key) : null
+    );
+    if (!stored.ok) {
+      if (stored.why === 'abandoned')
+        return { ok: false, status: 410, message: 'The copy was given up.' };
+      const transient = stored.why === 'store' || stored.why === 'cut-short';
+      return {
+        ok: false,
+        status: transient ? 502 : 500,
+        message: `the copy's part ${next} was not stored (${stored.why})`,
+      };
+    }
+    if (missing.length > 1) {
+      const after = missing[1] ?? next + 1;
+      return {
+        ok: true,
+        val: { offset: Math.min(after * upload.partBytes, total), done: false, moved: false },
+      };
+    }
+  } else {
+    await body.cancel();
+  }
+
+  // Every part is in: the blob, the row, and the upload closed.
+  const committed = await commitUploadBlocks(store, upload);
+  if (!committed.ok) return { ok: false, status: 502, message: committed.detail };
+  if (!(await data.artifacts.get(upload.artifactId))) {
+    await data.artifacts.create({
+      id: upload.artifactId,
+      ownerSubject: upload.ownerSubject,
+      chatId: null,
+      messageId: null,
+      origin: 'upload',
+      keyKind: 'artifact',
+      keyRef: null,
+      blobKey: upload.blobKey,
+      filename: upload.filename,
+      contentType: upload.contentType,
+      sizeBytes: upload.sizeBytes,
+      // A file this large is stored without its text, as an upload of it is.
+      extractedText: null,
+      extractStatus: 'too_large',
+      digestStatus: 'none',
+    });
+    // The same bytes are about the same things: the summary comes across.
+    const source = await data.artifacts.get(destination.sourceId);
+    if (source && source.digestStatus === 'done' && source.summary !== null) {
+      await data.artifacts.copyDigest({
+        targetId: upload.artifactId,
+        sourceId: source.id,
+        summary: source.summary,
+        keywords: source.keywords,
+      });
+    }
+  }
+  await data.uploads.complete(upload.id);
+  return { ok: true, val: { offset: total, done: true, moved: false } };
+}
+
 const defaults: FileTransferDeps = {
   async blobStore() {
     const store = await resolveTenantBlobStore();
     return store.ok ? store.val : null;
   },
   openKey,
+  async openCopyKey(artifactId, ownerSubject) {
+    const key = await delegateClient().openResourceKey(
+      { kind: 'artifact', resourceId: artifactId },
+      ownerSubject
+    );
+    if (key.ok) return { ok: true, key: key.val.key };
+    const lapsed = key.err.type === 'NEEDS_DELEGATION' || key.err.type === 'NEEDS_SESSION';
+    return { ok: false, lapsed };
+  },
   async sendPiece(destination, subject, offset, total, body, kept) {
     if (destination.kind === 'drive') return sendDrivePiece(destination, offset, total, body, kept);
+    // A copy's pieces are the handler's own (sendCopyPiece): they need its store and keys.
+    if (destination.kind === 'copy') {
+      await body.cancel();
+      return { ok: false, status: 500, message: 'A copy is not sent through here.' };
+    }
     if (destination.kind === 'fileshare') {
       const sent = await fsWritePart({ shareId: destination.shareId, subject }, destination.path, {
         offset,
@@ -319,6 +475,17 @@ const defaults: FileTransferDeps = {
     return sent.ok ? sent : { ok: false, ...clientFailure(sent.err) };
   },
   async discard(destination, subject, kept) {
+    if (destination.kind === 'copy') {
+      // The web app gave the upload up when the person cancelled; a block
+      // a piece wrote after that goes here.
+      const [upload, store] = await Promise.all([
+        getDataStore().uploads.get(destination.uploadId),
+        defaults.blobStore(),
+      ]);
+      if (upload && upload.status !== 'completed' && store)
+        await store.discardBlocks(upload.blobKey);
+      return;
+    }
     if (destination.kind === 'drive') {
       if (kept.value) await graphCancelUploadSession(kept.value);
       await kept.keep(null);
@@ -557,11 +724,12 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     }
 
     const kept = keptWith(transfer, opened.key);
+    const pieceBytes = await pieceBytesFor(destination);
     const deadline = deps.now() + TRANSFER_SLICE_MS;
     let offset = Math.min(transfer.offsetBytes, total);
     try {
       for (;;) {
-        const length = Math.min(pieceBytesFor(destination), total - offset);
+        const length = Math.min(pieceBytes, total - offset);
         let body: ReadableStream<Uint8Array>;
         if (header && length > 0) {
           const span = sealedFileSpan(header, total, offset, offset + length - 1);
@@ -584,14 +752,10 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
           // An empty file: one piece with nothing in it puts it in place.
           body = streamOf(nothing());
         }
-        const sent = await deps.sendPiece(
-          destination,
-          transfer.ownerSubject,
-          offset,
-          total,
-          body,
-          kept
-        );
+        const sent =
+          destination.kind === 'copy'
+            ? await sendCopyPiece(deps, destination, offset, total, body)
+            : await deps.sendPiece(destination, transfer.ownerSubject, offset, total, body, kept);
         if (!sent.ok) {
           if (sent.status === 413) {
             await fail(
@@ -600,6 +764,11 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
                 : `The ${NOUN[destination.kind]} has no room for it.`,
               sent.message
             );
+            return;
+          }
+          if (sent.status === 401) {
+            await transfers.progress(transferId, offset);
+            await pause('Sign in again, then resume it.', sent.message);
             return;
           }
           if (sent.status >= 500 || sent.status === 409) throw new Transient(sent.message);

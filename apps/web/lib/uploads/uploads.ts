@@ -12,6 +12,8 @@
  * minted at the start so the parts can seal under it.
  */
 
+import { fits, overAllowance } from './storage-allowance';
+import { storageUse } from './storage-use';
 import { randomUUID } from 'node:crypto';
 import { getDataStore, type UploadRecord } from '@renkei/db';
 import { getKeyDomain, getOrgSettings } from '@renkei/settings';
@@ -20,7 +22,6 @@ import {
   resolveTenantBlobStore,
   tenantBlobStoreConfigured,
 } from '@renkei/blob-store';
-import { parseSealedFileHeader, sealedFileLength } from '@renkei/crypto';
 import { isRecord, isString } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
@@ -44,12 +45,12 @@ import { cipherAsOwner, createKey, deleteKey, wrapKeyUnder } from '@/lib/chat/ch
 import { resourceCipher, type ContentCipher } from '@/lib/chat/content-crypto';
 import { createOutboundRedactor } from '@/lib/chat/outbound-redaction';
 import type { AttachmentView } from '@/lib/chat/views';
-import { missingParts, partBytesFor, partCountFor, partLength } from './plan';
+import { commitUploadBlocks, storeUploadPart, type SealPart } from '@renkei/uploads';
+import { missingParts, partBytesFor, partCountFor } from './plan';
 
 /** An upload not completed in this long is abandoned: Azure drops uncommitted blocks after 7 days. */
 export const UPLOAD_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
-const SEALED_CONTENT_TYPE = 'application/octet-stream';
 const COMPONENT = 'uploads';
 
 /** Why a step was refused, as the route answers it. */
@@ -170,6 +171,16 @@ export async function startUpload(
   if (sizeBytes > largest || partBytes === null) {
     return refused(refuse(413, 'too-large', `Files are limited to ${formatByteSize(largest)}.`));
   }
+  // Said before anything is sent: the declared size has to fit what the
+  // person may still store.
+  const use = await storageUse(session.subject);
+  if (!fits(use, sizeBytes)) {
+    logger.info(
+      '{actor} was refused an upload of "{filename}" ({size}): it does not fit their storage allowance; nothing was stored',
+      { component: COMPONENT, ...who(session), filename, size: formatByteSize(sizeBytes), ...use }
+    );
+    return refused(refuse(413, 'over-allowance', overAllowance(use, sizeBytes)));
+  }
 
   const store = await resolveTenantBlobStore();
   const id = randomUUID();
@@ -270,39 +281,12 @@ async function cipherOf(session: Uploader, upload: UploadRecord): Promise<Conten
   return cipherAsOwner('artifact', { id: upload.artifactId, ownerSubject: upload.ownerSubject });
 }
 
-/**
- * `source`, as long as it is exactly `length` bytes: it throws the moment
- * it is not, or when the connection it comes over drops. `fault.seen`
- * then says the body was at fault, not the store it was going to.
- */
-async function* exactly(
-  source: AsyncIterable<Uint8Array>,
-  length: number,
-  fault: { seen: boolean }
-): AsyncGenerator<Uint8Array> {
-  let seen = 0;
-  try {
-    for await (const chunk of source) {
-      seen += chunk.byteLength;
-      if (seen > length) throw new Error('the part ran past its length');
-      yield chunk;
-    }
-  } catch (error) {
-    fault.seen = true;
-    throw error;
-  }
-  if (seen !== length) {
-    fault.seen = true;
-    throw new Error('the part ended short of its length');
-  }
-}
-
-async function* after(
-  first: Uint8Array,
-  rest: AsyncIterable<Uint8Array>
-): AsyncGenerator<Uint8Array> {
-  yield first;
-  yield* rest;
+/** A part sealed under the upload's cipher; null where the cipher has no key or the header names another. */
+function sealPartUnder(cipher: ContentCipher): SealPart {
+  return (header, source, firstChunk, final) => {
+    const sealing = cipher.sealChunks(header, source, firstChunk, final);
+    return sealing.ok ? sealing.val : null;
+  };
 }
 
 /**
@@ -321,71 +305,55 @@ export async function storePart(
   if (!upload) return refused(NOT_FOUND);
   const closed = closedReason(upload);
   if (closed) return refused(closed);
-  const length = partLength(upload, index);
-  if (length === null) return refused(refuse(404, 'not-found', 'No such part'));
-  if (declaredLength !== length || body === null) {
-    return refused(
-      refuse(400, 'part-size', `Part ${index} of this upload is exactly ${length} bytes.`)
-    );
-  }
-  const header = parseSealedFileHeader(Buffer.from(upload.header, 'base64'));
   const store = await resolveTenantBlobStore();
-  if (!header || !store.ok) {
-    return refused(refuse(503, 'uploads-off', 'File uploads are not configured.'));
-  }
+  if (!store.ok) return refused(refuse(503, 'uploads-off', 'File uploads are not configured.'));
   const cipher = await cipherOf(session, upload);
-  // Part n starts at a chunk boundary: a part is a whole number of chunks.
-  const firstChunk = index * (upload.partBytes / header.chunkBytes);
-  const fault = { seen: false };
-  const sealing = cipher?.sealChunks(
-    header,
-    exactly(body, length, fault),
-    firstChunk,
-    index === upload.partCount - 1
+  const stored = await storeUploadPart(
+    store.val,
+    upload,
+    index,
+    declaredLength,
+    body,
+    cipher ? sealPartUnder(cipher) : null
   );
-  if (!sealing || !sealing.ok) {
-    return refused(
-      refuse(
-        409,
-        'content-key',
-        'The file cannot be sealed: your encryption key is not connected to this session. Sign in again, then resume.'
-      )
-    );
-  }
-  // The header goes in front of the first part's block, so the blocks in
-  // order are the sealed file.
-  const bare = sealedFileLength(header, length) - header.bytes.byteLength;
-  const put =
-    index === 0
-      ? await store.val.putBlock(
-          upload.blobKey,
-          index,
-          after(header.bytes, sealing.val),
-          bare + header.bytes.byteLength
+  if (stored.ok) return ok({ index });
+  switch (stored.why) {
+    case 'no-part':
+      return refused(refuse(404, 'not-found', 'No such part'));
+    case 'part-size':
+      return refused(
+        refuse(400, 'part-size', `Part ${index} of this upload is exactly ${stored.length} bytes.`)
+      );
+    case 'header':
+      return refused(refuse(503, 'uploads-off', 'File uploads are not configured.'));
+    case 'key':
+      return refused(
+        refuse(
+          409,
+          'content-key',
+          'The file cannot be sealed: your encryption key is not connected to this session. Sign in again, then resume.'
         )
-      : await store.val.putBlock(upload.blobKey, index, sealing.val, bare);
-  if (!put.ok) {
-    logger.warn(
-      '{actor} sent part {part} of "{filename}", but it was not stored ({reason}); the part can be sent again',
-      {
-        component: COMPONENT,
-        ...who(session),
-        uploadId: upload.id,
-        filename: upload.filename,
-        part: index,
-        reason: put.err.message ?? put.err.type,
-      }
-    );
-    return refused(
-      fault.seen
-        ? refuse(400, 'incomplete', 'The part was cut short. Send it again.')
-        : refuse(502, 'store', 'The file store did not take the part. Send it again.')
-    );
+      );
+    case 'abandoned':
+      return refused(refuse(410, 'abandoned', 'This upload was given up.'));
+    default:
+      logger.warn(
+        '{actor} sent part {part} of "{filename}", but it was not stored ({reason}); the part can be sent again',
+        {
+          component: COMPONENT,
+          ...who(session),
+          uploadId: upload.id,
+          filename: upload.filename,
+          part: index,
+          reason: stored.detail,
+        }
+      );
+      return refused(
+        stored.why === 'cut-short'
+          ? refuse(400, 'incomplete', 'The part was cut short. Send it again.')
+          : refuse(502, 'store', 'The file store did not take the part. Send it again.')
+      );
   }
-  if (!(await getDataStore().uploads.recordPart(upload.id, index))) {
-    return refused(refuse(410, 'abandoned', 'This upload was given up.'));
-  }
-  return ok({ index });
 }
 
 export interface CompletedUpload {
@@ -446,23 +414,12 @@ export async function completeUpload(
     return refused(refusal);
   };
 
-  const committed = await store.val.commitBlocks(
-    upload.blobKey,
-    upload.partCount,
-    SEALED_CONTENT_TYPE
-  );
+  const committed = await commitUploadBlocks(store.val, upload);
   if (!committed.ok) {
-    // A completion that got this far once and then failed has already
-    // made the blob; committing again finds no blocks. The blob being
-    // there is what matters.
-    const there = await store.val.getObjectRange(upload.blobKey, 0, 1);
-    if (!there.ok) {
-      return failed(
-        committed.err.message ?? committed.err.type,
-        refuse(502, 'store', 'The file store could not put the file together. Try again.')
-      );
-    }
-    await there.val.body.cancel().catch(() => undefined);
+    return failed(
+      committed.detail,
+      refuse(502, 'store', 'The file store could not put the file together. Try again.')
+    );
   }
 
   const settingsResult = await getOrgSettings();

@@ -177,4 +177,19 @@ export const uploadScenarios: Scenario<DataStore>[] = [
       return { all, one, afterAbandon: await ids(10) };
     },
   },
+  {
+    method: 'uploads.reservedBytes',
+    name: 'the declared sizes of a person’s open uploads; settled ones and other people’s hold none',
+    fixture,
+    run: async (store) => {
+      const before = await store.uploads.reservedBytes('ann');
+      await store.uploads.abandon(UPLOAD.expired);
+      return {
+        before,
+        afterAbandon: await store.uploads.reservedBytes('ann'),
+        bob: await store.uploads.reservedBytes('bob'),
+        nobody: await store.uploads.reservedBytes('carol'),
+      };
+    },
+  },
 ];

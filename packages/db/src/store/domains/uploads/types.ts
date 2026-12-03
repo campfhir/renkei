@@ -78,4 +78,9 @@ export interface UploadStore {
    * that expired first first (ties by id), up to `limit`.
    */
   listExpired(limit: number): Promise<UploadRecord[]>;
+  /**
+   * The bytes a person's open uploads have declared: room held for files
+   * that are not theirs yet. Completed and abandoned uploads hold none.
+   */
+  reservedBytes(ownerSubject: string): Promise<number>;
 }

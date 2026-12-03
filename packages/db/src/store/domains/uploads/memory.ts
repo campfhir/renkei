@@ -78,5 +78,10 @@ export function memoryUploads(tables: MemoryTables): UploadStore {
         limit
       ).map(uploadFromRow);
     },
+    async reservedBytes(ownerSubject) {
+      return tables
+        .select('uploads', (r) => r.owner_subject === ownerSubject && r.status === 'open')
+        .reduce((sum, r) => sum + Number(r.size_bytes), 0);
+    },
   };
 }

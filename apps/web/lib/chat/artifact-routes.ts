@@ -47,6 +47,11 @@ import { createOutboundRedactor } from './outbound-redaction';
 import { parseExpiry } from './grant-input';
 import { resolveProjectAccess } from './access';
 import { chatRequestContext, jsonError, readJsonBody } from './route-support';
+import { notifyArtifactEvent } from './artifact-notifications';
+import { startCopyTransfer } from '@/lib/transfers/transfers';
+import { refusalResponse } from '@/lib/uploads/uploads';
+import { fits, overAllowance } from '@/lib/uploads/storage-allowance';
+import { storageUse } from '@/lib/uploads/storage-use';
 
 /** What a failed act was, so a store or key failure reaches the log with the person who tried it. */
 interface ActFailure {
@@ -257,6 +262,18 @@ export async function transferRoute(request: NextRequest, artifactId: string): P
   const newOwnerSubject =
     typeof body.newOwnerSubject === 'string' ? body.newOwnerSubject.trim() : '';
   if (!newOwnerSubject) return jsonError(400, 'invalid', 'Choose a person');
+  // A file handed over counts against its new owner, and has to fit.
+  const mine = isUuid(artifactId) ? await resolveArtifactAccess(session.subject, artifactId) : null;
+  if (mine?.role === 'owner' && newOwnerSubject !== session.subject) {
+    const theirs = await storageUse(newOwnerSubject);
+    if (!fits(theirs, mine.row.sizeBytes)) {
+      return jsonError(
+        413,
+        'over-allowance',
+        overAllowance(theirs, mine.row.sizeBytes, 'they have')
+      );
+    }
+  }
   const result = await transferArtifact({
     ownerSubject: session.subject,
     artifactId,
@@ -279,13 +296,38 @@ export async function copyRoute(request: NextRequest, artifactId: string): Promi
     typeof body.attachProjectId === 'string' && isUuid(body.attachProjectId)
       ? body.attachProjectId
       : null;
+  const filename = typeof body.filename === 'string' && body.filename.trim() ? body.filename : null;
+  const directLimit = settings?.maxAttachmentBytes ?? 20_971_520;
+  // A file over the direct limit is copied in the background, part by
+  // part; the answer is the transfer to watch, not the copy.
+  const source = isUuid(artifactId)
+    ? await resolveArtifactAccess(session.subject, artifactId)
+    : null;
+  if (source && source.row.sizeBytes > directLimit) {
+    const started = await startCopyTransfer(who(session), { artifactId, filename });
+    if (!started.ok) return refusalResponse(started.refusal);
+    notifyArtifactEvent({
+      kind: 'artifact_copied',
+      recipientSubject: source.row.ownerSubject,
+      actorSubject: session.subject,
+      artifactId: source.row.id,
+      filename: source.row.filename,
+    });
+    return NextResponse.json({ ok: true, transfer: started.val }, { status: 202 });
+  }
+  if (source && source.role !== 'owner') {
+    const use = await storageUse(session.subject);
+    if (!fits(use, source.row.sizeBytes)) {
+      return jsonError(413, 'over-allowance', overAllowance(use, source.row.sizeBytes));
+    }
+  }
   const result = await copyArtifact({
     actorSubject: session.subject,
     artifactId,
-    filename: typeof body.filename === 'string' && body.filename.trim() ? body.filename : null,
+    filename,
     attachProjectId,
     mode: modeOf(body.mode),
-    maxBytes: settings?.maxAttachmentBytes ?? 20_971_520,
+    maxBytes: directLimit,
     redactor: settings ? createOutboundRedactor(settings) : null,
   });
   if (!result.ok) {

@@ -206,3 +206,94 @@ test('a stored file is put into a checkout in the background and shows in its tr
     await removeModel(page.request, modelId);
   }
 });
+
+test('a large file someone shared is copied in the background into a file of one’s own', async ({
+  page,
+  request,
+  person,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  // The largest upload is the organization's: raised past the direct
+  // limit and left there, written the same by whoever runs this.
+  const raised = await page.request.put('/api/admin/org-settings', {
+    data: { maxUploadBytes: 64 * MIB },
+  });
+  expect(raised.ok(), await raised.text()).toBe(true);
+
+  // A file a megabyte over what is copied while a person waits.
+  const content = Buffer.alloc(21 * MIB, `renkei copy ${tag}\n`);
+  const owner = await createPerson(request, { displayName: 'Olive Owner' });
+  const started = await request.post('/api/uploads', {
+    headers: owner.headers,
+    data: {
+      filename: `survey-${tag}.bin`,
+      contentType: 'application/octet-stream',
+      sizeBytes: content.byteLength,
+      keep: true,
+    },
+  });
+  expect(started.status(), await started.text()).toBe(201);
+  const { upload } = await started.json();
+  for (let index = 0; index < upload.partCount; index += 1) {
+    const part = await request.put(`/api/uploads/${upload.id}/parts/${index}`, {
+      data: content.subarray(index * upload.partBytes, (index + 1) * upload.partBytes),
+      headers: { ...owner.headers, 'Content-Type': 'application/octet-stream' },
+    });
+    expect(part.status()).toBe(200);
+  }
+  const completed = await request.post(`/api/uploads/${upload.id}/complete`, {
+    headers: owner.headers,
+  });
+  expect(completed.status()).toBe(201);
+  const sourceId = String((await completed.json()).attachment.id);
+  const shared = await request.post(`/api/chat/artifacts/${sourceId}/grants`, {
+    headers: owner.headers,
+    data: { granteeSubject: person.subject, role: 'viewer', expiresAt: null },
+  });
+  expect(shared.ok(), await shared.text()).toBe(true);
+
+  // The owner has it already; the person it is shared with gets a transfer, not a wait.
+  const own = await request.post(`/api/chat/artifacts/${sourceId}/copy`, {
+    headers: owner.headers,
+    data: {},
+  });
+  expect(own.status()).toBe(400);
+  const copy = await page.request.post(`/api/chat/artifacts/${sourceId}/copy`, {
+    data: { filename: `mine-${tag}.bin` },
+  });
+  expect(copy.status(), await copy.text()).toBe(202);
+  const { transfer } = await copy.json();
+  expect(transfer).toMatchObject({
+    filename: `survey-${tag}.bin`,
+    sizeBytes: content.byteLength,
+    destination: `your artifacts as mine-${tag}.bin`,
+  });
+  await expect
+    .poll(
+      async () => (await (await page.request.get(`/api/transfers/${transfer.id}`)).json()).transfer,
+      { timeout: 120_000 }
+    )
+    .toMatchObject({ status: 'done', offsetBytes: content.byteLength, reason: null });
+
+  // The copy is theirs, under its new name, and reads back as the bytes that went up.
+  await page.goto(`/chat/artifacts?q=${encodeURIComponent(`mine-${tag}`)}`);
+  await hydrated(page);
+  const row = page
+    .getByRole('main')
+    .getByRole('region', { name: 'Artifacts' })
+    .getByText(`mine-${tag}.bin`);
+  await expect(row).toBeVisible();
+  const library = await (
+    await page.request.get(`/api/chat/artifacts?q=${encodeURIComponent(`mine-${tag}`)}`)
+  ).json();
+  const mine = library.artifacts.find(
+    (item: { filename: string }) => item.filename === `mine-${tag}.bin`
+  );
+  expect(mine).toMatchObject({ sizeBytes: content.byteLength });
+  const served = await page.request.get(`/api/chat/attachments/${mine.id}`);
+  expect(served.status()).toBe(200);
+  expect((await served.body()).equals(content)).toBe(true);
+  // It is its owner's whatever becomes of the original.
+  expect(mine.id).not.toBe(sourceId);
+});

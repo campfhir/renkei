@@ -6,6 +6,9 @@
  * The idle sweep: an unfinished transfer nothing has moved for a week is
  * cancelled with why, and the worker is told so it clears what was left;
  * a fresh one, and one that already ended, are left alone.
+ *
+ * A copy the person will own: an upload in their name that a transfer
+ * fills, refused for the owner, and given up when it is cancelled.
  */
 
 const enqueue = jest.fn(async () => ({ ok: true }));
@@ -25,8 +28,22 @@ jest.mock('@renkei/connector-fileshares', () => ({
   listSharesWithConnection: (...args: unknown[]) => listSharesWithConnection(...args),
 }));
 
+const startUpload = jest.fn();
+const abandonUpload = jest.fn();
+jest.mock('@/lib/uploads/uploads', () => ({
+  startUpload: (...args: unknown[]) => startUpload(...args),
+  abandonUpload: (...args: unknown[]) => abandonUpload(...args),
+}));
+jest.mock('@/lib/chat/attachments', () => ({ cleanFilename: (name: string) => name.trim() }));
+
 import { createMemoryDataStore, registerDataStore, resetDataStore, toJson } from '@renkei/db';
-import { cancelIdleTransfers, startShareTransfer, TRANSFER_IDLE_MS } from './transfers';
+import {
+  actOnTransfer,
+  cancelIdleTransfers,
+  startCopyTransfer,
+  startShareTransfer,
+  TRANSFER_IDLE_MS,
+} from './transfers';
 
 const NOW = Date.UTC(2026, 5, 1);
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -52,6 +69,8 @@ function row(id: string, status: string, touched: number) {
 afterEach(() => {
   resetDataStore();
   enqueue.mockClear();
+  startUpload.mockReset();
+  abandonUpload.mockClear();
 });
 
 it('cancels what has sat for a week and tells the worker; leaves the rest', async () => {
@@ -143,5 +162,84 @@ describe('a copy to a share', () => {
     expect(started).toMatchObject({ ok: false, refusal: { status: 409, code: 'not-connected' } });
     expect(await store.fileTransfers.listByOwner('ann', 10)).toEqual([]);
     expect(enqueue).not.toHaveBeenCalled();
+  });
+});
+
+describe('a copy the person will own', () => {
+  const bob = {
+    subject: 'bob',
+    user: 'Bob',
+    email: 'bob@example.test',
+    actor: 'Bob (bob@example.test)',
+  };
+  const shared = (role: string) =>
+    resolveArtifactAccess.mockResolvedValue({
+      role,
+      row: {
+        id: uid(100),
+        filename: 'scan.tiff',
+        contentType: 'image/tiff',
+        sizeBytes: 5_000_000_000,
+      },
+      cipher: { unavailable: false },
+    });
+
+  it('starts an upload in their name and a transfer that fills it', async () => {
+    const store = createMemoryDataStore();
+    registerDataStore(store);
+    shared('use');
+    startUpload.mockResolvedValue({ ok: true, val: { id: uid(7) } });
+
+    const started = await startCopyTransfer(bob, { artifactId: uid(100), filename: null });
+
+    expect(startUpload).toHaveBeenCalledWith(
+      { subject: 'bob' },
+      {
+        filename: 'scan (copy).tiff',
+        contentType: 'image/tiff',
+        sizeBytes: 5_000_000_000,
+        keep: true,
+      }
+    );
+    expect(started).toMatchObject({
+      ok: true,
+      val: { status: 'queued', destination: 'your artifacts as scan (copy).tiff' },
+    });
+    const [kept] = await store.fileTransfers.listByOwner('bob', 10);
+    expect(kept).toMatchObject({
+      destinationKind: 'copy',
+      destination: { uploadId: uid(7), path: 'scan (copy).tiff' },
+    });
+  });
+
+  it('is refused for the owner, and for a size the upload refuses, with nothing kept', async () => {
+    const store = createMemoryDataStore();
+    registerDataStore(store);
+    shared('owner');
+    expect(await startCopyTransfer(bob, { artifactId: uid(100), filename: null })).toMatchObject({
+      ok: false,
+      refusal: { code: 'self' },
+    });
+    expect(startUpload).not.toHaveBeenCalled();
+
+    shared('use');
+    const tooLarge = { ok: false, refusal: { status: 413, code: 'too-large', message: 'No.' } };
+    startUpload.mockResolvedValue(tooLarge);
+    expect(await startCopyTransfer(bob, { artifactId: uid(100), filename: 'x' })).toEqual(tooLarge);
+    expect(await store.fileTransfers.listByOwner('bob', 10)).toEqual([]);
+  });
+
+  it('gives its upload up when it is cancelled', async () => {
+    const store = createMemoryDataStore();
+    registerDataStore(store);
+    shared('use');
+    startUpload.mockResolvedValue({ ok: true, val: { id: uid(7) } });
+    const started = await startCopyTransfer(bob, { artifactId: uid(100), filename: 'mine.tiff' });
+    if (!started.ok) throw new Error('not started');
+
+    const cancelled = await actOnTransfer(bob, started.val.id, 'cancel');
+
+    expect(cancelled).toMatchObject({ ok: true, val: { status: 'cancelled' } });
+    expect(abandonUpload).toHaveBeenCalledWith({ subject: 'bob' }, uid(7));
   });
 });

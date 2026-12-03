@@ -32,7 +32,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createLocalBlobStore, type BlobStore } from '@renkei/blob-store';
-import { sealFileStream } from '@renkei/crypto';
+import { newSealedFileHeader, openFileStream, sealFileStream } from '@renkei/crypto';
 import {
   createMemoryDataStore,
   registerDataStore,
@@ -49,6 +49,8 @@ import {
 import type { ClaimedEvent } from '../queue';
 
 const KEY = randomBytes(32);
+/** The key a copy is sealed under: its new owner's, not the file's. */
+const COPY_KEY = randomBytes(32);
 const MIB = 1_048_576;
 
 let store: MemoryDataStore;
@@ -166,6 +168,7 @@ function handler(overrides: Partial<FileTransferDeps> = {}) {
   const handle = createFileTransferHandler({
     blobStore: async () => blobs,
     openKey: async () => ({ ok: true, key: KEY }),
+    openCopyKey: async () => ({ ok: true, key: COPY_KEY }),
     discard: async (destination, _subject) => {
       discarded.push(destination.path);
     },
@@ -366,6 +369,115 @@ describe('a transfer into a workspace', () => {
       await real(event(transferId));
       expect(graph.cancel).toHaveBeenCalledWith(SESSION);
       expect((await store.fileTransfers.get(transferId))?.destination.session).toBeUndefined();
+    });
+  });
+
+  describe('into a copy someone else owns', () => {
+    /** A transfer of a staged file into an upload of bob's, in megabyte parts. */
+    async function copying(plain: Buffer) {
+      const { transferId, artifactId } = await staged(plain);
+      const uploadId = randomUUID();
+      const copyId = randomUUID();
+      await store.uploads.start({
+        id: uploadId,
+        ownerSubject: 'bob',
+        artifactId: copyId,
+        chatId: null,
+        projectId: null,
+        mode: null,
+        keyKind: 'artifact',
+        blobKey: `chat/test/${copyId}`,
+        filename: 'scan (copy).bin',
+        contentType: 'application/octet-stream',
+        sizeBytes: plain.byteLength,
+        partBytes: MIB,
+        partCount: Math.ceil(plain.byteLength / MIB),
+        header: newSealedFileHeader('key-2').bytes.toString('base64'),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      const copyTransfer = randomUUID();
+      await store.fileTransfers.create({
+        id: copyTransfer,
+        ownerSubject: 'bob',
+        artifactId,
+        destinationKind: 'copy',
+        destination: { uploadId, path: 'scan (copy).bin' },
+        filename: 'scan (copy).bin',
+        sizeBytes: plain.byteLength,
+      });
+      // The staged transfer of ann's is not the one under test.
+      await store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
+      return { transferId: copyTransfer, uploadId, copyId };
+    }
+
+    async function opened(blobKey: string): Promise<Buffer> {
+      const object = await blobs.getObject(blobKey);
+      if (!object.ok) throw new Error(object.err.message);
+      const parts: Uint8Array[] = [];
+      for await (const part of openFileStream(once(object.val.bytes), 'key-2', COPY_KEY)) {
+        parts.push(part);
+      }
+      return Buffer.concat(parts);
+    }
+
+    it('re-seals the file under the copy’s key, part by part, and makes it their artifact', async () => {
+      const plain = randomBytes(2 * MIB + 77);
+      const { transferId, uploadId, copyId } = await copying(plain);
+      let clock = 0;
+      // Each slice's time is up after its first part.
+      const { handle } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
+
+      await handle(event(transferId));
+      expect(await store.uploads.parts(uploadId)).toEqual([0]);
+      expect(await store.fileTransfers.get(transferId)).toMatchObject({
+        status: 'running',
+        offsetBytes: MIB,
+      });
+      await handle(event(transferId));
+      await handle(event(transferId));
+
+      expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+      expect((await store.uploads.get(uploadId))?.status).toBe('completed');
+      expect(await store.artifacts.get(copyId)).toMatchObject({
+        ownerSubject: 'bob',
+        filename: 'scan (copy).bin',
+        keyKind: 'artifact',
+        sizeBytes: plain.byteLength,
+        extractStatus: 'too_large',
+      });
+      const copy = await store.artifacts.get(copyId);
+      expect((await opened(copy?.blobKey ?? '')).equals(plain)).toBe(true);
+    });
+
+    it('carries on from the parts already recorded, whatever the row says', async () => {
+      const plain = randomBytes(2 * MIB);
+      const { transferId, uploadId } = await copying(plain);
+      const { handle } = handler();
+      await handle(event(transferId));
+      expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+      expect((await store.uploads.get(uploadId))?.status).toBe('completed');
+    });
+
+    it('pauses with why when the copier’s sign-in has lapsed', async () => {
+      const { transferId, uploadId } = await copying(randomBytes(MIB + 1));
+      const { handle } = handler({ openCopyKey: async () => ({ ok: false, lapsed: true }) });
+      await handle(event(transferId));
+      expect(await store.fileTransfers.get(transferId)).toMatchObject({
+        status: 'paused',
+        reason: 'Sign in again, then resume it.',
+      });
+      expect(await store.uploads.parts(uploadId)).toEqual([]);
+    });
+
+    it('ends when the copy was given up meanwhile', async () => {
+      const { transferId, uploadId } = await copying(randomBytes(MIB + 1));
+      await store.uploads.abandon(uploadId);
+      const { handle } = handler();
+      await handle(event(transferId));
+      expect(await store.fileTransfers.get(transferId)).toMatchObject({
+        status: 'failed',
+        reason: 'The copy was given up.',
+      });
     });
   });
 

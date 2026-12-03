@@ -53,6 +53,7 @@ export interface EditableSettings {
   maxJqlResults: number;
   maxAttachmentBytes: number;
   maxUploadBytes: number;
+  storageQuotaBytes: number;
   massUploadThreshold: number;
   rateLimitPerUserPerMinute: number;
   accessTokenTtlMinutes: number;

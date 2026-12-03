@@ -501,6 +501,17 @@ export function SettingsForm({
             />
           </Row>
           <Row
+            label="Storage per person"
+            hint="How much one person's files may add up to, counting uploads still on their way. A person at the limit deletes files to make room. Type a size with a unit, such as 100GB or 2TB; 0 means no limit."
+          >
+            <ByteSizeInput
+              label="storageQuotaBytes"
+              value={values.storageQuotaBytes}
+              onChange={(bytes) => set('storageQuotaBytes', bytes)}
+              range="0–1024TB"
+            />
+          </Row>
+          <Row
             label="Mass upload threshold (files)"
             hint="A chat upload of more files than this shows a slow-processing warning, is sent to the model as a file list instead of inline text, and has scanned files OCR'd."
           >

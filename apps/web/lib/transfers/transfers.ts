@@ -10,6 +10,11 @@
  * starts, by the caller for the destination (a code project's route or
  * tool; for a share, that the person has connected it) and here for the
  * file.
+ *
+ * A copy the person will own (`startCopyTransfer`) is a transfer into
+ * the file store itself: an upload is started in their name, which mints
+ * the copy's key, and the worker fills it part by part. Cancelling the
+ * transfer gives the upload up.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -23,7 +28,13 @@ import {
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
-import type { UploadOutcome, UploadRefusal } from '@/lib/uploads/uploads';
+import { cleanFilename } from '@/lib/chat/attachments';
+import {
+  abandonUpload,
+  startUpload,
+  type UploadOutcome,
+  type UploadRefusal,
+} from '@/lib/uploads/uploads';
 import {
   moveFor,
   refusalFor,
@@ -59,6 +70,9 @@ function enqueue(transferId: string) {
 /** Where it is going, in words: "data/scan.tiff in Billing API", "/in/scan.tiff on Scans". */
 function destinationWords(record: FileTransferRecord): string {
   const { path, projectName, shareName } = record.destination;
+  if (record.destinationKind === 'copy') {
+    return `your artifacts as ${isString(path) ? path : 'a copy'}`;
+  }
   if (record.destinationKind === 'drive') {
     return `${isString(path) ? path : 'a file'} in OneDrive or SharePoint`;
   }
@@ -89,7 +103,7 @@ interface Start {
   artifactId: string;
   /** The project the file is read through, when a project asked. */
   viaProjectId: string | null;
-  destinationKind: 'workspace' | 'fileshare' | 'drive';
+  destinationKind: 'workspace' | 'fileshare' | 'drive' | 'copy';
   destination: Record<string, string>;
   /** "Billing API at data/scan.tiff", "Scans at /in/scan.tiff". */
   place: string;
@@ -238,6 +252,62 @@ export function startDriveTransfer(
   });
 }
 
+/** "report (copy).pdf": a copy's name when the person gave none. */
+function copyName(filename: string): string {
+  const dot = filename.lastIndexOf('.');
+  return dot > 0 ? `${filename.slice(0, dot)} (copy)${filename.slice(dot)}` : `${filename} (copy)`;
+}
+
+/**
+ * Starts a copy the person will own of a file someone shared with them,
+ * for a file too large to copy while they wait: the same bytes under a
+ * key of their own, written in the background. The copy shows in their
+ * artifacts when the last part is in; it is stored without its text, as
+ * an upload that large is, and is attached to nothing.
+ */
+export async function startCopyTransfer(
+  acting: Acting,
+  input: { artifactId: string; filename: string | null }
+): Promise<UploadOutcome<TransferView>> {
+  if (!isUuid(input.artifactId)) return refused(404, 'not-found', 'No such file.');
+  const access = await resolveArtifactAccess(acting.subject, input.artifactId);
+  if (!access) return refused(404, 'not-found', 'No such file.');
+  if (access.role === 'owner') {
+    return refused(
+      400,
+      'self',
+      'It is yours already; a copy is for a file someone shared with you.'
+    );
+  }
+  const filename = input.filename ? cleanFilename(input.filename) : copyName(access.row.filename);
+  const uploader = { subject: acting.subject };
+  // The upload checks the size against what the organization allows and
+  // mints the copy's key; the worker sends its parts.
+  const upload = await startUpload(uploader, {
+    filename,
+    contentType: access.row.contentType,
+    sizeBytes: access.row.sizeBytes,
+    keep: true,
+  });
+  if (!upload.ok) return upload;
+  const started = await start(acting, {
+    artifactId: input.artifactId,
+    viaProjectId: null,
+    destinationKind: 'copy',
+    destination: { uploadId: upload.val.id, path: filename },
+    place: `their artifacts as "${filename}"`,
+  });
+  if (!started.ok) await abandonUpload(uploader, upload.val.id);
+  return started;
+}
+
+/** Gives up the upload a cancelled copy was filling: its blocks and its key. */
+async function giveUpCopy(record: FileTransferRecord): Promise<void> {
+  const { uploadId } = record.destination;
+  if (record.destinationKind !== 'copy' || !isString(uploadId)) return;
+  await abandonUpload({ subject: record.ownerSubject }, uploadId);
+}
+
 /**
  * The person's transfers, the newest first: all of them, or those into
  * one code project's checkout (the list in its code pane).
@@ -288,6 +358,7 @@ export async function actOnTransfer(
     return refused(409, 'state', refusalFor(action, transferStatus(now?.status ?? record.status)));
   }
   const about = { component: COMPONENT, ...acting, transferId, file: record.filename, action };
+  if (action === 'cancel') await giveUpCopy(record);
   if (move.requeue) {
     const queued = await enqueue(transferId);
     if (!queued.ok && action === 'resume') {
@@ -328,6 +399,7 @@ export async function cancelIdleTransfers(now = Date.now(), limit = 50): Promise
     );
     if (!moved) continue;
     cancelled += 1;
+    await giveUpCopy(record);
     await enqueue(record.id);
   }
   if (cancelled > 0) {

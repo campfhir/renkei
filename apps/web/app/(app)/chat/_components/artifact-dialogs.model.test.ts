@@ -10,6 +10,7 @@
 import type { ArtifactImpact } from '@/lib/chat/artifact-library';
 import {
   aloneLine,
+  copyAnswer,
   copyReducer,
   copyRequest,
   defaultCopyName,
@@ -165,6 +166,12 @@ describe('copy', () => {
       error: 'The copy could not be made.',
     });
     expect(copyReducer(sent, { type: 'failed', error: 'Over quota' }).error).toBe('Over quota');
+  });
+
+  it('a large file is copied in the background; a small one is there at once', () => {
+    expect(copyAnswer({ artifactId: 'a1' })).toEqual({ kind: 'made', artifactId: 'a1' });
+    expect(copyAnswer({ transfer: { id: 't1' } })).toEqual({ kind: 'background' });
+    expect(copyAnswer({})).toBeNull();
   });
 });
 

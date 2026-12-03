@@ -39,6 +39,8 @@ export default {
     '^@renkei/document-text$': '<rootDir>/../../packages/document-text/src/index.ts',
     '^@renkei/email-sanitizer$': '<rootDir>/../../packages/email-sanitizer/src/index.ts',
     '^@renkei/fileshares-client$': '<rootDir>/../../packages/fileshares-client/src/index.ts',
+    '^@renkei/uploads$': '<rootDir>/../../packages/uploads/src/index.ts',
+    '^@renkei/uploads/plan$': '<rootDir>/../../packages/uploads/src/plan.ts',
     '^@renkei/sandbox-client$': '<rootDir>/../../packages/sandbox-client/src/index.ts',
     '^@renkei/connector-mistral-ocr$':
       '<rootDir>/../../packages/connector-mistral-ocr/src/index.ts',
