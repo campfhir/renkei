@@ -63,6 +63,10 @@ const LABELS: Record<string, CodeToolLabel> = {
     label: 'Delete file',
     act: { doing: 'Deleting', done: 'Deleted', object: 'a file' },
   },
+  code_add_chat_file: {
+    label: 'Add chat file',
+    act: { doing: 'Adding', done: 'Started adding', object: 'a chat file' },
+  },
   code_move_file: { label: 'Move file', act: { doing: 'Moving', done: 'Moved', object: 'a file' } },
   code_read_file: { label: 'Read file', act: { doing: 'Reading', done: 'Read', object: 'a file' } },
   code_grep: {

@@ -84,6 +84,7 @@ import {
 } from './delegate';
 import { moreGitTools } from './git-tools';
 import { previewTools } from './preview-tools';
+import { transferTools } from './transfer-tools';
 import { pipelineVariableTools } from './pipeline-tools';
 import { pullRequestTools } from './pr-tools';
 import { ciTools } from './ci-tools';
@@ -1230,6 +1231,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       repoFullName: binding.repoFullName,
       failed,
     }),
+    ...transferTools({ ref }),
     ...previewTools({
       target,
       ref,
