@@ -14,7 +14,7 @@
  * The shape and the rules live in `prefs.ts`, which touches no database.
  */
 
-import { getDataStore } from '@renkei/db';
+import { configCacheTtlMs, getDataStore } from '@renkei/db';
 import { ok, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import {
@@ -59,6 +59,9 @@ import {
   parseHighRiskPrefs,
   type HighRiskKind,
   type HighRiskPrefs,
+  DEFAULT_ORG_CODE_THEMES,
+  parseOrgCodeThemes,
+  type OrgCodeThemes,
 } from './prefs';
 
 export * from './prefs';
@@ -219,6 +222,44 @@ export async function patchThemePrefs(
   patch: Partial<ThemePrefs>
 ): Promise<Result<void, 'DB_ERROR'>> {
   return mergePrefs(subject, THEME_KEY, patch, themeCache);
+}
+
+/** The org setting the organization's code themes are kept under (migration 209 seeds it). */
+const ORG_CODE_THEMES_KEY = 'code_themes';
+
+let orgCodeThemesCache: { value: OrgCodeThemes; expiresAt: number } | null = null;
+
+/**
+ * The organization's code themes and its default for each scheme
+ * (code-themes.ts). Kept here rather than in @renkei/settings because a
+ * person's pick is resolved against it and the two are read together.
+ * Cached as the organization's other configuration is (`configCacheTtlMs`).
+ * Never fails loudly: a setting that was never written, or a database that
+ * cannot answer, reads as the built-in pair — the only two cases in which
+ * the built-in colours are what is drawn.
+ */
+export async function getOrgCodeThemes(options: { fresh?: boolean } = {}): Promise<OrgCodeThemes> {
+  const cached = orgCodeThemesCache;
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+  const stored = await wrapAsync(
+    () => getDataStore().settings.get(ORG_CODE_THEMES_KEY),
+    'DB_ERROR' as const
+  );
+  if (!stored.ok) return DEFAULT_ORG_CODE_THEMES;
+  const value = parseOrgCodeThemes(stored.val);
+  orgCodeThemesCache = { value, expiresAt: Date.now() + configCacheTtlMs(CACHE_TTL_MS) };
+  return value;
+}
+
+/** Replace the organization's code themes and defaults with what an administrator saved. */
+export async function setOrgCodeThemes(value: OrgCodeThemes): Promise<Result<void, 'DB_ERROR'>> {
+  const written = await wrapAsync(
+    () => getDataStore().settings.set(ORG_CODE_THEMES_KEY, value),
+    'DB_ERROR' as const
+  );
+  if (!written.ok) return written;
+  orgCodeThemesCache = null;
+  return ok();
 }
 
 const voiceCache = new Map<string, { value: VoicePrefs; expiresAt: number }>();

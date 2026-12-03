@@ -267,7 +267,7 @@ describe('preferences', () => {
       context
     );
     expect(saved.isError).toBe(false);
-    expect(await getThemePrefs(ME, { fresh: true })).toEqual({
+    expect(await getThemePrefs(ME, { fresh: true })).toMatchObject({
       mode: 'dark',
       codeLineNumbers: true,
     });
@@ -279,7 +279,7 @@ describe('preferences', () => {
   it('changes only the fields sent', async () => {
     await call('renkei_set_preferences', { theme: { codeLineNumbers: true } });
     await call('renkei_set_preferences', { theme: { mode: 'light' } });
-    expect(await getThemePrefs(ME, { fresh: true })).toEqual({
+    expect(await getThemePrefs(ME, { fresh: true })).toMatchObject({
       mode: 'light',
       codeLineNumbers: true,
     });

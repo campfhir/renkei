@@ -232,6 +232,7 @@ export const EXPECTED_MIGRATIONS = [
   '206-uploads',
   '207-file-transfers',
   '208-upload-slot-parts',
+  '209-code-themes',
 ];
 
 export interface MigrationStatus {

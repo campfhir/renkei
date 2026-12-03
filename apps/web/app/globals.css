@@ -1077,7 +1077,12 @@ input[type='number']::-webkit-inner-spin-button {
  * scheme in the two dark blocks below. The chat's Markdown blocks, the
  * tool-call panes (.chat-pre) and the code pane's touch-screen editor
  * (.code-tokens) all carry the highlighter's `hljs-…` classes and share
- * it; lib/monaco/setup.ts writes the same colours out for Monaco.
+ * it. These values are the built-in code themes; the theme a person or
+ * the organization chose is written over them, under these same
+ * selectors, by the app layout (components/code-theme-style.tsx), and
+ * lib/monaco/setup.ts gives Monaco the same colours. One variable per
+ * role in @renkei/user-prefs' CODE_COLOR_ROLES. The person's own prompt
+ * bubble keeps a palette of its own on a light page (further down).
  */
 .chat-markdown,
 .chat-pre,
@@ -1088,6 +1093,7 @@ input[type='number']::-webkit-inner-spin-button {
   --hl-string: var(--color-emerald-700);
   --hl-key: var(--color-sky-700);
   --hl-number: var(--color-amber-700);
+  --hl-boolean: var(--color-amber-700);
   --hl-title: var(--color-blue-700);
   --hl-variable: var(--color-rose-700);
   --hl-punctuation: var(--color-gray-500);
@@ -1120,8 +1126,12 @@ input[type='number']::-webkit-inner-spin-button {
 :is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-attr, .hljs-attribute, .hljs-property) {
   color: var(--hl-key);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-number, .hljs-literal) {
+:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-number {
   color: var(--hl-number);
+}
+/* true, false, null and a language's other named constants. */
+:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-literal {
+  color: var(--hl-boolean);
 }
 /* JSON's true/false/null come as a keyword inside the literal; they stay a literal. */
 :is(.chat-markdown, .chat-pre, .code-tokens) .hljs-literal .hljs-keyword {
@@ -1228,6 +1238,7 @@ input[type='number']::-webkit-inner-spin-button {
     --hl-string: var(--color-emerald-300);
     --hl-key: var(--color-sky-300);
     --hl-number: var(--color-amber-300);
+    --hl-boolean: var(--color-amber-300);
     --hl-title: var(--color-blue-300);
     --hl-variable: var(--color-rose-300);
     --hl-punctuation: var(--color-gray-400);
@@ -1289,6 +1300,7 @@ input[type='number']::-webkit-inner-spin-button {
   --hl-string: var(--color-emerald-300);
   --hl-key: var(--color-sky-300);
   --hl-number: var(--color-amber-300);
+  --hl-boolean: var(--color-amber-300);
   --hl-title: var(--color-blue-300);
   --hl-variable: var(--color-rose-300);
   --hl-punctuation: var(--color-gray-400);
@@ -1348,6 +1360,7 @@ input[type='number']::-webkit-inner-spin-button {
   --hl-string: var(--color-emerald-300);
   --hl-key: var(--color-sky-300);
   --hl-number: var(--color-amber-300);
+  --hl-boolean: var(--color-amber-300);
   --hl-title: var(--color-blue-300);
   --hl-variable: var(--color-rose-300);
   --hl-punctuation: var(--color-gray-300);
