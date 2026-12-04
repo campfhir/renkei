@@ -28,7 +28,7 @@ import { who } from '@/lib/log-actor';
 
 /** Where each poller records the scope it pulled an item from. */
 const SCOPE_METADATA_KEY: Record<string, string> = {
-  jira: 'project',
+  jira: 'projectKey',
   confluence: 'spaceId',
   sharepoint: 'scopeKey',
 };
@@ -46,7 +46,7 @@ const SCOPE_METADATA_KEY: Record<string, string> = {
  * the backlog quietly rebuild everything that was just purged.
  */
 const QUEUED_WORK: Record<string, { type: string; scopePath: string[] }> = {
-  jira: { type: 'ingest.object', scopePath: ['metadata', 'project'] },
+  jira: { type: 'ingest.object', scopePath: ['metadata', 'projectKey'] },
   confluence: { type: 'ingest.object', scopePath: ['metadata', 'spaceId'] },
   sharepoint: { type: 'ingest.document', scopePath: ['scopeKey'] },
 };
