@@ -35,6 +35,7 @@ import { toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
 import { openToolsDialog } from './support/tools-dialog';
 import { hydrated } from './support/settle';
+import { importedTheme, vsCodeTheme } from './support/code-themes';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -607,10 +608,18 @@ test.describe('code projects', () => {
       await expect(area).toHaveValue(/MAX_ATTEMPTS/);
       await expect(main.getByRole('toolbar', { name: 'Keys' })).toBeVisible();
       // The text area is coloured: the same text drawn beneath it in the
-      // chat's code palette, TypeScript keywords and strings told apart.
-      const backdrop = main.locator('.code-area-backdrop');
-      await expect(backdrop.locator('.hljs-keyword', { hasText: 'import' }).first()).toBeVisible();
-      await expect(backdrop.locator('.hljs-string', { hasText: './util' })).toBeVisible();
+      // person's code theme, TypeScript keywords and strings told apart.
+      const backdrop = main.locator('.code-area-backdrop.code-themed');
+      const colorOf = (text: string) =>
+        backdrop
+          .locator('.tk', { hasText: text })
+          .first()
+          .evaluate((element) => getComputedStyle(element).color);
+      await expect(backdrop.locator('.tk', { hasText: 'import' }).first()).toBeVisible();
+      // (the grammar arrives a moment after the text does)
+      await expect
+        .poll(async () => (await colorOf('import')) !== (await colorOf('./util')))
+        .toBe(true);
       const save = main.getByRole('button', { name: 'Save to checkout' });
       await expect(save).toBeDisabled();
       await area.focus();
@@ -619,9 +628,10 @@ test.describe('code projects', () => {
       await expect(save).toBeEnabled();
       await expect(tabs.getByRole('tab', { name: /Code/ })).toContainText('1');
       // What was just typed is coloured as it lands: a comment.
-      await expect(
-        backdrop.locator('.hljs-comment', { hasText: 'reviewed by hand' })
-      ).toBeVisible();
+      await expect(backdrop.locator('.tk', { hasText: 'reviewed by hand' })).toBeVisible();
+      await expect
+        .poll(async () => (await colorOf('reviewed by hand')) !== (await colorOf('import')))
+        .toBe(true);
       await expectNoHorizontalOverflow(page);
       await shot('code-pane-mobile-editing.png');
       await save.click();
@@ -762,14 +772,19 @@ test.describe('code projects', () => {
     // And this person draws `.ts` files in a theme of their own, keywords
     // in pink, on a light page and on a dark one (code-themes.spec.ts walks
     // the card that saves such a rule).
-    const keywords = { keywords: '#ff00aa' };
+    const pink = (scheme: 'light' | 'dark') =>
+      importedTheme(
+        `pink-${scheme}`,
+        vsCodeTheme(`Pink ${scheme}`, scheme, {
+          background: scheme === 'light' ? '#fffafc' : '#1a1016',
+          keywords: '#ff00aa',
+          strings: '#00aa55',
+        })
+      );
     const ruled = await page.request.patch('/api/preferences', {
       data: {
         theme: {
-          codeThemes: [
-            { id: 'pink-light', name: 'Pink light', scheme: 'light', colors: keywords },
-            { id: 'pink-dark', name: 'Pink dark', scheme: 'dark', colors: keywords },
-          ],
+          codeThemes: [pink('light'), pink('dark')],
           codeThemeRules: [{ extensions: ['ts'], light: 'own:pink-light', dark: 'own:pink-dark' }],
         },
       },
@@ -797,10 +812,9 @@ test.describe('code projects', () => {
         )
         .toEqual({ line: 3, atLineStart: true });
       // The colours under the text area are the `.ts` rule's.
-      await expect(main.locator('.code-area-backdrop .hljs-keyword').first()).toHaveCSS(
-        'color',
-        'rgb(255, 0, 170)'
-      );
+      await expect(
+        main.locator('.code-area-backdrop .tk', { hasText: /^(export|const|import)$/ }).first()
+      ).toHaveCSS('color', 'rgb(255, 0, 170)');
       return;
     }
     // Beside the chat: the file is a tab of the pane, with the cursor on line 3.

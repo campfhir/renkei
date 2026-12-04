@@ -26,7 +26,7 @@ import {
   parseCodeThemeList,
   parseCodeThemeRef,
   parseCodeThemeRules,
-  type CodeTheme,
+  type ImportedCodeTheme,
   type CodeThemeRule,
 } from './code-themes';
 
@@ -556,14 +556,14 @@ export interface ThemePrefs {
    */
   codeLineNumbers: boolean;
   /**
-   * Code themes this person made (code-themes.ts), beside the
-   * organization's. Empty by default.
+   * VS Code themes this person imported (code-themes.ts), beside the
+   * organization's and the predefined ones. Empty by default.
    */
-  codeThemes: CodeTheme[];
+  codeThemes: ImportedCodeTheme[];
   /**
    * The theme code is drawn in on a light page and on a dark one:
-   * `org:<id>` for one of the organization's, `own:<id>` for one of
-   * `codeThemes`. Null, the default, follows the organization's default
+   * `builtin:<id>` for a predefined theme, `org:<id>` for one of the
+   * organization's, `own:<id>` for one of `codeThemes`. Null, the default, follows the organization's default
    * for that scheme, as does a pick whose theme has since been deleted.
    */
   lightCodeTheme: string | null;

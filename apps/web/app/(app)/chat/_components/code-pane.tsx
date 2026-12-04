@@ -5,13 +5,13 @@
  * construction, and it is coloured as such even while it streams in; a
  * result is coloured only when it parses as JSON (most tools answer with
  * it) and left plain otherwise — see guessPaneLanguage. The tokens come
- * from components/code-tokens.tsx, so the pane shares the chat's code
- * palette.
+ * from components/code-tokens.tsx, so the pane is drawn in the same
+ * theme as the chat's code blocks.
  */
 
 import { useMemo } from 'react';
-import { highlightedTokens } from '@/components/code-tokens';
-import { codeExtensionProps, guessPaneLanguage } from '@/lib/chat/code-languages';
+import { codeText, useCodeTokens } from '@/components/code-tokens';
+import { guessPaneLanguage, languageExtensions } from '@/lib/chat/code-languages';
 
 export default function CodePane({
   text,
@@ -24,10 +24,14 @@ export default function CodePane({
   className?: string;
 }) {
   const shown = language ?? guessPaneLanguage(text);
-  const tokens = useMemo(() => highlightedTokens(text, shown), [text, shown]);
+  const extensions = useMemo(() => languageExtensions(shown), [shown]);
+  const drawn = useCodeTokens(text, shown, extensions);
   return (
-    <pre className={className} {...codeExtensionProps({ language: shown })}>
-      {tokens}
+    <pre
+      {...drawn.surface}
+      className={[className, drawn.surface.className].filter(Boolean).join(' ')}
+    >
+      {codeText(drawn, text)}
     </pre>
   );
 }

@@ -1,37 +1,40 @@
 /**
- * The code themes editor (code-themes-editor.tsx), as a reducer: one
+ * The code themes screen (code-themes-editor.tsx), as a reducer: one
  * screen for two owners. A person picks the theme code is drawn in on a
- * light page and on a dark one, from the organization's themes and their
- * own, and makes, edits and deletes their own (Preferences › Code projects, under Appearance).
- * An administrator does the same with the organization's list, where the
+ * light page and on a dark one — a predefined theme, one the organization
+ * imported, or one they imported themselves — and imports and removes
+ * their own (Preferences › Code projects, under Appearance). An
+ * administrator does the same with the organization's list, where the
  * pick is the organization's default for each scheme (Settings ›
  * General). Either may also give files of some extensions a theme of
  * their own: rules, each a box of extensions and a theme for each scheme.
- * What a theme is, and how a pick is resolved, is
- * @renkei/user-prefs' code-themes.ts; this file is what the screen may do
- * and what Save sends.
+ *
+ * A theme is a VS Code colour theme and nothing here edits one: a custom
+ * theme is a theme file, imported whole. What a theme is, how a file is
+ * read and how a pick is resolved is @renkei/user-prefs' code-themes.ts;
+ * this file is what the screen may do and what Save sends.
  */
 
 import {
-  BUILT_IN_CODE_THEMES,
-  CODE_COLOR_ROLES,
   CODE_SCHEMES,
+  DEFAULT_CODE_THEME,
   MAX_CODE_THEMES,
   MAX_CODE_THEME_NAME,
   MAX_CODE_THEME_RULES,
   MAX_RULE_EXTENSIONS,
   codeThemeRef,
-  findCodeTheme,
-  isHexColor,
-  orgCodeTheme,
+  pageCodeThemes,
+  readVsCodeThemeFile,
   splitCodeExtensions,
-  type CodeColorRole,
+  splitCodeThemeRef,
   type CodeScheme,
-  type CodeTheme,
   type CodeThemeRule,
+  type ImportedCodeTheme,
   type OrgCodeThemes,
+  type PageCodeThemes,
   type PersonCodeThemes,
 } from '@renkei/user-prefs/prefs';
+import { BUILTIN_CODE_THEMES, builtinCodeTheme } from '@/lib/code-highlight/catalog';
 
 export type ThemeOwner = 'person' | 'org';
 
@@ -43,44 +46,41 @@ export interface EditorRule {
   id: string;
   /** The extensions box as typed: `.sql, .ddl`. */
   text: string;
-  /** The theme for each scheme, as `org:<id>` or `own:<id>`; null draws the usual theme. */
+  /** The theme for each scheme, as a pick; null draws the usual theme. */
   light: string | null;
   dark: string | null;
 }
 
 export interface ThemeEditorState {
   owner: ThemeOwner;
-  /** The list this screen edits: the person's own themes, or the organization's. */
-  themes: CodeTheme[];
+  /** The imported themes this screen keeps: the person's own, or the organization's. */
+  themes: ImportedCodeTheme[];
   /**
    * The organization's themes and defaults as last read. A person is
    * offered them and falls back to them; for an administrator this is the
-   * saved copy of what `themes` edits.
+   * saved copy of what the screen edits.
    */
   org: OrgCodeThemes;
   /**
-   * The theme for each scheme, as `org:<id>` or `own:<id>`: a person's
-   * pick, or the organization's default. Null follows the organization's
-   * default (a person) or the built-in theme (an administrator).
+   * The theme for each scheme, as a pick (`builtin:<id>`, `org:<id>`,
+   * `own:<id>`): a person's, or the organization's default. Null follows
+   * the organization's default (a person) or the app's (an administrator).
    */
   picks: Picks;
   /** A different theme for files of some extensions. */
   rules: EditorRule[];
-  saved: { themes: CodeTheme[]; picks: Picks; rules: EditorRule[] };
-  /** The theme whose name and colours are open, by id in `themes`. */
-  editing: string | null;
+  saved: { themes: ImportedCodeTheme[]; picks: Picks; rules: EditorRule[] };
+  /** Why the last file chosen was not imported. */
+  importError: string | null;
   status: 'idle' | 'saving' | 'saved' | 'failed';
   error: string | null;
 }
 
 export type ThemeEditorAction =
   | { type: 'picked'; scheme: CodeScheme; ref: string | null }
-  /** A new theme for a scheme, starting from the colours that scheme is drawn in now. */
-  | { type: 'added'; id: string; scheme: CodeScheme }
-  | { type: 'opened'; id: string }
-  | { type: 'closed' }
-  | { type: 'renamed'; id: string; name: string }
-  | { type: 'recolored'; id: string; role: CodeColorRole; color: string }
+  /** A theme file was chosen: its text, its name, and an id for the theme it becomes. */
+  | { type: 'fileChosen'; id: string; fileName: string; text: string }
+  | { type: 'fileUnreadable'; fileName: string }
   | { type: 'removed'; id: string }
   | { type: 'ruleAdded'; id: string }
   | { type: 'ruleExtensionsTyped'; id: string; text: string }
@@ -99,18 +99,13 @@ export function initThemeEditor(init: ThemeEditorInit): ThemeEditorState {
   const picks: Picks =
     init.owner === 'person'
       ? { light: init.person.lightCodeTheme, dark: init.person.darkCodeTheme }
-      : {
-          light: init.org.light === null ? null : codeThemeRef('org', init.org.light),
-          dark: init.org.dark === null ? null : codeThemeRef('org', init.org.dark),
-        };
+      : { light: init.org.light, dark: init.org.dark };
   const stored = init.owner === 'person' ? init.person.codeThemeRules : init.org.byExtension;
-  const ref = (theme: string | null) =>
-    theme === null || init.owner === 'person' ? theme : codeThemeRef('org', theme);
   const rules = stored.map((rule, index) => ({
     id: `saved-${index}`,
     text: extensionsText(rule.extensions),
-    light: ref(rule.light),
-    dark: ref(rule.dark),
+    light: rule.light,
+    dark: rule.dark,
   }));
   return {
     owner: init.owner,
@@ -119,7 +114,7 @@ export function initThemeEditor(init: ThemeEditorInit): ThemeEditorState {
     picks,
     rules,
     saved: { themes, picks, rules },
-    editing: null,
+    importError: null,
     status: 'idle',
     error: null,
   };
@@ -140,55 +135,60 @@ function orgNow(state: ThemeEditorState): OrgCodeThemes {
   if (state.owner === 'person') return state.org;
   return {
     themes: state.themes,
-    light: themeId(state.picks.light),
-    dark: themeId(state.picks.dark),
+    light: pickedOption(state, 'light'),
+    dark: pickedOption(state, 'dark'),
     byExtension: rulesToSave(state),
   };
 }
 
-/** A pick's theme id: `org:dusk` is `dusk`. */
-function themeId(ref: string | null): string | null {
-  return ref === null ? null : ref.slice(ref.indexOf(':') + 1);
+/** The rules as they are stored: the extensions each box names, and each theme while it is still offered. */
+function rulesToSave(state: ThemeEditorState): CodeThemeRule[] {
+  return state.rules.map((rule) => ({
+    extensions: splitCodeExtensions(rule.text).extensions,
+    light: rulePick(state, rule, 'light'),
+    dark: rulePick(state, rule, 'dark'),
+  }));
 }
 
 /**
- * The rules as they are stored: the extensions each box names, and each
- * theme while it is still offered — as a pick for a person, by id for the
- * organization.
+ * The themes code would be drawn in with what is on screen now, saved or
+ * not: what the samples show.
  */
-function rulesToSave(state: ThemeEditorState): CodeThemeRule[] {
-  return state.rules.map((rule) => {
-    const theme = (scheme: CodeScheme) => {
-      const ref = rulePick(state, rule, scheme);
-      return state.owner === 'org' ? themeId(ref) : ref;
-    };
-    return {
-      extensions: splitCodeExtensions(rule.text).extensions,
-      light: theme('light'),
-      dark: theme('dark'),
-    };
-  });
+export function previewThemes(state: ThemeEditorState): PageCodeThemes {
+  const person: PersonCodeThemes =
+    state.owner === 'person'
+      ? {
+          codeThemes: state.themes,
+          lightCodeTheme: pickedOption(state, 'light'),
+          darkCodeTheme: pickedOption(state, 'dark'),
+          codeThemeRules: rulesToSave(state),
+        }
+      : { codeThemes: [], lightCodeTheme: null, darkCodeTheme: null, codeThemeRules: [] };
+  return pageCodeThemes(person, orgNow(state));
 }
 
-/** The theme a scheme is drawn in, with what is on screen now: what the sample shows. */
-export function themeFor(state: ThemeEditorState, scheme: CodeScheme): CodeTheme {
-  const org = orgNow(state);
-  if (state.owner === 'org') return orgCodeTheme(scheme, org);
-  return (
-    findCodeTheme(state.picks[scheme], scheme, { codeThemes: state.themes }, org) ??
-    orgCodeTheme(scheme, org)
-  );
+/** What a pick is called: the theme's name, wherever it is kept. */
+function themeName(state: ThemeEditorState, ref: string): string {
+  const parts = splitCodeThemeRef(ref);
+  if (parts?.source === 'builtin') return builtinCodeTheme(parts.id)?.name ?? parts.id;
+  const list =
+    parts?.source === 'org' ? orgNow(state).themes : state.owner === 'person' ? state.themes : [];
+  return list.find((theme) => theme.id === parts?.id)?.name ?? 'a theme that is gone';
 }
 
-/** A name no theme of the list has yet: "Light theme", "Light theme 2", … */
-function freshName(themes: CodeTheme[], scheme: CodeScheme): string {
-  const base = scheme === 'light' ? 'Light theme' : 'Dark theme';
-  const taken = new Set(themes.map((theme) => theme.name.trim().toLowerCase()));
-  if (!taken.has(base.toLowerCase())) return base;
+/** A name no theme of the list has yet: "Dracula", "Dracula 2", … */
+function freshName(themes: ImportedCodeTheme[], name: string): string {
+  const taken = new Set(themes.map((theme) => theme.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
   for (let number = 2; ; number++) {
-    const name = `${base} ${number}`;
-    if (!taken.has(name.toLowerCase())) return name;
+    const numbered = `${name.slice(0, MAX_CODE_THEME_NAME - 4)} ${number}`;
+    if (!taken.has(numbered.toLowerCase())) return numbered;
   }
+}
+
+/** A file's name without its extensions: `dracula-color-theme.json` is `dracula-color-theme`. */
+function baseName(fileName: string): string {
+  return fileName.replace(/(\.jsonc?|\.json5|\.tmTheme)+$/i, '').trim();
 }
 
 function changeRule(
@@ -200,20 +200,6 @@ function changeRule(
   return {
     ...state,
     rules: state.rules.map((rule) => (rule.id === id ? change(rule) : rule)),
-    status: 'idle',
-    error: null,
-  };
-}
-
-function changeTheme(
-  state: ThemeEditorState,
-  id: string,
-  change: (theme: CodeTheme) => CodeTheme
-): ThemeEditorState {
-  if (!state.themes.some((theme) => theme.id === id)) return state;
-  return {
-    ...state,
-    themes: state.themes.map((theme) => (theme.id === id ? change(theme) : theme)),
     status: 'idle',
     error: null,
   };
@@ -231,49 +217,42 @@ export function themeEditorReducer(
         status: 'idle',
         error: null,
       };
-    case 'added': {
-      if (!canAddTheme(state) || state.themes.some((theme) => theme.id === action.id)) return state;
-      const theme: CodeTheme = {
+    case 'fileChosen': {
+      if (state.themes.some((theme) => theme.id === action.id)) return state;
+      if (!canImportTheme(state)) {
+        return {
+          ...state,
+          importError: `At most ${MAX_CODE_THEMES} imported themes. Remove one first.`,
+        };
+      }
+      const read = readVsCodeThemeFile(action.text, baseName(action.fileName));
+      if (!read.ok) return { ...state, importError: read.error };
+      const theme: ImportedCodeTheme = {
         id: action.id,
-        name: freshName(state.themes, action.scheme),
-        scheme: action.scheme,
-        colors: { ...themeFor(state, action.scheme).colors },
+        name: freshName(state.themes, read.name),
+        scheme: read.scheme,
+        theme: read.theme,
       };
       return {
         ...state,
         themes: [...state.themes, theme],
-        // A person who makes a theme means to use it; an administrator
+        // A person who imports a theme means to use it; an administrator
         // adds to the list without changing everyone's default.
         picks:
           state.owner === 'person'
-            ? { ...state.picks, [action.scheme]: codeThemeRef('own', action.id) }
+            ? { ...state.picks, [theme.scheme]: codeThemeRef('own', theme.id) }
             : state.picks,
-        editing: action.id,
+        importError: null,
         status: 'idle',
         error: null,
       };
     }
-    case 'opened':
-      return state.themes.some((theme) => theme.id === action.id)
-        ? { ...state, editing: action.id }
-        : state;
-    case 'closed':
-      return { ...state, editing: null };
-    case 'renamed':
-      return changeTheme(state, action.id, (theme) => ({
-        ...theme,
-        name: action.name.slice(0, MAX_CODE_THEME_NAME),
-      }));
-    case 'recolored':
-      if (!isHexColor(action.color)) return state;
-      return changeTheme(state, action.id, (theme) => ({
-        ...theme,
-        colors: { ...theme.colors, [action.role]: action.color.toLowerCase() },
-      }));
+    case 'fileUnreadable':
+      return { ...state, importError: `${action.fileName} could not be read.` };
     case 'removed': {
       if (!state.themes.some((theme) => theme.id === action.id)) return state;
       const ref = codeThemeRef(ownSource(state.owner), action.id);
-      // A scheme that was drawn in the deleted theme goes back to its default.
+      // A scheme that was drawn in the removed theme goes back to its default.
       const unpick = (pick: string | null) => (pick === ref ? null : pick);
       return {
         ...state,
@@ -285,7 +264,6 @@ export function themeEditorReducer(
           light: unpick(rule.light),
           dark: unpick(rule.dark),
         })),
-        editing: state.editing === action.id ? null : state.editing,
         status: 'idle',
         error: null,
       };
@@ -319,12 +297,9 @@ export function themeEditorReducer(
       }));
       return {
         ...state,
-        // The names go to the server trimmed; the screen shows what was kept.
-        themes: trimmed(state.themes),
         rules,
-        saved: { themes: trimmed(state.themes), picks: state.picks, rules },
-        org:
-          state.owner === 'org' ? orgNow({ ...state, themes: trimmed(state.themes) }) : state.org,
+        saved: { themes: state.themes, picks: state.picks, rules },
+        org: orgNow(state),
         status: 'saved',
         error: null,
       };
@@ -334,28 +309,16 @@ export function themeEditorReducer(
   }
 }
 
-function trimmed(themes: CodeTheme[]): CodeTheme[] {
-  return themes.map((theme) => ({ ...theme, name: theme.name.trim() }));
-}
-
-export function canAddTheme(state: ThemeEditorState): boolean {
+export function canImportTheme(state: ThemeEditorState): boolean {
   return state.themes.length < MAX_CODE_THEMES;
-}
-
-/** Why the list cannot be saved as it stands, in the screen's words; null when it can. */
-export function themesProblem(state: ThemeEditorState): string | null {
-  const names = state.themes.map((theme) => theme.name.trim().toLowerCase());
-  if (names.some((name) => name === '')) return 'Every theme needs a name.';
-  if (new Set(names).size !== names.length) return 'Two themes have the same name.';
-  return rulesProblem(state);
 }
 
 export function canAddRule(state: ThemeEditorState): boolean {
   return state.rules.length < MAX_CODE_THEME_RULES;
 }
 
-/** Why the rules by extension cannot be saved as they stand; null when they can. */
-function rulesProblem(state: ThemeEditorState): string | null {
+/** Why the screen cannot be saved as it stands, in its own words; null when it can. */
+export function themesProblem(state: ThemeEditorState): string | null {
   const taken = new Set<string>();
   for (const rule of state.rules) {
     const { extensions, refused } = splitCodeExtensions(rule.text);
@@ -386,19 +349,9 @@ function sameRules(a: CodeThemeRule[], b: CodeThemeRule[]): boolean {
   );
 }
 
-function sameThemes(a: CodeTheme[], b: CodeTheme[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((theme, index) => {
-      const other = b[index];
-      return (
-        theme.id === other.id &&
-        theme.name.trim() === other.name.trim() &&
-        theme.scheme === other.scheme &&
-        CODE_COLOR_ROLES.every((role) => theme.colors[role.id] === other.colors[role.id])
-      );
-    })
-  );
+/** An imported theme never changes under its id, so two lists are the same when their ids are. */
+function sameThemes(a: ImportedCodeTheme[], b: ImportedCodeTheme[]): boolean {
+  return a.length === b.length && a.every((theme, index) => theme.id === b[index].id);
 }
 
 export function themesDirty(state: ThemeEditorState): boolean {
@@ -420,43 +373,65 @@ export interface ThemeOption {
   label: string;
 }
 
+/** Options under one heading of a select. */
+export interface ThemeOptionGroup {
+  /** Null for the fallback, which stands alone above the groups. */
+  label: string | null;
+  options: ThemeOption[];
+}
+
 /**
- * What a scheme's select offers, in order: the fallback, then this
- * screen's own themes for the scheme, then (for a person) the
- * organization's.
+ * What a scheme's select offers, in order: the fallback, the themes this
+ * screen imported for the scheme, the organization's (for a person), then
+ * the predefined themes for the scheme.
  */
-export function themeOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOption[] {
-  const own = state.themes
+export function themeOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOptionGroup[] {
+  const imported = state.themes
     .filter((theme) => theme.scheme === scheme)
-    .map((theme) => ({
-      ref: codeThemeRef(ownSource(state.owner), theme.id),
-      label: theme.name.trim() || 'Untitled',
-    }));
-  if (state.owner === 'org') {
-    return [{ ref: null, label: `Built-in (${BUILT_IN_CODE_THEMES[scheme].name})` }, ...own];
-  }
-  const fallback = orgCodeTheme(scheme, state.org);
+    .map((theme) => ({ ref: codeThemeRef(ownSource(state.owner), theme.id), label: theme.name }));
+  const shared =
+    state.owner === 'person'
+      ? state.org.themes
+          .filter((theme) => theme.scheme === scheme)
+          .map((theme) => ({ ref: codeThemeRef('org', theme.id), label: theme.name }))
+      : [];
+  const fallback =
+    state.owner === 'person'
+      ? `Organization default (${themeName(state, state.org[scheme] ?? DEFAULT_CODE_THEME[scheme])})`
+      : `App default (${themeName(state, DEFAULT_CODE_THEME[scheme])})`;
   return [
-    { ref: null, label: `Organization default (${fallback.name})` },
-    ...own.map((option) => ({ ...option, label: `${option.label} (yours)` })),
-    ...state.org.themes
-      .filter((theme) => theme.scheme === scheme)
-      .map((theme) => ({ ref: codeThemeRef('org', theme.id), label: theme.name })),
-  ];
+    { label: null, options: [{ ref: null, label: fallback }] },
+    { label: state.owner === 'person' ? 'Imported by you' : 'Imported', options: imported },
+    { label: 'From your organization', options: shared },
+    {
+      label: 'Predefined',
+      options: BUILTIN_CODE_THEMES.filter((theme) => theme.scheme === scheme).map((theme) => ({
+        ref: codeThemeRef('builtin', theme.id),
+        label: theme.name,
+      })),
+    },
+  ].filter((group) => group.options.length > 0);
+}
+
+function offered(groups: ThemeOptionGroup[], ref: string | null): boolean {
+  return groups.some((group) => group.options.some((option) => option.ref === ref));
 }
 
 /** The pick a scheme's select shows: the stored one while its theme is still offered. */
 export function pickedOption(state: ThemeEditorState, scheme: CodeScheme): string | null {
   const pick = state.picks[scheme];
-  return themeOptions(state, scheme).some((option) => option.ref === pick) ? pick : null;
+  return offered(themeOptions(state, scheme), pick) ? pick : null;
 }
 
 /**
  * What a rule's select offers for a scheme: the usual theme first, then
  * the themes a pick is offered.
  */
-export function ruleOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOption[] {
-  return [{ ref: null, label: 'The usual theme' }, ...themeOptions(state, scheme).slice(1)];
+export function ruleOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOptionGroup[] {
+  return [
+    { label: null, options: [{ ref: null, label: 'The usual theme' }] },
+    ...themeOptions(state, scheme).slice(1),
+  ];
 }
 
 /** The theme a rule's select shows: the stored one while it is still offered. */
@@ -465,9 +440,17 @@ export function rulePick(
   rule: EditorRule,
   scheme: CodeScheme
 ): string | null {
-  return ruleOptions(state, scheme).some((option) => option.ref === rule[scheme])
-    ? rule[scheme]
-    : null;
+  return offered(ruleOptions(state, scheme), rule[scheme]) ? rule[scheme] : null;
+}
+
+/** Where an imported theme is in use, said in a few words; null when it is not. */
+export function themeUse(state: ThemeEditorState, theme: ImportedCodeTheme): string | null {
+  const ref = codeThemeRef(ownSource(state.owner), theme.id);
+  const usual = state.picks[theme.scheme] === ref;
+  const rules = state.rules.filter((rule) => rule[theme.scheme] === ref).length;
+  if (usual) return state.owner === 'org' ? 'The default' : 'In use';
+  if (rules > 0) return rules === 1 ? 'In a rule' : `In ${rules} rules`;
+  return null;
 }
 
 /**
@@ -476,12 +459,10 @@ export function rulePick(
  */
 export function orgRuleLines(state: ThemeEditorState): string[] {
   if (state.owner !== 'person') return [];
-  const name = (id: string | null, scheme: CodeScheme) =>
-    state.org.themes.find((theme) => theme.id === id && theme.scheme === scheme)?.name ?? null;
   return state.org.byExtension.flatMap((rule) => {
     const parts = CODE_SCHEMES.flatMap((scheme) => {
-      const theme = name(rule[scheme], scheme);
-      return theme === null ? [] : [`${theme} on ${scheme} pages`];
+      const ref = rule[scheme];
+      return ref === null ? [] : [`${themeName(state, ref)} on ${scheme} pages`];
     });
     return parts.length === 0 ? [] : [`${extensionsText(rule.extensions)}: ${parts.join(', ')}`];
   });
@@ -493,57 +474,19 @@ export function themesRequest(state: ThemeEditorState): {
   method: 'PATCH' | 'PUT';
   body: unknown;
 } {
-  const themes = trimmed(state.themes);
   if (state.owner === 'person') {
     return {
       url: '/api/preferences',
       method: 'PATCH',
       body: {
         theme: {
-          codeThemes: themes,
+          codeThemes: state.themes,
           lightCodeTheme: pickedOption(state, 'light'),
           darkCodeTheme: pickedOption(state, 'dark'),
-          codeThemeRules: rulesToSave({ ...state, themes }),
+          codeThemeRules: rulesToSave(state),
         },
       },
     };
   }
-  const org = orgNow({ ...state, themes });
-  return {
-    url: '/api/admin/code-themes',
-    method: 'PUT',
-    body: {
-      themes,
-      light: pickedOption(state, 'light') === null ? null : org.light,
-      dark: pickedOption(state, 'dark') === null ? null : org.dark,
-      byExtension: org.byExtension,
-    },
-  };
-}
-
-/** The page a scheme's code sits on: what a colour has to be read against. */
-export const CODE_BACKGROUND: Record<CodeScheme, string> = { light: '#f3f4f6', dark: '#1f2937' };
-
-function luminance(hex: string): number {
-  const channel = (at: number) => {
-    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
-
-/** WCAG contrast of two `#rrggbb` colours, 1 to 21. */
-export function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
-}
-
-/** Under this, text is hard to make out against its page (WCAG's floor for large text). */
-const READABLE = 3;
-
-/** The roles of a theme too faint to read on its scheme's page: a warning, never a refusal. */
-export function faintRoles(theme: CodeTheme): CodeColorRole[] {
-  return CODE_COLOR_ROLES.filter(
-    (role) => contrast(theme.colors[role.id], CODE_BACKGROUND[theme.scheme]) < READABLE
-  ).map((role) => role.id);
+  return { url: '/api/admin/code-themes', method: 'PUT', body: orgNow(state) };
 }

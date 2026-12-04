@@ -1,25 +1,44 @@
 'use client';
 
 /**
- * The Monaco theme an editor showing `path` is drawn in right now: light
- * or dark as the page is (use-dark-theme.ts), and the extension's own
- * theme when the person's or the organization's rules give it one
- * (setup.ts's `monacoThemeFor`). Re-read when the themes change, so a
- * rule saved while a file is open reaches it.
+ * The Monaco theme an editor is drawn in right now: the person's code
+ * theme for the page's scheme (use-dark-theme.ts) or, for an editor
+ * showing `path`, the theme their rules or the organization's give its
+ * extension. The theme is one of the highlighter's (textmate.ts); until
+ * it has loaded the editor is drawn in Monaco's plain `vs` or `vs-dark`.
+ * Re-read when the themes change, so a pick saved while a file is open
+ * reaches it.
  */
 
-import { useEffect, useSyncExternalStore } from 'react';
-import { codeThemeColors, onCodeThemeColors } from '@/lib/code-theme-colors';
-import { monacoThemeFor, noteMonacoTheme } from './setup';
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+import * as monacoEditor from 'monaco-editor';
+import { codeExtensionOf, codeThemesFor } from '@renkei/user-prefs/prefs';
+import { PageCodeThemesContext } from '@/components/code-tokens';
+import {
+  highlighterVersion,
+  loadTheme,
+  onHighlighter,
+  themeReady,
+} from '@/lib/code-highlight/highlighter';
+import { applyTextmateTheme, defineTextmateTheme } from './textmate';
 import { useMonacoDark } from './use-dark-theme';
 
-export function useMonacoTheme(path: string): string {
+export function useMonacoTheme(path?: string): string {
   const dark = useMonacoDark();
-  // The snapshot is the store's object: it is replaced only when a colour changes.
-  useSyncExternalStore(onCodeThemeColors, codeThemeColors, codeThemeColors);
-  const theme = monacoThemeFor(dark, path);
+  const scheme = dark ? 'dark' : 'light';
+  const page = useContext(PageCodeThemesContext);
+  const resolved = useMemo(() => {
+    const extension = path === undefined ? null : codeExtensionOf(path);
+    return codeThemesFor(page, extension === null ? [] : [extension])[scheme];
+  }, [page, path, scheme]);
+  const loaded = useSyncExternalStore(onHighlighter, highlighterVersion, () => 0);
+  const ready = loaded >= 0 && themeReady(resolved, scheme);
+  const name = ready ? defineTextmateTheme(monacoEditor, resolved, scheme) : null;
+
   useEffect(() => {
-    noteMonacoTheme(theme);
-  }, [theme]);
-  return theme;
+    if (!ready) void loadTheme(resolved, scheme);
+    else void applyTextmateTheme(monacoEditor, resolved, scheme);
+  }, [ready, resolved, scheme]);
+
+  return name ?? (dark ? 'vs-dark' : 'vs');
 }

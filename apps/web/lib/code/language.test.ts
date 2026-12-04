@@ -1,4 +1,4 @@
-import { highlighterLanguageFor, languageForPath } from './language';
+import { languageForPath } from './language';
 
 describe('languageForPath', () => {
   it('names Monaco’s language by extension', () => {
@@ -34,7 +34,6 @@ describe('languageForPath, the longer tail', () => {
     expect(languageForPath('force-app/main/default/triggers/AccountTrigger.trigger')).toBe('apex');
     expect(languageForPath('scripts/apex/hello.apex')).toBe('apex');
     expect(languageForPath('scripts/soql/account.soql')).toBe('sql');
-    expect(highlighterLanguageFor('apex')).toBe('java');
   });
 
   it('knows more dotfiles and bare names', () => {
@@ -43,26 +42,5 @@ describe('languageForPath, the longer tail', () => {
     expect(languageForPath('.zshrc')).toBe('shell');
     expect(languageForPath('ci/Jenkinsfile')).toBe('plaintext');
     expect(languageForPath('Containerfile')).toBe('dockerfile');
-  });
-});
-
-describe('highlighterLanguageFor', () => {
-  it('shares a name with Monaco where the highlighter has the grammar', () => {
-    expect(highlighterLanguageFor('typescript')).toBe('typescript');
-    expect(highlighterLanguageFor('sql')).toBe('sql');
-    expect(highlighterLanguageFor('yaml')).toBe('yaml');
-    expect(highlighterLanguageFor('dockerfile')).toBe('dockerfile');
-  });
-
-  it('translates the names that differ', () => {
-    expect(highlighterLanguageFor('shell')).toBe('bash');
-    expect(highlighterLanguageFor('html')).toBe('xml');
-    expect(highlighterLanguageFor('pgsql')).toBe('sql');
-    expect(highlighterLanguageFor('objective-c')).toBe('objectivec');
-  });
-
-  it('has nothing for plain text or a language the highlighter lacks', () => {
-    expect(highlighterLanguageFor('plaintext')).toBeUndefined();
-    expect(highlighterLanguageFor('hcl')).toBeUndefined();
   });
 });

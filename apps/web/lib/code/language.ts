@@ -3,9 +3,8 @@
  * name — for the code pane's colouring only. There is no project-wide
  * type information on the client, so nothing here decides anything
  * smarter than a tokenizer; an unknown extension is plain text. The
- * touch-screen editor colours with the chat's highlighter instead, so
- * `highlighterLanguageFor` says which of its grammars stands in for a
- * Monaco language.
+ * highlighter takes these names as they are, or under the few it spells
+ * differently (lib/chat/code-languages.ts's `grammarWord`).
  */
 
 const BY_EXTENSION: Record<string, string> = {
@@ -144,41 +143,4 @@ export function languageForPath(path: string): string {
   const dot = lower.lastIndexOf('.');
   if (dot < 0) return 'plaintext';
   return BY_EXTENSION[lower.slice(dot + 1)] ?? 'plaintext';
-}
-
-/**
- * Monaco's language names that the chat's highlighter calls something
- * else, or has no grammar for at all (`undefined`: the text stays plain).
- * Everything not listed shares its name between the two.
- */
-const HIGHLIGHTER_NAMES: Record<string, string | undefined> = {
-  shell: 'bash',
-  html: 'xml',
-  // No Apex grammar there; Java's is the nearest.
-  apex: 'java',
-  mdx: 'markdown',
-  pgsql: 'sql',
-  mysql: 'sql',
-  bat: 'dos',
-  'objective-c': 'objectivec',
-  vb: 'vbnet',
-  hcl: undefined,
-  pascal: undefined,
-  fsharp: undefined,
-  tcl: undefined,
-  handlebars: undefined,
-  pug: undefined,
-  restructuredtext: undefined,
-  razor: undefined,
-  scala: undefined,
-  elixir: undefined,
-  clojure: undefined,
-  julia: undefined,
-  dart: undefined,
-};
-
-/** The chat highlighter's grammar for one of Monaco's languages, if it has one. */
-export function highlighterLanguageFor(monacoLanguage: string): string | undefined {
-  if (monacoLanguage === 'plaintext') return undefined;
-  return monacoLanguage in HIGHLIGHTER_NAMES ? HIGHLIGHTER_NAMES[monacoLanguage] : monacoLanguage;
 }

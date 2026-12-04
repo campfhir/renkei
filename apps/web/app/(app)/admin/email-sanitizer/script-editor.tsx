@@ -20,8 +20,8 @@
 import Editor, { type Monaco } from '@monaco-editor/react';
 import { CLEANER_IGNORED_DIAGNOSTICS, CLEANER_TYPES } from '@/lib/email-sanitizer/cleaner-types';
 import { LoadingLine } from '@/components/skeleton';
-import { configureMonacoOnce, MONACO_THEME } from '@/lib/monaco/setup';
-import { useMonacoDark } from '@/lib/monaco/use-dark-theme';
+import { configureMonacoOnce } from '@/lib/monaco/setup';
+import { useMonacoTheme } from '@/lib/monaco/use-theme';
 
 configureMonacoOnce();
 
@@ -39,7 +39,7 @@ export default function ScriptEditor({
   height = 260,
   ariaLabel = 'Cleaner script source',
 }: ScriptEditorProps) {
-  const dark = useMonacoDark();
+  const theme = useMonacoTheme('cleaner-script.ts');
 
   function handleBeforeMount(monaco: Monaco): void {
     // monaco-editor 0.57 moved the TypeScript API from languages.typescript
@@ -76,7 +76,7 @@ export default function ScriptEditor({
     >
       <Editor
         height={height}
-        theme={dark ? MONACO_THEME.dark : MONACO_THEME.light}
+        theme={theme}
         // `language`, not `defaultLanguage`: the latter only applies when
         // the model is first created, and the model here was coming up as
         // JavaScript — which parses a type annotation as a value and turns

@@ -1,8 +1,9 @@
 import {
   CODE_ALIASES,
   canonicalLanguage,
-  codeExtensionProps,
+  codeExtensions,
   fenceLanguage,
+  grammarWord,
   guessPaneLanguage,
   languageFromClassName,
   languageExtensions,
@@ -70,9 +71,9 @@ describe('languageLabel', () => {
 
 describe('languageFromClassName', () => {
   it('reads the language class the Markdown pipeline attaches', () => {
-    expect(languageFromClassName('hljs language-sql')).toBe('sql');
+    expect(languageFromClassName('code language-sql')).toBe('sql');
     expect(languageFromClassName('language-ts')).toBe('ts');
-    expect(languageFromClassName('hljs')).toBeUndefined();
+    expect(languageFromClassName('code')).toBeUndefined();
     expect(languageFromClassName('language-')).toBeUndefined();
     expect(languageFromClassName(undefined)).toBeUndefined();
   });
@@ -124,19 +125,42 @@ describe('languageExtensions', () => {
   });
 });
 
-describe('codeExtensionProps', () => {
-  it('names a file’s extension', () => {
-    expect(codeExtensionProps({ path: 'src/db/Schema.SQL' })).toEqual({ 'data-code-ext': 'sql' });
+describe('codeExtensions', () => {
+  it('is a file’s own extension', () => {
+    expect(codeExtensions({ path: 'src/db/Schema.SQL' })).toEqual(['sql']);
+    expect(codeExtensions({ path: 'Dockerfile' })).toEqual(['dockerfile']);
   });
 
-  it('names a language’s extensions, space-separated', () => {
-    expect(codeExtensionProps({ language: 'typescript' })).toEqual({
-      'data-code-ext': 'ts mts cts',
-    });
+  it('is a language’s extensions', () => {
+    expect(codeExtensions({ language: 'python' })).toEqual(['py', 'pyi', 'pyw']);
+    expect(codeExtensions({ language: 'tsx' })).toEqual(['tsx']);
   });
 
-  it('adds nothing when there is no extension to name', () => {
-    expect(codeExtensionProps({ language: undefined })).toEqual({});
-    expect(codeExtensionProps({ path: 'notes.' })).toEqual({});
+  it('is nothing when there is no extension to name', () => {
+    expect(codeExtensions({ language: undefined })).toEqual([]);
+    expect(codeExtensions({ path: 'weird name.' })).toEqual([]);
+  });
+});
+
+describe('grammarWord', () => {
+  it('sends the words the highlighter does not know to the grammar that fits', () => {
+    for (const word of ['postgres', 'psql', 'mysql', 'tsql', 'sqlite']) {
+      expect(grammarWord(word)).toBe('sql');
+    }
+    expect(grammarWord('env')).toBe('dotenv');
+    expect(grammarWord('containerfile')).toBe('docker');
+    expect(grammarWord('Postgres {1,3}')).toBe('sql');
+  });
+
+  it('sends Monaco’s language ids that are spelled differently', () => {
+    expect(grammarWord('pgsql')).toBe('sql');
+    expect(grammarWord('protobuf')).toBe('proto');
+    expect(grammarWord('restructuredtext')).toBe('rst');
+  });
+
+  it('leaves a word the highlighter knows, or nobody does, as it is', () => {
+    expect(grammarWord('ts')).toBe('ts');
+    expect(grammarWord('typescript')).toBe('typescript');
+    expect(grammarWord('mumps')).toBe('mumps');
   });
 });

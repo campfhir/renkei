@@ -110,7 +110,7 @@ const SETTINGS: AppPlaceEntry[] = [
     title: 'Code themes',
     where: 'Preferences · Code projects',
     href: `${PREFERENCES}/code#code-themes-heading`,
-    keywords: 'syntax highlighting colours colors theme code appearance',
+    keywords: 'syntax highlighting colours colors theme code appearance vs code import',
     section: 'Settings',
     operatorOnly: false,
   },

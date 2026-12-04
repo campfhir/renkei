@@ -1,22 +1,22 @@
 /**
  * What a fenced code block's language word means: which grammar colours
- * it and what the block's header calls it. Pure data, so the chat's
- * Markdown renderer, the tool-call panes and a unit test can all share
- * it without pulling the highlighter in; lib/chat/code-grammars.ts is
- * the half that registers grammars.
+ * it, what the block's header calls it, and which file extensions it is
+ * drawn as. Pure data, so the chat's Markdown renderer, the tool-call
+ * panes and a unit test can all share it without pulling the highlighter
+ * in; lib/code-highlight/highlighter.ts is the half that loads grammars.
  *
  * The highlighter already knows the common short forms (`ts`, `js`,
  * `yml`, `sh`, `jsonc`, `html`). What people actually type at a fence
  * goes further than that — `postgres`, `psql`, `mysql` for a query,
- * `env` for a dotenv file, `ps1` for a PowerShell script — and a word
- * the highlighter has never heard of leaves the block plain. The alias
- * table below maps those onto the grammar that fits; the label table
- * gives the header a proper name (`TypeScript`, not `ts`).
+ * `env` for a dotenv file — and a word the highlighter has never heard
+ * of leaves the block plain. `GRAMMAR_WORDS` maps those onto the grammar
+ * that fits; the label table gives the header a proper name
+ * (`TypeScript`, not `ts`).
  */
 
 import { codeExtensionOf } from '@renkei/user-prefs/prefs';
 
-/** Extra names for registered grammars: grammar → the words a fence may use. */
+/** Other words for a language, for its label and its extensions: language → the words a fence may use. */
 export const CODE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   sql: [
     'postgres',
@@ -252,8 +252,7 @@ const SHORT_FORMS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The extensions a fence's language word is drawn as, for an element's
- * `data-code-ext`: the kind of file the word names (`tsx`, `yml`), else
+ * The extensions a fence's language word is drawn as: the kind of file the word names (`tsx`, `yml`), else
  * the language's plain kind (`typescript` is `ts mts cts`). A word no
  * language here knows is taken as an extension itself, so a rule for
  * `.hl7` still reaches a block fenced `hl7`. Nothing for an untagged fence.
@@ -268,19 +267,67 @@ export function languageExtensions(word: string | null | undefined): string[] {
 }
 
 /**
- * The `data-code-ext` a code surface carries (the attribute the code
- * themes' stylesheet reads): for a file, its extension; for a fenced
- * block or a pane, its language's. Spread onto the element; nothing when
- * there is no extension to name.
+ * The extensions a code surface is drawn as, for the themes' rules by
+ * extension (components/code-tokens.tsx's `useCodeTokens`): a file's own
+ * extension, or a fence's or a pane's language's.
  */
-export function codeExtensionProps(
+export function codeExtensions(
   source: { path: string } | { language: string | null | undefined }
-): { 'data-code-ext'?: string } {
-  const extensions =
-    'path' in source
-      ? [codeExtensionOf(source.path)].filter((extension) => extension !== null)
-      : languageExtensions(source.language);
-  return extensions.length > 0 ? { 'data-code-ext': extensions.join(' ') } : {};
+): string[] {
+  if (!('path' in source)) return languageExtensions(source.language);
+  const extension = codeExtensionOf(source.path);
+  return extension === null ? [] : [extension];
+}
+
+/**
+ * The highlighter's grammar for a word it does not know by itself: what
+ * people type at a fence (`postgres`, `env`, `containerfile`) and the
+ * Monaco language ids that are spelled differently there. The
+ * highlighter's own names and short forms (`ts`, `py`, `yml`, `sh`,
+ * `dockerfile`) need no entry.
+ */
+const GRAMMAR_WORDS: Readonly<Record<string, string>> = {
+  postgres: 'sql',
+  postgresql: 'sql',
+  pgsql: 'sql',
+  psql: 'sql',
+  plpgsql: 'sql',
+  mysql: 'sql',
+  mariadb: 'sql',
+  sqlite: 'sql',
+  tsql: 'sql',
+  mssql: 'sql',
+  oracle: 'plsql',
+  node: 'javascript',
+  es6: 'javascript',
+  rhino: 'javascript',
+  ndjson: 'jsonl',
+  env: 'dotenv',
+  cfg: 'ini',
+  properties: 'ini',
+  htm: 'html',
+  xhtml: 'html',
+  svg: 'xml',
+  xslt: 'xsl',
+  xsd: 'xml',
+  wsdl: 'xml',
+  logs: 'log',
+  containerfile: 'docker',
+  pwsh: 'powershell',
+  mk: 'make',
+  golang: 'go',
+  objectivec: 'objective-c',
+  vbnet: 'vb',
+  dos: 'bat',
+  protobuf: 'proto',
+  'python-repl': 'python',
+  restructuredtext: 'rst',
+};
+
+/** The word the highlighter is asked for a grammar by (lib/code-highlight/highlighter.ts). */
+export function grammarWord(word: string): string {
+  const name = fenceLanguage(word) ?? '';
+  return GRAMMAR_WORDS[name] ?? name;
 }
 
 /** The fence's language word, lower-cased and stripped of any `{...}` or `:title` suffix. */
@@ -310,8 +357,8 @@ export function canonicalLanguage(name: string): string {
 
 /**
  * The language a `<code class="language-…">` element was fenced with:
- * the class the Markdown pipeline attaches to it. Unrelated classes (the
- * highlighter's own `hljs`) are skipped.
+ * the class the Markdown pipeline attaches to it. Unrelated classes are
+ * skipped.
  */
 export function languageFromClassName(className: string | null | undefined): string | undefined {
   if (!className) return undefined;

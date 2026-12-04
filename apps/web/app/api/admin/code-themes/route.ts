@@ -1,7 +1,8 @@
 /**
  * The organization's code themes (@renkei/user-prefs' code-themes.ts): the
- * list of named themes an administrator keeps, and which of them is the
- * default on a light page and on a dark one. Read and replaced whole; the
+ * VS Code themes an administrator imported, which theme (one of those, or
+ * a predefined one) is the default on a light page and on a dark one, and
+ * the rules by file extension. Read and replaced whole; the
  * editor is components/code-themes-editor.tsx on Settings › General.
  *
  * A save is checked before anything is written (`checkOrgCodeThemes`):
@@ -15,6 +16,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
+import { isBuiltinCodeTheme } from '@/lib/code-highlight/catalog';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
   const session = await checkAccess([ROLE_OPERATOR]);
@@ -26,7 +28,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const checked = checkOrgCodeThemes(await request.json().catch(() => null));
+  const checked = checkOrgCodeThemes(await request.json().catch(() => null), isBuiltinCodeTheme);
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
 
   const saved = await setOrgCodeThemes(checked.value);

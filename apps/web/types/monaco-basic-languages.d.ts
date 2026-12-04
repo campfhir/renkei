@@ -1,7 +1,7 @@
 /**
- * Monaco ships its Monarch grammars as plain ESM without declarations;
- * the code pane reuses two of them under ids of its own
- * (lib/monaco/setup.ts), so here is their shape. The paths are the
+ * Monaco ships its language definitions as plain ESM without
+ * declarations; the code pane reuses the configuration of two of them
+ * under ids of its own (lib/monaco/setup.ts), so here is their shape. The paths are the
  * exports-map form monaco-editor 0.56 introduced (`languages/definitions`).
  */
 

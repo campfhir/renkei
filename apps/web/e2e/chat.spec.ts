@@ -251,8 +251,12 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     await expect(call.getByText('Result')).toBeVisible();
     await expect(call.getByText(/Remembered/)).toBeVisible();
     // The call's JSON input is coloured as JSON.
-    await expect(call.locator('.chat-pre .hljs-attr', { hasText: 'note' })).toBeVisible();
-    await expect(call.locator('.chat-pre .hljs-string', { hasText: 'OPS-44' })).toBeVisible();
+    await expect(
+      call.locator('.chat-pre.code-themed .tk', { hasText: 'note' }).first()
+    ).toBeVisible();
+    await expect(
+      call.locator('.chat-pre.code-themed .tk', { hasText: 'OPS-44' }).first()
+    ).toBeVisible();
     await shot(page, testInfo, 'chat-work-open.png');
     await work.locator('> summary').click();
 
@@ -267,15 +271,23 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     // Copy button that is always there, not only under a pointer.
     const sqlBlock = markdown.locator('.chat-code', { hasText: 'closedSprints()' });
     await expect(sqlBlock.locator('.chat-code-lang')).toHaveText('SQL');
-    await expect(sqlBlock.locator('.hljs-keyword', { hasText: 'ORDER' })).toBeVisible();
+    await expect(sqlBlock.locator('.tk', { hasText: 'ORDER' })).toBeVisible();
     const tsBlock = markdown.locator('.chat-code', { hasText: 'issues.filter' });
     await expect(tsBlock.locator('.chat-code-lang')).toHaveText('TypeScript');
-    await expect(tsBlock.locator('.hljs-keyword', { hasText: 'const' })).toBeVisible();
-    await expect(tsBlock.locator('.hljs-string', { hasText: "'Done'" })).toBeVisible();
+    await expect(tsBlock.locator('.tk', { hasText: 'const' }).first()).toBeVisible();
+    await expect(tsBlock.locator('.tk', { hasText: 'Done' }).first()).toBeVisible();
     const yamlBlock = markdown.locator('.chat-code', { hasText: 'carry_over' });
     await expect(yamlBlock.locator('.chat-code-lang')).toHaveText('YAML');
-    await expect(yamlBlock.locator('.hljs-attr', { hasText: 'sprint' }).first()).toBeVisible();
-    await expect(yamlBlock.locator('.hljs-literal', { hasText: 'true' })).toBeVisible();
+    await expect(yamlBlock.locator('.tk', { hasText: 'sprint' }).first()).toBeVisible();
+    await expect(yamlBlock.locator('.tk', { hasText: 'true' }).first()).toBeVisible();
+    // Coloured, not merely split into runs: a keyword and a string of one
+    // block are drawn in different colours of the theme.
+    const colorOf = (text: string) =>
+      tsBlock
+        .locator('.tk', { hasText: text })
+        .first()
+        .evaluate((element) => getComputedStyle(element).color);
+    await expect.poll(async () => (await colorOf('const')) !== (await colorOf('Done'))).toBe(true);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     const copy = tsBlock.getByRole('button', { name: 'Copy' });
     await expect(copy).toBeVisible();

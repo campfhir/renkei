@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-04',
     entries: [
       {
+        kind: 'changed',
+        title: 'Code themes are VS Code themes',
+        detail:
+          "Code is now coloured the way VS Code colours it, with the same grammars in replies, in the code editor and on a phone. Under Preferences › Code projects, pick from dozens of predefined themes such as GitHub, Dracula, Nord and Solarized, or import a VS Code colour theme file of your own; a theme's background is used too. The colour editor is gone, and themes made with it are no longer used, so pick a theme again. Rules by file extension stay.",
+      },
+      {
         kind: 'added',
         title: 'A code theme by file extension',
         detail:
