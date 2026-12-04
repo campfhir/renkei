@@ -1,0 +1,45 @@
+import {
+  instanceKey,
+  parseInstanceKey,
+  productOfKey,
+  withProductsAsInstances,
+} from './instance-keys';
+
+describe('a server as a connector of its own', () => {
+  it('its key names the product and the server', () => {
+    expect(instanceKey('mirth', 'abc')).toBe('mirth:abc');
+    expect(parseInstanceKey('mirth:abc')).toEqual({ product: 'mirth', instanceId: 'abc' });
+    expect(productOfKey('admanager:x1')).toBe('admanager');
+  });
+
+  it('any other connector’s key is its own product', () => {
+    expect(parseInstanceKey('jira')).toBeNull();
+    expect(parseInstanceKey('mirth')).toBeNull();
+    expect(parseInstanceKey('mirth:')).toBeNull();
+    expect(parseInstanceKey('mcp-mirth:abc')).toBeNull();
+    expect(productOfKey('jira')).toBe('jira');
+  });
+});
+
+describe('what someone had added before servers were connectors of their own', () => {
+  const servers = { mirth: ['prod', 'test'], admanager: [] };
+
+  it('a product reads as every server of it', () => {
+    expect(withProductsAsInstances(['jira', 'mirth'], servers)).toEqual([
+      'jira',
+      'mirth:prod',
+      'mirth:test',
+    ]);
+  });
+
+  it('a server added on its own stays the only one', () => {
+    expect(withProductsAsInstances(['mirth:test'], servers)).toEqual(['mirth:test']);
+  });
+
+  it('a product with no server registered adds nothing, and nothing is listed twice', () => {
+    expect(withProductsAsInstances(['admanager', 'mirth', 'mirth:prod'], servers)).toEqual([
+      'mirth:prod',
+      'mirth:test',
+    ]);
+  });
+});

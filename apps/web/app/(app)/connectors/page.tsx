@@ -10,6 +10,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import AtlassianConnector from './atlassian-connector';
 import { ConnectorRow } from './connector-shell';
+import { parseInstanceKey, type InstanceProduct } from '@/lib/connectors/instance-keys';
 import WebexUserConnector from './webex-user-connector';
 import MicrosoftConnector from './microsoft-connector';
 import EntraDeveloperConnector from './entra-developer-connector';
@@ -177,7 +178,11 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   // Mirth instances follow the same arrangement as file shares: an admin
   // registers each server, and this person connects it with their own
   // Mirth account right on the card. Every enabled instance is offered.
-  const mirthRows = shown.has('mirth') ? await listInstancesWithConnection(session.subject) : null;
+  const shownServers = (product: InstanceProduct) =>
+    [...shown].some((key) => parseInstanceKey(key)?.product === product);
+  const mirthRows = shownServers('mirth')
+    ? await listInstancesWithConnection(session.subject)
+    : null;
   const connectableMirthInstances =
     mirthRows && mirthRows.ok
       ? mirthRows.val.map((entry) => ({
@@ -197,7 +202,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   // ADManager Plus instances follow the same arrangement as Mirth: an
   // admin registers each server, and this person connects it with their
   // own authtoken right on the card. Every enabled instance is offered.
-  const admanagerRows = shown.has('admanager')
+  const admanagerRows = shownServers('admanager')
     ? await listAdManagerInstancesWithConnection(session.subject)
     : null;
   const connectableAdManagerInstances =
@@ -322,8 +327,14 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const mcpLabels = new Map(
     catalog.mcpServers.map((server) => [mcpCapabilityKey(server.slug), server.name])
   );
+  // A server's own entry (its product and name) is in the person's catalog.
+  const offeredLabels = new Map(
+    catalog.available.map((entry) => [entry.capabilityKey, entry.label])
+  );
   const labelOf = (capabilityKey: string) =>
-    mcpLabels.get(capabilityKey) ?? catalogLabelOf(capabilityKey);
+    mcpLabels.get(capabilityKey) ??
+    offeredLabels.get(capabilityKey) ??
+    catalogLabelOf(capabilityKey);
   const removable = (keys: readonly string[]) => removableProducts(catalog, keys, labelOf);
 
   const microsoftKeys = microsoftShownKeys(shown);
@@ -370,10 +381,10 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       );
     }
     if (card.kind === 'instance') {
-      // The product's remove link sits under its last server, once.
-      const remove = card.last ? <RemovableProducts products={removable([card.product])} /> : null;
+      const remove = <RemovableProducts products={removable([card.key])} />;
       if (card.product === 'mirth') {
         const instance = connectableMirthInstances.find(({ id }) => id === card.instanceId);
+        if (!instance) return null;
         return (
           <>
             <MirthConnector instance={instance} first={card.first} />
@@ -382,6 +393,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         );
       }
       const instance = connectableAdManagerInstances.find(({ id }) => id === card.instanceId);
+      if (!instance) return null;
       return (
         <>
           <AdManagerConnector instance={instance} first={card.first} />
@@ -620,20 +632,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           <>
             <FilesharesConnector shares={connectableShares} />
             <RemovableProducts products={removable(['fileshares'])} />
-          </>
-        );
-      case 'mirth':
-        return (
-          <>
-            <MirthConnector />
-            <RemovableProducts products={removable(['mirth'])} />
-          </>
-        );
-      case 'admanager':
-        return (
-          <>
-            <AdManagerConnector />
-            <RemovableProducts products={removable(['admanager'])} />
           </>
         );
       case 'browser-secrets':

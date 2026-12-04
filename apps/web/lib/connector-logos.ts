@@ -14,6 +14,8 @@
  * had switched it off. Assets are cheap to rename; the key is not.
  */
 
+import { productOfKey } from '@/lib/connectors/instance-keys';
+
 /** Where a capability's mark is NOT named after the capability. */
 export const LOGO_FILE: Record<string, string> = {
   // Confluence is provisioned as 'atlassian-confluence' — the suite prefix its
@@ -104,5 +106,7 @@ export const INVERT_ON_DARK = new Set(['github']);
 
 /** Explicit prop, then the known-mismatch table, then the key itself. */
 export function resolveLogoFile(capabilityKey: string, logo?: string): string {
-  return logo ?? LOGO_FILE[capabilityKey] ?? capabilityKey;
+  // A server that is a connector of its own carries its product's mark.
+  const product = productOfKey(capabilityKey);
+  return logo ?? LOGO_FILE[product] ?? product;
 }

@@ -43,6 +43,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { addConnectors } from './support/connectors';
+import { hydrated } from './support/settle';
 import { test, expect as baseExpect } from './fixtures';
 
 // Forms here load, save and reload through the dev server: room for a busy machine.
@@ -190,7 +191,9 @@ test('user: an ADManager Plus card offers the instance, and connecting fails clo
     },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  await addConnectors(page.request, ['admanager']);
+  // The server is a connector of its own: this one is added, no other.
+  const { id }: { id: string } = await created.json();
+  await addConnectors(page.request, [`admanager:${id}`]);
 
   await page.goto(`/connectors`);
   await expect(page.getByRole('heading', { name: 'Connectors' })).toBeVisible();
@@ -221,4 +224,43 @@ test('user: an ADManager Plus card offers the instance, and connecting fails clo
   await page.setViewportSize(MOBILE_VIEWPORT);
   await expect(card).toBeVisible();
   await shot(page, testInfo, 'admanager-user-05-mobile');
+});
+
+test('user: each server is a connector of its own — removing one leaves the other', async ({
+  page,
+  person: _person,
+}) => {
+  const ids: Record<string, string> = {};
+  for (const environment of ['prod', 'test']) {
+    const created = await page.request.post('/api/admin/admanager', {
+      data: {
+        name: `Directory ${environment} ${tag}`,
+        environment,
+        baseUrl: `https://admp-${environment}.example.com:8080`,
+        tlsVerify: true,
+        allowInsecureHttp: false,
+        resetPasswordTemplateName: null,
+        enabled: true,
+      },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    ids[environment] = (await created.json()).id;
+  }
+  await addConnectors(page.request, [`admanager:${ids.prod}`, `admanager:${ids.test}`]);
+
+  await page.goto('/connectors');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const prod = main.locator(`[id="connector-admanager:${ids.prod}"]`);
+  const testServer = main.locator(`[id="connector-admanager:${ids.test}"]`);
+  await expect(prod).toBeVisible();
+  await expect(testServer).toBeVisible();
+
+  await main.getByRole('button', { name: `Remove ADManager Plus · Directory test ${tag}` }).click();
+  await expect(testServer).toHaveCount(0);
+  await expect(prod).toBeVisible();
+  // It stays that way on a fresh read, and the other server is still added.
+  await page.reload();
+  await expect(prod).toBeVisible();
+  await expect(testServer).toHaveCount(0);
 });

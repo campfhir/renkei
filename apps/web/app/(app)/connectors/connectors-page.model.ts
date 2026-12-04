@@ -27,6 +27,12 @@ import {
   WEBEX_USER,
   ZOOM,
 } from '@renkei/provider-grants';
+import {
+  INSTANCE_PRODUCTS,
+  instanceKey,
+  parseInstanceKey,
+  type InstanceProduct,
+} from '@/lib/connectors/instance-keys';
 
 // ---------------------------------------------------------------------------
 // Scope ceilings
@@ -140,8 +146,7 @@ export function anyConnectorCard(shown: ReadonlySet<string>, mcpServerCount: num
     shown.has('salesforce-admin') ||
     hylandCardShown(shown) ||
     shown.has('fileshares') ||
-    shown.has('mirth') ||
-    shown.has('admanager') ||
+    [...shown].some((key) => parseInstanceKey(key) !== null) ||
     mcpServerCount > 0
   );
 }
@@ -186,7 +191,7 @@ export interface CardsInput {
   }[];
   /** Per registered share: whether the person connected it. */
   fileshares: readonly { connected: boolean }[];
-  /** Per registered server, in the page's order: whether the person connected it. */
+  /** Per registered server, in the page's order: whether the person connected it. Only those with a card (`shown`) get a row. */
   mirth: readonly { id: string; connected: boolean }[];
   admanager: readonly { id: string; connected: boolean }[];
   /** The remote MCP servers with a card on the page, in the page's order. */
@@ -206,8 +211,6 @@ export type SingleCardKey =
   | 'github'
   | 'hyland'
   | 'fileshares'
-  | 'mirth'
-  | 'admanager'
   | 'browser-secrets';
 
 export type ConnectorCard =
@@ -222,15 +225,14 @@ export type ConnectorCard =
       needsAttention: boolean;
     }
   | { kind: 'salesforce-removed'; key: string; kindKey: string; needsAttention: true }
-  /** One Mirth or ADManager Plus server; the product's last row carries its remove link. */
+  /** One Mirth or ADManager Plus server, a connector of its own; `key` is its capability key. */
   | {
       kind: 'instance';
       key: string;
-      product: 'mirth' | 'admanager';
+      product: InstanceProduct;
       instanceId: string;
       /** The first of its product on the page, which the product's tour points at. */
       first: boolean;
-      last: boolean;
       needsAttention: boolean;
     }
   /** One remote MCP server; `key` is its capability key, `mcp-<slug>`. */
@@ -306,21 +308,17 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   const anyUnconnected = (rows: readonly { connected: boolean }[]) =>
     rows.some((row) => !row.connected);
   if (shown.has('fileshares')) single('fileshares', anyUnconnected(input.fileshares));
-  // A server each, like a Salesforce org: one may be connected while
-  // another still needs setting up. With none registered the product keeps
-  // one row saying so.
-  for (const product of ['mirth', 'admanager'] as const) {
-    if (!shown.has(product)) continue;
-    const servers = input[product];
-    if (servers.length === 0) single(product, false);
+  // A server each, a connector of its own: one may be connected while
+  // another still needs setting up, and each is added and removed alone.
+  for (const product of INSTANCE_PRODUCTS) {
+    const servers = input[product].filter((server) => shown.has(instanceKey(product, server.id)));
     servers.forEach((server, index) =>
       cards.push({
         kind: 'instance',
-        key: `${product}:${server.id}`,
+        key: instanceKey(product, server.id),
         product,
         instanceId: server.id,
         first: index === 0,
-        last: index === servers.length - 1,
         needsAttention: !server.connected,
       })
     );

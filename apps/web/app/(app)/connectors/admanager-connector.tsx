@@ -17,25 +17,10 @@ export default function AdManagerConnector({
   instance,
   first = true,
 }: {
-  /** The server this row is for; none when the org has registered no server yet. */
-  instance?: ConnectableAdManagerInstanceView;
+  instance: ConnectableAdManagerInstanceView;
   /** The first row of its kind carries the tour's anchors. */
   first?: boolean;
 }) {
-  if (!instance) {
-    return (
-      <ConnectorShell anchor="card-admanager">
-        <ConnectorHeading>
-          <ConnectorIcon capabilityKey="admanager" label="ADManager Plus" size={20} />
-          ADManager Plus
-        </ConnectorHeading>
-        <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-          Your organization has not registered an ADManager Plus server yet.
-        </p>
-      </ConnectorShell>
-    );
-  }
-
   return (
     <ConnectorShell anchor={first ? 'card-admanager' : undefined}>
       <div className="flex items-center justify-between gap-4">

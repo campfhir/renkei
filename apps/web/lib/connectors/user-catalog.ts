@@ -20,6 +20,12 @@
 import { getDataStore } from '@renkei/db';
 import { getOrgSettings } from '@renkei/settings';
 import { getConnectorPrefs } from '@renkei/user-prefs';
+import {
+  INSTANCE_PRODUCTS,
+  instanceKey,
+  withProductsAsInstances,
+  type InstanceProduct,
+} from './instance-keys';
 import { listSharesWithConnection } from '@renkei/connector-fileshares';
 import { listInstancesWithConnection } from '@renkei/connector-mirth';
 import { listInstancesWithConnection as listAdManagerInstancesWithConnection } from '@renkei/connector-admanager';
@@ -73,8 +79,6 @@ export interface UserCatalog {
 export function availableEntries(input: {
   enabledConfigKeys: ReadonlySet<string>;
   anyShares: boolean;
-  anyMirthInstances?: boolean;
-  anyAdManagerInstances?: boolean;
   disabledConnectors: readonly string[];
   audienceAllows?: (capabilityKey: string) => boolean;
 }): ConnectorEntry[] {
@@ -84,13 +88,41 @@ export function availableEntries(input: {
     if (disabled.has(entry.capabilityKey)) return false;
     if (!allows(entry.capabilityKey)) return false;
     if (entry.capabilityKey === 'fileshares') return input.anyShares;
-    if (entry.capabilityKey === 'mirth') return input.anyMirthInstances === true;
-    if (entry.capabilityKey === 'admanager') return input.anyAdManagerInstances === true;
+    // A Mirth or ADManager Plus server is a connector of its own (instanceEntries).
+    if (INSTANCE_PRODUCTS.some((product) => product === entry.capabilityKey)) return false;
     return input.enabledConfigKeys.has(entry.configKey);
   });
 }
 
 /** The most of an admin's context a catalog row shows: its first line, clipped. */
+/**
+ * One entry for each server of a product whose servers are connectors of
+ * their own: the product's entry under the server's key and name. A server
+ * is offered unless its product or the server itself is switched off or
+ * outside the person's audience.
+ */
+export function instanceEntries(input: {
+  product: InstanceProduct;
+  instances: readonly { id: string; name: string; environment: string }[];
+  disabledConnectors: readonly string[];
+  audienceAllows?: (capabilityKey: string) => boolean;
+}): ConnectorEntry[] {
+  const base = CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === input.product);
+  if (!base) return [];
+  const disabled = new Set(input.disabledConnectors);
+  const allows = input.audienceAllows ?? (() => true);
+  if (disabled.has(input.product) || !allows(input.product)) return [];
+  return input.instances
+    .map((instance) => ({ instance, key: instanceKey(input.product, instance.id) }))
+    .filter(({ key }) => !disabled.has(key) && allows(key))
+    .map(({ instance, key }) => ({
+      ...base,
+      capabilityKey: key,
+      label: `${base.label} · ${instance.name}`,
+      keywords: [...base.keywords, instance.name, instance.environment],
+    }));
+}
+
 const SUMMARY_CHARS = 160;
 
 function summaryOf(server: Pick<McpServer, 'context' | 'url'>): string {
@@ -145,8 +177,8 @@ export function mcpServerEntries(input: {
 export function connectedKeys(
   grantProviders: ReadonlySet<string>,
   anyShareConnected: boolean,
-  anyMirthConnected = false,
-  anyAdManagerConnected = false
+  /** The keys of the Mirth and ADManager Plus servers the person connected. */
+  connectedInstances: readonly string[] = []
 ): Set<string> {
   const keys = new Set<string>();
   for (const entry of CONNECTOR_CATALOG) {
@@ -155,8 +187,7 @@ export function connectedKeys(
     }
   }
   if (anyShareConnected) keys.add('fileshares');
-  if (anyMirthConnected) keys.add('mirth');
-  if (anyAdManagerConnected) keys.add('admanager');
+  for (const key of connectedInstances) keys.add(key);
   return keys;
 }
 
@@ -243,20 +274,40 @@ export async function resolveUserCatalog(
   const builtIn = availableEntries({
     enabledConfigKeys: new Set(configs.map((row) => row.connector)),
     anyShares: shareRows.length > 0,
-    anyMirthInstances: mirthRows.length > 0,
-    anyAdManagerInstances: admanagerRows.length > 0,
     // Unreadable settings read as nothing disabled: the projection, which
     // gates the tools, makes its own read and fails its own way.
     disabledConnectors,
     audienceAllows: options.audienceAllows,
   });
-  const available = [...builtIn, ...mcpEntries];
+  const instances = {
+    mirth: mirthRows.map((row) => row.instance),
+    admanager: admanagerRows.map((row) => row.instance),
+  };
+  const serverEntries = INSTANCE_PRODUCTS.flatMap((product) =>
+    instanceEntries({
+      product,
+      instances: instances[product],
+      disabledConnectors,
+      audienceAllows: options.audienceAllows,
+    })
+  );
+  const available = [...builtIn, ...serverEntries, ...mcpEntries];
   const connected = connectedKeys(
     new Set(grants.keys()),
     shareRows.some((row) => row.connection !== null),
-    mirthRows.some((row) => row.connection !== null),
-    admanagerRows.some((row) => row.connection !== null)
+    [
+      ...mirthRows
+        .filter((row) => row.connection !== null)
+        .map((row) => instanceKey('mirth', row.instance.id)),
+      ...admanagerRows
+        .filter((row) => row.connection !== null)
+        .map((row) => instanceKey('admanager', row.instance.id)),
+    ]
   );
+  const added = withProductsAsInstances(prefs.added, {
+    mirth: instances.mirth.map((instance) => instance.id),
+    admanager: instances.admanager.map((instance) => instance.id),
+  });
   // A server that signs each person in is connected once they hold its grant.
   const signedIn = new Set(mcpConnected.ok ? mcpConnected.val : []);
   for (const server of mcpServers) {
@@ -267,9 +318,9 @@ export async function resolveUserCatalog(
 
   return {
     available,
-    shown: shownKeys(prefs.added, connected, available),
+    shown: shownKeys(added, connected, available),
     connected,
-    added: prefs.added,
+    added,
     grants,
     mcpServers,
   };

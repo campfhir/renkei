@@ -84,8 +84,6 @@ describe('the connectors page sections', () => {
       'atlassian-confluence',
       'onbase',
       'fileshares',
-      'mirth',
-      'admanager',
     ]);
     const all = connectorCards(
       input({
@@ -105,8 +103,6 @@ describe('the connectors page sections', () => {
       'github',
       'hyland',
       'fileshares',
-      'mirth',
-      'admanager',
       'mcp-keeper',
       'browser-secrets',
     ]);
@@ -378,37 +374,36 @@ describe('what the cards are handed', () => {
   });
 });
 
-describe('Mirth and ADManager Plus, a row for each server', () => {
+describe('Mirth and ADManager Plus, a connector for each server', () => {
+  const servers = [
+    { id: 'prod', connected: true },
+    { id: 'test', connected: false },
+  ];
+
   it.each(['mirth', 'admanager'] as const)(
     '%s: a connected server is settled while another still needs setup',
     (product) => {
-      const servers = [
-        { id: 'prod', connected: true },
-        { id: 'test', connected: false },
-      ];
-      const { needsSetup, settled } = sections({ shown: new Set([product]), [product]: servers });
+      const shown = new Set([`${product}:prod`, `${product}:test`]);
+      const { needsSetup, settled } = sections({ shown, [product]: servers });
       expect(needsSetup).toEqual([`${product}:test`]);
       expect(settled).toEqual([`${product}:prod`]);
     }
   );
 
-  it('the first row carries the tour and the last the remove link', () => {
-    const cards = connectorCards(
-      input({
-        shown: new Set(['mirth']),
-        mirth: [
-          { id: 'a', connected: true },
-          { id: 'b', connected: true },
-        ],
-      })
+  it('a server the person has not added has no row', () => {
+    expect(keys(connectorCards(input({ shown: new Set(['mirth:test']), mirth: servers })))).toEqual(
+      ['mirth:test']
     );
-    expect(cards).toMatchObject([
-      { key: 'mirth:a', first: true, last: false },
-      { key: 'mirth:b', first: false, last: true },
-    ]);
+    expect(anyConnectorCard(new Set(['mirth:test']), 0)).toBe(true);
   });
 
-  it('with no server registered the product keeps one row, with nothing to set up', () => {
-    expect(sections({ shown: new Set(['mirth']) }).settled).toEqual(['mirth']);
+  it('the first row of a product carries its tour', () => {
+    const cards = connectorCards(
+      input({ shown: new Set(['mirth:prod', 'mirth:test']), mirth: servers })
+    );
+    expect(cards).toMatchObject([
+      { key: 'mirth:prod', first: true },
+      { key: 'mirth:test', first: false },
+    ]);
   });
 });

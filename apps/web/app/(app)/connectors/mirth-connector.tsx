@@ -17,25 +17,10 @@ export default function MirthConnector({
   instance,
   first = true,
 }: {
-  /** The server this row is for; none when the org has registered no server yet. */
-  instance?: ConnectableMirthInstanceView;
+  instance: ConnectableMirthInstanceView;
   /** The first row of its kind carries the tour's anchors. */
   first?: boolean;
 }) {
-  if (!instance) {
-    return (
-      <ConnectorShell anchor="card-mirth">
-        <ConnectorHeading>
-          <ConnectorIcon capabilityKey="mirth" label="Mirth Connect" size={20} />
-          Mirth Connect
-        </ConnectorHeading>
-        <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-          Your organization has not registered a Mirth Connect server yet.
-        </p>
-      </ConnectorShell>
-    );
-  }
-
   return (
     <ConnectorShell anchor={first ? 'card-mirth' : undefined}>
       <div className="flex items-center justify-between gap-4">

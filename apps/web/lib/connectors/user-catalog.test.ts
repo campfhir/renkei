@@ -5,7 +5,13 @@
  */
 
 import type { McpServer } from '@renkei/connector-mcp';
-import { availableEntries, connectedKeys, mcpServerEntries, shownKeys } from './user-catalog';
+import {
+  availableEntries,
+  connectedKeys,
+  instanceEntries,
+  mcpServerEntries,
+  shownKeys,
+} from './user-catalog';
 
 const labels = (entries: { label: string }[]) => entries.map((entry) => entry.label);
 
@@ -168,5 +174,50 @@ describe('mcpServerEntries', () => {
         audienceAllows: (key) => key !== 'mcp-keeper',
       })
     ).toEqual([]);
+  });
+});
+
+describe('a Mirth or ADManager Plus server as a connector of its own', () => {
+  const instances = [
+    { id: 'p1', name: 'Production', environment: 'prod' },
+    { id: 't1', name: 'Test', environment: 'test' },
+  ];
+  const offered = (overrides: Partial<Parameters<typeof instanceEntries>[0]> = {}) =>
+    instanceEntries({ product: 'mirth', instances, disabledConnectors: [], ...overrides }).map(
+      (entry) => [entry.capabilityKey, entry.label]
+    );
+
+  it('each server is offered under its own key, by product and name', () => {
+    expect(offered()).toEqual([
+      ['mirth:p1', 'Mirth Connect · Production'],
+      ['mirth:t1', 'Mirth Connect · Test'],
+    ]);
+  });
+
+  it('the product itself is not offered beside them', () => {
+    const keys = availableEntries({
+      enabledConfigKeys: new Set(['mirth', 'admanager']),
+      anyShares: false,
+      disabledConnectors: [],
+    }).map((entry) => entry.capabilityKey);
+    expect(keys).not.toContain('mirth');
+    expect(keys).not.toContain('admanager');
+  });
+
+  it('one server switched off, or outside the audience, leaves the other', () => {
+    expect(offered({ disabledConnectors: ['mirth:p1'] })).toEqual([
+      ['mirth:t1', 'Mirth Connect · Test'],
+    ]);
+    expect(offered({ audienceAllows: (key) => key !== 'mirth:t1' })).toEqual([
+      ['mirth:p1', 'Mirth Connect · Production'],
+    ]);
+  });
+
+  it('the product switched off takes every server with it', () => {
+    expect(offered({ disabledConnectors: ['mirth'] })).toEqual([]);
+  });
+
+  it('a connected server counts as connected by its own key', () => {
+    expect([...connectedKeys(new Set(), false, ['mirth:p1'])]).toEqual(['mirth:p1']);
   });
 });
