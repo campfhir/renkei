@@ -63,9 +63,15 @@ export interface WatchRecord {
   lastError: string | null;
 }
 
-/** The metadata key each provider records its scope under. */
+/**
+ * The metadata key each provider records its scope under: the one whose
+ * value is the watch's scope key. A Jira issue carries `project` too, but
+ * that is the project's NAME for reading; counting by it matched no watch
+ * whose project is named anything but its key, so every such project read
+ * "0 / 0 indexed" however much of it was searchable.
+ */
 const SCOPE_METADATA_KEY: Record<string, string> = {
-  jira: 'project',
+  jira: 'projectKey',
   confluence: 'spaceId',
   sharepoint: 'scopeKey',
 };
