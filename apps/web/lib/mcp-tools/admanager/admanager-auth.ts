@@ -79,3 +79,29 @@ export function deniedAdManagerAuth(): AdManagerAuth {
     },
   };
 }
+
+/**
+ * The same resolver over only the servers `allowed` passes. Each server is
+ * a connector of its own, so the organization can switch one off or keep
+ * it to an audience: such a server reads to the tools exactly as one the
+ * caller never connected, checked here on every call and never left to
+ * the model.
+ */
+export function onAllowedInstances(
+  auth: AdManagerAuth,
+  allowed: (instanceId: string) => boolean
+): AdManagerAuth {
+  return {
+    kind: auth.kind,
+    target: () => auth.target(),
+    async listConnected() {
+      const connected = await auth.listConnected();
+      if (typeof connected === 'string') return connected;
+      return connected.filter((entry) => allowed(entry.instance.id));
+    },
+    async connection(instanceId: string) {
+      if (!allowed(instanceId)) return NO_SUCH_INSTANCE;
+      return auth.connection(instanceId);
+    },
+  };
+}

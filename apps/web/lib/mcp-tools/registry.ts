@@ -102,12 +102,21 @@ import { ensureWatching } from '@/lib/mcp-servers/watch';
 import { registerMcpServerTools, type McpServerRegistration } from '@/lib/mcp-tools/mcp-servers';
 import { registerFileshareTools, FILESHARES_MCP_CONNECTOR } from '@/lib/mcp-tools/fileshares';
 import { userFileshareAuth } from '@/lib/mcp-tools/fileshares/fileshare-auth';
-import { resolveToolExposure as resolveMirthExposure } from '@renkei/connector-mirth';
+import { listConnectedInstances as listConnectedMirth } from '@renkei/connector-mirth';
+import { normalizePermissions as normalizeMirthPermissions } from '@renkei/connector-mirth/pure';
 import { registerMirthTools, MIRTH_MCP_CONNECTOR } from '@/lib/mcp-tools/mirth';
-import { userMirthAuth } from '@/lib/mcp-tools/mirth/mirth-auth';
-import { resolveToolExposure as resolveAdManagerExposure } from '@renkei/connector-admanager';
+import {
+  onAllowedInstances as onAllowedMirth,
+  userMirthAuth,
+} from '@/lib/mcp-tools/mirth/mirth-auth';
+import { listConnectedInstances as listConnectedAdManager } from '@renkei/connector-admanager';
+import { normalizePermissions as normalizeAdManagerPermissions } from '@renkei/connector-admanager/pure';
+import { instanceKey, type InstanceProduct } from '@/lib/connectors/instance-keys';
 import { registerAdManagerTools, ADMANAGER_MCP_CONNECTOR } from '@/lib/mcp-tools/admanager';
-import { userAdManagerAuth } from '@/lib/mcp-tools/admanager/admanager-auth';
+import {
+  onAllowedInstances as onAllowedAdManager,
+  userAdManagerAuth,
+} from '@/lib/mcp-tools/admanager/admanager-auth';
 import { registerOnbaseTools, ONBASE_MCP_CONNECTOR } from '@/lib/mcp-tools/onbase';
 import {
   registerOnbaseAdminTools,
@@ -186,10 +195,14 @@ export interface ConnectorAvailability {
   mirthAvailable: boolean;
   /** The union of the permissions granted on the caller's connected instances. */
   mirthPermissions: string[];
+  /** The Mirth servers the caller connected: each a connector of its own. */
+  mirthInstanceIds: string[];
   /** Same shape as Mirth: the caller's own ADManager Plus instance connections. */
   admanagerAvailable: boolean;
   /** The union of the permissions granted on the caller's connected instances. */
   admanagerPermissions: string[];
+  /** The ADManager Plus servers the caller connected: each a connector of its own. */
+  admanagerInstanceIds: string[];
   onbaseAvailable: boolean;
   /** A SEPARATE connector/grant from onbaseAvailable — see registerRenkeiTools. */
   onbaseAdminAvailable: boolean;
@@ -441,17 +454,25 @@ export async function resolveConnectorAvailability(
   // and the exposure they chose per instance decides which families
   // register (act and destructive only on opt-in). Errors read as "not
   // provisioned".
-  const mirthExposure = await resolveMirthExposure(subject);
-  const mirthAvailable = mirthExposure.ok && mirthExposure.val.connected;
-  const mirthPermissions = mirthExposure.ok ? mirthExposure.val.permissions : [];
+  const mirthConnected = await listConnectedMirth(subject);
+  const mirthServers = mirthConnected.ok ? mirthConnected.val : [];
+  const mirthAvailable = mirthServers.length > 0;
+  const mirthPermissions = normalizeMirthPermissions(
+    mirthServers.flatMap((entry) => entry.connection.permissions)
+  );
+  const mirthInstanceIds = mirthServers.map((entry) => entry.instance.id);
 
   // ADManager Plus follows the same shape as Mirth: no provider_grants
   // row, the caller's own per-instance connections stand in for the
   // grant, and the exposure they chose per instance decides which
   // families register. Errors read as "not provisioned".
-  const admanagerExposure = await resolveAdManagerExposure(subject);
-  const admanagerAvailable = admanagerExposure.ok && admanagerExposure.val.connected;
-  const admanagerPermissions = admanagerExposure.ok ? admanagerExposure.val.permissions : [];
+  const admanagerConnected = await listConnectedAdManager(subject);
+  const admanagerServers = admanagerConnected.ok ? admanagerConnected.val : [];
+  const admanagerAvailable = admanagerServers.length > 0;
+  const admanagerPermissions = normalizeAdManagerPermissions(
+    admanagerServers.flatMap((entry) => entry.connection.permissions)
+  );
+  const admanagerInstanceIds = admanagerServers.map((entry) => entry.instance.id);
 
   // OnBase carries one opaque IdP scope, so availability is simply "this
   // caller connected their OnBase account"; the API server enforces the
@@ -512,8 +533,10 @@ export async function resolveConnectorAvailability(
     fileshareDelete,
     mirthAvailable,
     mirthPermissions,
+    mirthInstanceIds,
     admanagerAvailable,
     admanagerPermissions,
+    admanagerInstanceIds,
     onbaseAvailable,
     onbaseAdminAvailable,
     sandboxAvailable,
@@ -574,6 +597,11 @@ export function provisionedConnectorsFor(availability: ConnectorAvailability): s
     ...(availability.onbaseAdminAvailable ? [ONBASE_ADMIN_MCP_CONNECTOR] : []),
     ...(availability.sandboxAvailable ? [SANDBOX_MCP_CONNECTOR] : []),
     ...(availability.webSearchAvailable ? [WEB_SEARCH_CONNECTOR] : []),
+    // One key per connected Mirth or ADManager Plus server, beside the
+    // product's: the product's key carries its tools, the server's says
+    // whether a call may reach that server (instanceAllowed).
+    ...availability.mirthInstanceIds.map((id) => instanceKey('mirth', id)),
+    ...availability.admanagerInstanceIds.map((id) => instanceKey('admanager', id)),
     // One key per remote server — dynamic, so it is not in
     // REGISTERED_CONNECTOR_KEYS (which lists the fixed ones).
     ...availability.mcpServers.map((entry) => mcpCapabilityKey(entry.slug)),
@@ -628,6 +656,24 @@ export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
  * The caller supplies the server, so the MCP route can hand in one wrapped in
  * usage tracking and the tools page can hand in one that only collects names.
  */
+/**
+ * Whether a call may reach one server of a product whose servers are
+ * connectors of their own: the caller connected it, and the organization
+ * has neither switched that server off nor kept it to an audience the
+ * caller is outside. Asked on every call, of the server the call names.
+ * It is a question about reaching the server, so an organization that is
+ * read-only still passes; what a tool may do there is the tool's own gate.
+ */
+export function instanceAllowed(
+  projection: CapabilityProjection,
+  product: InstanceProduct
+): (instanceId: string) => boolean {
+  return (instanceId) => {
+    const connector = instanceKey(product, instanceId);
+    return projection.allows({ id: connector, connector, kind: 'read' });
+  };
+}
+
 export async function registerRenkeiTools(
   rawServer: McpServer,
   context: MCPToolContext,
@@ -992,7 +1038,7 @@ export async function registerRenkeiTools(
     registerMirthTools(
       withCapabilityGate(server, projection, MIRTH_MCP_CONNECTOR),
       context,
-      userMirthAuth(context),
+      onAllowedMirth(userMirthAuth(context), instanceAllowed(projection, 'mirth')),
       { permissions: availability.mirthPermissions }
     );
   }
@@ -1005,7 +1051,7 @@ export async function registerRenkeiTools(
     registerAdManagerTools(
       withCapabilityGate(server, projection, ADMANAGER_MCP_CONNECTOR),
       context,
-      userAdManagerAuth(context),
+      onAllowedAdManager(userAdManagerAuth(context), instanceAllowed(projection, 'admanager')),
       { permissions: availability.admanagerPermissions }
     );
   }
