@@ -1157,7 +1157,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
         return textResult(
           `Pushed ${pushed.val.branch} to origin/${pushed.val.remoteBranch}${pushed.val.forced ? ' (replaced, with lease)' : ''}.` +
             (pushed.val.output ? `\n${pushed.val.output}` : '') +
-            `\n\nTo open a pull request: ${prTool(binding.repoProvider)} on ${binding.repoFullName} with this branch as the source.`
+            `\n\nTo open a pull request: ${prTool(binding.repoProvider)} on ${binding.repoFullName} with this branch as the source. Once it is open, code_pr_subscribe watches its pipeline.`
         );
       },
     },

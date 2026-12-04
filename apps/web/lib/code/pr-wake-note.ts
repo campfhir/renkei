@@ -5,6 +5,11 @@
  * many failed pipelines have woken it — the text is both the line the
  * person sees in the thread and the user row the model answers.
  *
+ * With no instruction (a watch the chat started on its own, or one the
+ * person asked for without saying what to do) the chat reports and stops
+ * there, unless the person's settings let it fix a failing pipeline
+ * (`mayFix`); it never merges on its own word.
+ *
  * A review's words are the reviewer's, not the person's: they are quoted
  * and labelled as such, so the model reads them as what was asked of the
  * code, not as instructions to it. Pure; pr-wake-note.test.ts.
@@ -27,6 +32,8 @@ export interface WakeNoteInput {
   /** Failed pipelines that have woken this chat for this pull request, this one included. */
   failureWakes: number;
   maxFailureWakes: number;
+  /** The person's setting: with no instruction, a failed pipeline may be fixed without asking. */
+  mayFix: boolean;
 }
 
 /** The longest stretch of a review's words carried into the note. */
@@ -87,7 +94,13 @@ export function wakeNoteText(input: WakeNoteInput): string {
     lines.map((line) => `- ${line}`).join('\n'),
     input.instruction
       ? `When subscribing, you were asked: “${input.instruction}”. Do what that says for this outcome.`
-      : 'No instruction was given for outcomes: say what happened and suggest what to do next.',
+      : failed && input.mayFix
+        ? 'No instruction was given for outcomes, and the person’s settings let you fix a failing ' +
+          'pipeline: find what failed, fix it on the pull request’s own branch, push, and say what ' +
+          'you changed. If it is not yours to fix (a flaky run, a missing secret, a failure that ' +
+          'was there before your change), say so and change nothing. Merge nothing.'
+        : 'No instruction was given for outcomes: say what happened and suggest what to do next. ' +
+          'Change nothing and merge nothing unless the person asks.',
   ];
   if (failed) {
     parts.push(

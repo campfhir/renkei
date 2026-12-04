@@ -17,6 +17,7 @@ jest.mock('@/lib/chat/chat-keys', () => ({
 jest.mock('@/lib/chat/start-turn', () => ({ startChatTurn: jest.fn() }));
 
 import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { patchCodeWatchPrefs } from '@renkei/user-prefs';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import type { OpenWakeTurn } from '@/lib/chat/tasks/wake';
 import { firePendingPrWakes } from './pr-wakes';
@@ -60,6 +61,7 @@ async function subscribe(chatId: string | null, prNumber: number, instruction: s
     wakeChat: true,
     autoMerge: false,
     instructionSealed: sealed && sealed.ok ? sealed.val : null,
+    expiresAt: new Date(Date.now() + 60_000),
   });
   return (await getDataStore().codeProjects.getActivePrSubscription(key))!.id;
 }
@@ -122,6 +124,22 @@ describe('firePendingPrWakes', () => {
     const { open, calls } = opener();
     expect(await firePendingPrWakes(open)).toBe(1);
     expect(calls[0]!.text).toContain('No instruction was given');
+  });
+
+  it('a failed pipeline with no instruction is for reporting, until the person’s settings allow a fix', async () => {
+    const chatId = await chatOf(ANN);
+    const subscription = await subscribe(chatId, 42, null);
+    await arrive(subscription, 'run-1', 'pipeline', 'failure');
+    const first = opener();
+    await firePendingPrWakes(first.open);
+    expect(first.calls[0]!.text).toContain('Change nothing and merge nothing');
+
+    // Switched on after the chat subscribed: it applies to the watch already running.
+    await patchCodeWatchPrefs(ANN, { fixFailures: true });
+    await arrive(subscription, 'run-2', 'pipeline', 'failure');
+    const second = opener();
+    await firePendingPrWakes(second.open);
+    expect(second.calls[0]!.text).toContain('settings let you fix a failing pipeline');
   });
 
   it('skips the events of a subscription whose chat is gone', async () => {

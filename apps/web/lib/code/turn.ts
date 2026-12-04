@@ -42,6 +42,7 @@ import { ensureChatWorktree } from './worktree';
 import { codeProjectTarget } from './scope';
 import { codeTools, type CheckoutRecovery } from './tools';
 import type { ResourceRole } from '@/lib/chat/access';
+import { getCodeWatchPrefs } from '@renkei/user-prefs';
 import { codePreviewHost } from './preview-host-server';
 import { hasSalesforceAdminConnection } from './salesforce-pull';
 import {
@@ -172,6 +173,8 @@ export interface CodeTurnContext {
     clonedNow: boolean;
     /** The code_service_* tools are in the turn: containers may be started beside the checkout. */
     servicesEnabled: boolean;
+    /** The person's setting: the chat watches the pipeline of a pull request it opens, unasked. */
+    watchPullRequests: boolean;
   };
   /** The clone to run before the model speaks; null when the checkout is already usable. */
   prelude: PreludeStep | null;
@@ -200,12 +203,16 @@ export async function codeProjectContext(
   const target = codeProjectTarget(project.id);
   const envNamesNone: string[] = [];
   const servicesEnabled = await sandboxServicesEnabled();
+  // Read each turn, so switching it in Preferences shows in the next message.
+  const watchPullRequests = (await getCodeWatchPrefs(actor.subject, { fresh: true }))
+    .watchPipelines;
   const base = {
     repoFullName: project.repo.fullName,
     branch: project.repo.branch,
     envNames: envNamesNone,
     clonedNow: false,
     servicesEnabled,
+    watchPullRequests,
   };
   const unavailable = (notReady: string, extra: { starting?: boolean } = {}) => ({
     tools: [],

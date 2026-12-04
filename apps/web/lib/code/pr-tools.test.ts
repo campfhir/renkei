@@ -6,7 +6,7 @@
  * asked, and goes through when the host reports it green.
  */
 
-jest.mock('./pr-snapshot', () => ({ readPrSnapshot: jest.fn() }));
+jest.mock('./pr-snapshot', () => ({ readPrSnapshot: jest.fn(), hasPipelineConfig: jest.fn() }));
 jest.mock('./repo-host', () => ({ hostAdapterFor: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
@@ -17,7 +17,10 @@ import { createLocalToolSet, type LocalToolContext } from '@/lib/chat/local-tool
 import type { PrSnapshot } from './pr-merge-gate';
 import { pullRequestTools } from './pr-tools';
 
-const { readPrSnapshot } = jest.requireMock<{ readPrSnapshot: jest.Mock }>('./pr-snapshot');
+const { readPrSnapshot, hasPipelineConfig } = jest.requireMock<{
+  readPrSnapshot: jest.Mock;
+  hasPipelineConfig: jest.Mock;
+}>('./pr-snapshot');
 const { hostAdapterFor } = jest.requireMock<{ hostAdapterFor: jest.Mock }>('./repo-host');
 const { recordAuditEvent } = jest.requireMock<{ recordAuditEvent: jest.Mock }>(
   '@/lib/audit-events'
@@ -79,8 +82,16 @@ beforeEach(() => {
   jest.clearAllMocks();
   registerDataStore(createMemoryDataStore());
   readPrSnapshot.mockResolvedValue({ ok: true, pr: pr() });
+  hasPipelineConfig.mockResolvedValue(true);
 });
 afterEach(() => resetDataStore());
+
+const KEY = {
+  provider: GITHUB,
+  repoFullName: 'acme/site',
+  prNumber: 42,
+  subscriberSubject: 'ann',
+};
 
 describe('code_pr_subscribe', () => {
   it('subscribes this chat with the instruction sealed, which the status reads back', async () => {
@@ -111,7 +122,7 @@ describe('code_pr_subscribe', () => {
     );
 
     const status = await call('code_pr_status', { number: 42 });
-    expect(status.text).toContain('This chat is subscribed to its pipelines and reviews.');
+    expect(status.text).toContain('This chat is subscribed to its pipelines and reviews, until ');
     expect(status.text).toContain('“Merge it when green.”');
   });
 
@@ -139,6 +150,41 @@ describe('code_pr_subscribe', () => {
     const result = await call('code_pr_subscribe', { number: 42 });
     expect(result).toMatchObject({ isError: true });
     expect(result.text).toContain('merged; there is nothing more to watch');
+  });
+
+  it('lasts a week from now unless something arrives', async () => {
+    const before = Date.now();
+    const subscribed = await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] });
+    expect(subscribed.text).toContain('ends on its own after a week');
+    const row = await getDataStore().codeProjects.getActivePrSubscription(KEY);
+    const week = 7 * 24 * 60 * 60 * 1000;
+    expect(row!.expiresAt.getTime()).toBeGreaterThanOrEqual(before + week);
+    expect(row!.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + week);
+  });
+
+  it('refuses to watch pipelines alone where the branch has none and no check has reported', async () => {
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ checks: [] }) });
+    hasPipelineConfig.mockResolvedValue(false);
+    const result = await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('no pipeline to watch');
+    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).toBeNull();
+  });
+
+  it('watches all the same when a check has reported, the host could not say, or reviews are watched too', async () => {
+    hasPipelineConfig.mockResolvedValue(false);
+    // A check on the head commit: something runs, whatever the file says.
+    expect((await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] })).isError).toBe(
+      false
+    );
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ checks: [] }) });
+    // Reviews can still arrive.
+    expect((await call('code_pr_subscribe', { number: 42 })).isError).toBe(false);
+    // The host could not be asked: not "none".
+    hasPipelineConfig.mockResolvedValue(null);
+    expect((await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] })).isError).toBe(
+      false
+    );
   });
 
   it('tells a Bitbucket chat the repository needs its webhook', async () => {
@@ -184,6 +230,23 @@ describe('code_pr_status', () => {
   });
 });
 
+describe('a pull request that is over', () => {
+  it('ends the watch when the status finds it merged or closed', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged' }) });
+    const status = await call('code_pr_status', { number: 42 });
+    expect(status.text).toContain('It is merged, so this chat has stopped watching it.');
+    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).toBeNull();
+  });
+
+  it('leaves a watch from another chat alone', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'closed' }) });
+    await call('code_pr_status', { number: 42 }, { chatId: OTHER_CHAT });
+    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).not.toBeNull();
+  });
+});
+
 describe('code_pr_unsubscribe', () => {
   it('stops watching, and says so when there was nothing to stop', async () => {
     await call('code_pr_subscribe', { number: 42 });
@@ -221,6 +284,16 @@ describe('code_pr_merge', () => {
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'code.pr.merged' })
     );
+  });
+
+  it('a merged pull request is no longer watched', async () => {
+    await call('code_pr_subscribe', { number: 42 });
+    hostAdapterFor.mockReturnValue({
+      mergePullRequest: jest.fn().mockResolvedValue({ ok: true, url: 'https://x.test/42' }),
+    });
+    const result = await call('code_pr_merge', { number: 42 });
+    expect(result.text).toContain('It is no longer watched.');
+    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).toBeNull();
   });
 
   it('passes on the host refusing the merge', async () => {

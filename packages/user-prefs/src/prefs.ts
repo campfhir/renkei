@@ -809,6 +809,42 @@ export function parseCoachMarkPrefs(stored: unknown): CoachMarkPrefs {
 }
 
 /**
+ * What a chat in a code project does, unasked, about the pull requests it
+ * opens (apps/web/lib/code/pr-tools.ts). Watching is on by default: the
+ * chat subscribes to the pull request's pipeline and says how it ended.
+ * Fixing is off by default: a failed pipeline is reported, and the chat
+ * changes nothing until the person says so; on, it may push a fix to the
+ * pull request's own branch. Neither ever merges anything, and what a
+ * person tells a chat about one pull request ("watch this one", "leave
+ * the pipeline alone here") comes before both.
+ */
+export const CODE_WATCH_KEY = 'code_watch';
+
+export interface CodeWatchPrefs {
+  /** A chat watches the pipeline of a pull request it opens, without being asked. */
+  watchPipelines: boolean;
+  /** A chat may fix a failing pipeline on a pull request it watches, without being asked. */
+  fixFailures: boolean;
+}
+
+export const DEFAULT_CODE_WATCH_PREFS: CodeWatchPrefs = {
+  watchPipelines: true,
+  fixFailures: false,
+};
+
+/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
+export function parseCodeWatchPrefs(stored: unknown): CodeWatchPrefs {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return DEFAULT_CODE_WATCH_PREFS;
+  }
+  const raw: Record<string, unknown> = { ...stored };
+  return {
+    watchPipelines: boolOr(raw.watchPipelines, DEFAULT_CODE_WATCH_PREFS.watchPipelines),
+    fixFailures: boolOr(raw.fixFailures, DEFAULT_CODE_WATCH_PREFS.fixFailures),
+  };
+}
+
+/**
  * Whether a person's chats are archived on their own once they have sat
  * untouched for a while. Off (null) by default: archiving hides a chat from
  * the list, so it has to be a choice someone makes, not something that
@@ -899,6 +935,16 @@ export function parseCodeModelPatch(raw: unknown): PrefsPatch<CodeModelPrefs> {
 /** Some tour preferences (see parsePrefsPatch). */
 export function parseCoachMarkPatch(raw: unknown): PrefsPatch<CoachMarkPrefs> {
   return parsePrefsPatch(raw, DEFAULT_COACH_MARK_PREFS, parseCoachMarkPrefs, 'tour preference');
+}
+
+/** Some pull request watching preferences (see parsePrefsPatch). */
+export function parseCodeWatchPatch(raw: unknown): PrefsPatch<CodeWatchPrefs> {
+  return parsePrefsPatch(
+    raw,
+    DEFAULT_CODE_WATCH_PREFS,
+    parseCodeWatchPrefs,
+    'pull request watching preference'
+  );
 }
 
 /**

@@ -16,6 +16,9 @@ import {
   parseImagePatch,
   parseCoachMarkPatch,
   parseChatArchivePatch,
+  parseCodeWatchPatch,
+  parseCodeWatchPrefs,
+  DEFAULT_CODE_WATCH_PREFS,
   BATCH_EVENTS,
   DEFAULT_NOTIFICATION_PREFS,
   batchEventForStatus,
@@ -515,6 +518,33 @@ describe('parseCoachMarkPrefs', () => {
     expect(parseCoachMarkPrefs({ autoStart: false })).toEqual({ autoStart: false });
     expect(parseCoachMarkPrefs({ autoStart: true })).toEqual({ autoStart: true });
     expect(parseCoachMarkPrefs({ autoStart: 'no' })).toEqual({ autoStart: true });
+  });
+});
+
+describe('parseCodeWatchPrefs', () => {
+  it('watches and does not fix until somebody says otherwise', () => {
+    expect(DEFAULT_CODE_WATCH_PREFS).toEqual({ watchPipelines: true, fixFailures: false });
+    expect(parseCodeWatchPrefs(undefined)).toEqual(DEFAULT_CODE_WATCH_PREFS);
+    expect(parseCodeWatchPrefs([true])).toEqual(DEFAULT_CODE_WATCH_PREFS);
+    expect(parseCodeWatchPrefs({})).toEqual(DEFAULT_CODE_WATCH_PREFS);
+  });
+
+  it('keeps a real choice, and only a boolean counts as one', () => {
+    expect(parseCodeWatchPrefs({ watchPipelines: false, fixFailures: true })).toEqual({
+      watchPipelines: false,
+      fixFailures: true,
+    });
+    expect(parseCodeWatchPrefs({ watchPipelines: 'no', fixFailures: 1 })).toEqual(
+      DEFAULT_CODE_WATCH_PREFS
+    );
+  });
+
+  it('a patch carries only the fields it names', () => {
+    expect(parseCodeWatchPatch({ fixFailures: true })).toEqual({
+      ok: true,
+      patch: { fixFailures: true },
+    });
+    expect(parseCodeWatchPatch({ nonsense: true }).ok).toBe(false);
   });
 });
 

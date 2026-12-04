@@ -1422,6 +1422,7 @@ export interface PrSubscriptions {
   auto_merge: Generated<boolean>;
   chat_id: string | null;
   created_at: Generated<Timestamp>;
+  expires_at: Generated<Timestamp>;
   id: Generated<string>;
   instruction_sealed: string | null;
   pr_number: number;

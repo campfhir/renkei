@@ -4,7 +4,7 @@
  * edits somebody else's settings.
  *
  * `notifications`, `theme`, `voice`, `image`, `chatModel`, `codeModel`,
- * `coachMarks` and `chatArchive` are independent documents. GET reads them all; PATCH changes some fields
+ * `coachMarks`, `chatArchive` and `codeWatch` are independent documents. GET reads them all; PATCH changes some fields
  * of any of them — `{ theme: { mode: 'dark' } }` changes the mode and
  * nothing else — merged into what is stored in one atomic write per
  * document. A PATCH is idempotent (the same request twice leaves the same

@@ -50,6 +50,42 @@ export interface PrSubscriptionRecord {
   /** What the person told the chat to do with an outcome, sealed under the chat's key; null when none. */
   instructionSealed: string | null;
   status: string;
+  /** When the watch ends on its own if nothing more arrives. */
+  expiresAt: Date;
+}
+
+/**
+ * How long a subscription lasts with nothing arriving: set when a chat
+ * subscribes, and counted again from each thing that arrives. Long on
+ * purpose — a pipeline can run for hours and a review can take days.
+ */
+export const PR_WATCH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** How a subscription ended on its own: its pull request merged or closed, or the window ran out. */
+export type PrSubscriptionEnding = 'resolved' | 'expired';
+
+/** An active subscription as the chat it wakes shows it. */
+export interface ChatPrSubscriptionRecord {
+  id: string;
+  provider: string;
+  repoFullName: string;
+  prNumber: number;
+  subscriberSubject: string;
+  watchPipelines: boolean;
+  watchReviews: boolean;
+  autoMerge: boolean;
+  expiresAt: Date;
+}
+
+/** An active subscription past its window, with what ending it needs. */
+export interface ExpiredPrSubscriptionRecord {
+  id: string;
+  chatId: string | null;
+  subscriberSubject: string;
+  provider: string;
+  repoFullName: string;
+  prNumber: number;
+  expiresAt: Date;
 }
 
 /**
@@ -154,10 +190,19 @@ export interface CodeProjectStore {
       wakeChat: boolean;
       autoMerge: boolean;
       instructionSealed: string | null;
+      expiresAt: Date;
     }
   ): Promise<void>;
   /** Cancel the subscriber's subscription to one pull request, if any. */
   cancelPrSubscription(key: PrSubscriptionKey): Promise<void>;
+  /** The active subscriptions that wake one chat, by pull request then id. */
+  listChatPrSubscriptions(chatId: string): Promise<ChatPrSubscriptionRecord[]>;
+  /** The active subscriptions whose window ended at or before `now`, soonest first (ties by id), at most `limit`. */
+  listExpiredPrSubscriptions(now: Date, limit: number): Promise<ExpiredPrSubscriptionRecord[]>;
+  /** End an active subscription; false when it was no longer active (another process ended it first). */
+  endPrSubscription(id: string, ending: PrSubscriptionEnding): Promise<boolean>;
+  /** Push an active subscription's end out to `expiresAt`; one already ending later is left alone. */
+  extendPrSubscription(id: string, expiresAt: Date): Promise<void>;
   /**
    * The active subscriptions on a repository watching its pipelines or its
    * reviews — one pull request's when `prNumber` is given — by pull

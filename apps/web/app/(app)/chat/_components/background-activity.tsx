@@ -3,10 +3,11 @@
 /**
  * The indicator that floats just above the message box while something
  * is going on behind the chat: background sub-agents at work, the chat
- * asleep until a set time, a sub-agent that failed. A pill of icons and
- * numbers, in any chat — a plain one, a project's, a code project's.
- * Pressed, it opens a small panel with one row per thing and the two
- * things the person can do there: stop a sub-agent, wake the chat now.
+ * asleep until a set time, a sub-agent that failed, a pull request a code
+ * chat is watching. A pill of icons and numbers, in any chat — a plain
+ * one, a project's, a code project's. Pressed, it opens a small panel
+ * with one row per thing and what the person can do there: stop a
+ * sub-agent, wake the chat now, stop watching a pull request.
  *
  * What it shows and when is background-activity.model.ts's; this asks
  * the server, ticks the clock for the countdown and renders.
@@ -29,7 +30,10 @@ import {
   pillView,
   shouldPoll,
   stopping,
+  unwatching,
   waking,
+  watchLine,
+  watchTitle,
 } from './background-activity.model';
 import { jumpLabel, type JumpOffer } from './message-list.model';
 
@@ -63,7 +67,7 @@ export function BackgroundActivity({
   refreshKey: number;
   /** How many sub-agents the reply's stream has told of: one more may be a background one, so ask again. */
   subagents: number;
-  /** Only the chat's owner stops a sub-agent or wakes the chat. */
+  /** Only the chat's owner stops a sub-agent, wakes the chat or stops a watch. */
   owner: boolean;
   onOpenTasks: () => void;
   /** Open a sub-agent's transcript, by the call that started it. */
@@ -155,6 +159,14 @@ export function BackgroundActivity({
     dispatch({ type: 'wakePressed' });
     const result = await chatClient.wakeSleep(chatId);
     dispatch(result.error ? { type: 'actionFailed', message: result.error } : { type: 'woken' });
+  };
+
+  const unwatch = async (id: string) => {
+    dispatch({ type: 'unwatchPressed', id });
+    const result = await chatClient.stopWatch(chatId, id);
+    dispatch(
+      result.error ? { type: 'actionFailed', message: result.error } : { type: 'unwatched', id }
+    );
   };
 
   const pill = pillView(state, now, jump);
@@ -267,6 +279,39 @@ export function BackgroundActivity({
                 ) : null}
               </li>
             ) : null}
+            {state.watches.map((watch) => (
+              <li
+                key={watch.id}
+                data-background-watch={watch.prNumber}
+                className="flex items-center gap-2.5 px-3 py-2"
+              >
+                <Icon
+                  path={ICONS.gitPullRequest}
+                  className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[0.8125rem] font-medium">{watchTitle(watch)}</p>
+                  <p
+                    className="truncate text-xs text-gray-600 dark:text-gray-400"
+                    // "Ends in" is the clock's: the server's day and the browser's can differ.
+                    suppressHydrationWarning
+                  >
+                    {watchLine(watch, now)}
+                  </p>
+                </div>
+                {owner ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!free}
+                    onClick={() => void unwatch(watch.id)}
+                    className="shrink-0 font-medium"
+                  >
+                    {unwatching(state, watch.id) ? 'Stopping…' : 'Stop watching'}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
           </ul>
           {state.error ? (
             <p
@@ -336,6 +381,18 @@ export function BackgroundActivity({
               <span data-background-sleep-left suppressHydrationWarning>
                 {pill.sleepLeft}
               </span>
+            </>
+          ) : null}
+          {pill.watches > 0 ? (
+            <>
+              {pill.agents > 0 || pill.failed > 0 || pill.sleepLeft ? (
+                <span aria-hidden="true" className="h-3.5 w-px bg-gray-300 dark:bg-gray-700" />
+              ) : null}
+              <Icon
+                path={ICONS.gitPullRequest}
+                className="h-4 w-4 text-teal-600 dark:text-teal-400"
+              />
+              <span data-background-watches>{pill.watches}</span>
             </>
           ) : null}
           <Icon

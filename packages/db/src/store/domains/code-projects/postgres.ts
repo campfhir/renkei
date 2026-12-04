@@ -181,6 +181,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
           'auto_merge',
           'instruction_sealed',
           'status',
+          'expires_at',
         ])
         .where('provider', '=', key.provider)
         .where('repo_full_name', '=', key.repoFullName)
@@ -199,6 +200,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
             autoMerge: row.auto_merge,
             instructionSealed: row.instruction_sealed,
             status: row.status,
+            expiresAt: new Date(row.expires_at),
           }
         : null;
     },
@@ -222,6 +224,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
         auto_merge: subscription.autoMerge,
         instruction_sealed: subscription.instructionSealed,
         status: 'active',
+        expires_at: subscription.expiresAt,
       };
       await db()
         .insertInto('pr_subscriptions')
@@ -252,6 +255,83 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
         .where('repo_full_name', '=', key.repoFullName)
         .where('pr_number', '=', key.prNumber)
         .where('subscriber_subject', '=', key.subscriberSubject)
+        .execute();
+    },
+    async listChatPrSubscriptions(chatId) {
+      const rows = await db()
+        .selectFrom('pr_subscriptions')
+        .select([
+          'id',
+          'provider',
+          'repo_full_name',
+          'pr_number',
+          'subscriber_subject',
+          'watch_pipelines',
+          'watch_reviews',
+          'auto_merge',
+          'expires_at',
+        ])
+        .where('chat_id', '=', chatId)
+        .where('status', '=', 'active')
+        .orderBy('pr_number')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        provider: row.provider,
+        repoFullName: row.repo_full_name,
+        prNumber: row.pr_number,
+        subscriberSubject: row.subscriber_subject,
+        watchPipelines: row.watch_pipelines,
+        watchReviews: row.watch_reviews,
+        autoMerge: row.auto_merge,
+        expiresAt: new Date(row.expires_at),
+      }));
+    },
+    async listExpiredPrSubscriptions(now, limit) {
+      const rows = await db()
+        .selectFrom('pr_subscriptions')
+        .select([
+          'id',
+          'chat_id',
+          'subscriber_subject',
+          'provider',
+          'repo_full_name',
+          'pr_number',
+          'expires_at',
+        ])
+        .where('status', '=', 'active')
+        .where('expires_at', '<=', now)
+        .orderBy('expires_at')
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        chatId: row.chat_id,
+        subscriberSubject: row.subscriber_subject,
+        provider: row.provider,
+        repoFullName: row.repo_full_name,
+        prNumber: row.pr_number,
+        expiresAt: new Date(row.expires_at),
+      }));
+    },
+    async endPrSubscription(id, ending) {
+      const result = await db()
+        .updateTable('pr_subscriptions')
+        .set({ status: ending, updated_at: new Date() })
+        .where('id', '=', id)
+        .where('status', '=', 'active')
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async extendPrSubscription(id, expiresAt) {
+      await db()
+        .updateTable('pr_subscriptions')
+        .set({ expires_at: expiresAt })
+        .where('id', '=', id)
+        .where('status', '=', 'active')
+        .where('expires_at', '<', expiresAt)
         .execute();
     },
     async listWatchingSubscriptions(provider, repoFullName, watching, prNumber) {

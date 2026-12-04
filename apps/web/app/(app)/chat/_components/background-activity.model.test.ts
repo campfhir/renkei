@@ -1,4 +1,8 @@
-import type { BackgroundAgentView, ChatBackgroundView } from '@/lib/chat/background-view';
+import type {
+  BackgroundAgentView,
+  BackgroundWatchView,
+  ChatBackgroundView,
+} from '@/lib/chat/background-view';
 import {
   agentLine,
   agentTitle,
@@ -12,7 +16,10 @@ import {
   shouldPoll,
   stopping,
   unseenFailed,
+  unwatching,
   waking,
+  watchLine,
+  watchTitle,
   type BackgroundAction,
   type BackgroundState,
 } from './background-activity.model';
@@ -42,8 +49,24 @@ function agent(call: string, patch: Partial<BackgroundAgentView> = {}): Backgrou
 const view = (patch: Partial<ChatBackgroundView> = {}): ChatBackgroundView => ({
   agents: [],
   sleep: null,
+  watches: [],
   ...patch,
 });
+
+function watch(id: string, patch: Partial<BackgroundWatchView> = {}): BackgroundWatchView {
+  return {
+    id,
+    prNumber: 42,
+    repoFullName: 'acme/site',
+    pipelines: true,
+    reviews: false,
+    mergeWhenGreen: false,
+    // Six days and a bit from NOW.
+    expiresAt: '2026-12-08T20:00:00.000Z',
+    last: null,
+    ...patch,
+  };
+}
 
 function run(actions: BackgroundAction[], from: BackgroundState = initBackground()) {
   return actions.reduce(backgroundReducer, from);
@@ -236,5 +259,77 @@ describe('the background activity indicator', () => {
     expect(shouldPoll(run([loaded({ agents: [agent('a')] })]))).toBe(true);
     expect(shouldPoll(run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]))).toBe(true);
     expect(shouldPoll(run([loaded({ agents: [agent('f', { status: 'failed' })] })]))).toBe(false);
+  });
+});
+
+describe('watching a pull request', () => {
+  it('shows on the pill by itself, and says so to a screen reader', () => {
+    const state = run([loaded({ watches: [watch('w1'), watch('w2', { prNumber: 43 })] })]);
+    expect(hasActivity(state)).toBe(true);
+    expect(pillView(state, NOW)).toMatchObject({ watches: 2, agents: 0, sleepLeft: null });
+    expect(pillView(state, NOW)?.label).toBe('watching 2 pull requests. Show details');
+  });
+
+  it('opens a row saying what is watched, that nothing has arrived, and when it ends', () => {
+    const state = run([loaded({ watches: [watch('w1')] }), { type: 'toggled' }]);
+    expect(state.open).toBe(true);
+    expect(watchTitle(state.watches[0]!)).toBe('Watching #42 · acme/site');
+    expect(watchLine(state.watches[0]!, NOW)).toBe('pipeline · nothing yet · ends in 6 days');
+  });
+
+  it('says the last thing that arrived, a merge when green, and a last day as under a day', () => {
+    const line = watchLine(
+      watch('w1', {
+        reviews: true,
+        mergeWhenGreen: true,
+        expiresAt: '2026-12-03T02:00:00.000Z',
+        last: { kind: 'pipeline', conclusion: 'failure', at: '2026-12-02T14:00:00.000Z' },
+      }),
+      NOW
+    );
+    expect(line).toBe(
+      'pipeline and reviews, merges when green · last: pipeline failed · ends in under a day'
+    );
+  });
+
+  it('does not keep asking the server: a watch can last days', () => {
+    expect(shouldPoll(run([loaded({ watches: [watch('w1')] })]))).toBe(false);
+  });
+
+  it('Stop watching takes the row away, and the pill with the last one', () => {
+    const pressed = run([
+      loaded({ watches: [watch('w1')] }),
+      { type: 'toggled' },
+      { type: 'unwatchPressed', id: 'w1' },
+    ]);
+    expect(unwatching(pressed, 'w1')).toBe(true);
+    expect(canAct(pressed)).toBe(false);
+    const stopped = run([{ type: 'unwatched', id: 'w1' }], pressed);
+    expect(stopped.watches).toEqual([]);
+    expect(stopped.open).toBe(false);
+    expect(pillView(stopped, NOW)).toBeNull();
+  });
+
+  it('a refused stop keeps the watch and shows why', () => {
+    const state = run([
+      loaded({ watches: [watch('w1')] }),
+      { type: 'toggled' },
+      { type: 'unwatchPressed', id: 'w1' },
+      { type: 'actionFailed', message: 'Could not reach the server' },
+    ]);
+    expect(state.watches).toHaveLength(1);
+    expect(state.error).toBe('Could not reach the server');
+    expect(canAct(state)).toBe(true);
+  });
+
+  it('a press for a watch that is not there does nothing', () => {
+    const state = run([loaded({ watches: [watch('w1')] }), { type: 'unwatchPressed', id: 'gone' }]);
+    expect(state.pending).toBeNull();
+  });
+
+  it('a watch that ended on the server leaves with the next answer', () => {
+    const state = run([loaded({ watches: [watch('w1')] }), { type: 'toggled' }, loaded()]);
+    expect(state.open).toBe(false);
+    expect(pillView(state, NOW)).toBeNull();
   });
 });

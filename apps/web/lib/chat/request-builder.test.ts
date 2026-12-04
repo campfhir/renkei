@@ -461,6 +461,27 @@ describe('buildSystemPrompt', () => {
       },
     });
     expect(ready).toContain('code project on the repository acme/billing (branch main)');
+    // Watching the pull requests it opens is said only while the person's setting has it on.
+    expect(ready).not.toContain('Watch the pull requests you open');
+    const watching = buildSystemPrompt({
+      ...base,
+      project: {
+        name: 'Billing',
+        instructions: null,
+        memoryText: null,
+        files: [],
+        code: {
+          repoFullName: 'acme/billing',
+          branch: 'main',
+          ready: true,
+          notReady: null,
+          envNames: [],
+          watchPullRequests: true,
+        },
+      },
+    });
+    expect(watching).toContain('Watch the pull requests you open');
+    expect(watching).toContain("this project's memory, says not to watch");
     expect(ready).toContain('NPM_TOKEN');
     expect(ready).toContain('code_edit_file');
     expect(ready).toContain('code_delete_file and code_move_file');

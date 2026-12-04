@@ -99,13 +99,20 @@ export const chatClient = {
       `${base()}/chats/${chatId}/subagents/${encodeURIComponent(toolUseId)}`
     ),
 
-  /** What the chat has going on in the background: its sub-agents and its sleep. */
+  /** What the chat has going on in the background: its sub-agents, its sleep and the pull requests it watches. */
   getBackground: (chatId: string) =>
     getJson<ChatBackgroundView>(`${base()}/chats/${chatId}/background`),
 
   /** End the chat's sleep now; `woken` false when it was not asleep. */
   wakeSleep: (chatId: string) =>
     sendJsonFull<{ woken: boolean }>(`${base()}/chats/${chatId}/background/wake`, 'POST'),
+
+  /** Stop watching a pull request: nothing more arriving on it wakes the chat. Owner only. */
+  stopWatch: (chatId: string, watchId: string) =>
+    sendJsonFull(
+      `${base()}/chats/${chatId}/background/watches/${encodeURIComponent(watchId)}/stop`,
+      'POST'
+    ),
 
   /** Stop one sub-agent that is still working; the rest of the turn carries on. Owner only. */
   stopSubagentRun: (chatId: string, toolUseId: string) =>

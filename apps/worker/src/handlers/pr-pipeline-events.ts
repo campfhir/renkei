@@ -26,10 +26,16 @@
  * MAX_FAILURE_WAKES failed pipelines on one pull request is not woken for
  * another: it gets a note saying so instead (chat-note.ts), so a fix that
  * keeps failing cannot spend turns without end.
+ *
+ * A subscription ends on its own a week after the last thing arrived for
+ * it (PR_WATCH_WINDOW_MS; the web app's sweep ends it), so each thing
+ * recorded here pushes that end out; and one whose pull request this
+ * handler merged is over, and is ended here.
  */
 
 import {
   PR_MAX_FAILURE_WAKES,
+  PR_WATCH_WINDOW_MS,
   getDataStore,
   type PrEventKind,
   type PrPipelineSubscriptionRecord,
@@ -105,6 +111,14 @@ function capNote(repoFullName: string, prNumber: number): string {
   );
 }
 
+/** Something arrived for the subscription: its week starts again. */
+function keepWatching(subscription: SubscriptionRow): Promise<void> {
+  return getDataStore().codeProjects.extendPrSubscription(
+    subscription.id,
+    new Date(Date.now() + PR_WATCH_WINDOW_MS)
+  );
+}
+
 /** Terminal — a later run would carry a different provider_run_id, not repeat this one. */
 export function isTerminal(conclusion: PipelineConclusion): boolean {
   return conclusion === 'success' || conclusion === 'failure';
@@ -176,6 +190,7 @@ async function actOnSubscription(
     });
   if (!isTerminal(conclusion)) {
     await record(null, null);
+    await keepWatching(subscription);
     return;
   }
 
@@ -215,6 +230,12 @@ async function actOnSubscription(
 
   const wakeState = await wakeFor(subscription, 'pipeline', conclusion);
   await record(actionTaken, wakeState);
+  // Merged here: nothing more is to come. The event still wakes the chat.
+  if (actionTaken === 'merged') {
+    await getDataStore().codeProjects.endPrSubscription(subscription.id, 'resolved');
+  } else {
+    await keepWatching(subscription);
+  }
   if (wakeState === 'skipped') await tellCapReached(subscription);
 }
 
@@ -243,6 +264,7 @@ async function actOnReview(
     },
     wakeState,
   });
+  await keepWatching(subscription);
 }
 
 export function parseGitHubWorkflowRun(

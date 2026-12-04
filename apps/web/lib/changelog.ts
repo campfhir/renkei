@@ -50,6 +50,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'See and stop what a chat is watching',
+        detail:
+          'The indicator above the message box now shows the pull requests a chat is watching, with what was last heard and when the watch ends, and a Stop watching button. A watch ends on its own after a week with no news, or as soon as the pull request is merged or closed, so nothing is watched for ever.',
+      },
+      {
+        kind: 'added',
+        title: 'Code chats watch the pull requests they open',
+        detail:
+          'A chat in a code project now watches the pipeline of a pull request it opens and tells you how it ended, without being asked. It only reports: it fixes a failing pipeline on its own only if you switch that on under Preferences › Code projects, where watching can also be switched off, and it never merges unless you ask. A project with no pipeline is not watched, and you can tell a chat to skip it for one project.',
+      },
+      {
+        kind: 'added',
         title: 'Manage Outlook categories',
         detail:
           'Renkei can list, create, recolour and delete the categories in your mailbox, as well as tag emails with them. An administrator has to switch on Manage mail categories for the Outlook connector first, and you then reconnect Outlook.',

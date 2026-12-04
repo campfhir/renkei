@@ -2,12 +2,17 @@
  * A chat's background activity, read for the indicator above its message
  * box: the background sub-agents still working (chat_subagent_runs with
  * `background`, joined to the task each was handed), the ones that failed
- * in the last day, and the chat's sleep. One read, small enough to ask
+ * in the last day, the chat's sleep, and the pull requests it is watching
+ * with the last thing that arrived for each. One read, small enough to ask
  * for every few seconds: no transcripts, no reports.
  */
 
 import { getDataStore } from '@renkei/db';
-import type { BackgroundAgentView, ChatBackgroundView } from './background-view';
+import type {
+  BackgroundAgentView,
+  BackgroundWatchView,
+  ChatBackgroundView,
+} from './background-view';
 import { openText, type ContentCipher } from './content-crypto';
 import { isSleep } from './tasks/graph';
 import { listTasks } from './tasks/store';
@@ -41,12 +46,13 @@ export async function chatBackground(
   cipher: ContentCipher,
   now: Date = new Date()
 ): Promise<ChatBackgroundView> {
-  const [runs, wait] = await Promise.all([
+  const [runs, wait, watches] = await Promise.all([
     getDataStore().chatThreads.listBackgroundSubagentRuns(
       chatId,
       new Date(now.getTime() - BACKGROUND_FAILED_WINDOW_MS)
     ),
     getTaskWait(chatId, cipher),
+    chatWatches(chatId),
   ]);
   // The task list is only opened when a run names a task.
   const tasks = runs.some((run) => run.taskId) ? await listTasks(chatId, cipher) : [];
@@ -72,5 +78,29 @@ export async function chatBackground(
     agents,
     sleep:
       wait && isSleep(wait) ? { deadlineAt: wait.deadlineAt, reason: wait.reason ?? null } : null,
+    watches,
   };
+}
+
+/** The pull requests the chat is watching, by number, each with the last thing that arrived. */
+async function chatWatches(chatId: string): Promise<BackgroundWatchView[]> {
+  const store = getDataStore().codeProjects;
+  const subscriptions = await store.listChatPrSubscriptions(chatId);
+  return Promise.all(
+    subscriptions.map(async (subscription) => {
+      const [last] = await store.listPrEvents(subscription.id, 1);
+      return {
+        id: subscription.id,
+        prNumber: subscription.prNumber,
+        repoFullName: subscription.repoFullName,
+        pipelines: subscription.watchPipelines,
+        reviews: subscription.watchReviews,
+        mergeWhenGreen: subscription.autoMerge,
+        expiresAt: subscription.expiresAt.toISOString(),
+        last: last
+          ? { kind: last.kind, conclusion: last.conclusion, at: last.observedAt.toISOString() }
+          : null,
+      };
+    })
+  );
 }

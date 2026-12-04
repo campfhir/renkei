@@ -288,6 +288,20 @@ export function preferenceTools(): LocalTool[] {
                 },
               },
             },
+            codeWatch: {
+              type: 'object',
+              description: 'What a code chat does, unasked, about the pull requests it opens.',
+              properties: {
+                watchPipelines: {
+                  type: 'boolean',
+                  description: 'Watch the pipeline of a pull request the chat opens.',
+                },
+                fixFailures: {
+                  type: 'boolean',
+                  description: 'Fix a failing pipeline on a watched pull request without asking.',
+                },
+              },
+            },
             notifications: {
               type: 'object',
               description:

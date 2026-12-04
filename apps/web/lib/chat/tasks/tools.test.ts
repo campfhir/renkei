@@ -312,7 +312,7 @@ describe('suspending on tasks', () => {
   });
 
   it('the chat’s background reads its sleep with the reason, and nothing when it is awake', async () => {
-    expect(await chatBackground(chatId, cipher)).toEqual({ agents: [], sleep: null });
+    expect(await chatBackground(chatId, cipher)).toEqual({ agents: [], sleep: null, watches: [] });
     await call(TASK_TOOL_NAMES.sleep, { minutes: 4, reason: 'the pipeline' });
     const asleep = await chatBackground(chatId, cipher);
     expect(asleep.sleep?.reason).toBe('the pipeline');

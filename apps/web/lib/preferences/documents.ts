@@ -6,7 +6,7 @@
  * checks as one made on the Preferences page.
  *
  * `notifications`, `theme`, `voice`, `image`, `chatModel`, `codeModel`,
- * `coachMarks` and `chatArchive` are independent documents. A patch changes some fields of any —
+ * `coachMarks`, `chatArchive` and `codeWatch` are independent documents. A patch changes some fields of any —
  * `{ theme: { mode: 'dark' } }` changes the mode and nothing else — merged
  * into what is stored in one atomic write per document. Every patch is read
  * and checked before anything is written, so a refused field leaves every
@@ -19,6 +19,7 @@ import {
   getChatModelPrefs,
   getCoachMarkPrefs,
   getCodeModelPrefs,
+  getCodeWatchPrefs,
   getImagePrefs,
   getNotificationPrefs,
   getThemePrefs,
@@ -27,6 +28,7 @@ import {
   parseChatModelPatch,
   parseCoachMarkPatch,
   parseCodeModelPatch,
+  parseCodeWatchPatch,
   parseImagePatch,
   parseNotificationPatch,
   parseThemePatch,
@@ -35,6 +37,7 @@ import {
   patchChatModelPrefs,
   patchCoachMarkPrefs,
   patchCodeModelPrefs,
+  patchCodeWatchPrefs,
   patchImagePrefs,
   patchNotificationPrefs,
   patchThemePrefs,
@@ -44,18 +47,38 @@ import {
 import { isRecord } from '@renkei/guards';
 
 export async function readAllPreferences(subject: string) {
-  const [notifications, theme, voice, image, chatModel, codeModel, coachMarks, chatArchive] =
-    await Promise.all([
-      getNotificationPrefs(subject, { fresh: true }),
-      getThemePrefs(subject, { fresh: true }),
-      getVoicePrefs(subject, { fresh: true }),
-      getImagePrefs(subject, { fresh: true }),
-      getChatModelPrefs(subject, { fresh: true }),
-      getCodeModelPrefs(subject, { fresh: true }),
-      getCoachMarkPrefs(subject, { fresh: true }),
-      getChatArchivePrefs(subject, { fresh: true }),
-    ]);
-  return { notifications, theme, voice, image, chatModel, codeModel, coachMarks, chatArchive };
+  const [
+    notifications,
+    theme,
+    voice,
+    image,
+    chatModel,
+    codeModel,
+    coachMarks,
+    chatArchive,
+    codeWatch,
+  ] = await Promise.all([
+    getNotificationPrefs(subject, { fresh: true }),
+    getThemePrefs(subject, { fresh: true }),
+    getVoicePrefs(subject, { fresh: true }),
+    getImagePrefs(subject, { fresh: true }),
+    getChatModelPrefs(subject, { fresh: true }),
+    getCodeModelPrefs(subject, { fresh: true }),
+    getCoachMarkPrefs(subject, { fresh: true }),
+    getChatArchivePrefs(subject, { fresh: true }),
+    getCodeWatchPrefs(subject, { fresh: true }),
+  ]);
+  return {
+    notifications,
+    theme,
+    voice,
+    image,
+    chatModel,
+    codeModel,
+    coachMarks,
+    chatArchive,
+    codeWatch,
+  };
 }
 
 export type AllPreferences = Awaited<ReturnType<typeof readAllPreferences>>;
@@ -88,6 +111,7 @@ const DOCUMENTS: Record<string, (raw: unknown) => Prepared> = {
   codeModel: document(parseCodeModelPatch, patchCodeModelPrefs),
   coachMarks: document(parseCoachMarkPatch, patchCoachMarkPrefs),
   chatArchive: document(parseChatArchivePatch, patchChatArchivePrefs),
+  codeWatch: document(parseCodeWatchPatch, patchCodeWatchPrefs),
 };
 
 /** The documents a patch may name, in the order they are listed everywhere. */
