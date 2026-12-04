@@ -59,7 +59,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { askAndWait, createChat } from './support/code-host';
-import { addConnectors, connectThrough } from './support/connectors';
+import { addConnectors, connectThrough, showDetails } from './support/connectors';
 import { createPerson, signIn } from './support/person';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { test, expect } from './fixtures';
@@ -234,6 +234,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
 
     // The operator: the request waiting, counted on the sandbox's card.
     await page.goto('/connectors');
+    await showDetails(page, uat);
     await expect(
       uat.getByRole('link', { name: /^\d+ change requests? waiting for review$/ })
     ).toBeVisible();

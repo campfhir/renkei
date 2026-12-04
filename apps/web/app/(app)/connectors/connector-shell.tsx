@@ -1,10 +1,51 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import {
+  Children,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { IconButton } from '@renkei/ui';
 import CoachTarget from '@/components/coach-marks/anchor';
+import { CoachMarkContext } from '@/components/coach-marks/context';
+import { Icon, ICONS } from '@/components/icons';
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
+import { rowShowsDetails } from './connector-row.model';
+
+/** What the Connectors page tells a card about the row it sits in. */
+const ConnectorRowContext = createContext<{ id: string; needsSetup: boolean } | null>(null);
 
 /**
- * The box a connector card draws itself in — top level, or nested inside a
- * suite card.
+ * One connector in the page's list. The card inside draws itself as a row:
+ * its heading line, with everything under it shown or put away
+ * (`rowShowsDetails` says which). `id` is what a link to the row names.
+ */
+export function ConnectorRow({
+  id,
+  needsSetup,
+  children,
+}: {
+  id: string;
+  needsSetup: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div id={id} className="scroll-mt-20">
+      <ConnectorRowContext.Provider value={{ id, needsSetup }}>
+        {children}
+      </ConnectorRowContext.Provider>
+    </div>
+  );
+}
+
+/**
+ * The box a connector card draws itself in — a row of the page's list, or
+ * nested inside a suite card.
  *
  * It exists so "is this a card or a panel?" is one decision in one place
  * rather than a styling ternary copied into every connector. Both Microsoft
@@ -15,28 +56,103 @@ import type { CoachAnchor } from '@/lib/coach-marks/anchors';
  * Nested panels sit on a tinted ground rather than the card's white, which is
  * what makes the grouping legible at a glance: the suite is the white card,
  * and everything inset belongs to it.
+ *
+ * In a row, the card's first child is its heading line and stays; the rest
+ * are its details. A card with nothing but one child has nothing to put
+ * away and is drawn whole.
  */
 export function ConnectorShell({
   nested = false,
+  whole = false,
   anchor,
   children,
 }: {
   nested?: boolean;
+  /** A card that keeps its own disclosure on its heading line, so is never put away. */
+  whole?: boolean;
   /** The coach-mark anchor this box carries, for the tour about its product. */
   anchor?: CoachAnchor;
   children: ReactNode;
 }) {
+  const row = useContext(ConnectorRowContext);
+  const [heading, ...details] = Children.toArray(children);
+  const collapsible = !nested && !whole && row !== null && details.length > 0;
+
   const className = nested
     ? 'rounded-lg border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-gray-900/40'
-    : 'rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950';
+    : `rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950${collapsible ? '' : ' p-4'}`;
+  const content = collapsible ? (
+    <RowContent row={row} heading={heading} details={details} />
+  ) : (
+    children
+  );
   if (anchor) {
     return (
       <CoachTarget name={anchor} className={className}>
-        {children}
+        {content}
       </CoachTarget>
     );
   }
-  return <div className={className}>{children}</div>;
+  return <div className={className}>{content}</div>;
+}
+
+function RowContent({
+  row,
+  heading,
+  details,
+}: {
+  row: { id: string; needsSetup: boolean };
+  heading: ReactNode;
+  details: ReactNode[];
+}) {
+  const detailsId = useId();
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const [addressed, setAddressed] = useState(false);
+  const touring = useContext(CoachMarkContext)?.active != null;
+  const open = rowShowsDetails({ chosen, needsSetup: row.needsSetup, addressed, touring });
+
+  // The address is only known in the browser, and a link followed within
+  // the app changes it without a new page.
+  useEffect(() => {
+    const read = () => setAddressed(window.location.hash === `#${row.id}`);
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, [row.id]);
+
+  /** A press anywhere on the heading line that is not on a control of its own. */
+  function pressHeading(event: MouseEvent<HTMLDivElement>) {
+    if (event.target instanceof Element && event.target.closest('a, button, input, select')) return;
+    setChosen(!open);
+  }
+
+  return (
+    <>
+      <div className="flex cursor-pointer items-center gap-2 px-4 py-3" onClick={pressHeading}>
+        <div className="min-w-0 flex-1">{heading}</div>
+        <IconButton
+          label={open ? 'Hide details' : 'Show details'}
+          size="sm"
+          aria-expanded={open}
+          aria-controls={detailsId}
+          onClick={() => setChosen(!open)}
+        >
+          <Icon
+            path={ICONS.chevron}
+            className={`h-4 w-4 motion-safe:transition-transform ${open ? 'rotate-90' : ''}`}
+          />
+        </IconButton>
+      </div>
+      {open && (
+        <div
+          id={detailsId}
+          className="border-t border-gray-100 px-4 pt-1 pb-4 dark:border-gray-800"
+        >
+          {details}
+        </div>
+      )}
+    </>
+  );
 }
 
 /**

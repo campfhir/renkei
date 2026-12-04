@@ -6,7 +6,7 @@
  * manager and where it sits are.
  */
 import { expect, test } from './fixtures';
-import { connectJira } from './support/connectors';
+import { connectJira, showDetails } from './support/connectors';
 import { hydrated } from './support/settle';
 
 // Registering the organization's Jira app is an operator's.
@@ -29,12 +29,9 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
   await expect(main.getByText('Nothing indexed yet.')).toBeVisible();
 
   await page.goto('/connectors');
-  await expect(
-    main
-      .getByRole('link', { name: /Re-authorize|Disconnect/ })
-      .or(main.getByRole('button', { name: /Re-authorize|Disconnect/ }))
-      .first()
-  ).toBeVisible();
+  const jira = page.locator('[data-coach="card-jira"]').filter({ visible: true });
+  await showDetails(page, main);
+  await expect(jira.getByText('Connected', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Add project' })).toHaveCount(0);
 
   // A phone keeps the tabs and the manager on the page.

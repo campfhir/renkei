@@ -9,6 +9,7 @@ import {
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import AtlassianConnector from './atlassian-connector';
+import { ConnectorRow } from './connector-shell';
 import WebexUserConnector from './webex-user-connector';
 import MicrosoftConnector from './microsoft-connector';
 import EntraDeveloperConnector from './entra-developer-connector';
@@ -137,7 +138,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   }, 'DB_ERROR' as const);
   if (!loaded.ok) {
     return (
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-4xl">
         <h1 className="mb-1 text-xl font-bold">Connectors</h1>
         <p className="text-sm text-red-700 dark:text-red-400">The database is unavailable.</p>
       </div>
@@ -622,7 +623,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const { needsSetup, settled, settledHeading } = pageSections(cards);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-4xl">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="mb-1 text-xl font-bold">Connectors</h1>
@@ -661,55 +662,32 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         )}
 
         {/*
-        Two passes over the same card list, in the same column mechanism,
-        rather than one flat pass: a card that has something added but not
-        connected is the one thing on this page actually blocking someone,
-        and used to sit wherever the DOM order happened to put it — often
-        below several already-working cards nobody needed to look at again.
-        `needsSetup` gets its own heading and renders first; `settled`
-        follows, unlabeled when nothing needed setup (the common case, once
-        someone has finished onboarding) so the page doesn't insist on a
-        heading for a distinction that isn't live today.
+        Two passes over the same card list rather than one flat pass: a
+        connector that is added but not connected is the one thing on this
+        page actually blocking someone, so `needsSetup` gets its own heading
+        and comes first, its rows open; `settled` follows, unlabeled when
+        nothing needed setup (the common case, once someone has finished
+        onboarding).
 
-        Columns rather than one long stack within each section: with six
-        connectors the stack made you scroll past everything already
-        connected to reach the one you had not.
-
-        Capped at TWO. Three fit the page at `xl` but not the cards: inside
-        `max-w-6xl` a third of the width is ~350px, and Atlassian — three
-        nested product panels, each with its own capability list and connect
-        button — spent it all on padding and two-line button labels. Two
-        columns give every card ~540px, which is what the densest one needs.
-
-        CSS multi-column rather than a grid, because these cards differ in
-        height by a factor of five. Columns pack vertically instead, and
-        `break-inside-avoid` on each card is what stops one being split down
-        the middle across a column boundary. Splitting `needsSetup` into its
-        own multi-column block (instead of just sorting one shared list)
-        keeps that packing well-behaved too: without it, a handful of small
-        unconnected cards trying to balance against one huge connected one
-        is exactly the uneven-column case multi-column already struggles
-        with — a short section balances far more predictably on its own.
-
-        The `-mb-6` cancels the trailing margin of whichever card ends a
-        section's flow, so the gap to what follows — the next section, or
-        the endpoint row on a phone — is the same `gap-6` as everywhere
-        else.
+        One list of rows, not columns of cards: a connected connector is a
+        line saying so, and its permissions and controls open under it when
+        asked for (connector-shell.tsx), so the page is scanned top to
+        bottom and nothing working has to be scrolled past.
       */}
         {needsSetup.length > 0 && (
           <div>
             <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
               Needs setup
             </h2>
-            <div className="-mb-6 lg:columns-2 lg:gap-6">
+            <div className="space-y-2">
               {needsSetup.map((card) => (
-                <div
+                <ConnectorRow
                   key={card.key}
                   id={`connector-${card.key}`}
-                  className="mb-6 break-inside-avoid"
+                  needsSetup={card.needsAttention}
                 >
                   {renderCard(card)}
-                </div>
+                </ConnectorRow>
               ))}
             </div>
           </div>
@@ -722,15 +700,15 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 {settledHeading}
               </h2>
             )}
-            <div className="-mb-6 lg:columns-2 lg:gap-6">
+            <div className="space-y-2">
               {settled.map((card) => (
-                <div
+                <ConnectorRow
                   key={card.key}
                   id={`connector-${card.key}`}
-                  className="mb-6 break-inside-avoid"
+                  needsSetup={card.needsAttention}
                 >
                   {renderCard(card)}
-                </div>
+                </ConnectorRow>
               ))}
             </div>
           </div>

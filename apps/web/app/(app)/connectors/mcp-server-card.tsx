@@ -77,7 +77,7 @@ export default function McpServerCard({ initial }: { initial: McpServerView }) {
 
   return (
     <div data-testid={`mcp-server-${server.slug}`}>
-      <ConnectorShell>
+      <ConnectorShell whole>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <ConnectorHeading>

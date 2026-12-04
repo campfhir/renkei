@@ -12,7 +12,8 @@
  *     the nearest the console comes to removing it.
  */
 
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { hydrated } from './settle';
 import { DEFAULT_ATLASSIAN_JSM_SCOPES, DEFAULT_ATLASSIAN_SCOPES } from '../../lib/atlassian-scopes';
 
 /** The "Set up request types" box's scopes (lib/atlassian-scopes.ts), off by default. */
@@ -148,4 +149,14 @@ export async function connectJira(page: Page): Promise<void> {
   });
   await addConnectors(page.request, ['jira']);
   await connectThrough(page, '/api/mcp/authorize');
+}
+
+/**
+ * A connected connector is one line on the Connectors page. This opens the
+ * row's details (its permissions and controls) the way a person does.
+ */
+export async function showDetails(page: Page, card: Locator): Promise<void> {
+  await hydrated(page);
+  await card.getByRole('button', { name: 'Show details' }).click();
+  await expect(card.getByRole('button', { name: 'Hide details' })).toBeVisible();
 }

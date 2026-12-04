@@ -39,7 +39,7 @@
 
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { addConnectors } from './support/connectors';
+import { addConnectors, showDetails } from './support/connectors';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -176,6 +176,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await connect.click();
   await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
   await expect(uat.getByText('Connected', { exact: true })).toBeVisible();
+  await showDetails(page, uat);
   // The fake Salesforce user, and their username.
   await expect(uat.getByText(/Salesforce user [0-9a-f]{6}/)).toBeVisible();
   await expect(uat.getByText(/\(fake-[0-9a-f]{8}@example\.com\)/)).toBeVisible();

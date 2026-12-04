@@ -31,6 +31,7 @@ import {
   connectThrough,
   fakeConsentRequest,
   registerConnector,
+  showDetails,
 } from './support/connectors';
 import { createChat, readChat } from './support/chat';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
@@ -110,6 +111,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   // --- Connected from its card. ---
   await connectThrough(page, '/api/powerbi/authorize');
   const card = page.locator('[data-coach="card-powerbi"]').filter({ visible: true });
+  await showDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Disconnect Power BI' })).toBeVisible();
   await shot(page, testInfo, 'powerbi-02-connected');
@@ -178,6 +180,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   // --- Phone width: the card fits. ---
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto('/connectors');
+  await showDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
