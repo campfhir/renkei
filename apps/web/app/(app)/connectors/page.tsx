@@ -347,9 +347,11 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     })),
     fileshares: connectableShares.map((share) => ({ connected: share.connection !== null })),
     mirth: connectableMirthInstances.map((instance) => ({
+      id: instance.id,
       connected: instance.connection !== null,
     })),
     admanager: connectableAdManagerInstances.map((instance) => ({
+      id: instance.id,
       connected: instance.connection !== null,
     })),
     mcpServers: mcpServerViews,
@@ -364,6 +366,26 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         <>
           <McpServerCard initial={server} />
           <RemovableProducts products={removable([card.key])} />
+        </>
+      );
+    }
+    if (card.kind === 'instance') {
+      // The product's remove link sits under its last server, once.
+      const remove = card.last ? <RemovableProducts products={removable([card.product])} /> : null;
+      if (card.product === 'mirth') {
+        const instance = connectableMirthInstances.find(({ id }) => id === card.instanceId);
+        return (
+          <>
+            <MirthConnector instance={instance} first={card.first} />
+            {remove}
+          </>
+        );
+      }
+      const instance = connectableAdManagerInstances.find(({ id }) => id === card.instanceId);
+      return (
+        <>
+          <AdManagerConnector instance={instance} first={card.first} />
+          {remove}
         </>
       );
     }
@@ -603,14 +625,14 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       case 'mirth':
         return (
           <>
-            <MirthConnector instances={connectableMirthInstances} />
+            <MirthConnector />
             <RemovableProducts products={removable(['mirth'])} />
           </>
         );
       case 'admanager':
         return (
           <>
-            <AdManagerConnector instances={connectableAdManagerInstances} />
+            <AdManagerConnector />
             <RemovableProducts products={removable(['admanager'])} />
           </>
         );

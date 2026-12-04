@@ -194,9 +194,14 @@ test('user: an ADManager Plus card offers the instance, and connecting fails clo
 
   await page.goto(`/connectors`);
   await expect(page.getByRole('heading', { name: 'Connectors' })).toBeVisible();
-  const card = page.locator('[data-coach="card-admanager"]');
-  await expect(card.getByRole('heading', { name: 'ADManager Plus' })).toBeVisible();
-  const row = card.getByRole('listitem').filter({ hasText: name });
+  // Each server is a row of its own; this test's is the one with its name.
+  const card = page
+    .getByRole('main')
+    .locator('[id^="connector-admanager:"]')
+    .filter({ hasText: name });
+  await expect(card.getByRole('heading', { name: `ADManager Plus · ${name}` })).toBeVisible();
+  await expect(card.getByText('Not connected', { exact: true })).toBeVisible();
+  const row = card.getByRole('listitem');
   await expect(row).toBeVisible();
   await expect(row.getByText('Connected as')).toHaveCount(0);
   await shot(page, testInfo, 'admanager-user-01-not-connected');

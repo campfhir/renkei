@@ -21,6 +21,7 @@
  */
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   DEFAULT_MIRTH_PERMISSIONS,
   MIRTH_PERMISSIONS,
@@ -32,7 +33,7 @@ import {
 import { sendJson } from '@/lib/fetch-json';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { inputClass } from '../admin/mirth/instance-config-fields';
-import { badgeClass, buttonClass } from '@renkei/ui';
+import { buttonClass } from '@renkei/ui';
 
 export interface MirthConnectionView {
   username: string;
@@ -141,9 +142,13 @@ export function PermissionGrid({
 
 export default function MirthList({
   instances: initialInstances,
+  anchored = true,
 }: {
   instances: ConnectableMirthInstanceView[];
+  /** Whether this list carries the tour's anchor: only the first of its kind on the page does. */
+  anchored?: boolean;
 }) {
+  const router = useRouter();
   const [instances, setInstances] = useState(initialInstances);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -174,6 +179,8 @@ export default function MirthList({
     patchInstance(instance.id, { username: draft.username, permissions: draft.permissions });
     setOpenId(null);
     setDraft(emptyDraft());
+    // The row's heading says Connected, and the page files it under that.
+    router.refresh();
   };
 
   const savePermissions = async (
@@ -212,6 +219,7 @@ export default function MirthList({
     }
     patchInstance(instance.id, null);
     if (editingId === instance.id) setEditingId(null);
+    router.refresh();
   };
 
   const summarize = (permissions: MirthPermission[]): string => {
@@ -227,21 +235,15 @@ export default function MirthList({
 
   return (
     <>
-      <ul {...listAnchor} className="mt-3 space-y-3">
+      <ul {...(anchored ? listAnchor : {})} className="mt-3 space-y-3">
         {instances.map((instance) => (
           <li
             key={instance.id}
             className="rounded-md border border-gray-200 p-2.5 dark:border-gray-800"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate text-sm font-medium">
-                {instance.name}
-                <span className={`${badgeClass('neutral', 'outline')} ml-2`}>
-                  {instance.environment}
-                </span>
-                <span className="ml-2 font-mono text-xs font-normal text-gray-500 dark:text-gray-400">
-                  {instance.baseUrl}
-                </span>
+              <span className="min-w-0 truncate font-mono text-xs text-gray-500 dark:text-gray-400">
+                {instance.baseUrl}
               </span>
               {instance.connection ? (
                 <button

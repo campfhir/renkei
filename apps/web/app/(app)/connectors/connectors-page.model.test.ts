@@ -194,19 +194,18 @@ describe('the Hyland card', () => {
   });
 });
 
-describe('the registered-instance cards (file shares, Mirth, AD Manager)', () => {
-  it.each(['fileshares', 'mirth', 'admanager'] as const)(
-    '%s needs setup while any registered one is unconnected',
-    (key) => {
-      expect(
-        sections({ shown: new Set([key]), [key]: [{ connected: true }, { connected: false }] })
-          .needsSetup
-      ).toEqual([key]);
-      expect(sections({ shown: new Set([key]), [key]: [{ connected: true }] }).settled).toEqual([
-        key,
-      ]);
-    }
-  );
+describe('file shares, one card for every share', () => {
+  it('needs setup while any registered share is unconnected', () => {
+    expect(
+      sections({
+        shown: new Set(['fileshares']),
+        fileshares: [{ connected: true }, { connected: false }],
+      }).needsSetup
+    ).toEqual(['fileshares']);
+    expect(
+      sections({ shown: new Set(['fileshares']), fileshares: [{ connected: true }] }).settled
+    ).toEqual(['fileshares']);
+  });
 
   it('with nothing registered there is nothing to set up', () => {
     expect(sections({ shown: new Set(['fileshares']) }).settled).toEqual(['fileshares']);
@@ -376,5 +375,40 @@ describe('what the cards are handed', () => {
     expect(webexAllSpaces({ metadata: { allSpaces: 'yes' } })).toBe(false);
     expect(webexAllSpaces({ metadata: [] })).toBe(false);
     expect(webexAllSpaces(undefined)).toBe(false);
+  });
+});
+
+describe('Mirth and ADManager Plus, a row for each server', () => {
+  it.each(['mirth', 'admanager'] as const)(
+    '%s: a connected server is settled while another still needs setup',
+    (product) => {
+      const servers = [
+        { id: 'prod', connected: true },
+        { id: 'test', connected: false },
+      ];
+      const { needsSetup, settled } = sections({ shown: new Set([product]), [product]: servers });
+      expect(needsSetup).toEqual([`${product}:test`]);
+      expect(settled).toEqual([`${product}:prod`]);
+    }
+  );
+
+  it('the first row carries the tour and the last the remove link', () => {
+    const cards = connectorCards(
+      input({
+        shown: new Set(['mirth']),
+        mirth: [
+          { id: 'a', connected: true },
+          { id: 'b', connected: true },
+        ],
+      })
+    );
+    expect(cards).toMatchObject([
+      { key: 'mirth:a', first: true, last: false },
+      { key: 'mirth:b', first: false, last: true },
+    ]);
+  });
+
+  it('with no server registered the product keeps one row, with nothing to set up', () => {
+    expect(sections({ shown: new Set(['mirth']) }).settled).toEqual(['mirth']);
   });
 });
