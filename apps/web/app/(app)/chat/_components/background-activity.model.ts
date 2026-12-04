@@ -1,11 +1,12 @@
 /**
  * The indicator above the message box that says something is going on
  * behind the chat: background sub-agents at work, the chat asleep until a
- * set time, or a sub-agent that failed and has not been looked at. A pill
- * of icons and numbers; pressed, it opens a small panel with one row per
- * thing — what each sub-agent is on and how far, when the sleep ends —
- * and the two things the person can do there: stop a sub-agent, and wake
- * the chat now.
+ * set time, a sub-agent that failed and has not been looked at, or a pull
+ * request the chat is watching. A pill of icons and numbers; pressed, it
+ * opens a small panel with one row per thing — what each sub-agent is on
+ * and how far, when the sleep ends, what is watched and until when — and
+ * the things the person can do there: stop a sub-agent, wake the chat
+ * now, stop watching a pull request.
  *
  * Pure: the server's answer, the time and the ids a browser remembers as
  * seen all come in as actions or arguments. background-activity.tsx
@@ -16,6 +17,7 @@
 import type {
   BackgroundAgentView,
   BackgroundSleepView,
+  BackgroundWatchView,
   ChatBackgroundView,
 } from '@/lib/chat/background-view';
 import { toolDoing, type JumpOffer } from './message-list.model';
@@ -26,13 +28,16 @@ export const BACKGROUND_POLL_MS = 4_000;
 export interface BackgroundState {
   agents: BackgroundAgentView[];
   sleep: BackgroundSleepView | null;
+  /** The pull requests the chat is watching. */
+  watches: BackgroundWatchView[];
   open: boolean;
   /** Failed sub-agents the person has already looked at, by their call. */
   seen: string[];
   /** The failed ones this opening of the panel is showing, seen or not. */
   viewing: string[];
-  /** The press still on its way: a stop of one sub-agent, or the wake. */
-  pending: { kind: 'stop'; toolUseId: string } | { kind: 'wake' } | null;
+  /** The press still on its way: a stop of one sub-agent, the wake, or the end of one watch. */
+  pending:
+    { kind: 'stop'; toolUseId: string } | { kind: 'wake' } | { kind: 'unwatch'; id: string } | null;
   error: string | null;
 }
 
@@ -45,6 +50,8 @@ export type BackgroundAction =
   | { type: 'stopped'; toolUseId: string }
   | { type: 'wakePressed' }
   | { type: 'woken' }
+  | { type: 'unwatchPressed'; id: string }
+  | { type: 'unwatched'; id: string }
   | { type: 'actionFailed'; message: string }
   | { type: 'errorDismissed' };
 
@@ -53,6 +60,7 @@ export function initBackground(view?: ChatBackgroundView | null): BackgroundStat
   return {
     agents: view?.agents ?? [],
     sleep: view?.sleep ?? null,
+    watches: view?.watches ?? [],
     open: false,
     seen: [],
     viewing: [],
@@ -85,12 +93,17 @@ export function panelAgents(state: BackgroundState): BackgroundAgentView[] {
 
 /** Whether there is anything to show at all; with nothing, no indicator is drawn. */
 export function hasActivity(state: BackgroundState): boolean {
-  return running(state).length > 0 || state.sleep !== null || unseenFailed(state).length > 0;
+  return (
+    running(state).length > 0 ||
+    state.sleep !== null ||
+    state.watches.length > 0 ||
+    unseenFailed(state).length > 0
+  );
 }
 
 /** The panel has something in it. */
 function hasRows(state: BackgroundState): boolean {
-  return panelAgents(state).length > 0 || state.sleep !== null;
+  return panelAgents(state).length > 0 || state.sleep !== null || state.watches.length > 0;
 }
 
 function close(state: BackgroundState): BackgroundState {
@@ -103,7 +116,12 @@ export function backgroundReducer(
 ): BackgroundState {
   switch (action.type) {
     case 'loaded': {
-      const next = { ...state, agents: action.view.agents, sleep: action.view.sleep };
+      const next = {
+        ...state,
+        agents: action.view.agents,
+        sleep: action.view.sleep,
+        watches: action.view.watches,
+      };
       // Everything it showed has ended: the panel goes with it.
       return next.open && !hasRows(next) ? close(next) : next;
     }
@@ -136,6 +154,17 @@ export function backgroundReducer(
       const next = { ...state, pending: null, sleep: null };
       return next.open && !hasRows(next) ? close(next) : next;
     }
+    case 'unwatchPressed':
+      if (state.pending || !state.watches.some((watch) => watch.id === action.id)) return state;
+      return { ...state, pending: { kind: 'unwatch', id: action.id }, error: null };
+    case 'unwatched': {
+      const next = {
+        ...state,
+        pending: null,
+        watches: state.watches.filter((watch) => watch.id !== action.id),
+      };
+      return next.open && !hasRows(next) ? close(next) : next;
+    }
     case 'actionFailed':
       return { ...state, pending: null, error: action.message };
     case 'errorDismissed':
@@ -161,6 +190,8 @@ export interface PillView {
   failed: number;
   /** The sleep's time left, or null when the chat is not asleep. */
   sleepLeft: string | null;
+  /** Pull requests being watched. */
+  watches: number;
   /** What a screen reader hears for the whole pill. */
   label: string;
   /**
@@ -182,15 +213,18 @@ export function pillView(
   const agents = running(state).length;
   const failed = unseenFailed(state).length;
   const sleepLeft = state.sleep ? countdown(state.sleep.deadlineAt, now) : null;
+  const watches = state.watches.length;
   const parts = [
     ...(agents > 0 ? [`${agents} background sub-agent${agents === 1 ? '' : 's'} working`] : []),
     ...(failed > 0 ? [`${failed} failed`] : []),
     ...(sleepLeft ? [`asleep, ${sleepLeft} left`] : []),
+    ...(watches > 0 ? [`watching ${watches} pull request${watches === 1 ? '' : 's'}`] : []),
   ];
   return {
     agents,
     failed,
     sleepLeft,
+    watches,
     label: `${parts.length > 0 ? parts.join(', ') : 'Background activity'}. ${
       state.open ? 'Hide details' : 'Show details'
     }`,
@@ -209,6 +243,37 @@ export function agentLine(agent: BackgroundAgentView): string {
   return `${agent.lastTool ? toolDoing(agent.lastTool) : 'Starting'} · step ${agent.steps} of ${agent.maxSteps}`;
 }
 
+/** A watch's heading: the pull request, by its number. */
+export function watchTitle(watch: BackgroundWatchView): string {
+  return `PR #${watch.prNumber}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How long until the watch ends on its own: "6 days", "1 day", "under a day". */
+function watchLeft(expiresAt: string, now: number): string {
+  const left = new Date(expiresAt).getTime() - now;
+  if (!Number.isFinite(left) || left < DAY_MS) return 'under a day';
+  const days = Math.floor(left / DAY_MS);
+  return `${days} day${days === 1 ? '' : 's'}`;
+}
+
+/**
+ * A watch's second line: what is watched and the pull request's branch. A
+ * watch on reviews also says when it ends; one on pipelines alone does
+ * not. What a pipeline or a review came to is not kept here: it arrives
+ * as a turn of the chat.
+ */
+export function watchLine(watch: BackgroundWatchView, now: number): string {
+  const what =
+    [watch.pipelines ? 'pipeline' : '', watch.reviews ? 'reviews' : '']
+      .filter(Boolean)
+      .join(' and ') || 'nothing';
+  const branch = watch.branch ? ` · ${watch.branch}` : '';
+  const ends = watch.reviews ? ` · ends in ${watchLeft(watch.expiresAt, now)}` : '';
+  return `${what}${watch.mergeWhenGreen ? ', merges when green' : ''}${branch}${ends}`;
+}
+
 /** Whether a press may go out: one at a time. */
 export function canAct(state: BackgroundState): boolean {
   return state.pending === null;
@@ -222,11 +287,17 @@ export function waking(state: BackgroundState): boolean {
   return state.pending?.kind === 'wake';
 }
 
+export function unwatching(state: BackgroundState, id: string): boolean {
+  return state.pending?.kind === 'unwatch' && state.pending.id === id;
+}
+
 /**
  * Whether to keep asking the server: only while something is working or
  * asleep. A chat with nothing behind it asks nothing — the page hears of
  * a new sub-agent from the reply's stream, and of a sleep when the reply
  * ends, and asks then. A failure alone is over; nothing more will come.
+ * A watch alone does not poll either: it can last days, and what arrives
+ * on it wakes the chat, which the page hears of like any other turn.
  */
 export function shouldPoll(state: BackgroundState): boolean {
   return running(state).length > 0 || state.sleep !== null;

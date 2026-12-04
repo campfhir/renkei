@@ -44,6 +44,10 @@ import {
   DEFAULT_CHAT_ARCHIVE_PREFS,
   parseChatArchivePrefs,
   type ChatArchivePrefs,
+  CODE_WATCH_KEY,
+  DEFAULT_CODE_WATCH_PREFS,
+  parseCodeWatchPrefs,
+  type CodeWatchPrefs,
   parseCoachMarkPrefs,
   type CoachMarkPrefs,
   parseConnectorPrefs,
@@ -496,6 +500,41 @@ export async function patchChatArchivePrefs(
   patch: Partial<ChatArchivePrefs>
 ): Promise<Result<void, 'DB_ERROR'>> {
   return mergePrefs(subject, CHAT_ARCHIVE_KEY, patch, chatArchiveCache);
+}
+
+const codeWatchCache = new Map<string, { value: CodeWatchPrefs; expiresAt: number }>();
+
+/**
+ * Whether this person's code chats watch the pull requests they open, and
+ * whether they may fix a failing pipeline unasked. Same cache and `fresh`
+ * discipline as the others. Never fails loudly: a database problem reads
+ * as the defaults (watch, do not fix).
+ */
+export async function getCodeWatchPrefs(
+  subject: string,
+  options: { fresh?: boolean } = {}
+): Promise<CodeWatchPrefs> {
+  const key = cacheKey(subject);
+  const cached = codeWatchCache.get(key);
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const rowResult = await wrapAsync(
+    () => getDataStore().userPreferences.get(subject, CODE_WATCH_KEY),
+    'DB_ERROR' as const
+  );
+  if (!rowResult.ok) return DEFAULT_CODE_WATCH_PREFS;
+
+  const value = parseCodeWatchPrefs(rowResult.val);
+  codeWatchCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+/** Change some of this person's pull request watching preference: the fields given, nothing else (see mergePrefs). */
+export async function patchCodeWatchPrefs(
+  subject: string,
+  patch: Partial<CodeWatchPrefs>
+): Promise<Result<void, 'DB_ERROR'>> {
+  return mergePrefs(subject, CODE_WATCH_KEY, patch, codeWatchCache);
 }
 
 const highRiskCache = new Map<string, { value: HighRiskPrefs; expiresAt: number }>();

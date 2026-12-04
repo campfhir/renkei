@@ -226,6 +226,7 @@ async function seedSubscription(subscription: Subscription): Promise<void> {
         status: 'active',
         created_at: new Date(),
         updated_at: new Date(),
+        expires_at: new Date(Date.now() + 60_000),
         ...subscription,
       },
     ],
@@ -291,6 +292,28 @@ describe('createGitHubPrPipelineHandler', () => {
       detail: { workflow: 'CI', url: 'https://github.com/acme/site/actions/runs/999' },
     });
     expect(await store.codeProjects.hasPrPipelineEvent(SUB, '999')).toBe(true);
+    // Merged: nothing more is to come, so the watch is over.
+    expect(
+      await store.codeProjects.listWatchingSubscriptions('github', 'acme/site', 'pipeline')
+    ).toEqual([]);
+  });
+
+  it('gives a watch its week again when something arrives for it', async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('failure');
+
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+
+    const [watch] = await store.codeProjects.listChatPrSubscriptions(CHAT);
+    // Seeded to end in a minute; now days away.
+    expect(watch!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
   });
 
   it('is a no-op on a redelivered run already recorded', async () => {

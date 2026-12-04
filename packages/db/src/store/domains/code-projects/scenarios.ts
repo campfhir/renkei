@@ -106,6 +106,8 @@ const subscription = (id: string, extra: Record<string, unknown>) => ({
   subscriber_subject: ANN,
   created_at: at(1),
   updated_at: at(1),
+  expires_at: at(20),
+  source_branch: null,
   ...extra,
 });
 const prFixture = {
@@ -379,6 +381,8 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         wakeChat: true,
         autoMerge: false,
         instructionSealed: 'sealed-merge-on-green',
+        expiresAt: at(30),
+        sourceBranch: 'fix/login',
       };
       await store.codeProjects.savePrSubscription({ ...prKey, prNumber: 9, ...settings });
       await store.codeProjects.savePrSubscription({
@@ -390,6 +394,7 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         wakeChat: false,
         autoMerge: true,
         instructionSealed: null,
+        expiresAt: at(40),
       });
       const strip = (row: { id: string } | null) => row && { ...row, id: undefined };
       return [
@@ -408,6 +413,88 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
       return [
         await store.codeProjects.getActivePrSubscription(prKey),
         await store.codeProjects.getActivePrSubscription({ ...prKey, subscriberSubject: BOB }),
+      ];
+    },
+  },
+  {
+    method: 'codeProjects.listChatPrSubscriptions',
+    name: "one chat's active watches, by pull request then id",
+    fixture: {
+      ...prFixture,
+      pr_subscriptions: [
+        ...prFixture.pr_subscriptions,
+        subscription(uid(1208), {
+          chat_id: CHAT.annCode,
+          pr_number: 3,
+          auto_merge: true,
+          source_branch: 'fix/login',
+        }),
+        subscription(uid(1209), { chat_id: CHAT.annCode, pr_number: 5, status: 'expired' }),
+      ],
+    },
+    run: async (store) => [
+      await store.codeProjects.listChatPrSubscriptions(CHAT.annCode),
+      await store.codeProjects.listChatPrSubscriptions(uid(999)),
+    ],
+  },
+  {
+    method: 'codeProjects.listExpiredPrSubscriptions',
+    name: 'active and past the window, soonest first, at most the limit',
+    fixture: {
+      ...prFixture,
+      pr_subscriptions: [
+        ...prFixture.pr_subscriptions,
+        subscription(uid(1210), { pr_number: 3, expires_at: at(6) }),
+        subscription(uid(1211), { pr_number: 4, expires_at: at(5), chat_id: CHAT.annCode }),
+        subscription(uid(1212), { pr_number: 5, expires_at: at(5), status: 'canceled' }),
+        subscription(uid(1213), { pr_number: 6, expires_at: at(6) }),
+      ],
+    },
+    run: async (store) => [
+      await store.codeProjects.listExpiredPrSubscriptions(at(6), 10),
+      await store.codeProjects.listExpiredPrSubscriptions(at(6), 2),
+      await store.codeProjects.listExpiredPrSubscriptions(at(4), 10),
+    ],
+  },
+  {
+    method: 'codeProjects.endPrSubscription',
+    name: 'an active one ends once; the loser of a race is told so',
+    fixture: prFixture,
+    run: async (store) => [
+      await store.codeProjects.endPrSubscription(PR.ann, 'expired'),
+      await store.codeProjects.endPrSubscription(PR.ann, 'resolved'),
+      await store.codeProjects.endPrSubscription(PR.annOld, 'resolved'),
+      await store.codeProjects.endPrSubscription(uid(999), 'expired'),
+      await store.codeProjects.getActivePrSubscription(prKey),
+      await store.codeProjects.getActivePrSubscription({ ...prKey, subscriberSubject: BOB }),
+    ],
+  },
+  {
+    method: 'codeProjects.extendPrSubscription',
+    name: 'pushes the end out, never back, and only while active',
+    fixture: prFixture,
+    run: async (store) => {
+      await store.codeProjects.extendPrSubscription(PR.ann, at(25));
+      await store.codeProjects.extendPrSubscription(PR.bob, at(10));
+      await store.codeProjects.extendPrSubscription(PR.annOld, at(25));
+      await store.codeProjects.savePrSubscription({
+        ...prKey,
+        prNumber: 8,
+        projectId: PROJECT.annCode,
+        chatId: null,
+        watchPipelines: true,
+        watchReviews: false,
+        wakeChat: false,
+        autoMerge: false,
+        instructionSealed: null,
+        expiresAt: at(20),
+        sourceBranch: null,
+      });
+      return [
+        (await store.codeProjects.getActivePrSubscription(prKey))?.expiresAt,
+        (await store.codeProjects.getActivePrSubscription({ ...prKey, subscriberSubject: BOB }))
+          ?.expiresAt,
+        (await store.codeProjects.getActivePrSubscription({ ...prKey, prNumber: 8 }))?.expiresAt,
       ];
     },
   },

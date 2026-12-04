@@ -8,6 +8,7 @@ const base = {
   instruction: 'Merge it when green; fix it when red.',
   failureWakes: 1,
   maxFailureWakes: 3,
+  mayFix: false,
 };
 
 const failed: WakeEvent = {
@@ -72,5 +73,31 @@ describe('wakeNoteText', () => {
     });
     expect(note).toContain('A reviewer approved it.');
     expect(note).toContain('No instruction was given');
+  });
+
+  it('with no instruction, a failed pipeline is reported and nothing is changed or merged', () => {
+    const note = wakeNoteText({ ...base, instruction: null, events: [failed] });
+    expect(note).toContain('say what happened and suggest what to do next');
+    expect(note).toContain('Change nothing and merge nothing unless the person asks.');
+  });
+
+  it('with no instruction and fixing allowed in the person’s settings, a failed pipeline may be fixed, never merged', () => {
+    const note = wakeNoteText({ ...base, instruction: null, mayFix: true, events: [failed] });
+    expect(note).toContain('the person’s settings let you fix a failing pipeline');
+    expect(note).toContain('Merge nothing.');
+    expect(note).not.toContain('Change nothing and merge nothing');
+  });
+
+  it('the setting says nothing about a pipeline that passed, and never overrides an instruction', () => {
+    const passed = wakeNoteText({
+      ...base,
+      instruction: null,
+      mayFix: true,
+      events: [{ kind: 'pipeline', conclusion: 'success', actionTaken: null, detail: {} }],
+    });
+    expect(passed).toContain('Change nothing and merge nothing unless the person asks.');
+    const told = wakeNoteText({ ...base, mayFix: true, events: [failed] });
+    expect(told).toContain('“Merge it when green; fix it when red.”');
+    expect(told).not.toContain('settings let you fix');
   });
 });

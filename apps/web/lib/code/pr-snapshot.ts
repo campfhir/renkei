@@ -16,7 +16,7 @@ import { bbJson, values } from '@/lib/mcp-tools/bitbucket/client';
 import { githubAuthOf } from './github-browse';
 import { bitbucketAuthOf } from './bitbucket-browse';
 import { ownerRepoOf } from './github-actions';
-import { repoBase } from './bitbucket-pipelines';
+import { PIPELINES_CONFIG_FILE, repoBase } from './bitbucket-pipelines';
 import type { CheckState, PrCheck, PrReview, PrSnapshot } from './pr-merge-gate';
 
 export interface PrHostContext {
@@ -167,4 +167,42 @@ export function readPrSnapshot(context: PrHostContext, number: number): Promise<
   if (context.provider === GITHUB) return readGitHub(context, number);
   if (context.provider === ATLASSIAN_BITBUCKET) return readBitbucket(context, number);
   return Promise.resolve({ ok: false, error: 'This project’s host is not supported.' });
+}
+
+/**
+ * Whether the commit carries a pipeline's configuration — Bitbucket's
+ * `bitbucket-pipelines.yml`, or anything under `.github/workflows` — as
+ * its host answers: true when it is there, false when the host says it is
+ * not, null when the host could not be asked (so a caller does not take
+ * "could not tell" for "none").
+ */
+export async function hasPipelineConfig(
+  context: PrHostContext,
+  commit: string
+): Promise<boolean | null> {
+  const ref = encodeURIComponent(commit);
+  let response: Response;
+  try {
+    if (context.provider === GITHUB) {
+      const target = ownerRepoOf(context.repoFullName);
+      if (!target) return null;
+      response = await githubAuthOf(context).fetch(
+        ['repository'],
+        `/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}/contents/.github/workflows?ref=${ref}`
+      );
+    } else if (context.provider === ATLASSIAN_BITBUCKET) {
+      const base = repoBase(context.repoFullName);
+      if (!base) return null;
+      response = await bitbucketAuthOf(context).fetch(
+        ['repository'],
+        `${base}/src/${ref}/${PIPELINES_CONFIG_FILE}?format=meta`
+      );
+    } else {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  if (response.ok) return true;
+  return response.status === 404 ? false : null;
 }

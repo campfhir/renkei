@@ -1,8 +1,8 @@
 /**
  * What a chat has going on behind it, as the indicator above the message
  * box reads it (background-activity.model.ts): the sub-agents working in
- * the background, the ones that lately failed, and the sleep the chat is
- * in, if any. Types only — the server fills them (background.ts) and the
+ * the background, the ones that lately failed, the sleep the chat is in,
+ * if any, and the pull requests it is watching. Types only — the server fills them (background.ts) and the
  * page's model decides what to show.
  */
 
@@ -33,7 +33,24 @@ export interface BackgroundSleepView {
   reason: string | null;
 }
 
+/** A pull request the chat is watching (code_pr_subscribe): what arrives on it wakes the chat. */
+export interface BackgroundWatchView {
+  /** The watch's id: the handle Stop takes. */
+  id: string;
+  prNumber: number;
+  repoFullName: string;
+  /** The branch the pull request comes from; null when the watch never kept it. */
+  branch: string | null;
+  pipelines: boolean;
+  reviews: boolean;
+  /** It is merged the moment a pipeline passes. */
+  mergeWhenGreen: boolean;
+  /** When the watch ends on its own if nothing more arrives. */
+  expiresAt: string;
+}
+
 export interface ChatBackgroundView {
   agents: BackgroundAgentView[];
   sleep: BackgroundSleepView | null;
+  watches: BackgroundWatchView[];
 }

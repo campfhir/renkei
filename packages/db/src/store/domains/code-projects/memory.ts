@@ -179,6 +179,7 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
             autoMerge: row.auto_merge,
             instructionSealed: row.instruction_sealed,
             status: row.status,
+            expiresAt: row.expires_at,
           }
         : null;
     },
@@ -202,6 +203,8 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
         instruction_sealed: subscription.instructionSealed,
         status: 'active',
         project_id: subscription.projectId,
+        expires_at: subscription.expiresAt,
+        source_branch: subscription.sourceBranch,
       };
       tables.upsert(
         'pr_subscriptions',
@@ -224,6 +227,56 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
         status: 'canceled',
         updated_at: new Date(),
       });
+    },
+    async listChatPrSubscriptions(chatId) {
+      const rows = tables.select(
+        'pr_subscriptions',
+        (r) => r.chat_id === chatId && r.status === 'active'
+      );
+      return orderBy(rows, [(r) => r.pr_number], [(r) => r.id]).map((row) => ({
+        id: row.id,
+        provider: row.provider,
+        repoFullName: row.repo_full_name,
+        prNumber: row.pr_number,
+        subscriberSubject: row.subscriber_subject,
+        watchPipelines: row.watch_pipelines,
+        watchReviews: row.watch_reviews,
+        autoMerge: row.auto_merge,
+        expiresAt: row.expires_at,
+        sourceBranch: row.source_branch,
+      }));
+    },
+    async listExpiredPrSubscriptions(now, limit) {
+      const rows = tables.select(
+        'pr_subscriptions',
+        (r) => r.status === 'active' && r.expires_at.getTime() <= now.getTime()
+      );
+      return orderBy(rows, [(r) => r.expires_at], [(r) => r.id])
+        .slice(0, limit)
+        .map((row) => ({
+          id: row.id,
+          chatId: row.chat_id,
+          subscriberSubject: row.subscriber_subject,
+          provider: row.provider,
+          repoFullName: row.repo_full_name,
+          prNumber: row.pr_number,
+          expiresAt: row.expires_at,
+        }));
+    },
+    async endPrSubscription(id, ending) {
+      return (
+        tables.update('pr_subscriptions', (r) => r.id === id && r.status === 'active', {
+          status: ending,
+          updated_at: new Date(),
+        }).length > 0
+      );
+    },
+    async extendPrSubscription(id, expiresAt) {
+      tables.update(
+        'pr_subscriptions',
+        (r) => r.id === id && r.status === 'active' && r.expires_at.getTime() < expiresAt.getTime(),
+        { expires_at: expiresAt }
+      );
     },
     async listWatchingSubscriptions(provider, repoFullName, watching, prNumber) {
       const rows = tables.select(

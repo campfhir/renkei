@@ -1,0 +1,140 @@
+/**
+ * Watching a pull request, end to end: a chat in a code project
+ * subscribes to a pull request's pipeline (code_pr_subscribe, called by
+ * the scripted stand-in model), and from then on the indicator above the
+ * message box says so — a pill with the count, and a row that names the
+ * pull request, what is watched and when the watch ends. Stop watching
+ * ends it, the row and the pill go, and the server agrees. Then the
+ * setting behind the automatic watch: Preferences › Code projects saves
+ * "Fix a failing pipeline" and shows it again after a reload.
+ *
+ * Bitbucket is the sandbox stub's (`acme/pipeline-demo-watched-*` starts
+ * with pull request #1 open and its pipeline running).
+ *
+ * The rules — what the pill counts, what a row says, one press at a
+ * time, a refused stop — are background-activity.model.test.ts's; which
+ * box can be changed and what Save sends, code-watch-form.model.test.ts's;
+ * when a watch is refused, ends or runs out, lib/code/pr-tools.test.ts's
+ * and pr-expiry.test.ts's.
+ */
+
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { test, expect } from './fixtures';
+import { removeModel, scripted, toolStep } from './support/stub-model';
+import { askAndWait, createChat, createCodeProject, setUpCode } from './support/code-host';
+import { hydrated } from './support/settle';
+
+// The stand-in model is staged by an operator.
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+test('a chat watching a pull request says so above the message box, and Stop watching ends it', async ({
+  page,
+  request,
+  person: _person,
+}, testInfo) => {
+  // A checkout is cloned by the chat's first turn, whatever serves the page.
+  test.setTimeout(180_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const repo = `acme/pipeline-demo-watched-${tag}`;
+  const model = await setUpCode(page, request, tag);
+  try {
+    const projectId = await createCodeProject(page.request, {
+      name: `Watched ${tag}`,
+      repository: repo,
+      branch: 'main',
+    });
+    const chatId = await createChat(page.request, {
+      projectId,
+      title: `Cap the retries ${tag}`,
+      llmModelId: model,
+    });
+    await askAndWait(page.request, chatId, {
+      text: scripted('Keep an eye on pull request 1.', [
+        toolStep('code_pr_subscribe', { number: 1, watch: ['pipelines'] }),
+      ]),
+      llmModelId: model,
+    });
+
+    const main = page.getByRole('main');
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+
+    // ── The pill: one pull request watched ──
+    const pill = main.locator('[data-background-pill]').filter({ visible: true });
+    await expect(pill).toBeVisible();
+    await expect(pill.locator('[data-background-watches]')).toHaveText('1');
+    await expect(pill).toHaveAccessibleName(/watching 1 pull request/);
+
+    // ── Its details: which pull request, what is watched, its branch ──
+    await pill.click();
+    const row = main.locator('[data-background-watch="1"]');
+    await expect(row).toContainText('PR #1');
+    await expect(row).toContainText('pipeline · develop');
+    await page.screenshot({
+      path: path.join(
+        import.meta.dirname,
+        '..',
+        'test-results',
+        'screens',
+        testInfo.project.name,
+        'pr-watch-panel.png'
+      ),
+    });
+
+    // ── Stop watching: the request goes out, the row and the pill go ──
+    const stopped = page.waitForResponse(
+      (r) => r.url().includes(`/api/chat/chats/${chatId}/background/watches/`) && r.ok()
+    );
+    await row.getByRole('button', { name: 'Stop watching' }).click();
+    expect(await (await stopped).json()).toEqual({ ok: true, stopped: true });
+    await expect(row).toHaveCount(0);
+    await expect(pill).toHaveCount(0);
+    const background: unknown = await (
+      await page.request.get(`/api/chat/chats/${chatId}/background`)
+    ).json();
+    expect(background).toMatchObject({ watches: [] });
+
+    // ── At phone width the pill fits (a watch again, from the chat) ──
+    await askAndWait(page.request, chatId, {
+      text: scripted('Watch it again.', [
+        toolStep('code_pr_subscribe', { number: 1, watch: ['pipelines'] }),
+      ]),
+      llmModelId: model,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await hydrated(page);
+    await expect(pill.locator('[data-background-watches]')).toHaveText('1');
+    await pill.click();
+    await expect(main.locator('[data-background-watch="1"]')).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // ── The setting: watching is on, fixing is off, and a change is kept ──
+    await page.goto('/preferences/code');
+    await hydrated(page);
+    const section = main.getByRole('region', { name: 'Pull requests' });
+    const watch = section.getByRole('checkbox', { name: /Watch the pipeline/ });
+    const fix = section.getByRole('checkbox', { name: /Fix a failing pipeline/ });
+    await expect(watch).toBeChecked();
+    await expect(fix).not.toBeChecked();
+    await fix.check();
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/api/preferences') && r.request().method() === 'PATCH'
+    );
+    await section.getByRole('button', { name: 'Save' }).click();
+    expect((await saved).request().postDataJSON()).toEqual({
+      codeWatch: { watchPipelines: true, fixFailures: true },
+    });
+    await expect(section.getByText('Saved.')).toBeVisible();
+    await page.reload();
+    await hydrated(page);
+    await expect(fix).toBeChecked();
+  } finally {
+    await removeModel(page.request, model);
+  }
+});

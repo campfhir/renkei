@@ -1860,7 +1860,23 @@ function pipelineDemoOf(fullName) {
         ['develop', 'f6e5d4c3b2a1'],
       ]),
       files: new Map(),
-      pulls: [],
+      // A repository named `…-watched-…` starts with a pull request open,
+      // develop into main, for a chat to watch (pr-watch.spec.ts).
+      pulls: fullName.includes('-watched-')
+        ? [
+            {
+              id: 1,
+              title: 'Cap invoice retries',
+              description: '',
+              state: 'OPEN',
+              source: { branch: { name: 'develop' }, commit: { hash: 'f6e5d4c3b2a1' } },
+              destination: { branch: { name: 'main' } },
+              author: { display_name: 'E2E Dev' },
+              updated_on: '2026-09-01T00:00:00Z',
+              links: { html: { href: `https://bitbucket.org/${fullName}/pull-requests/1` } },
+            },
+          ]
+        : [],
     });
   }
   return PIPELINE_DEMO.get(fullName);
@@ -1897,6 +1913,16 @@ function handlePipelineDemo(request, url, response) {
     );
     return json(response, 200, {
       values: include === 'develop' && exclude === 'main' && !merged ? PIPELINE_DEMO_COMMITS : [],
+    });
+  }
+  // A pull request's build statuses: one pipeline, still running.
+  const statuses = /^pullrequests\/(\d+)\/statuses$/.exec(rest);
+  if (statuses && request.method === 'GET') {
+    if (!state.pulls.some((p) => p.id === Number(statuses[1]))) {
+      return error(response, 404, 'not_found');
+    }
+    return json(response, 200, {
+      values: [{ key: 'pipeline', name: 'Pipeline', state: 'INPROGRESS' }],
     });
   }
   const pull = /^pullrequests\/(\d+)(\/merge)?$/.exec(rest);

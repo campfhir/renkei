@@ -233,6 +233,8 @@ export const EXPECTED_MIGRATIONS = [
   '207-file-transfers',
   '208-upload-slot-parts',
   '209-code-themes',
+  '210-pr-subscription-expiry',
+  '211-pr-subscription-branch',
 ];
 
 export interface MigrationStatus {

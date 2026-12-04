@@ -17,6 +17,7 @@
  */
 
 import { PR_MAX_FAILURE_WAKES, getDataStore, type PendingPrWakeRecord } from '@renkei/db';
+import { getCodeWatchPrefs } from '@renkei/user-prefs';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { chatCipherById } from '@/lib/chat/chat-keys';
@@ -85,6 +86,9 @@ async function noteFor(chatId: string, wakes: PendingPrWakeRecord[]): Promise<st
           'failure'
         ),
         maxFailureWakes: PR_MAX_FAILURE_WAKES,
+        // Read now, not when the chat subscribed: the setting applies to
+        // the watches already running.
+        mayFix: (await getCodeWatchPrefs(first.subscriberSubject, { fresh: true })).fixFailures,
       })
     );
   }

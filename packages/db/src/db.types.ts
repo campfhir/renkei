@@ -1422,12 +1422,14 @@ export interface PrSubscriptions {
   auto_merge: Generated<boolean>;
   chat_id: string | null;
   created_at: Generated<Timestamp>;
+  expires_at: Generated<Timestamp>;
   id: Generated<string>;
   instruction_sealed: string | null;
   pr_number: number;
   project_id: string;
   provider: string;
   repo_full_name: string;
+  source_branch: string | null;
   status: Generated<string>;
   subscriber_subject: string;
   updated_at: Generated<Timestamp>;

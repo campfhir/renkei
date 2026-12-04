@@ -17,9 +17,18 @@
  * blocked by a review and green on its head commit (pr-merge-gate.ts),
  * and mergeWhenGreen has the worker merge on a pipeline it re-read as
  * green, with no turn at all.
+ *
+ * A watch does not last for ever: it ends a week after the last thing
+ * arrived (PR_WATCH_WINDOW_MS; pr-expiry.ts ends it), and a watch of
+ * pipelines alone is refused where there is no pipeline to hear from.
  */
 
-import { getDataStore, type PrEventRecord, type PrSubscriptionRecord } from '@renkei/db';
+import {
+  PR_WATCH_WINDOW_MS,
+  getDataStore,
+  type PrEventRecord,
+  type PrSubscriptionRecord,
+} from '@renkei/db';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import {
   errorResult,
@@ -31,7 +40,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { hostAdapterFor } from './repo-host';
-import { readPrSnapshot } from './pr-snapshot';
+import { hasPipelineConfig, readPrSnapshot } from './pr-snapshot';
 import { mergeRefusal, pipelineVerdict, type PrSnapshot } from './pr-merge-gate';
 
 export interface PrToolDeps {
@@ -126,7 +135,7 @@ export function renderStatus(
     lines.push(
       subscription.elsewhere
         ? `You are subscribed to its ${watching} from another chat; subscribing here moves it to this chat.`
-        : `This chat is subscribed to its ${watching}${subscription.autoMerge ? ', merging it when its pipeline goes green' : ''}.`
+        : `This chat is subscribed to its ${watching}${subscription.autoMerge ? ', merging it when its pipeline goes green' : ''}, until ${subscription.expiresAt.toISOString()} unless something arrives first.`
     );
     if (subscription.instruction && !subscription.elsewhere) {
       lines.push(`The instruction: “${subscription.instruction}”`);
@@ -169,13 +178,16 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         description:
           'Watch a pull request on this project’s repository: when its pipeline finishes or a review ' +
           'is submitted, this chat is woken with what happened, as a new message, and can act on it. ' +
-          'Use it when the person asks you to keep an eye on a pull request or to do something once ' +
-          'it passes, fails or is reviewed — usually right after you open one. Put what they want done ' +
-          'in `instruction`, in their words (“merge it when green, fix it when red, stop after two ' +
-          'tries”); you are given it back with each update. `watch` picks pipelines, reviews or both ' +
-          '(default both). `mergeWhenGreen` merges it the moment a pipeline passes, without waiting ' +
-          'for you — only when the person asked for exactly that. A failing pipeline wakes the chat a ' +
-          'few times at most. After subscribing, say what will happen and end your turn; do not wait ' +
+          'Use it right after you open a pull request, when your instructions say to watch the ones ' +
+          'you open (then `watch` is ["pipelines"] and there is no `instruction`), and whenever the ' +
+          'person asks you to keep an eye on one or to do something once it passes, fails or is ' +
+          'reviewed. Put what they asked for in `instruction`, in their words (“merge it when green, ' +
+          'fix it when red, stop after two tries”); you are given it back with each update. `watch` ' +
+          'picks pipelines, reviews or both (default both). `mergeWhenGreen` merges it the moment a ' +
+          'pipeline passes, without waiting for you — only when the person asked for exactly that. ' +
+          'A failing pipeline wakes the chat a few times at most, and the watch ends on its own a ' +
+          'week after the last thing arrived. Watching pipelines alone is refused when the branch ' +
+          'has no pipeline. After subscribing, say what will happen and end your turn; do not wait ' +
           'or poll. Subscribing again replaces the settings.',
         inputSchema: {
           type: 'object',
@@ -215,6 +227,18 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
             `Pull request #${number} is ${read.pr.state}; there is nothing more to watch.`
           );
         }
+        // Nothing would ever arrive: no check on the head commit and no
+        // pipeline file on it. Only when the host says so — a read that
+        // failed is not "none".
+        if (
+          !watch.reviews &&
+          read.pr.checks.length === 0 &&
+          (await hasPipelineConfig(hostContext(context), read.pr.headSha)) === false
+        ) {
+          return errorResult(
+            `Pull request #${number} has no pipeline to watch: its branch has no pipeline configured and no check has reported on it. Nothing was subscribed; say so only if the person asked for the watch.`
+          );
+        }
         const instruction =
           typeof input.instruction === 'string'
             ? input.instruction.trim().slice(0, INSTRUCTION_MAX)
@@ -239,6 +263,8 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           wakeChat: true,
           autoMerge,
           instructionSealed,
+          expiresAt: new Date(Date.now() + PR_WATCH_WINDOW_MS),
+          sourceBranch: read.pr.sourceBranch,
         });
         recordAuditEvent({
           actorSubject: context.subject,
@@ -271,6 +297,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           `Subscribed to #${number} “${read.pr.title}”. This chat is woken when ${watching}` +
             `${autoMerge ? ', and it is merged as soon as a pipeline passes' : ''}.` +
             `${instruction ? ' The instruction comes back with each update.' : ''}` +
+            ' The watch ends on its own after a week with nothing arriving.' +
             deliveryNote(deps.repoProvider) +
             ' Tell the person, then end your turn.'
         );
@@ -334,9 +361,19 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         const events = row
           ? await getDataStore().codeProjects.listPrEvents(row.id, EVENTS_SHOWN)
           : [];
-        return textResult(
-          renderStatus(read.pr, row ? { ...row, instruction, elsewhere } : null, events)
+        const status = renderStatus(
+          read.pr,
+          row ? { ...row, instruction, elsewhere } : null,
+          events
         );
+        // Merged or closed: nothing more is to come, so the watch is over.
+        if (row && !elsewhere && read.pr.state !== 'open') {
+          await getDataStore().codeProjects.endPrSubscription(row.id, 'resolved');
+          return textResult(
+            `${status}\nIt is ${read.pr.state}, so this chat has stopped watching it.`
+          );
+        }
+        return textResult(status);
       },
     },
     {
@@ -394,9 +431,14 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
             headSha: read.pr.headSha,
           },
         });
+        const watch = await getDataStore().codeProjects.getActivePrSubscription(
+          keyOf(context, number)
+        );
+        if (watch) await getDataStore().codeProjects.endPrSubscription(watch.id, 'resolved');
         logger.info("{actor}'s chat merged pull request #{pr} on {repo}", about);
         return textResult(
-          `Merged #${number} “${read.pr.title}” into ${read.pr.destinationBranch}. ${merged.url}`
+          `Merged #${number} “${read.pr.title}” into ${read.pr.destinationBranch}. ${merged.url}` +
+            (watch ? ' It is no longer watched.' : '')
         );
       },
     },

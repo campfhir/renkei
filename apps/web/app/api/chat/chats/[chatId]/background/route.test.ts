@@ -1,7 +1,8 @@
 /**
  * The background indicator's routes on the memory store: anyone who may
  * read the chat reads what is going on behind it; only its owner wakes
- * it from a sleep, and the woken turn is told who did.
+ * it from a sleep, and the woken turn is told who did; the pull requests
+ * it watches are listed, and only its owner stops a watch of their own.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -16,14 +17,16 @@ jest.mock('@/lib/chat/chat-keys', () => ({
   ),
 }));
 jest.mock('@/lib/chat/start-turn', () => ({ startChatTurn: jest.fn() }));
+jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { err, ok } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { cancelTaskWait, getTaskWait, suspendOnTasks } from '@/lib/chat/tasks/wake';
 import { GET } from './route';
 import { POST as WAKE } from './wake/route';
+import { POST as STOP_WATCH } from './watches/[watchId]/stop/route';
 
 const { getSessionFromRequest } = jest.requireMock<{ getSessionFromRequest: jest.Mock }>(
   '@/lib/session'
@@ -78,7 +81,7 @@ describe('GET background', () => {
   it('answers nothing going on for a chat with no sub-agent and no sleep', async () => {
     const response = await GET(new NextRequest(url()), params);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ agents: [], sleep: null });
+    expect(await response.json()).toEqual({ agents: [], sleep: null, watches: [] });
   });
 
   it('answers the sleep and what it is waiting for, to a viewer too', async () => {
@@ -130,5 +133,73 @@ describe('Wake now', () => {
     expect(response.status).toBe(409);
     expect((await response.json()).error).toContain('The assistant is replying');
     expect((await getTaskWait(CHAT, cipher))?.reason).toBe('the staging pipeline');
+  });
+});
+
+describe('watched pull requests', () => {
+  const key = (subscriberSubject = 'ann') => ({
+    provider: 'github',
+    repoFullName: 'acme/site',
+    prNumber: 42,
+    subscriberSubject,
+  });
+  async function watch(subscriberSubject = 'ann'): Promise<string> {
+    const store = getDataStore().codeProjects;
+    await store.savePrSubscription({
+      ...key(subscriberSubject),
+      projectId: '00000000-0000-4000-8000-000000000100',
+      chatId: CHAT,
+      watchPipelines: true,
+      watchReviews: false,
+      wakeChat: true,
+      autoMerge: false,
+      instructionSealed: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      sourceBranch: 'fix/login',
+    });
+    return (await store.getActivePrSubscription(key(subscriberSubject)))!.id;
+  }
+  const stop = (watchId: string) =>
+    STOP_WATCH(new NextRequest(url(`/watches/${watchId}/stop`), { method: 'POST' }), {
+      params: Promise.resolve({ chatId: CHAT, watchId }),
+    });
+
+  it('are listed with what is watched and the branch', async () => {
+    const id = await watch();
+    const body = await (await GET(new NextRequest(url()), params)).json();
+    expect(body.watches).toEqual([
+      expect.objectContaining({
+        id,
+        prNumber: 42,
+        repoFullName: 'acme/site',
+        branch: 'fix/login',
+        pipelines: true,
+        reviews: false,
+        mergeWhenGreen: false,
+      }),
+    ]);
+  });
+
+  it('the owner stops one, and it is gone from the list', async () => {
+    const id = await watch();
+    const response = await stop(id);
+    expect(await response.json()).toEqual({ ok: true, stopped: true });
+    expect(await getDataStore().codeProjects.getActivePrSubscription(key())).toBeNull();
+    expect((await (await GET(new NextRequest(url()), params)).json()).watches).toEqual([]);
+    // Already over: the same answer as nothing to stop.
+    expect(await (await stop(id)).json()).toEqual({ ok: true, stopped: false });
+  });
+
+  it('someone who does not own the chat stops nothing', async () => {
+    const id = await watch();
+    getChatForOwner.mockResolvedValue(null);
+    expect((await stop(id)).status).toBe(404);
+    expect(await getDataStore().codeProjects.getActivePrSubscription(key())).not.toBeNull();
+  });
+
+  it('a watch that is somebody else’s is left alone', async () => {
+    const id = await watch('bob');
+    expect(await (await stop(id)).json()).toEqual({ ok: true, stopped: false });
+    expect(await getDataStore().codeProjects.getActivePrSubscription(key('bob'))).not.toBeNull();
   });
 });
