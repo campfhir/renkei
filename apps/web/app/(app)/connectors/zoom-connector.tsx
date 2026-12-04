@@ -42,7 +42,7 @@ export default function ZoomConnector({
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="zoom" label="Zoom" size={20} />
-          Zoom (your account)
+          Zoom
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>

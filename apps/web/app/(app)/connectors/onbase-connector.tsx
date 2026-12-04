@@ -36,7 +36,7 @@ export default function OnBaseConnector({
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading nested={nested}>
           <ConnectorIcon capabilityKey="onbase" label="OnBase" size={20} />
-          OnBase (your account)
+          OnBase
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>

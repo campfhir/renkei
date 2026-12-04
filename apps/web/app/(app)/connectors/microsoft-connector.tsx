@@ -55,7 +55,7 @@ export default function MicrosoftConnector({
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="microsoft" label="Microsoft 365" size={20} />
-          Microsoft 365 (your account)
+          Microsoft 365
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>

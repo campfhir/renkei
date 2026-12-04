@@ -32,7 +32,7 @@ export default function OnBaseAdminConnector({
           {/* Resolves to the same Hyland mark as OnBase via connector-logos'
               LOGO_FILE map — same vendor/product, its Administration surface. */}
           <ConnectorIcon capabilityKey="onbase-admin" label="OnBase Administration" size={20} />
-          OnBase Administration (your account)
+          OnBase Administration
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>
