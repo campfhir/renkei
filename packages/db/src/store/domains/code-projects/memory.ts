@@ -204,6 +204,7 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
         status: 'active',
         project_id: subscription.projectId,
         expires_at: subscription.expiresAt,
+        source_branch: subscription.sourceBranch,
       };
       tables.upsert(
         'pr_subscriptions',
@@ -242,6 +243,7 @@ export function memoryCodeProjects(tables: MemoryTables): CodeProjectStore {
         watchReviews: row.watch_reviews,
         autoMerge: row.auto_merge,
         expiresAt: row.expires_at,
+        sourceBranch: row.source_branch,
       }));
     },
     async listExpiredPrSubscriptions(now, limit) {

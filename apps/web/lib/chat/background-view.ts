@@ -39,6 +39,8 @@ export interface BackgroundWatchView {
   id: string;
   prNumber: number;
   repoFullName: string;
+  /** The branch the pull request comes from; null when the watch never kept it. */
+  branch: string | null;
   pipelines: boolean;
   reviews: boolean;
   /** It is merged the moment a pipeline passes. */

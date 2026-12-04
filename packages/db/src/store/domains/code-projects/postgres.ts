@@ -225,6 +225,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
         instruction_sealed: subscription.instructionSealed,
         status: 'active',
         expires_at: subscription.expiresAt,
+        source_branch: subscription.sourceBranch,
       };
       await db()
         .insertInto('pr_subscriptions')
@@ -270,6 +271,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
           'watch_reviews',
           'auto_merge',
           'expires_at',
+          'source_branch',
         ])
         .where('chat_id', '=', chatId)
         .where('status', '=', 'active')
@@ -286,6 +288,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
         watchReviews: row.watch_reviews,
         autoMerge: row.auto_merge,
         expiresAt: new Date(row.expires_at),
+        sourceBranch: row.source_branch,
       }));
     },
     async listExpiredPrSubscriptions(now, limit) {

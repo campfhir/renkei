@@ -62,6 +62,7 @@ async function subscribe(chatId: string | null, prNumber: number, instruction: s
     autoMerge: false,
     instructionSealed: sealed && sealed.ok ? sealed.val : null,
     expiresAt: new Date(Date.now() + 60_000),
+    sourceBranch: null,
   });
   return (await getDataStore().codeProjects.getActivePrSubscription(key))!.id;
 }

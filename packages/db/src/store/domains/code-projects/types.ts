@@ -75,6 +75,8 @@ export interface ChatPrSubscriptionRecord {
   watchReviews: boolean;
   autoMerge: boolean;
   expiresAt: Date;
+  /** The pull request's source branch; null on a watch from before it was kept. */
+  sourceBranch: string | null;
 }
 
 /** An active subscription past its window, with what ending it needs. */
@@ -191,6 +193,7 @@ export interface CodeProjectStore {
       autoMerge: boolean;
       instructionSealed: string | null;
       expiresAt: Date;
+      sourceBranch: string | null;
     }
   ): Promise<void>;
   /** Cancel the subscriber's subscription to one pull request, if any. */

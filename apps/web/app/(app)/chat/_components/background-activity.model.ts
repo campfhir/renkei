@@ -243,9 +243,9 @@ export function agentLine(agent: BackgroundAgentView): string {
   return `${agent.lastTool ? toolDoing(agent.lastTool) : 'Starting'} · step ${agent.steps} of ${agent.maxSteps}`;
 }
 
-/** A watch's heading: the pull request and its repository. */
+/** A watch's heading: the pull request, by its number. */
 export function watchTitle(watch: BackgroundWatchView): string {
-  return `Watching #${watch.prNumber} · ${watch.repoFullName}`;
+  return `PR #${watch.prNumber}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -267,8 +267,9 @@ const CONCLUSIONS: Record<string, string> = {
 };
 
 /**
- * A watch's second line: what is watched, the last thing that arrived (or
- * that nothing has), and when the watch ends if nothing more does.
+ * A watch's second line: what is watched and the last thing that arrived,
+ * or the pull request's branch while nothing has. A watch on reviews also
+ * says when it ends; one on pipelines alone does not.
  */
 export function watchLine(watch: BackgroundWatchView, now: number): string {
   const what =
@@ -277,11 +278,9 @@ export function watchLine(watch: BackgroundWatchView, now: number): string {
       .join(' and ') || 'nothing';
   const last = watch.last
     ? `last: ${watch.last.kind} ${CONCLUSIONS[watch.last.conclusion] ?? watch.last.conclusion}`
-    : 'nothing yet';
-  return (
-    `${what}${watch.mergeWhenGreen ? ', merges when green' : ''} · ${last} · ` +
-    `ends in ${watchLeft(watch.expiresAt, now)}`
-  );
+    : (watch.branch ?? 'nothing yet');
+  const ends = watch.reviews ? ` · ends in ${watchLeft(watch.expiresAt, now)}` : '';
+  return `${what}${watch.mergeWhenGreen ? ', merges when green' : ''} · ${last}${ends}`;
 }
 
 /** Whether a press may go out: one at a time. */

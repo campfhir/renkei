@@ -68,6 +68,7 @@ async function watch(chatId: string | null, prNumber: number, expiresAt: Date, p
     autoMerge: false,
     instructionSealed: null,
     expiresAt,
+    sourceBranch: null,
   });
 }
 

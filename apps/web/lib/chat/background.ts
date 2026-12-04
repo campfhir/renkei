@@ -93,6 +93,7 @@ async function chatWatches(chatId: string): Promise<BackgroundWatchView[]> {
         id: subscription.id,
         prNumber: subscription.prNumber,
         repoFullName: subscription.repoFullName,
+        branch: subscription.sourceBranch,
         pipelines: subscription.watchPipelines,
         reviews: subscription.watchReviews,
         mergeWhenGreen: subscription.autoMerge,

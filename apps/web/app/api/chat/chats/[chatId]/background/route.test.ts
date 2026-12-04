@@ -155,6 +155,7 @@ describe('watched pull requests', () => {
       autoMerge: false,
       instructionSealed: null,
       expiresAt: new Date(Date.now() + 60_000),
+      sourceBranch: 'fix/login',
     });
     return (await store.getActivePrSubscription(key(subscriberSubject)))!.id;
   }
@@ -181,6 +182,7 @@ describe('watched pull requests', () => {
         id,
         prNumber: 42,
         repoFullName: 'acme/site',
+        branch: 'fix/login',
         pipelines: true,
         reviews: false,
         mergeWhenGreen: false,

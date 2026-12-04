@@ -264,6 +264,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           autoMerge,
           instructionSealed,
           expiresAt: new Date(Date.now() + PR_WATCH_WINDOW_MS),
+          sourceBranch: read.pr.sourceBranch,
         });
         recordAuditEvent({
           actorSubject: context.subject,

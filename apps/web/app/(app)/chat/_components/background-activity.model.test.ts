@@ -58,6 +58,7 @@ function watch(id: string, patch: Partial<BackgroundWatchView> = {}): Background
     id,
     prNumber: 42,
     repoFullName: 'acme/site',
+    branch: 'fix/login',
     pipelines: true,
     reviews: false,
     mergeWhenGreen: false,
@@ -270,14 +271,24 @@ describe('watching a pull request', () => {
     expect(pillView(state, NOW)?.label).toBe('watching 2 pull requests. Show details');
   });
 
-  it('opens a row saying what is watched, that nothing has arrived, and when it ends', () => {
+  it('opens a row naming the pull request, what is watched and its branch', () => {
     const state = run([loaded({ watches: [watch('w1')] }), { type: 'toggled' }]);
     expect(state.open).toBe(true);
-    expect(watchTitle(state.watches[0]!)).toBe('Watching #42 · acme/site');
-    expect(watchLine(state.watches[0]!, NOW)).toBe('pipeline · nothing yet · ends in 6 days');
+    expect(watchTitle(state.watches[0]!)).toBe('PR #42');
+    expect(watchLine(state.watches[0]!, NOW)).toBe('pipeline · fix/login');
   });
 
-  it('says the last thing that arrived, a merge when green, and a last day as under a day', () => {
+  it('says the last pipeline in place of the branch, and nothing yet for a watch with no branch kept', () => {
+    const last = {
+      kind: 'pipeline' as const,
+      conclusion: 'success',
+      at: '2026-12-02T14:00:00.000Z',
+    };
+    expect(watchLine(watch('w1', { last }), NOW)).toBe('pipeline · last: pipeline passed');
+    expect(watchLine(watch('w1', { branch: null }), NOW)).toBe('pipeline · nothing yet');
+  });
+
+  it('says when a watch on reviews ends, with the last thing that arrived and a merge when green', () => {
     const line = watchLine(
       watch('w1', {
         reviews: true,

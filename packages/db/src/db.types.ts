@@ -1429,6 +1429,7 @@ export interface PrSubscriptions {
   project_id: string;
   provider: string;
   repo_full_name: string;
+  source_branch: string | null;
   status: Generated<string>;
   subscriber_subject: string;
   updated_at: Generated<Timestamp>;

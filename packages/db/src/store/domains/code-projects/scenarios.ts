@@ -107,6 +107,7 @@ const subscription = (id: string, extra: Record<string, unknown>) => ({
   created_at: at(1),
   updated_at: at(1),
   expires_at: at(20),
+  source_branch: null,
   ...extra,
 });
 const prFixture = {
@@ -381,6 +382,7 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         autoMerge: false,
         instructionSealed: 'sealed-merge-on-green',
         expiresAt: at(30),
+        sourceBranch: 'fix/login',
       };
       await store.codeProjects.savePrSubscription({ ...prKey, prNumber: 9, ...settings });
       await store.codeProjects.savePrSubscription({
@@ -421,7 +423,12 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
       ...prFixture,
       pr_subscriptions: [
         ...prFixture.pr_subscriptions,
-        subscription(uid(1208), { chat_id: CHAT.annCode, pr_number: 3, auto_merge: true }),
+        subscription(uid(1208), {
+          chat_id: CHAT.annCode,
+          pr_number: 3,
+          auto_merge: true,
+          source_branch: 'fix/login',
+        }),
         subscription(uid(1209), { chat_id: CHAT.annCode, pr_number: 5, status: 'expired' }),
       ],
     },
@@ -481,6 +488,7 @@ export const codeProjectScenarios: Scenario<DataStore>[] = [
         autoMerge: false,
         instructionSealed: null,
         expiresAt: at(20),
+        sourceBranch: null,
       });
       return [
         (await store.codeProjects.getActivePrSubscription(prKey))?.expiresAt,

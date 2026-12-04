@@ -66,11 +66,11 @@ test('a chat watching a pull request says so above the message box, and Stop wat
     await expect(pill.locator('[data-background-watches]')).toHaveText('1');
     await expect(pill).toHaveAccessibleName(/watching 1 pull request/);
 
-    // ── Its details: which pull request, what is watched, when it ends ──
+    // ── Its details: which pull request, what is watched, its branch ──
     await pill.click();
     const row = main.locator('[data-background-watch="1"]');
-    await expect(row).toContainText(`Watching #1 · ${repo}`);
-    await expect(row).toContainText('pipeline · nothing yet · ends in 6 days');
+    await expect(row).toContainText('PR #1');
+    await expect(row).toContainText('pipeline · develop');
     await page.screenshot({
       path: path.join(
         import.meta.dirname,
