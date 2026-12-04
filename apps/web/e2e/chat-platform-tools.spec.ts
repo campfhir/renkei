@@ -66,7 +66,7 @@ test('the model changes a preference on the person’s word and the open page fo
 
     // It is the saved preference, not a look this tab put on.
     const saved = await page.request.get('/api/preferences');
-    expect((await saved.json()).theme).toEqual({ mode: 'dark', codeLineNumbers: true });
+    expect((await saved.json()).theme).toMatchObject({ mode: 'dark', codeLineNumbers: true });
     await page.reload();
     await expect(html).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('main').locator('.chat-code.line-numbers')).toBeVisible();

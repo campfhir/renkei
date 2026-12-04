@@ -113,7 +113,8 @@ test('a phone: Download, Add files, the indicator, the tree menu and @ completio
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route('**/files?path=docs%2Fpage-8.md', async (route) => {
+    // A piece of it: the address goes on to say where the piece starts.
+    await page.route('**/files?path=docs%2Fpage-8.md*', async (route) => {
       await held;
       await route.continue();
     });
