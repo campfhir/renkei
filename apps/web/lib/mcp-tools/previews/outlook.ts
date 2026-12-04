@@ -11,7 +11,7 @@
 
 import type { Attendee } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder } from './card';
-import { count, named, record, strings, text, yes } from './card';
+import { count, named, record, ref, strings, text, yes } from './card';
 import { parseRecurrence } from '../outlook/recurrence';
 
 const OUTLOOK = 'Outlook';
@@ -52,6 +52,24 @@ function messageOf(names: Names, messageId: unknown): { quoted: string; plain: s
   return subject
     ? { quoted: `“${subject}”`, plain: `“${subject}”` }
     : { quoted: 'a message', plain: '1 message' };
+}
+
+/** The follow-up a flag call carries, as the rows a person reads: the dates, then the reminder. */
+function followUpRows(args: Record<string, unknown>): { label: string; value: string }[] {
+  const start = text(args.startDate);
+  const due = text(args.dueDate);
+  const zone = text(args.timezone);
+  const dated = (value: string) => (zone ? `${value} (${zone})` : value);
+  return [
+    ...(start && due && start !== due ? [{ label: 'Start', value: dated(start) }] : []),
+    ...(due || start ? [{ label: 'Due', value: dated(due || start) }] : []),
+    ...(text(args.reminderAt) ? [{ label: 'Reminder', value: text(args.reminderAt) }] : []),
+  ];
+}
+
+/** The category a call names by id: its looked-up name, else '' (never the id). */
+function categoryOf(names: Names, categoryId: unknown): string {
+  return named(names, 'category', categoryId);
 }
 
 /** The messages a bulk job was given by id: the first few subjects, then a count. */
@@ -201,7 +219,14 @@ export const OUTLOOK_PREVIEWS: Record<string, PreviewBuilder> = {
       subtitle: OUTLOOK,
       confirmLabel:
         mode === 'flag' ? 'Flag message' : mode === 'complete' ? 'Mark complete' : 'Clear flag',
-      body: { kind: 'mailbox', mode, messages: message.plain },
+      body: {
+        kind: 'mailbox',
+        mode,
+        messages: message.plain,
+        ...(mode === 'flag' && followUpRows(args).length > 0
+          ? { filters: followUpRows(args) }
+          : {}),
+      },
     };
   },
 
@@ -222,6 +247,51 @@ export const OUTLOOK_PREVIEWS: Record<string, PreviewBuilder> = {
         remove: strings(args.remove),
         replace: strings(args.replace),
       },
+    },
+  }),
+
+  outlook_create_category: (args) => ({
+    verb: 'Create',
+    icon: 'tag',
+    title: `Create the category ${text(args.displayName)}`,
+    subtitle: OUTLOOK,
+    confirmLabel: 'Create category',
+    body: {
+      kind: 'change',
+      subject: ref(text(args.displayName), 'A new category in your mailbox'),
+      rows: [{ label: 'Colour', value: text(args.color) || 'none' }],
+    },
+  }),
+
+  outlook_update_category: (args, names) => ({
+    verb: 'Recolour',
+    icon: 'tag',
+    title: categoryOf(names, args.categoryId)
+      ? `Change the colour of the category ${categoryOf(names, args.categoryId)}`
+      : 'Change a category’s colour',
+    subtitle: OUTLOOK,
+    confirmLabel: 'Save colour',
+    body: {
+      kind: 'change',
+      subject: ref(categoryOf(names, args.categoryId) || 'A category', 'Category'),
+      rows: [{ label: 'Colour', value: text(args.color) }],
+    },
+  }),
+
+  outlook_delete_category: (args, names) => ({
+    verb: 'Delete',
+    tone: 'danger',
+    icon: 'trash',
+    title: categoryOf(names, args.categoryId)
+      ? `Delete the category ${categoryOf(names, args.categoryId)}`
+      : 'Delete a category',
+    subtitle: OUTLOOK,
+    confirmLabel: 'Delete category',
+    body: {
+      kind: 'change',
+      subject: ref(categoryOf(names, args.categoryId) || 'A category', 'Category'),
+      rows: [],
+      notes: ['Messages already tagged with it keep the name, without its colour.'],
     },
   }),
 
@@ -323,6 +393,7 @@ export const OUTLOOK_PREVIEWS: Record<string, PreviewBuilder> = {
               ]
             : []),
           ...(text(args.flagStatus) ? [{ label: 'Flag', value: text(args.flagStatus) }] : []),
+          ...(action === 'flag' ? followUpRows(args) : []),
           ...strings(args.add).map((value) => ({ label: 'Add category', value })),
           ...strings(args.remove).map((value) => ({ label: 'Remove category', value })),
           ...strings(args.replace).map((value) => ({ label: 'Set category', value })),

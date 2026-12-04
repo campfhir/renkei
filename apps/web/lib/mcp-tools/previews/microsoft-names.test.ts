@@ -19,6 +19,7 @@ const PERMISSION = 'aTowIy5mfG1lbWJlcnNoaXB8YWxpY2VAZXhhbXBsZS5jb20';
 const PAGE = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
 const MESSAGE = 'AAMkAGI2THVSAAA=';
 const GRAPH_FOLDER = 'AAMkAGI2TG93AAA=';
+const CATEGORY = '5a9a6aa8-b65f-4357-b1f9-60c6bf6330d8';
 const NOTEBOOK = '1-ab12cd34-5678-90ef-aaaa-bbbbccccdddd';
 const SECTION = '1-eeee1111-2222-3333-4444-555566667777';
 const CHAT = '19:abcdef0123456789@thread.v2';
@@ -35,6 +36,7 @@ const ids = [
   PAGE,
   MESSAGE,
   GRAPH_FOLDER,
+  CATEGORY,
   NOTEBOOK,
   SECTION,
   CHAT,
@@ -248,6 +250,48 @@ describe('Outlook mailbox cards', () => {
         names
       )
     ).toContain('Inside Projects');
+  });
+
+  it('shows a flag’s follow-up dates and reminder, and nothing extra without them', () => {
+    const flag = card(OUTLOOK_PREVIEWS, 'outlook_flag_message');
+    const dated = flag(
+      {
+        messageId: MESSAGE,
+        status: 'flagged',
+        startDate: '2026-12-08',
+        dueDate: '2026-12-10',
+        timezone: 'America/Chicago',
+        reminderAt: '2026-12-10T09:00:00-06:00',
+      },
+      names
+    );
+    expect(dated).toContain('{"label":"Start","value":"2026-12-08 (America/Chicago)"}');
+    expect(dated).toContain('{"label":"Due","value":"2026-12-10 (America/Chicago)"}');
+    expect(dated).toContain('{"label":"Reminder","value":"2026-12-10T09:00:00-06:00"}');
+    expect(flag({ messageId: MESSAGE, status: 'flagged', dueDate: '2026-12-10' })).toContain(
+      '"filters":[{"label":"Due","value":"2026-12-10"}]'
+    );
+    expect(flag({ messageId: MESSAGE, status: 'flagged' }, names)).not.toContain('filters');
+  });
+
+  it('names the category a colour change or a delete is for, never its id', () => {
+    const named = { [nameKey('category', CATEGORY)]: 'Waiting on reply' };
+    expect(
+      card(OUTLOOK_PREVIEWS, 'outlook_update_category')(
+        { categoryId: CATEGORY, color: 'dark blue' },
+        named
+      )
+    ).toContain('Change the colour of the category Waiting on reply');
+    expect(
+      card(OUTLOOK_PREVIEWS, 'outlook_delete_category')({ categoryId: CATEGORY }, named)
+    ).toContain('Delete the category Waiting on reply');
+    expect(
+      card(OUTLOOK_PREVIEWS, 'outlook_create_category')({ displayName: 'Urgent', color: 'red' })
+    ).toContain('Create the category Urgent');
+    clean(
+      card(OUTLOOK_PREVIEWS, 'outlook_update_category')({ categoryId: CATEGORY, color: 'red' })
+    );
+    clean(card(OUTLOOK_PREVIEWS, 'outlook_delete_category')({ categoryId: CATEGORY }));
   });
 
   it('keeps well-known folder names readable and never shows an id on fallback', () => {

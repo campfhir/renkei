@@ -47,8 +47,9 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
     scopes: ['Mail.ReadWrite'],
     label: 'Mark, flag & categorize mail',
     hint:
-      'outlook_mark_message, outlook_flag_message, outlook_categorize_message, ' +
-      'outlook_move_message — changes message state/location, never content. Off by default: ' +
+      'outlook_mark_message, outlook_flag_message (with follow-up dates and a reminder), ' +
+      'outlook_categorize_message, outlook_move_message — changes message state/location, ' +
+      'never content. Off by default: ' +
       'add Mail.ReadWrite as a delegated Microsoft Graph permission on the Entra app ' +
       'registration before checking this, or Microsoft will reject the consent. Anyone already ' +
       "connected needs to reconnect afterward — a user's existing grant only carries the scopes " +
@@ -69,6 +70,24 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
       "connected needs to reconnect afterward — a user's existing grant only carries the scopes " +
       'they consented to at connect time.',
     userHint: 'Create, rename and delete folders in your mailbox.',
+    group: 'mail',
+    defaultChecked: false,
+  },
+  {
+    id: 'MailboxSettings.ReadWrite',
+    scopes: ['MailboxSettings.ReadWrite'],
+    label: 'Manage mail categories',
+    hint:
+      'outlook_list_categories, outlook_create_category, outlook_update_category, ' +
+      'outlook_delete_category — the mailbox’s category list (names and colours); tagging a ' +
+      'message with a category is Mail.ReadWrite, above. Microsoft has no narrower permission ' +
+      'for the list: this one also covers the mailbox’s other settings (automatic replies, ' +
+      'time zone, working hours), which Renkei does not touch. Off by default: add ' +
+      'MailboxSettings.ReadWrite as a delegated Microsoft Graph permission on the Entra app ' +
+      'registration before checking this, or Microsoft will reject the consent. Anyone already ' +
+      "connected needs to reconnect afterward — a user's existing grant only carries the scopes " +
+      'they consented to at connect time.',
+    userHint: 'See, create, recolour and delete the categories in your mailbox.',
     group: 'mail',
     defaultChecked: false,
   },

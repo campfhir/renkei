@@ -712,13 +712,31 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     category: 'updated',
     entity: 'email',
     label: 'Flagged an email',
-    short: 'Flagged or unflagged an email',
+    short: 'Flagged or unflagged an email, or set its follow-up',
   },
   outlook_categorize_message: {
     category: 'updated',
     entity: 'email',
     label: 'Categorised an email',
     short: 'Categorised an email',
+  },
+  outlook_create_category: {
+    category: 'created',
+    entity: 'category',
+    label: 'Created an email category',
+    short: 'Created an email category',
+  },
+  outlook_update_category: {
+    category: 'updated',
+    entity: 'category',
+    label: 'Recoloured an email category',
+    short: 'Changed an email category’s colour',
+  },
+  outlook_delete_category: {
+    category: 'deleted',
+    entity: 'category',
+    label: 'Deleted an email category',
+    short: 'Deleted an email category',
   },
   outlook_mark_message: {
     category: 'updated',

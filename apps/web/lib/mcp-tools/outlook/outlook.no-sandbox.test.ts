@@ -40,6 +40,8 @@ jest.mock('@renkei/db', () => ({
     ),
 }));
 jest.mock('@renkei/connector-microsoft', () => ({
+  ...jest.requireActual('@renkei/connector-microsoft/src/mail-flag'),
+  ...jest.requireActual('@renkei/connector-microsoft/src/mail-categories'),
   ...jest.requireActual('@renkei/connector-microsoft/src/fetch'),
   GRAPH_BASE_URL: 'https://graph.microsoft.com/v1.0',
 }));
@@ -107,6 +109,10 @@ const TOOLS = [
   'outlook_mark_message',
   'outlook_flag_message',
   'outlook_categorize_message',
+  'outlook_list_categories',
+  'outlook_create_category',
+  'outlook_update_category',
+  'outlook_delete_category',
   'outlook_move_message',
   'outlook_start_bulk_mail_job',
   'outlook_get_bulk_mail_job',
