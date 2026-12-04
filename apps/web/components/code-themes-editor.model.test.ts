@@ -244,9 +244,9 @@ describe('importing a theme file', () => {
 
   it('is sent whole when saved', () => {
     const state = after(person(), chosen('a1', 'Mocha', 'dark'));
-    const body = themesRequest(state).body as { theme: PersonCodeThemes };
-    expect(body.theme.codeThemes).toEqual(state.themes);
-    expect(body.theme.darkCodeTheme).toBe('own:a1');
+    expect(themesRequest(state).body).toMatchObject({
+      theme: { codeThemes: state.themes, darkCodeTheme: 'own:a1' },
+    });
   });
 });
 
@@ -306,10 +306,11 @@ describe('rules by extension', () => {
       ref: 'builtin:dracula',
     });
     expect(themesProblem(state)).toBeNull();
-    const body = themesRequest(state).body as { theme: PersonCodeThemes };
-    expect(body.theme.codeThemeRules).toEqual([
-      { extensions: ['sql', 'ddl'], light: null, dark: 'builtin:dracula' },
-    ]);
+    expect(themesRequest(state).body).toMatchObject({
+      theme: {
+        codeThemeRules: [{ extensions: ['sql', 'ddl'], light: null, dark: 'builtin:dracula' }],
+      },
+    });
   });
 
   it('the preview draws the rule’s extensions in its theme', () => {
