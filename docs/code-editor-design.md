@@ -122,11 +122,11 @@ the admin script editor does it (self-hosted, `editor.worker` only; Monaco's
 own TypeScript worker is kept off the pane's models — there is no
 project-wide type information on the client, so its single-file service
 would only mislead). Language intelligence comes from the sandbox worker
-instead: see **Language servers** below. Syntax colouring uses Monaco's
-built-in tokenizers by file extension, in
-two themes (`renkei-light`, `renkei-dark`, `lib/monaco/setup.ts`) that carry
-the chat's code palette so a file and the same code quoted in a reply read
-alike. On a coarse pointer (a phone) Monaco is replaced by a plain monospace
+instead: see **Language servers** below. Syntax colouring is not Monaco's
+own: its tokenizers are the TextMate grammars, and its themes the VS Code
+themes, of the app's one highlighter (`lib/monaco/textmate.ts`; see "Code
+themes" in `docs/chat.md`), so a file and the same code quoted in a reply
+read alike. On a coarse pointer (a phone) Monaco is replaced by a plain monospace
 `<textarea>` with a line-number column and a row of accessory keys above
 the keyboard (tab, braces, parens, arrow, semicolon, quote, undo — artboard
 6): Monaco on a phone keyboard is a known bad time, and a textarea saves

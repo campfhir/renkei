@@ -22,7 +22,13 @@ export type ToastCorner = 'bottom-left' | 'bottom-right';
  */
 export { ACT_CATEGORIES, type ActCategory } from '@renkei/tool-outcomes';
 
-import { parseCodeThemeList, parseCodeThemeRef, type CodeTheme } from './code-themes';
+import {
+  parseCodeThemeList,
+  parseCodeThemeRef,
+  parseCodeThemeRules,
+  type ImportedCodeTheme,
+  type CodeThemeRule,
+} from './code-themes';
 
 /** Code themes are part of the theme preferences; one import serves a page that needs both. */
 export * from './code-themes';
@@ -550,18 +556,24 @@ export interface ThemePrefs {
    */
   codeLineNumbers: boolean;
   /**
-   * Code themes this person made (code-themes.ts), beside the
-   * organization's. Empty by default.
+   * VS Code themes this person imported (code-themes.ts), beside the
+   * organization's and the predefined ones. Empty by default.
    */
-  codeThemes: CodeTheme[];
+  codeThemes: ImportedCodeTheme[];
   /**
    * The theme code is drawn in on a light page and on a dark one:
-   * `org:<id>` for one of the organization's, `own:<id>` for one of
-   * `codeThemes`. Null, the default, follows the organization's default
+   * `builtin:<id>` for a predefined theme, `org:<id>` for one of the
+   * organization's, `own:<id>` for one of `codeThemes`. Null, the default, follows the organization's default
    * for that scheme, as does a pick whose theme has since been deleted.
    */
   lightCodeTheme: string | null;
   darkCodeTheme: string | null;
+  /**
+   * A different theme for files of some extensions (`.sql` in one theme,
+   * the rest in the usual one), each named as a pick is. Empty by
+   * default; the organization's rules apply where these say nothing.
+   */
+  codeThemeRules: CodeThemeRule[];
 }
 
 export const DEFAULT_THEME_PREFS: ThemePrefs = {
@@ -570,6 +582,7 @@ export const DEFAULT_THEME_PREFS: ThemePrefs = {
   codeThemes: [],
   lightCodeTheme: null,
   darkCodeTheme: null,
+  codeThemeRules: [],
 };
 
 /** Survives whatever jsonb hands back; anything unrecognisable is 'auto'/off. */
@@ -585,6 +598,7 @@ export function parseThemePrefs(stored: unknown): ThemePrefs {
     codeThemes: parseCodeThemeList(raw.codeThemes),
     lightCodeTheme: parseCodeThemeRef(raw.lightCodeTheme),
     darkCodeTheme: parseCodeThemeRef(raw.darkCodeTheme),
+    codeThemeRules: parseCodeThemeRules(raw.codeThemeRules),
   };
 }
 

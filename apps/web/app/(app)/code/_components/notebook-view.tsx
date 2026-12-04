@@ -27,7 +27,8 @@
 
 import { useEffect, useMemo, useReducer, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { highlightedTokens } from '@/components/code-tokens';
+import { codeText as drawnText, useCodeTokens } from '@/components/code-tokens';
+import { languageExtensions } from '@/lib/chat/code-languages';
 import { Icon, ICONS } from '@/components/icons';
 import {
   cellSource,
@@ -41,7 +42,6 @@ import {
   type NotebookCell,
   type NotebookOutput,
 } from '@/lib/code/notebook';
-import { highlighterLanguageFor } from '@/lib/code/language';
 import Markdown from '../../chat/_components/markdown';
 import NotebookHtml from './notebook-html';
 import {
@@ -609,11 +609,8 @@ function Cell({
   onRemove: () => void;
   onEdit: (open: boolean) => void;
 }) {
-  const grammar = highlighterLanguageFor(language);
-  const tokens = useMemo(
-    () => (cell.type === 'code' ? highlightedTokens(cell.source, grammar) : null),
-    [cell, grammar]
-  );
+  const extensions = useMemo(() => languageExtensions(language), [language]);
+  const drawn = useCodeTokens(cell.type === 'code' ? cell.source : '', language, extensions);
   const label = cell.type === 'code' ? `code cell ${cell.number}` : 'text cell';
 
   const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -775,7 +772,8 @@ function Cell({
         <div className="min-w-0 flex-1">
           {touch ? actions : null}
           <div
-            className={`code-tokens relative rounded-md border bg-gray-50 dark:bg-gray-900 ${
+            {...drawn.surface}
+            className={`${drawn.surface.className ?? ''} relative rounded-md border bg-gray-50 dark:bg-gray-900 ${
               status === 'failed'
                 ? 'border-red-300 dark:border-red-800'
                 : status === 'running'
@@ -786,7 +784,7 @@ function Cell({
             {touch ? null : actions}
             {/* The colours: the same text, drawn under the box that is typed in. */}
             <pre aria-hidden={!readOnly || undefined} className={`${codeText} min-h-9`}>
-              {tokens ?? cell.source}
+              {drawnText(drawn, cell.source)}
               {'\n'}
             </pre>
             {readOnly ? null : (

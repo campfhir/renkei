@@ -12,25 +12,23 @@
  * instead of squeezing every column into a few characters' width. Copying
  * a selection that spans a table writes it back out as a Markdown table.
  *
- * A fenced code block is coloured by the grammar its fence names —
- * lowlight's common set plus the extras in lib/chat/code-grammars.ts,
- * under the aliases in lib/chat/code-languages.ts, so `postgres`, `ts`,
- * `yml` and `env` all colour — and shown as a card: a header naming the
- * language, the code beneath, and a small Copy affordance under it that
- * is always there (a hover-only button is no button on a phone). Untagged
- * fences are never guessed at; a listing coloured as the wrong language
- * misleads. Token colors live in globals.css under `.chat-markdown` for
- * both schemes.
+ * A fenced code block is coloured by the grammar its fence names — the
+ * app's one highlighter (components/code-tokens.tsx: TextMate grammars,
+ * the person's VS Code theme), under the extra words in
+ * lib/chat/code-languages.ts, so `postgres`, `ts`, `yml` and `env` all
+ * colour — and shown as a card: a header naming the language, the code
+ * beneath on the theme's own background, and a small Copy affordance
+ * under it that is always there (a hover-only button is no button on a
+ * phone). Untagged fences are never guessed at; a listing coloured as the
+ * wrong language misleads.
  *
  * Line numbers are this person's Appearance preference
- * (useCodeLineNumbers, off by default). Every fenced block is split into
- * one <span class="chat-code-line"> per line regardless — a `hljs-…` span
- * that crosses a line break is reopened on each side of it — because a
- * literal "\n" text node is what the split removes; a CSS counter
- * numbers those spans when the preference is on. Nothing about a line's
- * number is ever a text node, so it never rides along with the code when
- * a person copies it, by the button below the block or by selecting the
- * text themselves.
+ * (useCodeLineNumbers, off by default). Every fenced block is drawn as
+ * one <span class="chat-code-line"> per line regardless, with no "\n"
+ * between them; a CSS counter numbers those spans when the preference is
+ * on. Nothing about a line's number is ever a text node, so it never
+ * rides along with the code when a person copies it, by the button below
+ * the block or by selecting the text themselves.
  *
  * `variant="user"` is the same renderer for the person's own prompt
  * (message-list.tsx's UserMessage), so a fence or a backtick they typed
@@ -43,19 +41,22 @@
  * any fenced block, where a trailing space would corrupt the code.
  */
 
-import { isValidElement, useState, type ReactNode } from 'react';
+import { isValidElement, useMemo, useState, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { looksLikeSvg } from '@/lib/svg-image';
 import SvgSaveButtons from './svg-save-buttons';
 import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
 import { Icon, ICONS } from '@/components/icons';
 import { useCodeLineNumbers } from '@/components/code-display-context';
 import { useOpenFileLink } from '@/components/file-link-context';
 import { fileLinkLabel, parseFileLink } from '@/lib/chat/file-links';
-import { CODE_GRAMMARS } from '@/lib/chat/code-grammars';
 import { classifyImageSource } from '@/lib/chat/markdown-image-source';
-import { CODE_ALIASES, languageFromClassName, languageLabel } from '@/lib/chat/code-languages';
+import { tokenSpans, useCodeTokens } from '@/components/code-tokens';
+import {
+  languageExtensions,
+  languageFromClassName,
+  languageLabel,
+} from '@/lib/chat/code-languages';
 import { copySelectionWithMarkdownTables } from './copy-tables-as-markdown';
 
 /** The slice of a hast node this file walks; hast's own types aren't a direct dependency. */
@@ -119,93 +120,33 @@ function rehypeTableLabels() {
   };
 }
 
-/**
- * A hast element's own line, split at every "\n" a text node under it
- * carries. `lines[0]` continues whatever line was already open before
- * this node; `lines[last]` is left open for whatever follows; anything
- * in between is a line this node completed entirely on its own (a
- * multi-line string token, say). Every non-empty line is wrapped in a
- * clone of the node itself, so a `hljs-…` span reopens on each line it
- * crosses and keeps its colour.
- */
-function splitHastLines(node: HastNode): HastNode[][] {
-  if (node.type === 'text') {
-    return (node.value ?? '')
-      .split('\n')
-      .map((part) => (part ? [{ type: 'text', value: part }] : []));
-  }
-  const children = node.children ?? [];
-  if (node.type !== 'element' || children.length === 0) return [[node]];
-  const lines = mergeHastLines(children);
-  return lines.map((line) => (line.length > 0 ? [{ ...node, children: line }] : []));
-}
-
-/** Children split into lines and merged back together, one node's worth at a time. */
-function mergeHastLines(children: HastNode[]): HastNode[][] {
-  const lines: HastNode[][] = [[]];
-  for (const child of children) {
-    const childLines = splitHastLines(child);
-    lines[lines.length - 1] = [...lines[lines.length - 1], ...childLines[0]];
-    for (let index = 1; index < childLines.length; index++) lines.push(childLines[index]);
-  }
-  return lines;
-}
-
-/**
- * A fenced block's `<code>` children, one line per entry. A fenced
- * block's text ends in the newline before the closing fence — that
- * trailing split is the end of the block, not a blank line to number.
- */
-function codeLines(children: HastNode[]): HastNode[][] {
-  const lines = mergeHastLines(children);
-  if (lines.length > 1 && lines[lines.length - 1].length === 0) lines.pop();
-  return lines;
-}
-
-/**
- * Rehype plugin: wraps every fenced block's code in one
- * <span class="chat-code-line"> per line (see the file header). Inline
- * code — a single backtick, never inside a <pre> — is left untouched.
- */
-function rehypeCodeLines() {
-  return (tree: HastNode) => {
-    const walk = (node: HastNode) => {
-      if (node.tagName === 'pre') {
-        const code = (node.children ?? []).find((child) => child.tagName === 'code');
-        if (code) {
-          code.children = codeLines(code.children ?? []).map((line) => ({
-            type: 'element',
-            tagName: 'span',
-            properties: { className: ['chat-code-line'] },
-            children: line,
-          }));
-        }
-        return;
-      }
-      for (const child of node.children ?? []) walk(child);
-    };
-    walk(tree);
-  };
-}
-
-/** Whether a React element is one line of a fenced block (see rehypeCodeLines). */
-function isCodeLine(className: unknown): boolean {
-  const classes = Array.isArray(className) ? className.join(' ') : className;
-  return typeof classes === 'string' && classes.split(/\s+/).includes('chat-code-line');
-}
-
 function CodeBlock({ children }: { children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
   const lineNumbers = useCodeLineNumbers();
   const text = textOf(children);
-  const label = languageLabel(languageOf(children));
+  const language = languageOf(children);
+  const label = languageLabel(language);
   const svg = looksLikeSvg(text);
+  // A fenced block's text ends in the newline before the closing fence:
+  // the end of the block, not a blank line to number.
+  const code = text.endsWith('\n') ? text.slice(0, -1) : text;
+  const extensions = useMemo(() => languageExtensions(language), [language]);
+  const drawn = useCodeTokens(code, language, extensions);
+  const lines = useMemo(() => code.split('\n'), [code]);
   return (
     <div className={lineNumbers ? 'chat-code line-numbers' : 'chat-code'}>
       <div className="chat-code-head">
         <span className="chat-code-lang">{label ?? ''}</span>
       </div>
-      <pre>{children}</pre>
+      <pre {...drawn.surface}>
+        <code>
+          {lines.map((line, index) => (
+            <span key={index} className="chat-code-line">
+              {drawn.lines ? tokenSpans(drawn.lines[index] ?? []) : line}
+            </span>
+          ))}
+        </code>
+      </pre>
       <div className="chat-code-foot">
         {svg ? (
           <SvgSaveButtons
@@ -247,21 +188,12 @@ function languageOf(node: ReactNode): string | undefined {
   return languageFromClassName(node.props.className) ?? languageOf(node.props.children);
 }
 
-/**
- * The text inside a highlighted <code> tree, for the copy button — each
- * chat-code-line (see rehypeCodeLines) puts its own newline back, since
- * splitting the block into lines is what took the literal "\n" out.
- */
+/** The text inside a fenced block's <code>, as the fence held it. */
 function textOf(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join('');
-  if (typeof node === 'object' && 'props' in node) {
-    const props: { children?: ReactNode; className?: unknown } =
-      typeof node.props === 'object' && node.props !== null ? node.props : {};
-    const text = textOf(props.children);
-    return isCodeLine(props.className) ? `${text}\n` : text;
-  }
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
   return '';
 }
 
@@ -368,11 +300,7 @@ export default function Markdown({
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[
-          [rehypeHighlight, { detect: false, languages: CODE_GRAMMARS, aliases: CODE_ALIASES }],
-          rehypeCodeLines,
-          rehypeTableLabels,
-        ]}
+        rehypePlugins={[rehypeTableLabels]}
         skipHtml
         components={MARKDOWN_COMPONENTS}
       >

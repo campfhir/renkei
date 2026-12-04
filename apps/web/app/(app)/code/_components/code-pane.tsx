@@ -29,9 +29,8 @@ import { LoadingLine } from '@/components/skeleton';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import { unifiedDiff } from '@/lib/code/text-diff';
-import { highlighterLanguageFor } from '@/lib/code/language';
-import { languageLabel } from '@/lib/chat/code-languages';
-import { highlightedTokens } from '@/components/code-tokens';
+import { codeExtensions, languageLabel } from '@/lib/chat/code-languages';
+import { codeText, useCodeTokens } from '@/components/code-tokens';
 import { isNotebookPath } from '@/lib/code/notebook';
 import CodeEditor from './code-editor';
 import CommitDialog, { FileDiffInline } from './commit-dialog';
@@ -789,14 +788,10 @@ function CompareModal({ file, onClose }: { file: CodePaneFile; onClose: () => vo
     () => unifiedDiff(file.path, theirs, file.text),
     [file.path, theirs, file.text]
   );
-  const grammar = highlighterLanguageFor(file.language);
-  const sides = useMemo(
-    () =>
-      diff === null
-        ? [highlightedTokens(theirs, grammar), highlightedTokens(file.text, grammar)]
-        : null,
-    [diff, theirs, file.text, grammar]
-  );
+  const extensions = useMemo(() => codeExtensions({ path: file.path }), [file.path]);
+  // Drawn side by side only when the two are too far apart to diff.
+  const left = useCodeTokens(diff === null ? theirs : '', file.language, extensions);
+  const right = useCodeTokens(diff === null ? file.text : '', file.language, extensions);
   return (
     <Modal title={`Compare ${nameOf(file.path)}`} onClose={onClose} size="wide">
       <p className="mb-2 text-xs text-gray-500">
@@ -805,8 +800,15 @@ function CompareModal({ file, onClose }: { file: CodePaneFile; onClose: () => vo
       <div className="max-h-[70vh] overflow-y-auto">
         {diff === null ? (
           <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-            <pre className="chat-pre max-h-[65vh] overflow-auto">{sides?.[0] ?? theirs}</pre>
-            <pre className="chat-pre max-h-[65vh] overflow-auto">{sides?.[1] ?? file.text}</pre>
+            {[[left, theirs] as const, [right, file.text] as const].map(([drawn, text], index) => (
+              <pre
+                key={index}
+                {...drawn.surface}
+                className={`chat-pre max-h-[65vh] overflow-auto ${drawn.surface.className ?? ''}`}
+              >
+                {codeText(drawn, text)}
+              </pre>
+            ))}
           </div>
         ) : diff === '' ? (
           <p className="text-xs text-gray-500">The two are the same now.</p>

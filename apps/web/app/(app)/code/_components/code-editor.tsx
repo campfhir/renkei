@@ -16,11 +16,11 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, type KeyboardEvent, type UIEvent } from 'react';
-import { highlightedTokens } from '@/components/code-tokens';
+import { codeText, useCodeTokens } from '@/components/code-tokens';
 import { LoadingLine } from '@/components/skeleton';
-import { highlighterLanguageFor } from '@/lib/code/language';
 import type { LanguageServersHandle } from './use-language-servers';
 import type { CodePaneHandle } from './use-code-pane';
+import { codeExtensions } from '@/lib/chat/code-languages';
 import { offsetOfPlace } from '@/lib/chat/file-links';
 
 const CodeMonaco = dynamic(() => import('./code-monaco'), {
@@ -88,10 +88,8 @@ function TextAreaEditor({
     element.scrollTop = Math.max(0, (place.line - 1) * lineHeight - element.clientHeight / 3);
     // The effect runs for a new press (`seq`), not for every keystroke after it.
   }, [placeSeq]);
-  const tokens = useMemo(
-    () => highlightedTokens(value, highlighterLanguageFor(language)),
-    [value, language]
-  );
+  const extensions = useMemo(() => codeExtensions({ path }), [path]);
+  const drawn = useCodeTokens(value, language, extensions);
   // The backdrop follows the text area's scroll, never the other way round.
   const onScroll = (event: UIEvent<HTMLTextAreaElement>) => {
     const pre = backdrop.current;
@@ -128,8 +126,13 @@ function TextAreaEditor({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="relative min-h-0 flex-1 bg-white dark:bg-gray-950">
-        <pre ref={backdrop} aria-hidden className="code-area-backdrop code-tokens">
-          {tokens}
+        <pre
+          ref={backdrop}
+          aria-hidden
+          {...drawn.surface}
+          className={`code-area-backdrop ${drawn.surface.className ?? ''}`}
+        >
+          {codeText(drawn, value)}
           {'\n'}
         </pre>
         <textarea

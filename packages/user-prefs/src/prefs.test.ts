@@ -28,7 +28,6 @@ import {
   parseConnectorPrefs,
   DEFAULT_CONNECTOR_PREFS,
   parseThemePrefs,
-  BUILT_IN_CODE_THEMES,
   DEFAULT_THEME_PREFS,
   parseVoicePrefs,
   DEFAULT_VOICE_PREFS,
@@ -371,26 +370,42 @@ describe('parseThemePrefs', () => {
     });
   });
 
-  it('keeps the person’s own code themes and a pick for each scheme', () => {
+  it('keeps the themes the person imported and a pick for each scheme', () => {
     const dusk = {
       id: 'dusk',
       name: 'Dusk',
       scheme: 'dark',
-      colors: BUILT_IN_CODE_THEMES.dark.colors,
+      theme: {
+        type: 'dark',
+        colors: { 'editor.background': '#101010' },
+        tokenColors: [{ scope: 'comment', settings: { foreground: '#888888' } }],
+        semanticTokenColors: {},
+      },
     };
+    // A theme from before themes were VS Code themes is not one any more.
+    const old = { id: 'old', name: 'Old', scheme: 'dark', colors: { comments: '#888888' } };
     expect(
       parseThemePrefs({
-        codeThemes: [dusk, 'junk'],
-        lightCodeTheme: 'org:renkei-light',
+        codeThemes: [dusk, old, 'junk'],
+        lightCodeTheme: 'builtin:github-light',
         darkCodeTheme: 'own:dusk',
       })
     ).toEqual({
       ...DEFAULT_THEME_PREFS,
       codeThemes: [dusk],
-      lightCodeTheme: 'org:renkei-light',
+      lightCodeTheme: 'builtin:github-light',
       darkCodeTheme: 'own:dusk',
     });
-    // A pick that is not `org:<id>` or `own:<id>` follows the organization.
+    // Rules by extension are kept; one with no usable extension is dropped.
+    expect(
+      parseThemePrefs({
+        codeThemeRules: [
+          { extensions: ['.SQL'], light: null, dark: 'own:dusk' },
+          { extensions: [] },
+        ],
+      }).codeThemeRules
+    ).toEqual([{ extensions: ['sql'], light: null, dark: 'own:dusk' }]);
+    // A pick that is not `builtin:<id>`, `org:<id>` or `own:<id>` follows the organization.
     expect(parseThemePrefs({ lightCodeTheme: 'dusk', darkCodeTheme: 3 })).toEqual(
       DEFAULT_THEME_PREFS
     );

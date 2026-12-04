@@ -999,9 +999,9 @@ input[type='number']::-webkit-inner-spin-button {
  * there rather than only on hover, which is what makes it usable on a
  * phone. The label and Copy sit directly on the page/bubble behind them,
  * not a bar of their own. `.chat-code-line` is every physical line of
- * the code (see markdown.tsx's rehypeCodeLines) — always its own block,
- * whether or not the line-number gutter is showing, because splitting
- * the block into lines is what took its literal "\n" characters out.
+ * the code (see markdown.tsx's CodeBlock) — always its own block,
+ * whether or not the line-number gutter is showing: the lines are drawn
+ * with no "\n" between them.
  * The gutter itself is a CSS counter, `.line-numbers` only: pure
  * generated content, so it is never part of a selection or a copy.
  */
@@ -1073,112 +1073,90 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 /*
- * Code colours — one palette, named here once and swapped for the dark
- * scheme in the two dark blocks below. The chat's Markdown blocks, the
- * tool-call panes (.chat-pre) and the code pane's touch-screen editor
- * (.code-tokens) all carry the highlighter's `hljs-…` classes and share
- * it. These values are the built-in code themes; the theme a person or
- * the organization chose is written over them, under these same
- * selectors, by the app layout (components/code-theme-style.tsx), and
- * lib/monaco/setup.ts gives Monaco the same colours. One variable per
- * role in @renkei/user-prefs' CODE_COLOR_ROLES. The person's own prompt
- * bubble keeps a palette of its own on a light page (further down).
+ * Code colours. Code is coloured by the app's one highlighter
+ * (components/code-tokens.tsx: TextMate grammars, VS Code themes), in a
+ * light and a dark theme at once: the element that holds the code
+ * (`.code-themed`) carries both themes' background and foreground as
+ * variables, and every token (`.tk`) both its colours and font styles.
+ * The rules here pick the pair for the page's scheme, so switching scheme
+ * redraws nothing. `data-code-scheme` holds a surface to one scheme
+ * whatever the page's — the samples on the themes screen. The class is
+ * repeated to outweigh the surfaces' own backgrounds (`.chat-markdown
+ * pre` and its dark forms), which stay as what is shown until a theme
+ * has loaded.
  */
-.chat-markdown,
-.chat-pre,
-.code-tokens {
-  --hl-comment: var(--color-gray-500);
-  --hl-keyword: var(--color-purple-700);
-  --hl-type: var(--color-teal-700);
-  --hl-string: var(--color-emerald-700);
-  --hl-key: var(--color-sky-700);
-  --hl-number: var(--color-amber-700);
-  --hl-boolean: var(--color-amber-700);
-  --hl-title: var(--color-blue-700);
-  --hl-variable: var(--color-rose-700);
-  --hl-punctuation: var(--color-gray-500);
-  --hl-deletion: var(--color-red-700);
-  --hl-addition: var(--color-emerald-700);
+.code-themed.code-themed.code-themed {
+  background: var(--code-light-bg);
+  color: var(--code-light-fg);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-comment, .hljs-quote) {
-  color: var(--hl-comment);
-  font-style: italic;
+.code-themed .tk {
+  color: var(--code-light);
+  font-style: var(--code-light-font-style, inherit);
+  font-weight: var(--code-light-font-weight, inherit);
+  text-decoration: var(--code-light-text-decoration, inherit);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-doctag {
-  color: var(--hl-comment);
-  font-weight: 600;
+/* A theme's background can be the page's own (white on white): a faint
+   line in the theme's foreground keeps a block's edge. */
+.chat-markdown pre.code-themed,
+.chat-pre.code-themed {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 14%, transparent);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-keyword, .hljs-selector-tag, .hljs-meta) {
-  color: var(--hl-keyword);
+/* The touch-screen editor's caret, over the theme's background. */
+.code-themed + .code-area-input {
+  caret-color: var(--code-light-fg);
 }
-/* Types and built-ins, plus a class's name where the grammar marks one. */
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-type, .hljs-built_in, .hljs-title.class_) {
-  color: var(--hl-type);
-}
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-string, .hljs-regexp, .hljs-template-tag) {
-  color: var(--hl-string);
-}
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-char.escape_) {
-  color: var(--hl-number);
-}
-/* A key — JSON and YAML keys, an HTML attribute, a CSS or HTTP header — is
- * not a string: the two read apart. */
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-attr, .hljs-attribute, .hljs-property) {
-  color: var(--hl-key);
-}
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-number {
-  color: var(--hl-number);
-}
-/* true, false, null and a language's other named constants. */
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-literal {
-  color: var(--hl-boolean);
-}
-/* JSON's true/false/null come as a keyword inside the literal; they stay a literal. */
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-literal .hljs-keyword {
+/* The line-number gutter, readable on any theme's background. */
+.chat-markdown .chat-code.line-numbers .code-themed .chat-code-line::before {
   color: inherit;
+  opacity: 0.45;
 }
-:is(.chat-markdown, .chat-pre, .code-tokens)
-  :is(
-    .hljs-title,
-    .hljs-function,
-    .hljs-section,
-    .hljs-name,
-    .hljs-selector-class,
-    .hljs-selector-id,
-    .hljs-selector-attr,
-    .hljs-selector-pseudo
-  ) {
-  color: var(--hl-title);
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .code-themed.code-themed.code-themed {
+    background: var(--code-dark-bg);
+    color: var(--code-dark-fg);
+  }
+  :root:not([data-theme='light']) .code-themed .tk {
+    color: var(--code-dark);
+    font-style: var(--code-dark-font-style, inherit);
+    font-weight: var(--code-dark-font-weight, inherit);
+    text-decoration: var(--code-dark-text-decoration, inherit);
+  }
+  :root:not([data-theme='light']) .code-themed + .code-area-input {
+    caret-color: var(--code-dark-fg);
+  }
 }
-:is(.chat-markdown, .chat-pre, .code-tokens)
-  :is(.hljs-variable, .hljs-template-variable, .hljs-symbol) {
-  color: var(--hl-variable);
+:root[data-theme='dark'] .code-themed.code-themed.code-themed {
+  background: var(--code-dark-bg);
+  color: var(--code-dark-fg);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens)
-  :is(.hljs-punctuation, .hljs-operator, .hljs-tag, .hljs-bullet) {
-  color: var(--hl-punctuation);
+:root[data-theme='dark'] .code-themed .tk {
+  color: var(--code-dark);
+  font-style: var(--code-dark-font-style, inherit);
+  font-weight: var(--code-dark-font-weight, inherit);
+  text-decoration: var(--code-dark-text-decoration, inherit);
 }
-/* The code inside a template literal's `${…}` is code again, not string. */
-:is(.chat-markdown, .chat-pre, .code-tokens) :is(.hljs-subst, .hljs-params) {
-  color: var(--foreground);
+:root[data-theme='dark'] .code-themed + .code-area-input {
+  caret-color: var(--code-dark-fg);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-link {
-  color: var(--hl-key);
-  text-decoration: underline;
+:root:root .code-themed.code-themed.code-themed[data-code-scheme='light'] {
+  background: var(--code-light-bg);
+  color: var(--code-light-fg);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-deletion {
-  color: var(--hl-deletion);
-  background: color-mix(in oklab, var(--color-red-500) 15%, transparent);
+:root:root .code-themed[data-code-scheme='light'] .tk {
+  color: var(--code-light);
+  font-style: var(--code-light-font-style, inherit);
+  font-weight: var(--code-light-font-weight, inherit);
+  text-decoration: var(--code-light-text-decoration, inherit);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-addition {
-  color: var(--hl-addition);
-  background: color-mix(in oklab, var(--color-emerald-500) 15%, transparent);
+:root:root .code-themed.code-themed.code-themed[data-code-scheme='dark'] {
+  background: var(--code-dark-bg);
+  color: var(--code-dark-fg);
 }
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-emphasis {
-  font-style: italic;
-}
-:is(.chat-markdown, .chat-pre, .code-tokens) .hljs-strong {
-  font-weight: 600;
+:root:root .code-themed[data-code-scheme='dark'] .tk {
+  color: var(--code-dark);
+  font-style: var(--code-dark-font-style, inherit);
+  font-weight: var(--code-dark-font-weight, inherit);
+  text-decoration: var(--code-dark-text-decoration, inherit);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1231,20 +1209,6 @@ input[type='number']::-webkit-inner-spin-button {
     color: var(--color-gray-100);
     background: var(--color-gray-800);
   }
-  :root:not([data-theme='light']) :is(.chat-markdown, .chat-pre, .code-tokens) {
-    --hl-comment: var(--color-gray-400);
-    --hl-keyword: var(--color-purple-300);
-    --hl-type: var(--color-teal-300);
-    --hl-string: var(--color-emerald-300);
-    --hl-key: var(--color-sky-300);
-    --hl-number: var(--color-amber-300);
-    --hl-boolean: var(--color-amber-300);
-    --hl-title: var(--color-blue-300);
-    --hl-variable: var(--color-rose-300);
-    --hl-punctuation: var(--color-gray-400);
-    --hl-deletion: var(--color-red-300);
-    --hl-addition: var(--color-emerald-300);
-  }
 }
 
 :root[data-theme='dark'] .chat-markdown :is(a, .chat-file-link) {
@@ -1293,20 +1257,6 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-gray-100);
   background: var(--color-gray-800);
 }
-:root[data-theme='dark'] :is(.chat-markdown, .chat-pre, .code-tokens) {
-  --hl-comment: var(--color-gray-400);
-  --hl-keyword: var(--color-purple-300);
-  --hl-type: var(--color-teal-300);
-  --hl-string: var(--color-emerald-300);
-  --hl-key: var(--color-sky-300);
-  --hl-number: var(--color-amber-300);
-  --hl-boolean: var(--color-amber-300);
-  --hl-title: var(--color-blue-300);
-  --hl-variable: var(--color-rose-300);
-  --hl-punctuation: var(--color-gray-400);
-  --hl-deletion: var(--color-red-300);
-  --hl-addition: var(--color-emerald-300);
-}
 
 /*
  * The person's own prompt: the same Markdown, on the solid blue bubble
@@ -1352,20 +1302,6 @@ input[type='number']::-webkit-inner-spin-button {
 .chat-markdown.chat-markdown-user .chat-code-copy:focus-visible {
   color: #fff;
   background: rgba(255, 255, 255, 0.2);
-}
-.chat-markdown.chat-markdown-user {
-  --hl-comment: var(--color-gray-300);
-  --hl-keyword: var(--color-purple-300);
-  --hl-type: var(--color-teal-300);
-  --hl-string: var(--color-emerald-300);
-  --hl-key: var(--color-sky-300);
-  --hl-number: var(--color-amber-300);
-  --hl-boolean: var(--color-amber-300);
-  --hl-title: var(--color-blue-300);
-  --hl-variable: var(--color-rose-300);
-  --hl-punctuation: var(--color-gray-300);
-  --hl-deletion: var(--color-red-300);
-  --hl-addition: var(--color-emerald-300);
 }
 
 /*

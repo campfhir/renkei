@@ -12,7 +12,7 @@ import {
   getNotificationPrefs,
   getOrgCodeThemes,
   getThemePrefs,
-  resolveCodeTheme,
+  pageCodeThemes,
 } from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
 import { chatSidebarActiveSince, loadChatSidebar } from '@/lib/chat/sidebar';
@@ -25,7 +25,7 @@ import KeyGuard from '@/components/key-guard';
 import ClientErrorReporter from '@/components/client-error-reporter';
 import ThemeScript from '@/components/theme-script';
 import ThemeSync from '@/components/theme-sync';
-import CodeThemeStyle from '@/components/code-theme-style';
+import CodeThemesProvider from '@/components/code-themes-provider';
 import { CodeLineNumbersProvider } from '@/components/code-display-context';
 import { UploadQueueProvider } from '@/components/uploads/upload-queue';
 import { AssistantDockProvider } from '@/components/assistant-dock/assistant-dock';
@@ -141,68 +141,64 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     this layout).
   */
   return (
-    <CodeLineNumbersProvider value={theme.codeLineNumbers}>
-      <ThemeScript />
-      <ThemeSync mode={theme.mode} />
-      {/* The code theme for each scheme: this person's pick, else the
-          organization's default, else the built-in. */}
-      <CodeThemeStyle
-        light={resolveCodeTheme('light', theme, orgCodeThemes).colors}
-        dark={resolveCodeTheme('dark', theme, orgCodeThemes).colors}
-      />
-      {/* A preference changed outside its own form (the chat's model, another
+    <CodeThemesProvider themes={pageCodeThemes(theme, orgCodeThemes)}>
+      <CodeLineNumbersProvider value={theme.codeLineNumbers}>
+        <ThemeScript />
+        <ThemeSync mode={theme.mode} />
+        {/* A preference changed outside its own form (the chat's model, another
           tab): this shell is rendered again, which is what carries the new
-          theme and gutter into the two above. */}
-      <PreferencesSync />
-      <ClientErrorReporter />
-      <NotificationCenter>
-        {/* Uploads outlive the dialog they start from (upload-queue.tsx):
+          theme, code themes and gutter into the providers above. */}
+        <PreferencesSync />
+        <ClientErrorReporter />
+        <NotificationCenter>
+          {/* Uploads outlive the dialog they start from (upload-queue.tsx):
             the queue sits above every page so a navigation inside the app
             leaves them running. */}
-        <UploadQueueProvider>
-          <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-black dark:text-gray-100">
-            {/* The person's encryption key, kept connected from this browser
+          <UploadQueueProvider>
+            <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-black dark:text-gray-100">
+              {/* The person's encryption key, kept connected from this browser
               (docs/delegate-key-design.md); its banners sit above the nav. */}
-            <KeyGuard />
-            {/* The nav frames the page: it owns the <main> so the menu column can
+              <KeyGuard />
+              {/* The nav frames the page: it owns the <main> so the menu column can
               stand beside it on a wide screen. */}
-            {/* The coach marks wrap the nav AND the page: a tour spotlights
+              {/* The coach marks wrap the nav AND the page: a tour spotlights
               both, and walks across pages without unmounting. */}
-            <CoachMarkProvider
-              isOperator={isOperator}
-              enabled={coachMarksEnabled}
-              autoStart={coachMarks.autoStart}
-              progress={coachMarkProgress}
-            >
-              {/* A page's assistant floats above everything, in one dock
+              <CoachMarkProvider
+                isOperator={isOperator}
+                enabled={coachMarksEnabled}
+                autoStart={coachMarks.autoStart}
+                progress={coachMarkProgress}
+              >
+                {/* A page's assistant floats above everything, in one dock
                 (components/assistant-dock); it draws only while a page
                 has put one in it. */}
-              <AssistantDockProvider>
-                <AppNav
-                  userName={userName}
-                  userEmail={identity?.email ?? null}
-                  isOperator={isOperator}
-                  chats={chats}
-                  version={version}
-                  pendingChanges={pendingChanges}
-                  fabricConnected={fabricConnected}
-                >
-                  {children}
-                </AppNav>
-              </AssistantDockProvider>
-            </CoachMarkProvider>
-            <NotificationCorner
-              corner={prefs?.toastCorner ?? 'bottom-right'}
-              toastsEnabled={prefs?.toastsEnabled ?? false}
-            />
-            {/* Renders nothing — it only turns arrivals into OS banners while the
+                <AssistantDockProvider>
+                  <AppNav
+                    userName={userName}
+                    userEmail={identity?.email ?? null}
+                    isOperator={isOperator}
+                    chats={chats}
+                    version={version}
+                    pendingChanges={pendingChanges}
+                    fabricConnected={fabricConnected}
+                  >
+                    {children}
+                  </AppNav>
+                </AssistantDockProvider>
+              </CoachMarkProvider>
+              <NotificationCorner
+                corner={prefs?.toastCorner ?? 'bottom-right'}
+                toastsEnabled={prefs?.toastsEnabled ?? false}
+              />
+              {/* Renders nothing — it only turns arrivals into OS banners while the
               tab is in the background, and only for somebody whose browser has
               granted permission. The opt-in it checks lives in this browser's
               localStorage, not here — see desktop-notifications.tsx. */}
-            <DesktopNotifications />
-          </div>
-        </UploadQueueProvider>
-      </NotificationCenter>
-    </CodeLineNumbersProvider>
+              <DesktopNotifications />
+            </div>
+          </UploadQueueProvider>
+        </NotificationCenter>
+      </CodeLineNumbersProvider>
+    </CodeThemesProvider>
   );
 }

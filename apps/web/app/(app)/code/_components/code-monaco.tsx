@@ -17,9 +17,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Editor, { type Monaco, type OnMount } from '@monaco-editor/react';
 import type { editor as MonacoEditorNs } from 'monaco-editor';
-import { configureMonacoOnce, MONACO_THEME } from '@/lib/monaco/setup';
+import { configureMonacoOnce } from '@/lib/monaco/setup';
 import { paneLanguageId } from '@/lib/monaco/pane-languages';
-import { useMonacoDark } from '@/lib/monaco/use-dark-theme';
+import { useMonacoTheme } from '@/lib/monaco/use-theme';
 import { LoadingLine } from '@/components/skeleton';
 import { modelPath, type LanguageServersHandle } from './use-language-servers';
 
@@ -44,7 +44,7 @@ export default function CodeMonaco({
   onChange,
   onSave,
 }: CodeMonacoProps) {
-  const dark = useMonacoDark();
+  const theme = useMonacoTheme(path);
   const save = useRef(onSave);
   useEffect(() => {
     save.current = onSave;
@@ -81,7 +81,7 @@ export default function CodeMonaco({
   return (
     <Editor
       height="100%"
-      theme={dark ? MONACO_THEME.dark : MONACO_THEME.light}
+      theme={theme}
       path={modelPath(path)}
       language={paneLanguageId(language)}
       value={value}

@@ -12,7 +12,6 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 import { NextRequest } from 'next/server';
 import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
-import { BUILT_IN_CODE_THEMES } from '@renkei/user-prefs';
 import { GET, PATCH } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -195,20 +194,29 @@ describe('PATCH /api/preferences — every document', () => {
     expect((await all()).theme).toMatchObject({ mode: 'dark', codeLineNumbers: true });
   });
 
-  it('saves a person’s own code theme and their pick for each scheme', async () => {
+  it('saves a theme a person imported and their pick for each scheme', async () => {
     const dusk = {
       id: 'dusk',
       name: 'Dusk',
       scheme: 'dark',
-      colors: { ...BUILT_IN_CODE_THEMES.dark.colors, strings: '#123456' },
+      theme: {
+        type: 'dark',
+        colors: { 'editor.background': '#101010' },
+        tokenColors: [{ scope: 'string', settings: { foreground: '#123456' } }],
+        semanticTokenColors: {},
+      },
     };
     await patch({
-      theme: { codeThemes: [dusk], darkCodeTheme: 'own:dusk', lightCodeTheme: 'org:renkei-light' },
+      theme: {
+        codeThemes: [dusk],
+        darkCodeTheme: 'own:dusk',
+        lightCodeTheme: 'builtin:github-light',
+      },
     });
     expect((await all()).theme).toMatchObject({
       codeThemes: [dusk],
       darkCodeTheme: 'own:dusk',
-      lightCodeTheme: 'org:renkei-light',
+      lightCodeTheme: 'builtin:github-light',
     });
     // Picking again leaves the theme itself as it was.
     await patch({ theme: { darkCodeTheme: null } });

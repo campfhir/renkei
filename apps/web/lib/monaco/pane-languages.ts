@@ -6,9 +6,8 @@
  * language once it has: it knows one file at a time and would underline
  * every import of a repository it cannot see, and it would double every
  * completion a real language server offers. So the pane's models speak
- * languages of their own, coloured by the very same Monarch tokenizers
- * and configured the same way (registered in setup.ts), that the worker
- * never hears of. Kept apart from setup.ts because that module imports
+ * languages of their own, coloured by the same grammars and configured
+ * the same way (registered in setup.ts), that the worker never hears of. Kept apart from setup.ts because that module imports
  * Monaco itself, which cannot load on the server, and the pane's state
  * hook needs these names on both sides.
  */
