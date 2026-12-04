@@ -67,6 +67,14 @@ export {
   type MailSearchFilters,
   type MailQueryOptions,
 } from './mail-filter';
+export {
+  describeFlag,
+  followUpPatch,
+  type FlagStatus,
+  type FollowUpInput,
+  type FollowUpPatch,
+} from './mail-flag';
+export { CATEGORY_COLORS, categoryColorName, categoryPreset } from './mail-categories';
 export { graphUploadViaSession, UPLOAD_SESSION_CHUNK_BYTES } from './upload-session';
 export {
   graphCancelUploadSession,

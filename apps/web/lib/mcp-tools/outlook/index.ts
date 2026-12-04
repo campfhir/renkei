@@ -25,10 +25,15 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
+  CATEGORY_COLORS,
   GRAPH_BASE_URL,
   GateTimeoutError,
   buildMailQueryPath,
+  categoryColorName,
+  categoryPreset,
   clientSideSelect,
+  describeFlag,
+  followUpPatch,
   graphBatch,
   graphFetch,
   hasClientSideFilter,
@@ -62,6 +67,7 @@ import {
 } from '../graph/directory';
 import { REQUEST_TIMEOUT_MS, isTimeoutError } from '../fetch-guard';
 import { registerBulkJobTools } from './bulk-jobs';
+import { FOLLOW_UP_DATES_HINT, followUpFields } from './follow-up';
 import { registerOutlookPreviewLookups } from './preview-lookups';
 import { createUploadSlot } from '../upload-slots';
 import { extractText } from '@renkei/document-text';
@@ -577,14 +583,14 @@ function messageLine(message: Record<string, unknown>): string {
  * that's usually exactly what the caller filtered on.
  */
 function bulkSearchLine(message: Record<string, unknown>): string {
-  const flagStatus = str(rec(message.flag).flagStatus) || 'notFlagged';
+  const flag = describeFlag(message.flag);
   const categories = Array.isArray(message.categories)
     ? message.categories.filter((category): category is string => typeof category === 'string')
     : [];
   return (
     `${message.isRead === false ? '(unread) ' : ''}${str(message.subject) || '(no subject)'} — ` +
     `${senderOf(message)} — ${str(message.receivedDateTime)}` +
-    (flagStatus !== 'notFlagged' ? ` — flag: ${flagStatus}` : '') +
+    (flag ? ` — flag: ${flag}` : '') +
     (categories.length > 0 ? ` — categories: ${categories.join(', ')}` : '') +
     ` — id: ${str(message.id)}`
   );
@@ -895,6 +901,11 @@ function seriesTargetOf(
   return { id: str(event.id), series: false, occurrence: Boolean(seriesMasterId) };
 }
 
+const CATEGORY_COLOR_HINT = `Colour: one of ${CATEGORY_COLORS.join(', ')}`;
+
+const unknownColor = (color: string): string =>
+  `"${color}" is not a category colour. Use one of: ${CATEGORY_COLORS.join(', ')}.`;
+
 /** Which Graph scope each tool stands on; registration filters against the grant. */
 export function outlookScopeFor(toolName: string): string[] {
   switch (toolName) {
@@ -933,6 +944,14 @@ export function outlookScopeFor(toolName: string): string[] {
     case 'outlook_rename_mail_folder':
     case 'outlook_delete_mail_folder':
       return ['MailboxFolder.ReadWrite'];
+    // The category list lives in the mailbox's settings, not in mail. Its
+    // read stands on the same scope as its writes so the four come and go
+    // together, like the bulk-job pair above.
+    case 'outlook_list_categories':
+    case 'outlook_create_category':
+    case 'outlook_update_category':
+    case 'outlook_delete_category':
+      return ['MailboxSettings.ReadWrite'];
     case 'outlook_create_event':
     case 'outlook_update_event':
     case 'outlook_respond_event':
@@ -1165,7 +1184,7 @@ export async function registerOutlookTools(
         bodyText.length > MAX
           ? `${bodyText.slice(0, MAX)}\n\n[…truncated: ${bodyText.length - MAX} more characters]`
           : bodyText;
-      const flagStatus = str(rec(message.flag).flagStatus) || 'notFlagged';
+      const flag = describeFlag(message.flag);
       const categories = Array.isArray(message.categories)
         ? message.categories.filter((c): c is string => typeof c === 'string')
         : [];
@@ -1173,7 +1192,7 @@ export async function registerOutlookTools(
         `Subject: ${str(message.subject) || '(no subject)'}\n` +
           `From: ${senderOf(message)}\nTo: ${to}\nReceived: ${str(message.receivedDateTime)}\n` +
           `Read: ${message.isRead === false ? 'No' : 'Yes'}` +
-          (flagStatus !== 'notFlagged' ? `\nFlag: ${flagStatus}` : '') +
+          (flag ? `\nFlag: ${flag}` : '') +
           (categories.length > 0 ? `\nCategories: ${categories.join(', ')}` : '') +
           '\n\n' +
           capped
@@ -2899,11 +2918,13 @@ export async function registerOutlookTools(
   server.registerTool(
     'outlook_flag_message',
     {
-      title: 'Outlook · Act — Flag or unflag a message',
+      title: 'Outlook · Act — Flag a message or set its follow-up',
       description:
         'Set a follow-up flag on ONE message (many: use outlook_start_bulk_mail_job): ' +
         '"flagged" to flag it, "complete" to mark a flagged message done, or "notFlagged" ' +
-        'to clear the flag.',
+        'to clear the flag. A flagged message can carry follow-up dates — startDate and ' +
+        "dueDate, which Outlook's follow-up list and To Do sort by — and a reminder. " +
+        FOLLOW_UP_DATES_HINT,
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         messageId: z
@@ -2911,6 +2932,7 @@ export async function registerOutlookTools(
           .min(1)
           .describe('Message id from outlook_list_messages/outlook_get_message'),
         status: z.enum(['flagged', 'complete', 'notFlagged']).describe('Flag state to set'),
+        ...followUpFields,
       }),
     },
     async (args: Record<string, any>) => {
@@ -2920,15 +2942,29 @@ export async function registerOutlookTools(
       if (!messageId) return errText('messageId is required');
       const status = str(args.status);
       if (!status) return errText('status is required');
+      const followUp = followUpPatch({
+        status,
+        startDate: str(args.startDate),
+        dueDate: str(args.dueDate),
+        timezone: str(args.timezone),
+        reminderAt: str(args.reminderAt),
+      });
+      if (!followUp.ok) return errText(followUp.error);
 
       const result = await graphPatch(
         context,
         access.auth,
         `/me/messages/${encodeURIComponent(messageId)}`,
-        { flag: { flagStatus: status } }
+        followUp.patch
       );
       if (!result.ok) return errText(result.error);
-      return textResult(`Flag set to "${status}".`);
+      const flag = describeFlag(followUp.patch.flag);
+      return textResult(
+        (flag ? `Flag set: ${flag}` : 'Flag cleared') +
+          (followUp.patch.singleValueExtendedProperties
+            ? `, reminder at ${str(args.reminderAt)}.`
+            : '.')
+      );
     }
   );
 
@@ -2998,6 +3034,140 @@ export async function registerOutlookTools(
       return textResult(
         categories.length > 0 ? `Categories: ${categories.join(', ')}.` : 'Categories cleared.'
       );
+    }
+  );
+
+  // The category list itself (Graph's masterCategories). Tagging a message
+  // above takes any name; these four keep the list those names and their
+  // colours come from.
+  server.registerTool(
+    'outlook_list_categories',
+    {
+      title: 'Outlook · Read — List the mailbox’s categories',
+      description:
+        'The categories defined in the connected user’s mailbox: each one’s name, colour and ' +
+        'id. Use the names with outlook_categorize_message, and the ids with ' +
+        'outlook_update_category and outlook_delete_category.',
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const result = await graphGet(context, access.auth, '/me/outlook/masterCategories');
+      if (!result.ok) return errText(result.error);
+      const categories = values(result.body);
+      if (categories.length === 0) return textResult('This mailbox has no categories.');
+      return textResult(
+        categories
+          .map(
+            (category) =>
+              `${str(category.displayName) || '(no name)'} — ` +
+              `${categoryColorName(str(category.color))} — id: ${str(category.id)}`
+          )
+          .join('\n')
+      );
+    }
+  );
+
+  server.registerTool(
+    'outlook_create_category',
+    {
+      title: 'Outlook · Act — Create a category',
+      description:
+        'Add a category to the mailbox’s category list, with a colour. Names are unique in a ' +
+        'mailbox. A category cannot be renamed afterwards (Outlook fixes the name): to ' +
+        'rename one, create the new name, move its messages across with ' +
+        'outlook_start_bulk_mail_job (action "categorize", filters.categories [old], add ' +
+        '[new], remove [old]), then delete the old one.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        displayName: z.string().min(1).describe('Category name'),
+        color: z.string().describe(`${CATEGORY_COLOR_HINT} (default none)`).optional(),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const displayName = str(args.displayName).trim();
+      if (!displayName) return errText('displayName is required');
+      const color = categoryPreset(str(args.color) || 'none');
+      if (!color) return errText(unknownColor(str(args.color)));
+
+      const result = await graphPost(context, access.auth, '/me/outlook/masterCategories', {
+        displayName,
+        color,
+      });
+      if (!result.ok) return errText(result.error);
+      const category = result.body ?? {};
+      return textResult(
+        `Created category "${str(category.displayName) || displayName}" ` +
+          `(${categoryColorName(color)}) — id: ${str(category.id) || 'unknown'}.`
+      );
+    }
+  );
+
+  server.registerTool(
+    'outlook_update_category',
+    {
+      title: 'Outlook · Act — Change a category’s colour',
+      description:
+        'Change the colour of a category in the mailbox’s category list. The colour is all ' +
+        'that can change: Outlook does not let a category be renamed (see ' +
+        'outlook_create_category for how to move to a new name).',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        categoryId: z.string().min(1).describe('Category id from outlook_list_categories'),
+        color: z.string().min(1).describe(CATEGORY_COLOR_HINT),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const categoryId = str(args.categoryId);
+      if (!categoryId) return errText('categoryId is required');
+      if (!str(args.color)) return errText('color is required');
+      const color = categoryPreset(str(args.color));
+      if (!color) return errText(unknownColor(str(args.color)));
+
+      const result = await graphPatch(
+        context,
+        access.auth,
+        `/me/outlook/masterCategories/${encodeURIComponent(categoryId)}`,
+        { color }
+      );
+      if (!result.ok) return errText(result.error);
+      return textResult(`Colour set to ${categoryColorName(color)}.`);
+    }
+  );
+
+  server.registerTool(
+    'outlook_delete_category',
+    {
+      title: 'Outlook · Act — Delete a category',
+      description:
+        'Remove a category from the mailbox’s category list. Messages already tagged with it ' +
+        'keep the name, without its colour; to take it off them too, run ' +
+        'outlook_start_bulk_mail_job (action "categorize", filters.categories [name], ' +
+        'remove [name]) first.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        categoryId: z.string().min(1).describe('Category id from outlook_list_categories'),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const categoryId = str(args.categoryId);
+      if (!categoryId) return errText('categoryId is required');
+
+      const result = await graphDeleteChecked(
+        context,
+        access.auth,
+        `/me/outlook/masterCategories/${encodeURIComponent(categoryId)}`
+      );
+      if (!result.ok) return errText(result.error);
+      return textResult('Category deleted. Messages tagged with it keep the name.');
     }
   );
 

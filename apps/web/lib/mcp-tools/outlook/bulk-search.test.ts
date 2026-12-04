@@ -36,6 +36,8 @@ jest.mock('@renkei/delegate-client', () => {
 });
 jest.mock('@renkei/crypto', () => ({ parseEncryptionKey: () => ({ ok: true, val: 'key' }) }));
 jest.mock('@renkei/connector-microsoft', () => ({
+  ...jest.requireActual('@renkei/connector-microsoft/src/mail-flag'),
+  ...jest.requireActual('@renkei/connector-microsoft/src/mail-categories'),
   ...jest.requireActual('@renkei/connector-microsoft/src/fetch'),
   GRAPH_BASE_URL: 'https://graph.microsoft.com/v1.0',
   BATCH_CHUNK_SIZE: 20,

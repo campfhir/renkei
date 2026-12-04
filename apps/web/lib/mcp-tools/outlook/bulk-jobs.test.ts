@@ -14,7 +14,10 @@ const enqueueMock = jest.fn();
 jest.mock('@renkei/queue', () => ({
   webhookEventsQueue: () => ({ producer: { enqueue: enqueueMock } }),
 }));
-jest.mock('@renkei/connector-microsoft', () => ({ BATCH_CHUNK_SIZE: 20 }));
+jest.mock('@renkei/connector-microsoft', () => ({
+  ...jest.requireActual('@renkei/connector-microsoft/src/mail-flag'),
+  BATCH_CHUNK_SIZE: 20,
+}));
 
 import {
   createMemoryDataStore,
@@ -191,6 +194,46 @@ describe('outlook_start_bulk_mail_job', () => {
     const categorize = await submit({ action: 'categorize', messageIds: ['m1'] });
     expect(categorize.isError).toBe(true);
     expect(inserted).toHaveLength(0);
+  });
+
+  it('keeps a flag job’s follow-up dates on the row for the worker', async () => {
+    const submit = tools().get('outlook_start_bulk_mail_job')!;
+    const result = await submit({
+      action: 'flag',
+      messageIds: ['m1', 'm2'],
+      dueDate: '2026-12-10',
+      timezone: 'America/Chicago',
+      reminderAt: '2026-12-10T09:00:00-06:00',
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(inserted[0].params).toEqual({
+      flagStatus: 'flagged',
+      dueDate: '2026-12-10',
+      timezone: 'America/Chicago',
+      reminderAt: '2026-12-10T09:00:00-06:00',
+    });
+  });
+
+  it('refuses a flag job whose follow-up makes no sense, before anything is queued', async () => {
+    const submit = tools().get('outlook_start_bulk_mail_job')!;
+    const clearing = await submit({
+      action: 'flag',
+      flagStatus: 'notFlagged',
+      dueDate: '2026-12-10',
+      messageIds: ['m1'],
+    });
+    const backwards = await submit({
+      action: 'flag',
+      startDate: '2026-12-11',
+      dueDate: '2026-12-10',
+      messageIds: ['m1'],
+    });
+
+    expect(clearing.isError).toBe(true);
+    expect(textOf(backwards)).toContain('cannot be after');
+    expect(inserted).toHaveLength(0);
+    expect(enqueueMock).not.toHaveBeenCalled();
   });
 });
 

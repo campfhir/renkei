@@ -20,6 +20,7 @@ jest.mock('@renkei/connector-microsoft', () => ({
     .matchesClientSide,
   withCategoryChanges: jest.requireActual('@renkei/connector-microsoft/src/mail-batch')
     .withCategoryChanges,
+  followUpPatch: jest.requireActual('@renkei/connector-microsoft/src/mail-flag').followUpPatch,
 }));
 jest.mock('./microsoft-access', () => ({ resolveMicrosoftAccess: jest.fn() }));
 jest.mock('../logger', () => ({
@@ -252,6 +253,45 @@ describe('createMailBulkJobHandler', () => {
     expect(final.succeeded).toBe(1);
     expect(final.failed).toBe(1);
     expect(final.failures).toEqual([{ id: 'm2', error: 'gone' }]);
+  });
+
+  it('gives every message of a flag job the same follow-up dates', async () => {
+    await seedJob(
+      job({
+        action: 'flag',
+        params: { flagStatus: 'flagged', dueDate: '2026-12-10', timezone: 'America/Chicago' },
+        selection: { messageIds: ['m1', 'm2'] },
+      })
+    );
+    await createMailBulkJobHandler()(claimedEvent());
+
+    const [, requests] = graphBatchMock.mock.calls[0];
+    const due = { dateTime: '2026-12-10T00:00:00', timeZone: 'America/Chicago' };
+    expect(requests.map((request: { body: unknown }) => request.body)).toEqual([
+      { flag: { flagStatus: 'flagged', startDateTime: due, dueDateTime: due } },
+      { flag: { flagStatus: 'flagged', startDateTime: due, dueDateTime: due } },
+    ]);
+    expect((await jobRow()).status).toBe('succeeded');
+  });
+
+  it('still runs a flag job that names only a state', async () => {
+    await seedJob(job({ action: 'flag', params: { flagStatus: 'complete' } }));
+    await createMailBulkJobHandler()(claimedEvent());
+
+    const [, requests] = graphBatchMock.mock.calls[0];
+    expect(requests[0].body).toEqual({ flag: { flagStatus: 'complete' } });
+  });
+
+  it('changes nothing when a flag job carries a follow-up that makes no sense', async () => {
+    await seedJob(
+      job({ action: 'flag', params: { flagStatus: 'notFlagged', dueDate: '2026-12-10' } })
+    );
+    await createMailBulkJobHandler()(claimedEvent());
+
+    expect(graphBatchMock).not.toHaveBeenCalled();
+    const final = await jobRow();
+    expect(final.status).toBe('failed');
+    expect(final.lastError).toMatch(/only go with/);
   });
 
   it('finalizes a redelivered running job WITHOUT touching Graph', async () => {

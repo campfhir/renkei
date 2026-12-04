@@ -19,12 +19,13 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { getDataStore } from '@renkei/db';
 import { webhookEventsQueue } from '@renkei/queue';
-import { BATCH_CHUNK_SIZE } from '@renkei/connector-microsoft';
+import { BATCH_CHUNK_SIZE, followUpPatch } from '@renkei/connector-microsoft';
 import { actMeta } from '@renkei/tool-outcomes';
 import type { MCPToolContext } from '../common';
 import { callerFields } from '../common';
 import type { GraphAuth } from '../graph/graph-auth';
 import { logger } from '@/lib/logger';
+import { FOLLOW_UP_DATES_HINT, followUpFields } from './follow-up';
 
 const MAX_JOB_MESSAGES = 1_000;
 const DEFAULT_JOB_MESSAGES = 500;
@@ -76,6 +77,17 @@ export function bulkJobLabel(action: string, params: Record<string, unknown>): s
     default:
       return 'Started a bulk mail job';
   }
+}
+
+/** A flag job's stored params as followUpPatch takes them; the worker reads the same keys. */
+function flagParams(params: Record<string, unknown>) {
+  return {
+    status: str(params.flagStatus) || 'flagged',
+    startDate: str(params.startDate),
+    dueDate: str(params.dueDate),
+    timezone: str(params.timezone),
+    reminderAt: str(params.reminderAt),
+  };
 }
 
 /** A rough happy-path ETA; throttling can stretch it well past this. */
@@ -148,8 +160,9 @@ export function registerBulkJobTools(
         'move, or archive (mark read + move). Returns a jobId immediately; poll ' +
         'outlook_get_bulk_mail_job for progress. Select by explicit messageIds (e.g. from ' +
         'outlook_bulk_search_messages) OR by filters the job resolves server-side — pass ' +
-        'exactly one. A job already accepted runs to completion even if the org later flips ' +
-        'read-only.',
+        'exactly one. A flag job can give every message the same follow-up dates and ' +
+        `reminder: ${FOLLOW_UP_DATES_HINT} A job already accepted runs to completion even ` +
+        'if the org later flips read-only.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         action: z
@@ -170,6 +183,7 @@ export function registerBulkJobTools(
           .enum(['flagged', 'complete', 'notFlagged'])
           .describe('flag: the follow-up flag state to set (default "flagged")')
           .optional(),
+        ...followUpFields,
         add: z.array(z.string().min(1)).describe('categorize: categories to add').optional(),
         remove: z.array(z.string().min(1)).describe('categorize: categories to remove').optional(),
         replace: z
@@ -208,6 +222,13 @@ export function registerBulkJobTools(
         params.isRead = args.isRead !== false;
       } else if (action === 'flag') {
         params.flagStatus = str(args.flagStatus) || 'flagged';
+        for (const key of ['startDate', 'dueDate', 'timezone', 'reminderAt']) {
+          if (str(args[key])) params[key] = str(args[key]);
+        }
+        // Refused here, while the person is still looking, not on every
+        // message once the job runs.
+        const followUp = followUpPatch(flagParams(params));
+        if (!followUp.ok) return errText(followUp.error);
       } else if (action === 'categorize') {
         const add = strings(args.add);
         const remove = strings(args.remove);

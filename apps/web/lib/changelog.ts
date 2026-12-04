@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-04',
     entries: [
       {
+        kind: 'added',
+        title: 'Manage Outlook categories',
+        detail:
+          'Renkei can list, create, recolour and delete the categories in your mailbox, as well as tag emails with them. An administrator has to switch on Manage mail categories for the Outlook connector first, and you then reconnect Outlook.',
+      },
+      {
+        kind: 'added',
+        title: 'Outlook follow-up dates',
+        detail:
+          'Flagging an email can now set when the follow-up starts and is due, and a reminder, for one message or a whole batch. Reading a message shows its due date beside the flag.',
+      },
+      {
         kind: 'changed',
         title: 'Code themes are VS Code themes',
         detail:

@@ -1,7 +1,7 @@
 /**
  * The names behind the ids an Outlook mailbox act's preview card carries (see
- * ../lookup.ts): a message's subject, a mail folder's name. Reads only; a
- * failure leaves the name out and the card says "a message", never the id.
+ * ../lookup.ts): a message's subject, a mail folder's or a category's name. Reads
+ * only; a failure leaves the name out and the card says "a message", never the id.
  */
 
 import type { MCPToolContext } from '../common';
@@ -29,6 +29,14 @@ async function folderName(read: GraphReader, folderId: unknown): Promise<Names> 
   return name ? { [nameKey('folder', id)]: name } : {};
 }
 
+async function categoryName(read: GraphReader, categoryId: unknown): Promise<Names> {
+  const id = text(categoryId);
+  if (!id) return {};
+  const found = await read.get(`/me/outlook/masterCategories/${enc(id)}`);
+  const name = text(found?.displayName);
+  return name ? { [nameKey('category', id)]: name } : {};
+}
+
 export function registerOutlookPreviewLookups(context: MCPToolContext, auth: GraphAuth): void {
   const merge = async (...parts: Promise<Names>[]): Promise<Names> =>
     Object.assign({}, ...(await Promise.all(parts)));
@@ -50,6 +58,12 @@ export function registerOutlookPreviewLookups(context: MCPToolContext, auth: Gra
     ),
     outlook_delete_mail_folder: withReader(context, auth, (read, args) =>
       folderName(read, args.folderId)
+    ),
+    outlook_update_category: withReader(context, auth, (read, args) =>
+      categoryName(read, args.categoryId)
+    ),
+    outlook_delete_category: withReader(context, auth, (read, args) =>
+      categoryName(read, args.categoryId)
     ),
     outlook_start_bulk_mail_job: withReader(context, auth, (read, args) => {
       const filters = typeof args.filters === 'object' && args.filters !== null ? args.filters : {};

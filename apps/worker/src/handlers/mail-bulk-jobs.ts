@@ -19,6 +19,7 @@ import {
   graphBatch,
   buildMailQueryPath,
   clientSideSelect,
+  followUpPatch,
   graphRequest,
   matchesClientSide,
   withCategoryChanges,
@@ -127,6 +128,17 @@ async function expandSelection(
   return { ok: true, ids };
 }
 
+/** A flag job's params as the PATCH every message gets: the state, and any follow-up dates. */
+function flagPatch(params: Record<string, unknown>) {
+  return followUpPatch({
+    status: str(params.flagStatus) || 'flagged',
+    startDate: str(params.startDate),
+    dueDate: str(params.dueDate),
+    timezone: str(params.timezone),
+    reminderAt: str(params.reminderAt),
+  });
+}
+
 /** One action's batch requests over a set of message ids. */
 function requestsFor(
   action: string,
@@ -142,13 +154,17 @@ function requestsFor(
         url: `/me/messages/${encodeURIComponent(id)}`,
         body: { isRead: params.isRead !== false },
       }));
-    case 'flag':
+    case 'flag': {
+      const followUp = flagPatch(params);
+      // The handler has already refused a job whose follow-up makes no sense.
+      if (!followUp.ok) return [];
       return ids.map((id) => ({
         id,
         method: 'PATCH' as const,
         url: `/me/messages/${encodeURIComponent(id)}`,
-        body: { flag: { flagStatus: str(params.flagStatus) || 'flagged' } },
+        body: followUp.patch,
       }));
+    }
     case 'categorize':
       return ids.map((id) => ({
         id,
@@ -239,6 +255,14 @@ export function createMailBulkJobHandler(): EventHandler {
       const ids = expanded.ids;
       const params = isRecord(job.params) ? job.params : {};
       const action = job.action;
+
+      // The submit tool checks a flag's follow-up before it accepts the job;
+      // a row that says otherwise changes nothing rather than half of it.
+      const followUp = action === 'flag' ? flagPatch(params) : null;
+      if (followUp && !followUp.ok) {
+        await fail(followUp.error);
+        return;
+      }
 
       await jobs.setTotal(job.id, ids.length);
       if (ids.length === 0) {
