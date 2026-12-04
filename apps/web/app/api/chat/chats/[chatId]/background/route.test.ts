@@ -164,18 +164,8 @@ describe('watched pull requests', () => {
       params: Promise.resolve({ chatId: CHAT, watchId }),
     });
 
-  it('are listed with what is watched and the last thing that arrived', async () => {
+  it('are listed with what is watched and the branch', async () => {
     const id = await watch();
-    await getDataStore().codeProjects.recordPrPipelineEvent({
-      subscriptionId: id,
-      providerRunId: 'run-1',
-      conclusion: 'failure',
-      rawPayload: {},
-      actionTaken: null,
-      kind: 'pipeline',
-      detail: {},
-      wakeState: 'pending',
-    });
     const body = await (await GET(new NextRequest(url()), params)).json();
     expect(body.watches).toEqual([
       expect.objectContaining({
@@ -186,7 +176,6 @@ describe('watched pull requests', () => {
         pipelines: true,
         reviews: false,
         mergeWhenGreen: false,
-        last: expect.objectContaining({ kind: 'pipeline', conclusion: 'failure' }),
       }),
     ]);
   });

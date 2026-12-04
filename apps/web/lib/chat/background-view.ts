@@ -47,8 +47,6 @@ export interface BackgroundWatchView {
   mergeWhenGreen: boolean;
   /** When the watch ends on its own if nothing more arrives. */
   expiresAt: string;
-  /** The last thing that arrived for it; null when nothing has. */
-  last: { kind: 'pipeline' | 'review'; conclusion: string; at: string } | null;
 }
 
 export interface ChatBackgroundView {

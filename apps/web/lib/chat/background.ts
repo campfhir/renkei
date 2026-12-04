@@ -2,9 +2,9 @@
  * A chat's background activity, read for the indicator above its message
  * box: the background sub-agents still working (chat_subagent_runs with
  * `background`, joined to the task each was handed), the ones that failed
- * in the last day, the chat's sleep, and the pull requests it is watching
- * with the last thing that arrived for each. One read, small enough to ask
- * for every few seconds: no transcripts, no reports.
+ * in the last day, the chat's sleep, and the pull requests it is
+ * watching. One read, small enough to ask for every few seconds: no
+ * transcripts, no reports.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -82,26 +82,17 @@ export async function chatBackground(
   };
 }
 
-/** The pull requests the chat is watching, by number, each with the last thing that arrived. */
+/** The pull requests the chat is watching, by number. */
 async function chatWatches(chatId: string): Promise<BackgroundWatchView[]> {
-  const store = getDataStore().codeProjects;
-  const subscriptions = await store.listChatPrSubscriptions(chatId);
-  return Promise.all(
-    subscriptions.map(async (subscription) => {
-      const [last] = await store.listPrEvents(subscription.id, 1);
-      return {
-        id: subscription.id,
-        prNumber: subscription.prNumber,
-        repoFullName: subscription.repoFullName,
-        branch: subscription.sourceBranch,
-        pipelines: subscription.watchPipelines,
-        reviews: subscription.watchReviews,
-        mergeWhenGreen: subscription.autoMerge,
-        expiresAt: subscription.expiresAt.toISOString(),
-        last: last
-          ? { kind: last.kind, conclusion: last.conclusion, at: last.observedAt.toISOString() }
-          : null,
-      };
-    })
-  );
+  const subscriptions = await getDataStore().codeProjects.listChatPrSubscriptions(chatId);
+  return subscriptions.map((subscription) => ({
+    id: subscription.id,
+    prNumber: subscription.prNumber,
+    repoFullName: subscription.repoFullName,
+    branch: subscription.sourceBranch,
+    pipelines: subscription.watchPipelines,
+    reviews: subscription.watchReviews,
+    mergeWhenGreen: subscription.autoMerge,
+    expiresAt: subscription.expiresAt.toISOString(),
+  }));
 }

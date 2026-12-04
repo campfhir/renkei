@@ -64,7 +64,6 @@ function watch(id: string, patch: Partial<BackgroundWatchView> = {}): Background
     mergeWhenGreen: false,
     // Six days and a bit from NOW.
     expiresAt: '2026-12-08T20:00:00.000Z',
-    last: null,
     ...patch,
   };
 }
@@ -278,29 +277,16 @@ describe('watching a pull request', () => {
     expect(watchLine(state.watches[0]!, NOW)).toBe('pipeline · fix/login');
   });
 
-  it('says the last pipeline in place of the branch, and nothing yet for a watch with no branch kept', () => {
-    const last = {
-      kind: 'pipeline' as const,
-      conclusion: 'success',
-      at: '2026-12-02T14:00:00.000Z',
-    };
-    expect(watchLine(watch('w1', { last }), NOW)).toBe('pipeline · last: pipeline passed');
-    expect(watchLine(watch('w1', { branch: null }), NOW)).toBe('pipeline · nothing yet');
+  it('names no branch for a watch that never kept one', () => {
+    expect(watchLine(watch('w1', { branch: null }), NOW)).toBe('pipeline');
   });
 
-  it('says when a watch on reviews ends, with the last thing that arrived and a merge when green', () => {
+  it('says when a watch on reviews ends, and a merge when green', () => {
     const line = watchLine(
-      watch('w1', {
-        reviews: true,
-        mergeWhenGreen: true,
-        expiresAt: '2026-12-03T02:00:00.000Z',
-        last: { kind: 'pipeline', conclusion: 'failure', at: '2026-12-02T14:00:00.000Z' },
-      }),
+      watch('w1', { reviews: true, mergeWhenGreen: true, expiresAt: '2026-12-03T02:00:00.000Z' }),
       NOW
     );
-    expect(line).toBe(
-      'pipeline and reviews, merges when green · last: pipeline failed · ends in under a day'
-    );
+    expect(line).toBe('pipeline and reviews, merges when green · fix/login · ends in under a day');
   });
 
   it('does not keep asking the server: a watch can last days', () => {

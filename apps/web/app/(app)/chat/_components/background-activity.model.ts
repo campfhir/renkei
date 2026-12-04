@@ -258,29 +258,20 @@ function watchLeft(expiresAt: string, now: number): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
-const CONCLUSIONS: Record<string, string> = {
-  success: 'passed',
-  failure: 'failed',
-  approved: 'approved',
-  changes_requested: 'changes requested',
-  commented: 'commented',
-};
-
 /**
- * A watch's second line: what is watched and the last thing that arrived,
- * or the pull request's branch while nothing has. A watch on reviews also
- * says when it ends; one on pipelines alone does not.
+ * A watch's second line: what is watched and the pull request's branch. A
+ * watch on reviews also says when it ends; one on pipelines alone does
+ * not. What a pipeline or a review came to is not kept here: it arrives
+ * as a turn of the chat.
  */
 export function watchLine(watch: BackgroundWatchView, now: number): string {
   const what =
     [watch.pipelines ? 'pipeline' : '', watch.reviews ? 'reviews' : '']
       .filter(Boolean)
       .join(' and ') || 'nothing';
-  const last = watch.last
-    ? `last: ${watch.last.kind} ${CONCLUSIONS[watch.last.conclusion] ?? watch.last.conclusion}`
-    : (watch.branch ?? 'nothing yet');
+  const branch = watch.branch ? ` · ${watch.branch}` : '';
   const ends = watch.reviews ? ` · ends in ${watchLeft(watch.expiresAt, now)}` : '';
-  return `${what}${watch.mergeWhenGreen ? ', merges when green' : ''} · ${last}${ends}`;
+  return `${what}${watch.mergeWhenGreen ? ', merges when green' : ''}${branch}${ends}`;
 }
 
 /** Whether a press may go out: one at a time. */
