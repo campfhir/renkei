@@ -6,7 +6,6 @@ import AuthorizedPermissions from '@/components/authorized-permissions';
 import DisconnectControl from './disconnect-control';
 import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { ATLASSIAN_SCOPE_GROUPS, ATLASSIAN_SCOPE_OPTIONS } from '@/lib/atlassian-scopes';
-import WatchManager from './watch-manager';
 
 /**
  * The user's Jira grant: status, connect, disconnect. Disconnecting talks to
@@ -121,8 +120,6 @@ export default function JiraConnector({
           errorFields={['message', 'error']}
         />
       )}
-
-      {connected && <WatchManager provider="jira" />}
     </ConnectorShell>
   );
 }

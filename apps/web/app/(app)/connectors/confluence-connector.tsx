@@ -9,7 +9,6 @@ import {
   ATLASSIAN_CONFLUENCE_SCOPE_GROUPS,
   ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS,
 } from '@/lib/atlassian-scopes';
-import WatchManager from './watch-manager';
 
 /**
  * The user's grant on the third Atlassian app ("Renkei Confluence") —
@@ -100,8 +99,6 @@ export default function ConfluenceConnector({
           buttonLabel="Disconnect Confluence"
         />
       )}
-
-      {connected && <WatchManager provider="confluence" />}
     </ConnectorShell>
   );
 }

@@ -16,7 +16,6 @@ import { useReducer, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { recordOrNull } from '@renkei/guards';
 import { groupsOfProduct, optionsOfProduct } from '@/lib/microsoft-products';
-import WatchManager from './watch-manager';
 import OutlookIndexingPrefs from './outlook-indexing-prefs';
 import MicrosoftProductCard from './microsoft-product-card';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
@@ -26,7 +25,6 @@ import {
   disconnectRefusal,
   initMicrosoftCard,
   microsoftCardReducer,
-  offersSharePointWatches,
   reauthorize,
   selectionSummary,
   shownProducts,
@@ -88,37 +86,16 @@ export default function MicrosoftConnectBody({
     // control is the trigger-feed opt-in.
     outlook: connected ? <OutlookIndexingPrefs /> : null,
 
-    // Gated on the grant actually carrying Sites.Read.All: without it,
-    // listing sites, resolving a library and the background sweep all fail,
-    // and offering the picker anyway would hand the user a form that can only
-    // end in a 403. Absent priorScopes means a grant from before scopes were
-    // recorded — show it, and let the picker's own error do the explaining,
-    // rather than hiding the feature from everyone on an old grant.
-    sharepoint: offersSharePointWatches(context) ? <WatchManager provider="sharepoint" /> : null,
-
-    // Said plainly because the absence is otherwise indistinguishable from a
-    // bug: the tools reach these files fine, so a user reasonably expects
-    // search_knowledge to find them too.
-    onedrive: connected ? (
-      <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
-        Files here are reachable through the OneDrive tools on request. They are not indexed into
-        knowledge search — that is available for SharePoint libraries only.
-      </p>
-    ) : null,
-
-    // Same sentence for the two conversational products: nothing of theirs
-    // is indexed, and saying so heads off the "why can't search find my
-    // chat" ticket.
+    // What each conversational product does with what it reads and sends.
     teams: connected ? (
       <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
-        Chats and channels are read live as you, on request. Nothing from Teams is indexed into
-        knowledge search, and messages are only ever sent from a preview card you approve.
+        Chats and channels are read live as you, on request. Messages are only ever sent from a
+        preview card you approve.
       </p>
     ) : null,
     onenote: connected ? (
       <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
         Pages are read live as you, on request, and written only from a preview card you approve.
-        Nothing from OneNote is indexed into knowledge search.
       </p>
     ) : null,
   };

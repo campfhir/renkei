@@ -142,19 +142,6 @@ export function reauthorize(
       };
 }
 
-/**
- * SharePoint's library picker needs Sites.Read.All on the grant: without
- * it listing sites and the background sweep can only end in a 403. A grant
- * from before scopes were recorded is offered it, and the picker's own
- * error does the explaining.
- */
-export function offersSharePointWatches(context: MicrosoftContext): boolean {
-  return (
-    context.connected &&
-    (context.priorScopes === null || context.priorScopes.includes('Sites.Read.All'))
-  );
-}
-
 /** The disconnect's refusal words, or "Could not disconnect". */
 export function disconnectRefusal(error: unknown): string {
   return typeof error === 'string' ? error : 'Could not disconnect';
