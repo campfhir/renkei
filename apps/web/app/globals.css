@@ -1095,6 +1095,12 @@ input[type='number']::-webkit-inner-spin-button {
   font-weight: var(--code-light-font-weight, inherit);
   text-decoration: var(--code-light-text-decoration, inherit);
 }
+/* A theme's background can be the page's own (white on white): a faint
+   line in the theme's foreground keeps a block's edge. */
+.chat-markdown pre.code-themed,
+.chat-pre.code-themed {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 14%, transparent);
+}
 /* The touch-screen editor's caret, over the theme's background. */
 .code-themed + .code-area-input {
   caret-color: var(--code-light-fg);
