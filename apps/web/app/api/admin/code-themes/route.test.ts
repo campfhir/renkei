@@ -18,6 +18,7 @@ import {
   BUILT_IN_CODE_THEMES,
   DEFAULT_ORG_CODE_THEMES,
   DEFAULT_THEME_PREFS,
+  codeColorsByExtension,
   getOrgCodeThemes,
   resolveCodeTheme,
 } from '@renkei/user-prefs';
@@ -62,6 +63,7 @@ describe('the organization’s code themes', () => {
       themes: [...DEFAULT_ORG_CODE_THEMES.themes, paper],
       light: 'paper',
       dark: 'renkei-dark',
+      byExtension: [{ extensions: ['sql', 'ddl'], light: 'renkei-light', dark: null }],
     };
     const response = await PUT(request('PUT', setting));
     expect(response.status).toBe(200);
@@ -72,12 +74,16 @@ describe('the organization’s code themes', () => {
     // Someone who picked nothing is now drawn in the organization's default.
     const org = await getOrgCodeThemes({ fresh: true });
     expect(resolveCodeTheme('light', DEFAULT_THEME_PREFS, org).colors.booleans).toBe('#123456');
+    // And the rule by extension draws those files in its theme for everyone.
+    expect(codeColorsByExtension(DEFAULT_THEME_PREFS, org).map((entry) => entry.extension)).toEqual(
+      ['ddl', 'sql']
+    );
   });
 
   it('a list an administrator emptied stays empty, and code falls back to the built-in themes', async () => {
     await PUT(request('PUT', { themes: [], light: null, dark: null }));
     const org = await getOrgCodeThemes({ fresh: true });
-    expect(org).toEqual({ themes: [], light: null, dark: null });
+    expect(org).toEqual({ themes: [], light: null, dark: null, byExtension: [] });
     expect(resolveCodeTheme('dark', DEFAULT_THEME_PREFS, org)).toEqual(BUILT_IN_CODE_THEMES.dark);
   });
 

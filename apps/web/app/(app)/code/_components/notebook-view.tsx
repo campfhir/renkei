@@ -28,6 +28,7 @@
 import { useEffect, useMemo, useReducer, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { highlightedTokens } from '@/components/code-tokens';
+import { codeExtensionProps } from '@/lib/chat/code-languages';
 import { Icon, ICONS } from '@/components/icons';
 import {
   cellSource,
@@ -775,6 +776,7 @@ function Cell({
         <div className="min-w-0 flex-1">
           {touch ? actions : null}
           <div
+            {...codeExtensionProps({ language: grammar })}
             className={`code-tokens relative rounded-md border bg-gray-50 dark:bg-gray-900 ${
               status === 'failed'
                 ? 'border-red-300 dark:border-red-800'

@@ -14,6 +14,8 @@
  * gives the header a proper name (`TypeScript`, not `ts`).
  */
 
+import { codeExtensionOf } from '@renkei/user-prefs/prefs';
+
 /** Extra names for registered grammars: grammar → the words a fence may use. */
 export const CODE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   sql: [
@@ -162,6 +164,124 @@ const LABELS: Readonly<Record<string, string>> = {
   jql: 'JQL',
   csv: 'CSV',
 };
+
+/**
+ * The file extensions a language is written in, for the code themes'
+ * rules by extension (@renkei/user-prefs' code-themes.ts): a fenced block
+ * has a language word and no file, so it is drawn as a file of these
+ * extensions would be. Keyed by grammar. Each inner list is one kind of
+ * file under several spellings (`yaml` and `yml`); a language with more
+ * than one kind lists the plain one first, and a fence that names a kind
+ * (`tsx`) is that kind alone.
+ */
+const LANGUAGE_EXTENSIONS: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  typescript: [['ts', 'mts', 'cts'], ['tsx']],
+  javascript: [['js', 'mjs', 'cjs'], ['jsx']],
+  json: [['json'], ['jsonc'], ['json5'], ['jsonl', 'ndjson']],
+  yaml: [['yaml', 'yml']],
+  sql: [['sql']],
+  bash: [['sh', 'bash'], ['zsh']],
+  shell: [['sh']],
+  xml: [['xml'], ['html', 'htm', 'xhtml'], ['svg'], ['xsl', 'xslt'], ['xsd'], ['wsdl']],
+  css: [['css']],
+  scss: [['scss']],
+  less: [['less']],
+  markdown: [['md', 'markdown'], ['mdx']],
+  diff: [['diff', 'patch']],
+  ini: [['ini'], ['env'], ['cfg'], ['toml']],
+  dockerfile: [['dockerfile']],
+  powershell: [['ps1', 'psm1']],
+  properties: [['properties']],
+  protobuf: [['proto']],
+  groovy: [['groovy', 'gradle']],
+  python: [['py', 'pyi', 'pyw']],
+  go: [['go']],
+  rust: [['rs']],
+  java: [['java']],
+  kotlin: [['kt', 'kts']],
+  csharp: [['cs']],
+  c: [['c', 'h']],
+  cpp: [['cpp', 'cc', 'cxx', 'hpp']],
+  ruby: [['rb']],
+  php: [['php']],
+  swift: [['swift']],
+  graphql: [['graphql', 'gql']],
+  makefile: [['makefile', 'mk']],
+  lua: [['lua']],
+  perl: [['pl', 'pm']],
+  r: [['r']],
+  objectivec: [['m', 'mm']],
+  vbnet: [['vb']],
+};
+
+/** The grammar a short fence word stands for where the highlighter, not CODE_ALIASES, knows it. */
+const SHORT_FORMS: Readonly<Record<string, string>> = {
+  ts: 'typescript',
+  tsx: 'typescript',
+  mts: 'typescript',
+  cts: 'typescript',
+  js: 'javascript',
+  jsx: 'javascript',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  jsonc: 'json',
+  json5: 'json',
+  sh: 'bash',
+  zsh: 'bash',
+  html: 'xml',
+  xhtml: 'xml',
+  svg: 'xml',
+  toml: 'ini',
+  md: 'markdown',
+  py: 'python',
+  golang: 'go',
+  rs: 'rust',
+  kt: 'kotlin',
+  cs: 'csharp',
+  rb: 'ruby',
+  gql: 'graphql',
+  'c++': 'cpp',
+  h: 'c',
+  hpp: 'cpp',
+  pl: 'perl',
+  vb: 'vbnet',
+  'objective-c': 'objectivec',
+  objc: 'objectivec',
+  proto: 'protobuf',
+  patch: 'diff',
+};
+
+/**
+ * The extensions a fence's language word is drawn as, for an element's
+ * `data-code-ext`: the kind of file the word names (`tsx`, `yml`), else
+ * the language's plain kind (`typescript` is `ts mts cts`). A word no
+ * language here knows is taken as an extension itself, so a rule for
+ * `.hl7` still reaches a block fenced `hl7`. Nothing for an untagged fence.
+ */
+export function languageExtensions(word: string | null | undefined): string[] {
+  const name = fenceLanguage(word);
+  if (!name) return [];
+  const aliased = canonicalLanguage(name);
+  const kinds = LANGUAGE_EXTENSIONS[SHORT_FORMS[name] ?? SHORT_FORMS[aliased] ?? aliased];
+  if (!kinds) return /^[a-z0-9][a-z0-9_+-]{0,15}$/.test(name) ? [name] : [];
+  return [...(kinds.find((kind) => kind.includes(name)) ?? kinds[0])];
+}
+
+/**
+ * The `data-code-ext` a code surface carries (the attribute the code
+ * themes' stylesheet reads): for a file, its extension; for a fenced
+ * block or a pane, its language's. Spread onto the element; nothing when
+ * there is no extension to name.
+ */
+export function codeExtensionProps(
+  source: { path: string } | { language: string | null | undefined }
+): { 'data-code-ext'?: string } {
+  const extensions =
+    'path' in source
+      ? [codeExtensionOf(source.path)].filter((extension) => extension !== null)
+      : languageExtensions(source.language);
+  return extensions.length > 0 ? { 'data-code-ext': extensions.join(' ') } : {};
+}
 
 /** The fence's language word, lower-cased and stripped of any `{...}` or `:title` suffix. */
 export function fenceLanguage(word: string | null | undefined): string | undefined {

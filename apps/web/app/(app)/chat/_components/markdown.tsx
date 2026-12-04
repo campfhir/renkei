@@ -55,7 +55,12 @@ import { useOpenFileLink } from '@/components/file-link-context';
 import { fileLinkLabel, parseFileLink } from '@/lib/chat/file-links';
 import { CODE_GRAMMARS } from '@/lib/chat/code-grammars';
 import { classifyImageSource } from '@/lib/chat/markdown-image-source';
-import { CODE_ALIASES, languageFromClassName, languageLabel } from '@/lib/chat/code-languages';
+import {
+  CODE_ALIASES,
+  codeExtensionProps,
+  languageFromClassName,
+  languageLabel,
+} from '@/lib/chat/code-languages';
 import { copySelectionWithMarkdownTables } from './copy-tables-as-markdown';
 
 /** The slice of a hast node this file walks; hast's own types aren't a direct dependency. */
@@ -198,10 +203,14 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
   const lineNumbers = useCodeLineNumbers();
   const text = textOf(children);
-  const label = languageLabel(languageOf(children));
+  const language = languageOf(children);
+  const label = languageLabel(language);
   const svg = looksLikeSvg(text);
   return (
-    <div className={lineNumbers ? 'chat-code line-numbers' : 'chat-code'}>
+    <div
+      className={lineNumbers ? 'chat-code line-numbers' : 'chat-code'}
+      {...codeExtensionProps({ language })}
+    >
       <div className="chat-code-head">
         <span className="chat-code-lang">{label ?? ''}</span>
       </div>

@@ -22,12 +22,14 @@
  * the same themes the chat's code blocks are drawn in), so a file in the
  * pane and the same code quoted in a reply read alike. Monaco takes
  * literal colours, not CSS variables, so the themes are defined again
- * when the person's theme changes.
+ * when the person's theme changes. An extension that is drawn in a theme
+ * of its own gets a pair of its own beside them (`monacoThemeFor`), and
+ * the editor is given the one for the file it shows (use-theme.ts).
  */
 
 import { loader } from '@monaco-editor/react';
 import * as monacoEditor from 'monaco-editor';
-import type { CodeColors } from '@renkei/user-prefs/prefs';
+import { codeExtensionOf, type CodeColors } from '@renkei/user-prefs/prefs';
 import { codeThemeColors, onCodeThemeColors } from '@/lib/code-theme-colors';
 import { PANE_LANGUAGE_ALIASES } from './pane-languages';
 // monaco-editor 0.56 reorganized its ESM entry points behind an exports
@@ -122,19 +124,60 @@ function themeRules(colors: CodeColors): monacoEditor.editor.ITokenThemeRule[] {
   ];
 }
 
+function defineTheme(name: string, scheme: 'light' | 'dark', colors: CodeColors): void {
+  monacoEditor.editor.defineTheme(name, {
+    base: scheme === 'dark' ? 'vs-dark' : 'vs',
+    inherit: true,
+    rules: themeRules(colors),
+    colors: {
+      'editor.foreground': SURFACE[scheme].foreground,
+      'editor.background': SURFACE[scheme].background,
+    },
+  });
+}
+
+/**
+ * The theme's name for one extension. Monaco takes letters, digits and
+ * hyphens in a name, so anything else in the extension (and a hyphen of
+ * its own) is written as its character code.
+ */
+function extensionTheme(scheme: 'light' | 'dark', extension: string): string {
+  const spelled = extension.replace(
+    /[^a-z0-9]/g,
+    (character) => `-${character.charCodeAt(0).toString(16)}`
+  );
+  return `${MONACO_THEME[scheme]}-x-${spelled}`;
+}
+
 function defineThemes(): void {
   const colors = codeThemeColors();
   for (const scheme of ['light', 'dark'] as const) {
-    monacoEditor.editor.defineTheme(MONACO_THEME[scheme], {
-      base: scheme === 'dark' ? 'vs-dark' : 'vs',
-      inherit: true,
-      rules: themeRules(colors[scheme]),
-      colors: {
-        'editor.foreground': SURFACE[scheme].foreground,
-        'editor.background': SURFACE[scheme].background,
-      },
-    });
+    defineTheme(MONACO_THEME[scheme], scheme, colors[scheme]);
+    for (const entry of colors.byExtension) {
+      defineTheme(extensionTheme(scheme, entry.extension), scheme, entry[scheme]);
+    }
   }
+}
+
+/**
+ * The theme a file is drawn in: its extension's own, when the person's or
+ * the organization's rules give it one (code-themes.ts), else the usual
+ * theme for the scheme. With no path, the usual theme.
+ */
+export function monacoThemeFor(dark: boolean, path?: string): string {
+  const scheme = dark ? 'dark' : 'light';
+  const extension = path === undefined ? null : codeExtensionOf(path);
+  const own =
+    extension !== null &&
+    codeThemeColors().byExtension.some((entry) => entry.extension === extension);
+  return own ? extensionTheme(scheme, extension) : MONACO_THEME[scheme];
+}
+
+/** The theme the editor on screen was last given, to set again when themes change. */
+let themeInUse: string | null = null;
+
+export function noteMonacoTheme(name: string): void {
+  themeInUse = name;
 }
 
 /** Whether the page is dark right now, as use-dark-theme.ts reads it. */
@@ -153,7 +196,11 @@ function pageIsDark(): boolean {
  */
 function redefineThemes(): void {
   defineThemes();
-  monacoEditor.editor.setTheme(pageIsDark() ? MONACO_THEME.dark : MONACO_THEME.light);
+  // An editor whose file changes theme with this is given its new name by
+  // its own render (use-theme.ts); the name set here covers one that keeps it.
+  monacoEditor.editor.setTheme(
+    themeInUse ?? (pageIsDark() ? MONACO_THEME.dark : MONACO_THEME.light)
+  );
 }
 
 let configured = false;

@@ -30,7 +30,7 @@ import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import { unifiedDiff } from '@/lib/code/text-diff';
 import { highlighterLanguageFor } from '@/lib/code/language';
-import { languageLabel } from '@/lib/chat/code-languages';
+import { codeExtensionProps, languageLabel } from '@/lib/chat/code-languages';
 import { highlightedTokens } from '@/components/code-tokens';
 import { isNotebookPath } from '@/lib/code/notebook';
 import CodeEditor from './code-editor';
@@ -804,7 +804,10 @@ function CompareModal({ file, onClose }: { file: CodePaneFile; onClose: () => vo
       </p>
       <div className="max-h-[70vh] overflow-y-auto">
         {diff === null ? (
-          <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+          <div
+            className="grid grid-cols-2 gap-2 font-mono text-xs"
+            {...codeExtensionProps({ path: file.path })}
+          >
             <pre className="chat-pre max-h-[65vh] overflow-auto">{sides?.[0] ?? theirs}</pre>
             <pre className="chat-pre max-h-[65vh] overflow-auto">{sides?.[1] ?? file.text}</pre>
           </div>

@@ -12,6 +12,7 @@ import {
   getNotificationPrefs,
   getOrgCodeThemes,
   getThemePrefs,
+  codeColorsByExtension,
   resolveCodeTheme,
 } from '@renkei/user-prefs';
 import { getOrgSettings } from '@renkei/settings';
@@ -149,6 +150,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
       <CodeThemeStyle
         light={resolveCodeTheme('light', theme, orgCodeThemes).colors}
         dark={resolveCodeTheme('dark', theme, orgCodeThemes).colors}
+        byExtension={codeColorsByExtension(theme, orgCodeThemes)}
       />
       {/* A preference changed outside its own form (the chat's model, another
           tab): this shell is rendered again, which is what carries the new

@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-04',
+    entries: [
+      {
+        kind: 'added',
+        title: 'A code theme by file extension',
+        detail:
+          "Give files of some extensions a theme of their own, such as .sql in one theme and .py in another, under Preferences › Code projects. It applies in the code editor and to a reply's code blocks of that language. An admin can set rules for everyone under Settings › General, and your own rule for an extension wins.",
+      },
+    ],
+  },
+  {
     date: '2026-12-03',
     entries: [
       {

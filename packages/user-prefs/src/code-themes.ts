@@ -14,6 +14,14 @@
  * What is drawn is the person's pick, else the organization's default,
  * else the built-in theme — the last only when nothing is set or the
  * database cannot be read (`resolveCodeTheme`).
+ *
+ * A file's extension can ask for a different theme: a rule names some
+ * extensions and a theme for each scheme (`CodeThemeRule`). A person keeps
+ * rules of their own and the organization keeps defaults; for a file, the
+ * person's rule wins, then the organization's, then the usual theme
+ * (`resolveCodeThemeFor`). A fenced block has no file, so the page gives
+ * it the extensions its language is written in (the web app's
+ * lib/chat/code-languages.ts).
  */
 
 /**
@@ -68,12 +76,26 @@ export interface CodeTheme {
   colors: CodeColors;
 }
 
+/**
+ * A different theme for files of some extensions. A scheme left null is
+ * drawn as it would be without the rule.
+ */
+export interface CodeThemeRule {
+  /** Lower case, without the dot: `py`, `sql`; a file with no dot goes by its name (`dockerfile`). */
+  extensions: string[];
+  /** The organization's rules name a theme's id; a person's, `org:<id>` or `own:<id>`. */
+  light: string | null;
+  dark: string | null;
+}
+
 /** The organization's themes, and which of them is the default for each scheme. */
 export interface OrgCodeThemes {
   themes: CodeTheme[];
   /** A theme's id in `themes`; null draws the built-in theme. */
   light: string | null;
   dark: string | null;
+  /** The organization's rules by extension; each names themes by id. */
+  byExtension: CodeThemeRule[];
 }
 
 /** The part of a person's theme preferences a code theme is resolved from. */
@@ -82,10 +104,14 @@ export interface PersonCodeThemes {
   /** `org:<id>` or `own:<id>`; null follows the organization's default. */
   lightCodeTheme: string | null;
   darkCodeTheme: string | null;
+  /** The person's rules by extension; each names themes as a pick does. */
+  codeThemeRules: CodeThemeRule[];
 }
 
 export const MAX_CODE_THEMES = 20;
 export const MAX_CODE_THEME_NAME = 40;
+export const MAX_CODE_THEME_RULES = 20;
+export const MAX_RULE_EXTENSIONS = 12;
 
 /**
  * The two themes the app drew before themes were data, and what it draws
@@ -138,11 +164,13 @@ export const DEFAULT_ORG_CODE_THEMES: OrgCodeThemes = {
   themes: [BUILT_IN_CODE_THEMES.light, BUILT_IN_CODE_THEMES.dark],
   light: BUILT_IN_CODE_THEMES.light.id,
   dark: BUILT_IN_CODE_THEMES.dark.id,
+  byExtension: [],
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const THEME_ID = /^[a-z0-9][a-z0-9-]{0,39}$/i;
 const THEME_REF = /^(org|own):([a-z0-9][a-z0-9-]{0,39})$/i;
+const EXTENSION = /^[a-z0-9][a-z0-9_+-]{0,15}$/;
 
 /** `#rrggbb`, the one spelling a theme holds: it is written into a stylesheet as it is. */
 export function isHexColor(value: unknown): value is string {
@@ -189,6 +217,125 @@ export function parseCodeThemeList(raw: unknown): CodeTheme[] {
   return themes;
 }
 
+/** An extension as a rule holds it: `.PY` and `py` are `py`; null for what is not one. */
+export function parseCodeExtension(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const extension = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^\*?\./, '');
+  return EXTENSION.test(extension) ? extension : null;
+}
+
+/**
+ * What a person typed into a rule's extensions box (`.sql, .ddl`), as the
+ * extensions it names and the words that are not extensions.
+ */
+export function splitCodeExtensions(text: string): { extensions: string[]; refused: string[] } {
+  const extensions: string[] = [];
+  const refused: string[] = [];
+  for (const word of text.split(/[\s,;]+/).filter((part) => part !== '')) {
+    const extension = parseCodeExtension(word);
+    if (extension === null) refused.push(word);
+    else if (!extensions.includes(extension)) extensions.push(extension);
+  }
+  return { extensions, refused };
+}
+
+/**
+ * The extension a file's rules go by: what follows its name's last dot,
+ * or the whole name when it has none (`Dockerfile`, `.env`). Null for a
+ * name no rule could hold.
+ */
+export function codeExtensionOf(path: string): string | null {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  const dot = name.lastIndexOf('.');
+  return parseCodeExtension(dot > 0 ? name.slice(dot + 1) : name);
+}
+
+/**
+ * Stored rules, read leniently: what parses, an extension only in the
+ * first rule that names it, a rule with no extension left dropped, at
+ * most MAX_CODE_THEME_RULES. `theme` reads one scheme's stored theme.
+ */
+function parseRules(raw: unknown, theme: (value: unknown) => string | null): CodeThemeRule[] {
+  if (!Array.isArray(raw)) return [];
+  const rules: CodeThemeRule[] = [];
+  const taken = new Set<string>();
+  for (const entry of raw) {
+    if (!isObject(entry) || !Array.isArray(entry.extensions)) continue;
+    const extensions: string[] = [];
+    for (const value of entry.extensions) {
+      const extension = parseCodeExtension(value);
+      if (extension === null || taken.has(extension)) continue;
+      taken.add(extension);
+      extensions.push(extension);
+      if (extensions.length === MAX_RULE_EXTENSIONS) break;
+    }
+    if (extensions.length === 0) continue;
+    rules.push({ extensions, light: theme(entry.light), dark: theme(entry.dark) });
+    if (rules.length === MAX_CODE_THEME_RULES) break;
+  }
+  return rules;
+}
+
+/** A person's stored rules; a theme that is not a pick reads as none. */
+export function parseCodeThemeRules(raw: unknown): CodeThemeRule[] {
+  return parseRules(raw, parseCodeThemeRef);
+}
+
+/**
+ * Rules as a save sent them, or why they are refused: every rule names at
+ * least one extension, no extension is in two rules, and each theme
+ * passes `theme` for its scheme (which answers the stored spelling, null
+ * for none, or undefined to refuse).
+ */
+export function checkCodeThemeRules(
+  raw: unknown,
+  theme: (value: unknown, scheme: CodeScheme) => string | null | undefined
+): { ok: true; value: CodeThemeRule[] } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, value: [] };
+  if (!Array.isArray(raw)) return { ok: false, error: 'The rules by extension must be a list.' };
+  if (raw.length > MAX_CODE_THEME_RULES) {
+    return { ok: false, error: `At most ${MAX_CODE_THEME_RULES} rules by extension.` };
+  }
+  const rules: CodeThemeRule[] = [];
+  const taken = new Set<string>();
+  for (const entry of raw) {
+    if (!isObject(entry) || !Array.isArray(entry.extensions) || entry.extensions.length === 0) {
+      return { ok: false, error: 'Every rule needs at least one file extension.' };
+    }
+    if (entry.extensions.length > MAX_RULE_EXTENSIONS) {
+      return { ok: false, error: `At most ${MAX_RULE_EXTENSIONS} extensions in a rule.` };
+    }
+    const extensions: string[] = [];
+    for (const value of entry.extensions) {
+      const extension = parseCodeExtension(value);
+      if (extension === null) {
+        return { ok: false, error: `${String(value)} is not a file extension.` };
+      }
+      if (taken.has(extension)) {
+        return { ok: false, error: `.${extension} is in two rules.` };
+      }
+      taken.add(extension);
+      extensions.push(extension);
+    }
+    const themes: Record<CodeScheme, string | null> = { light: null, dark: null };
+    for (const scheme of CODE_SCHEMES) {
+      const checked = theme(entry[scheme], scheme);
+      if (checked === undefined) {
+        return {
+          ok: false,
+          error: `The ${scheme} theme for .${extensions[0]} is not one of the ${scheme} themes.`,
+        };
+      }
+      themes[scheme] = checked;
+    }
+    rules.push({ extensions, ...themes });
+  }
+  return { ok: true, value: rules };
+}
+
 /**
  * The organization's `code_themes` setting. Never set reads as the
  * built-in pair, which is what the migration seeds; a default naming a
@@ -204,7 +351,14 @@ export function parseOrgCodeThemes(stored: unknown): OrgCodeThemes {
       ? id
       : null;
   };
-  return { themes, light: defaultFor('light'), dark: defaultFor('dark') };
+  const themeId = (value: unknown) =>
+    typeof value === 'string' && themes.some((theme) => theme.id === value) ? value : null;
+  return {
+    themes,
+    light: defaultFor('light'),
+    dark: defaultFor('dark'),
+    byExtension: parseRules(stored.byExtension, themeId),
+  };
 }
 
 export type CheckedOrgCodeThemes =
@@ -214,12 +368,13 @@ export type CheckedOrgCodeThemes =
  * The organization's setting as an administrator's save sent it, or why it
  * is refused. Stricter than reading what is stored: every entry must be a
  * theme as sent (an id, a name, a scheme, a hex colour for every role),
- * ids and names unique, and each default one of the list's themes for its
- * scheme. Nothing is filled in or dropped on the way to being saved.
+ * ids and names unique, each default one of the list's themes for its
+ * scheme, and each rule by extension whole (`checkCodeThemeRules`).
+ * Nothing is filled in or dropped on the way to being saved.
  */
 export function checkOrgCodeThemes(body: unknown): CheckedOrgCodeThemes {
   if (!isObject(body) || !Array.isArray(body.themes)) {
-    return { ok: false, error: 'Expected { themes, light, dark }.' };
+    return { ok: false, error: 'Expected { themes, light, dark, byExtension }.' };
   }
   if (body.themes.length > MAX_CODE_THEMES) {
     return { ok: false, error: `At most ${MAX_CODE_THEMES} themes.` };
@@ -251,7 +406,14 @@ export function checkOrgCodeThemes(body: unknown): CheckedOrgCodeThemes {
     }
     defaults[scheme] = String(id);
   }
-  return { ok: true, value: { themes, ...defaults } };
+  const rules = checkCodeThemeRules(body.byExtension, (value, scheme) => {
+    if (value === null || value === undefined) return null;
+    return themes.some((theme) => theme.id === value && theme.scheme === scheme)
+      ? String(value)
+      : undefined;
+  });
+  if (!rules.ok) return rules;
+  return { ok: true, value: { themes, ...defaults, byExtension: rules.value } };
 }
 
 /** A person's pick as stored: `org:<id>` or `own:<id>`, or null for anything else. */
@@ -292,11 +454,72 @@ export function orgCodeTheme(scheme: CodeScheme, org: OrgCodeThemes): CodeTheme 
  */
 export function resolveCodeTheme(
   scheme: CodeScheme,
-  person: PersonCodeThemes,
+  person: Pick<PersonCodeThemes, 'codeThemes' | 'lightCodeTheme' | 'darkCodeTheme'>,
   org: OrgCodeThemes
 ): CodeTheme {
   const pick = scheme === 'light' ? person.lightCodeTheme : person.darkCodeTheme;
   return findCodeTheme(pick, scheme, person, org) ?? orgCodeTheme(scheme, org);
+}
+
+/**
+ * The theme a file of one extension is drawn in for one scheme: the
+ * person's rule for the extension, else the organization's, else the
+ * usual theme. A rule that names no theme for the scheme, or one that is
+ * gone, falls through like a deleted pick.
+ */
+export function resolveCodeThemeFor(
+  extension: string | null,
+  scheme: CodeScheme,
+  person: PersonCodeThemes,
+  org: OrgCodeThemes
+): CodeTheme {
+  if (extension !== null) {
+    const own = person.codeThemeRules.find((rule) => rule.extensions.includes(extension));
+    const mine = own ? findCodeTheme(own[scheme], scheme, person, org) : null;
+    if (mine) return mine;
+    const shared = org.byExtension.find((rule) => rule.extensions.includes(extension));
+    const theirs = shared
+      ? org.themes.find((theme) => theme.id === shared[scheme] && theme.scheme === scheme)
+      : undefined;
+    if (theirs) return theirs;
+  }
+  return resolveCodeTheme(scheme, person, org);
+}
+
+/** The colours one extension's files are drawn in, on a light page and on a dark one. */
+export interface ExtensionCodeColors {
+  extension: string;
+  light: CodeColors;
+  dark: CodeColors;
+}
+
+/**
+ * Every extension that is drawn differently from the usual themes, with
+ * its colours, in the extensions' order. An extension whose rules come to
+ * the usual colours on both schemes is left out.
+ */
+export function codeColorsByExtension(
+  person: PersonCodeThemes,
+  org: OrgCodeThemes
+): ExtensionCodeColors[] {
+  const usual = {
+    light: resolveCodeTheme('light', person, org).colors,
+    dark: resolveCodeTheme('dark', person, org).colors,
+  };
+  const extensions = new Set(
+    [...person.codeThemeRules, ...org.byExtension].flatMap((rule) => rule.extensions)
+  );
+  return [...extensions]
+    .sort()
+    .map((extension) => ({
+      extension,
+      light: resolveCodeThemeFor(extension, 'light', person, org).colors,
+      dark: resolveCodeThemeFor(extension, 'dark', person, org).colors,
+    }))
+    .filter(
+      (entry) =>
+        !sameCodeColors(entry.light, usual.light) || !sameCodeColors(entry.dark, usual.dark)
+    );
 }
 
 export function sameCodeColors(a: CodeColors, b: CodeColors): boolean {
@@ -323,13 +546,26 @@ function declarations(colors: CodeColors): string {
     .join(';');
 }
 
+/** The attribute a code surface names its file's extensions in, space-separated. */
+export const CODE_EXTENSION_ATTRIBUTE = 'data-code-ext';
+
 /**
  * The stylesheet that puts a light and a dark theme over the built-in
  * palette in globals.css, under the same selectors, so it follows the
  * page's theme the way that palette does. A scheme whose colours are the
  * built-in ones adds nothing; with both built in there is no stylesheet.
+ *
+ * An extension's colours go on the element that names it
+ * (`data-code-ext`), which sits on or inside a surface, so they are
+ * written for both schemes whichever differs: set on the element itself,
+ * they would otherwise hide the surface's colours for the other scheme.
+ * The person's own prompt bubble keeps its palette on a light page.
  */
-export function codeThemeCss(light: CodeColors, dark: CodeColors): string {
+export function codeThemeCss(
+  light: CodeColors,
+  dark: CodeColors,
+  byExtension: readonly ExtensionCodeColors[] = []
+): string {
   const rules: string[] = [];
   if (!sameCodeColors(light, BUILT_IN_CODE_THEMES.light.colors)) {
     rules.push(`${SURFACES}{${declarations(light)}}`);
@@ -339,6 +575,17 @@ export function codeThemeCss(light: CodeColors, dark: CodeColors): string {
     rules.push(
       `@media (prefers-color-scheme: dark){:root:not([data-theme='light']) :is(${SURFACES}){${body}}}`,
       `:root[data-theme='dark'] :is(${SURFACES}){${body}}`
+    );
+  }
+  for (const entry of byExtension) {
+    // Checked again here: this text goes into a stylesheet.
+    if (!EXTENSION.test(entry.extension)) continue;
+    const named = `[${CODE_EXTENSION_ATTRIBUTE}~='${entry.extension}']`;
+    const body = declarations(entry.dark);
+    rules.push(
+      `${named}:not(.chat-markdown-user *){${declarations(entry.light)}}`,
+      `@media (prefers-color-scheme: dark){:root:not([data-theme='light']) ${named}{${body}}}`,
+      `:root[data-theme='dark'] ${named}{${body}}`
     );
   }
   return rules.join('\n');

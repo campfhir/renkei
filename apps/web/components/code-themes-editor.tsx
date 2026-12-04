@@ -4,6 +4,8 @@
  * Code themes: which theme code is drawn in on a light page and on a dark
  * one, and the themes themselves — a name and a colour for each thing a
  * theme colours (comments, keywords, strings, numbers, booleans, …).
+ * Under "By file extension", files of some extensions are given a theme
+ * of their own (`.sql` in one, the rest in the usual one).
  *
  * One screen for two owners (code-themes-editor.model.ts, which holds
  * what it may do and what Save sends). On Preferences › Code projects,
@@ -34,11 +36,15 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { announcePreferencesChanged } from '@/lib/preferences-events';
 import {
   CODE_BACKGROUND,
+  canAddRule,
   canAddTheme,
   canSaveThemes,
   faintRoles,
   initThemeEditor,
+  orgRuleLines,
   pickedOption,
+  ruleOptions,
+  rulePick,
   themeEditorReducer,
   themeFor,
   themeOptions,
@@ -237,6 +243,89 @@ export default function CodeThemesEditor({ init }: { init: ThemeEditorInit }) {
         ))}
       </div>
 
+      <h4 id="code-theme-rules-heading" className="mt-5 text-sm font-medium">
+        By file extension
+      </h4>
+      <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+        {person
+          ? 'Give files of some extensions a theme of their own, in the editor and in a reply’s code blocks. Your rule for an extension wins over your organization’s.'
+          : 'Give files of some extensions a theme of their own for everyone. A person’s own rule for an extension wins over these.'}
+      </p>
+      {orgRuleLines(state).length > 0 ? (
+        <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          <p>Your organization sets:</p>
+          <ul className="mt-0.5 list-disc pl-5">
+            {orgRuleLines(state).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {state.rules.length > 0 ? (
+        <ul aria-labelledby="code-theme-rules-heading" className="mt-2 space-y-2">
+          {state.rules.map((rule, index) => (
+            <li
+              key={rule.id}
+              className={`${insetClass()} grid items-end gap-2 p-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]`}
+            >
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">File extensions</span>
+                <Input
+                  uiSize="sm"
+                  value={rule.text}
+                  placeholder=".sql, .ddl"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(event) =>
+                    dispatch({ type: 'ruleExtensionsTyped', id: rule.id, text: event.target.value })
+                  }
+                />
+              </label>
+              {CODE_SCHEMES.map((scheme) => (
+                <label key={scheme} className="block text-sm">
+                  <span className="mb-1 block font-medium">On {scheme} pages</span>
+                  <Select
+                    uiSize="sm"
+                    value={rulePick(state, rule, scheme) ?? ''}
+                    onChange={(event) =>
+                      dispatch({
+                        type: 'rulePicked',
+                        id: rule.id,
+                        scheme,
+                        ref: event.target.value || null,
+                      })
+                    }
+                  >
+                    {ruleOptions(state, scheme).map((option) => (
+                      <option key={option.ref ?? ''} value={option.ref ?? ''}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              ))}
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => dispatch({ type: 'ruleRemoved', id: rule.id })}
+              >
+                Remove<span className="sr-only"> rule {index + 1}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="mt-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!canAddRule(state)}
+          onClick={() => dispatch({ type: 'ruleAdded', id: crypto.randomUUID().slice(0, 8) })}
+        >
+          Add a rule
+        </Button>
+      </div>
+
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={() => void save()} disabled={!canSaveThemes(state)}>
           {state.status === 'saving' ? 'Saving…' : 'Save themes'}
@@ -271,7 +360,7 @@ function ThemeColors({
 }) {
   const faint = faintRoles(theme);
   return (
-    <div className={`${insetClass()} mt-2`} data-code-theme-editing={theme.id}>
+    <div className={`${insetClass()} mt-2 p-3`} data-code-theme-editing={theme.id}>
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Name</span>
         <Input

@@ -11,7 +11,7 @@
 
 import { useMemo } from 'react';
 import { highlightedTokens } from '@/components/code-tokens';
-import { guessPaneLanguage } from '@/lib/chat/code-languages';
+import { codeExtensionProps, guessPaneLanguage } from '@/lib/chat/code-languages';
 
 export default function CodePane({
   text,
@@ -23,9 +23,11 @@ export default function CodePane({
   language?: string;
   className?: string;
 }) {
-  const tokens = useMemo(
-    () => highlightedTokens(text, language ?? guessPaneLanguage(text)),
-    [text, language]
+  const shown = language ?? guessPaneLanguage(text);
+  const tokens = useMemo(() => highlightedTokens(text, shown), [text, shown]);
+  return (
+    <pre className={className} {...codeExtensionProps({ language: shown })}>
+      {tokens}
+    </pre>
   );
-  return <pre className={className}>{tokens}</pre>;
 }

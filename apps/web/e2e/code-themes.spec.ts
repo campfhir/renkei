@@ -8,6 +8,13 @@
  * components/code-themes-editor.model.test.ts; how a pick is resolved is
  * @renkei/user-prefs' code-themes.test.ts.
  *
+ * A second path gives one extension a theme of its own: a rule for `.py`
+ * on the same card, after which a reply's Python block is drawn in the
+ * rule's theme and its TypeScript block in the usual one. Which rule
+ * wins, and what a rule may hold, are the same two test files'; which
+ * extensions a fence's language stands for is
+ * lib/chat/code-languages.test.ts.
+ *
  * The organization's list is shared by every test on the server: this
  * spec only ever adds a theme named for itself, never changes a default,
  * and takes its theme out again afterwards.
@@ -135,6 +142,72 @@ test('an organization theme, a person’s pick, and a theme of their own colour 
     await expect(code.locator('.hljs-literal', { hasText: 'true' })).toHaveCSS('color', PINK);
   } finally {
     await removeOrgTheme(page.request, orgTheme);
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('a rule for .py draws a reply’s Python in its own theme and leaves the TypeScript alone', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const mine = `Snake ${tag}`;
+  const modelId = await addStubModel(page.request, tag);
+  const chatId = await createChat(page.request, { llmModelId: modelId, title: `Rules ${tag}` });
+  await send(
+    page.request,
+    chatId,
+    scripted('Show me both', [
+      {
+        text: 'Python:\n\n```python\nlabel = "ready"\n```\n\nTypeScript:\n\n```ts\nconst label = "ready";\n```\n',
+      },
+    ]),
+    modelId
+  );
+  // A light theme of the person's own, strings in green, picked for nothing yet.
+  const staged = await page.request.patch('/api/preferences', {
+    data: {
+      theme: {
+        codeThemes: [{ id: 'snake', name: mine, scheme: 'light', colors: { strings: '#00aa55' } }],
+      },
+    },
+  });
+  expect(staged.ok(), await staged.text()).toBe(true);
+
+  try {
+    await page.goto('/preferences/code');
+    await hydrated(page);
+    const card = page.getByRole('region', { name: 'Code themes' });
+    await card.getByRole('button', { name: 'Add a rule' }).click();
+    const rule = card.getByRole('list', { name: 'By file extension' }).getByRole('listitem');
+    await rule.getByLabel('File extensions').fill('.py');
+    await rule.getByLabel('On light pages').selectOption({ label: `${mine} (yours)` });
+    const saved = page.waitForRequest(
+      (request) => request.url().endsWith('/api/preferences') && request.method() === 'PATCH'
+    );
+    await card.getByRole('button', { name: 'Save themes' }).click();
+    expect((await saved).postDataJSON().theme.codeThemeRules).toEqual([
+      { extensions: ['py'], light: 'own:snake', dark: null },
+    ]);
+    await expect(card.getByText('Saved.')).toBeVisible();
+
+    // A phone's width: the rule's fields stack and fit.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(rule.getByLabel('File extensions')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.goto(`/chat/${chatId}`);
+    const blocks = page
+      .getByRole('main')
+      .locator('.chat-markdown:not(.chat-markdown-user) .chat-code');
+    const python = blocks.filter({ hasText: 'Python' });
+    const typescript = blocks.filter({ hasText: 'TypeScript' });
+    await expect(python.locator('.hljs-string')).toHaveCSS('color', GREEN);
+    await expect(typescript.locator('.hljs-string')).toBeVisible();
+    await expect(typescript.locator('.hljs-string')).not.toHaveCSS('color', GREEN);
+  } finally {
     await removeModel(page.request, modelId);
   }
 });

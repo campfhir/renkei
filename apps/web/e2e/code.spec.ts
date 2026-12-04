@@ -759,6 +759,22 @@ test.describe('code projects', () => {
       ]),
       llmModelId: ids.modelId,
     });
+    // And this person draws `.ts` files in a theme of their own, keywords
+    // in pink, on a light page and on a dark one (code-themes.spec.ts walks
+    // the card that saves such a rule).
+    const keywords = { keywords: '#ff00aa' };
+    const ruled = await page.request.patch('/api/preferences', {
+      data: {
+        theme: {
+          codeThemes: [
+            { id: 'pink-light', name: 'Pink light', scheme: 'light', colors: keywords },
+            { id: 'pink-dark', name: 'Pink dark', scheme: 'dark', colors: keywords },
+          ],
+          codeThemeRules: [{ extensions: ['ts'], light: 'own:pink-light', dark: 'own:pink-dark' }],
+        },
+      },
+    });
+    expect(ruled.ok(), await ruled.text()).toBe(true);
     await page.goto(`/chat/${ids.seededChatId}`);
     await expect(page.getByRole('heading', { name: ids.seededChatTitle })).toBeVisible();
     await hydrated(page);
@@ -780,6 +796,11 @@ test.describe('code projects', () => {
           })
         )
         .toEqual({ line: 3, atLineStart: true });
+      // The colours under the text area are the `.ts` rule's.
+      await expect(main.locator('.code-area-backdrop .hljs-keyword').first()).toHaveCSS(
+        'color',
+        'rgb(255, 0, 170)'
+      );
       return;
     }
     // Beside the chat: the file is a tab of the pane, with the cursor on line 3.
@@ -787,6 +808,12 @@ test.describe('code projects', () => {
     await expect(main.locator('.monaco-editor .active-line-number')).toHaveText('3', {
       timeout: 20_000,
     });
+    // The editor is in the `.ts` rule's theme: a keyword is pink.
+    await expect(
+      main
+        .locator('.monaco-editor .view-line span span', { hasText: /^(export|const|import)$/ })
+        .first()
+    ).toHaveCSS('color', 'rgb(255, 0, 170)');
   });
 
   test('the code pane: a language server behind the editor', async ({

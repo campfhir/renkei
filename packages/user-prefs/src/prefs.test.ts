@@ -390,6 +390,15 @@ describe('parseThemePrefs', () => {
       lightCodeTheme: 'org:renkei-light',
       darkCodeTheme: 'own:dusk',
     });
+    // Rules by extension are kept; one with no usable extension is dropped.
+    expect(
+      parseThemePrefs({
+        codeThemeRules: [
+          { extensions: ['.SQL'], light: null, dark: 'own:dusk' },
+          { extensions: [] },
+        ],
+      }).codeThemeRules
+    ).toEqual([{ extensions: ['sql'], light: null, dark: 'own:dusk' }]);
     // A pick that is not `org:<id>` or `own:<id>` follows the organization.
     expect(parseThemePrefs({ lightCodeTheme: 'dusk', darkCodeTheme: 3 })).toEqual(
       DEFAULT_THEME_PREFS

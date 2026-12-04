@@ -21,6 +21,7 @@ import { LoadingLine } from '@/components/skeleton';
 import { highlighterLanguageFor } from '@/lib/code/language';
 import type { LanguageServersHandle } from './use-language-servers';
 import type { CodePaneHandle } from './use-code-pane';
+import { codeExtensionProps } from '@/lib/chat/code-languages';
 import { offsetOfPlace } from '@/lib/chat/file-links';
 
 const CodeMonaco = dynamic(() => import('./code-monaco'), {
@@ -128,7 +129,12 @@ function TextAreaEditor({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="relative min-h-0 flex-1 bg-white dark:bg-gray-950">
-        <pre ref={backdrop} aria-hidden className="code-area-backdrop code-tokens">
+        <pre
+          ref={backdrop}
+          aria-hidden
+          className="code-area-backdrop code-tokens"
+          {...codeExtensionProps({ path })}
+        >
           {tokens}
           {'\n'}
         </pre>

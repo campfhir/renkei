@@ -7,25 +7,49 @@
  * into every page.
  */
 
-import { BUILT_IN_CODE_THEMES, sameCodeColors, type CodeColors } from '@renkei/user-prefs/prefs';
+import {
+  BUILT_IN_CODE_THEMES,
+  sameCodeColors,
+  type CodeColors,
+  type ExtensionCodeColors,
+} from '@renkei/user-prefs/prefs';
 
 export interface CodeThemeColors {
   light: CodeColors;
   dark: CodeColors;
+  /** The extensions drawn in colours of their own (codeColorsByExtension). */
+  byExtension: readonly ExtensionCodeColors[];
 }
 
 let current: CodeThemeColors = {
   light: BUILT_IN_CODE_THEMES.light.colors,
   dark: BUILT_IN_CODE_THEMES.dark.colors,
+  byExtension: [],
 };
 const listeners = new Set<() => void>();
+
+function same(a: CodeThemeColors, b: CodeThemeColors): boolean {
+  return (
+    sameCodeColors(a.light, b.light) &&
+    sameCodeColors(a.dark, b.dark) &&
+    a.byExtension.length === b.byExtension.length &&
+    a.byExtension.every((entry, index) => {
+      const other = b.byExtension[index];
+      return (
+        entry.extension === other.extension &&
+        sameCodeColors(entry.light, other.light) &&
+        sameCodeColors(entry.dark, other.dark)
+      );
+    })
+  );
+}
 
 export function codeThemeColors(): CodeThemeColors {
   return current;
 }
 
 export function setCodeThemeColors(next: CodeThemeColors): void {
-  if (sameCodeColors(current.light, next.light) && sameCodeColors(current.dark, next.dark)) return;
+  if (same(current, next)) return;
   current = next;
   for (const listener of listeners) listener();
 }

@@ -1,9 +1,11 @@
 import {
   CODE_ALIASES,
   canonicalLanguage,
+  codeExtensionProps,
   fenceLanguage,
   guessPaneLanguage,
   languageFromClassName,
+  languageExtensions,
   languageLabel,
   HIGHLIGHT_LIMIT,
 } from './code-languages';
@@ -88,5 +90,53 @@ describe('guessPaneLanguage', () => {
   it('leaves a huge document plain', () => {
     const big = `[${'1,'.repeat(HIGHLIGHT_LIMIT / 2)}1]`;
     expect(guessPaneLanguage(big)).toBeUndefined();
+  });
+});
+
+describe('languageExtensions', () => {
+  it('draws a language named in full as its plain kind of file', () => {
+    expect(languageExtensions('typescript')).toEqual(['ts', 'mts', 'cts']);
+    expect(languageExtensions('python')).toEqual(['py', 'pyi', 'pyw']);
+    expect(languageExtensions('yaml')).toEqual(['yaml', 'yml']);
+  });
+
+  it('takes a fence that names a kind of file as that kind alone', () => {
+    expect(languageExtensions('tsx')).toEqual(['tsx']);
+    expect(languageExtensions('ts')).toEqual(['ts', 'mts', 'cts']);
+    expect(languageExtensions('yml')).toEqual(['yaml', 'yml']);
+    expect(languageExtensions('html')).toEqual(['html', 'htm', 'xhtml']);
+    expect(languageExtensions('py')).toEqual(['py', 'pyi', 'pyw']);
+  });
+
+  it('follows an alias to its language', () => {
+    expect(languageExtensions('postgres')).toEqual(['sql']);
+    expect(languageExtensions('PS1 {1,3}')).toEqual(['ps1', 'psm1']);
+    expect(languageExtensions('env')).toEqual(['env']);
+  });
+
+  it('takes a word no language knows as an extension itself', () => {
+    expect(languageExtensions('hl7')).toEqual(['hl7']);
+  });
+
+  it('has nothing for an untagged fence', () => {
+    expect(languageExtensions(undefined)).toEqual([]);
+    expect(languageExtensions('  ')).toEqual([]);
+  });
+});
+
+describe('codeExtensionProps', () => {
+  it('names a file’s extension', () => {
+    expect(codeExtensionProps({ path: 'src/db/Schema.SQL' })).toEqual({ 'data-code-ext': 'sql' });
+  });
+
+  it('names a language’s extensions, space-separated', () => {
+    expect(codeExtensionProps({ language: 'typescript' })).toEqual({
+      'data-code-ext': 'ts mts cts',
+    });
+  });
+
+  it('adds nothing when there is no extension to name', () => {
+    expect(codeExtensionProps({ language: undefined })).toEqual({});
+    expect(codeExtensionProps({ path: 'notes.' })).toEqual({});
   });
 });

@@ -5,7 +5,9 @@
  * own, and makes, edits and deletes their own (Preferences › Code projects, under Appearance).
  * An administrator does the same with the organization's list, where the
  * pick is the organization's default for each scheme (Settings ›
- * General). What a theme is, and how a pick is resolved, is
+ * General). Either may also give files of some extensions a theme of
+ * their own: rules, each a box of extensions and a theme for each scheme.
+ * What a theme is, and how a pick is resolved, is
  * @renkei/user-prefs' code-themes.ts; this file is what the screen may do
  * and what Save sends.
  */
@@ -13,15 +15,20 @@
 import {
   BUILT_IN_CODE_THEMES,
   CODE_COLOR_ROLES,
+  CODE_SCHEMES,
   MAX_CODE_THEMES,
   MAX_CODE_THEME_NAME,
+  MAX_CODE_THEME_RULES,
+  MAX_RULE_EXTENSIONS,
   codeThemeRef,
   findCodeTheme,
   isHexColor,
   orgCodeTheme,
+  splitCodeExtensions,
   type CodeColorRole,
   type CodeScheme,
   type CodeTheme,
+  type CodeThemeRule,
   type OrgCodeThemes,
   type PersonCodeThemes,
 } from '@renkei/user-prefs/prefs';
@@ -29,6 +36,17 @@ import {
 export type ThemeOwner = 'person' | 'org';
 
 type Picks = Record<CodeScheme, string | null>;
+
+/** A rule by extension as the screen holds it. */
+export interface EditorRule {
+  /** The row's own handle; never saved. */
+  id: string;
+  /** The extensions box as typed: `.sql, .ddl`. */
+  text: string;
+  /** The theme for each scheme, as `org:<id>` or `own:<id>`; null draws the usual theme. */
+  light: string | null;
+  dark: string | null;
+}
 
 export interface ThemeEditorState {
   owner: ThemeOwner;
@@ -46,7 +64,9 @@ export interface ThemeEditorState {
    * default (a person) or the built-in theme (an administrator).
    */
   picks: Picks;
-  saved: { themes: CodeTheme[]; picks: Picks };
+  /** A different theme for files of some extensions. */
+  rules: EditorRule[];
+  saved: { themes: CodeTheme[]; picks: Picks; rules: EditorRule[] };
   /** The theme whose name and colours are open, by id in `themes`. */
   editing: string | null;
   status: 'idle' | 'saving' | 'saved' | 'failed';
@@ -62,6 +82,10 @@ export type ThemeEditorAction =
   | { type: 'renamed'; id: string; name: string }
   | { type: 'recolored'; id: string; role: CodeColorRole; color: string }
   | { type: 'removed'; id: string }
+  | { type: 'ruleAdded'; id: string }
+  | { type: 'ruleExtensionsTyped'; id: string; text: string }
+  | { type: 'rulePicked'; id: string; scheme: CodeScheme; ref: string | null }
+  | { type: 'ruleRemoved'; id: string }
   | { type: 'saveStarted' }
   | { type: 'saveSucceeded' }
   | { type: 'saveFailed'; error: string };
@@ -79,16 +103,31 @@ export function initThemeEditor(init: ThemeEditorInit): ThemeEditorState {
           light: init.org.light === null ? null : codeThemeRef('org', init.org.light),
           dark: init.org.dark === null ? null : codeThemeRef('org', init.org.dark),
         };
+  const stored = init.owner === 'person' ? init.person.codeThemeRules : init.org.byExtension;
+  const ref = (theme: string | null) =>
+    theme === null || init.owner === 'person' ? theme : codeThemeRef('org', theme);
+  const rules = stored.map((rule, index) => ({
+    id: `saved-${index}`,
+    text: extensionsText(rule.extensions),
+    light: ref(rule.light),
+    dark: ref(rule.dark),
+  }));
   return {
     owner: init.owner,
     themes,
     org: init.org,
     picks,
-    saved: { themes, picks },
+    rules,
+    saved: { themes, picks, rules },
     editing: null,
     status: 'idle',
     error: null,
   };
+}
+
+/** Extensions as the box shows them: `.sql, .ddl`. */
+function extensionsText(extensions: readonly string[]): string {
+  return extensions.map((extension) => `.${extension}`).join(', ');
 }
 
 /** How this screen's own themes are named in a pick. */
@@ -99,8 +138,36 @@ function ownSource(owner: ThemeOwner): 'org' | 'own' {
 /** The organization's side as the screen has it now: an administrator's edits count at once. */
 function orgNow(state: ThemeEditorState): OrgCodeThemes {
   if (state.owner === 'person') return state.org;
-  const id = (ref: string | null) => (ref === null ? null : ref.slice(ref.indexOf(':') + 1));
-  return { themes: state.themes, light: id(state.picks.light), dark: id(state.picks.dark) };
+  return {
+    themes: state.themes,
+    light: themeId(state.picks.light),
+    dark: themeId(state.picks.dark),
+    byExtension: rulesToSave(state),
+  };
+}
+
+/** A pick's theme id: `org:dusk` is `dusk`. */
+function themeId(ref: string | null): string | null {
+  return ref === null ? null : ref.slice(ref.indexOf(':') + 1);
+}
+
+/**
+ * The rules as they are stored: the extensions each box names, and each
+ * theme while it is still offered — as a pick for a person, by id for the
+ * organization.
+ */
+function rulesToSave(state: ThemeEditorState): CodeThemeRule[] {
+  return state.rules.map((rule) => {
+    const theme = (scheme: CodeScheme) => {
+      const ref = rulePick(state, rule, scheme);
+      return state.owner === 'org' ? themeId(ref) : ref;
+    };
+    return {
+      extensions: splitCodeExtensions(rule.text).extensions,
+      light: theme('light'),
+      dark: theme('dark'),
+    };
+  });
 }
 
 /** The theme a scheme is drawn in, with what is on screen now: what the sample shows. */
@@ -122,6 +189,20 @@ function freshName(themes: CodeTheme[], scheme: CodeScheme): string {
     const name = `${base} ${number}`;
     if (!taken.has(name.toLowerCase())) return name;
   }
+}
+
+function changeRule(
+  state: ThemeEditorState,
+  id: string,
+  change: (rule: EditorRule) => EditorRule
+): ThemeEditorState {
+  if (!state.rules.some((rule) => rule.id === id)) return state;
+  return {
+    ...state,
+    rules: state.rules.map((rule) => (rule.id === id ? change(rule) : rule)),
+    status: 'idle',
+    error: null,
+  };
 }
 
 function changeTheme(
@@ -198,24 +279,56 @@ export function themeEditorReducer(
         ...state,
         themes: state.themes.filter((theme) => theme.id !== action.id),
         picks: { light: unpick(state.picks.light), dark: unpick(state.picks.dark) },
+        // And a rule that named it draws that scheme in the usual theme.
+        rules: state.rules.map((rule) => ({
+          ...rule,
+          light: unpick(rule.light),
+          dark: unpick(rule.dark),
+        })),
         editing: state.editing === action.id ? null : state.editing,
         status: 'idle',
         error: null,
       };
     }
+    case 'ruleAdded':
+      if (!canAddRule(state) || state.rules.some((rule) => rule.id === action.id)) return state;
+      return {
+        ...state,
+        rules: [...state.rules, { id: action.id, text: '', light: null, dark: null }],
+        status: 'idle',
+        error: null,
+      };
+    case 'ruleExtensionsTyped':
+      return changeRule(state, action.id, (rule) => ({ ...rule, text: action.text }));
+    case 'rulePicked':
+      return changeRule(state, action.id, (rule) => ({ ...rule, [action.scheme]: action.ref }));
+    case 'ruleRemoved':
+      return {
+        ...state,
+        rules: state.rules.filter((rule) => rule.id !== action.id),
+        status: 'idle',
+        error: null,
+      };
     case 'saveStarted':
       return canSaveThemes(state) ? { ...state, status: 'saving', error: null } : state;
-    case 'saveSucceeded':
+    case 'saveSucceeded': {
+      // The boxes show the extensions as they were kept: `SQL .ddl` is `.sql, .ddl`.
+      const rules = state.rules.map((rule) => ({
+        ...rule,
+        text: extensionsText(splitCodeExtensions(rule.text).extensions),
+      }));
       return {
         ...state,
         // The names go to the server trimmed; the screen shows what was kept.
         themes: trimmed(state.themes),
-        saved: { themes: trimmed(state.themes), picks: state.picks },
+        rules,
+        saved: { themes: trimmed(state.themes), picks: state.picks, rules },
         org:
           state.owner === 'org' ? orgNow({ ...state, themes: trimmed(state.themes) }) : state.org,
         status: 'saved',
         error: null,
       };
+    }
     case 'saveFailed':
       return { ...state, status: 'failed', error: action.error };
   }
@@ -234,7 +347,43 @@ export function themesProblem(state: ThemeEditorState): string | null {
   const names = state.themes.map((theme) => theme.name.trim().toLowerCase());
   if (names.some((name) => name === '')) return 'Every theme needs a name.';
   if (new Set(names).size !== names.length) return 'Two themes have the same name.';
+  return rulesProblem(state);
+}
+
+export function canAddRule(state: ThemeEditorState): boolean {
+  return state.rules.length < MAX_CODE_THEME_RULES;
+}
+
+/** Why the rules by extension cannot be saved as they stand; null when they can. */
+function rulesProblem(state: ThemeEditorState): string | null {
+  const taken = new Set<string>();
+  for (const rule of state.rules) {
+    const { extensions, refused } = splitCodeExtensions(rule.text);
+    if (refused.length > 0) return `“${refused[0]}” is not a file extension.`;
+    if (extensions.length === 0) return 'Every rule needs at least one file extension.';
+    if (extensions.length > MAX_RULE_EXTENSIONS) {
+      return `A rule holds at most ${MAX_RULE_EXTENSIONS} extensions.`;
+    }
+    for (const extension of extensions) {
+      if (taken.has(extension)) return `.${extension} is in two rules.`;
+      taken.add(extension);
+    }
+  }
   return null;
+}
+
+function sameRules(a: CodeThemeRule[], b: CodeThemeRule[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((rule, index) => {
+      const other = b[index];
+      return (
+        rule.light === other.light &&
+        rule.dark === other.dark &&
+        rule.extensions.join(' ') === other.extensions.join(' ')
+      );
+    })
+  );
 }
 
 function sameThemes(a: CodeTheme[], b: CodeTheme[]): boolean {
@@ -256,7 +405,8 @@ export function themesDirty(state: ThemeEditorState): boolean {
   return (
     state.picks.light !== state.saved.picks.light ||
     state.picks.dark !== state.saved.picks.dark ||
-    !sameThemes(state.themes, state.saved.themes)
+    !sameThemes(state.themes, state.saved.themes) ||
+    !sameRules(rulesToSave(state), rulesToSave({ ...state, rules: state.saved.rules }))
   );
 }
 
@@ -301,6 +451,42 @@ export function pickedOption(state: ThemeEditorState, scheme: CodeScheme): strin
   return themeOptions(state, scheme).some((option) => option.ref === pick) ? pick : null;
 }
 
+/**
+ * What a rule's select offers for a scheme: the usual theme first, then
+ * the themes a pick is offered.
+ */
+export function ruleOptions(state: ThemeEditorState, scheme: CodeScheme): ThemeOption[] {
+  return [{ ref: null, label: 'The usual theme' }, ...themeOptions(state, scheme).slice(1)];
+}
+
+/** The theme a rule's select shows: the stored one while it is still offered. */
+export function rulePick(
+  state: ThemeEditorState,
+  rule: EditorRule,
+  scheme: CodeScheme
+): string | null {
+  return ruleOptions(state, scheme).some((option) => option.ref === rule[scheme])
+    ? rule[scheme]
+    : null;
+}
+
+/**
+ * The organization's rules, said to a person in a line each: they apply
+ * to every extension the person's own rules do not name.
+ */
+export function orgRuleLines(state: ThemeEditorState): string[] {
+  if (state.owner !== 'person') return [];
+  const name = (id: string | null, scheme: CodeScheme) =>
+    state.org.themes.find((theme) => theme.id === id && theme.scheme === scheme)?.name ?? null;
+  return state.org.byExtension.flatMap((rule) => {
+    const parts = CODE_SCHEMES.flatMap((scheme) => {
+      const theme = name(rule[scheme], scheme);
+      return theme === null ? [] : [`${theme} on ${scheme} pages`];
+    });
+    return parts.length === 0 ? [] : [`${extensionsText(rule.extensions)}: ${parts.join(', ')}`];
+  });
+}
+
 /** What Save sends: a preferences patch for a person, the whole setting for the organization. */
 export function themesRequest(state: ThemeEditorState): {
   url: string;
@@ -317,6 +503,7 @@ export function themesRequest(state: ThemeEditorState): {
           codeThemes: themes,
           lightCodeTheme: pickedOption(state, 'light'),
           darkCodeTheme: pickedOption(state, 'dark'),
+          codeThemeRules: rulesToSave({ ...state, themes }),
         },
       },
     };
@@ -329,6 +516,7 @@ export function themesRequest(state: ThemeEditorState): {
       themes,
       light: pickedOption(state, 'light') === null ? null : org.light,
       dark: pickedOption(state, 'dark') === null ? null : org.dark,
+      byExtension: org.byExtension,
     },
   };
 }

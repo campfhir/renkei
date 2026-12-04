@@ -22,7 +22,13 @@ export type ToastCorner = 'bottom-left' | 'bottom-right';
  */
 export { ACT_CATEGORIES, type ActCategory } from '@renkei/tool-outcomes';
 
-import { parseCodeThemeList, parseCodeThemeRef, type CodeTheme } from './code-themes';
+import {
+  parseCodeThemeList,
+  parseCodeThemeRef,
+  parseCodeThemeRules,
+  type CodeTheme,
+  type CodeThemeRule,
+} from './code-themes';
 
 /** Code themes are part of the theme preferences; one import serves a page that needs both. */
 export * from './code-themes';
@@ -562,6 +568,12 @@ export interface ThemePrefs {
    */
   lightCodeTheme: string | null;
   darkCodeTheme: string | null;
+  /**
+   * A different theme for files of some extensions (`.sql` in one theme,
+   * the rest in the usual one), each named as a pick is. Empty by
+   * default; the organization's rules apply where these say nothing.
+   */
+  codeThemeRules: CodeThemeRule[];
 }
 
 export const DEFAULT_THEME_PREFS: ThemePrefs = {
@@ -570,6 +582,7 @@ export const DEFAULT_THEME_PREFS: ThemePrefs = {
   codeThemes: [],
   lightCodeTheme: null,
   darkCodeTheme: null,
+  codeThemeRules: [],
 };
 
 /** Survives whatever jsonb hands back; anything unrecognisable is 'auto'/off. */
@@ -585,6 +598,7 @@ export function parseThemePrefs(stored: unknown): ThemePrefs {
     codeThemes: parseCodeThemeList(raw.codeThemes),
     lightCodeTheme: parseCodeThemeRef(raw.lightCodeTheme),
     darkCodeTheme: parseCodeThemeRef(raw.darkCodeTheme),
+    codeThemeRules: parseCodeThemeRules(raw.codeThemeRules),
   };
 }
 

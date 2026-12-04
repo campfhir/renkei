@@ -3,14 +3,21 @@ import {
   CODE_COLOR_ROLES,
   DEFAULT_ORG_CODE_THEMES,
   MAX_CODE_THEMES,
+  MAX_CODE_THEME_RULES,
+  codeColorsByExtension,
+  codeExtensionOf,
   codeThemeCss,
   codeThemeVars,
   checkOrgCodeThemes,
   parseCodeTheme,
   parseCodeThemeList,
+  parseCodeExtension,
   parseCodeThemeRef,
+  parseCodeThemeRules,
   parseOrgCodeThemes,
   resolveCodeTheme,
+  resolveCodeThemeFor,
+  splitCodeExtensions,
   type CodeTheme,
   type OrgCodeThemes,
   type PersonCodeThemes,
@@ -28,7 +35,12 @@ function theme(id: string, scheme: 'light' | 'dark', strings: string): CodeTheme
   };
 }
 
-const NOBODY: PersonCodeThemes = { codeThemes: [], lightCodeTheme: null, darkCodeTheme: null };
+const NOBODY: PersonCodeThemes = {
+  codeThemes: [],
+  lightCodeTheme: null,
+  darkCodeTheme: null,
+  codeThemeRules: [],
+};
 
 describe('the roles a theme colours', () => {
   it('are named for what they colour, each with a variable of its own', () => {
@@ -125,6 +137,7 @@ describe('parseOrgCodeThemes', () => {
       themes: [light, dark],
       light: 'renkei-light',
       dark: 'renkei-dark',
+      byExtension: [],
     });
   });
 
@@ -133,6 +146,7 @@ describe('parseOrgCodeThemes', () => {
       themes: [],
       light: null,
       dark: null,
+      byExtension: [],
     });
   });
 
@@ -159,6 +173,7 @@ describe('resolveCodeTheme', () => {
     themes: [light, dark, theme('paper', 'light', '#111111'), theme('ink', 'dark', '#222222')],
     light: 'paper',
     dark: 'renkei-dark',
+    byExtension: [],
   };
   const mine = theme('dusk', 'dark', '#333333');
 
@@ -187,7 +202,7 @@ describe('resolveCodeTheme', () => {
   });
 
   it('draws the built-in theme only when the organization names no default', () => {
-    const none: OrgCodeThemes = { themes: [], light: null, dark: null };
+    const none: OrgCodeThemes = { themes: [], light: null, dark: null, byExtension: [] };
     expect(resolveCodeTheme('light', NOBODY, none)).toEqual(light);
     expect(resolveCodeTheme('dark', NOBODY, none)).toEqual(dark);
   });
@@ -227,11 +242,11 @@ describe('checkOrgCodeThemes', () => {
       checkOrgCodeThemes({ themes: [light, dark, paper], light: 'paper', dark: null })
     ).toEqual({
       ok: true,
-      value: { themes: [light, dark, paper], light: 'paper', dark: null },
+      value: { themes: [light, dark, paper], light: 'paper', dark: null, byExtension: [] },
     });
     expect(checkOrgCodeThemes({ themes: [] })).toEqual({
       ok: true,
-      value: { themes: [], light: null, dark: null },
+      value: { themes: [], light: null, dark: null, byExtension: [] },
     });
   });
 
@@ -271,5 +286,192 @@ describe('checkOrgCodeThemes', () => {
     expect(checkOrgCodeThemes({ themes: many }).ok).toBe(false);
     expect(checkOrgCodeThemes(null).ok).toBe(false);
     expect(checkOrgCodeThemes({ themes: 'all' }).ok).toBe(false);
+  });
+});
+
+describe('a file’s extension', () => {
+  it('is what follows the last dot of its name, in lower case', () => {
+    expect(codeExtensionOf('src/auth/Login.TS')).toBe('ts');
+    expect(codeExtensionOf('a.b/archive.tar.gz')).toBe('gz');
+  });
+
+  it('is the whole name for a file with no dot, or only a leading one', () => {
+    expect(codeExtensionOf('docker/Dockerfile')).toBe('dockerfile');
+    expect(codeExtensionOf('.env')).toBe('env');
+  });
+
+  it('is nothing for a name no rule could hold', () => {
+    expect(codeExtensionOf('notes.')).toBeNull();
+    expect(codeExtensionOf('a file with spaces')).toBeNull();
+  });
+
+  it('is read from what a person types with or without the dot', () => {
+    expect(parseCodeExtension('.PY')).toBe('py');
+    expect(parseCodeExtension('*.sql')).toBe('sql');
+    expect(parseCodeExtension('c++')).toBe('c++');
+    expect(parseCodeExtension("py']{}")).toBeNull();
+    expect(parseCodeExtension('')).toBeNull();
+    expect(parseCodeExtension(3)).toBeNull();
+  });
+
+  it('a box of extensions splits on commas and spaces, once each, and names what is not one', () => {
+    expect(splitCodeExtensions('.sql, .ddl  SQL;a/b')).toEqual({
+      extensions: ['sql', 'ddl'],
+      refused: ['a/b'],
+    });
+  });
+});
+
+describe('rules by extension', () => {
+  const paper = theme('paper', 'light', '#111111');
+  const ink = theme('ink', 'dark', '#222222');
+  const dusk = theme('dusk', 'dark', '#333333');
+  const org: OrgCodeThemes = {
+    themes: [light, dark, paper, ink],
+    light: 'renkei-light',
+    dark: 'renkei-dark',
+    byExtension: [{ extensions: ['sql', 'ddl'], light: 'paper', dark: 'ink' }],
+  };
+  const me: PersonCodeThemes = {
+    ...NOBODY,
+    codeThemes: [dusk],
+    codeThemeRules: [
+      { extensions: ['py'], light: null, dark: 'own:dusk' },
+      { extensions: ['sql'], light: null, dark: 'own:dusk' },
+    ],
+  };
+
+  it('a file with no rule is drawn in the usual theme', () => {
+    expect(resolveCodeThemeFor('ts', 'dark', me, org)).toBe(dark);
+    expect(resolveCodeThemeFor(null, 'dark', me, org)).toBe(dark);
+  });
+
+  it('the organization’s rule draws its extensions for a person with none of their own', () => {
+    expect(resolveCodeThemeFor('ddl', 'light', NOBODY, org)).toBe(paper);
+    expect(resolveCodeThemeFor('ddl', 'dark', NOBODY, org)).toBe(ink);
+  });
+
+  it('a person’s rule wins over the organization’s for the same extension', () => {
+    expect(resolveCodeThemeFor('sql', 'dark', me, org)).toBe(dusk);
+  });
+
+  it('a scheme the person’s rule leaves alone falls to the organization’s rule, then the usual theme', () => {
+    expect(resolveCodeThemeFor('sql', 'light', me, org)).toBe(paper);
+    expect(resolveCodeThemeFor('py', 'light', me, org)).toBe(light);
+  });
+
+  it('a rule whose theme is gone, or made for the other scheme, falls through', () => {
+    const stale: PersonCodeThemes = {
+      ...NOBODY,
+      codeThemes: [dusk],
+      codeThemeRules: [{ extensions: ['py'], light: 'own:dusk', dark: 'org:gone' }],
+    };
+    expect(resolveCodeThemeFor('py', 'light', stale, org)).toBe(light);
+    expect(resolveCodeThemeFor('py', 'dark', stale, org)).toBe(dark);
+  });
+
+  it('lists each extension drawn differently, in order, with its colours for both schemes', () => {
+    expect(codeColorsByExtension(me, org)).toEqual([
+      { extension: 'ddl', light: paper.colors, dark: ink.colors },
+      { extension: 'py', light: light.colors, dark: dusk.colors },
+      { extension: 'sql', light: paper.colors, dark: dusk.colors },
+    ]);
+  });
+
+  it('leaves out an extension whose rule comes to the usual colours', () => {
+    const same: PersonCodeThemes = {
+      ...NOBODY,
+      codeThemeRules: [{ extensions: ['go'], light: 'org:renkei-light', dark: null }],
+    };
+    expect(codeColorsByExtension(same, { ...org, byExtension: [] })).toEqual([]);
+  });
+
+  it('reads stored rules leniently: an extension once, an empty rule dropped, a bad theme as none', () => {
+    expect(
+      parseCodeThemeRules([
+        { extensions: ['.PY', 'py', 'no good'], light: 'own:dusk', dark: 'dusk' },
+        { extensions: ['py'], light: null, dark: null },
+        'junk',
+        { extensions: ['sql'] },
+      ])
+    ).toEqual([
+      { extensions: ['py'], light: 'own:dusk', dark: null },
+      { extensions: ['sql'], light: null, dark: null },
+    ]);
+    expect(parseCodeThemeRules(undefined)).toEqual([]);
+  });
+
+  it('keeps at most the allowed number of stored rules', () => {
+    const many = Array.from({ length: MAX_CODE_THEME_RULES + 5 }, (_, index) => ({
+      extensions: [`e${index}`],
+      light: null,
+      dark: null,
+    }));
+    expect(parseCodeThemeRules(many)).toHaveLength(MAX_CODE_THEME_RULES);
+  });
+
+  it('the organization’s stored rules name themes by id; one that is gone reads as none', () => {
+    const parsed = parseOrgCodeThemes({
+      themes: [paper, ink],
+      byExtension: [{ extensions: ['sql'], light: 'paper', dark: 'gone' }],
+    });
+    expect(parsed.byExtension).toEqual([{ extensions: ['sql'], light: 'paper', dark: null }]);
+  });
+
+  it('a save of the organization’s rules is accepted whole', () => {
+    expect(
+      checkOrgCodeThemes({
+        themes: [paper, ink],
+        byExtension: [{ extensions: ['sql', 'ddl'], light: 'paper', dark: null }],
+      })
+    ).toMatchObject({
+      ok: true,
+      value: { byExtension: [{ extensions: ['sql', 'ddl'], light: 'paper', dark: null }] },
+    });
+  });
+
+  it('a save is refused for a rule with no extension, a bad one, a repeat, or a theme of the wrong scheme', () => {
+    const save = (byExtension: unknown) =>
+      checkOrgCodeThemes({ themes: [paper, ink], byExtension });
+    expect(save([{ extensions: [], light: null, dark: null }])).toEqual({
+      ok: false,
+      error: 'Every rule needs at least one file extension.',
+    });
+    expect(save([{ extensions: ['a b'] }])).toEqual({
+      ok: false,
+      error: 'a b is not a file extension.',
+    });
+    expect(save([{ extensions: ['py'] }, { extensions: ['PY'] }])).toEqual({
+      ok: false,
+      error: '.py is in two rules.',
+    });
+    expect(save([{ extensions: ['py'], light: 'ink' }])).toEqual({
+      ok: false,
+      error: 'The light theme for .py is not one of the light themes.',
+    });
+    expect(save('rules').ok).toBe(false);
+  });
+});
+
+describe('codeThemeCss for extensions', () => {
+  const sql = {
+    extension: 'sql',
+    light: { ...light.colors, keywords: '#111111' },
+    dark: { ...dark.colors, keywords: '#222222' },
+  };
+
+  it('writes an extension’s colours on the element that names it, for both schemes', () => {
+    const css = codeThemeCss(light.colors, dark.colors, [sql]);
+    expect(css).toContain("[data-code-ext~='sql']:not(.chat-markdown-user *){");
+    expect(css).toContain(":root[data-theme='dark'] [data-code-ext~='sql']{");
+    expect(css).toContain(
+      "@media (prefers-color-scheme: dark){:root:not([data-theme='light']) [data-code-ext~='sql']{"
+    );
+    expect(css.match(/--hl-keyword:#111111/g)).toHaveLength(1);
+    expect(css.match(/--hl-keyword:#222222/g)).toHaveLength(2);
+  });
+
+  it('writes nothing for a name that is not an extension', () => {
+    expect(codeThemeCss(light.colors, dark.colors, [{ ...sql, extension: "x']{}" }])).toBe('');
   });
 });

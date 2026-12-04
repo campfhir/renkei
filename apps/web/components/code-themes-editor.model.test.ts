@@ -2,17 +2,22 @@ import {
   BUILT_IN_CODE_THEMES,
   DEFAULT_ORG_CODE_THEMES,
   MAX_CODE_THEMES,
+  MAX_CODE_THEME_RULES,
   type CodeTheme,
   type OrgCodeThemes,
   type PersonCodeThemes,
 } from '@renkei/user-prefs/prefs';
 import {
+  canAddRule,
   canAddTheme,
   canSaveThemes,
   contrast,
   faintRoles,
   initThemeEditor,
+  orgRuleLines,
   pickedOption,
+  ruleOptions,
+  rulePick,
   themeEditorReducer,
   themeFor,
   themeOptions,
@@ -30,9 +35,19 @@ function theme(id: string, scheme: 'light' | 'dark', name: string, strings = '#1
 }
 
 const paper = theme('paper', 'light', 'Paper');
-const ORG: OrgCodeThemes = { themes: [light, dark, paper], light: 'paper', dark: 'renkei-dark' };
+const ORG: OrgCodeThemes = {
+  themes: [light, dark, paper],
+  light: 'paper',
+  dark: 'renkei-dark',
+  byExtension: [],
+};
 
-const NO_PICKS: PersonCodeThemes = { codeThemes: [], lightCodeTheme: null, darkCodeTheme: null };
+const NO_PICKS: PersonCodeThemes = {
+  codeThemes: [],
+  lightCodeTheme: null,
+  darkCodeTheme: null,
+  codeThemeRules: [],
+};
 
 function person(overrides: { person?: PersonCodeThemes } = {}): ThemeEditorState {
   return initThemeEditor({ owner: 'person', person: overrides.person ?? NO_PICKS, org: ORG });
@@ -83,6 +98,7 @@ describe('a person picking a code theme', () => {
           codeThemes: [{ ...dark, id: 'dusk', name: 'Dark theme' }],
           lightCodeTheme: 'org:renkei-light',
           darkCodeTheme: 'own:dusk',
+          codeThemeRules: [],
         },
       },
     });
@@ -126,6 +142,7 @@ describe('a person picking a code theme', () => {
           codeThemes: [theme('mine', 'dark', 'Dusk')],
           lightCodeTheme: null,
           darkCodeTheme: 'own:mine',
+          codeThemeRules: [],
         },
       }),
       { type: 'opened', id: 'mine' },
@@ -140,7 +157,12 @@ describe('a person picking a code theme', () => {
 
   it('a pick whose theme an administrator has since deleted shows as the default and saves as none', () => {
     const state = person({
-      person: { codeThemes: [], lightCodeTheme: 'org:gone', darkCodeTheme: null },
+      person: {
+        codeThemes: [],
+        lightCodeTheme: 'org:gone',
+        darkCodeTheme: null,
+        codeThemeRules: [],
+      },
     });
     expect(pickedOption(state, 'light')).toBeNull();
     expect(themeFor(state, 'light')).toEqual(paper);
@@ -251,6 +273,7 @@ describe('an administrator editing the organization’s themes', () => {
         themes: [...ORG.themes, { ...dark, id: 'slate', name: 'Dark theme' }],
         light: 'paper',
         dark: 'slate',
+        byExtension: [],
       },
     });
   });
@@ -270,6 +293,177 @@ describe('an administrator editing the organization’s themes', () => {
     });
     expect(themeFor(state, 'light').colors.keywords).toBe('#000000');
     expect(canSaveThemes(state)).toBe(true);
+  });
+});
+
+describe('a theme for files of some extensions', () => {
+  const ink = theme('ink', 'dark', 'Ink');
+  const WITH_INK: OrgCodeThemes = { ...ORG, themes: [...ORG.themes, ink] };
+  const start = () => initThemeEditor({ owner: 'person', person: NO_PICKS, org: WITH_INK });
+  const rule = (state: ThemeEditorState) => state.rules[0];
+
+  it('a new rule is empty, and cannot be saved until it names an extension', () => {
+    const state = run(start(), { type: 'ruleAdded', id: 'r1' });
+    expect(rule(state)).toEqual({ id: 'r1', text: '', light: null, dark: null });
+    expect(themesProblem(state)).toBe('Every rule needs at least one file extension.');
+    expect(canSaveThemes(state)).toBe(false);
+  });
+
+  it('offers the usual theme first, then the themes a pick is offered for that scheme', () => {
+    const state = run(start(), { type: 'added', id: 'mine', scheme: 'dark' });
+    expect(ruleOptions(state, 'dark')).toEqual([
+      { ref: null, label: 'The usual theme' },
+      { ref: 'own:mine', label: 'Dark theme (yours)' },
+      { ref: 'org:renkei-dark', label: 'Renkei Dark' },
+      { ref: 'org:ink', label: 'Ink' },
+    ]);
+  });
+
+  it('Save sends the extensions without their dots, in lower case, with each scheme’s theme', () => {
+    const state = run(
+      start(),
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: '.SQL, ddl  *.psql' },
+      { type: 'rulePicked', id: 'r1', scheme: 'dark', ref: 'org:ink' }
+    );
+    expect(themesProblem(state)).toBeNull();
+    expect(canSaveThemes(state)).toBe(true);
+    expect(themesRequest(state).body).toEqual({
+      theme: {
+        codeThemes: [],
+        lightCodeTheme: null,
+        darkCodeTheme: null,
+        codeThemeRules: [{ extensions: ['sql', 'ddl', 'psql'], light: null, dark: 'org:ink' }],
+      },
+    });
+  });
+
+  it('after a save the box shows the extensions as they were kept', () => {
+    const state = run(
+      start(),
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: 'SQL ddl' },
+      { type: 'saveStarted' },
+      { type: 'saveSucceeded' }
+    );
+    expect(rule(state).text).toBe('.sql, .ddl');
+    expect(canSaveThemes(state)).toBe(false);
+  });
+
+  it('typing the same extensions another way is not a change', () => {
+    const saved = initThemeEditor({
+      owner: 'person',
+      person: {
+        ...NO_PICKS,
+        codeThemeRules: [{ extensions: ['py'], light: null, dark: 'org:ink' }],
+      },
+      org: WITH_INK,
+    });
+    expect(rule(saved).text).toBe('.py');
+    const state = run(saved, { type: 'ruleExtensionsTyped', id: rule(saved).id, text: 'PY' });
+    expect(canSaveThemes(state)).toBe(false);
+  });
+
+  it('refuses a word that is not an extension, and says which', () => {
+    const state = run(
+      start(),
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: '.py, src/app' }
+    );
+    expect(themesProblem(state)).toBe('“src/app” is not a file extension.');
+  });
+
+  it('refuses an extension in two rules', () => {
+    const state = run(
+      start(),
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: '.py' },
+      { type: 'ruleAdded', id: 'r2' },
+      { type: 'ruleExtensionsTyped', id: 'r2', text: '.sql .py' }
+    );
+    expect(themesProblem(state)).toBe('.py is in two rules.');
+  });
+
+  it('removing a rule takes it out of what Save sends', () => {
+    const state = run(
+      start(),
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: '.py' },
+      { type: 'ruleRemoved', id: 'r1' }
+    );
+    expect(state.rules).toEqual([]);
+    expect(canSaveThemes(state)).toBe(false);
+  });
+
+  it('deleting a theme a rule named leaves that scheme on the usual theme', () => {
+    const state = run(
+      start(),
+      { type: 'added', id: 'mine', scheme: 'dark' },
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: '.py' },
+      { type: 'rulePicked', id: 'r1', scheme: 'dark', ref: 'own:mine' },
+      { type: 'removed', id: 'mine' }
+    );
+    expect(rule(state).dark).toBeNull();
+  });
+
+  it('a rule whose theme the organization has since deleted shows and saves the usual theme', () => {
+    const state = initThemeEditor({
+      owner: 'person',
+      person: {
+        ...NO_PICKS,
+        codeThemeRules: [{ extensions: ['py'], light: null, dark: 'org:gone' }],
+      },
+      org: WITH_INK,
+    });
+    expect(rulePick(state, rule(state), 'dark')).toBeNull();
+  });
+
+  it('no more rules can be added once the list is full', () => {
+    let state = start();
+    for (let index = 0; index < MAX_CODE_THEME_RULES; index++) {
+      state = run(state, { type: 'ruleAdded', id: `r${index}` });
+    }
+    expect(canAddRule(state)).toBe(false);
+    expect(run(state, { type: 'ruleAdded', id: 'extra' }).rules).toHaveLength(MAX_CODE_THEME_RULES);
+  });
+
+  it('a person is told the organization’s rules, a line each', () => {
+    const org: OrgCodeThemes = {
+      ...WITH_INK,
+      byExtension: [
+        { extensions: ['sql', 'ddl'], light: 'paper', dark: 'ink' },
+        { extensions: ['md'], light: null, dark: 'ink' },
+      ],
+    };
+    const state = initThemeEditor({ owner: 'person', person: NO_PICKS, org });
+    expect(orgRuleLines(state)).toEqual([
+      '.sql, .ddl: Paper on light pages, Ink on dark pages',
+      '.md: Ink on dark pages',
+    ]);
+    expect(orgRuleLines(initThemeEditor({ owner: 'org', org }))).toEqual([]);
+  });
+
+  it('an administrator’s rules are sent with the setting, naming themes by id', () => {
+    const state = run(
+      initThemeEditor({ owner: 'org', org: WITH_INK }),
+      { type: 'ruleAdded', id: 'r1' },
+      { type: 'ruleExtensionsTyped', id: 'r1', text: '.sql' },
+      { type: 'rulePicked', id: 'r1', scheme: 'light', ref: 'org:paper' },
+      { type: 'rulePicked', id: 'r1', scheme: 'dark', ref: 'org:ink' }
+    );
+    expect(themesRequest(state).body).toMatchObject({
+      byExtension: [{ extensions: ['sql'], light: 'paper', dark: 'ink' }],
+    });
+  });
+
+  it('an administrator opens the organization’s saved rules with their themes picked', () => {
+    const state = initThemeEditor({
+      owner: 'org',
+      org: { ...WITH_INK, byExtension: [{ extensions: ['sql'], light: 'paper', dark: null }] },
+    });
+    expect(rule(state)).toMatchObject({ text: '.sql', light: 'org:paper', dark: null });
+    expect(canSaveThemes(state)).toBe(false);
   });
 });
 
