@@ -6,6 +6,7 @@ import {
   instanceOn,
   toggledInstances,
   withinInstances,
+  withoutInstances,
 } from './instance-keys';
 
 describe('a run kept to some servers and orgs', () => {
@@ -109,5 +110,38 @@ describe('choosing among a product’s servers', () => {
 
   it('keeps the last one ticked', () => {
     expect(toggledInstances(['mirth:test'], all, 'mirth:test', false)).toEqual(['mirth:test']);
+  });
+});
+
+describe('taking servers away from a run without a person', () => {
+  const byProduct = { mirth: ['mirth:dev', 'mirth:prod', 'mirth:test'] };
+
+  it('names the rest when none was named, and narrows what was', () => {
+    expect(withoutInstances([], byProduct, ['mirth:prod'])).toEqual({
+      ok: true,
+      named: ['mirth:dev', 'mirth:test'],
+    });
+    expect(withoutInstances(['mirth:dev', 'mirth:test'], byProduct, ['mirth:dev'])).toEqual({
+      ok: true,
+      named: ['mirth:test'],
+    });
+  });
+
+  it('refuses a server it does not know, one already off, and the last one on', () => {
+    expect(withoutInstances([], byProduct, ['mirth:nope'])).toEqual({
+      ok: false,
+      key: 'mirth:nope',
+      why: 'unknown',
+    });
+    expect(withoutInstances(['mirth:test'], byProduct, ['mirth:prod'])).toEqual({
+      ok: false,
+      key: 'mirth:prod',
+      why: 'off',
+    });
+    expect(withoutInstances(['mirth:test'], byProduct, ['mirth:test'])).toEqual({
+      ok: false,
+      key: 'mirth:test',
+      why: 'last',
+    });
   });
 });

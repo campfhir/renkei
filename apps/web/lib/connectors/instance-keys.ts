@@ -82,6 +82,30 @@ export function toggledInstances(
 }
 
 /**
+ * A list read product by product with some servers taken away, never any
+ * given back: the one change to it that needs no person. `byProduct` is
+ * every server the owner is connected to. Refused for a key that is not
+ * one of them, one already off, or the last one on of its product (none
+ * at all is not a choice: take the tool away instead).
+ */
+export function withoutInstances(
+  named: readonly string[],
+  byProduct: Readonly<Record<string, readonly string[]>>,
+  remove: readonly string[]
+): { ok: true; named: string[] } | { ok: false; key: string; why: 'unknown' | 'off' | 'last' } {
+  let next = [...named];
+  for (const key of remove) {
+    const all = byProduct[parseInstanceKey(key)?.product ?? ''] ?? [];
+    if (!all.includes(key)) return { ok: false, key, why: 'unknown' };
+    if (!instanceOn(next, all, key)) return { ok: false, key, why: 'off' };
+    const on = all.filter((candidate) => instanceOn(next, all, candidate));
+    if (on.length === 1) return { ok: false, key, why: 'last' };
+    next = toggledInstances(next, all, key, false);
+  }
+  return { ok: true, named: next };
+}
+
+/**
  * A person's added connectors with each product key from before servers
  * were connectors of their own read as every server of that product: what
  * they had added then stays added.
