@@ -5,8 +5,10 @@
  * the same route, a person finds one card per org on the connectors page,
  * narrows Renkei's capabilities on the sandbox's card (the Connect link
  * follows), connects the sandbox through its link — the one real OAuth
- * walk — and disconnects it again. The admin list is checked at a phone's
- * width.
+ * walk — and disconnects it again. With both orgs connected, a chat and
+ * then an agent are kept to one of the two: the box unticked in the Tools
+ * dialog and in the builder reaches what is stored. The admin list is
+ * checked at a phone's width.
  *
  * Where the rules went:
  * - the form's defaults (a first CRM org is Production, not a sandbox;
@@ -20,7 +22,11 @@
  * - the authorize redirect's query (the org's own My Domain, its consumer
  *   key, PKCE, the fixed scopes), a capability beyond the ceiling (400)
  *   and an unknown connector (503):
- *   app/api/salesforce/[connector]/authorize/route.test.ts.
+ *   app/api/salesforce/[connector]/authorize/route.test.ts;
+ * - which orgs a list names once one is unticked (every one on until one
+ *   is named, the last stays ticked): lib/connectors/instance-keys.test.ts,
+ *   tools-dialog.model.test.ts and agent-builder.model.test.ts; that a call
+ *   to an org left out is refused: lib/mcp-tools/salesforce/open-orgs.test.ts.
  *
  * Nothing here reaches Salesforce: on the in-memory app the consent is the
  * app's own fake OAuth (packages/provider-grants/src/fake-oauth.ts); the
@@ -37,9 +43,15 @@
  * Runs on the pinned Chromium only; "mobile" is a resized viewport, per AGENTS.md.
  */
 
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { addConnectors, showDetails } from './support/connectors';
+import { createAgent } from './support/agents';
+import { createChat } from './support/chat';
+import { addConnectors, showDetails, withDetails } from './support/connectors';
+import { hydrated } from './support/settle';
+import { addStubModel, removeModel } from './support/stub-model';
+import { openToolsDialog } from './support/tools-dialog';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -185,6 +197,74 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await expect(production.getByText('Not connected')).toBeVisible();
   await shot(page, testInfo, 'salesforce-03-connected');
 
+  // --- Both orgs connected: a chat, then an agent, kept to one of the two. ---
+  await production.getByText(/What Renkei may do/).click();
+  await production.getByRole('link', { name: 'Connect Salesforce · Production' }).click();
+  await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
+  await expect(production.getByText('Connected', { exact: true })).toBeVisible();
+
+  const tag = randomUUID().slice(0, 6);
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    const chatId = await createChat(page.request, { llmModelId: modelId, title: `One org ${tag}` });
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    await openToolsDialog(page, () =>
+      page.getByRole('button', { name: 'Tools', exact: true }).click()
+    );
+    const dialog = page.getByRole('dialog', { name: 'Tools' });
+    const saved = () =>
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          new URL(response.url()).pathname === `/api/chat/chats/${chatId}`
+      );
+    let stored = saved();
+    await dialog
+      .getByRole('checkbox', { name: /^Salesforce\b/ })
+      .first()
+      .check();
+    await stored;
+    // Its orgs appear under it, both ticked; unticking one names the other.
+    const uatBox = dialog.getByRole('checkbox', { name: /UAT/ });
+    await expect(uatBox).toBeChecked();
+    stored = saved();
+    await uatBox.uncheck();
+    await stored;
+    await shot(page, testInfo, 'salesforce-03b-chat-one-org');
+    const chat: { chat: { toolConfig: { connectors: string[] } | null } } = await (
+      await page.request.get(`/api/chat/chats/${chatId}`)
+    ).json();
+    expect(chat.chat.toolConfig?.connectors).toContain('salesforce');
+    expect(chat.chat.toolConfig?.connectors).toContain('salesforce:production');
+    expect(chat.chat.toolConfig?.connectors).not.toContain('salesforce:uat');
+
+    const agentId = await createAgent(page.request, {
+      name: `One org agent ${tag}`,
+      instructions: '## Goal\n\nLook up the record named in the request.',
+      tools: ['salesforce_get_record'],
+      enabled: false,
+    });
+    await page.goto(`/agents/${agentId}/edit`);
+    await hydrated(page);
+    const servers = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Servers and orgs' }) });
+    await expect(servers.getByRole('checkbox', { name: /Production/ })).toBeChecked();
+    await servers.getByRole('checkbox', { name: /UAT/ }).uncheck();
+    await shot(page, testInfo, 'salesforce-03c-agent-one-org');
+    await page.getByRole('button', { name: 'Save' }).first().click();
+    await page.waitForURL(new RegExp(`/agents/${agentId}$`));
+    const agent: { agent: { connectorInstances: string[] } } = await (
+      await page.request.get(`/api/agents/${agentId}`)
+    ).json();
+    expect(agent.agent.connectorInstances).toEqual(['salesforce:production']);
+  } finally {
+    await removeModel(page.request, modelId);
+  }
+
+  await page.goto('/connectors');
+  await withDetails(page, uat);
   await uat.getByRole('button', { name: 'Disconnect Salesforce · UAT' }).click();
   await expect(uat.getByText(/Your other Salesforce connections are not affected/)).toBeVisible();
   await uat.getByRole('button', { name: 'Yes, disconnect' }).click();
