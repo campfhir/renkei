@@ -66,6 +66,12 @@ const NOUN: Record<WatchProvider, string> = {
   sharepoint: 'library',
 };
 
+const NOUNS: Record<WatchProvider, string> = {
+  jira: 'projects',
+  confluence: 'spaces',
+  sharepoint: 'libraries',
+};
+
 function relativeTime(iso: string | null): string {
   if (!iso) return 'not yet synced';
   const elapsed = Date.now() - new Date(iso).getTime();
@@ -87,6 +93,7 @@ function statusDotClass(watch: Watch): string {
 
 export default function WatchManager({ provider }: { provider: WatchProvider }) {
   const noun = NOUN[provider];
+  const nouns = NOUNS[provider];
   const [watches, setWatches] = useState<Watch[] | null>(null);
   const [options, setOptions] = useState<Option[] | null>(null);
   const [optionsError, setOptionsError] = useState<string | null>(null);
@@ -140,9 +147,9 @@ export default function WatchManager({ provider }: { provider: WatchProvider }) 
           'GET',
           '/api/watches/options',
           response.status,
-          data.error ?? `Could not list ${noun}s.`
+          data.error ?? `Could not list ${nouns}.`
         );
-        setOptionsError(data.error ?? `Could not list ${noun}s.`);
+        setOptionsError(data.error ?? `Could not list ${nouns}.`);
         return;
       }
       setOptions(Array.isArray(data.options) ? data.options : []);
@@ -313,7 +320,7 @@ export default function WatchManager({ provider }: { provider: WatchProvider }) 
     <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
-          Indexed {noun}s
+          Indexed {nouns}
           <span className="ml-1 font-normal">
             — searchable by meaning, always re-checked against your live permissions
           </span>
@@ -432,7 +439,7 @@ export default function WatchManager({ provider }: { provider: WatchProvider }) 
       {adding && provider !== 'sharepoint' && (
         <div className="mt-2 rounded-md border border-gray-200 p-2 dark:border-gray-800">
           {options === null && optionsError === null && (
-            <p className="text-xs text-gray-500">Loading {noun}s…</p>
+            <p className="text-xs text-gray-500">Loading {nouns}…</p>
           )}
 
           {options !== null && (

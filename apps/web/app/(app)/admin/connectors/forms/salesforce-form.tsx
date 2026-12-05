@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useReducer, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   SALESFORCE_ADMIN_KIND,
   SALESFORCE_CRM_KIND,
@@ -72,6 +73,7 @@ function SalesforceConnectorsForm({
 }) {
   const [state, reload] = useConnectorConfig<SalesforceConfig>(kind.adminApi);
   const [editing, setEditing] = useState<string | null>(null);
+  const router = useRouter();
 
   if (state.loading)
     return (
@@ -128,6 +130,8 @@ function SalesforceConnectorsForm({
             onDone={() => {
               setEditing(null);
               reload();
+              // The page lists an audience per org below this form.
+              router.refresh();
             }}
             onCancel={() => setEditing(null)}
           />
@@ -149,6 +153,7 @@ function SalesforceConnectorsForm({
           onDone={() => {
             setEditing(null);
             reload();
+            router.refresh();
           }}
           onCancel={() => setEditing(null)}
         />

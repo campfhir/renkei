@@ -1030,7 +1030,8 @@ maybe('agent run engine', () => {
       ownerDelegated = true;
     }
     const feed = await getDataStore().notifications.list(subject, { limit: 10 });
-    const paused = feed.filter((row) => row.kind === 'run_paused');
+    // This run's alone: the suite's runs share an owner, and another parked one has its own row.
+    const paused = feed.filter((row) => row.kind === 'run_paused' && row.runId === runId);
     expect(paused).toHaveLength(1);
     expect(paused[0].headline).toMatch(/is paused until you sign in$/);
     expect(paused[0].refUrl).toBe(`/agents/${agentId}/runs/${runId}`);
