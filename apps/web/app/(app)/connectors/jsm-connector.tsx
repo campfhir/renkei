@@ -34,13 +34,7 @@ export default function JsmConnector({
     <ConnectorShell anchor="card-jsm">
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
-          {/* Its own mark, though it shares Jira's capability key. */}
-          <ConnectorIcon
-            capabilityKey="jira"
-            logo="jira-jsm"
-            label="Jira Service Management"
-            size={20}
-          />
+          <ConnectorIcon capabilityKey="jsm" label="Jira Service Management" size={20} />
           Service Management &amp; Ops
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />

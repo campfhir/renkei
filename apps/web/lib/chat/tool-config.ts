@@ -58,6 +58,7 @@ export const CODE_PROJECT_DEFAULT_CONNECTORS: readonly string[] = [
   'deployments',
   'github',
   'jira',
+  'jsm',
   'knowledge',
   'sandbox',
 ];

@@ -18,8 +18,10 @@ import type { CapabilityProjection } from '@renkei/capability-registry';
 
 type RegisterToolArgs = Parameters<McpServer['registerTool']>;
 
-/** The connector the Jira/JSM tool modules register under. */
+/** The connector the Jira tool modules register under. */
 export const JIRA_CONNECTOR = 'jira';
+/** Jira Service Management's: added, removed and given an audience apart from Jira. */
+export const JSM_CONNECTOR = 'jsm';
 
 /**
  * Gate an entire tool module behind a role, in addition to the usual

@@ -39,7 +39,7 @@ import {
 } from '@renkei/provider-grants';
 import { resolveEmbeddingProvider } from '@renkei/knowledge';
 import { registerAllTools } from '@/lib/mcp-tools';
-import { withCapabilityGate, JIRA_CONNECTOR } from '@/lib/mcp-tools/capability-gate';
+import { withCapabilityGate, JIRA_CONNECTOR, JSM_CONNECTOR } from '@/lib/mcp-tools/capability-gate';
 import { withKindStamp } from '@/lib/mcp-tools/kind-stamp';
 import { withActPreviews } from '@/lib/mcp-tools/act-preview';
 import { registerKnowledgeTools, KNOWLEDGE_CONNECTOR } from '@/lib/mcp-tools/knowledge';
@@ -554,6 +554,9 @@ export async function resolveConnectorAvailability(
 export function provisionedConnectorsFor(availability: ConnectorAvailability): string[] {
   return [
     JIRA_CONNECTOR,
+    // Service Management's tools run on its own grant where the caller has
+    // one and on the Jira grant where not, so it is provisioned as Jira is.
+    JSM_CONNECTOR,
     // Cards live entirely in Renkei's own store — no external grant or
     // config to wait for, so every caller is provisioned for them.
     CARDS_CONNECTOR,
@@ -617,6 +620,7 @@ export function provisionedConnectorsFor(availability: ConnectorAvailability): s
  */
 export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
   JIRA_CONNECTOR,
+  JSM_CONNECTOR,
   CARDS_CONNECTOR,
   AGENTS_CONNECTOR,
   BATCH_JOBS_MCP_CONNECTOR,
@@ -726,7 +730,11 @@ export async function registerRenkeiTools(
     webSearchAvailable,
   } = availability;
 
-  await registerAllTools(withCapabilityGate(server, projection), context);
+  await registerAllTools(
+    withCapabilityGate(server, projection),
+    withCapabilityGate(server, projection, JSM_CONNECTOR),
+    context
+  );
   await registerKnowledgeTools(
     withCapabilityGate(server, projection, KNOWLEDGE_CONNECTOR),
     context

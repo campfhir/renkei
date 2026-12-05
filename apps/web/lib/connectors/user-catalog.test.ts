@@ -83,7 +83,8 @@ describe('connectedKeys', () => {
   });
 
   it('keeps Jira and JSM on their own grants', () => {
-    expect([...connectedKeys(new Set(['atlassian-jsm']), false)]).toEqual(['jira']);
+    expect([...connectedKeys(new Set(['atlassian-jsm']), false)]).toEqual(['jsm']);
+    expect([...connectedKeys(new Set(['atlassian']), false)]).toEqual(['jira']);
   });
 
   it('counts a share connection as file shares', () => {

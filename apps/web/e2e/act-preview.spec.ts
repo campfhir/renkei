@@ -266,6 +266,7 @@ async function openGalleryChat(
           'atlassian-confluence',
           'github',
           'jira',
+          'jsm',
           'microsoft',
           'onedrive',
           'teams',

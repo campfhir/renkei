@@ -61,7 +61,7 @@ export default async function AdminConnectorPage({
   const zoomMissing = configKey === ZOOM_CONNECTOR ? await missingScopesFor(ZOOM) : null;
   const Form = definition.adminForm;
   const togglable = definition.entries.filter((entry) => entry.togglable);
-  // Jira and JSM share one capability key; one switch, listed once.
+  // One switch per capability key, listed once.
   const seen = new Set<string>();
   const switches = togglable
     .filter((entry) => {
@@ -71,7 +71,7 @@ export default async function AdminConnectorPage({
     })
     .map((entry) => ({
       capabilityKey: entry.capabilityKey,
-      label: entry.capabilityKey === 'jira' ? 'Jira and Jira Service Management' : entry.label,
+      label: entry.label,
       toolPrefix: togglable
         .filter((product) => product.capabilityKey === entry.capabilityKey)
         .map((product) => product.toolPrefix)

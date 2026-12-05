@@ -237,6 +237,7 @@ export const EXPECTED_MIGRATIONS = [
   '211-pr-subscription-branch',
   '212-run-token-connectors',
   '213-agent-connector-instances',
+  '214-jsm-own-connector-key',
 ];
 
 export interface MigrationStatus {

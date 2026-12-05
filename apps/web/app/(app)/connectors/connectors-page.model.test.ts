@@ -143,21 +143,33 @@ describe('the connectors page sections', () => {
 });
 
 describe('the Atlassian rows', () => {
-  it('hosts Jira and JSM only where the org registered each app', () => {
-    expect(atlassianProducts(new Set(['jira']), new Set(['atlassian']))).toEqual({
+  it('shows Jira and Jira Service Management each on its own key', () => {
+    expect(atlassianProducts(new Set(['jira']), new Set(['atlassian', 'atlassian-jsm']))).toEqual({
       jira: true,
       jsm: false,
       jiraAdmin: false,
       confluence: false,
       bitbucket: false,
     });
-    expect(atlassianProducts(new Set(['jira']), new Set(['atlassian', 'atlassian-jsm'])).jsm).toBe(
-      true
-    );
+    expect(
+      atlassianProducts(new Set(['jsm']), new Set(['atlassian', 'atlassian-jsm']))
+    ).toMatchObject({ jira: false, jsm: true });
+  });
+
+  it('Service Management alone is a row of its own, with no Jira row beside it', () => {
+    expect(
+      sections({ shown: new Set(['jsm']), enabledConfigs: new Set(['atlassian-jsm']) }).needsSetup
+    ).toEqual(['jsm']);
   });
 
   it('is a row per product, each needing setup on its own grant', () => {
-    const shown = new Set(['jira', 'jira-admin', 'atlassian-confluence', 'atlassian-bitbucket']);
+    const shown = new Set([
+      'jira',
+      'jsm',
+      'jira-admin',
+      'atlassian-confluence',
+      'atlassian-bitbucket',
+    ]);
     const enabledConfigs = new Set(['atlassian', 'atlassian-jsm']);
     expect(
       sections({ shown, enabledConfigs, grants: new Set(['atlassian', 'atlassian-confluence']) })

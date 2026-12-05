@@ -16,9 +16,14 @@ export type { MCPToolContext };
 export { ok, okWithLink, toolError, cacheUserDisplayName } from './common';
 
 /**
- * Register all MCP tools with the server.
+ * Register the Jira tools on `server` and the Jira Service Management
+ * tools on `jsmServer`: two connectors, each behind its own gate.
  */
-export async function registerAllTools(server: McpServer, context: MCPToolContext): Promise<void> {
+export async function registerAllTools(
+  server: McpServer,
+  jsmServer: McpServer,
+  context: MCPToolContext
+): Promise<void> {
   await registerJiraTools(
     withScopeGate(server, context.grantedScopes, granularJiraScopes),
     context,
@@ -42,5 +47,5 @@ export async function registerAllTools(server: McpServer, context: MCPToolContex
         grantedScopes: context.jsmGrant.scopes,
       }
     : context;
-  await registerJiraServiceManagementTools(server, jsmContext);
+  await registerJiraServiceManagementTools(jsmServer, jsmContext);
 }

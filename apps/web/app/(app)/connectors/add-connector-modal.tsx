@@ -149,8 +149,6 @@ export default function AddConnectorModal({
                   const isAdded = added.has(entry.capabilityKey);
                   const isConnected = item?.connected ?? false;
                   return (
-                    // Jira and JSM share a capability key (one gate, one
-                    // selection), so the row is keyed by config too.
                     <li
                       key={`${entry.configKey}:${entry.capabilityKey}`}
                       className="flex items-center gap-3 py-2"

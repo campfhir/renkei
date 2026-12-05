@@ -27,6 +27,8 @@ export const LOGO_FILE: Record<string, string> = {
   // Jira Administration is a separate connector/capability key from 'jira',
   // but the same product and the same mark — the onbase-admin arrangement.
   'jira-admin': 'jira',
+  // Service Management has a mark of its own, named for the two together.
+  jsm: 'jira-jsm',
   // OnBase Administration is a separate connector/capability key from
   // 'onbase', but the same Hyland product and the same mark.
   'onbase-admin': 'onbase',
@@ -56,8 +58,7 @@ export const LOGO_FILE: Record<string, string> = {
  * key, listed so the existence test can see them.
  *
  * These exist because a capability key is not always one product: 'microsoft'
- * covers Outlook and the enterprise directory, and 'jira' covers both Jira and
- * Service Management. Same gate, different pictures.
+ * covers Outlook and the enterprise directory. Same gate, different pictures.
  */
 export const EXTRA_LOGOS = ['outlook', 'microsoft', 'jira-jsm', 'atlassian', 'directory'] as const;
 

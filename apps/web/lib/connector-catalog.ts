@@ -110,7 +110,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    capabilityKey: 'jira',
+    capabilityKey: 'jsm',
     configKey: 'atlassian-jsm',
     label: 'Jira Service Management',
     summary: 'Service desk requests, approvals and on-call operations.',
@@ -123,7 +123,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // Its own key, unlike JSM: administration has to be switchable and
+    // Its own key: administration has to be switchable and
     // audience-limited without touching anyone's everyday Jira.
     capabilityKey: 'jira-admin',
     configKey: 'atlassian-admin',
@@ -796,11 +796,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
 ];
 
 /**
- * What an admin can switch off, deduplicated by capability key.
- *
- * Jira and JSM share the 'jira' capability key, so they are one switch — and
- * that is honest rather than a shortcut: the registry cannot separate them,
- * so offering two toggles would imply a control that does not exist.
+ * What an admin can switch off: one switch per capability key, since a key
+ * is what the registry gates on.
  */
 export function togglableConnectors(): ConnectorEntry[] {
   const seen = new Set<string>();
@@ -817,7 +814,7 @@ export function userConnectableConnectors(): ConnectorEntry[] {
   return CONNECTOR_CATALOG.filter((entry) => entry.userConnectable);
 }
 
-/** The catalog entry for a capability key — the first, where Jira and JSM share one. */
+/** The catalog entry for a capability key. */
 export function connectorEntryFor(capabilityKey: string): ConnectorEntry | undefined {
   return CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === capabilityKey);
 }

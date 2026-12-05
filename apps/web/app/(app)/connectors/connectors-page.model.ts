@@ -98,17 +98,16 @@ export function microsoftShownKeys(shown: ReadonlySet<string>): string[] {
 }
 
 /**
- * The Atlassian card's products. Jira and JSM share the 'jira' capability
- * key, so each is hosted only where the org registered its app too.
+ * The Atlassian products on the page. Jira is hosted only where the org
+ * registered its app.
  */
 export function atlassianProducts(
   shown: ReadonlySet<string>,
   enabledConfigs: ReadonlySet<string>
 ): { jira: boolean; jsm: boolean; jiraAdmin: boolean; confluence: boolean; bitbucket: boolean } {
-  const jiraShown = shown.has('jira');
   return {
-    jira: jiraShown && enabledConfigs.has('atlassian'),
-    jsm: jiraShown && enabledConfigs.has('atlassian-jsm'),
+    jira: shown.has('jira') && enabledConfigs.has('atlassian'),
+    jsm: shown.has('jsm'),
     jiraAdmin: shown.has('jira-admin'),
     confluence: shown.has('atlassian-confluence'),
     bitbucket: shown.has('atlassian-bitbucket'),
@@ -118,6 +117,7 @@ export function atlassianProducts(
 function atlassianCardShown(shown: ReadonlySet<string>): boolean {
   return (
     shown.has('jira') ||
+    shown.has('jsm') ||
     shown.has('jira-admin') ||
     shown.has('atlassian-confluence') ||
     shown.has('atlassian-bitbucket')
@@ -265,9 +265,8 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
     cards.push({ kind: 'single', key, needsAttention });
 
   // The Atlassian products are five separate apps and grants: a row each.
-  // Jira Service Management rides on Jira's key, so it has a row whenever
-  // Jira does and the org set it up; a Jira the org has not set up keeps
-  // its row, to say so and to be removed from.
+  // A Jira the org has not set up keeps its row, to say so and to be
+  // removed from.
   const atlassian = atlassianProducts(shown, input.enabledConfigs);
   if (shown.has('jira')) single('jira', atlassian.jira && missing(ATLASSIAN));
   if (atlassian.jsm) single('jsm', missing(ATLASSIAN_JSM));

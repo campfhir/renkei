@@ -309,8 +309,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const onbaseAdminGrant = grants.get(ONBASE_ADMIN);
   const webexGrant = grants.get(WEBEX_USER);
 
-  // Jira and JSM share the 'jira' capability key: the Atlassian card hosts
-  // each only where the org registered its app (atlassianProducts).
   const enabledConfig = new Set(configs.map((c) => c.connector));
   const products = atlassianProducts(shown, enabledConfig);
   const catalogItems: CatalogItem[] = catalogItemsOf(catalog);
@@ -468,14 +466,16 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </>
         );
       case 'jsm':
-        // Service Management rides on Jira's key: it goes when Jira is removed.
         return (
-          <JsmConnector
-            connected={jsmGrant !== undefined}
-            displayName={jsmGrant?.displayName ?? null}
-            ceiling={jsmCeiling}
-            priorScopes={jsmGrant?.requestedScopes ?? null}
-          />
+          <>
+            <JsmConnector
+              connected={jsmGrant !== undefined}
+              displayName={jsmGrant?.displayName ?? null}
+              ceiling={jsmCeiling}
+              priorScopes={jsmGrant?.requestedScopes ?? null}
+            />
+            <RemovableProducts products={removable(['jsm'])} />
+          </>
         );
       case 'jira-admin':
         return (
