@@ -51,12 +51,35 @@ const SCOPE_TYPE: Record<WatchProvider, 'project' | 'space' | 'drive'> = {
   sharepoint: 'drive',
 };
 
-/** GET — the caller's watches for one provider. */
+const PROVIDERS: readonly WatchProvider[] = ['jira', 'confluence', 'sharepoint'];
+
+/** Every watch the caller has, each naming its provider: the Sources tab's one read. */
+async function listEvery(session: Session): Promise<NextResponse> {
+  const lists = await Promise.all(
+    PROVIDERS.map((provider) => listWatches({ subject: session.subject, accountId: '' }, provider))
+  );
+  const failed = lists.find((list) => !list.ok);
+  if (failed && !failed.ok) {
+    logger.error(
+      '{actor} opened their knowledge sources, but they could not be listed; the page showed none: {error}',
+      { component: 'api/watches', ...who(session), error: failed.error }
+    );
+    return NextResponse.json({ error: failed.error }, { status: 500 });
+  }
+  return NextResponse.json({
+    watches: lists.flatMap((list, index) =>
+      list.ok ? list.watches.map((watch) => ({ ...watch, provider: PROVIDERS[index] })) : []
+    ),
+  });
+}
+
+/** GET — the caller's watches: one provider's with `?provider=`, every one's without. */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
   const provider = request.nextUrl.searchParams.get('provider');
+  if (provider === null) return listEvery(session);
   if (!isWatchProvider(provider)) {
     return NextResponse.json(
       { error: 'provider must be jira, confluence or sharepoint' },
@@ -98,6 +121,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'provider and scopeKey are required' }, { status: 400 });
   }
 
+  if (rec(body).resume === true) return resumeWatch(session, provider, scopeKey);
+
   if (provider === 'sharepoint') {
     return watchLibrary(session, str(rec(body).site).trim(), scopeKey);
   }
@@ -132,6 +157,56 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: result.error }, { status: 500 });
   }
   return NextResponse.json({ created: result.created, scopeKey: resolved.key });
+}
+
+/**
+ * Take up again a watch the caller stopped: the same row, its name and its
+ * cursor kept, read through the connection they hold now. Only a watch of
+ * their own is resumed; one they never had is added the usual way, where
+ * the scope is checked against the provider.
+ */
+async function resumeWatch(
+  session: Session,
+  provider: WatchProvider,
+  scopeKey: string
+): Promise<NextResponse> {
+  const owner = { subject: session.subject, accountId: '' };
+  const listed = await listWatches(owner, provider);
+  const stopped = listed.ok
+    ? listed.watches.find((watch) => watch.scopeKey === scopeKey && !watch.enabled)
+    : undefined;
+  if (!stopped) {
+    return NextResponse.json({ error: 'That source is not one you stopped.' }, { status: 404 });
+  }
+  const access =
+    provider === 'sharepoint'
+      ? await resolveSharePointAccess(session.subject)
+      : await resolveAtlassianUserAccess(session.subject, grantProviderFor(provider));
+  if (typeof access === 'string') return NextResponse.json({ error: access }, { status: 400 });
+
+  const result = await upsertWatch(
+    { subject: session.subject, accountId: access.accountId },
+    provider,
+    SCOPE_TYPE[provider],
+    scopeKey,
+    stopped.scopeLabel
+  );
+  if (!result.ok) {
+    logger.error(
+      '{actor} asked to resume updates of the {provider} {scopeType} "{scope}", but the watch was not saved; it stays stopped: {error}',
+      {
+        component: 'api/watches',
+        ...who(session),
+        provider,
+        scopeType: SCOPE_TYPE[provider],
+        scopeKey,
+        scope: stopped.scopeLabel ?? scopeKey,
+        error: result.error,
+      }
+    );
+    return NextResponse.json({ error: result.error }, { status: 500 });
+  }
+  return NextResponse.json({ resumed: true, scopeKey });
 }
 
 /** DELETE — stop watching. Disables rather than deletes, keeping the cursor. */

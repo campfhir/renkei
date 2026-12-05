@@ -45,9 +45,7 @@ export const MICROSOFT_PRODUCTS: MicrosoftProduct[] = [
     capabilityKey: 'microsoft',
     logo: 'outlook',
     title: 'Outlook',
-    summary:
-      'Mail, calendar and Microsoft To Do — read and searched live as you; To Do can also be ' +
-      'indexed into knowledge. Mail and calendar never are.',
+    summary: 'Mail, calendar and Microsoft To Do — read and searched live as you.',
     groupIds: ['mail', 'calendar', 'tasks'],
   },
   {
@@ -63,7 +61,7 @@ export const MICROSOFT_PRODUCTS: MicrosoftProduct[] = [
     capabilityKey: 'sharepoint',
     logo: 'sharepoint',
     title: 'SharePoint',
-    summary: 'Sites, pages and document libraries — and the libraries kept indexed for search.',
+    summary: 'Sites, pages and document libraries.',
     groupIds: ['sharepoint'],
   },
   {

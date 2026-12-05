@@ -99,7 +99,7 @@ describe('the Microsoft 365 card', () => {
     expect(changesPending(state, connectedWithAll)).toBe(false);
     expect(reauthorize(state, connectedWithAll)).toEqual({
       label: 'Re-authorize',
-      hint: 'Re-authorizing sends your current selections as one consent. Nothing already indexed is removed.',
+      hint: 'Re-authorizing sends your current selections as one consent.',
       emphasized: false,
     });
   });

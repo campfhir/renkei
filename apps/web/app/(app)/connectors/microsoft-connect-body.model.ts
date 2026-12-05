@@ -137,7 +137,7 @@ export function reauthorize(
       }
     : {
         label: 'Re-authorize',
-        hint: 'Re-authorizing sends your current selections as one consent. Nothing already indexed is removed.',
+        hint: 'Re-authorizing sends your current selections as one consent.',
         emphasized: false,
       };
 }
