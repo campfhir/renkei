@@ -34,6 +34,7 @@ import {
   connectThrough,
   fakeConsentRequest,
   registerConnector,
+  withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
 
@@ -89,6 +90,7 @@ test('fabric: connect, browse a workspace, and watch a notebook definition arriv
   // --- Connected from its card; the menu now carries the Fabric page. ---
   await connectThrough(page, '/api/fabric/authorize');
   const card = page.locator('[data-coach="card-fabric"]').filter({ visible: true });
+  await withDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   await expect(card.getByRole('link', { name: 'Open Fabric' })).toHaveAttribute('href', '/fabric');
   await page.getByRole('link', { name: 'Fabric', exact: true }).filter({ visible: true }).click();

@@ -30,7 +30,7 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
 
   await page.goto('/connectors');
   const jira = page.locator('[data-coach="card-jira"]').filter({ visible: true });
-  await showDetails(page, main);
+  await showDetails(page, jira);
   await expect(jira.getByText('Connected', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Add project' })).toHaveCount(0);
 

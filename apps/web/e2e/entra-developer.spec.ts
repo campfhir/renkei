@@ -43,6 +43,7 @@ import {
   fakeConsentRequest,
   registerConnector,
   saveConnectorConfig,
+  withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
 
@@ -180,6 +181,7 @@ test('entra developer: register the app, connect with narrowed scopes', async ({
     await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
     await expect(card).toHaveCount(1);
     await expect(card.getByText('Connected', { exact: true })).toBeVisible();
+    await withDetails(page, card);
     await expect(card.getByText('Connected as')).toBeVisible();
     // The fake directory user, the same one Microsoft 365 connected as.
     await expect(card.getByText(/Microsoft user [0-9a-f]{6}/)).toBeVisible();

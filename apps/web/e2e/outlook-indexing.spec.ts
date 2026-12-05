@@ -26,7 +26,12 @@
 
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { addConnectors, connectThrough, registerConnector } from './support/connectors';
+import {
+  addConnectors,
+  connectThrough,
+  registerConnector,
+  withDetails,
+} from './support/connectors';
 import { createPerson, signIn } from './support/person';
 import { test, expect } from './fixtures';
 
@@ -73,6 +78,7 @@ test('Outlook opt-in: Mail wakes agents, saved for real', async ({
   await expect(page.getByRole('heading', { name: 'Connectors' })).toBeVisible();
   const card = page.locator('[data-coach="card-microsoft"]').filter({ visible: true });
   await expect(card.getByText('Connected', { exact: true })).toBeVisible();
+  await withDetails(page, card);
   const prefs = card.locator('[data-coach="outlook-indexing"]');
   await expect(prefs.getByText('What runs in the background')).toBeVisible();
 
@@ -92,6 +98,7 @@ test('Outlook opt-in: Mail wakes agents, saved for real', async ({
   await expect(prefs.getByText(/start waking agents/)).toBeVisible({ timeout: 30_000 });
   await shot(page, testInfo, 'outlook-indexing-02-mail-on');
   await page.reload();
+  await withDetails(page, card);
   await expect(prefs.getByRole('checkbox', { name: /^Mail/ })).toBeChecked();
 
   // Mobile: a resized Chromium viewport, not a device descriptor.
