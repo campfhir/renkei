@@ -119,11 +119,18 @@ export const AUTO_DIRECT_CONNECTORS: readonly string[] = [
 export type ToolDefaultsKind = 'chat' | 'code';
 
 export interface ChatToolConfig {
+  /**
+   * The connectors that are on. A server or org key beside its connector's
+   * keeps the chat to the ones named; with none named, every one the
+   * person is connected to.
+   */
   connectors: string[];
 }
 
 // A remote MCP server's key is `mcp-<slug>`, and a slug may hold underscores.
-const CONNECTOR_KEY = /^[a-z][a-z0-9_-]{0,63}$/;
+// A server or org a chat is kept to is its connector's key, then its own
+// (`mirth:<id>`, `salesforce:<org>`; lib/connectors/instance-keys.ts).
+const CONNECTOR_KEY = /^[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9_-]{1,64})?$/;
 
 export function parseToolConfig(value: unknown): ChatToolConfig | null {
   let parsed: unknown = value;

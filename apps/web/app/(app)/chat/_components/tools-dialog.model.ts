@@ -18,6 +18,7 @@
 
 import type { ConnectorOption } from '@/lib/chat/tool-surface';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
+import { productOfKey } from '@/lib/connectors/instance-keys';
 
 /** Catalog label for a capability key, falling back to the key itself. */
 export function connectorLabel(key: string): string {
@@ -185,7 +186,47 @@ export function toggledTools(
 ): string[] {
   const next = effectiveTools(state, props);
   if (checked) next.add(key);
-  else next.delete(key);
+  else {
+    // A connector turned off takes its choice of servers with it.
+    for (const entry of next) if (productOfKey(entry) === key) next.delete(entry);
+  }
+  return [...next].sort();
+}
+
+/**
+ * Whether one server or org of a connector is on: every one is until some
+ * are named, and then only those named.
+ */
+export function instanceChecked(
+  effective: ReadonlySet<string>,
+  option: Pick<ConnectorOption, 'instances'>,
+  key: string
+): boolean {
+  const named = (option.instances ?? []).filter((instance) => effective.has(instance.key));
+  return named.length === 0 || effective.has(key);
+}
+
+/**
+ * What ticking or unticking one server hands the caller. With every one
+ * ticked again none is named, so a server connected later is on too; the
+ * last one stays ticked, since turning them all off is the connector's
+ * own box.
+ */
+export function toggledInstance(
+  state: ToolsDialogState,
+  props: ToolsDialogProps,
+  option: Pick<ConnectorOption, 'key' | 'instances'>,
+  key: string,
+  checked: boolean
+): string[] {
+  const next = effectiveTools(state, props);
+  const all = (option.instances ?? []).map((instance) => instance.key);
+  const on = all.filter((candidate) =>
+    candidate === key ? checked : instanceChecked(next, option, candidate)
+  );
+  if (on.length === 0) return [...next].sort();
+  for (const candidate of all) next.delete(candidate);
+  if (on.length < all.length) for (const candidate of on) next.add(candidate);
   return [...next].sort();
 }
 
@@ -243,7 +284,8 @@ export function hasConnectors(state: ToolsDialogState): boolean {
 
 /** The count on the trigger: how many the chat has pinned, none when nothing is chosen. */
 export function triggerCount(props: ToolsDialogProps): number | null {
-  return props.selected ? props.selected.length : null;
+  // Connectors, not the servers one of them is kept to.
+  return props.selected ? props.selected.filter((key) => productOfKey(key) === key).length : null;
 }
 
 /** The line above the list. */
