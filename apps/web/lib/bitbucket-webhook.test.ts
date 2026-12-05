@@ -22,6 +22,17 @@ describe('verifyBitbucketSignature', () => {
     );
   });
 
+  it('agrees with the example in Bitbucket’s own documentation', () => {
+    // "Testing the webhook payload validation", Manage webhooks.
+    expect(
+      verifyBitbucketSignature(
+        'Hello World!',
+        'sha256=a4771c39fbe90f317c7824e83ddef3caae9cb3d976c214ace1f2937e133263c9',
+        "It's a Secret to Everybody"
+      )
+    ).toBe(true);
+  });
+
   it('rejects a missing signature or a missing configured secret', () => {
     expect(verifyBitbucketSignature(body, null, 'correct-secret')).toBe(false);
     expect(verifyBitbucketSignature(body, signed(''), '')).toBe(false);
