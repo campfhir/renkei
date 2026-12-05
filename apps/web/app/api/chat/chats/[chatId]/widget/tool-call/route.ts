@@ -10,6 +10,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { getChatForOwner } from '@/lib/chat/store';
+import { chatConnectorInstances } from '@/lib/chat/chat-instances';
 import { confirmWidgetTool } from '@/lib/chat/widget-tools';
 
 const MAX_ARGS_CHARS = 20_000;
@@ -45,6 +46,7 @@ export async function POST(
     roles: session.roles,
     name,
     arguments: args,
+    connectorInstances: await chatConnectorInstances(session.subject, chat),
     ...(stateKey ? { stateKey } : {}),
   });
   if (!outcome.ok) {

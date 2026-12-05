@@ -69,6 +69,11 @@ export async function confirmWidgetTool(input: {
   name: string;
   arguments: Record<string, unknown>;
   /**
+   * The servers and orgs the card's chat is kept to (chat-instances.ts):
+   * the call is refused if it names another.
+   */
+  connectorInstances?: readonly string[];
+  /**
    * The card's own persistence key (ui.ts's rememberDone key), when the
    * card sends one along with its `tools/call` (bridge.ts's `callTool`).
    * A decision already recorded under it refuses the call rather than
@@ -99,6 +104,7 @@ export async function confirmWidgetTool(input: {
     roles: input.roles,
     tools: [input.name],
     application: 'widget',
+    ...(input.connectorInstances ? { connectorInstances: input.connectorInstances } : {}),
   });
   const mcp = new HttpMcpClient(internalMcpEndpoint(), token, {
     clientName: 'renkei-chat-widget',
