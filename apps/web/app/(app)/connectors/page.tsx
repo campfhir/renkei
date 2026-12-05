@@ -641,6 +641,9 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   }
 
   const { needsSetup, settled, settledHeading } = pageSections(cards);
+  // A link to a product whose servers are rows of their own lands on its first.
+  const rowAlias = (card: ConnectorCard) =>
+    card.kind === 'instance' && card.first ? `connector-${card.product}` : undefined;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -704,6 +707,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 <ConnectorRow
                   key={card.key}
                   id={`connector-${card.key}`}
+                  alias={rowAlias(card)}
                   needsSetup={card.needsAttention}
                 >
                   {renderCard(card)}
@@ -725,6 +729,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 <ConnectorRow
                   key={card.key}
                   id={`connector-${card.key}`}
+                  alias={rowAlias(card)}
                   needsSetup={card.needsAttention}
                 >
                   {renderCard(card)}

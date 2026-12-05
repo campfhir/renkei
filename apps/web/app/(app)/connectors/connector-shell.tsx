@@ -18,25 +18,37 @@ import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 import { rowShowsDetails } from './connector-row.model';
 
 /** What the Connectors page tells a card about the row it sits in. */
-const ConnectorRowContext = createContext<{ id: string; needsSetup: boolean } | null>(null);
+const ConnectorRowContext = createContext<RowPlace | null>(null);
+
+interface RowPlace {
+  id: string;
+  /** A second name links may use for this row. */
+  alias?: string;
+  needsSetup: boolean;
+}
 
 /**
  * One connector in the page's list. The card inside draws itself as a row:
  * its heading line, with everything under it shown or put away
- * (`rowShowsDetails` says which). `id` is what a link to the row names.
+ * (`rowShowsDetails` says which). `id` is what a link to the row names;
+ * `alias` is a second name for it, for a link written before the row had
+ * its own (a product's link lands on the product's first server).
  */
 export function ConnectorRow({
   id,
+  alias,
   needsSetup,
   children,
 }: {
   id: string;
+  alias?: string;
   needsSetup: boolean;
   children: ReactNode;
 }) {
   return (
     <div id={id} className="scroll-mt-20">
-      <ConnectorRowContext.Provider value={{ id, needsSetup }}>
+      {alias && <span id={alias} className="block scroll-mt-20" />}
+      <ConnectorRowContext.Provider value={{ id, alias, needsSetup }}>
         {children}
       </ConnectorRowContext.Provider>
     </div>
@@ -101,7 +113,7 @@ function RowContent({
   heading,
   details,
 }: {
-  row: { id: string; needsSetup: boolean };
+  row: RowPlace;
   heading: ReactNode;
   details: ReactNode[];
 }) {
@@ -114,11 +126,13 @@ function RowContent({
   // The address is only known in the browser, and a link followed within
   // the app changes it without a new page.
   useEffect(() => {
-    const read = () => setAddressed(window.location.hash === `#${row.id}`);
+    const names = [row.id, ...(row.alias ? [row.alias] : [])].map((name) => `#${name}`);
+    // A key may carry a character the address escapes (a server's `:`).
+    const read = () => setAddressed(names.includes(decodeURIComponent(window.location.hash)));
     read();
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
-  }, [row.id]);
+  }, [row.id, row.alias]);
 
   /** A press anywhere on the heading line that is not on a control of its own. */
   function pressHeading(event: MouseEvent<HTMLDivElement>) {
