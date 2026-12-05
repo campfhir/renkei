@@ -21,12 +21,14 @@
 
 import { codeProjectUrl } from '@/lib/code/urls';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Modal from '@/components/modal';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
 import { LoadingLine } from '@/components/skeleton';
 import { sendJsonFull } from '@/lib/fetch-json';
+import { useFloating } from '@/lib/floating';
 import type { ChatNote } from '@/lib/code/note-text';
 import { unifiedDiff } from '@/lib/code/text-diff';
 import { codeExtensions, languageLabel } from '@/lib/chat/code-languages';
@@ -128,14 +130,22 @@ export default function CodePane({
   const [compareFor, setCompareFor] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
+  const tabMenuButtonRef = useRef<HTMLButtonElement>(null);
   const tabMenuRef = useRef<HTMLDivElement>(null);
   const [treeWidth, setTreeWidth] = useState(TREE_DEFAULT_PX);
   // The pane's width as last measured; the tree gives way when it is narrow.
   const [bodyWidth, setBodyWidth] = useState<number | null>(null);
   const [tabsCrowded, setTabsCrowded] = useState(false);
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
-  const closeTabMenu = useCallback(() => setTabMenuOpen(false), []);
+  const closeTabMenu = useCallback(() => {
+    // From the keyboard, the focus goes back to the button that opened it.
+    if (tabMenuRef.current?.contains(document.activeElement)) tabMenuButtonRef.current?.focus();
+    setTabMenuOpen(false);
+  }, []);
+  // The menu is drawn on the page body, not in the header, so it can lie over
+  // the editor or the app's sidebar, whichever has room to the viewport's edge.
   useMenu(tabMenuOpen, tabMenuRef, closeTabMenu);
+  const tabMenuBox = useFloating(tabMenuOpen, tabMenuButtonRef, tabMenuRef, { align: 'start' });
   const shownTreeWidth = clampTreeWidth(treeWidth, bodyWidth);
 
   useEffect(() => {
@@ -592,13 +602,14 @@ export default function CodePane({
           })}
         </div>
         {tabsCrowded ? (
-          <div
-            ref={tabMenuRef}
-            className="relative flex shrink-0 items-center border-l border-gray-200 dark:border-gray-800"
-          >
+          <div className="flex shrink-0 items-center border-l border-gray-200 dark:border-gray-800">
             <button
+              ref={tabMenuButtonRef}
               type="button"
-              onClick={() => setTabMenuOpen((open) => !open)}
+              onClick={() => (tabMenuOpen ? closeTabMenu() : setTabMenuOpen(true))}
+              // The menu's outside-press handler would close it on this press
+              // and the click would open it again; the click alone decides.
+              onMouseDown={(event) => event.nativeEvent.stopImmediatePropagation()}
               aria-haspopup="menu"
               aria-expanded={tabMenuOpen}
               aria-label={`All open files (${pane.tabs.length})`}
@@ -607,31 +618,45 @@ export default function CodePane({
             >
               <Icon path={ICONS.chevron} className="h-4 w-4 rotate-90" />
             </button>
-            {tabMenuOpen ? (
-              <div
-                role="menu"
-                className={`${menuClass()} absolute left-0 top-full z-40 mt-1 max-h-80 w-72 max-w-[90vw] overflow-y-auto p-1 text-sm`}
-              >
-                {pane.tabs.map((path) => (
-                  <button
-                    key={path}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      pane.activate(path);
-                      setTabMenuOpen(false);
+            {tabMenuOpen && typeof document !== 'undefined'
+              ? createPortal(
+                  <div
+                    ref={tabMenuRef}
+                    role="menu"
+                    aria-label="Open files"
+                    data-placement={tabMenuBox?.placement}
+                    style={{
+                      position: 'fixed',
+                      top: tabMenuBox?.top ?? 0,
+                      left: tabMenuBox?.left ?? 0,
+                      maxHeight: tabMenuBox ? Math.min(tabMenuBox.maxHeight, 320) : 320,
+                      visibility: tabMenuBox ? 'visible' : 'hidden',
                     }}
-                    title={path}
-                    className={`${menuItemClass()} flex items-center gap-2 font-mono text-xs ${
-                      pane.active === path ? 'font-semibold' : ''
-                    }`}
+                    // z-40: over the page, under the dialogs' z-50.
+                    className={`${menuClass()} z-40 w-72 max-w-[90vw] overflow-y-auto p-1 text-sm`}
                   >
-                    {dirty.has(path) ? <Dot /> : null}
-                    <span className="truncate">{path}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
+                    {pane.tabs.map((path) => (
+                      <button
+                        key={path}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          pane.activate(path);
+                          setTabMenuOpen(false);
+                        }}
+                        title={path}
+                        className={`${menuItemClass()} flex items-center gap-2 font-mono text-xs ${
+                          pane.active === path ? 'font-semibold' : ''
+                        }`}
+                      >
+                        {dirty.has(path) ? <Dot /> : null}
+                        <span className="truncate">{path}</span>
+                      </button>
+                    ))}
+                  </div>,
+                  document.body
+                )
+              : null}
           </div>
         ) : null}
         <div className="flex shrink-0 items-center gap-2 px-2">

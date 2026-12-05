@@ -143,12 +143,29 @@ test('open files that no longer fit their row get an overflow button', async ({ 
 
   // The menu names every open file; picking one makes it the active tab.
   await overflow.click();
-  const menu = main.getByRole('menu');
+  // The menu is on the page body, not inside the pane, and stays in the viewport.
+  const menu = page.getByRole('menu', { name: 'Open files' });
+  const box = await menu.boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) throw new Error('The menu is not on screen.');
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  expect(await menu.evaluate((element) => element.parentElement === document.body)).toBe(true);
   await expect(menu.getByRole('menuitem')).toHaveCount(5);
   await menu.getByRole('menuitem', { name: 'package.json' }).click();
   await expect(menu).toHaveCount(0);
   await expect(tabs.getByRole('tab', { selected: true })).toContainText('package.json');
   await expect(tabs.getByRole('tab', { selected: true })).toBeInViewport();
+
+  // The button opens and closes it, and so does Escape, giving the focus back.
+  await overflow.click();
+  await expect(menu).toBeVisible();
+  await overflow.click();
+  await expect(menu).toHaveCount(0);
+  await overflow.click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });
 
 test('under the pane’s minimum, the code and chat split into tabs', async ({ page }) => {
