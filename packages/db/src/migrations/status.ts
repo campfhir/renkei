@@ -238,6 +238,7 @@ export const EXPECTED_MIGRATIONS = [
   '212-run-token-connectors',
   '213-agent-connector-instances',
   '214-jsm-own-connector-key',
+  '215-content-watch-readers',
 ];
 
 export interface MigrationStatus {

@@ -62,7 +62,6 @@ export interface Source {
   /** Read from the tool, not yet indexed. */
   queuedObjects: number;
   syncStatus: string;
-  lastError: string | null;
 }
 
 /** One choice in the picker: a project or space, or a library of the chosen site. */
@@ -113,7 +112,6 @@ export type SourcesAction =
   | { type: 'stopped' }
   | { type: 'resumed' }
   | { type: 'rebuilt'; provider: WatchProvider; purged: number; discarded: number }
-  | { type: 'repaired' }
   /** Remove was pressed on a row: nothing goes until it is confirmed. */
   | { type: 'removeAsked'; id: string }
   | { type: 'removeCancelled' }
@@ -225,13 +223,6 @@ export function sourcesReducer(state: SourcesState, action: SourcesAction): Sour
             : '') +
           `. Re-reading this ${WORDS[action.provider].one} from scratch; nothing was changed in ${WORDS[action.provider].tool}.`,
       };
-    case 'repaired':
-      return {
-        ...state,
-        busy: false,
-        notice:
-          'Now read through your connection. Updating resumes within a few minutes from where it stopped.',
-      };
     case 'removeAsked':
       return { ...state, removing: action.id, notice: null };
     case 'removeCancelled':
@@ -318,7 +309,6 @@ export interface SourceRow {
   canStop: boolean;
   canResume: boolean;
   /** Read it through this person's own connection instead (not SharePoint, which always is). */
-  canRepair: boolean;
 }
 
 /**
@@ -344,7 +334,11 @@ function searchableOf(source: Source): string {
 }
 
 function detailOf(source: Source, status: SourceStatus, now: number): string {
-  if (status === 'failing' && source.lastError) return source.lastError;
+  // In Renkei's words, never the vendor's error: the connection that failed
+  // may be somebody else's, and who else has a source is not shown.
+  if (status === 'failing') {
+    return `Renkei could not read it. Check ${WORDS[source.provider].tool} is still connected on Connectors; it is tried again every few minutes.`;
+  }
   if (source.lastSyncedAt === null) {
     return status === 'stopped' ? 'Never read' : 'The first pass runs within a few minutes';
   }
@@ -366,7 +360,6 @@ function rowOf(source: Source, now: number): SourceRow {
     detail: detailOf(source, status, now),
     canStop: status !== 'stopped',
     canResume: status === 'stopped',
-    canRepair: status === 'failing' && source.provider !== 'sharepoint',
   };
 }
 

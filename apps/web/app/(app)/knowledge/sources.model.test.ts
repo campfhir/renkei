@@ -52,7 +52,6 @@ function source(over: Partial<Source> = {}): Source {
     indexedObjects: 1342,
     queuedObjects: 0,
     syncStatus: 'idle',
-    lastError: null,
     ...over,
   };
 }
@@ -90,18 +89,17 @@ describe('what a source says of itself', () => {
     });
   });
 
-  it('a failing source has stopped updating and says why', () => {
-    expect(
-      only({ syncStatus: 'error', lastError: 'Jira refused the connection (401).' })
-    ).toMatchObject({
+  it('a failing source has stopped updating and says what to check, in Renkei’s words', () => {
+    expect(only({ syncStatus: 'error' })).toMatchObject({
       statusLabel: 'Stopped updating',
       tone: 'amber',
-      detail: 'Jira refused the connection (401).',
+      detail:
+        'Renkei could not read it. Check Jira is still connected on Connectors; it is tried again every few minutes.',
     });
   });
 
   it('a source the person stopped is stopped, not failing, whatever its last pass said', () => {
-    expect(only({ enabled: false, syncStatus: 'error', lastError: 'old' })).toMatchObject({
+    expect(only({ enabled: false, syncStatus: 'error' })).toMatchObject({
       statusLabel: 'Stopped',
       tone: 'neutral',
       detail: 'Last checked 4 minutes ago',
@@ -136,12 +134,6 @@ describe('what a row offers', () => {
   it('a source being read can be stopped; a stopped one can be resumed', () => {
     expect(only()).toMatchObject({ canStop: true, canResume: false });
     expect(only({ enabled: false })).toMatchObject({ canStop: false, canResume: true });
-  });
-
-  it('a failing Jira or Confluence source can be read through your own connection; SharePoint already is', () => {
-    expect(only({ syncStatus: 'error' }).canRepair).toBe(true);
-    expect(only({ provider: 'sharepoint', syncStatus: 'error' }).canRepair).toBe(false);
-    expect(only().canRepair).toBe(false);
   });
 });
 

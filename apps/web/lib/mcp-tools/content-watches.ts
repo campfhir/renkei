@@ -88,16 +88,17 @@ async function guarded<T>(work: () => Promise<T>): Promise<WatchResult<T>> {
 
 /**
  * Create or re-enable a watch. Re-watching an existing scope is a no-op on
- * the cursor — deliberately, so a user who unwatches and re-watches does
- * not trigger a full re-index of a large space. A re-watch also clears a
- * stale failure, so the connectors page doesn't keep showing an error from
- * a grant problem the user just fixed.
+ * the cursor, deliberately, so a user who unwatches and re-watches does
+ * not trigger a full re-index of a large space. It also counts their
+ * connection as working again, so a grant problem they just fixed puts
+ * them back among the source's readers.
  *
- * A fresh row for a scope some OTHER subject already indexed inherits that
- * row's cursor: the index already holds the scope's history, so starting
- * this watch from NULL would re-read an entire space to rebuild what is
- * already there. This is how a watch orphaned by a dead grant gets picked
- * up by the next person without the costly full re-read.
+ * A fresh row for a scope somebody else already has takes the source's
+ * state as it stands (cursor, tallies, status): the index already holds
+ * the scope's history, and the source is read once a round with one of
+ * its people's connections (the worker's content-watches sweep). That is
+ * how a source whose only reader's grant died is picked up by the next
+ * person, with no full re-read and nothing to repair.
  */
 export async function upsertWatch(
   owner: WatchOwner,
@@ -109,42 +110,6 @@ export async function upsertWatch(
   return guarded(() =>
     getDataStore().contentWatches.watch(owner, { provider, scopeType, scopeKey, scopeLabel })
   );
-}
-
-/**
- * Rebind a scope's watch rows — whoever owns them — to the CALLER's live
- * grant, keeping every cursor.
- *
- * The stuck case this exists for: a watch whose owner's grant died (left
- * the org, token revoked, expired-grant sweep) fails every poll forever,
- * and because the uniqueness key includes the subject, another user
- * "adding" the same scope creates a SECOND watch with a NULL cursor — a
- * full re-read of the whole space, which is exactly the costly thing a
- * repair must avoid. Taking the existing rows over instead resumes
- * incremental polling from where they stopped. The rows are marked
- * never-synced, which puts them at the head of the sweep's
- * never-synced-first ordering — "repair" should visibly poll within
- * minutes, not wait out the org's normal cadence.
- *
- * Safe to point at someone else's watch because the caller's own access
- * was just proven against the provider (the route resolves the scope
- * before calling this), indexing runs under the caller's authority from
- * here on, and disclosure was never the watch's job — the read-time gate
- * decides that per reader.
- */
-export async function repairWatch(
-  owner: WatchOwner,
-  provider: WatchProvider,
-  scopeType: WatchScopeType,
-  scopeKey: string
-): Promise<WatchResult<{ repaired: number }>> {
-  return guarded(async () => ({
-    repaired: await getDataStore().contentWatches.repair(owner, {
-      provider,
-      scopeType,
-      scopeKey,
-    }),
-  }));
 }
 
 /**

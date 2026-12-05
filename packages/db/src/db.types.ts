@@ -919,6 +919,7 @@ export interface ContentWatches {
   last_run_items: Generated<number>;
   last_synced_at: Timestamp | null;
   provider: string;
+  reader_failed_at: Timestamp | null;
   scope_key: string;
   scope_label: string | null;
   scope_type: string;

@@ -1,7 +1,11 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
 import { REBUILD_RESET, contentWatchFromRow, contentWatchSyncStateFromRow } from './record';
-import type { ContentWatchStore } from './types';
+import type { ContentSourceDue, ContentWatchStore } from './types';
+
+/** Every row on the source the watch `id` is on: a source's state is written to them all. */
+const onSourceOf = (id: string) =>
+  sql<boolean>`(provider, scope_type, scope_key) = (SELECT provider, scope_type, scope_key FROM content_watches WHERE id = ${id})`;
 
 export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore {
   return {
@@ -32,7 +36,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
       const result = await db()
         .updateTable('content_watches')
         .set({ ...REBUILD_RESET, updated_at: sql<Date>`NOW()` })
-        .where('id', '=', id)
+        .where(onSourceOf(id))
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0);
     },
@@ -52,9 +56,8 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           .set({
             enabled: true,
             scope_label: scopeLabel,
-            last_error: null,
-            sync_status: 'idle',
             account_id: owner.accountId,
+            reader_failed_at: null,
             updated_at: sql<Date>`NOW()`,
           })
           .where('id', '=', existing.id)
@@ -64,11 +67,17 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
 
       const sibling = await db()
         .selectFrom('content_watches')
-        .select('cursor')
+        .select([
+          'cursor',
+          'last_synced_at',
+          'last_run_items',
+          'total_items',
+          'sync_status',
+          'last_error',
+        ])
         .where('provider', '=', provider)
         .where('scope_type', '=', scopeType)
         .where('scope_key', '=', scopeKey)
-        .where('cursor', 'is not', null)
         .orderBy('updated_at', 'desc')
         .orderBy('id', 'desc')
         .limit(1)
@@ -84,28 +93,11 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           scope_type: scopeType,
           scope_key: scopeKey,
           scope_label: scopeLabel,
-          cursor: sibling?.cursor ?? null,
+          // The source's state, as its other rows have it.
+          ...(sibling ?? {}),
         })
         .execute();
       return { created: true };
-    },
-    async repair(owner, { provider, scopeType, scopeKey }) {
-      const result = await db()
-        .updateTable('content_watches')
-        .set({
-          subject: owner.subject,
-          account_id: owner.accountId,
-          enabled: true,
-          last_error: null,
-          sync_status: 'idle',
-          last_synced_at: null,
-          updated_at: sql<Date>`NOW()`,
-        })
-        .where('provider', '=', provider)
-        .where('scope_type', '=', scopeType)
-        .where('scope_key', '=', scopeKey)
-        .executeTakeFirst();
-      return Number(result.numUpdatedRows ?? 0);
     },
     async disable(subject, { provider, scopeType, scopeKey }) {
       const result = await db()
@@ -218,51 +210,92 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           total_items: sql<number>`total_items + ${round.items}`,
           sync_status: round.syncStatus,
           last_error: null,
+          // The row that read is a working reader again; the others keep theirs.
+          reader_failed_at: sql<Date | null>`CASE WHEN id = ${id} THEN NULL ELSE reader_failed_at END`,
           updated_at: sql<Date>`NOW()`,
         })
-        .where('id', '=', id)
+        .where(onSourceOf(id))
         .execute();
     },
     async restartCursor(id) {
       await db()
         .updateTable('content_watches')
         .set({ cursor: null, sync_status: 'syncing', updated_at: sql<Date>`NOW()` })
-        .where('id', '=', id)
+        .where(onSourceOf(id))
         .execute();
     },
     async listDue(dueBefore, limit) {
-      const rows = await db()
+      // A source's last read is on each of its rows; the newest stands for
+      // it, so a row added since does not make the source look unread.
+      const synced = sql<Date | null>`max(last_synced_at)`;
+      const sources = await db()
+        .selectFrom('content_watches')
+        .select(['provider', 'scope_type', 'scope_key', synced.as('synced')])
+        .groupBy(['provider', 'scope_type', 'scope_key'])
+        .having(sql<boolean>`bool_or(enabled)`)
+        .having(sql<boolean>`${synced} IS NULL OR ${synced} < ${dueBefore}`)
+        // Never-synced sources (NULL) come first: one just added should
+        // start indexing without waiting out a full interval.
+        .orderBy(sql`synced ASC NULLS FIRST`)
+        .orderBy('provider')
+        .orderBy('scope_type')
+        .orderBy('scope_key')
+        .limit(limit)
+        .execute();
+      if (sources.length === 0) return [];
+
+      const readers = await db()
         .selectFrom('content_watches')
         .select([
           'id',
-          'provider',
           'account_id',
+          'provider',
           'scope_type',
           'scope_key',
           'scope_label',
           'cursor',
-          'last_synced_at',
         ])
         .where('enabled', '=', true)
-        // Never-synced rows (NULL) come first — a watch just created should
-        // start indexing without waiting out a full interval.
         .where((eb) =>
-          eb.or([eb('last_synced_at', 'is', null), eb('last_synced_at', '<', dueBefore)])
+          eb.or(
+            sources.map((source) =>
+              eb.and([
+                eb('provider', '=', source.provider),
+                eb('scope_type', '=', source.scope_type),
+                eb('scope_key', '=', source.scope_key),
+              ])
+            )
+          )
         )
-        .orderBy('last_synced_at', (ob) => ob.asc().nullsFirst())
+        .orderBy('reader_failed_at', (ob) => ob.asc().nullsFirst())
+        .orderBy('created_at')
         .orderBy('id')
-        .limit(limit)
         .execute();
-      return rows.map((row) => ({
-        id: row.id,
-        provider: row.provider,
-        accountId: row.account_id,
-        scopeType: row.scope_type,
-        scopeKey: row.scope_key,
-        scopeLabel: row.scope_label,
-        cursor: row.cursor,
-        lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at) : null,
-      }));
+
+      return sources.map((source): ContentSourceDue => {
+        const rows = readers.filter(
+          (row) =>
+            row.provider === source.provider &&
+            row.scope_type === source.scope_type &&
+            row.scope_key === source.scope_key
+        );
+        return {
+          provider: source.provider,
+          scopeType: source.scope_type,
+          scopeKey: source.scope_key,
+          scopeLabel: rows[0]?.scope_label ?? null,
+          cursor: rows[0]?.cursor ?? null,
+          lastSyncedAt: source.synced ? new Date(source.synced) : null,
+          readers: rows.map((row) => ({ id: row.id, accountId: row.account_id })),
+        };
+      });
+    },
+    async recordReaderFailure(id) {
+      await db()
+        .updateTable('content_watches')
+        .set({ reader_failed_at: sql<Date>`NOW()`, updated_at: sql<Date>`NOW()` })
+        .where('id', '=', id)
+        .execute();
     },
     async recordSyncFailure(id, message) {
       await db()
@@ -273,7 +306,7 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
           last_synced_at: sql<Date>`NOW()`,
           updated_at: sql<Date>`NOW()`,
         })
-        .where('id', '=', id)
+        .where(onSourceOf(id))
         .execute();
     },
   };

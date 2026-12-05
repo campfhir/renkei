@@ -179,18 +179,6 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
     await load();
   }
 
-  /** A failing source is read through this person's own connection, from where it stopped. */
-  async function repair(row: SourceRow) {
-    dispatch({ type: 'sent' });
-    const answer = await send('POST', '/api/watches/repair', 'Could not repair the source.', {
-      provider: row.provider,
-      scopeKey: row.scopeKey,
-    });
-    if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
-    dispatch({ type: 'repaired' });
-    await load();
-  }
-
   /** Out of this person's search at once; Renkei's copy goes when nobody else has the source. */
   async function remove(row: SourceRow) {
     dispatch({ type: 'sent' });
@@ -380,18 +368,6 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
                   <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{row.detail}</p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-1">
-                  {row.canRepair && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={state.busy}
-                      aria-label={`Repair ${row.name}`}
-                      title="Read this source through your own connection, from where it stopped"
-                      onClick={() => void repair(row)}
-                    >
-                      Repair
-                    </Button>
-                  )}
                   {row.canStop && (
                     <Button
                       variant="quiet"
