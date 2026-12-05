@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getInstance } from '@renkei/connector-mirth';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import InstanceConfigForm from './instance-config-form';
+import InstanceAudience from '../../connectors/[configKey]/instance-audience';
 
 /**
  * One Mirth instance's management page: connection details, nothing else.
@@ -49,6 +50,8 @@ export default async function AdminMirthInstancePage({
         </p>
         <InstanceConfigForm instanceId={instanceId} />
       </section>
+
+      <InstanceAudience product="mirth" instanceId={instanceId} label="this server" />
     </div>
   );
 }

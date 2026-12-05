@@ -17,6 +17,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getOrgSettings, setOrgSettings } from '@renkei/settings';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { togglableConnectors } from '@/lib/connector-catalog';
+import { getInstance as getMirthInstance } from '@renkei/connector-mirth';
+import { getInstance as getAdManagerInstance } from '@renkei/connector-admanager';
+import { parseInstanceKey } from '@/lib/connectors/instance-keys';
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
@@ -25,8 +28,16 @@ import { who } from '@/lib/log-actor';
 const MAX_VALUES = 50;
 const MAX_VALUE_CHARS = 255;
 
-function knownKey(capabilityKey: string): boolean {
-  return togglableConnectors().some((entry) => entry.capabilityKey === capabilityKey);
+/** A product's key, or the key of a registered Mirth or ADManager Plus server: each is a connector of its own. */
+async function knownKey(capabilityKey: string): Promise<boolean> {
+  if (togglableConnectors().some((entry) => entry.capabilityKey === capabilityKey)) return true;
+  const server = parseInstanceKey(capabilityKey);
+  if (!server) return false;
+  const found =
+    server.product === 'mirth'
+      ? await getMirthInstance(server.instanceId)
+      : await getAdManagerInstance(server.instanceId);
+  return found.ok && found.val !== null;
 }
 
 export async function GET(
@@ -36,7 +47,7 @@ export async function GET(
   const { capabilityKey } = await params;
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!knownKey(capabilityKey)) {
+  if (!(await knownKey(capabilityKey))) {
     return NextResponse.json({ error: 'Unknown connector' }, { status: 404 });
   }
   const settings = await getOrgSettings();
@@ -62,7 +73,7 @@ export async function PUT(
   const { capabilityKey } = await params;
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!knownKey(capabilityKey)) {
+  if (!(await knownKey(capabilityKey))) {
     return NextResponse.json({ error: 'Unknown connector' }, { status: 404 });
   }
 

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getInstance } from '@renkei/connector-admanager';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import InstanceConfigForm from './instance-config-form';
+import InstanceAudience from '../../connectors/[configKey]/instance-audience';
 
 /**
  * One ADManager Plus instance's management page: connection details,
@@ -50,6 +51,8 @@ export default async function AdminAdManagerInstancePage({
         </p>
         <InstanceConfigForm instanceId={instanceId} />
       </section>
+
+      <InstanceAudience product="admanager" instanceId={instanceId} label="this server" />
     </div>
   );
 }
