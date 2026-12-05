@@ -235,20 +235,60 @@ async function consumerToken(
   return { ok: false, error: `Bitbucket answered ${answered.status} when asked for a token.` };
 }
 
-async function bitbucketRunnersNow(account: BitbucketAccount): Promise<RunnersRead> {
-  let authorization: string;
+/** The Authorization header the account's requests carry: a consumer's own token, or its stored one. */
+async function bitbucketAuthorization(
+  account: BitbucketAccount
+): Promise<{ ok: true; authorization: string } | { ok: false; error: string }> {
   if (signsInAsConsumer(account)) {
     if (!account.clientId || !account.token) return { ok: false, error: NO_CONSUMER };
     const minted = await consumerToken(account);
     if (!minted.ok) return minted;
-    authorization = `Bearer ${minted.token}`;
-  } else {
-    authorization =
+    return { ok: true, authorization: `Bearer ${minted.token}` };
+  }
+  return {
+    ok: true,
+    authorization:
       account.auth === 'basic'
         ? `Basic ${Buffer.from(`${account.email}:${account.token}`).toString('base64')}`
-        : `Bearer ${account.token}`;
-  }
-  const headers = { Accept: 'application/json', Authorization: authorization };
+        : `Bearer ${account.token}`,
+  };
+}
+
+/**
+ * One call to Bitbucket's API as the service account, for what it does
+ * beside reading runners (workspace-webhook.ts). The answer comes back
+ * whatever its status; only an unreachable host or a token that could not
+ * be had is an error here.
+ */
+export async function bitbucketAccountCall(
+  account: BitbucketAccount,
+  pathAndQuery: string,
+  init: { method?: string; json?: unknown } = {}
+): Promise<{ ok: true; status: number; body: unknown } | { ok: false; error: string }> {
+  const signedIn = await bitbucketAuthorization(account);
+  if (!signedIn.ok) return signedIn;
+  const answered = await call(
+    `${BITBUCKET_API_BASE}${pathAndQuery}`,
+    {
+      method: init.method ?? 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: signedIn.authorization,
+        ...(init.json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
+    },
+    'Bitbucket'
+  );
+  // A token Bitbucket has stopped taking is asked for again next time.
+  if (answered.ok && answered.status === 401 && signsInAsConsumer(account)) consumerTokens.clear();
+  return answered;
+}
+
+async function bitbucketRunnersNow(account: BitbucketAccount): Promise<RunnersRead> {
+  const signedIn = await bitbucketAuthorization(account);
+  if (!signedIn.ok) return signedIn;
+  const headers = { Accept: 'application/json', Authorization: signedIn.authorization };
   const first = `${BITBUCKET_API_BASE}/workspaces/${encodeURIComponent(account.workspace)}/pipelines-config/runners`;
   let next: string | null = `${first}?pagelen=100`;
   const runners: Runner[] = [];

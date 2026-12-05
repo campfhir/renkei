@@ -4,7 +4,7 @@
  * stored on the Bitbucket connector. A delivery proves itself one of two
  * ways.
  *
- * A webhook Renkei registered itself (lib/code/bitbucket-workspace-hooks.ts)
+ * A webhook Renkei registered itself (lib/ci/workspace-webhook.ts)
  * is created with that secret, and Bitbucket then signs each delivery:
  * `X-Hub-Signature: sha256=<hex HMAC-SHA256 of the raw body>`.
  *

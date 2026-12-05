@@ -41,7 +41,6 @@ import {
   SaveRow,
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
-import { WorkspaceWebhooks } from './workspace-webhooks';
 
 /* ----------------------------------------------------------------------- */
 
@@ -111,38 +110,35 @@ export function AtlassianAdminForm({ origin }: { origin: string | null }) {
 
 export function AtlassianBitbucketForm({ origin }: { origin: string | null }) {
   return (
-    <div className="space-y-6">
-      <AtlassianAppForm
-        origin={origin}
-        connector="atlassian-bitbucket"
-        title="Atlassian (Bitbucket)"
-        groups={ATLASSIAN_BITBUCKET_SCOPE_GROUPS}
-        options={ATLASSIAN_BITBUCKET_SCOPE_OPTIONS}
-        // No offline_access on Bitbucket — refresh tokens are always issued;
-        // `account` rides instead, for the identity read at connect time.
-        alwaysScope={BITBUCKET_ACCOUNT_SCOPE}
-        intro={
-          <>
-            An OAuth consumer from your Bitbucket workspace&apos;s settings (Workspace settings →
-            OAuth consumers). Its callback URL must be <CallbackUrl origin={origin} />, and it needs
-            &quot;This is a private consumer&quot; checked.
-          </>
-        }
-        scopeHint={
-          <>
-            This is the ceiling: users can narrow it when they connect, never widen it. Every
-            checked scope must also be granted to the consumer on bitbucket.org — and unlike the
-            other Atlassian apps, Bitbucket&apos;s consent screen always shows the consumer&apos;s
-            full set: narrowing here decides what Renkei USES, not what the token carries.{' '}
-            <code className="font-mono text-xs">{BITBUCKET_ACCOUNT_SCOPE}</code> is always included
-            (it is how Renkei learns whose grant it stored). Users who already connected keep their
-            old choices until they reconnect.
-          </>
-        }
-        showWebhookSecret
-      />
-      <WorkspaceWebhooks />
-    </div>
+    <AtlassianAppForm
+      origin={origin}
+      connector="atlassian-bitbucket"
+      title="Atlassian (Bitbucket)"
+      groups={ATLASSIAN_BITBUCKET_SCOPE_GROUPS}
+      options={ATLASSIAN_BITBUCKET_SCOPE_OPTIONS}
+      // No offline_access on Bitbucket — refresh tokens are always issued;
+      // `account` rides instead, for the identity read at connect time.
+      alwaysScope={BITBUCKET_ACCOUNT_SCOPE}
+      intro={
+        <>
+          An OAuth consumer from your Bitbucket workspace&apos;s settings (Workspace settings →
+          OAuth consumers). Its callback URL must be <CallbackUrl origin={origin} />, and it needs
+          &quot;This is a private consumer&quot; checked.
+        </>
+      }
+      scopeHint={
+        <>
+          This is the ceiling: users can narrow it when they connect, never widen it. Every checked
+          scope must also be granted to the consumer on bitbucket.org — and unlike the other
+          Atlassian apps, Bitbucket&apos;s consent screen always shows the consumer&apos;s full set:
+          narrowing here decides what Renkei USES, not what the token carries.{' '}
+          <code className="font-mono text-xs">{BITBUCKET_ACCOUNT_SCOPE}</code> is always included
+          (it is how Renkei learns whose grant it stored). Users who already connected keep their
+          old choices until they reconnect.
+        </>
+      }
+      showWebhookSecret
+    />
   );
 }
 
@@ -178,8 +174,8 @@ function AtlassianAppForm({
   /**
    * Bitbucket only: the secret a webhook to
    * app/api/webhooks/bitbucket/route.ts proves itself with — the key
-   * Bitbucket signs with on a workspace webhook registered from this page
-   * (workspace-webhooks.tsx), or the value a webhook added by hand sends
+   * Bitbucket signs with on a workspace webhook registered from the
+   * Targets page (lib/ci/workspace-webhook.ts), or the value a webhook added by hand sends
    * in its `X-Renkei-Webhook-Secret` header (or legacy `?secret=`).
    */
   showWebhookSecret?: boolean;
@@ -304,11 +300,11 @@ function AtlassianAppForm({
               </p>
             ) : (
               <p className={hintClass}>
-                Needed for pull request watches on Bitbucket repositories: pick any long random
-                value, save, then register a workspace&apos;s webhook below. A webhook added by hand
-                in Bitbucket instead (Repository settings → Webhooks, pointing at{' '}
-                <code className="font-mono">/api/webhooks/bitbucket</code>) sends this value as a
-                request header{' '}
+                Pull request watches on Bitbucket repositories hear through a webhook, verified with
+                this value. Registering the workspace&apos;s webhook under Code projects → Targets
+                sets one for you. A webhook added by hand in Bitbucket instead (Repository settings
+                → Webhooks, pointing at <code className="font-mono">/api/webhooks/bitbucket</code>)
+                sends this value as a request header{' '}
                 <code className="font-mono">{BITBUCKET_WEBHOOK_HEADER}: &lt;this value&gt;</code>.
                 Putting the value in the URL as{' '}
                 <code className="font-mono">{BITBUCKET_WEBHOOK_LEGACY_QUERY}</code> still works for

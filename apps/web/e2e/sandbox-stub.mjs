@@ -1681,6 +1681,17 @@ function handleCiRunners(request, url, response) {
       return error(response, 401, 'unauthorized');
     return json(response, 200, { pagelen: 100, values: CI_RUNNERS.bitbucket });
   }
+  // The workspace's webhooks, as the Targets page reads them with the
+  // service account: none registered. Registering one is not stood in for
+  // (the press comes back refused), so nothing is kept here.
+  if (
+    request.method === 'GET' &&
+    /^\/bitbucket\/2\.0\/workspaces\/e2e-ci-[^/]+\/hooks$/.test(url.pathname)
+  ) {
+    if (request.headers.authorization !== `Bearer ${BITBUCKET_CONSUMER_TOKEN}`)
+      return error(response, 401, 'unauthorized');
+    return json(response, 200, { pagelen: 100, values: [] });
+  }
   return null;
 }
 
@@ -2105,11 +2116,6 @@ function handleBitbucket(request, url, response) {
     return json(response, 200, {
       values: BITBUCKET.workspaces.map((workspace) => ({ administrator: true, workspace })),
     });
-  }
-  // A workspace's webhooks, as the connector's admin page reads them:
-  // none registered. (A registration is answered at the browser's edge.)
-  if (/^\/workspaces\/[^/]+\/hooks$/.test(path) && request.method === 'GET') {
-    return json(response, 200, { values: [] });
   }
   const projects = /^\/workspaces\/([^/]+)\/projects$/.exec(path);
   if (projects) {

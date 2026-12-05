@@ -7,9 +7,9 @@
  *
  * Bitbucket has no app-level webhook the way a GitHub App does: one is
  * registered per workspace (covering every repository in it) or per
- * repository. An administrator registers the workspace one from the
- * Bitbucket connector's page (lib/code/bitbucket-workspace-hooks.ts);
- * it is created with the connector's webhook secret, so Bitbucket signs
+ * repository. An operator registers the workspace one from the Targets
+ * page, as the organization's Bitbucket service account
+ * (lib/ci/workspace-webhook.ts); it is created with the connector's webhook secret, so Bitbucket signs
  * each delivery (`X-Hub-Signature`). A webhook someone added by hand in
  * Bitbucket's own settings carries the same value instead as an
  * `X-Renkei-Webhook-Secret` header, or as a `?secret=` query parameter

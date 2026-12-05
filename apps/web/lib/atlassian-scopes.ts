@@ -505,20 +505,6 @@ export const ATLASSIAN_BITBUCKET_SCOPE_OPTIONS: ScopeOption[] = [
     scopes: ['project:admin', 'repository:admin'],
   },
   {
-    id: 'bb-webhooks',
-    label: 'Register workspace webhooks',
-    // No chat tool stands on this scope: an administrator registers the
-    // webhook from the connector's own page
-    // (lib/code/bitbucket-workspace-hooks.ts).
-    hint: 'Lets a workspace administrator register, from this page, the webhook that pull request watches hear through — no bitbucket_* tool carries this scope',
-    userHint:
-      'Only for a Bitbucket workspace administrator who sets up Renkei’s webhook; nobody else needs it.',
-    group: 'code',
-    // Only the administrator who registers the webhook needs it.
-    defaultChecked: false,
-    scopes: ['webhook'],
-  },
-  {
     id: 'bb-pipelines-read',
     label: 'Read pipelines',
     hint: 'Pipeline runs, their steps, and step logs',

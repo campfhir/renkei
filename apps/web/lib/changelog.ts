@@ -50,9 +50,9 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
-        title: "Register Bitbucket's webhook for a whole workspace, from the connector page",
+        title: "Register Bitbucket's webhook for a whole workspace, from Targets",
         detail:
-          "Pull request watches on Bitbucket no longer need a webhook added by hand to every repository. On the Bitbucket connector's admin page, a workspace administrator registers one webhook per workspace with a single press; it covers every repository in the workspace, including ones added later. It needs a webhook secret saved on the connector and the administrator's own Bitbucket connection with “Register workspace webhooks” allowed (the OAuth consumer must carry the webhook permission). Webhooks already added by hand keep working.",
+          "Pull request watches on Bitbucket no longer need a webhook added by hand to every repository. Under Code projects › Targets, the Bitbucket service account registers one webhook for its workspace with a single press; it covers every repository in the workspace, including ones added later. The account needs credentials of its own (an OAuth consumer, a workspace access token or a bot account's API token) with the Webhooks permission and an owner's standing on the workspace, so nobody's personal Bitbucket connection carries that permission. Webhooks already added by hand keep working.",
       },
       {
         kind: 'added',
