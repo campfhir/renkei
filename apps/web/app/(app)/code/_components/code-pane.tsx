@@ -20,7 +20,7 @@
  */
 
 import { codeProjectUrl } from '@/lib/code/urls';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/modal';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
@@ -40,9 +40,27 @@ import RepoTree, { type FileMark, type RepoTreeHandle } from './repo-tree';
 import TransfersPanel from '@/app/(app)/chat/_components/transfers-panel';
 import type { CodePaneFile, CodePaneHandle } from './use-code-pane';
 import type { LanguageServersHandle, LanguageServerStatus } from './use-language-servers';
-import { buttonClass, countClass, iconButtonClass } from '@renkei/ui';
+import {
+  buttonClass,
+  countClass,
+  iconButtonClass,
+  menuClass,
+  menuItemClass,
+  useMenu,
+} from '@renkei/ui';
+import {
+  TREE_DEFAULT_PX,
+  TREE_MAX_PX,
+  TREE_MIN_PX,
+  clampTreeWidth,
+  readTreeWidth,
+  tabsOverflow,
+  widthFromKey,
+  widthFromPointer,
+} from './pane-layout.model';
 
 const TREE_KEY = 'code-pane:tree';
+const TREE_WIDTH_KEY = 'code-pane:tree-width';
 
 function nameOf(path: string): string {
   const index = path.lastIndexOf('/');
@@ -108,14 +126,88 @@ export default function CodePane({
   const [commitOpen, setCommitOpen] = useState(false);
   const [diffFor, setDiffFor] = useState<string | null>(null);
   const [compareFor, setCompareFor] = useState<string | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const tabMenuRef = useRef<HTMLDivElement>(null);
+  const [treeWidth, setTreeWidth] = useState(TREE_DEFAULT_PX);
+  // The pane's width as last measured; the tree gives way when it is narrow.
+  const [bodyWidth, setBodyWidth] = useState<number | null>(null);
+  const [tabsCrowded, setTabsCrowded] = useState(false);
+  const [tabMenuOpen, setTabMenuOpen] = useState(false);
+  const closeTabMenu = useCallback(() => setTabMenuOpen(false), []);
+  useMenu(tabMenuOpen, tabMenuRef, closeTabMenu);
+  const shownTreeWidth = clampTreeWidth(treeWidth, bodyWidth);
 
   useEffect(() => {
     try {
       setTreeOpen(localStorage.getItem(TREE_KEY) !== 'closed');
+      setTreeWidth(readTreeWidth(localStorage.getItem(TREE_WIDTH_KEY)));
     } catch {
-      // Left open.
+      // Left open, at its usual width.
     }
   }, []);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const measure = () => setBodyWidth(body.getBoundingClientRect().width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [layout]);
+
+  // Whether the open files' tabs still fit their row.
+  useEffect(() => {
+    const list = tabListRef.current;
+    if (!list) return;
+    const measure = () => setTabsCrowded(tabsOverflow(list.scrollWidth, list.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [layout, pane.tabs, pane.dirtyPaths.length]);
+
+  // The active tab stays in view, however it was reached.
+  useEffect(() => {
+    tabListRef.current
+      ?.querySelector('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [pane.active, pane.tabs.length]);
+
+  const startTreeResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const body = bodyRef.current;
+    if (!body) return;
+    event.preventDefault();
+    const rect = body.getBoundingClientRect();
+    let next = shownTreeWidth;
+    const move = (moveEvent: PointerEvent) => {
+      next = widthFromPointer(moveEvent.clientX, rect.left, rect.width);
+      setTreeWidth(next);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      saveTreeWidth(next);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  const saveTreeWidth = (width: number) => {
+    try {
+      localStorage.setItem(TREE_WIDTH_KEY, String(width));
+    } catch {
+      // Not remembered, then.
+    }
+  };
+  const resizeTreeByKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (bodyWidth === null) return;
+    const next = widthFromKey(event.key, event.shiftKey, shownTreeWidth, bodyWidth);
+    if (next === null) return;
+    event.preventDefault();
+    setTreeWidth(next);
+    saveTreeWidth(next);
+  };
   const toggleTree = () => {
     setTreeOpen((open) => {
       try {
@@ -456,7 +548,12 @@ export default function CodePane({
         >
           <Icon path={ICONS.layers} className="h-4 w-4" />
         </button>
-        <div role="tablist" aria-label="Open files" className="flex min-w-0 flex-1 overflow-x-auto">
+        <div
+          ref={tabListRef}
+          role="tablist"
+          aria-label="Open files"
+          className="flex min-w-0 flex-1 overflow-x-auto"
+        >
           {pane.tabs.map((path) => {
             const isActive = pane.active === path;
             return (
@@ -494,6 +591,49 @@ export default function CodePane({
             );
           })}
         </div>
+        {tabsCrowded ? (
+          <div
+            ref={tabMenuRef}
+            className="relative flex shrink-0 items-center border-l border-gray-200 dark:border-gray-800"
+          >
+            <button
+              type="button"
+              onClick={() => setTabMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={tabMenuOpen}
+              aria-label={`All open files (${pane.tabs.length})`}
+              title="All open files"
+              className={`${iconButton} h-full w-9 rounded-none`}
+            >
+              <Icon path={ICONS.chevron} className="h-4 w-4 rotate-90" />
+            </button>
+            {tabMenuOpen ? (
+              <div
+                role="menu"
+                className={`${menuClass()} absolute left-0 top-full z-40 mt-1 max-h-80 w-72 max-w-[90vw] overflow-y-auto p-1 text-sm`}
+              >
+                {pane.tabs.map((path) => (
+                  <button
+                    key={path}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      pane.activate(path);
+                      setTabMenuOpen(false);
+                    }}
+                    title={path}
+                    className={`${menuItemClass()} flex items-center gap-2 font-mono text-xs ${
+                      pane.active === path ? 'font-semibold' : ''
+                    }`}
+                  >
+                    {dirty.has(path) ? <Dot /> : null}
+                    <span className="truncate">{path}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex shrink-0 items-center gap-2 px-2">
           {pane.dirtyPaths.length > 0 ? (
             <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
@@ -540,11 +680,29 @@ export default function CodePane({
           </button>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div ref={bodyRef} className="flex min-h-0 flex-1">
         {treeOpen ? (
-          <div className="w-56 shrink-0 overflow-y-auto border-r border-gray-200 dark:border-gray-800">
-            {rail}
-          </div>
+          <>
+            <div
+              data-testid="pane-tree"
+              style={{ width: shownTreeWidth }}
+              className="shrink-0 overflow-y-auto"
+            >
+              {rail}
+            </div>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize the file tree"
+              aria-valuemin={TREE_MIN_PX}
+              aria-valuemax={TREE_MAX_PX}
+              aria-valuenow={shownTreeWidth}
+              tabIndex={0}
+              onPointerDown={startTreeResize}
+              onKeyDown={resizeTreeByKey}
+              className="w-1 shrink-0 cursor-col-resize border-r border-gray-200 hover:bg-blue-400 focus-visible:bg-blue-400 focus-visible:outline-none dark:border-gray-800 dark:hover:bg-blue-600 dark:focus-visible:bg-blue-600"
+            />
+          </>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">{editor}</div>
