@@ -71,12 +71,15 @@ export function ConnectorRow({
  *
  * In a row, the card's first child is its heading line and stays; the rest
  * are its details. A card with nothing but one child has nothing to put
- * away and is drawn whole.
+ * away and is drawn whole. `summary` is the one line of its details worth
+ * seeing while they are put away (changes waiting for review, how many
+ * shares are connected): it shows under the heading only then.
  */
 export function ConnectorShell({
   nested = false,
   whole = false,
   anchor,
+  summary,
   children,
 }: {
   nested?: boolean;
@@ -84,6 +87,8 @@ export function ConnectorShell({
   whole?: boolean;
   /** The coach-mark anchor this box carries, for the tour about its product. */
   anchor?: CoachAnchor;
+  /** Shown under the heading while the row's details are put away. */
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const row = useContext(ConnectorRowContext);
@@ -94,7 +99,7 @@ export function ConnectorShell({
     ? 'rounded-lg border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-gray-900/40'
     : `rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950${collapsible ? '' : ' p-4'}`;
   const content = collapsible ? (
-    <RowContent row={row} heading={heading} details={details} />
+    <RowContent row={row} heading={heading} details={details} summary={summary} />
   ) : (
     children
   );
@@ -112,10 +117,12 @@ function RowContent({
   row,
   heading,
   details,
+  summary,
 }: {
   row: RowPlace;
   heading: ReactNode;
   details: ReactNode[];
+  summary?: ReactNode;
 }) {
   const detailsId = useId();
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -157,6 +164,7 @@ function RowContent({
           />
         </IconButton>
       </div>
+      {!open && summary ? <div className="-mt-1 px-4 pb-3 text-sm">{summary}</div> : null}
       {open && (
         <div
           id={detailsId}

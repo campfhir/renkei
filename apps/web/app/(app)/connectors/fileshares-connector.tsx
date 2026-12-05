@@ -11,10 +11,23 @@ import { ConnectorShell, ConnectorHeading } from './connector-shell';
 import FileshareList, { type ConnectableShareView } from './fileshare-list';
 
 export type { ConnectableShareView } from './fileshare-list';
+import { sharesConnectedSummary } from './connector-row.model';
 
 export default function FilesharesConnector({ shares }: { shares: ConnectableShareView[] }) {
   return (
-    <ConnectorShell anchor="card-fileshares">
+    <ConnectorShell
+      anchor="card-fileshares"
+      summary={
+        shares.length > 0 ? (
+          <span className="text-gray-600 dark:text-gray-400">
+            {sharesConnectedSummary(
+              shares.filter((share) => share.connection !== null).length,
+              shares.length
+            )}
+          </span>
+        ) : undefined
+      }
+    >
       <ConnectorHeading>
         <ConnectorIcon capabilityKey="fileshares" label="File shares" size={20} />
         File shares

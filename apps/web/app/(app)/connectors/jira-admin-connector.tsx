@@ -49,8 +49,23 @@ export default function JiraAdminConnector({
 }) {
   const authorizePath = `/api/atlassian-admin/authorize`;
 
+  const changesLink = (
+    <Link
+      href={changesHref}
+      data-testid="jira-admin-changes-link"
+      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+    >
+      {pendingChanges > 0
+        ? `${pendingChanges} proposed ${pendingChanges === 1 ? 'change' : 'changes'} waiting for review`
+        : 'Proposed changes'}
+    </Link>
+  );
+
   return (
-    <ConnectorShell anchor="card-jira-admin">
+    <ConnectorShell
+      anchor="card-jira-admin"
+      summary={connected && pendingChanges > 0 ? changesLink : undefined}
+    >
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="jira-admin" label="Jira Administration" size={20} />
@@ -86,15 +101,7 @@ export default function JiraAdminConnector({
 
       {connected && (
         <p className="mt-2 text-sm">
-          <Link
-            href={changesHref}
-            data-testid="jira-admin-changes-link"
-            className="font-medium text-blue-700 hover:underline dark:text-blue-400"
-          >
-            {pendingChanges > 0
-              ? `${pendingChanges} proposed ${pendingChanges === 1 ? 'change' : 'changes'} waiting for review`
-              : 'Proposed changes'}
-          </Link>
+          {changesLink}
           <span aria-hidden="true" className="px-2 text-gray-400">
             ·
           </span>

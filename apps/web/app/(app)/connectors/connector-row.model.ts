@@ -26,3 +26,12 @@ export function rowShowsDetails(row: RowDetails): boolean {
   if (row.touring) return true;
   return row.chosen ?? (row.needsSetup || row.addressed);
 }
+
+/** File shares put away: how many of the organization's shares this person connected. */
+export function sharesConnectedSummary(connected: number, total: number): string {
+  if (connected === 0)
+    return total === 1 ? 'Not connected yet' : `None of ${total} shares connected`;
+  return connected === total && total === 1
+    ? 'Connected'
+    : `${connected} of ${total} shares connected`;
+}
