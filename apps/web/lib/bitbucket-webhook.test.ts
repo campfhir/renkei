@@ -1,8 +1,32 @@
+import { createHmac } from 'node:crypto';
 import {
   BITBUCKET_WEBHOOK_SECRET_HEADER,
   presentedBitbucketSecret,
   verifyBitbucketSecret,
+  verifyBitbucketSignature,
 } from './bitbucket-webhook';
+
+describe('verifyBitbucketSignature', () => {
+  const body = '{"repository":{"full_name":"acme/site"}}';
+  const signed = (secret: string) =>
+    'sha256=' + createHmac('sha256', secret).update(body, 'utf8').digest('hex');
+
+  it('accepts the HMAC of the raw body under the secret', () => {
+    expect(verifyBitbucketSignature(body, signed('correct-secret'), 'correct-secret')).toBe(true);
+  });
+
+  it('rejects a signature made with another secret, or over another body', () => {
+    expect(verifyBitbucketSignature(body, signed('wrong-secret'), 'correct-secret')).toBe(false);
+    expect(verifyBitbucketSignature(body + ' ', signed('correct-secret'), 'correct-secret')).toBe(
+      false
+    );
+  });
+
+  it('rejects a missing signature or a missing configured secret', () => {
+    expect(verifyBitbucketSignature(body, null, 'correct-secret')).toBe(false);
+    expect(verifyBitbucketSignature(body, signed(''), '')).toBe(false);
+  });
+});
 
 describe('verifyBitbucketSecret', () => {
   it('accepts a matching secret', () => {

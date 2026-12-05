@@ -2106,6 +2106,11 @@ function handleBitbucket(request, url, response) {
       values: BITBUCKET.workspaces.map((workspace) => ({ administrator: true, workspace })),
     });
   }
+  // A workspace's webhooks, as the connector's admin page reads them:
+  // none registered. (A registration is answered at the browser's edge.)
+  if (/^\/workspaces\/[^/]+\/hooks$/.test(path) && request.method === 'GET') {
+    return json(response, 200, { values: [] });
+  }
   const projects = /^\/workspaces\/([^/]+)\/projects$/.exec(path);
   if (projects) {
     return json(response, 200, { values: BITBUCKET.projects[projects[1]] ?? [] });

@@ -124,11 +124,10 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     );
   }
   // Optional: verifies inbound webhook deliveries
-  // (app/api/webhooks/bitbucket/route.ts) — a repo webhook is
-  // registered by hand in Bitbucket's own repository settings with this
-  // same value as an `X-Renkei-Webhook-Secret` header (or, for older
-  // registrations, a `?secret=` query parameter), since Bitbucket Cloud
-  // does not sign deliveries the way GitHub Apps do.
+  // (app/api/webhooks/bitbucket/route.ts) — the key Bitbucket signs with
+  // on a workspace webhook registered from the admin page (./webhooks),
+  // and the value a webhook added by hand sends as its
+  // `X-Renkei-Webhook-Secret` header (or legacy `?secret=`).
   const mergedWebhookSecret =
     typeof webhookSecret === 'string' && webhookSecret.length > 0
       ? webhookSecret
