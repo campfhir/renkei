@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-05',
+    entries: [
+      {
+        kind: 'added',
+        title: "Resize the code pane's file tree, and reach every open file",
+        detail:
+          'Drag the handle beside the file tree to make it wider or narrower (or use the arrow keys on it); the editor always keeps room to work in, and when the code pane would be narrower than its tree and editor need, the page shows Chat and Code as tabs instead. When open files no longer fit in the tab row, a button lists them all and opens the one you pick.',
+      },
+    ],
+  },
+  {
     date: '2026-12-04',
     entries: [
       {
