@@ -3,6 +3,8 @@ import {
   parseInstanceKey,
   productOfKey,
   withProductsAsInstances,
+  instanceOn,
+  toggledInstances,
   withinInstances,
 } from './instance-keys';
 
@@ -82,5 +84,30 @@ describe('what someone had added before servers were connectors of their own', (
       product: 'salesforce',
       instanceId: 'uat',
     });
+  });
+});
+
+describe('choosing among a product’s servers', () => {
+  const all = ['mirth:prod', 'mirth:test'];
+
+  it('has every one on until one is unticked, then only those named', () => {
+    expect(instanceOn(['jira'], all, 'mirth:prod')).toBe(true);
+    expect(instanceOn(['mirth:test'], all, 'mirth:prod')).toBe(false);
+    expect(instanceOn(['mirth:test'], all, 'mirth:test')).toBe(true);
+  });
+
+  it('unticking one names the rest, beside whatever else the list holds', () => {
+    expect(toggledInstances(['salesforce:uat'], all, 'mirth:prod', false)).toEqual([
+      'mirth:test',
+      'salesforce:uat',
+    ]);
+  });
+
+  it('ticking the last one back names none', () => {
+    expect(toggledInstances(['mirth:test'], all, 'mirth:prod', true)).toEqual([]);
+  });
+
+  it('keeps the last one ticked', () => {
+    expect(toggledInstances(['mirth:test'], all, 'mirth:test', false)).toEqual(['mirth:test']);
   });
 });

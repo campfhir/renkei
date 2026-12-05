@@ -547,7 +547,14 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
     async findRunSettings(agentId) {
       const row = await db()
         .selectFrom('agents')
-        .select(['enabled', 'name', 'guardrails', 'can_ask_questions', 'allowed_actions'])
+        .select([
+          'enabled',
+          'name',
+          'guardrails',
+          'can_ask_questions',
+          'allowed_actions',
+          'connector_instances',
+        ])
         .where('id', '=', agentId)
         .executeTakeFirst();
       return row
@@ -557,6 +564,7 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
             guardrails: row.guardrails,
             canAskQuestions: row.can_ask_questions,
             allowedActions: actionNames(row.allowed_actions),
+            connectorInstances: actionNames(row.connector_instances),
           }
         : null;
     },

@@ -80,6 +80,8 @@ export interface StoredAgent {
    * anything else it stages waits, as does a tool the organization locks.
    */
   allowedActions: string[];
+  /** The servers and orgs it is kept to, by connector key; empty is every one its owner has. */
+  connectorInstances: string[];
   createdAt: string;
   updatedAt: string;
   triggers: StoredTrigger[];
@@ -194,6 +196,7 @@ function toStored(record: AgentRecord): StoredAgent {
     guardrails: record.guardrails,
     canAskQuestions: record.canAskQuestions,
     allowedActions: record.allowedActions,
+    connectorInstances: record.connectorInstances,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     triggers: storedTriggers(record.triggers),
@@ -435,6 +438,8 @@ export interface SaveAgentInput {
   guardrails: string | null;
   canAskQuestions: boolean;
   allowedActions: string[];
+  /** Omitted is none named: every server and org its owner has. */
+  connectorInstances?: string[];
 }
 
 export async function createAgent(
@@ -462,6 +467,7 @@ function definitionOf(input: SaveAgentInput) {
     guardrails: input.guardrails,
     canAskQuestions: input.canAskQuestions,
     allowedActions: input.allowedActions,
+    connectorInstances: input.connectorInstances ?? [],
   };
 }
 

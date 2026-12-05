@@ -19,6 +19,7 @@ export interface AgentDefinitionInput {
   guardrails?: string | null;
   canAskQuestions?: boolean;
   allowedActions?: string[];
+  connectorInstances?: string[];
   llmModelId?: string | null;
 }
 
@@ -34,6 +35,9 @@ export function agentDefinition(agent: AgentDefinitionInput): Record<string, unk
     ...(agent.canAskQuestions ? { canAskQuestions: true } : {}),
     ...(agent.allowedActions && agent.allowedActions.length > 0
       ? { allowedActions: agent.allowedActions }
+      : {}),
+    ...(agent.connectorInstances && agent.connectorInstances.length > 0
+      ? { connectorInstances: agent.connectorInstances }
       : {}),
     ...(agent.llmModelId ? { llmModelId: agent.llmModelId } : {}),
   };

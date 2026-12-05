@@ -133,6 +133,7 @@ const definition = {
   guardrails: 'be nice',
   canAskQuestions: true,
   allowedActions: ['b'],
+  connectorInstances: ['mirth:test', 'mirth:dev'],
 };
 
 /** An agent record without its write-time timestamps (defaults are now()). */
@@ -772,6 +773,7 @@ export const agentScenarios: Scenario<DataStore>[] = [
           guardrails: 'never email',
           can_ask_questions: true,
           allowed_actions: ['jira_add_comment', 'outlook_send_mail'],
+          connector_instances: ['salesforce:uat'],
         },
         agent(2, 'bob', 'Beta', 2),
       ],

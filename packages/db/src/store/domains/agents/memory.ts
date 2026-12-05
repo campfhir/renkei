@@ -153,6 +153,7 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
         ...definitionColumns(agent),
         tools: toJson(agent.tools),
         allowed_actions: toJson([...new Set(agent.allowedActions)].sort()),
+        connector_instances: toJson([...new Set(agent.connectorInstances ?? [])].sort()),
         // The switch allowed actions replaced (migration 199); kept as stored.
         auto_accept_actions: false,
         description: null,
@@ -175,6 +176,7 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
         ...definitionColumns(values),
         tools: toJson(values.tools),
         allowed_actions: toJson([...new Set(values.allowedActions)].sort()),
+        connector_instances: toJson([...new Set(values.connectorInstances ?? [])].sort()),
         steps_version: row.steps_version + 1,
         ...(markDescriptionStale ? { description_status: 'stale' } : {}),
         updated_at: new Date(),
@@ -516,6 +518,7 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
             guardrails: row.guardrails,
             canAskQuestions: row.can_ask_questions,
             allowedActions: actionNames(row.allowed_actions),
+            connectorInstances: actionNames(row.connector_instances),
           }
         : null;
     },

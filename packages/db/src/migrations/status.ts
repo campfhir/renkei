@@ -236,6 +236,7 @@ export const EXPECTED_MIGRATIONS = [
   '210-pr-subscription-expiry',
   '211-pr-subscription-branch',
   '212-run-token-connectors',
+  '213-agent-connector-instances',
 ];
 
 export interface MigrationStatus {

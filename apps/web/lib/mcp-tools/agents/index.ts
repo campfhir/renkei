@@ -2274,6 +2274,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       guardrails: typeof args.guardrails === 'string' ? args.guardrails : null,
       canAskQuestions: args.canAskQuestions === true,
       allowedActions: Array.isArray(args.allowedActions) ? args.allowedActions : [],
+      // Chosen in the builder, never by a model: an edit here carries the
+      // agent's own through (the callers below hand it in).
+      connectorInstances: Array.isArray(args.connectorInstances) ? args.connectorInstances : [],
     });
   }
 
@@ -2632,6 +2635,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           guardrails: given('guardrails') ? args.guardrails : agent.guardrails,
           canAskQuestions: given('canAskQuestions') ? args.canAskQuestions : agent.canAskQuestions,
           allowedActions: given('allowedActions') ? args.allowedActions : agent.allowedActions,
+          connectorInstances: agent.connectorInstances,
         },
         enabled
       );
@@ -2746,7 +2750,10 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // enabled is never RAISED here: an off agent stays off; an on agent
       // stays on (the owner armed it knowingly) unless keepEnabled:false.
       const enabled = agent.enabled && args.keepEnabled !== false;
-      const parsed = parseDefinition(args, enabled);
+      const parsed = parseDefinition(
+        { ...args, connectorInstances: agent.connectorInstances },
+        enabled
+      );
       if ('error' in parsed) return errText(parsed.error);
 
       const dryRun = args.confirm !== true;

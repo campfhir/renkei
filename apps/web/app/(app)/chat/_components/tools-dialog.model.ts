@@ -18,7 +18,7 @@
 
 import type { ConnectorOption } from '@/lib/chat/tool-surface';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
-import { productOfKey } from '@/lib/connectors/instance-keys';
+import { instanceOn, productOfKey, toggledInstances } from '@/lib/connectors/instance-keys';
 
 /** Catalog label for a capability key, falling back to the key itself. */
 export function connectorLabel(key: string): string {
@@ -202,8 +202,11 @@ export function instanceChecked(
   option: Pick<ConnectorOption, 'instances'>,
   key: string
 ): boolean {
-  const named = (option.instances ?? []).filter((instance) => effective.has(instance.key));
-  return named.length === 0 || effective.has(key);
+  return instanceOn([...effective], instanceKeysOf(option), key);
+}
+
+function instanceKeysOf(option: Pick<ConnectorOption, 'instances'>): string[] {
+  return (option.instances ?? []).map((instance) => instance.key);
 }
 
 /**
@@ -219,15 +222,7 @@ export function toggledInstance(
   key: string,
   checked: boolean
 ): string[] {
-  const next = effectiveTools(state, props);
-  const all = (option.instances ?? []).map((instance) => instance.key);
-  const on = all.filter((candidate) =>
-    candidate === key ? checked : instanceChecked(next, option, candidate)
-  );
-  if (on.length === 0) return [...next].sort();
-  for (const candidate of all) next.delete(candidate);
-  if (on.length < all.length) for (const candidate of on) next.add(candidate);
-  return [...next].sort();
+  return toggledInstances([...effectiveTools(state, props)], instanceKeysOf(option), key, checked);
 }
 
 /** What "Save as my default" sends: what shows checked, sorted. */

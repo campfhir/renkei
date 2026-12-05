@@ -22,6 +22,7 @@ export function parseAgentPayload(
     guardrails?: unknown;
     canAskQuestions?: unknown;
     allowedActions?: unknown;
+    connectorInstances?: unknown;
     /** Before per-action allowing: true meant every action. Read as all of its tools. */
     autoAcceptActions?: unknown;
     refreshDescription?: unknown;
@@ -80,6 +81,9 @@ export function parseAgentPayload(
     : payload.autoAcceptActions === true
       ? tools
       : [];
+  const connectorInstances = Array.isArray(payload.connectorInstances)
+    ? payload.connectorInstances.filter((key): key is string => typeof key === 'string')
+    : [];
 
   return {
     input: {
@@ -92,6 +96,7 @@ export function parseAgentPayload(
       guardrails,
       canAskQuestions,
       allowedActions,
+      connectorInstances,
     },
     draft: {
       name: payload.name,
@@ -103,6 +108,7 @@ export function parseAgentPayload(
       guardrails,
       canAskQuestions,
       allowedActions,
+      connectorInstances,
     },
     // The builder's Save sets this: an explicit save rewrites the summary
     // unconditionally, because the person is about to be shown it for

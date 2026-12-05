@@ -113,6 +113,7 @@ export async function saveAgent(
     guardrails: normalized.guardrails,
     canAskQuestions: normalized.canAskQuestions,
     allowedActions: normalized.allowedActions,
+    connectorInstances: normalized.connectorInstances ?? [],
   };
   const nameTaken: SaveAgentResult = {
     outcome: 'invalid',

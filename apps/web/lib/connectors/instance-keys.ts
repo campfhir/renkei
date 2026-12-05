@@ -55,6 +55,33 @@ export function withinInstances(key: string, only: readonly string[] | undefined
 }
 
 /**
+ * Whether one of a product's servers (`all`) is on in a list read product
+ * by product (withinInstances): every one is until some are named.
+ */
+export function instanceOn(named: readonly string[], all: readonly string[], key: string): boolean {
+  return !all.some((candidate) => named.includes(candidate)) || named.includes(key);
+}
+
+/**
+ * The list after one of a product's servers is ticked or unticked. With
+ * every one ticked none is named, so a server connected later is on too;
+ * the last one stays ticked, since none at all is not a choice here.
+ */
+export function toggledInstances(
+  named: readonly string[],
+  all: readonly string[],
+  key: string,
+  on: boolean
+): string[] {
+  const ticked = all.filter((candidate) =>
+    candidate === key ? on : instanceOn(named, all, candidate)
+  );
+  if (ticked.length === 0) return [...named].sort();
+  const rest = named.filter((candidate) => !all.includes(candidate));
+  return [...rest, ...(ticked.length < all.length ? ticked : [])].sort();
+}
+
+/**
  * A person's added connectors with each product key from before servers
  * were connectors of their own read as every server of that product: what
  * they had added then stays added.

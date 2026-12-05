@@ -56,6 +56,7 @@ export default async function EditAgentPage({
       </div>
       <AgentBuilder
         tools={data.tools}
+        instances={data.instances}
         otherAgents={data.otherAgents}
         calendars={data.calendars}
         models={data.models}

@@ -285,6 +285,7 @@ export interface AgentRunSteps {
 
 export interface Agents {
   allowed_actions: Generated<Json>;
+  connector_instances: Generated<Json>;
   auto_accept_actions: Generated<boolean>;
   blocked_tools: Json | null;
   can_ask_questions: Generated<boolean>;
