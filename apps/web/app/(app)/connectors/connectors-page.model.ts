@@ -150,22 +150,6 @@ export function anyConnectorCard(shown: ReadonlySet<string>, mcpServerCount: num
   );
 }
 
-/**
- * Scopes the person asked Zoom for that the minted token does not carry.
- * Zoom silently drops a scope missing from the Marketplace app, and the
- * only other symptom is tools quietly not registering. A grant with no
- * recorded granted scopes claims no drift.
- */
-export function zoomMissingScopes(
-  grant:
-    | { requestedScopes: readonly string[] | null; grantedScopes: readonly string[] | null }
-    | undefined
-): string[] {
-  const granted = grant?.grantedScopes;
-  if (!granted) return [];
-  return (grant.requestedScopes ?? []).filter((scope) => !granted.includes(scope));
-}
-
 /** Whether a WebEx grant reads every space, not only the ones the person picks. */
 export function webexAllSpaces(grant: { metadata: unknown } | undefined): boolean {
   return isRecord(grant?.metadata) && grant.metadata.allSpaces === true;

@@ -105,7 +105,6 @@ import {
   removableProducts,
   storedScopes,
   webexAllSpaces,
-  zoomMissingScopes,
   type ConnectorCard,
 } from './connectors-page.model';
 
@@ -593,7 +592,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 requested scope the app doesn't carry, and the only symptom is
                 tools quietly not registering. Surface the difference here. */}
             <ZoomConnector
-              missingScopes={zoomMissingScopes(zoomGrant)}
               connected={zoomGrant !== undefined}
               displayName={zoomGrant?.displayName ?? null}
               ceiling={zoomCeiling}

@@ -19,7 +19,6 @@ import {
   removableProducts,
   storedScopes,
   webexAllSpaces,
-  zoomMissingScopes,
   type CardsInput,
 } from './connectors-page.model';
 
@@ -368,21 +367,6 @@ describe('what the cards are handed', () => {
       { entry: { capabilityKey: 'zoom' }, added: true, connected: false },
       { entry: { capabilityKey: 'webex' }, added: false, connected: true },
     ]);
-  });
-
-  it("Zoom's warning lists the scopes asked for that the token does not carry", () => {
-    expect(
-      zoomMissingScopes({
-        requestedScopes: ['meeting:read', 'recording:read'],
-        grantedScopes: ['meeting:read'],
-      })
-    ).toEqual(['recording:read']);
-  });
-
-  it('Zoom claims no drift without a grant or without recorded granted scopes', () => {
-    expect(zoomMissingScopes(undefined)).toEqual([]);
-    expect(zoomMissingScopes({ requestedScopes: ['a'], grantedScopes: null })).toEqual([]);
-    expect(zoomMissingScopes({ requestedScopes: null, grantedScopes: ['a'] })).toEqual([]);
   });
 
   it('WebEx reads every space only when the grant says so', () => {

@@ -12,7 +12,10 @@ import AudienceControl from './audience-control';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcClaims } from '@/lib/tenant-operations';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { cardClass } from '@renkei/ui';
+import { cardClass, Notice } from '@renkei/ui';
+import { ZOOM } from '@renkei/provider-grants';
+import { ZOOM_CONNECTOR } from '@/lib/zoom-app';
+import { missingScopesFor } from '@/lib/connectors/missing-scopes';
 import { instanceKey } from '@/lib/connectors/instance-keys';
 import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
@@ -53,6 +56,9 @@ export default async function AdminConnectorPage({
     (kind) => kind.key === configKey
   );
   const salesforceOrgs = salesforceKind ? await listSalesforceConnectors(salesforceKind) : [];
+  // Zoom mints only the scopes on the organization's Marketplace app: what
+  // people asked for and did not get is the admin's to fix, so it is said here.
+  const zoomMissing = configKey === ZOOM_CONNECTOR ? await missingScopesFor(ZOOM) : null;
   const Form = definition.adminForm;
   const togglable = definition.entries.filter((entry) => entry.togglable);
   // Jira and JSM share one capability key; one switch, listed once.
@@ -91,6 +97,21 @@ export default async function AdminConnectorPage({
             : `One registration provisions ${definition.entries.map((entry) => entry.label).join(', ')}.`}
         </p>
       </div>
+
+      {zoomMissing && (
+        <Notice tone="warning" data-testid="missing-scopes">
+          <strong>
+            {zoomMissing.people === 1
+              ? '1 person connected Zoom without permissions they asked for.'
+              : `${zoomMissing.people} people connected Zoom without permissions they asked for.`}
+          </strong>{' '}
+          Zoom only grants scopes that exist on your Marketplace app, so the tools needing these are
+          not offered to them:
+          <code className="mt-1 block font-mono text-xs">{zoomMissing.scopes.join(' ')}</code>
+          Add them to the Marketplace app (Scopes → Add Scopes). Each person then disconnects Zoom
+          and connects it again.
+        </Notice>
+      )}
 
       <CoachTarget name="admin-connector-form">
         {Form ? (
