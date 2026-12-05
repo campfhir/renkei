@@ -109,6 +109,7 @@ import { useElementWidth } from '@/lib/use-element-width';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import CodePane from '../../code/_components/code-pane';
+import { codeRatioFor, paneLayoutFor } from '../../code/_components/pane-layout.model';
 import { useCodePane } from '../../code/_components/use-code-pane';
 import { FileLinkProvider } from '@/components/file-link-context';
 import type { FileLink } from '@/lib/chat/file-links';
@@ -155,17 +156,11 @@ function parseEvent(data: string): ChatStreamEvent | null {
 /** How often a chat suspended on its tasks looks for the turn that wakes it. */
 const TASK_WAKE_POLL_MS = 5_000;
 
-/** Under this much main column the code pane becomes the Code tab. */
-const SPLIT_MIN_PX = 1024;
 /** The chat pane keeps its compact title bar under this width. */
 const COMPACT_MAX_PX = 640;
 const PANE_OPEN_KEY = 'code-pane:open';
 const PANE_RATIO_KEY = 'code-pane:ratio';
 const DEFAULT_RATIO = 0.7;
-const CHAT_MIN_PX = 400;
-const CODE_MIN_PX = 360;
-/** The resize handle between the panes (w-1). */
-const HANDLE_PX = 4;
 
 function readRatio(): number {
   try {
@@ -418,14 +413,12 @@ export default function ChatThread({
   const lastPrompt = useRef<ComposerSubmit | null>(null);
   // The code pane's layout: beside the chat, or the Code tab.
   const codeProjectId = chat.projectKind === 'code' && chat.projectId ? chat.projectId : null;
-  const paneMode: 'split' | 'tabs' =
-    frameWidth !== null && frameWidth < SPLIT_MIN_PX ? 'tabs' : 'split';
+  const paneMode = paneLayoutFor(frameWidth);
   const [paneOpen, setPaneOpen] = useState(true);
   const [paneTab, setPaneTab] = useState<'chat' | 'code'>('chat');
   const [ratio, setRatio] = useState(DEFAULT_RATIO);
   // The chat keeps its minimum width however the saved ratio and the window fall.
-  const codeRatio =
-    frameWidth !== null ? Math.min(ratio, 1 - (CHAT_MIN_PX + HANDLE_PX) / frameWidth) : ratio;
+  const codeRatio = codeRatioFor(ratio, frameWidth);
   useEffect(() => {
     if (!codeProjectId) return;
     try {
@@ -1221,9 +1214,7 @@ export default function ChatThread({
       const rect = frame.getBoundingClientRect();
       let next = ratio;
       const move = (moveEvent: PointerEvent) => {
-        const min = CODE_MIN_PX / rect.width;
-        const max = 1 - (CHAT_MIN_PX + HANDLE_PX) / rect.width;
-        next = Math.min(max, Math.max(min, (moveEvent.clientX - rect.left) / rect.width));
+        next = codeRatioFor((moveEvent.clientX - rect.left) / rect.width, rect.width);
         setRatio(next);
       };
       const up = () => {
@@ -1269,7 +1260,12 @@ export default function ChatThread({
         {codePane && paneMode === 'split' && paneOpen ? (
           <>
             <div
-              style={{ width: `${Math.round(codeRatio * 1000) / 10}%` }}
+              style={{
+                width:
+                  frameWidth !== null
+                    ? Math.round(codeRatio * frameWidth)
+                    : `${Math.round(codeRatio * 1000) / 10}%`,
+              }}
               className="flex min-w-0 shrink-0 flex-col"
             >
               {codePane}

@@ -150,3 +150,26 @@ test('open files that no longer fit their row get an overflow button', async ({ 
   await expect(tabs.getByRole('tab', { selected: true })).toContainText('package.json');
   await expect(tabs.getByRole('tab', { selected: true })).toBeInViewport();
 });
+
+test('under the pane’s minimum, the code and chat split into tabs', async ({ page }) => {
+  // A saved ratio too small for the tree and editor is held at their minimum.
+  await openPane(page, 0.25);
+  const main = page.getByRole('main');
+  const handle = main.getByRole('separator', { name: 'Resize the file tree' });
+  await expect(handle).toBeVisible();
+  const paneWidth = await main
+    .getByTestId('pane-tree')
+    .filter({ visible: true })
+    .evaluate((element) => {
+      return element.parentElement?.parentElement?.getBoundingClientRect().width ?? 0;
+    });
+  expect(paneWidth).toBeGreaterThanOrEqual(484);
+
+  // A frame too narrow for the pane and the chat together: Chat and Code tabs.
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const tabs = main.getByRole('tablist', { name: 'Chat or code' });
+  await expect(tabs).toBeVisible();
+  await expect(handle).toHaveCount(0);
+  await tabs.getByRole('tab', { name: /Code/ }).click();
+  await expect(main.getByRole('tree', { name: 'Files' })).toBeVisible();
+});

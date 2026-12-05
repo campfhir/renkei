@@ -71,3 +71,34 @@ export function widthFromKey(
 export function tabsOverflow(scrollWidth: number, clientWidth: number): boolean {
   return scrollWidth > clientWidth + 1;
 }
+
+/** The code pane beside the chat is never narrower than its tree and editor together. */
+export const CODE_PANE_MIN_PX = TREE_MIN_PX + HANDLE_PX + EDITOR_MIN_PX;
+/** The chat column beside the code pane keeps at least this much. */
+export const CHAT_MIN_PX = 400;
+/** The divider between the code pane and the chat. */
+export const SPLIT_HANDLE_PX = 4;
+/** A page frame narrower than this has the code pane as a tab, whatever else fits. */
+export const SPLIT_MIN_PX = 1024;
+
+/**
+ * Beside the chat, or a Code tab next to it: beside only where the frame
+ * holds the pane's minimum (tree and editor) and the chat's minimum. A
+ * frame not measured yet is drawn as the split.
+ */
+export function paneLayoutFor(frameWidth: number | null): 'split' | 'tabs' {
+  if (frameWidth === null) return 'split';
+  const needed = CODE_PANE_MIN_PX + SPLIT_HANDLE_PX + CHAT_MIN_PX;
+  return frameWidth < Math.max(SPLIT_MIN_PX, needed) ? 'tabs' : 'split';
+}
+
+/**
+ * The code pane's share of the frame: the saved ratio, held between what
+ * leaves the pane its minimum and what leaves the chat its minimum.
+ */
+export function codeRatioFor(ratio: number, frameWidth: number | null): number {
+  if (frameWidth === null) return ratio;
+  const min = CODE_PANE_MIN_PX / frameWidth;
+  const max = 1 - (CHAT_MIN_PX + SPLIT_HANDLE_PX) / frameWidth;
+  return Math.max(min, Math.min(ratio, max));
+}

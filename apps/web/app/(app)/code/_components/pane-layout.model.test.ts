@@ -4,12 +4,16 @@
  */
 
 import {
+  CHAT_MIN_PX,
+  CODE_PANE_MIN_PX,
   EDITOR_MIN_PX,
   HANDLE_PX,
   TREE_DEFAULT_PX,
   TREE_MAX_PX,
   TREE_MIN_PX,
   clampTreeWidth,
+  codeRatioFor,
+  paneLayoutFor,
   readTreeWidth,
   tabsOverflow,
   treeMaxFor,
@@ -95,5 +99,34 @@ describe('the tab row', () => {
     expect(tabsOverflow(400, 400)).toBe(false);
     expect(tabsOverflow(401, 400)).toBe(false); // a pixel of rounding is not overflow
     expect(tabsOverflow(520, 400)).toBe(true);
+  });
+});
+
+describe('beside the chat, or a tab', () => {
+  it('the pane’s minimum is its tree and editor at their minimums', () => {
+    expect(CODE_PANE_MIN_PX).toBe(TREE_MIN_PX + HANDLE_PX + EDITOR_MIN_PX);
+  });
+
+  it('is split in a wide frame, and before the frame is measured', () => {
+    expect(paneLayoutFor(1400)).toBe('split');
+    expect(paneLayoutFor(null)).toBe('split');
+  });
+
+  it('is the Code tab once the frame cannot hold the pane and the chat', () => {
+    expect(paneLayoutFor(1023)).toBe('tabs');
+    expect(paneLayoutFor(700)).toBe('tabs');
+  });
+
+  it('the pane never shares a frame that leaves it under its minimum', () => {
+    for (let width = 600; width <= 2000; width += 7) {
+      if (paneLayoutFor(width) === 'split') {
+        expect(codeRatioFor(0.2, width) * width).toBeGreaterThanOrEqual(CODE_PANE_MIN_PX - 0.001);
+        expect(width - codeRatioFor(0.9, width) * width).toBeGreaterThanOrEqual(CHAT_MIN_PX);
+      }
+    }
+  });
+
+  it('a saved ratio in between is kept', () => {
+    expect(codeRatioFor(0.5, 1400)).toBe(0.5);
   });
 });
