@@ -28,10 +28,11 @@ import {
   ZOOM,
 } from '@renkei/provider-grants';
 import {
-  INSTANCE_PRODUCTS,
+  SERVER_PRODUCTS,
   instanceKey,
   parseInstanceKey,
-  type InstanceProduct,
+  type OrgProduct,
+  type ServerProduct,
 } from '@/lib/connectors/instance-keys';
 
 // ---------------------------------------------------------------------------
@@ -142,8 +143,6 @@ export function anyConnectorCard(shown: ReadonlySet<string>, mcpServerCount: num
     shown.has('powerbi') ||
     shown.has('zoom') ||
     shown.has('github') ||
-    shown.has('salesforce') ||
-    shown.has('salesforce-admin') ||
     hylandCardShown(shown) ||
     shown.has('fileshares') ||
     [...shown].some((key) => parseInstanceKey(key) !== null) ||
@@ -183,9 +182,9 @@ export interface CardsInput {
   grants: ReadonlySet<string>;
   /** Connector configs the org switched on. */
   enabledConfigs: ReadonlySet<string>;
-  /** Per Salesforce kind on the page: its enabled orgs, and the person's connections (a null org is one since removed). */
+  /** Per Salesforce kind: its enabled orgs, and the person's connections (a null org is one since removed). Only orgs with a card (`shown`) get a row. */
   salesforce: readonly {
-    kindKey: string;
+    kindKey: OrgProduct;
     orgKeys: readonly string[];
     connectedOrgs: readonly (string | null)[];
   }[];
@@ -218,10 +217,8 @@ export type ConnectorCard =
   | {
       kind: 'salesforce';
       key: string;
-      kindKey: string;
+      kindKey: OrgProduct;
       orgKey: string;
-      /** The kind's last org card carries the kind's remove link. */
-      last: boolean;
       needsAttention: boolean;
     }
   | { kind: 'salesforce-removed'; key: string; kindKey: string; needsAttention: true }
@@ -229,7 +226,7 @@ export type ConnectorCard =
   | {
       kind: 'instance';
       key: string;
-      product: InstanceProduct;
+      product: ServerProduct;
       instanceId: string;
       /** The first of its product on the page, which the product's tour points at. */
       first: boolean;
@@ -278,16 +275,18 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   if (shown.has('github')) single('github', missing(GITHUB));
 
   for (const { kindKey, orgKeys, connectedOrgs } of input.salesforce) {
-    orgKeys.forEach((orgKey, index) =>
+    // An org each, a connector of its own, added and removed alone.
+    for (const orgKey of orgKeys) {
+      const key = instanceKey(kindKey, orgKey);
+      if (!shown.has(key)) continue;
       cards.push({
         kind: 'salesforce',
-        key: `${kindKey}:${orgKey}`,
+        key,
         kindKey,
         orgKey,
-        last: index === orgKeys.length - 1,
         needsAttention: !connectedOrgs.includes(orgKey),
-      })
-    );
+      });
+    }
     if (connectedOrgs.includes(null)) {
       cards.push({
         kind: 'salesforce-removed',
@@ -310,7 +309,7 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   if (shown.has('fileshares')) single('fileshares', anyUnconnected(input.fileshares));
   // A server each, a connector of its own: one may be connected while
   // another still needs setting up, and each is added and removed alone.
-  for (const product of INSTANCE_PRODUCTS) {
+  for (const product of SERVER_PRODUCTS) {
     const servers = input[product].filter((server) => shown.has(instanceKey(product, server.id)));
     servers.forEach((server, index) =>
       cards.push({

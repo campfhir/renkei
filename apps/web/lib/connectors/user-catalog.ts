@@ -20,8 +20,12 @@
 import { getDataStore } from '@renkei/db';
 import { getOrgSettings } from '@renkei/settings';
 import { getConnectorPrefs } from '@renkei/user-prefs';
+import { listSalesforceConnectors } from '@/lib/salesforce-app';
+import { listSalesforceConnections } from '@/lib/salesforce-grants';
+import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 import {
   INSTANCE_PRODUCTS,
+  ORG_PRODUCTS,
   instanceKey,
   withProductsAsInstances,
   type InstanceProduct,
@@ -257,6 +261,17 @@ export async function resolveUserCatalog(
     connectedServerIds(subject),
   ]);
 
+  // Salesforce and its admin connector, org by org, with this person's connections.
+  const salesforce = await Promise.all(
+    ([SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND] as const).map(async (kind, index) => {
+      const orgs = await listSalesforceConnectors(kind);
+      return {
+        product: ORG_PRODUCTS[index],
+        orgs,
+        connections: await listSalesforceConnections(subject, orgs, kind.provider),
+      };
+    })
+  );
   const shareRows = shares.ok ? shares.val : [];
   const mirthRows = mirthInstances.ok ? mirthInstances.val : [];
   const admanagerRows = admanagerInstances.ok ? admanagerInstances.val : [];
@@ -279,9 +294,20 @@ export async function resolveUserCatalog(
     disabledConnectors,
     audienceAllows: options.audienceAllows,
   });
+  // A Salesforce org as the catalog names a server: its connector key is its id.
+  const orgsOf = (kind: (typeof salesforce)[number]) =>
+    kind.orgs
+      .filter((org) => org.enabled)
+      .map((org) => ({
+        id: org.key,
+        name: org.name,
+        environment: org.sandbox ? 'sandbox' : 'production',
+      }));
   const instances = {
     mirth: mirthRows.map((row) => row.instance),
     admanager: admanagerRows.map((row) => row.instance),
+    salesforce: orgsOf(salesforce[0]),
+    'salesforce-admin': orgsOf(salesforce[1]),
   };
   const serverEntries = INSTANCE_PRODUCTS.flatMap((product) =>
     instanceEntries({
@@ -302,11 +328,19 @@ export async function resolveUserCatalog(
       ...admanagerRows
         .filter((row) => row.connection !== null)
         .map((row) => instanceKey('admanager', row.instance.id)),
+      ...salesforce.flatMap((kind) =>
+        kind.connections.flatMap((connection) =>
+          // A connection to an org since removed has no connector to be connected to.
+          connection.connector ? [instanceKey(kind.product, connection.connector)] : []
+        )
+      ),
     ]
   );
   const added = withProductsAsInstances(prefs.added, {
     mirth: instances.mirth.map((instance) => instance.id),
     admanager: instances.admanager.map((instance) => instance.id),
+    salesforce: instances.salesforce.map((org) => org.id),
+    'salesforce-admin': instances['salesforce-admin'].map((org) => org.id),
   });
   // A server that signs each person in is connected once they hold its grant.
   const signedIn = new Set(mcpConnected.ok ? mcpConnected.val : []);

@@ -22,7 +22,12 @@ describe('a server as a connector of its own', () => {
 });
 
 describe('what someone had added before servers were connectors of their own', () => {
-  const servers = { mirth: ['prod', 'test'], admanager: [] };
+  const servers = {
+    mirth: ['prod', 'test'],
+    admanager: [],
+    salesforce: ['uat'],
+    'salesforce-admin': [],
+  };
 
   it('a product reads as every server of it', () => {
     expect(withProductsAsInstances(['jira', 'mirth'], servers)).toEqual([
@@ -41,5 +46,19 @@ describe('what someone had added before servers were connectors of their own', (
       'mirth:prod',
       'mirth:test',
     ]);
+  });
+
+  it('Salesforce reads as each of its orgs, and the admin connector as each of its own', () => {
+    expect(withProductsAsInstances(['salesforce', 'salesforce-admin'], servers)).toEqual([
+      'salesforce:uat',
+    ]);
+    expect(parseInstanceKey('salesforce-admin:uat')).toEqual({
+      product: 'salesforce-admin',
+      instanceId: 'uat',
+    });
+    expect(parseInstanceKey('salesforce:uat')).toEqual({
+      product: 'salesforce',
+      instanceId: 'uat',
+    });
   });
 });

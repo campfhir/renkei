@@ -238,9 +238,10 @@ describe('the remote MCP servers', () => {
 });
 
 describe('the Salesforce cards', () => {
-  it('draws a card per enabled org, each set up on its own, the last carrying the remove link', () => {
+  it('draws a card per org the person added, each set up and removed on its own', () => {
     const cards = connectorCards(
       input({
+        shown: new Set(['salesforce:prod', 'salesforce:sandbox']),
         salesforce: [
           { kindKey: 'salesforce', orgKeys: ['prod', 'sandbox'], connectedOrgs: ['sandbox'] },
         ],
@@ -252,7 +253,6 @@ describe('the Salesforce cards', () => {
         key: 'salesforce:prod',
         kindKey: 'salesforce',
         orgKey: 'prod',
-        last: false,
         needsAttention: true,
       },
       {
@@ -260,15 +260,30 @@ describe('the Salesforce cards', () => {
         key: 'salesforce:sandbox',
         kindKey: 'salesforce',
         orgKey: 'sandbox',
-        last: true,
         needsAttention: false,
       },
     ]);
   });
 
+  it('an org the person removed, or never added, has no card', () => {
+    expect(
+      keys(
+        connectorCards(
+          input({
+            shown: new Set(['salesforce:sandbox']),
+            salesforce: [
+              { kindKey: 'salesforce', orgKeys: ['prod', 'sandbox'], connectedOrgs: [] },
+            ],
+          })
+        )
+      )
+    ).toEqual(['salesforce:sandbox']);
+  });
+
   it('a connection to an org since removed gets its own card, always under "Needs setup"', () => {
     expect(
       sections({
+        shown: new Set(['salesforce:prod']),
         salesforce: [
           { kindKey: 'salesforce', orgKeys: ['prod'], connectedOrgs: ['prod', null] },
           { kindKey: 'salesforce-admin', orgKeys: [], connectedOrgs: [null, null] },
@@ -286,7 +301,7 @@ describe('the Salesforce cards', () => {
       keys(
         connectorCards(
           input({
-            shown: new Set(['github', 'onbase']),
+            shown: new Set(['github', 'onbase', 'salesforce:prod']),
             salesforce: [{ kindKey: 'salesforce', orgKeys: ['prod'], connectedOrgs: [] }],
           })
         )
@@ -300,8 +315,9 @@ describe('whether the page has any connector card', () => {
     expect(anyConnectorCard(new Set(), 0)).toBe(false);
   });
 
-  it('counts a Salesforce kind added even before an org is enabled', () => {
-    expect(anyConnectorCard(new Set(['salesforce-admin']), 0)).toBe(true);
+  it('counts one Salesforce org or one server', () => {
+    expect(anyConnectorCard(new Set(['salesforce-admin:prod']), 0)).toBe(true);
+    expect(anyConnectorCard(new Set(['mirth:abc']), 0)).toBe(true);
   });
 
   it('counts an offered MCP server, and any single product', () => {

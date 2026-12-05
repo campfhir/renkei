@@ -2,7 +2,7 @@ import React from 'react';
 import { getOrgSettings } from '@renkei/settings';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcClaims } from '@/lib/tenant-operations';
-import { instanceKey, type InstanceProduct } from '@/lib/connectors/instance-keys';
+import { instanceKey, type ServerProduct } from '@/lib/connectors/instance-keys';
 import AudienceControl from './audience-control';
 
 /**
@@ -15,7 +15,7 @@ export default async function InstanceAudience({
   instanceId,
   label,
 }: {
-  product: InstanceProduct;
+  product: ServerProduct;
   instanceId: string;
   /** What the control calls the server; the page already names it. */
   label: string;

@@ -144,7 +144,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await form.getByRole('button', { name: 'Cancel' }).click();
 
   // --- The person sees one card per org, and connects the sandbox. ---
-  await addConnectors(page.request, ['salesforce']);
+  await addConnectors(page.request, ['salesforce:production', 'salesforce:uat']);
   const cards = page.locator('[data-coach="card-salesforce"]').filter({ visible: true });
   // The connectors page reads the config through a cache of its own (a
   // minute in production; zero in the suite, playwright.config.ts).

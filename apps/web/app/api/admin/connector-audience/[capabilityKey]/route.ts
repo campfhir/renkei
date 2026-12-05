@@ -20,6 +20,8 @@ import { togglableConnectors } from '@/lib/connector-catalog';
 import { getInstance as getMirthInstance } from '@renkei/connector-mirth';
 import { getInstance as getAdManagerInstance } from '@renkei/connector-admanager';
 import { parseInstanceKey } from '@/lib/connectors/instance-keys';
+import { listSalesforceConnectors } from '@/lib/salesforce-app';
+import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
@@ -28,16 +30,30 @@ import { who } from '@/lib/log-actor';
 const MAX_VALUES = 50;
 const MAX_VALUE_CHARS = 255;
 
-/** A product's key, or the key of a registered Mirth or ADManager Plus server: each is a connector of its own. */
+/**
+ * A product's key, or the key of a registered Mirth or ADManager Plus
+ * server or of a Salesforce org: each is a connector of its own.
+ */
 async function knownKey(capabilityKey: string): Promise<boolean> {
   if (togglableConnectors().some((entry) => entry.capabilityKey === capabilityKey)) return true;
-  const server = parseInstanceKey(capabilityKey);
-  if (!server) return false;
-  const found =
-    server.product === 'mirth'
-      ? await getMirthInstance(server.instanceId)
-      : await getAdManagerInstance(server.instanceId);
-  return found.ok && found.val !== null;
+  const instance = parseInstanceKey(capabilityKey);
+  if (!instance) return false;
+  switch (instance.product) {
+    case 'mirth': {
+      const found = await getMirthInstance(instance.instanceId);
+      return found.ok && found.val !== null;
+    }
+    case 'admanager': {
+      const found = await getAdManagerInstance(instance.instanceId);
+      return found.ok && found.val !== null;
+    }
+    case 'salesforce':
+    case 'salesforce-admin': {
+      const kind = instance.product === 'salesforce' ? SALESFORCE_CRM_KIND : SALESFORCE_ADMIN_KIND;
+      const orgs = await listSalesforceConnectors(kind);
+      return orgs.some((org) => org.key === instance.instanceId);
+    }
+  }
 }
 
 export async function GET(

@@ -9,10 +9,10 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 import type { SalesforceOrg } from '@renkei/connector-salesforce';
-import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
 import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds';
 import { errText, textResult } from './client';
+import { orgsOpenTo } from './open-orgs';
 
 export function registerOrgTools(
   server: McpServer,
@@ -36,7 +36,7 @@ export function registerOrgTools(
     },
     async () => {
       if (!context.subject) return errText('No signed-in identity on this request.');
-      const connectors = (await listSalesforceConnectors(kind)).filter((org) => org.enabled);
+      const connectors = (await orgsOpenTo(context.subject, kind)).filter((org) => org.enabled);
       const connections = await listSalesforceConnections(
         context.subject,
         connectors,

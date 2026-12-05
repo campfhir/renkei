@@ -168,7 +168,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
   await shot(page, testInfo, 'salesforce-admin-01-registered');
 
   // --- The person's cards: one per org, and the sandbox's connect link. ---
-  await addConnectors(page.request, ['salesforce-admin']);
+  await addConnectors(page.request, ['salesforce-admin:production', 'salesforce-admin:uat']);
   const cards = page.locator('[data-coach="card-salesforce-admin"]').filter({ visible: true });
   // The connectors page reads the config through a 60-second cache
   // (@renkei/connector-config) that a save in another module instance does
@@ -216,7 +216,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
   try {
     await signIn(askerContext, asker);
     const askerPage = await askerContext.newPage();
-    await addConnectors(askerPage.request, ['salesforce-admin']);
+    await addConnectors(askerPage.request, ['salesforce-admin:uat']);
     await connectThrough(askerPage, '/api/salesforce-admin/uat/authorize');
     const chatId = await createChat(askerPage.request, { llmModelId: modelId });
     // Change requests are the org's (one UAT for the whole server): this

@@ -111,7 +111,7 @@ import {
 } from '@/lib/mcp-tools/mirth/mirth-auth';
 import { listConnectedInstances as listConnectedAdManager } from '@renkei/connector-admanager';
 import { normalizePermissions as normalizeAdManagerPermissions } from '@renkei/connector-admanager/pure';
-import { instanceKey, type InstanceProduct } from '@/lib/connectors/instance-keys';
+import { instanceKey, type ServerProduct } from '@/lib/connectors/instance-keys';
 import { registerAdManagerTools, ADMANAGER_MCP_CONNECTOR } from '@/lib/mcp-tools/admanager';
 import {
   onAllowedInstances as onAllowedAdManager,
@@ -666,7 +666,7 @@ export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
  */
 export function instanceAllowed(
   projection: CapabilityProjection,
-  product: InstanceProduct
+  product: ServerProduct
 ): (instanceId: string) => boolean {
   return (instanceId) => {
     const connector = instanceKey(product, instanceId);

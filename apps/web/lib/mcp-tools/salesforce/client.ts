@@ -24,9 +24,9 @@
  */
 
 import { dataPath, type DataPolicy } from '@renkei/connector-salesforce';
-import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
 import { chooseConnection, orgCall } from './org-choice';
+import { orgsOpenTo } from './open-orgs';
 import { salesforceScopeFor } from './scopes';
 import { readSalesforceMetadata } from '@renkei/provider-grants';
 import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds';
@@ -77,7 +77,9 @@ export async function resolveSalesforceAccess(
 ): Promise<SalesforceAccess | string> {
   if (!context.subject) return 'No signed-in identity on this request.';
   const call = orgCall.getStore();
-  const connectors = await listSalesforceConnectors(kind);
+  // Only the orgs open to this person: one kept to an audience they are
+  // not in is refused as an org that is not set up (open-orgs.ts).
+  const connectors = await orgsOpenTo(context.subject, kind);
   const connections = await listSalesforceConnections(context.subject, connectors, kind.provider);
   const choice = chooseConnection(
     connectors,

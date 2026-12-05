@@ -35,7 +35,6 @@ const ADDED = [
   'microsoft',
   'entra-developer',
   'github',
-  'salesforce',
   'webex',
   'zoom',
   'onbase',

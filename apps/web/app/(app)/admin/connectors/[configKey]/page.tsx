@@ -13,6 +13,9 @@ import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcClaims } from '@/lib/tenant-operations';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass } from '@renkei/ui';
+import { instanceKey } from '@/lib/connectors/instance-keys';
+import { listSalesforceConnectors } from '@/lib/salesforce-app';
+import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 
 /**
  * One connector's page: its credentials form, and the org-wide switches
@@ -44,6 +47,12 @@ export default async function AdminConnectorPage({
   // null: no groups claim is configured, so nobody is in any group and a
   // restricted audience closes the connector to everyone. The control says so.
   const groupsClaim = (oidcClaims.ok ? oidcClaims.val?.groupsClaim : null) || null;
+  // Each Salesforce org is a connector of its own, with its own audience
+  // beside the one for the connector type as a whole.
+  const salesforceKind = [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].find(
+    (kind) => kind.key === configKey
+  );
+  const salesforceOrgs = salesforceKind ? await listSalesforceConnectors(salesforceKind) : [];
   const Form = definition.adminForm;
   const togglable = definition.entries.filter((entry) => entry.togglable);
   // Jira and JSM share one capability key; one switch, listed once.
@@ -107,6 +116,21 @@ export default async function AdminConnectorPage({
           observedGroups={observedGroups.length}
         />
       ))}
+
+      {salesforceKind &&
+        salesforceOrgs.map((org) => {
+          const capabilityKey = instanceKey(salesforceKind.key, org.key);
+          return (
+            <AudienceControl
+              key={capabilityKey}
+              capabilityKey={capabilityKey}
+              label={`${salesforceKind.label} · ${org.name}`}
+              initialValues={audiences[capabilityKey] ?? []}
+              groupsClaim={groupsClaim}
+              observedGroups={observedGroups.length}
+            />
+          );
+        })}
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
         People connect their own account from{' '}

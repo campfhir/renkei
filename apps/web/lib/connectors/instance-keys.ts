@@ -1,13 +1,24 @@
 /**
  * A connector that is one of several of its product: a Mirth Connect or
- * ADManager Plus server the organization registered. Each is a connector
- * of its own, added, removed, switched off and scoped by its own key,
- * `<product>:<instance id>`, while the product's tools stay one set that
- * names the server per call.
+ * ADManager Plus server, or a Salesforce org, that the organization
+ * registered. Each is a connector of its own, added, removed and scoped by
+ * its own key, `<product>:<instance id>` (a Salesforce org's id is its
+ * connector key), while the product's tools stay one set that names the
+ * server or org per call.
  */
 
-/** The products whose every registered server is a connector of its own. */
-export const INSTANCE_PRODUCTS = ['mirth', 'admanager'] as const;
+/** The products registered server by server. */
+export const SERVER_PRODUCTS = ['mirth', 'admanager'] as const;
+
+export type ServerProduct = (typeof SERVER_PRODUCTS)[number];
+
+/** The products registered org by org: Salesforce, and its admin connector. */
+export const ORG_PRODUCTS = ['salesforce', 'salesforce-admin'] as const;
+
+export type OrgProduct = (typeof ORG_PRODUCTS)[number];
+
+/** The products whose every registered server or org is a connector of its own. */
+export const INSTANCE_PRODUCTS = [...SERVER_PRODUCTS, ...ORG_PRODUCTS] as const;
 
 export type InstanceProduct = (typeof INSTANCE_PRODUCTS)[number];
 

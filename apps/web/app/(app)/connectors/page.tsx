@@ -10,7 +10,11 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import AtlassianConnector from './atlassian-connector';
 import { ConnectorRow } from './connector-shell';
-import { parseInstanceKey, type InstanceProduct } from '@/lib/connectors/instance-keys';
+import {
+  parseInstanceKey,
+  productOfKey,
+  type InstanceProduct,
+} from '@/lib/connectors/instance-keys';
 import WebexUserConnector from './webex-user-connector';
 import MicrosoftConnector from './microsoft-connector';
 import EntraDeveloperConnector from './entra-developer-connector';
@@ -253,20 +257,21 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   // connected separately; plus any connection to an org since removed —
   // for the CRM and the admin connector alike, each on its own grants.
   const salesforceKinds = await Promise.all(
-    [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND]
-      .filter((kind) => shown.has(kind.key))
-      .map(async (kind) => {
-        const all = await listSalesforceConnectors(kind);
-        return {
-          kind,
-          connectors: all.filter((org) => org.enabled),
-          connections: await listSalesforceConnections(session.subject, all, kind.provider),
-        };
-      })
+    [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].map(async (kind) => {
+      const all = await listSalesforceConnectors(kind);
+      return {
+        kind,
+        connectors: all.filter((org) => org.enabled),
+        connections: await listSalesforceConnections(session.subject, all, kind.provider),
+      };
+    })
+  );
+  const salesforceAdminShown = [...shown].some(
+    (key) => productOfKey(key) === SALESFORCE_ADMIN_KIND.key
   );
   // An operator is the one who approves, so the card counts everything
   // waiting; anyone else's count is their own requests still undecided.
-  const salesforcePending = shown.has(SALESFORCE_ADMIN_KIND.key)
+  const salesforcePending = salesforceAdminShown
     ? session.roles.includes(ROLE_OPERATOR)
       ? await countSalesforceAwaitingReview()
       : await countSalesforceAdminChanges(session.subject)
@@ -338,7 +343,10 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const removable = (keys: readonly string[]) => removableProducts(catalog, keys, labelOf);
 
   const microsoftKeys = microsoftShownKeys(shown);
-  const anyCard = anyConnectorCard(shown, mcpServerViews.length);
+  const anyCard =
+    anyConnectorCard(shown, mcpServerViews.length) ||
+    // A connection to an org since removed still has a card to clear it from.
+    salesforceKinds.some(({ connections }) => connections.some((c) => c.connector === null));
 
   /**
    * Each card, tagged with whether it has something a person added but
@@ -423,7 +431,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             pendingChanges={salesforcePending.get(org.key) ?? 0}
             takesChanges={takesChanges(org)}
           />
-          {card.last && <RemovableProducts products={removable([kind.key])} />}
+          <RemovableProducts products={removable([card.key])} />
         </>
       );
     }
