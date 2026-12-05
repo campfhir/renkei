@@ -1324,6 +1324,7 @@ export interface OauthAccessTokens {
   agent_id: string | null;
   application: Generated<string>;
   client_id: string;
+  connector_instances: string[] | null;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
   roles: Generated<string[]>;

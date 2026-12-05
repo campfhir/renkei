@@ -36,7 +36,12 @@ export function registerOrgTools(
     },
     async () => {
       if (!context.subject) return errText('No signed-in identity on this request.');
-      const connectors = (await orgsOpenTo(context.subject, kind)).filter((org) => org.enabled);
+      const connectors = (
+        await orgsOpenTo(
+          { subject: context.subject, connectorInstances: context.connectorInstances },
+          kind
+        )
+      ).filter((org) => org.enabled);
       const connections = await listSalesforceConnections(
         context.subject,
         connectors,

@@ -62,6 +62,8 @@ export interface SalesforceAccess {
 /** What the request wrapper needs of its caller — an MCPToolContext satisfies it. */
 export interface SalesforceCallContext extends CallerContext {
   subject?: string;
+  /** The only orgs the caller's token may reach (MCPToolContext); absent = every one. */
+  connectorInstances?: readonly string[];
 }
 
 /**
@@ -79,7 +81,10 @@ export async function resolveSalesforceAccess(
   const call = orgCall.getStore();
   // Only the orgs open to this person: one kept to an audience they are
   // not in is refused as an org that is not set up (open-orgs.ts).
-  const connectors = await orgsOpenTo(context.subject, kind);
+  const connectors = await orgsOpenTo(
+    { subject: context.subject, connectorInstances: context.connectorInstances },
+    kind
+  );
   const connections = await listSalesforceConnections(context.subject, connectors, kind.provider);
   const choice = chooseConnection(
     connectors,

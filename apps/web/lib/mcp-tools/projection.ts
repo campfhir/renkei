@@ -11,6 +11,7 @@
 import { createProjection, type CapabilityProjection } from '@renkei/capability-registry';
 import type { OrgSettings } from '@renkei/settings';
 import type { AudienceResolution } from '@/lib/connectors/audience';
+import { withinInstances } from '@/lib/connectors/instance-keys';
 import { provisionedConnectorsFor, type ConnectorAvailability } from './registry';
 
 export function buildProjection(input: {
@@ -19,6 +20,8 @@ export function buildProjection(input: {
   /** The caller's renkei roles; empty when unknown, which hides role-gated tools. */
   roles: readonly string[];
   audience: AudienceResolution;
+  /** The only servers and orgs the caller's token may reach; absent = every one. */
+  connectorInstances?: readonly string[];
 }): CapabilityProjection {
   return createProjection(
     {
@@ -33,7 +36,11 @@ export function buildProjection(input: {
       restrictedConnectors: input.audience.restrictedConnectors,
     },
     {
-      provisionedConnectors: provisionedConnectorsFor(input.availability),
+      // A server the token was not given is as good as not connected: a
+      // call naming it is refused (registry.ts instanceAllowed).
+      provisionedConnectors: provisionedConnectorsFor(input.availability).filter((key) =>
+        withinInstances(key, input.connectorInstances)
+      ),
       // Per-capability user expose/hide choices arrive with the preferences UI.
       hiddenCapabilities: [],
       roles: input.roles,

@@ -254,7 +254,13 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // The sandbox scope (migration 169) is baked into every sandbox tool's
     // context, so two chats of one person never share a handler either.
     const sandboxScope = tokenRecord.sandboxScope ?? '';
-    const cacheKey = `${subject}:${tokenRecord.application}:${agentId ?? 'none'}:${roles.join(',')}:${allowListKey}:${sandboxScope}:${surfaceVersion}`;
+    // The servers and orgs a token is kept to (migration 212) decide what
+    // a call may reach, so they shape the handler like the allow-list does.
+    const connectorInstances = tokenRecord.connectorInstances ?? undefined;
+    const instancesKey = connectorInstances
+      ? createHash('sha256').update(connectorInstances.join('\n')).digest('hex').slice(0, 16)
+      : 'all';
+    const cacheKey = `${subject}:${tokenRecord.application}:${agentId ?? 'none'}:${roles.join(',')}:${allowListKey}:${instancesKey}:${sandboxScope}:${surfaceVersion}`;
 
     // This caller's own Jira grant. A grant with a NULL subject predates per-user
     // ownership and is deliberately not matched: we cannot prove it belongs to
@@ -529,6 +535,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
               actor,
               agentActor,
               sandboxScope: sandboxScope || undefined,
+              connectorInstances,
               roles,
             };
 
@@ -542,7 +549,13 @@ const handler = async (request: NextRequest): Promise<Response> => {
             // a run token carries no roles, and a restriction must hold for
             // an agent exactly as for the person it runs for.
             const audience = await resolveAudience(subject);
-            const projection = buildProjection({ settings, availability, roles, audience });
+            const projection = buildProjection({
+              settings,
+              availability,
+              roles,
+              audience,
+              connectorInstances,
+            });
             // A run token names the only tools it may see (migration 096):
             // an agent run's steps, plus the notifier's own. Everything
             // else is never registered, so tools/list is a handful of

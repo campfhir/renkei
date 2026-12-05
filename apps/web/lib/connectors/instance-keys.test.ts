@@ -3,7 +3,29 @@ import {
   parseInstanceKey,
   productOfKey,
   withProductsAsInstances,
+  withinInstances,
 } from './instance-keys';
+
+describe('a run kept to some servers and orgs', () => {
+  it('reaches every one when it names none', () => {
+    expect(withinInstances('mirth:prod', undefined)).toBe(true);
+  });
+
+  it('reaches only the ones it names', () => {
+    expect(withinInstances('mirth:test', ['mirth:test'])).toBe(true);
+    expect(withinInstances('mirth:prod', ['mirth:test'])).toBe(false);
+  });
+
+  it('leaves a product whole when it names none of its servers', () => {
+    expect(withinInstances('salesforce:uat', ['mirth:test'])).toBe(true);
+    expect(withinInstances('mirth:prod', [])).toBe(true);
+  });
+
+  it('never closes a product, which is not a server', () => {
+    expect(withinInstances('jira', ['mirth:test'])).toBe(true);
+    expect(withinInstances('mirth', [])).toBe(true);
+  });
+});
 
 describe('a server as a connector of its own', () => {
   it('its key names the product and the server', () => {

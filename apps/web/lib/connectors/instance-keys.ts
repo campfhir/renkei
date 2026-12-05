@@ -42,6 +42,19 @@ export function productOfKey(key: string): string {
 }
 
 /**
+ * Whether a run kept to some servers and orgs (`only`) may reach `key`.
+ * `only` is a list of server and org keys, read product by product: a
+ * product with one named is kept to those named, a product with none
+ * named is left whole. A product's own key is not a server, so it always
+ * passes, and no list is every one.
+ */
+export function withinInstances(key: string, only: readonly string[] | undefined): boolean {
+  const instance = parseInstanceKey(key);
+  if (only === undefined || instance === null || only.includes(key)) return true;
+  return !only.some((named) => parseInstanceKey(named)?.product === instance.product);
+}
+
+/**
  * A person's added connectors with each product key from before servers
  * were connectors of their own read as every server of that product: what
  * they had added then stays added.

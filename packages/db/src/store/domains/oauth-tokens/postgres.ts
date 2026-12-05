@@ -13,6 +13,7 @@ export function accessTokenFromRow(row: Selectable<OauthAccessTokens>): OAuthAcc
     roles: row.roles ?? [],
     toolNames: row.tool_names ?? null,
     sandboxScope: row.sandbox_scope ?? null,
+    connectorInstances: row.connector_instances ?? null,
     expiresAt: new Date(row.expires_at),
   };
 }

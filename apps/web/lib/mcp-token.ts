@@ -123,6 +123,8 @@ export interface AccessTokenRecord {
   toolNames: string[] | null;
   /** The sandbox scratch space a chat turn's run token stages in (migration 169); null otherwise. */
   sandboxScope: string | null;
+  /** The only servers and orgs the token may reach, by connector key (migration 212); null = every one. */
+  connectorInstances: string[] | null;
 }
 
 export async function storeAccessToken(params: {
@@ -186,6 +188,7 @@ export async function resolveAccessToken(
     roles: row.roles,
     toolNames: row.toolNames,
     sandboxScope: row.sandboxScope,
+    connectorInstances: row.connectorInstances,
   };
 }
 

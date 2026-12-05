@@ -80,7 +80,13 @@ export const runTokenScenarios: Scenario<DataStore>[] = [
         tokenHash: 'hash-scope',
         sandboxScope: 'chat:00000000-0000-4000-8000-0000000000c1',
       });
+      await store.runTokens.insert({
+        ...token,
+        tokenHash: 'hash-servers',
+        connectorInstances: ['mirth:test', 'salesforce:uat'],
+      });
       return {
+        servers: await store.runTokens.find('hash-servers'),
         plain: await store.runTokens.find('hash-new'),
         roles: await store.runTokens.find('hash-roles'),
         scoped: await store.runTokens.find('hash-scope'),
