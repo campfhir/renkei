@@ -12,7 +12,7 @@ export const generalPages: CrawlPage[] = [
   { path: '/home?archived=1', expectText: 'The full history, archived cards included.' },
   { path: '/knowledge', expectText: 'Semantic search over what Renkei has indexed' },
   // Nobody in the crawl holds a Jira, Confluence or Microsoft grant.
-  { path: '/knowledge/sources', expectText: 'Nothing can be indexed yet.' },
+  { path: '/knowledge/sources', expectText: 'Nothing can be added yet.' },
   { path: '/logs', expectText: 'Every account in this tenant' },
   // Preferences' sections no spec opens on its own.
   { path: '/preferences/appearance', expectText: 'Show line numbers in code blocks' },
