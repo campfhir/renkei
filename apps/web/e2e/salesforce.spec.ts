@@ -253,7 +253,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     await expect(servers.getByRole('checkbox', { name: /Production/ })).toBeChecked();
     await servers.getByRole('checkbox', { name: /UAT/ }).uncheck();
     await shot(page, testInfo, 'salesforce-03c-agent-one-org');
-    await page.getByRole('button', { name: 'Save' }).first().click();
+    await page.getByRole('button', { name: 'Update' }).first().click();
     await page.waitForURL(new RegExp(`/agents/${agentId}$`));
     const agent: { agent: { connectorInstances: string[] } } = await (
       await page.request.get(`/api/agents/${agentId}`)
