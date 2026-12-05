@@ -173,6 +173,12 @@ const CONNECTOR_CARDS: {
   { title: 'Webex', card: 'webex', keywords: 'webex meetings cisco' },
   { title: 'Zoom', card: 'zoom', keywords: 'zoom meetings recordings' },
   { title: 'GitHub', card: 'github', keywords: 'github repositories repos pull requests code' },
+  { title: 'Salesforce', card: 'salesforce', keywords: 'salesforce crm records accounts leads' },
+  {
+    title: 'Salesforce Admin',
+    card: 'salesforce-admin',
+    keywords: 'salesforce admin setup fields objects validation rules change requests',
+  },
   { title: 'OnBase', card: 'hyland', keywords: 'onbase hyland documents content records' },
   {
     title: 'Entra developer',
