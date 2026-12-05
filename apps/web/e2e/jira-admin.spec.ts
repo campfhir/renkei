@@ -41,6 +41,7 @@ import {
   connectJira,
   fakeConsentRequest,
   saveConnectorConfig,
+  withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
 
@@ -107,6 +108,7 @@ test('jira administration: register the app, connect with narrowed classic scope
     await page.goto(`/connectors`);
     const jiraPanel = page.locator('[data-coach="card-jira"]').filter({ visible: true });
     await expect(jiraPanel.getByText('Connected', { exact: true })).toBeVisible();
+    await withDetails(page, jiraPanel);
     await expect(jiraPanel.getByRole('button', { name: 'Disconnect Jira' })).toBeVisible();
     const panel = page.locator('[data-coach="card-jira-admin"]').filter({ visible: true });
     await expect(panel.getByRole('heading', { name: 'Jira Administration' })).toBeVisible();
@@ -152,6 +154,7 @@ test('jira administration: register the app, connect with narrowed classic scope
     await connect.click();
     await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
     await expect(panel).toHaveCount(1);
+    await withDetails(page, panel);
     await expect(panel.getByText('Connected as')).toBeVisible();
     // The fake Atlassian account, the same one everyday Jira connected as.
     await expect(panel.getByText(/Atlassian user [0-9a-f]{6}/)).toBeVisible();

@@ -200,7 +200,11 @@ export interface CardsInput {
 }
 
 export type SingleCardKey =
-  | 'atlassian'
+  | 'jira'
+  | 'jsm'
+  | 'jira-admin'
+  | 'atlassian-confluence'
+  | 'atlassian-bitbucket'
   | 'webex'
   | 'microsoft'
   | 'entra-developer'
@@ -208,7 +212,8 @@ export type SingleCardKey =
   | 'powerbi'
   | 'zoom'
   | 'github'
-  | 'hyland'
+  | 'onbase'
+  | 'onbase-admin'
   | 'fileshares'
   | 'browser-secrets';
 
@@ -236,13 +241,33 @@ export type ConnectorCard =
   | { kind: 'mcp-server'; key: string; slug: string; needsAttention: boolean };
 
 /**
+ * The suite a card belongs to, for a link that names the suite
+ * (`#connector-atlassian`): it lands on the suite's first row.
+ */
+export function suiteOf(key: SingleCardKey): 'atlassian' | 'hyland' | null {
+  switch (key) {
+    case 'jira':
+    case 'jsm':
+    case 'jira-admin':
+    case 'atlassian-confluence':
+    case 'atlassian-bitbucket':
+      return 'atlassian';
+    case 'onbase':
+    case 'onbase-admin':
+      return 'hyland';
+    default:
+      return null;
+  }
+}
+
+/**
  * The page's cards in their fixed order, each tagged with whether it has
  * something a person added but never finished connecting.
  *
  * A single-grant card needs setup until it is connected. Microsoft is one
- * consent for every panel, so it too is simply "not connected". Atlassian
- * and Hyland need setup while any product they host is unconnected; file
- * shares, Mirth and AD Manager while any registered one is. A remote MCP
+ * consent for every panel, so it too is simply "not connected". Each
+ * Atlassian and Hyland product is a row of its own, on its own grant; file
+ * shares need setup while any registered one is unconnected. A remote MCP
  * server is a card of its own, and needs setup only where it signs each
  * person in and this one has not (an open server, or one on the
  * organization's credential, has nothing to finish). A connection to a Salesforce org since removed always does.
@@ -255,17 +280,16 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   const single = (key: SingleCardKey, needsAttention: boolean) =>
     cards.push({ kind: 'single', key, needsAttention });
 
-  if (atlassianCardShown(shown)) {
-    const products = atlassianProducts(shown, input.enabledConfigs);
-    single(
-      'atlassian',
-      (products.jira && missing(ATLASSIAN)) ||
-        (products.jsm && missing(ATLASSIAN_JSM)) ||
-        (products.jiraAdmin && missing(ATLASSIAN_ADMIN)) ||
-        (products.confluence && missing(ATLASSIAN_CONFLUENCE)) ||
-        (products.bitbucket && missing(ATLASSIAN_BITBUCKET))
-    );
-  }
+  // The Atlassian products are five separate apps and grants: a row each.
+  // Jira Service Management rides on Jira's key, so it has a row whenever
+  // Jira does and the org set it up; a Jira the org has not set up keeps
+  // its row, to say so and to be removed from.
+  const atlassian = atlassianProducts(shown, input.enabledConfigs);
+  if (shown.has('jira')) single('jira', atlassian.jira && missing(ATLASSIAN));
+  if (atlassian.jsm) single('jsm', missing(ATLASSIAN_JSM));
+  if (atlassian.jiraAdmin) single('jira-admin', missing(ATLASSIAN_ADMIN));
+  if (atlassian.confluence) single('atlassian-confluence', missing(ATLASSIAN_CONFLUENCE));
+  if (atlassian.bitbucket) single('atlassian-bitbucket', missing(ATLASSIAN_BITBUCKET));
   if (shown.has('webex')) single('webex', missing(WEBEX_USER));
   if (microsoftShownKeys(shown).length > 0) single('microsoft', missing(MICROSOFT));
   if (shown.has('entra-developer')) single('entra-developer', missing(ENTRA_DEVELOPER));
@@ -297,13 +321,8 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
     }
   }
 
-  if (hylandCardShown(shown)) {
-    single(
-      'hyland',
-      (shown.has('onbase') && missing(ONBASE)) ||
-        (shown.has('onbase-admin') && missing(ONBASE_ADMIN))
-    );
-  }
+  if (shown.has('onbase')) single('onbase', missing(ONBASE));
+  if (shown.has('onbase-admin')) single('onbase-admin', missing(ONBASE_ADMIN));
   const anyUnconnected = (rows: readonly { connected: boolean }[]) =>
     rows.some((row) => !row.connected);
   if (shown.has('fileshares')) single('fileshares', anyUnconnected(input.fileshares));

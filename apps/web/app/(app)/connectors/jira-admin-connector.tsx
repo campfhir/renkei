@@ -28,7 +28,6 @@ export default function JiraAdminConnector({
   templatesHref,
   pendingChanges,
   apiTokenFor,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
@@ -47,19 +46,13 @@ export default function JiraAdminConnector({
    * API's only key, since it refuses OAuth apps — or null for none.
    */
   apiTokenFor: string | null;
-  /**
-   * Rendered inside the Atlassian suite card rather than as a card of its
-   * own. Presentation only: the connect and disconnect controls stay here,
-   * on the product they act on.
-   */
-  nested?: boolean;
 }) {
   const authorizePath = `/api/atlassian-admin/authorize`;
 
   return (
-    <ConnectorShell nested={nested} anchor="card-jira-admin">
+    <ConnectorShell anchor="card-jira-admin">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           <ConnectorIcon capabilityKey="jira-admin" label="Jira Administration" size={20} />
           Jira Administration
         </ConnectorHeading>

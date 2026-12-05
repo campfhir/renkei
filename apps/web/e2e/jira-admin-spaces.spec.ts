@@ -42,6 +42,7 @@ import {
 } from './support/jira-admin';
 import { addStubModel, removeModel } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { withDetails } from './support/connectors';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -129,6 +130,7 @@ test('a template’s new space is reviewed scheme by scheme, then created with i
   // --- The organization's templates, from the Jira Administration card. ---
   await page.goto(`/connectors`);
   const card = page.locator('[data-coach="card-jira-admin"]').filter({ visible: true });
+  await withDetails(page, card);
   await card.getByTestId('jira-admin-templates-link').click();
   // A client-side navigation to a route that may compile on first visit.
   await expect(page).toHaveURL(new RegExp(`/jira-admin/templates$`), {

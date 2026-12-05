@@ -51,6 +51,7 @@ import {
 } from './support/jira-admin';
 import { addStubModel, removeModel } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { withDetails } from './support/connectors';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -143,6 +144,7 @@ test('a proposal waits for review, and applying it changes Jira exactly as shown
   // and other specs share the server — and leads to them.
   await page.goto(`/connectors`);
   const card = page.locator('[data-coach="card-jira-admin"]').filter({ visible: true });
+  await withDetails(page, card);
   const waiting = card.getByTestId('jira-admin-changes-link');
   await expect(waiting).toHaveText(/^\d+ proposed changes? waiting for review$/);
   // Client-side navigations: on a cold `next dev` a route compiles on its

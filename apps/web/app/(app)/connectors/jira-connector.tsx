@@ -26,7 +26,6 @@ export default function JiraConnector({
   displayName,
   ceiling,
   priorScopes,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
@@ -34,20 +33,13 @@ export default function JiraConnector({
   ceiling: string[];
   /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /**
-   * Rendered inside the Atlassian suite card rather than as a card of its
-   * own. Affects presentation only: these are three separate OAuth apps with
-   * three separate grants, so the connect and disconnect controls stay here,
-   * on the product they act on.
-   */
-  nested?: boolean;
 }) {
   const authorizePath = `/api/mcp/authorize`;
 
   return (
-    <ConnectorShell nested={nested} anchor="card-jira">
+    <ConnectorShell anchor="card-jira">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           <ConnectorIcon capabilityKey="jira" label="Jira" size={20} />
           Jira
         </ConnectorHeading>
@@ -120,6 +112,21 @@ export default function JiraConnector({
           errorFields={['message', 'error']}
         />
       )}
+    </ConnectorShell>
+  );
+}
+
+/** Jira added by the person where the organization has not set it up: the row says so. */
+export function JiraNotEnabled() {
+  return (
+    <ConnectorShell anchor="card-jira">
+      <ConnectorHeading>
+        <ConnectorIcon capabilityKey="jira" label="Jira" size={20} />
+        Jira
+      </ConnectorHeading>
+      <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+        Not enabled for this organization. An org admin can set it up under Connector setup.
+      </p>
     </ConnectorShell>
   );
 }

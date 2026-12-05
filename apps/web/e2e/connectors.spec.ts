@@ -34,7 +34,12 @@
 
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { addConnectors, connectorConfig, saveConnectorConfig } from './support/connectors';
+import {
+  addConnectors,
+  connectorConfig,
+  saveConnectorConfig,
+  withDetails,
+} from './support/connectors';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -108,6 +113,7 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
     await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
     await expect(connected.locator('[data-coach="card-zoom"]')).toBeVisible();
     await expect(zoomCard.getByText('Connected', { exact: true })).toBeVisible();
+    await withDetails(page, zoomCard);
     await expect(zoomCard.getByRole('button', { name: 'Disconnect Zoom' })).toBeVisible();
     await shot(page, testInfo, 'connectors-02-mixed');
 

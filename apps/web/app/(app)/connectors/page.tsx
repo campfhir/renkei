@@ -8,7 +8,11 @@ import {
 } from '@/lib/jira-admin/change-requests';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import AtlassianConnector from './atlassian-connector';
+import JiraConnector, { JiraNotEnabled } from './jira-connector';
+import JsmConnector from './jsm-connector';
+import JiraAdminConnector from './jira-admin-connector';
+import ConfluenceConnector from './confluence-connector';
+import BitbucketConnector from './bitbucket-connector';
 import { ConnectorRow } from './connector-shell';
 import {
   parseInstanceKey,
@@ -23,7 +27,8 @@ import PowerBiConnector from './powerbi-connector';
 import ZoomConnector from './zoom-connector';
 import GitHubConnector from './github-connector';
 import SalesforceConnector, { SalesforceOrphanedConnections } from './salesforce-connector';
-import HylandConnector from './hyland-connector';
+import OnBaseConnector from './onbase-connector';
+import OnBaseAdminConnector from './onbase-admin-connector';
 import McpEndpoint from './mcp-endpoint';
 import FilesharesConnector from './fileshares-connector';
 import McpServerCard from './mcp-server-card';
@@ -96,6 +101,7 @@ import {
   connectorCards,
   microsoftShownKeys,
   pageSections,
+  suiteOf,
   removableProducts,
   storedScopes,
   webexAllSpaces,
@@ -446,73 +452,70 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       );
     }
     switch (card.key) {
-      case 'atlassian':
+      case 'jira':
         return (
           <>
-            <AtlassianConnector
-              jira={
-                products.jira
-                  ? {
-                      connected: atlassianGrant !== undefined,
-                      displayName: atlassianGrant?.displayName ?? null,
-                      ceiling: atlassianCeiling,
-                      priorScopes: atlassianGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
-              jsm={
-                products.jsm
-                  ? {
-                      connected: jsmGrant !== undefined,
-                      displayName: jsmGrant?.displayName ?? null,
-                      ceiling: jsmCeiling,
-                      priorScopes: jsmGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
-              jiraAdmin={
-                products.jiraAdmin
-                  ? {
-                      connected: jiraAdminGrant !== undefined,
-                      displayName: jiraAdminGrant?.displayName ?? null,
-                      ceiling: jiraAdminCeiling,
-                      priorScopes: jiraAdminGrant?.requestedScopes ?? null,
-                      changesHref: `/jira-admin/changes`,
-                      templatesHref: `/jira-admin/templates`,
-                      pendingChanges: pendingJiraAdminChanges,
-                      apiTokenFor: jiraAdminToken?.displayName ?? null,
-                    }
-                  : undefined
-              }
-              confluence={
-                products.confluence
-                  ? {
-                      connected: confluenceGrant !== undefined,
-                      displayName: confluenceGrant?.displayName ?? null,
-                      ceiling: confluenceCeiling,
-                      priorScopes: confluenceGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
-              bitbucket={
-                products.bitbucket
-                  ? {
-                      connected: bitbucketGrant !== undefined,
-                      displayName: bitbucketGrant?.displayName ?? null,
-                      ceiling: bitbucketCeiling,
-                      priorScopes: bitbucketGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
+            {products.jira ? (
+              <JiraConnector
+                connected={atlassianGrant !== undefined}
+                displayName={atlassianGrant?.displayName ?? null}
+                ceiling={atlassianCeiling}
+                priorScopes={atlassianGrant?.requestedScopes ?? null}
+              />
+            ) : (
+              <JiraNotEnabled />
+            )}
+            <RemovableProducts products={removable(['jira'])} />
+          </>
+        );
+      case 'jsm':
+        // Service Management rides on Jira's key: it goes when Jira is removed.
+        return (
+          <JsmConnector
+            connected={jsmGrant !== undefined}
+            displayName={jsmGrant?.displayName ?? null}
+            ceiling={jsmCeiling}
+            priorScopes={jsmGrant?.requestedScopes ?? null}
+          />
+        );
+      case 'jira-admin':
+        return (
+          <>
+            <JiraAdminConnector
+              connected={jiraAdminGrant !== undefined}
+              displayName={jiraAdminGrant?.displayName ?? null}
+              ceiling={jiraAdminCeiling}
+              priorScopes={jiraAdminGrant?.requestedScopes ?? null}
+              changesHref={`/jira-admin/changes`}
+              templatesHref={`/jira-admin/templates`}
+              pendingChanges={pendingJiraAdminChanges}
+              apiTokenFor={jiraAdminToken?.displayName ?? null}
             />
-            <RemovableProducts
-              products={removable([
-                'jira',
-                'jira-admin',
-                'atlassian-confluence',
-                'atlassian-bitbucket',
-              ])}
+            <RemovableProducts products={removable(['jira-admin'])} />
+          </>
+        );
+      case 'atlassian-confluence':
+        return (
+          <>
+            <ConfluenceConnector
+              connected={confluenceGrant !== undefined}
+              displayName={confluenceGrant?.displayName ?? null}
+              ceiling={confluenceCeiling}
+              priorScopes={confluenceGrant?.requestedScopes ?? null}
             />
+            <RemovableProducts products={removable(['atlassian-confluence'])} />
+          </>
+        );
+      case 'atlassian-bitbucket':
+        return (
+          <>
+            <BitbucketConnector
+              connected={bitbucketGrant !== undefined}
+              displayName={bitbucketGrant?.displayName ?? null}
+              ceiling={bitbucketCeiling}
+              priorScopes={bitbucketGrant?.requestedScopes ?? null}
+            />
+            <RemovableProducts products={removable(['atlassian-bitbucket'])} />
           </>
         );
       case 'webex':
@@ -611,28 +614,24 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             <RemovableProducts products={removable(['github'])} />
           </>
         );
-      case 'hyland':
+      case 'onbase':
         return (
           <>
-            <HylandConnector
-              onbase={
-                shown.has('onbase')
-                  ? {
-                      connected: onbaseGrant !== undefined,
-                      displayName: onbaseGrant?.displayName ?? null,
-                    }
-                  : undefined
-              }
-              onbaseAdmin={
-                shown.has('onbase-admin')
-                  ? {
-                      connected: onbaseAdminGrant !== undefined,
-                      displayName: onbaseAdminGrant?.displayName ?? null,
-                    }
-                  : undefined
-              }
+            <OnBaseConnector
+              connected={onbaseGrant !== undefined}
+              displayName={onbaseGrant?.displayName ?? null}
             />
-            <RemovableProducts products={removable(['onbase', 'onbase-admin'])} />
+            <RemovableProducts products={removable(['onbase'])} />
+          </>
+        );
+      case 'onbase-admin':
+        return (
+          <>
+            <OnBaseAdminConnector
+              connected={onbaseAdminGrant !== undefined}
+              displayName={onbaseAdminGrant?.displayName ?? null}
+            />
+            <RemovableProducts products={removable(['onbase-admin'])} />
           </>
         );
       case 'fileshares':
@@ -655,7 +654,17 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     if (card.kind === 'salesforce' && !firstSalesforce.has(card.kindKey))
       firstSalesforce.set(card.kindKey, card.key);
   }
+  // A link to a suite (`#connector-atlassian`) lands on its first row.
+  const firstOfSuite = new Map<string, string>();
+  for (const card of cards) {
+    const suite = card.kind === 'single' ? suiteOf(card.key) : null;
+    if (suite && !firstOfSuite.has(suite)) firstOfSuite.set(suite, card.key);
+  }
   const rowAlias = (card: ConnectorCard) => {
+    if (card.kind === 'single') {
+      const suite = suiteOf(card.key);
+      return suite && firstOfSuite.get(suite) === card.key ? `connector-${suite}` : undefined;
+    }
     if (card.kind === 'instance' && card.first) return `connector-${card.product}`;
     if (card.kind === 'salesforce' && firstSalesforce.get(card.kindKey) === card.key)
       return `connector-${card.kindKey}`;

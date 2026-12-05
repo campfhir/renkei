@@ -10,6 +10,7 @@
 import {
   anyConnectorCard,
   atlassianProducts,
+  suiteOf,
   catalogItems,
   ceilingFrom,
   connectorCards,
@@ -93,7 +94,7 @@ describe('the connectors page sections', () => {
       })
     );
     expect(keys(all)).toEqual([
-      'atlassian',
+      'atlassian-confluence',
       'webex',
       'microsoft',
       'entra-developer',
@@ -101,7 +102,7 @@ describe('the connectors page sections', () => {
       'powerbi',
       'zoom',
       'github',
-      'hyland',
+      'onbase',
       'fileshares',
       'mcp-keeper',
       'browser-secrets',
@@ -142,7 +143,7 @@ describe('the connectors page sections', () => {
   });
 });
 
-describe('the Atlassian card', () => {
+describe('the Atlassian rows', () => {
   it('hosts Jira and JSM only where the org registered each app', () => {
     expect(atlassianProducts(new Set(['jira']), new Set(['atlassian']))).toEqual({
       jira: true,
@@ -156,37 +157,39 @@ describe('the Atlassian card', () => {
     );
   });
 
-  it('needs setup while any product it hosts is unconnected', () => {
-    const shown = new Set(['jira', 'atlassian-confluence']);
+  it('is a row per product, each needing setup on its own grant', () => {
+    const shown = new Set(['jira', 'jira-admin', 'atlassian-confluence', 'atlassian-bitbucket']);
     const enabledConfigs = new Set(['atlassian', 'atlassian-jsm']);
     expect(
       sections({ shown, enabledConfigs, grants: new Set(['atlassian', 'atlassian-confluence']) })
-        .needsSetup
-    ).toEqual(['atlassian']);
-    expect(
-      sections({
-        shown,
-        enabledConfigs,
-        grants: new Set(['atlassian', 'atlassian-jsm', 'atlassian-confluence']),
-      }).settled
-    ).toEqual(['atlassian']);
+    ).toEqual({
+      needsSetup: ['jsm', 'jira-admin', 'atlassian-bitbucket'],
+      settled: ['jira', 'atlassian-confluence'],
+      settledHeading: 'Connected',
+    });
   });
 
-  it('a Jira product the org has not registered is nothing to set up', () => {
-    expect(sections({ shown: new Set(['jira']) }).settled).toEqual(['atlassian']);
+  it('a Jira the org has not registered keeps its row, with nothing to set up', () => {
+    expect(sections({ shown: new Set(['jira']) }).settled).toEqual(['jira']);
+  });
+
+  it('a link to the suite lands on its first row', () => {
+    expect(suiteOf('jsm')).toBe('atlassian');
+    expect(suiteOf('onbase-admin')).toBe('hyland');
+    expect(suiteOf('github')).toBeNull();
   });
 });
 
-describe('the Hyland card', () => {
-  it('needs setup while OnBase or OnBase admin is shown and unconnected', () => {
-    expect(sections({ shown: new Set(['onbase-admin']) }).needsSetup).toEqual(['hyland']);
+describe('the Hyland rows', () => {
+  it('OnBase and OnBase admin are each a row, set up on its own', () => {
+    expect(sections({ shown: new Set(['onbase-admin']) }).needsSetup).toEqual(['onbase-admin']);
     expect(
       sections({ shown: new Set(['onbase', 'onbase-admin']), grants: new Set(['onbase']) })
-        .needsSetup
-    ).toEqual(['hyland']);
-    expect(sections({ shown: new Set(['onbase']), grants: new Set(['onbase']) }).settled).toEqual([
-      'hyland',
-    ]);
+    ).toEqual({
+      needsSetup: ['onbase-admin'],
+      settled: ['onbase'],
+      settledHeading: 'Connected',
+    });
   });
 });
 
@@ -306,7 +309,7 @@ describe('the Salesforce cards', () => {
           })
         )
       )
-    ).toEqual(['github', 'salesforce:prod', 'hyland']);
+    ).toEqual(['github', 'salesforce:prod', 'onbase']);
   });
 });
 

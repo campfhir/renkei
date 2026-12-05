@@ -160,3 +160,12 @@ export async function showDetails(page: Page, card: Locator): Promise<void> {
   await card.getByRole('button', { name: 'Show details' }).click();
   await expect(card.getByRole('button', { name: 'Hide details' })).toBeVisible();
 }
+
+/** The row's details, opened unless they already are (a row that needs setup starts open). */
+export async function withDetails(page: Page, card: Locator): Promise<void> {
+  await hydrated(page);
+  await expect(card.getByRole('button', { name: /^(Show|Hide) details$/ })).toBeVisible();
+  if (await card.getByRole('button', { name: 'Show details' }).isVisible()) {
+    await showDetails(page, card);
+  }
+}

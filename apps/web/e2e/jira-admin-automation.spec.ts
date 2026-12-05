@@ -38,6 +38,7 @@ import {
 import { SANDBOX_STUB_URL } from './constants';
 import { addStubModel, removeModel } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { withDetails } from './support/connectors';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -100,10 +101,9 @@ test.afterEach(async ({ page }) => {
 
 /** The card's token box: save the token as the person types it in. */
 async function saveToken(page: Page, token: string): Promise<void> {
-  const tokenBox = page
-    .locator('[data-coach="card-jira-admin"]')
-    .filter({ visible: true })
-    .getByTestId('jira-admin-api-token');
+  const card = page.locator('[data-coach="card-jira-admin"]').filter({ visible: true });
+  await withDetails(page, card);
+  const tokenBox = card.getByTestId('jira-admin-api-token');
   await tokenBox.getByLabel('Atlassian account email').fill(EMAIL);
   await tokenBox.getByLabel('API token').fill(token);
   await tokenBox.getByRole('button', { name: 'Save API token' }).click();
@@ -125,6 +125,7 @@ test('an API token is saved and sent as Basic; a rule is disabled on it; the tok
   // --- The card takes the token. ---
   await page.goto(`/connectors`);
   const panel = page.locator('[data-coach="card-jira-admin"]').filter({ visible: true });
+  await withDetails(page, panel);
   await expect(panel.getByText('Connected as')).toBeVisible();
   const tokenBox = panel.getByTestId('jira-admin-api-token');
   await expect(tokenBox.getByText('Automation rules: an Atlassian API token')).toBeVisible();
@@ -138,6 +139,7 @@ test('an API token is saved and sent as Basic; a rule is disabled on it; the tok
     `Basic ${Buffer.from(`${EMAIL}:${TOKEN}`).toString('base64')}`
   );
   await page.reload();
+  await withDetails(page, panel);
   await expect(tokenBox.getByTestId('jira-admin-api-token-saved')).toContainText(
     `API token saved for ${EMAIL}.`
   );
@@ -173,12 +175,15 @@ test('an API token is saved and sent as Basic; a rule is disabled on it; the tok
   // --- Removed from the card again. ---
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/connectors`);
+  await withDetails(page, panel);
   await tokenBox.getByRole('button', { name: 'Remove API token' }).click();
   await tokenBox.getByRole('button', { name: 'Yes, remove it' }).click();
   await expect(tokenBox.getByRole('button', { name: 'Save API token' })).toBeVisible({
     timeout: 30_000,
   });
   await page.reload();
+  await withDetails(page, panel);
+  await expect(tokenBox.getByRole('button', { name: 'Save API token' })).toBeVisible();
   await expect(tokenBox.getByTestId('jira-admin-api-token-saved')).toHaveCount(0);
   await shot(page, testInfo, 'jira-admin-automation-06-removed');
 });

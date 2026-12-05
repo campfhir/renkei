@@ -20,7 +20,6 @@ export default function JsmConnector({
   displayName,
   ceiling,
   priorScopes,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
@@ -28,20 +27,13 @@ export default function JsmConnector({
   ceiling: string[];
   /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /**
-   * Rendered inside the Atlassian suite card rather than as a card of its
-   * own. Affects presentation only: these are three separate OAuth apps with
-   * three separate grants, so the connect and disconnect controls stay here,
-   * on the product they act on.
-   */
-  nested?: boolean;
 }) {
   const authorizePath = `/api/atlassian-jsm/authorize`;
 
   return (
-    <ConnectorShell nested={nested} anchor="card-jsm">
+    <ConnectorShell anchor="card-jsm">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           {/* Its own mark, though it shares Jira's capability key. */}
           <ConnectorIcon
             capabilityKey="jira"

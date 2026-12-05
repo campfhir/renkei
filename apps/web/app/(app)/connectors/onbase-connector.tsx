@@ -25,16 +25,14 @@ import { buttonClass } from '@renkei/ui';
 export default function OnBaseConnector({
   connected,
   displayName,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
-  nested?: boolean;
 }) {
   return (
-    <ConnectorShell nested={nested} anchor="card-onbase">
+    <ConnectorShell anchor="card-onbase">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           <ConnectorIcon capabilityKey="onbase" label="OnBase" size={20} />
           OnBase
         </ConnectorHeading>

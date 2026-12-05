@@ -22,7 +22,6 @@ export default function ConfluenceConnector({
   displayName,
   ceiling,
   priorScopes,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
@@ -30,20 +29,13 @@ export default function ConfluenceConnector({
   ceiling: string[];
   /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /**
-   * Rendered inside the Atlassian suite card rather than as a card of its
-   * own. Affects presentation only: these are three separate OAuth apps with
-   * three separate grants, so the connect and disconnect controls stay here,
-   * on the product they act on.
-   */
-  nested?: boolean;
 }) {
   const authorizePath = `/api/atlassian-confluence/authorize`;
 
   return (
-    <ConnectorShell nested={nested} anchor="card-confluence">
+    <ConnectorShell anchor="card-confluence">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           <ConnectorIcon capabilityKey="atlassian-confluence" label="Confluence" size={20} />
           Confluence
         </ConnectorHeading>
