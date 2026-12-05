@@ -10,6 +10,7 @@
  * caller means nothing can be verified, so nothing is disclosed.
  */
 
+import { memberScopesFor } from '@/lib/knowledge-sources';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
@@ -410,6 +411,9 @@ export async function registerKnowledgeTools(
         : [];
       const sourceFilters = sourceFiltersFor(sources);
       const verifiers = await buildKnowledgeVerifiers();
+      // Jira, Confluence and SharePoint are found source by source: only
+      // the ones this person added. Nobody on record has none.
+      const memberScopes = await memberScopesFor(context.subject ?? '');
 
       // No query: answer with the newest indexed items rather than an
       // error. Needs no embedder, so "what's in here?" works even before an
@@ -420,6 +424,7 @@ export async function registerKnowledgeTools(
           userEmail,
           k,
           verifiers,
+          memberScopes,
           ...(sourceFilters.length > 0 ? { sources: sourceFilters } : {}),
           ...(typeof args.after === 'string' && args.after ? { after: args.after } : {}),
           ...(typeof args.before === 'string' && args.before ? { before: args.before } : {}),
@@ -457,6 +462,7 @@ export async function registerKnowledgeTools(
         // the longest one.
         perDocument: true,
         verifiers,
+        memberScopes,
         ...(sourceFilters.length > 0 ? { sources: sourceFilters } : {}),
         ...(typeof args.after === 'string' && args.after ? { after: args.after } : {}),
         ...(typeof args.before === 'string' && args.before ? { before: args.before } : {}),

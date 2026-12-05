@@ -29,6 +29,7 @@ import {
   resolveSharePointSite,
   sharePointGet,
 } from './sharepoint-access';
+import { removeSource } from '@/lib/knowledge-sources';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
@@ -209,7 +210,49 @@ async function resumeWatch(
   return NextResponse.json({ resumed: true, scopeKey });
 }
 
-/** DELETE — stop watching. Disables rather than deletes, keeping the cursor. */
+/**
+ * Take a source out of the caller's knowledge: their search and their
+ * agents' search stop finding it at once. Renkei's copy is deleted when
+ * theirs was the last; the answer does not say whether it was, since who
+ * else has a source is nobody else's to learn.
+ */
+async function removeWatch(
+  session: Session,
+  provider: WatchProvider,
+  scopeKey: string
+): Promise<NextResponse> {
+  const removed = await removeSource(session.subject, provider, scopeKey);
+  if (removed.purge && !removed.purge.ok) {
+    // Theirs is gone and nobody finds the source any more; what could not
+    // be cleared is unreachable until somebody adds the source again.
+    logger.error(
+      '{actor} removed the {provider} source {scopeKey} from their knowledge and was the last to have it, but Renkei’s copy could not be fully cleared ({step}); the source is out of everyone’s search, and its leftover items stay stored: {error}',
+      {
+        component: 'api/watches',
+        ...who(session),
+        provider,
+        scopeKey,
+        step: removed.purge.step,
+        error: removed.purge.error,
+      }
+    );
+  } else if (removed.found) {
+    logger.info('{actor} removed the {provider} source {scopeKey} from their knowledge', {
+      component: 'api/watches',
+      ...who(session),
+      provider,
+      scopeKey,
+      copyDeleted: removed.purge !== null,
+    });
+  }
+  return NextResponse.json({ found: removed.found });
+}
+
+/**
+ * DELETE — stop watching (disables rather than deletes, keeping the cursor
+ * and what is indexed), or with `remove=1` take the source out of the
+ * caller's knowledge altogether.
+ */
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
@@ -218,6 +261,10 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
   const scopeKey = request.nextUrl.searchParams.get('scopeKey');
   if (!isWatchProvider(provider) || !scopeKey) {
     return NextResponse.json({ error: 'provider and scopeKey are required' }, { status: 400 });
+  }
+
+  if (request.nextUrl.searchParams.get('remove') === '1') {
+    return removeWatch(session, provider, scopeKey);
   }
 
   const result = await disableWatch(

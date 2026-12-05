@@ -13,6 +13,7 @@
  * search "as" anyone else from this page.
  */
 
+import { memberScopesFor } from '@/lib/knowledge-sources';
 import { getSessionFromCookies } from '@/lib/session';
 import { getIdentityEmail } from '@/lib/identity';
 import {
@@ -144,6 +145,9 @@ export async function searchMyKnowledge(
   // source name means.
   const sourceFilters = sourceFiltersFor(filters.sources ?? []);
   const verifiers = await buildKnowledgeVerifiers();
+  // Jira, Confluence and SharePoint are found source by source: only the
+  // ones this person added on the Sources tab.
+  const memberScopes = await memberScopesFor(session.subject);
 
   // No query yet: show the newest indexed items instead of an empty page,
   // so the filters double as a browser ("top 20 tasks", "top 20 WebEx").
@@ -155,6 +159,7 @@ export async function searchMyKnowledge(
       userEmail,
       k: clampedK,
       verifiers,
+      memberScopes,
       ...(sourceFilters.length > 0 ? { sources: sourceFilters } : {}),
       ...(filters.after ? { after: filters.after } : {}),
       ...(filters.before ? { before: filters.before } : {}),
@@ -199,6 +204,7 @@ export async function searchMyKnowledge(
     embedder: knowledge.embedder,
     maxDistance: knowledge.maxDistance,
     verifiers,
+    memberScopes,
     ...(sourceFilters.length > 0 ? { sources: sourceFilters } : {}),
     ...(filters.after ? { after: filters.after } : {}),
     ...(filters.before ? { before: filters.before } : {}),

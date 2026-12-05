@@ -96,19 +96,22 @@ test('the sources are one list under their figures, and a press reaches its rout
   person: _person,
 }, testInfo) => {
   let stopped: string | null = null;
+  let removed: string | null = null;
   await page.route('**/api/watches**', (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname !== '/api/watches') return route.fallback();
     if (request.method() === 'DELETE') {
-      stopped = url.search;
+      if (url.searchParams.has('remove')) removed = url.search;
+      else stopped = url.search;
       return route.fulfill({ json: { found: true } });
     }
     return request.method() === 'GET'
       ? route.fulfill({
           json: {
-            watches: WATCHES.map((watch) =>
-              stopped && watch.scopeKey === 'ENG' ? { ...watch, enabled: false } : watch
+            watches: WATCHES.filter((watch) => !(removed && watch.scopeKey === 'OPS')).map(
+              (watch) =>
+                stopped && watch.scopeKey === 'ENG' ? { ...watch, enabled: false } : watch
             ),
           },
         })
@@ -145,6 +148,24 @@ test('the sources are one list under their figures, and a press reaches its rout
   await expect(
     main.getByRole('button', { name: 'Resume updates of Engineering', exact: true })
   ).toBeVisible();
+
+  // Remove asks first, saying what goes and what does not, then names the source to the route.
+  await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove Operations from Knowledge?' });
+  await expect(dialog.getByText('Nothing in Jira changes.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(removed).toBeNull();
+  await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
+  await page.screenshot({
+    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-03-remove.png`,
+  });
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(
+    main.getByText('Removed from your knowledge. Nothing changed in Jira.')
+  ).toBeVisible();
+  expect(removed).toBe('?provider=jira&scopeKey=OPS&remove=1');
+  await expect(rows).toHaveCount(2);
 
   // A phone stacks each row; nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });

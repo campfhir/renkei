@@ -17,6 +17,7 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import {
   canAdd,
   filterOptions,
+  removalOf,
   initialSources,
   keyToAdd,
   sourceRows,
@@ -27,6 +28,7 @@ import {
   type SourceRow,
   type WatchProvider,
 } from '../sources.model';
+import Modal from '@/components/modal';
 import SitePicker from './site-picker';
 
 /**
@@ -189,7 +191,21 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
     await load();
   }
 
+  /** Out of this person's search at once; Renkei's copy goes when nobody else has the source. */
+  async function remove(row: SourceRow) {
+    dispatch({ type: 'sent' });
+    const answer = await send(
+      'DELETE',
+      `/api/watches?provider=${row.provider}&scopeKey=${encodeURIComponent(row.scopeKey)}&remove=1`,
+      'Could not remove the source.'
+    );
+    if (!answer.ok) return dispatch({ type: 'failed', error: answer.error });
+    dispatch({ type: 'removed', provider: row.provider });
+    await load();
+  }
+
   const totals = sourceTotals(state);
+  const removal = removalOf(state, now);
   const rows = sourceRows(state, now);
   const filters = filterOptions(state);
   const picker = state.picker;
@@ -408,6 +424,15 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
                   >
                     Rebuild
                   </Button>
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    disabled={state.busy}
+                    aria-label={`Remove ${row.name}`}
+                    onClick={() => dispatch({ type: 'removeAsked', id: row.id })}
+                  >
+                    Remove
+                  </Button>
                 </div>
               </li>
             ))}
@@ -419,8 +444,35 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
         <p className="text-xs text-gray-500 dark:text-gray-400">
           <strong className="font-medium">Stop updates</strong> keeps what is indexed searchable.{' '}
           <strong className="font-medium">Rebuild</strong> clears Renkei&apos;s copy and reads the
-          source again. Nothing changes in the tool itself.
+          source again. <strong className="font-medium">Remove</strong> takes the source out of your
+          search and your agents&apos; search. Nothing changes in the tool itself.
         </p>
+      )}
+
+      {removal && (
+        <Modal
+          title={`Remove ${removal.row.name} from Knowledge?`}
+          size="sm"
+          onClose={() => dispatch({ type: 'removeCancelled' })}
+        >
+          <div className="space-y-2 text-sm">
+            <p>You and your agents stop seeing it in search, straight away.</p>
+            <p>Renkei deletes its copy once nobody is using it.</p>
+            <p>Nothing in {removal.tool} changes.</p>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => dispatch({ type: 'removeCancelled' })}>
+              Cancel
+            </Button>
+            <Button
+              variant="dangerSolid"
+              disabled={state.busy}
+              onClick={() => void remove(removal.row)}
+            >
+              Remove
+            </Button>
+          </div>
+        </Modal>
       )}
     </div>
   );

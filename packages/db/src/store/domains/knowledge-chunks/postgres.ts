@@ -1,7 +1,13 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
 import { compileMetadataFilter } from './metadata-filter';
-import type { ChunkCandidate, ChunkFilters, ChunkSource, KnowledgeChunkStore, KnowledgeObjectChunk } from './types';
+import type {
+  ChunkCandidate,
+  ChunkFilters,
+  ChunkSource,
+  KnowledgeChunkStore,
+  KnowledgeObjectChunk,
+} from './types';
 
 /** A row as either retrieval query returns it. */
 interface CandidateRow {
@@ -115,12 +121,30 @@ function ownerScopeFragment(filters: ChunkFilters) {
   return sql`(provider NOT IN (${sql.join(scoped, sql`, `)}) OR ref_id LIKE ${ownPrefix})`;
 }
 
+/**
+ * A provider with member scopes proposes only the rows of the sources
+ * named: its rows pass when their source key is one of the values, and
+ * every other provider's rows pass untouched.
+ */
+function memberScopeFragment(filters: ChunkFilters) {
+  if (filters.memberScopes.length === 0) return sql`TRUE`;
+  const clauses = filters.memberScopes.map((scope) =>
+    scope.values.length === 0
+      ? sql`provider <> ${scope.provider}`
+      : sql`(provider <> ${scope.provider} OR metadata ->> ${scope.key} IN (${sql.join(
+          scope.values.map((value) => sql`${value}`),
+          sql`, `
+        )}))`
+  );
+  return sql`(${sql.join(clauses, sql` AND `)})`;
+}
+
 export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkStore {
   return {
     async listRecent(filters, limit) {
       const sources = liveSources(filters);
       const fragments = filterFragments(filters);
-      const owner = ownerScopeFragment(filters);
+      const owner = sql`${ownerScopeFragment(filters)} AND ${memberScopeFragment(filters)}`;
 
       // One UNION ALL branch per source, each with its own LIMIT, so a quiet
       // source still contributes its newest rows. A single ORDER BY … LIMIT
@@ -162,7 +186,7 @@ export function postgresKnowledgeChunks(db: () => Kysely<DB>): KnowledgeChunkSto
       // the query returns only `overfetch` rows per arm, so filtering
       // afterwards would discard most of an already-small candidate set.
       const fragments = filterFragments(filters);
-      const owner = ownerScopeFragment(filters);
+      const owner = sql`${ownerScopeFragment(filters)} AND ${memberScopeFragment(filters)}`;
       const where = sql`
         ${fragments.source}
           AND ${owner}

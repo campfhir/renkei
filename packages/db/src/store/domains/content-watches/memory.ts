@@ -102,6 +102,15 @@ export function memoryContentWatches(tables: MemoryTables): ContentWatchStore {
         { enabled: false, sync_status: 'idle', updated_at: new Date() }
       ).length;
     },
+    async remove(subject, { provider, scopeType, scopeKey }) {
+      const onScope = (r: { provider: string; scope_type: string; scope_key: string }) =>
+        r.provider === provider && r.scope_type === scopeType && r.scope_key === scopeKey;
+      const removed = tables.delete(
+        'content_watches',
+        (r) => onScope(r) && r.subject === subject
+      ).length;
+      return { removed, left: tables.select('content_watches', onScope).length };
+    },
     async list(subject, provider) {
       return orderBy(
         tables.select('content_watches', (r) => r.provider === provider && r.subject === subject),

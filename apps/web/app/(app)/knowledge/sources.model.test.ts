@@ -5,6 +5,7 @@ import {
   indexableSources,
   initialSources,
   keyToAdd,
+  removalOf,
   sourceRows,
   sourceTotals,
   sourcesReducer,
@@ -278,5 +279,65 @@ describe('what a change says when it is done', () => {
       busy: true,
       notice: null,
     });
+  });
+});
+
+describe('removing a source', () => {
+  const state = loaded(source(), source({ scopeKey: 'OPS', scopeLabel: 'Operations' }));
+
+  it('Remove asks first, naming the source and the tool nothing changes in', () => {
+    expect(removalOf(state, NOW)).toBeNull();
+    const asked = fold([{ type: 'removeAsked', id: 'jira:OPS' }], state);
+    expect(removalOf(asked, NOW)).toMatchObject({ row: { name: 'Operations' }, tool: 'Jira' });
+    expect(asked.sources).toHaveLength(2);
+  });
+
+  it('Cancel leaves everything as it was', () => {
+    const cancelled = fold(
+      [{ type: 'removeAsked', id: 'jira:OPS' }, { type: 'removeCancelled' }],
+      state
+    );
+    expect(removalOf(cancelled, NOW)).toBeNull();
+    expect(cancelled.notice).toBeNull();
+  });
+
+  it('a removed source closes the question and says the tool was not touched', () => {
+    const removed = fold(
+      [
+        { type: 'removeAsked', id: 'jira:OPS' },
+        { type: 'sent' },
+        { type: 'removed', provider: 'jira' },
+      ],
+      state
+    );
+    expect(removed).toMatchObject({
+      removing: null,
+      busy: false,
+      notice: 'Removed from your knowledge. Nothing changed in Jira.',
+    });
+  });
+
+  it('a refused removal closes the question and shows why; the source stays', () => {
+    const failed = fold(
+      [
+        { type: 'removeAsked', id: 'jira:OPS' },
+        { type: 'sent' },
+        { type: 'failed', error: 'Could not remove it.' },
+      ],
+      state
+    );
+    expect(failed).toMatchObject({ removing: null, notice: 'Could not remove it.' });
+    expect(sourceRows(failed, NOW)).toHaveLength(2);
+  });
+
+  it('a source that left the list meanwhile is not asked about', () => {
+    const gone = fold(
+      [
+        { type: 'removeAsked', id: 'jira:OPS' },
+        { type: 'loaded', sources: [source()] },
+      ],
+      state
+    );
+    expect(removalOf(gone, NOW)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 /**
  * The Sources tab's two calls on the watch routes: the one read that lists
  * every provider's sources, and taking up again a source the person
- * stopped. Rows are written the way the app writes them (upsertWatch,
+ * stopped, and removing one from the person's knowledge. Rows are written the way the app writes them (upsertWatch,
  * disableWatch), on the memory store.
  */
 
@@ -17,10 +17,19 @@ jest.mock('@/lib/atlassian-user-access', () => ({
   resolveAtlassianUserAccess: (...args: unknown[]) => resolveAtlassianUserAccess(...args),
 }));
 
+const deleteChunksByMetadata = jest.fn();
+jest.mock('@renkei/knowledge', () => ({
+  deleteChunksByMetadata: (...args: unknown[]) => deleteChunksByMetadata(...args),
+}));
+const discardPending = jest.fn();
+jest.mock('@renkei/queue', () => ({
+  embeddingJobsQueue: () => ({ purger: { discardPending } }),
+}));
+
 import { NextRequest } from 'next/server';
 import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
 import { disableWatch, upsertWatch } from '@/lib/mcp-tools/content-watches';
-import { GET, POST } from './route';
+import { DELETE, GET, POST } from './route';
 
 const OWNER = { subject: 'subject-1', accountId: 'acct-old' };
 
@@ -37,8 +46,18 @@ function post(body: Record<string, unknown>): Promise<Response> {
   );
 }
 
+function remove(query: string): Promise<Response> {
+  return DELETE(
+    new NextRequest(`https://renkei.example.com/api/watches${query}&remove=1`, { method: 'DELETE' })
+  );
+}
+
 beforeEach(() => {
   registerDataStore(createMemoryDataStore());
+  deleteChunksByMetadata.mockReset();
+  deleteChunksByMetadata.mockResolvedValue({ ok: true, val: 12 });
+  discardPending.mockReset();
+  discardPending.mockResolvedValue({ ok: true, val: 3 });
   resolveAtlassianUserAccess.mockReset();
   resolveAtlassianUserAccess.mockResolvedValue({ accountId: 'acct-new', cloudId: 'cloud-1' });
 });
@@ -105,5 +124,62 @@ describe('POST /api/watches { resume }', () => {
     expect((await response.json()).error).toBe('Connect Jira first.');
     const [watch] = (await (await get()).json()).watches;
     expect(watch.enabled).toBe(false);
+  });
+});
+
+describe('DELETE /api/watches?remove=1', () => {
+  const OTHER = { ...OWNER, subject: 'someone-else' };
+
+  it('takes the source off the person’s list; with nobody left, Renkei’s copy and queued work go too', async () => {
+    await upsertWatch(OWNER, 'jira', 'project', 'ENG', 'Engineering');
+
+    const response = await remove('?provider=jira&scopeKey=ENG');
+    expect(await response.json()).toEqual({ found: true });
+    expect((await (await get()).json()).watches).toEqual([]);
+    expect(deleteChunksByMetadata).toHaveBeenCalledWith('jira', 'projectKey', 'ENG');
+    expect(discardPending).toHaveBeenCalledWith('ingest.object', [
+      { path: ['provider'], value: 'jira' },
+      { path: ['metadata', 'projectKey'], value: 'ENG' },
+    ]);
+  });
+
+  it('keeps Renkei’s copy while someone else has the source, and answers the same', async () => {
+    await upsertWatch(OWNER, 'jira', 'project', 'ENG', 'Engineering');
+    await upsertWatch(OTHER, 'jira', 'project', 'ENG', 'Engineering');
+
+    const response = await remove('?provider=jira&scopeKey=ENG');
+    // Nothing in the answer says whether anyone else has it.
+    expect(await response.json()).toEqual({ found: true });
+    expect(deleteChunksByMetadata).not.toHaveBeenCalled();
+    expect(discardPending).not.toHaveBeenCalled();
+  });
+
+  it('a stopped source someone else still has counts as theirs: the copy stays', async () => {
+    await upsertWatch(OWNER, 'jira', 'project', 'ENG', 'Engineering');
+    await upsertWatch(OTHER, 'jira', 'project', 'ENG', 'Engineering');
+    await disableWatch(OTHER, 'jira', 'project', 'ENG');
+
+    await remove('?provider=jira&scopeKey=ENG');
+    expect(deleteChunksByMetadata).not.toHaveBeenCalled();
+  });
+
+  it('removes nothing for a source the person does not have, even one others do', async () => {
+    await upsertWatch(OTHER, 'jira', 'project', 'ENG', 'Engineering');
+
+    const response = await remove('?provider=jira&scopeKey=ENG');
+    expect(await response.json()).toEqual({ found: false });
+    expect(deleteChunksByMetadata).not.toHaveBeenCalled();
+  });
+
+  it('a copy that could not be cleared still leaves the source removed', async () => {
+    await upsertWatch(OWNER, 'sharepoint', 'drive', 'drive-1', 'Site / Docs');
+    deleteChunksByMetadata.mockResolvedValue({
+      ok: false,
+      err: { type: 'database', message: 'down' },
+    });
+
+    const response = await remove('?provider=sharepoint&scopeKey=drive-1');
+    expect(await response.json()).toEqual({ found: true });
+    expect((await (await get()).json()).watches).toEqual([]);
   });
 });

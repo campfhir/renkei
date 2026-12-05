@@ -56,6 +56,11 @@ jest.mock('@renkei/knowledge', () => ({
   ingestObjectChunks: jest.fn(),
   deleteObjectChunks: jest.fn(),
 }));
+// The sources this person has: search is kept to them.
+const MEMBER_SCOPES = [{ provider: 'jira', key: 'projectKey', values: ['ENG'] }];
+jest.mock('@/lib/knowledge-sources', () => ({
+  memberScopesFor: jest.fn(async () => MEMBER_SCOPES),
+}));
 jest.mock('@renkei/connector-config', () => ({
   readConnectorConfigCached: jest.fn(async () => ({ ok: true, val: null })),
 }));
@@ -165,6 +170,8 @@ describe('registerKnowledgeTools', () => {
     const searchArgs = mockSearch.mock.calls[0]?.[0];
     expect(searchArgs.userEmail).toBe('sam@example.com');
     expect(searchArgs.k).toBe(3);
+    // Kept to the sources this person added.
+    expect(searchArgs.memberScopes).toEqual(MEMBER_SCOPES);
   });
 
   it('counts weaker matches beside hits, and advises rephrasing only with none', async () => {

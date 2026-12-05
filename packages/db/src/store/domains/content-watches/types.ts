@@ -60,6 +60,16 @@ export interface ContentWatchStore {
     subject: string,
     scope: { provider: string; scopeType: string; scopeKey: string }
   ): Promise<number>;
+  /**
+   * Take the subject's watch on a scope away altogether, enabled or not.
+   * `removed` is how many rows went (0 or 1); `left` is how many watches
+   * anyone still has on that scope, so the caller knows when the last one
+   * went.
+   */
+  remove(
+    subject: string,
+    scope: { provider: string; scopeType: string; scopeKey: string }
+  ): Promise<{ removed: number; left: number }>;
   /** The subject's watches on one provider, by scope key then scope type. */
   list(subject: string, provider: string): Promise<ContentWatchRecord[]>;
   /**

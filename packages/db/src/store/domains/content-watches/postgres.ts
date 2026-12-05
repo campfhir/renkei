@@ -119,6 +119,38 @@ export function postgresContentWatches(db: () => Kysely<DB>): ContentWatchStore 
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0);
     },
+    async remove(subject, { provider, scopeType, scopeKey }) {
+      // The scope's rows are locked first, so of two people removing at
+      // once the second waits and counts after the first has gone: they
+      // cannot both be told somebody else is left.
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          await trx
+            .selectFrom('content_watches')
+            .select('id')
+            .where('provider', '=', provider)
+            .where('scope_type', '=', scopeType)
+            .where('scope_key', '=', scopeKey)
+            .forUpdate()
+            .execute();
+          const deleted = await trx
+            .deleteFrom('content_watches')
+            .where('provider', '=', provider)
+            .where('subject', '=', subject)
+            .where('scope_type', '=', scopeType)
+            .where('scope_key', '=', scopeKey)
+            .executeTakeFirst();
+          const left = await trx
+            .selectFrom('content_watches')
+            .select(sql<string>`count(*)`.as('n'))
+            .where('provider', '=', provider)
+            .where('scope_type', '=', scopeType)
+            .where('scope_key', '=', scopeKey)
+            .executeTakeFirstOrThrow();
+          return { removed: Number(deleted.numDeletedRows ?? 0), left: Number(left.n) };
+        });
+    },
     async list(subject, provider) {
       const rows = await db()
         .selectFrom('content_watches')

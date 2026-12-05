@@ -89,6 +89,8 @@ export interface SourcesState {
   /** The kinds the list is narrowed to; none means every kind. */
   filter: readonly WatchProvider[];
   picker: Picker | null;
+  /** The source whose Remove is waiting for its confirmation, by row id. */
+  removing: string | null;
   busy: boolean;
   notice: string | null;
 }
@@ -112,6 +114,10 @@ export type SourcesAction =
   | { type: 'resumed' }
   | { type: 'rebuilt'; provider: WatchProvider; purged: number; discarded: number }
   | { type: 'repaired' }
+  /** Remove was pressed on a row: nothing goes until it is confirmed. */
+  | { type: 'removeAsked'; id: string }
+  | { type: 'removeCancelled' }
+  | { type: 'removed'; provider: WatchProvider }
   /** A change was refused; the list stays as it was. */
   | { type: 'failed'; error: string };
 
@@ -119,6 +125,7 @@ export const initialSources: SourcesState = {
   sources: null,
   filter: [],
   picker: null,
+  removing: null,
   busy: false,
   notice: null,
 };
@@ -225,8 +232,20 @@ export function sourcesReducer(state: SourcesState, action: SourcesAction): Sour
         notice:
           'Now read through your connection. Updating resumes within a few minutes from where it stopped.',
       };
+    case 'removeAsked':
+      return { ...state, removing: action.id, notice: null };
+    case 'removeCancelled':
+      return { ...state, removing: null };
+    case 'removed':
+      return {
+        ...state,
+        busy: false,
+        removing: null,
+        notice: `Removed from your knowledge. Nothing changed in ${WORDS[action.provider].tool}.`,
+      };
     case 'failed':
-      return { ...state, busy: false, notice: action.error };
+      // A refused removal closes its question: the answer is the notice.
+      return { ...state, busy: false, removing: null, notice: action.error };
   }
 }
 
@@ -365,6 +384,22 @@ export function sourceRows(state: SourcesState, now: number): SourceRow[] {
         ORDER.indexOf(a.provider) - ORDER.indexOf(b.provider) ||
         (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
     );
+}
+
+/**
+ * The source the confirmation is asking about, or null: its row, and the
+ * tool nothing changes in. A source that has left the list meanwhile is
+ * not asked about.
+ */
+export function removalOf(
+  state: SourcesState,
+  now: number
+): { row: SourceRow; tool: string } | null {
+  if (state.removing === null) return null;
+  const row = (state.sources ?? [])
+    .map((source) => rowOf(source, now))
+    .find((each) => each.id === state.removing);
+  return row ? { row, tool: WORDS[row.provider].tool } : null;
 }
 
 /** The four figures above the list, over every source whatever the filter. */

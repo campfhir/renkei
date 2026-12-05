@@ -148,6 +148,24 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'contentWatches.remove',
+    name: 'the subject’s watch goes, enabled or not, and says how many are left on the scope',
+    fixture,
+    run: async (store) => {
+      const ops = { provider: 'jira', scopeType: 'project', scopeKey: 'OPS' };
+      return [
+        await store.contentWatches.remove('ann', ops),
+        await store.contentWatches.remove('ann', ops),
+        await store.contentWatches.remove('bob', ops),
+        // A stopped watch goes too.
+        await store.contentWatches.remove('ann', space('ENG')),
+        await store.contentWatches.remove('ann', space('NOPE')),
+        (await store.contentWatches.listForSubject('ann')).map((watch) => watch.scopeKey),
+        await store.contentWatches.listForSubject('bob'),
+      ];
+    },
+  },
+  {
     method: 'contentWatches.objectCounts',
     name: 'distinct objects per scope and pending jobs per scope, one provider',
     fixture: {
