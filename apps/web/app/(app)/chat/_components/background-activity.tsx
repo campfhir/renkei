@@ -59,6 +59,7 @@ export function BackgroundActivity({
   jump,
   onJumpToLatest,
   onShown,
+  onUnwatched,
 }: {
   chatId: string;
   /** What the server found behind the chat as the page rendered: nothing is asked on opening. */
@@ -77,6 +78,8 @@ export function BackgroundActivity({
   onJumpToLatest: () => void;
   /** Told when the pill appears and when it goes, so the thread can leave room for it at its foot. */
   onShown: (shown: boolean) => void;
+  /** A watch was stopped here: the server tells the chat, in a turn to follow. */
+  onUnwatched: () => void;
 }) {
   const [state, dispatch] = useReducer(backgroundReducer, initial, initBackground);
   const [now, setNow] = useState(() => Date.now());
@@ -167,6 +170,7 @@ export function BackgroundActivity({
     dispatch(
       result.error ? { type: 'actionFailed', message: result.error } : { type: 'unwatched', id }
     );
+    if (!result.error) onUnwatched();
   };
 
   const pill = pillView(state, now, jump);

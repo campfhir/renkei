@@ -86,9 +86,11 @@ export function eventLine(event: PrEventRecord): string {
   const when = event.observedAt.toISOString();
   const detail = event.detail;
   const what =
-    event.kind === 'review'
-      ? `review by ${typeof detail.reviewer === 'string' && detail.reviewer ? detail.reviewer : 'someone'}: ${event.conclusion}`
-      : `pipeline${typeof detail.workflow === 'string' && detail.workflow ? ` “${detail.workflow}”` : ''}: ${event.conclusion}`;
+    event.kind === 'stopped'
+      ? 'the person stopped the watch'
+      : event.kind === 'review'
+        ? `review by ${typeof detail.reviewer === 'string' && detail.reviewer ? detail.reviewer : 'someone'}: ${event.conclusion}`
+        : `pipeline${typeof detail.workflow === 'string' && detail.workflow ? ` “${detail.workflow}”` : ''}: ${event.conclusion}`;
   const did =
     event.actionTaken === 'merged'
       ? ', merged'

@@ -5,6 +5,11 @@
  * only a watch of their own in this chat: a viewer of a shared chat sees
  * what is watched, and stops nothing. A watch that is already over
  * answers the same as one just stopped.
+ *
+ * The chat is told, and answers: the stop is recorded on the watch as
+ * something waiting to wake the chat, and the wake pass opens a note turn
+ * for it (lib/code/pr-wakes.ts) — now, or once the turn that is running
+ * has ended.
  */
 
 import type { NextRequest } from 'next/server';
@@ -15,6 +20,7 @@ import { getChatForOwner } from '@/lib/chat/store';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
+import { firePendingPrWakes } from '@/lib/code/pr-wakes';
 
 export async function POST(
   request: NextRequest,
@@ -31,6 +37,16 @@ export async function POST(
     (candidate) => candidate.id === watchId && candidate.subscriberSubject === session.subject
   );
   if (!watch) return NextResponse.json({ ok: true, stopped: false });
+  const at = new Date().toISOString();
+  await store.recordPrPipelineEvent({
+    subscriptionId: watch.id,
+    providerRunId: `stopped:${at}`,
+    conclusion: 'stopped',
+    rawPayload: {},
+    actionTaken: null,
+    kind: 'stopped',
+    wakeState: 'pending',
+  });
   await store.cancelPrSubscription({
     provider: watch.provider,
     repoFullName: watch.repoFullName,
@@ -51,5 +67,19 @@ export async function POST(
     pr: watch.prNumber,
     repo: watch.repoFullName,
   });
+  // Opened here rather than left for the sweep, so the chat answers at once.
+  await firePendingPrWakes().catch((error: unknown) =>
+    logger.warn(
+      '{actor} stopped their chat watching pull request #{pr} on {repo}, but the chat could not be told just now; the next pass tells it: {error}',
+      {
+        component: 'code/pr-tools',
+        ...who(session),
+        chatId: chat.id,
+        pr: watch.prNumber,
+        repo: watch.repoFullName,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    )
+  );
   return NextResponse.json({ ok: true, stopped: true });
 }

@@ -235,6 +235,8 @@ export const EXPECTED_MIGRATIONS = [
   '209-code-themes',
   '210-pr-subscription-expiry',
   '211-pr-subscription-branch',
+  '212-notification-kind-width',
+  '213-pr-event-stopped',
 ];
 
 export interface MigrationStatus {

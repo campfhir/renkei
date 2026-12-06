@@ -171,6 +171,13 @@ const prWakeFixture = {
     }),
     wakeEvent(uid(1316), { conclusion: 'success', wake_state: 'pending', observed_at: at(6) }),
     wakeEvent(uid(1317), { subscription_id: PR.bob, wake_state: 'pending', observed_at: at(8) }),
+    wakeEvent(uid(1318), {
+      subscription_id: PR.bob,
+      kind: 'stopped',
+      conclusion: 'stopped',
+      wake_state: 'pending',
+      observed_at: at(9),
+    }),
   ],
 };
 
