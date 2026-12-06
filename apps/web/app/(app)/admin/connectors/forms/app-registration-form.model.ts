@@ -4,7 +4,7 @@
  * — with no network or React: the fields as the stored registration fills
  * them, which capability boxes start ticked, what Save sends (a blank
  * secret keeps the stored one; the always-on scopes ride on every save),
- * how the secret fields read once a secret is stored, and what a save
+ * how the secret field reads once a secret is stored, and what a save
  * leaves on screen. Tested in app-registration-form.model.test.ts.
  */
 
@@ -21,8 +21,6 @@ export interface AppRegistrationConfig {
   redirectUri?: string | null;
   /** Entra Developer: the directory the app authorizes against. */
   directoryTenantId?: string | null;
-  /** Bitbucket: whether a webhook shared secret is stored. */
-  hasWebhookSecret?: boolean;
 }
 
 /** What a form is for: its scope catalog, and the extra fields it carries. */
@@ -34,8 +32,6 @@ export interface AppRegistrationSpec {
   directory?: boolean;
   /** Atlassian: an optional redirect URI override. */
   redirectUri?: boolean;
-  /** Bitbucket: an optional webhook shared secret. */
-  webhookSecret?: boolean;
 }
 
 export interface AppRegistrationFields {
@@ -43,7 +39,6 @@ export interface AppRegistrationFields {
   clientSecret: string;
   directoryTenantId: string;
   redirectUri: string;
-  webhookSecret: string;
   enabled: boolean;
   /** The ticked capability boxes, by option id. */
   checkedIds: ReadonlySet<string>;
@@ -76,7 +71,6 @@ export function initialAppRegistration(spec: AppRegistrationSpec): AppRegistrati
       clientSecret: '',
       directoryTenantId: '',
       redirectUri: '',
-      webhookSecret: '',
       enabled: true,
       checkedIds: new Set(
         spec.options.filter((option) => option.defaultChecked).map((option) => option.id)
@@ -138,12 +132,12 @@ export function appRegistrationReducer(
       case 'saving':
         return { ...state, busy: true, notice: null, error: null };
       case 'saved':
-        // The secrets typed are stored now; the fields go blank, meaning "keep".
+        // The secret typed is stored now; the field goes blank, meaning "keep".
         return {
           ...state,
           busy: false,
           notice: 'Saved',
-          fields: { ...state.fields, clientSecret: '', webhookSecret: '' },
+          fields: { ...state.fields, clientSecret: '' },
         };
       case 'save-failed':
         return { ...state, busy: false, error: action.error };
@@ -158,20 +152,18 @@ export function ceilingScopes(spec: AppRegistrationSpec, checkedIds: ReadonlySet
   );
 }
 
-/** What Save sends: trimmed values, and each secret only when one was typed. */
+/** What Save sends: trimmed values, and the secret only when one was typed. */
 export function saveBody(
   spec: AppRegistrationSpec,
   fields: AppRegistrationFields
 ): Record<string, unknown> {
   const clientSecret = fields.clientSecret.trim();
-  const webhookSecret = fields.webhookSecret.trim();
   const redirectUri = fields.redirectUri.trim();
   return {
     clientId: fields.clientId.trim(),
     ...(spec.directory ? { directoryTenantId: fields.directoryTenantId.trim() } : {}),
     // Blank means keep the stored secret — omit it from the payload.
     ...(clientSecret ? { clientSecret } : {}),
-    ...(spec.webhookSecret && webhookSecret ? { webhookSecret } : {}),
     enabled: fields.enabled,
     scopes: ceilingScopes(spec, fields.checkedIds),
     ...(spec.redirectUri && redirectUri ? { redirectUri } : {}),
@@ -189,26 +181,4 @@ export function secretField(stored: boolean): {
   return stored
     ? { required: false, placeholder: STORED_SECRET_PLACEHOLDER, storedHint: true }
     : { required: true, placeholder: '', storedHint: false };
-}
-
-/**
- * The header a Bitbucket repo webhook carries its shared secret in
- * (lib/bitbucket-webhook.ts reads it case-insensitively), and the URL
- * form older registrations used, which still works.
- */
-export const BITBUCKET_WEBHOOK_HEADER = 'X-Renkei-Webhook-Secret';
-export const BITBUCKET_WEBHOOK_LEGACY_QUERY = '?secret=';
-
-/**
- * Bitbucket's webhook secret field: optional, so never required. With one
- * stored it says so; without, it gives the setup instructions (the header,
- * with the URL form as the fallback).
- */
-export function webhookSecretField(config: AppRegistrationConfig | null): {
-  placeholder: string;
-  hint: 'stored' | 'setup';
-} {
-  return config?.hasWebhookSecret
-    ? { placeholder: STORED_SECRET_PLACEHOLDER, hint: 'stored' }
-    : { placeholder: '', hint: 'setup' };
 }

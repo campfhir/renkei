@@ -29,6 +29,7 @@ import {
   type TargetsPageData,
 } from './targets-page.model';
 import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
+import { WorkspaceWebhook } from './workspace-webhook';
 
 const input = fieldClass('sm');
 const label = 'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
@@ -392,6 +393,12 @@ export default function TargetsPage() {
                   ) : null}
                 </div>
               )}
+              {/* Read again when the account changes: the key is what it signs in as. */}
+              {card.host === 'bitbucket' && data.accounts.bitbucket && !accountForm ? (
+                <WorkspaceWebhook
+                  key={`${data.accounts.bitbucket.workspace}:${data.accounts.bitbucket.auth}:${data.accounts.bitbucket.clientId}`}
+                />
+              ) : null}
             </div>
           ))}
         </div>

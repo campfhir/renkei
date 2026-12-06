@@ -5,41 +5,37 @@
  * acknowledge. Matching and acting happens in the worker
  * (apps/worker/src/handlers/pr-pipeline-events.ts).
  *
- * Unlike a GitHub App, Bitbucket Cloud has no single account-level
- * webhook and does not sign deliveries by default — a webhook is
- * registered per repository, by hand, in that repository's own
- * settings (Repository settings → Webhooks), pointed at this URL and
- * carrying the value set on the Bitbucket connector
- * (admin/connectors/forms/atlassian-forms.tsx's showWebhookSecret field)
- * — preferably as an `X-Renkei-Webhook-Secret` header, or for webhooks
- * registered before the header existed, as a `?secret=` query parameter
- * (lib/bitbucket-webhook.ts). This is a real, documented gap next to
- * GitHub's zero-registration App webhook — call it out to whoever sets
- * a repository up for pipeline subscriptions.
+ * Bitbucket has no app-level webhook the way a GitHub App does. The one
+ * webhook taken here is the workspace's, registered from the Targets page
+ * as the organization's Bitbucket service account
+ * (lib/ci/workspace-webhook.ts): it covers every repository in the
+ * workspace and is created with the connector's webhook secret, so
+ * Bitbucket signs each delivery (`X-Hub-Signature`) and an unsigned one
+ * is refused (lib/bitbucket-webhook.ts).
  *
- * Useful to this feature: repo:commit_status_updated (a build/pipeline
- * status changed on some commit) and a review on a pull request
- * (pullrequest:approved, pullrequest:changes_request_created) — every
- * other event a repository's webhook might be configured to send is
+ * Acted on: a build status appearing or changing on a commit
+ * (repo:commit_status_created, repo:commit_status_updated) and a review
+ * on a pull request (pullrequest:approved,
+ * pullrequest:changes_request_created). The webhook also sends the rest
+ * of a pull request's life (comments, pushes, merges); those are
  * acknowledged and dropped without enqueueing.
  */
-
-/** The event keys queued for the worker. */
-const QUEUED_EVENT_KEYS = new Set([
-  'repo:commit_status_updated',
-  'pullrequest:approved',
-  'pullrequest:changes_request_created',
-]);
 
 import { NextRequest, NextResponse } from 'next/server';
 import { webhookEventsQueue } from '@renkei/queue';
 import { loadKeyring } from '@renkei/crypto';
 import { readConnectorConfigCached } from '@renkei/connector-config';
 import { ATLASSIAN_BITBUCKET_CONNECTOR } from '@/lib/atlassian-app';
-import { presentedBitbucketSecret, verifyBitbucketSecret } from '@/lib/bitbucket-webhook';
+import {
+  BITBUCKET_QUEUED_EVENTS,
+  BITBUCKET_SIGNATURE_HEADER,
+  verifyBitbucketSignature,
+} from '@/lib/bitbucket-webhook';
 import { logger } from '@/lib/logger';
 import {
+  BITBUCKET_SIGNATURE_SHAPE,
   checkWebhookLimit,
+  hasSignatureShape,
   malformedSignature,
   payloadTooLarge,
   readWebhookBody,
@@ -47,17 +43,18 @@ import {
 } from '@/lib/webhook-intake';
 import { isRecord } from '@renkei/guards';
 
+/** The event keys queued for the worker. */
+const QUEUED_EVENT_KEYS = new Set<string>(BITBUCKET_QUEUED_EVENTS);
+
 const eventsQueue = webhookEventsQueue();
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Throttle, then the credential's presence, then a bounded body — all
-  // before any config or database read (lib/webhook-intake.ts). Bitbucket's
-  // credential is a shared secret, not an HMAC, so "shape" here is only
-  // that one arrived and is not absurdly long.
+  // Throttle, then the signature's shape, then a bounded body — all before
+  // any config or database read (lib/webhook-intake.ts).
   const verdict = checkWebhookLimit('bitbucket', request);
   if (!verdict.allowed) return tooManyRequests(verdict);
-  const providedSecret = presentedBitbucketSecret(request.headers, request.nextUrl.searchParams);
-  if (!providedSecret || providedSecret.length > 512) return malformedSignature();
+  const signature = request.headers.get(BITBUCKET_SIGNATURE_HEADER);
+  if (!hasSignatureShape(signature, BITBUCKET_SIGNATURE_SHAPE)) return malformedSignature();
   const eventKey = request.headers.get('x-event-key');
 
   const bodyResult = await readWebhookBody(request);
@@ -105,15 +102,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  if (!verifyBitbucketSecret(providedSecret, webhookSecret)) {
+  if (!verifyBitbucketSignature(rawBody, signature, webhookSecret)) {
     logger.warn(
-      "A Bitbucket {type} delivery was rejected (401) because the secret it presented is not the connector's webhook secret; dropped",
+      "A Bitbucket {type} delivery was rejected (401) because its signature did not verify against the connector's webhook secret; dropped",
       {
         component: 'bitbucket/webhook',
         type: eventKey ?? 'unknown',
       }
     );
-    return NextResponse.json({ error: 'Invalid secret' }, { status: 401 });
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
   }
 
   let body: unknown;

@@ -13,7 +13,7 @@ jest.mock('./repo-host-lite', () => ({
   readGitHubWorkflowRun: jest.fn(),
   getGitHubReview: jest.fn(),
   mergeGitHubPullRequest: jest.fn(),
-  getBitbucketCommitStatusConclusion: jest.fn(),
+  readBitbucketCommitStatus: jest.fn(),
   getBitbucketReview: jest.fn(),
   mergeBitbucketPullRequest: jest.fn(),
 }));
@@ -30,8 +30,12 @@ import {
 } from '@renkei/db';
 import {
   MAX_FAILURE_WAKES,
+  bitbucketRunKey,
+  createBitbucketPrPipelineHandler,
+  createBitbucketPrReviewHandler,
   createGitHubPrPipelineHandler,
   createGitHubPrReviewHandler,
+  githubRunKey,
   isTerminal,
   parseBitbucketRepoFullName,
   parseBitbucketReview,
@@ -44,25 +48,34 @@ import { authedFetch } from '@renkei/delegate-client';
 /** A grant fetcher stand-in: the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'github:tenant-1:alice');
 
-const { resolveGitHubSubjectAccess: mockResolveGitHub } = jest.requireMock<{
+const {
+  resolveGitHubSubjectAccess: mockResolveGitHub,
+  resolveBitbucketSubjectAccess: mockResolveBitbucket,
+} = jest.requireMock<{
   resolveGitHubSubjectAccess: jest.Mock;
+  resolveBitbucketSubjectAccess: jest.Mock;
 }>('./repo-access');
 const {
   readGitHubWorkflowRun: mockRun,
   getGitHubReview: mockReview,
   mergeGitHubPullRequest: mockMerge,
+  readBitbucketCommitStatus: mockBitbucketStatus,
+  getBitbucketReview: mockBitbucketReview,
 } = jest.requireMock<{
   readGitHubWorkflowRun: jest.Mock;
   getGitHubReview: jest.Mock;
   mergeGitHubPullRequest: jest.Mock;
+  readBitbucketCommitStatus: jest.Mock;
+  getBitbucketReview: jest.Mock;
 }>('./repo-host-lite');
 
-/** GitHub reports the run with this conclusion. */
-function runIs(conclusion: string): void {
+/** GitHub reports the run with this conclusion, on this attempt. */
+function runIs(conclusion: string, attempt = 1): void {
   mockRun.mockResolvedValue({
     conclusion,
     name: 'CI',
     url: 'https://github.com/acme/site/actions/runs/999',
+    attempt,
   });
 }
 const { insertChatNote: mockInsertChatNote } = jest.requireMock<{ insertChatNote: jest.Mock }>(
@@ -76,6 +89,27 @@ describe('isTerminal', () => {
     expect(isTerminal('running')).toBe(false);
     expect(isTerminal('pending')).toBe(false);
     expect(isTerminal('other')).toBe(false);
+  });
+});
+
+describe('what names one outcome', () => {
+  it('a GitHub run is its id, and each re-run its own attempt', () => {
+    expect(githubRunKey('999', 1)).toBe('999');
+    expect(githubRunKey('999', 2)).toBe('999:2');
+  });
+
+  it('a Bitbucket commit still running is not the same commit ended', () => {
+    expect(bitbucketRunKey('abc', 'running', 't1')).toBe('abc:running');
+    expect(bitbucketRunKey('abc', 'success', 't1')).not.toBe(
+      bitbucketRunKey('abc', 'running', 't1')
+    );
+  });
+
+  it('a second run on a Bitbucket commit is told from the first by when its statuses changed', () => {
+    expect(bitbucketRunKey('abc', 'failure', 't1')).toBe(bitbucketRunKey('abc', 'failure', 't1'));
+    expect(bitbucketRunKey('abc', 'failure', 't2')).not.toBe(
+      bitbucketRunKey('abc', 'failure', 't1')
+    );
   });
 });
 
@@ -208,6 +242,8 @@ interface Subscription {
   pr_number: number;
   watch_reviews?: boolean;
   status?: string;
+  /** 'github' unless named. */
+  provider?: string;
 }
 
 async function seedSubscription(subscription: Subscription): Promise<void> {
@@ -535,5 +571,162 @@ describe('createGitHubPrReviewHandler', () => {
     const events = await store.codeProjects.listPrEvents(SUB, 10);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ conclusion: 'dismissed', wakeState: null });
+  });
+});
+
+describe('a re-run on GitHub', () => {
+  it('is heard from again: the same run, a later attempt', async () => {
+    await seedSubscription({
+      chat_id: CHAT,
+      subscriber_subject: 'bob@example.com',
+      wake_chat: true,
+      auto_merge: false,
+      pr_number: 42,
+    });
+    mockResolveGitHub.mockResolvedValue({ auth, login: 'bob' });
+    runIs('failure');
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+    runIs('success', 2);
+    await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
+
+    const events = await store.codeProjects.listPrEvents(SUB, 5);
+    expect(events.map((event) => event.conclusion).sort()).toEqual(['failure', 'success']);
+    expect(events.every((event) => event.wakeState === 'pending')).toBe(true);
+  });
+});
+
+const HEAD = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+
+/** The watcher's Bitbucket connection: the pull request's head commit is HEAD. */
+const bitbucketAuth = authedFetch(
+  async () => new Response(JSON.stringify({ source: { commit: { hash: HEAD } } })),
+  'atlassian-bitbucket:tenant-1:bob'
+);
+
+function commitStatusEvent(type = 'repo:commit_status_updated'): ClaimedEvent {
+  return {
+    id: 'evt-3',
+    source: 'atlassian-bitbucket',
+    type,
+    attempts: 1,
+    payload: { repository: { full_name: 'acme/site' }, commit_status: { state: 'SUCCESSFUL' } },
+  };
+}
+
+/** Bitbucket reports the head commit's statuses so, last changed then. */
+function statusIs(conclusion: string, updatedOn: string): void {
+  mockBitbucketStatus.mockResolvedValue({ conclusion, updatedOn });
+}
+
+async function seedBitbucketWatch(extra: Partial<Subscription> = {}): Promise<void> {
+  await seedSubscription({
+    chat_id: CHAT,
+    subscriber_subject: 'bob@example.com',
+    wake_chat: true,
+    auto_merge: false,
+    pr_number: 42,
+    provider: 'atlassian-bitbucket',
+    ...extra,
+  });
+  mockResolveBitbucket.mockResolvedValue({ auth: bitbucketAuth, login: 'bob' });
+}
+
+describe('createBitbucketPrPipelineHandler', () => {
+  it('skips a repository nobody watches', async () => {
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
+    expect(mockBitbucketStatus).not.toHaveBeenCalled();
+  });
+
+  it('wakes the chat with how the head commit’s pipeline ended', async () => {
+    await seedBitbucketWatch();
+    statusIs('failure', '2026-12-06T10:00:00Z');
+
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+
+    expect(mockBitbucketStatus).toHaveBeenCalledWith(
+      bitbucketAuth,
+      { fullName: 'acme/site' },
+      HEAD
+    );
+    expect(await recorded()).toMatchObject({
+      conclusion: 'failure',
+      wakeState: 'pending',
+      detail: { commit: HEAD },
+    });
+  });
+
+  it('a commit seen while its pipeline was running is heard from again when it ends', async () => {
+    await seedBitbucketWatch();
+    statusIs('running', '2026-12-06T10:00:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent('repo:commit_status_created'));
+    expect(await recorded()).toMatchObject({ conclusion: 'running', wakeState: null });
+
+    statusIs('success', '2026-12-06T10:05:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+
+    const events = await store.codeProjects.listPrEvents(SUB, 5);
+    expect(events.map((event) => event.conclusion).sort()).toEqual(['running', 'success']);
+    expect(events.find((event) => event.conclusion === 'success')?.wakeState).toBe('pending');
+  });
+
+  it('a redelivery of the same outcome is recorded once', async () => {
+    await seedBitbucketWatch();
+    statusIs('success', '2026-12-06T10:05:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    expect(await store.codeProjects.listPrEvents(SUB, 5)).toHaveLength(1);
+  });
+
+  it('a second run on the same commit wakes the chat again', async () => {
+    await seedBitbucketWatch();
+    statusIs('failure', '2026-12-06T10:05:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+    statusIs('failure', '2026-12-06T11:30:00Z');
+    await createBitbucketPrPipelineHandler()(commitStatusEvent());
+
+    const events = await store.codeProjects.listPrEvents(SUB, 5);
+    expect(events.map((event) => event.wakeState)).toEqual(['pending', 'pending']);
+  });
+});
+
+describe('createBitbucketPrReviewHandler', () => {
+  const approval: ClaimedEvent = {
+    id: 'evt-4',
+    source: 'atlassian-bitbucket',
+    type: 'pullrequest:approved',
+    attempts: 1,
+    payload: {
+      repository: { full_name: 'acme/site' },
+      pullrequest: { id: 42 },
+      approval: { date: '2026-12-06T10:00:00Z', user: { uuid: '{erin}' } },
+    },
+  };
+
+  it('records the reviewer’s standing as Bitbucket reports it and marks the chat to wake, once', async () => {
+    await seedBitbucketWatch({ watch_reviews: true });
+    mockBitbucketReview.mockResolvedValue({
+      state: 'approved',
+      reviewer: 'Erin',
+      body: '',
+      url: 'https://bitbucket.org/acme/site/pull-requests/42',
+    });
+
+    await createBitbucketPrReviewHandler()(approval);
+    await createBitbucketPrReviewHandler()(approval);
+
+    expect(mockBitbucketReview).toHaveBeenCalledWith(
+      bitbucketAuth,
+      { fullName: 'acme/site' },
+      42,
+      '{erin}'
+    );
+    const events = await store.codeProjects.listPrEvents(SUB, 5);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'review',
+      conclusion: 'approved',
+      wakeState: 'pending',
+      detail: { reviewer: 'Erin' },
+    });
   });
 });

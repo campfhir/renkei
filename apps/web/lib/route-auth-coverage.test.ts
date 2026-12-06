@@ -107,8 +107,8 @@ const NON_SESSION_AUTH: Record<string, string> = {
   'api/webhooks/github/route.ts':
     'x-hub-signature-256 HMAC over raw bytes, the GitHub App Webhook secret (verifyGitHubSignature)',
   'api/webhooks/bitbucket/route.ts':
-    'shared secret (X-Renkei-Webhook-Secret header, or legacy ?secret=) matched against the ' +
-    'Bitbucket connector config (verifyBitbucketSecret)',
+    'x-hub-signature HMAC over raw bytes, the Bitbucket connector’s webhook secret ' +
+    '(verifyBitbucketSignature)',
 };
 
 /**

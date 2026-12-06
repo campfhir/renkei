@@ -152,7 +152,7 @@ export function renderStatus(
 /** Where updates come from on each host — what the person may have to set up once. */
 function deliveryNote(provider: string): string {
   return provider === ATLASSIAN_BITBUCKET
-    ? ' Updates arrive only if the repository has a webhook to Renkei sending build status and pull request approval / changes-requested events (Repository settings → Webhooks); if nothing ever arrives, that is the first thing to check.'
+    ? ' Updates arrive only if the repository’s Bitbucket workspace has Renkei’s webhook, which an administrator registers once under Code projects → Targets; if nothing ever arrives, that is the first thing to check.'
     : '';
 }
 

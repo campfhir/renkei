@@ -1333,6 +1333,26 @@ re-create the ones they manage). MCP clients re-register against the new
 issuer; the browser session cookie is `renkei_session`, so everyone signs in
 again once.
 
+### Bitbucket pull request webhooks
+
+Chats watching a Bitbucket pull request hear about its pipeline and reviews
+through one webhook on the workspace, which covers every repository in it.
+It is registered from **Code projects → Targets**, on the Bitbucket service
+account's card, and that is the only way: Bitbucket's own settings pages
+make repository webhooks only, and a webhook added there by hand (carrying
+the secret in an `X-Renkei-Webhook-Secret` header or a `?secret=` query) is
+no longer accepted. After upgrading, register the workspace's webhook and
+delete any hand-made ones from the repositories; until then nothing
+arrives, and their deliveries are answered 401.
+
+The service account needs credentials of its own (an OAuth consumer, a
+workspace access token, or a bot account's API token — not the Bitbucket
+connector's consumer) with the Webhooks permission and read access to
+repositories and pull requests, and Bitbucket lets only a workspace owner
+add a workspace webhook. The deployment's public address must be reachable
+from Bitbucket. The secret Bitbucket signs with is made at registration
+and stored on the Bitbucket connector; nothing is typed.
+
 ## Sessions, tokens and revocation
 
 - Browser sessions end after 30 days, or after the org's **Browser session

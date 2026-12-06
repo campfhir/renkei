@@ -47,11 +47,11 @@ export function registerConnectorHandlers(): void {
   // to wake the chat that subscribed (handlers/pr-pipeline-events.ts).
   registerHandler('github', 'workflow_run', createGitHubPrPipelineHandler());
   registerHandler('github', 'pull_request_review', createGitHubPrReviewHandler());
-  registerHandler(
-    'atlassian-bitbucket',
-    'repo:commit_status_updated',
-    createBitbucketPrPipelineHandler()
-  );
+  // A build status appearing or changing: either may be the one that ends
+  // a pipeline (a CI that posts only its result sends "created" alone).
+  const bitbucketPipelines = createBitbucketPrPipelineHandler();
+  registerHandler('atlassian-bitbucket', 'repo:commit_status_created', bitbucketPipelines);
+  registerHandler('atlassian-bitbucket', 'repo:commit_status_updated', bitbucketPipelines);
   const bitbucketReviews = createBitbucketPrReviewHandler();
   registerHandler('atlassian-bitbucket', 'pullrequest:approved', bitbucketReviews);
   registerHandler('atlassian-bitbucket', 'pullrequest:changes_request_created', bitbucketReviews);

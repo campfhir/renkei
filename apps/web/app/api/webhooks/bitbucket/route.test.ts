@@ -1,0 +1,102 @@
+/**
+ * How a Bitbucket delivery proves itself to the webhook route: Bitbucket's
+ * signature under the connector's webhook secret, and nothing else — the
+ * secret carried in a header, as a webhook added by hand once did, is
+ * refused. And which events are queued: the rest are acknowledged.
+ */
+
+const mockEnqueue = jest.fn();
+jest.mock('@renkei/queue', () => ({
+  webhookEventsQueue: () => ({ producer: { enqueue: mockEnqueue } }),
+}));
+jest.mock('@renkei/connector-config', () => ({ readConnectorConfigCached: jest.fn() }));
+jest.mock('@renkei/crypto', () => ({ loadKeyring: () => ({ ok: true, val: {} }) }));
+jest.mock('@/lib/logger', () => ({
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+}));
+
+import { createHmac } from 'node:crypto';
+import { NextRequest } from 'next/server';
+import { resetInboundLimits } from '@/lib/inbound-rate-limit';
+import { POST } from './route';
+
+const { readConnectorConfigCached: mockReadConfig } = jest.requireMock<{
+  readConnectorConfigCached: jest.Mock;
+}>('@renkei/connector-config');
+
+const SECRET = 'connector-webhook-secret';
+const BODY = JSON.stringify({ repository: { full_name: 'acme/site' } });
+
+function sign(body: string, secret: string): string {
+  return 'sha256=' + createHmac('sha256', secret).update(body, 'utf8').digest('hex');
+}
+
+function deliver(headers: Record<string, string>): Promise<Response> {
+  return POST(
+    new NextRequest('http://localhost/api/webhooks/bitbucket', {
+      method: 'POST',
+      headers: { 'x-event-key': 'repo:commit_status_updated', ...headers },
+      body: BODY,
+    })
+  );
+}
+
+beforeEach(() => {
+  resetInboundLimits();
+  mockEnqueue.mockReset().mockResolvedValue({ ok: true });
+  mockReadConfig.mockReset().mockResolvedValue({
+    ok: true,
+    val: { enabled: true, settings: {}, secrets: { webhookSecret: SECRET } },
+  });
+});
+
+it('queues a delivery Bitbucket signed with the connector’s secret', async () => {
+  const response = await deliver({ 'x-hub-signature': sign(BODY, SECRET) });
+  expect(response.status).toBe(200);
+  expect(mockEnqueue).toHaveBeenCalledWith(
+    expect.objectContaining({
+      source: 'atlassian-bitbucket',
+      type: 'repo:commit_status_updated',
+      orderingKey: 'bitbucket/acme/site',
+    })
+  );
+});
+
+it('refuses a delivery signed with another secret', async () => {
+  const response = await deliver({ 'x-hub-signature': sign(BODY, 'someone-elses') });
+  expect(response.status).toBe(401);
+  expect(mockEnqueue).not.toHaveBeenCalled();
+});
+
+it('refuses a hand-made webhook’s delivery carrying the secret itself, before reading the connector', async () => {
+  const response = await deliver({ 'x-renkei-webhook-secret': SECRET });
+  expect(response.status).toBe(401);
+  expect(mockReadConfig).not.toHaveBeenCalled();
+  expect(mockEnqueue).not.toHaveBeenCalled();
+});
+
+it('queues a build status as it first appears', async () => {
+  const response = await deliver({
+    'x-hub-signature': sign(BODY, SECRET),
+    'x-event-key': 'repo:commit_status_created',
+  });
+  expect(response.status).toBe(200);
+  expect(mockEnqueue).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'repo:commit_status_created' })
+  );
+});
+
+it('refuses a signature of the wrong shape before reading the connector', async () => {
+  const response = await deliver({ 'x-hub-signature': 'sha256=not-hex' });
+  expect(response.status).toBe(401);
+  expect(mockReadConfig).not.toHaveBeenCalled();
+});
+
+it('acknowledges a comment the webhook also sends, without queueing it', async () => {
+  const response = await deliver({
+    'x-hub-signature': sign(BODY, SECRET),
+    'x-event-key': 'pullrequest:comment_created',
+  });
+  expect(await response.json()).toEqual({ accepted: true, ignored: 'pullrequest:comment_created' });
+  expect(mockEnqueue).not.toHaveBeenCalled();
+});

@@ -17,15 +17,12 @@ import {
   ENTRA_DEVELOPER_REQUIRED_SCOPES,
   ENTRA_DEVELOPER_SCOPE_OPTIONS,
 } from '@/lib/entra-developer-scopes';
-import { BITBUCKET_WEBHOOK_SECRET_HEADER } from '@/lib/bitbucket-webhook';
 import {
   appRegistrationReducer,
-  BITBUCKET_WEBHOOK_HEADER,
   ceilingScopes,
   initialAppRegistration,
   saveBody,
   secretField,
-  webhookSecretField,
   type AppRegistrationAction,
   type AppRegistrationConfig,
   type AppRegistrationSpec,
@@ -41,7 +38,6 @@ const BITBUCKET: AppRegistrationSpec = {
   options: ATLASSIAN_BITBUCKET_SCOPE_OPTIONS,
   alwaysScopes: [BITBUCKET_ACCOUNT_SCOPE],
   redirectUri: true,
-  webhookSecret: true,
 };
 const ENTRA: AppRegistrationSpec = {
   options: ENTRA_DEVELOPER_SCOPE_OPTIONS,
@@ -146,12 +142,11 @@ describe('secrets', () => {
 
   it('a save clears the typed secrets and says Saved', () => {
     const state = run(BITBUCKET, [
-      { type: 'edit', patch: { clientSecret: 's', webhookSecret: 'w' } },
+      { type: 'edit', patch: { clientSecret: 's' } },
       { type: 'saving' },
       { type: 'saved' },
     ]);
     expect(state.fields.clientSecret).toBe('');
-    expect(state.fields.webhookSecret).toBe('');
     expect(state.notice).toBe('Saved');
     expect(state.busy).toBe(false);
   });
@@ -171,32 +166,16 @@ describe('secrets', () => {
 });
 
 describe('Bitbucket', () => {
-  it('sends `account` instead of offline_access, and the webhook secret only when typed', () => {
+  it('sends `account` instead of offline_access', () => {
     const blank = run(BITBUCKET, [{ type: 'edit', patch: { clientId: 'c' } }]);
     const body = saveBody(BITBUCKET, blank.fields);
     expect(String(body.scopes).split(' ')).toContain('account');
     expect(String(body.scopes).split(' ')).not.toContain('offline_access');
-    expect(body).not.toHaveProperty('webhookSecret');
-
-    const typed = run(BITBUCKET, [{ type: 'edit', patch: { webhookSecret: ' hook ' } }]);
-    expect(saveBody(BITBUCKET, typed.fields).webhookSecret).toBe('hook');
   });
 
-  it('other Atlassian apps never send a webhook secret', () => {
-    const state = run(JIRA_ADMIN, [{ type: 'edit', patch: { webhookSecret: 'hook' } }]);
-    expect(saveBody(JIRA_ADMIN, state.fields)).not.toHaveProperty('webhookSecret');
-  });
-
-  it('without a stored webhook secret it gives the setup instructions; with one, says it is stored', () => {
-    expect(webhookSecretField(config())).toEqual({ placeholder: '', hint: 'setup' });
-    expect(webhookSecretField(config({ hasWebhookSecret: true }))).toEqual({
-      placeholder: 'Stored — leave blank to keep',
-      hint: 'stored',
-    });
-  });
-
-  it('the instructions name the header the webhook route reads', () => {
-    expect(BITBUCKET_WEBHOOK_HEADER.toLowerCase()).toBe(BITBUCKET_WEBHOOK_SECRET_HEADER);
+  it('sends no webhook secret: the Targets page keeps that', () => {
+    const state = run(BITBUCKET, [{ type: 'edit', patch: { clientId: 'c' } }]);
+    expect(saveBody(BITBUCKET, state.fields)).not.toHaveProperty('webhookSecret');
   });
 });
 

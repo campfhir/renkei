@@ -6,7 +6,11 @@
  * reports appear in no target, a target made by hand takes the runners
  * carrying its labels on both hosts, another is made from a loose runner's
  * labels in one click, a mistake in the labels is called out, and the page
- * fits a phone.
+ * fits a phone. On the way, the Bitbucket account's pull request webhook:
+ * refused for the connector's own consumer, offered for a consumer of the
+ * account's own, a refused press saying why and a taken one reading
+ * Registered (its rules: workspace-webhook.model.test.ts; the calls to
+ * Bitbucket: lib/ci/workspace-webhook.test.ts).
  *
  * The hosts are the sandbox stub's (e2e/sandbox-stub.mjs, `e2e-ci-*`): its
  * GitHub answers the App's installation and token exchange and the
@@ -105,6 +109,42 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
     );
     await expect(bitbucket).toContainText('Connected');
     await expect(bitbucket).toContainText('2 runners · read just now');
+
+    // --- The pull request webhook is not registered as the connector's consumer… ---
+    const webhook = bitbucket.getByTestId('workspace-webhook');
+    await expect(webhook).toContainText('Could not check');
+    await expect(webhook.getByRole('alert')).toContainText('a token of its own');
+    await expect(webhook.getByRole('button', { name: 'Register webhook' })).toHaveCount(0);
+
+    // --- …but as a consumer of the account's own. The stub registers nothing, so the
+    // real press comes back refused, and says so. ---
+    await bitbucket.getByRole('button', { name: 'Change' }).click();
+    await bitbucket.getByRole('combobox', { name: 'Signs in with' }).selectOption('oauth');
+    await bitbucket.getByRole('textbox', { name: 'Key', exact: true }).fill('e2e-bitbucket-client');
+    await bitbucket.getByRole('textbox', { name: /^Secret/ }).fill('e2e-bitbucket-secret');
+    await bitbucket.getByRole('button', { name: 'Save and read runners' }).click();
+    await expect(bitbucket).toContainText('OAuth consumer e2e-bitbucket-client');
+    await expect(webhook).toContainText('Not registered');
+    const refused = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/admin/ci-accounts/bitbucket/webhook') &&
+        response.request().method() === 'POST'
+    );
+    await webhook.getByRole('button', { name: 'Register webhook' }).click();
+    expect((await refused).status()).toBe(409);
+    await expect(webhook.getByRole('alert')).toContainText(`workspace ${WORKSPACE}`);
+    await expect(webhook).toContainText('Not registered');
+
+    // A registration Bitbucket takes, answered at the browser's edge.
+    await page.route('**/api/admin/ci-accounts/bitbucket/webhook', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ json: { webhook: { workspace: WORKSPACE, status: 'registered' } } })
+        : route.continue()
+    );
+    await webhook.getByRole('button', { name: 'Register webhook' }).click();
+    await expect(webhook.getByText('Registered', { exact: true })).toBeVisible();
+    await expect(webhook.getByRole('button')).toHaveCount(0);
+    await page.unroute('**/api/admin/ci-accounts/bitbucket/webhook');
 
     // --- GitHub, with the App's ID and private key. ---
     const github = page.getByTestId('account-github');

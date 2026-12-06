@@ -70,6 +70,8 @@ export function malformedSignature(): NextResponse {
 
 /** `X-Hub-Signature-256: sha256=<64 hex>` */
 export const GITHUB_SIGNATURE_SHAPE = /^sha256=[0-9a-f]{64}$/i;
+/** Bitbucket's `X-Hub-Signature: sha256=<64 hex>`, on a webhook that has a secret. */
+export const BITBUCKET_SIGNATURE_SHAPE = GITHUB_SIGNATURE_SHAPE;
 /** `x-zm-signature: v0=<64 hex>` */
 export const ZOOM_SIGNATURE_SHAPE = /^v0=[0-9a-f]{64}$/i;
 /** Zoom's `x-zm-request-timestamp`: epoch seconds. */

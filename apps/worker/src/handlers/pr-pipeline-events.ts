@@ -19,6 +19,14 @@
  * each PR's current head commit's build statuses. A review names its
  * pull request on both hosts.
  *
+ * One outcome is recorded once: a redelivery finds its record and does
+ * nothing. What names an outcome is githubRunKey / bitbucketRunKey — a
+ * run and its attempt on GitHub; on Bitbucket, which has no run to name,
+ * the head commit, how its statuses stand and, once they have ended, when
+ * the last of them changed. So a commit seen while its pipeline was still
+ * running is heard from again when it ends, and so is a second run on the
+ * same commit.
+ *
  * This worker does not open the chat's turn itself: a turn runs in the
  * web app (apps/web/lib/chat/start-turn.ts), so the row is left with
  * wake_state 'pending' and the web app's sweep opens it
@@ -52,7 +60,7 @@ import {
   readGitHubWorkflowRun,
   getGitHubReview,
   mergeGitHubPullRequest,
-  getBitbucketCommitStatusConclusion,
+  readBitbucketCommitStatus,
   getBitbucketReview,
   mergeBitbucketPullRequest,
   type HostReview,
@@ -119,9 +127,31 @@ function keepWatching(subscription: SubscriptionRow): Promise<void> {
   );
 }
 
-/** Terminal — a later run would carry a different provider_run_id, not repeat this one. */
+/** Ended: a pipeline that passed or failed, which is what a chat is woken for. */
 export function isTerminal(conclusion: PipelineConclusion): boolean {
   return conclusion === 'success' || conclusion === 'failure';
+}
+
+/**
+ * What names one GitHub run's outcome. A re-run keeps the run's id and
+ * counts its attempt up, so each attempt after the first is its own.
+ */
+export function githubRunKey(runId: string, attempt: number): string {
+  return attempt > 1 ? `${runId}:${attempt}` : runId;
+}
+
+/**
+ * What names one outcome on a Bitbucket commit: the commit and how its
+ * statuses stand, so "running" does not stand in for the "success" that
+ * follows it; and for an ended pipeline, when the last status changed, so
+ * a second run on the same commit is not taken for the first.
+ */
+export function bitbucketRunKey(
+  head: string,
+  conclusion: PipelineConclusion,
+  updatedOn: string
+): string {
+  return isTerminal(conclusion) ? `${head}:${conclusion}:${updatedOn}` : `${head}:${conclusion}`;
 }
 
 /**
@@ -305,10 +335,17 @@ export function createGitHubPrPipelineHandler(): EventHandler {
         parsed.runId
       );
       if (!run) continue;
-      await actOnSubscription(GITHUB, subscription, parsed.runId, run.conclusion, event.payload, {
-        ...(run.name ? { workflow: run.name } : {}),
-        ...(run.url ? { url: run.url } : {}),
-      });
+      await actOnSubscription(
+        GITHUB,
+        subscription,
+        githubRunKey(parsed.runId, run.attempt),
+        run.conclusion,
+        event.payload,
+        {
+          ...(run.name ? { workflow: run.name } : {}),
+          ...(run.url ? { url: run.url } : {}),
+        }
+      );
     }
   };
 }
@@ -347,18 +384,16 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
       if (!access) continue;
       const head = await bitbucketPrHead(access.auth, repoFullName, subscription.prNumber);
       if (!head) continue;
-      const conclusion = await getBitbucketCommitStatusConclusion(
-        access.auth,
-        { fullName: repoFullName },
-        head
+      const status = await readBitbucketCommitStatus(access.auth, { fullName: repoFullName }, head);
+      if (!status) continue;
+      await actOnSubscription(
+        ATLASSIAN_BITBUCKET,
+        subscription,
+        bitbucketRunKey(head, status.conclusion, status.updatedOn),
+        status.conclusion,
+        event.payload,
+        { commit: head }
       );
-      if (!conclusion) continue;
-      // The PR's current head commit stands in for a "run id": a later
-      // commit on the same PR is treated as a new run, since Bitbucket
-      // gives this path no single pipeline-run identifier to key off.
-      await actOnSubscription(ATLASSIAN_BITBUCKET, subscription, head, conclusion, event.payload, {
-        commit: head,
-      });
     }
   };
 }
