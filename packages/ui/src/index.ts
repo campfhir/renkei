@@ -15,6 +15,8 @@ export * from './icon-button';
 export * from './surface';
 export * from './menu.model';
 export * from './use-menu';
+export * from './multi-select.model';
+export * from './multi-select';
 export * from './chart.model';
 export * from './chart';
 export * from './table.model';

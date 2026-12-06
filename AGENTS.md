@@ -206,6 +206,10 @@ that component's (a link that reads as a button takes
   quiet. `IconButton` / `iconButtonClass(size)` for a press with no words;
   it requires a `label`. `chipClass()` for a pill that is pressed.
 - **Fields** — `Input`, `Select`, `Textarea`, `Field` / `fieldClass(size, fit)`.
+  `MultiSelect` narrows by several of a handful of options: what is chosen
+  sits in the box as pills, the list under it ticks options on and off, and
+  nothing chosen means everything (`multi-select.model.ts` says what a key
+  and a tick do).
 - **Surfaces** — `Card` / `cardClass(padding)`; `menuClass()` for a
   dropdown or popover and `MenuItem` / `menuItemClass()` for its rows;
   `dialogClass()` for a modal's panel; `insetClass()` for a small box

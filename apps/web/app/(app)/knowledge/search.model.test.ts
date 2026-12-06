@@ -1,0 +1,365 @@
+/**
+ * The Knowledge search page: what is sent, how the answer is listed, what
+ * a row says of a document, and what the dialog shows of the one opened.
+ */
+
+import {
+  canSearch,
+  emptyText,
+  highlightTerms,
+  initialSearch,
+  markedParts,
+  openDocument,
+  requestOf,
+  resultRows,
+  searchReducer,
+  sourceOptions,
+  summaryOf,
+  weakHidden,
+  type KnowledgeSearchHit,
+  type KnowledgeSearchResult,
+  type SearchAction,
+  type SearchState,
+} from './search.model';
+
+const NOW = Date.UTC(2026, 10, 20, 12);
+
+function hit(overrides: Partial<KnowledgeSearchHit> = {}): KnowledgeSearchHit {
+  return {
+    provider: 'jira',
+    refId: 'SUP-2291#0001',
+    content:
+      '# VPN drops after password reset\n\nSince Monday three clinicians lose the VPN tunnel a few minutes after changing their password.',
+    metadata: {
+      title: 'VPN drops after password reset',
+      project: 'Support',
+      ticket: 'SUP-2291',
+      status: 'Resolved',
+      url: 'https://example.atlassian.net/browse/SUP-2291',
+    },
+    distance: 0.2,
+    score: 0.9,
+    matched: 'both',
+    keywords: [],
+    relevance: 'strong',
+    sourceAt: '2026-11-12T09:00:00.000Z',
+    ...overrides,
+  };
+}
+
+const PAGE = hit({
+  provider: 'confluence',
+  refId: 'page-7',
+  content: 'If the tunnel fails right after a password change, re-enroll the device.',
+  metadata: { title: 'Remote access runbook', space: 'Engineering Handbook' },
+  matched: 'semantic',
+  relevance: 'good',
+  score: 0.7,
+});
+
+const NOTE = hit({
+  provider: 'note',
+  refId: 'ann/n1',
+  content: 'Re-enrolled the device, VPN came back straight away.',
+  metadata: { title: 'Fix for Dr. Patel’s laptop' },
+  matched: 'semantic',
+  relevance: 'possible',
+  score: 0.5,
+  sourceAt: null,
+});
+
+function answer(overrides: Partial<KnowledgeSearchResult> = {}): KnowledgeSearchResult {
+  return { hits: [hit(), PAGE, NOTE], elided: 0, error: null, ...overrides };
+}
+
+const fold = (actions: SearchAction[], from: SearchState = initialSearch) =>
+  actions.reduce(searchReducer, from);
+
+const answered = (result = answer(), query = 'vpn password') =>
+  fold([{ type: 'queryChanged', query }, { type: 'sent' }, { type: 'answered', query, result }]);
+
+describe('what is sent', () => {
+  it('Search needs words, and waits while a search is out', () => {
+    expect(canSearch(initialSearch)).toBe(false);
+    expect(canSearch(fold([{ type: 'queryChanged', query: '  ' }]))).toBe(false);
+    const typed = fold([{ type: 'queryChanged', query: 'vpn' }]);
+    expect(canSearch(typed)).toBe(true);
+    expect(canSearch(fold([{ type: 'sent' }], typed))).toBe(false);
+  });
+
+  it('sends the words, how many to show and every source, with no date bound', () => {
+    expect(requestOf(initialSearch, 'vpn', NOW)).toEqual({
+      query: 'vpn',
+      k: 10,
+      filters: { sources: [] },
+    });
+  });
+
+  it('sends the sources chosen and the date preset as a time counted back from now', () => {
+    const state = fold([
+      { type: 'sourcesChanged', sources: ['jira', 'notes'] },
+      { type: 'dateChanged', date: '30' },
+      { type: 'kChanged', k: 20 },
+    ]);
+    expect(requestOf(state, 'vpn', NOW)).toEqual({
+      query: 'vpn',
+      k: 20,
+      filters: { sources: ['jira', 'notes'], after: '2026-10-21T12:00:00.000Z' },
+    });
+  });
+
+  it('asking for the weaker matches asks of the words that were answered; other words drop the ask', () => {
+    const asked = fold(
+      [{ type: 'queryChanged', query: 'something else' }, { type: 'weakAsked' }],
+      answered(answer({ weak: 4 }))
+    );
+    expect(asked.query).toBe('vpn password');
+    expect(requestOf(asked, asked.query, NOW).filters.weak).toBe(true);
+    expect(fold([{ type: 'queryChanged', query: 'printers' }], asked).weak).toBe(false);
+  });
+});
+
+describe('the list', () => {
+  it('is one row a document, in the order answered, and says how many', () => {
+    const state = answered();
+    expect(resultRows(state).map((row) => row.title)).toEqual([
+      'VPN drops after password reset',
+      'Remote access runbook',
+      'Fix for Dr. Patel’s laptop',
+    ]);
+    expect(summaryOf(state)).toBe('3 results, best match first');
+    expect(summaryOf(answered(answer({ hits: [PAGE] })))).toBe('1 result, best match first');
+  });
+
+  it('several passages of one document are one row, shown by its best', () => {
+    const second = hit({ refId: 'SUP-2291#0002', content: 'Resolution: re-enroll.', score: 0.95 });
+    const rows = resultRows(answered(answer({ hits: [hit(), second, PAGE] })));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].match).toBe('Strong match · your words appear · 2 passages');
+    expect(rows[0].excerpt.map((part) => part.text).join('')).toBe('Resolution: re-enroll.');
+  });
+
+  it('a row says its source, where the document sits, and when it is from', () => {
+    const [issue, page, note] = resultRows(answered());
+    expect(issue).toMatchObject({
+      source: 'Jira',
+      tone: 'purple',
+      where: 'Support · SUP-2291 · Resolved',
+      date: '2026-11-12T09:00:00.000Z',
+    });
+    expect(page).toMatchObject({ source: 'Confluence', where: 'Engineering Handbook' });
+    expect(note).toMatchObject({ source: 'Note', where: 'My notes', date: null });
+  });
+
+  it('a row says how good the match is, and that the words appear only when they do', () => {
+    const [issue, page, note] = resultRows(answered());
+    expect(issue.match).toBe('Strong match · your words appear');
+    expect(page.match).toBe('Good match');
+    expect(note.match).toBe('Possible match');
+  });
+
+  it('the excerpt leaves out the document’s own title and marks the words searched for', () => {
+    const [issue] = resultRows(answered());
+    expect(issue.excerpt[0]).toEqual({
+      text: 'Since Monday three clinicians lose the ',
+      hit: false,
+    });
+    expect(issue.excerpt.filter((part) => part.hit).map((part) => part.text)).toEqual([
+      'VPN',
+      'password',
+    ]);
+  });
+
+  it('a long document’s excerpt starts a little before the first word found', () => {
+    const long = hit({
+      content: `${'Background that has nothing to do with it. '.repeat(10)}Then the VPN dropped. ${'More. '.repeat(60)}`,
+      metadata: { title: 'Long one' },
+    });
+    const text = resultRows(answered(answer({ hits: [long] })))[0]
+      .excerpt.map((part) => part.text)
+      .join('');
+    expect(text.startsWith('…')).toBe(true);
+    expect(text.endsWith('…')).toBe(true);
+    expect(text).toContain('Then the VPN dropped.');
+  });
+
+  it('with no words searched the newest items are listed, and said to be', () => {
+    const browsing = fold([
+      { type: 'sent' },
+      { type: 'answered', query: '', result: answer({ browsing: true }) },
+    ]);
+    expect(summaryOf(browsing)).toBe('The 3 most recent items, newest first');
+    expect(resultRows(browsing)[0].excerpt.every((part) => !part.hit)).toBe(true);
+  });
+});
+
+describe('marking the words searched for', () => {
+  it('marks words of three letters and more, each once, whatever their case', () => {
+    expect(highlightTerms('VPN is on, vpn again')).toEqual(['vpn', 'again']);
+    expect(markedParts('The Vpn and the VPN.', ['vpn'])).toEqual([
+      { text: 'The ', hit: false },
+      { text: 'Vpn', hit: true },
+      { text: ' and the ', hit: false },
+      { text: 'VPN', hit: true },
+      { text: '.', hit: false },
+    ]);
+  });
+
+  it('what was typed is never read as a pattern', () => {
+    expect(markedParts('a.b and axb', ['a.b'])).toEqual([
+      { text: 'a.b', hit: true },
+      { text: ' and axb', hit: false },
+    ]);
+  });
+
+  it('marks nothing when nothing was searched', () => {
+    expect(markedParts('Plain text', [])).toEqual([{ text: 'Plain text', hit: false }]);
+  });
+});
+
+describe('nothing to list', () => {
+  const none = (extra: Partial<KnowledgeSearchResult> = {}) => answer({ hits: [], ...extra });
+
+  it('a search that found nothing says so, and blames the filters when there are some', () => {
+    expect(emptyText(answered(none()))).toBe('No accessible results.');
+    const narrowed = fold(
+      [{ type: 'answered', query: 'vpn', result: none() }],
+      fold([{ type: 'sourcesChanged', sources: ['jira'] }])
+    );
+    expect(emptyText(narrowed)).toBe('No accessible results for those filters.');
+  });
+
+  it('someone with nothing indexed is pointed at the Sources tab', () => {
+    const state = fold([{ type: 'answered', query: '', result: none({ browsing: true }) }]);
+    expect(emptyText(state)).toBe('Nothing indexed for you yet. Add a source on the Sources tab.');
+  });
+
+  it('says nothing of emptiness before an answer, over a list, or beside an error', () => {
+    expect(emptyText(initialSearch)).toBeNull();
+    expect(emptyText(answered())).toBeNull();
+    expect(
+      emptyText(answered(none({ error: 'The knowledge store could not be searched.' })))
+    ).toBeNull();
+    expect(summaryOf(answered(none()))).toBeNull();
+  });
+});
+
+describe('weaker matches', () => {
+  it('are counted when left out, until they are asked for', () => {
+    expect(weakHidden(answered(answer({ weak: 4 })))).toBe('4 weaker matches hidden.');
+    expect(weakHidden(answered(answer({ weak: 1 })))).toBe('1 weaker match hidden.');
+    expect(weakHidden(answered())).toBeNull();
+    expect(weakHidden(fold([{ type: 'weakAsked' }], answered(answer({ weak: 4 }))))).toBeNull();
+  });
+});
+
+describe('the source box', () => {
+  it('has no counts before an answer', () => {
+    expect(sourceOptions(initialSearch).every((option) => option.note === undefined)).toBe(true);
+  });
+
+  it('counts each source’s results, a note under My notes, and says none where there are none', () => {
+    const notes = Object.fromEntries(
+      sourceOptions(answered()).map((option) => [option.label, option.note])
+    );
+    expect(notes).toEqual({
+      Confluence: '1 result',
+      Jira: '1 result',
+      SharePoint: 'none',
+      Zoom: 'none',
+      WebEx: 'none',
+      'My notes': '1 result',
+    });
+  });
+
+  it('a source the box leaves out says nothing: it was not searched', () => {
+    const narrowed = fold(
+      [{ type: 'answered', query: 'vpn', result: answer({ hits: [hit()] }) }],
+      fold([{ type: 'sourcesChanged', sources: ['jira'] }])
+    );
+    const notes = Object.fromEntries(
+      sourceOptions(narrowed).map((option) => [option.label, option.note])
+    );
+    expect(notes.Jira).toBe('1 result');
+    expect(notes.Confluence).toBeUndefined();
+  });
+});
+
+describe('the document opened', () => {
+  it('a press on a row opens its document; closing leaves the list as it was', () => {
+    const state = answered();
+    const key = resultRows(state)[0].key;
+    const opened = fold([{ type: 'opened', key }], state);
+    expect(resultRows(opened).map((row) => row.open)).toEqual([true, false, false]);
+    expect(openDocument(opened)?.title).toBe('VPN drops after password reset');
+    const closed = fold([{ type: 'closed' }], opened);
+    expect(openDocument(closed)).toBeNull();
+    expect(resultRows(closed)).toHaveLength(3);
+  });
+
+  it('shows where it is from, a way to it in its tool, its fields and that access was checked', () => {
+    const state = answered();
+    const document = openDocument(fold([{ type: 'opened', key: resultRows(state)[0].key }], state));
+    expect(document).toMatchObject({
+      source: 'Jira',
+      where: 'Support · SUP-2291 · Resolved',
+      link: { label: 'Open in Jira', href: 'https://example.atlassian.net/browse/SUP-2291' },
+      foot: 'Checked against Jira for your access just now.',
+    });
+    const labels = document?.fields.map((row) => row.label) ?? [];
+    expect(labels).toEqual(expect.arrayContaining(['Project', 'Ticket', 'Status']));
+    expect(labels).not.toContain('Source');
+    // What traces the result comes after what the document says of itself.
+    expect(labels.slice(-2)).toEqual(['Reference', 'Match distance']);
+  });
+
+  it('shows every matching passage in the document’s own order, and copies them as one text', () => {
+    const later = hit({ refId: 'SUP-2291#0003', content: 'Comment: confirmed.', score: 0.99 });
+    const state = answered(answer({ hits: [later, hit()] }));
+    const document = openDocument(fold([{ type: 'opened', key: resultRows(state)[0].key }], state));
+    expect(document?.sections.map((section) => section.key)).toEqual([
+      'SUP-2291#0001',
+      'SUP-2291#0003',
+    ]);
+    expect(document?.text.endsWith('Comment: confirmed.')).toBe(true);
+  });
+
+  it('a note is the person’s own, with no tool to open it in', () => {
+    const state = answered();
+    const note = openDocument(fold([{ type: 'opened', key: resultRows(state)[2].key }], state));
+    expect(note).toMatchObject({ link: null, foot: 'Your own note.' });
+  });
+
+  it('Ask about this starts a question naming the document, for the person to finish', () => {
+    const state = answered();
+    const document = openDocument(fold([{ type: 'opened', key: resultRows(state)[0].key }], state));
+    expect(document?.question).toBe(
+      'About “VPN drops after password reset” (Jira, Support · SUP-2291 · Resolved): '
+    );
+  });
+
+  it('a chat that could not be opened says why and leaves the document open', () => {
+    const state = answered();
+    const key = resultRows(state)[0].key;
+    const failed = fold(
+      [
+        { type: 'opened', key },
+        { type: 'askFailed', error: 'Could not reach the server' },
+      ],
+      state
+    );
+    expect(failed.askError).toBe('Could not reach the server');
+    expect(openDocument(failed)).not.toBeNull();
+    expect(fold([{ type: 'closed' }], failed).askError).toBeNull();
+  });
+
+  it('a new answer closes a document open over the old one', () => {
+    const state = answered();
+    const opened = fold([{ type: 'opened', key: resultRows(state)[0].key }], state);
+    const next = fold(
+      [{ type: 'answered', query: 'vpn', result: answer({ hits: [PAGE] }) }],
+      opened
+    );
+    expect(openDocument(next)).toBeNull();
+  });
+});

@@ -23,62 +23,20 @@ import {
   splitQuery,
   relevanceOf,
   type KnowledgeHit,
-  type MatchKind,
-  type Relevance,
 } from '@renkei/knowledge';
 import { parseLogQueryExpr } from '@campfhir/bored-logs';
 import { buildKnowledgeVerifiers, sourceFiltersFor } from '@/lib/mcp-tools/knowledge';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
+import type {
+  KnowledgeSearchFilters,
+  KnowledgeSearchHit,
+  KnowledgeSearchResult,
+} from './search.model';
 
 const MIN_K = 1;
 const MAX_K = 30;
 const DEFAULT_K = 10;
-
-export interface KnowledgeSearchHit {
-  provider: string;
-  refId: string;
-  content: string;
-  metadata: Record<string, unknown>;
-  distance: number;
-  /** Fused rank score, larger is better — what ordered the list. */
-  score: number;
-  /** Which retrieval arm(s) found it; `lexical` means the words matched, not the vector. */
-  matched: MatchKind;
-  /** The item's LLM-extracted search terms; empty when enrichment did not run for it. */
-  keywords: string[];
-  /**
-   * The distance as a grade, computed HERE against the org's configured
-   * cutoff so the client never needs the knowledge package (and the
-   * database client it drags in) to label a result.
-   */
-  relevance: Relevance;
-  /** The source document's own date, when the connector recorded one. */
-  sourceAt: string | null;
-}
-
-/** What the page can narrow by — the same knobs search_knowledge exposes. */
-export interface KnowledgeSearchFilters {
-  /** Source names from KNOWLEDGE_SOURCE_NAMES; empty means everything. */
-  sources?: string[];
-  /** ISO-8601; undated items are excluded when either bound is set. */
-  after?: string;
-  before?: string;
-}
-
-export interface KnowledgeSearchResult {
-  hits: KnowledgeSearchHit[];
-  elided: number;
-  /** Of `elided`, how many the source failed to answer for in time. */
-  unverified?: number;
-  error: string | null;
-  /** The cookie named no live session — the page should send them to sign in. */
-  signedOut?: boolean;
-  /** True when these are the newest items rather than matches for a query. */
-  browsing?: boolean;
-  /** Semantic-only candidates dropped for lying beyond the org's relevance cutoff. */
-  weak?: number;
-}
 
 function toPageHit(hit: KnowledgeHit, maxDistance: number | null): KnowledgeSearchHit {
   return { ...hit, relevance: relevanceOf(hit.distance, maxDistance) };
@@ -202,7 +160,9 @@ export async function searchMyKnowledge(
     query: semanticQuery,
     k: clampedK,
     embedder: knowledge.embedder,
-    maxDistance: knowledge.maxDistance,
+    // Asked for the weaker matches too: nothing is cut at the cutoff, and
+    // each is still graded against it, so they read as weak.
+    maxDistance: filters.weak ? null : knowledge.maxDistance,
     verifiers,
     memberScopes,
     ...(sourceFilters.length > 0 ? { sources: sourceFilters } : {}),
