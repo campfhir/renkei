@@ -145,7 +145,7 @@ describe('expiryNoteText', () => {
       prNumber: 7,
     });
     expect(note).toContain('Stopped watching pull request #7 (acme/site)');
-    expect(note).toContain('Repository settings → Webhooks');
+    expect(note).toContain('Code projects → Targets');
     expect(
       expiryNoteText({ provider: GITHUB, repoFullName: 'acme/site', prNumber: 7 })
     ).not.toContain('webhook');

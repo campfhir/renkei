@@ -127,6 +127,56 @@ describe('firePendingPrWakes', () => {
     expect(calls[0]!.text).toContain('No instruction was given');
   });
 
+  it('a watch the person stopped tells the chat so, after whatever was still waiting', async () => {
+    const chatId = await chatOf(ANN);
+    const subscription = await subscribe(chatId, 42, null);
+    await arrive(subscription, 'run-1', 'pipeline', 'success');
+    await getDataStore().codeProjects.recordPrPipelineEvent({
+      subscriptionId: subscription,
+      providerRunId: 'stopped:now',
+      conclusion: 'stopped',
+      rawPayload: {},
+      actionTaken: null,
+      kind: 'stopped',
+      wakeState: 'pending',
+    });
+    await getDataStore().codeProjects.cancelPrSubscription({
+      provider: 'github',
+      repoFullName: 'acme/site',
+      prNumber: 42,
+      subscriberSubject: ANN,
+    });
+    const { open, calls } = opener();
+
+    expect(await firePendingPrWakes(open)).toBe(1);
+
+    expect(calls).toHaveLength(1);
+    const text = calls[0]!.text;
+    expect(text).toContain('The pipeline “CI” passed.');
+    expect(text).toContain('The person stopped this chat watching pull request #42 (acme/site)');
+    expect(text.indexOf('passed')).toBeLessThan(text.indexOf('The person stopped'));
+  });
+
+  it('a stop with nothing else waiting is the whole note', async () => {
+    const chatId = await chatOf(ANN);
+    const subscription = await subscribe(chatId, 7, 'Fix it when red.');
+    await getDataStore().codeProjects.recordPrPipelineEvent({
+      subscriptionId: subscription,
+      providerRunId: 'stopped:now',
+      conclusion: 'stopped',
+      rawPayload: {},
+      actionTaken: null,
+      kind: 'stopped',
+      wakeState: 'pending',
+    });
+    const { open, calls } = opener();
+
+    expect(await firePendingPrWakes(open)).toBe(1);
+
+    expect(calls[0]!.text).toMatch(/^The person stopped this chat watching pull request #7/);
+    expect(calls[0]!.text).not.toContain('Update on pull request');
+  });
+
   it('a failed pipeline with no instruction is for reporting, until the person’s settings allow a fix', async () => {
     const chatId = await chatOf(ANN);
     const subscription = await subscribe(chatId, 42, null);
