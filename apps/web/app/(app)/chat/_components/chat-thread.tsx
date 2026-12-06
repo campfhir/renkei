@@ -605,6 +605,29 @@ export default function ChatThread({
     };
   }, [running, taskWait, chat.id, state.messages]);
 
+  // Stopping a watch from the indicator has the server tell the chat, in a
+  // note turn of its own (watches/[watchId]/stop): follow that turn, or
+  // take its rows if it has already been answered.
+  const followStoppedWatch = useCallback(async () => {
+    if (runningRef.current) return;
+    const fresh = await chatClient.getChat(chat.id);
+    if (!fresh.data) return;
+    const turn = fresh.data.chat.activeTurn ?? null;
+    if (turn && turn.status === 'running') {
+      dispatch({
+        type: 'snapshot',
+        turn,
+        messages: fresh.data.messages.filter((message) => message.turnId === turn.id),
+      });
+      setActiveTurnId(turn.id);
+      return;
+    }
+    const known = new Set(state.messages.map((message) => message.id));
+    for (const message of fresh.data.messages) {
+      if (!known.has(message.id)) dispatch({ type: 'row', message });
+    }
+  }, [chat.id, state.messages]);
+
   useEffect(() => {
     runningRef.current = running;
     if (running || pendingNotes.current.length === 0) return;
@@ -1550,6 +1573,7 @@ export default function ChatThread({
                   jump={jumpOffered}
                   onJumpToLatest={() => jumpToLatest.current?.()}
                   onShown={setBackgroundShown}
+                  onUnwatched={followStoppedWatch}
                 />
               </div>
 

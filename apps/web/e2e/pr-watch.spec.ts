@@ -23,6 +23,7 @@ import path from 'node:path';
 import { test, expect } from './fixtures';
 import { removeModel, scripted, toolStep } from './support/stub-model';
 import { askAndWait, createChat, createCodeProject, setUpCode } from './support/code-host';
+import { settled } from './support/chat';
 import { hydrated } from './support/settle';
 
 // The stand-in model is staged by an operator.
@@ -94,6 +95,12 @@ test('a chat watching a pull request says so above the message box, and Stop wat
       await page.request.get(`/api/chat/chats/${chatId}/background`)
     ).json();
     expect(background).toMatchObject({ watches: [] });
+    // The chat is told, and answers: a note saying who stopped it, then a reply.
+    await expect(
+      main.getByText('The person stopped this chat watching pull request #1')
+    ).toBeVisible();
+    const told = await settled(page.request, chatId);
+    expect(told.messages.at(-1)?.role).toBe('assistant');
 
     // ── At phone width the pill fits (a watch again, from the chat) ──
     await askAndWait(page.request, chatId, {

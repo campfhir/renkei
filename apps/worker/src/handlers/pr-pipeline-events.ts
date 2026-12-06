@@ -350,6 +350,22 @@ export function createGitHubPrPipelineHandler(): EventHandler {
   };
 }
 
+/**
+ * A Bitbucket delivery matched a watch and nothing came of it. Said out
+ * loud: the event itself reads "processed" on the Events page either way.
+ */
+async function unheard(subscription: SubscriptionRow, what: string, why: string): Promise<void> {
+  logger.warn(
+    `Bitbucket sent a ${what} for pull request #{pr} on {repo}, but ${why}; the watch heard nothing of it`,
+    {
+      component: COMPONENT,
+      ...(await whoIs(subscription.subscriberSubject)),
+      pr: subscription.prNumber,
+      repo: subscription.repoFullName,
+    }
+  );
+}
+
 export function parseBitbucketRepoFullName(payload: Record<string, unknown>): string | null {
   const repository = rec(payload.repository);
   const fullName = typeof repository.full_name === 'string' ? repository.full_name : '';
@@ -377,15 +393,49 @@ export function createBitbucketPrPipelineHandler(): EventHandler {
     if (!repoFullName) return 'skipped';
 
     const candidates = await activeSubscriptions(ATLASSIAN_BITBUCKET, repoFullName, 'pipeline');
-    if (candidates.length === 0) return 'skipped';
+    if (candidates.length === 0) {
+      logger.debug(
+        'Bitbucket reported a build status on {repo}, where no pull request is being watched; skipped',
+        { component: COMPONENT, repo: repoFullName }
+      );
+      return 'skipped';
+    }
 
     for (const subscription of candidates) {
       const access = await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
-      if (!access) continue;
+      if (!access) {
+        await unheard(subscription, 'pipeline status', '{actor} has no live Bitbucket connection');
+        continue;
+      }
       const head = await bitbucketPrHead(access.auth, repoFullName, subscription.prNumber);
-      if (!head) continue;
+      if (!head) {
+        await unheard(
+          subscription,
+          'pipeline status',
+          "Bitbucket would not show the pull request under {actor}'s connection"
+        );
+        continue;
+      }
       const status = await readBitbucketCommitStatus(access.auth, { fullName: repoFullName }, head);
-      if (!status) continue;
+      if (!status) {
+        await unheard(
+          subscription,
+          'pipeline status',
+          "Bitbucket would not show the commit's build statuses under {actor}'s connection"
+        );
+        continue;
+      }
+      logger.info(
+        'Bitbucket reported a build status on {repo}; pull request #{pr}, watched by {actor}, now reads {conclusion}',
+        {
+          component: COMPONENT,
+          ...(await whoIs(subscription.subscriberSubject)),
+          pr: subscription.prNumber,
+          repo: repoFullName,
+          commit: head,
+          conclusion: status.conclusion,
+        }
+      );
       await actOnSubscription(
         ATLASSIAN_BITBUCKET,
         subscription,
@@ -471,14 +521,24 @@ export function createBitbucketPrReviewHandler(): EventHandler {
     if (candidates.length === 0) return 'skipped';
     for (const subscription of candidates) {
       const access = await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
-      if (!access) continue;
+      if (!access) {
+        await unheard(subscription, 'review', '{actor} has no live Bitbucket connection');
+        continue;
+      }
       const review = await getBitbucketReview(
         access.auth,
         { fullName: parsed.repoFullName },
         parsed.prNumber,
         parsed.reviewerUuid
       );
-      if (!review) continue;
+      if (!review) {
+        await unheard(
+          subscription,
+          'review',
+          "Bitbucket would not show the review under {actor}'s connection"
+        );
+        continue;
+      }
       await actOnReview(
         subscription,
         `review:${parsed.reviewerUuid}:${review.state}:${parsed.at}`,

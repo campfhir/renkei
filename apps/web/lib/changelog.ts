@@ -46,6 +46,23 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-06',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'Deployment notices are delivered again',
+        detail:
+          'A failed or finished deployment, a transferred artifact and a finished Fabric definition were not reaching your notifications, and a failed deployment woke no agent. They do now.',
+      },
+      {
+        kind: 'changed',
+        title: 'Stopping a pull request watch tells the chat',
+        detail:
+          'When you press Stop watching above the message box, the chat is told and answers that it is no longer watching the pull request. If it is busy, it is told once it finishes.',
+      },
+    ],
+  },
+  {
     date: '2026-12-05',
     entries: [
       {

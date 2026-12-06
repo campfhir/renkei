@@ -39,8 +39,8 @@ export function expiryNoteText(watch: {
     `Stopped watching pull request #${watch.prNumber} (${watch.repoFullName}): nothing arrived ` +
     'for it in a week.' +
     (watch.provider === ATLASSIAN_BITBUCKET
-      ? ' If its pipeline did run, the repository has no webhook to Renkei sending build status ' +
-        '(Repository settings → Webhooks).'
+      ? ' If its pipeline did run, the workspace has no webhook to Renkei sending build status: ' +
+        'an operator registers it under Code projects → Targets.'
       : '') +
     ' Ask here to watch it again.'
   );
