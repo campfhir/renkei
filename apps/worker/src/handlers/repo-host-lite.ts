@@ -48,12 +48,18 @@ function runConclusion(status: string, conclusion: string): PipelineConclusion {
   return 'other';
 }
 
-/** A workflow run as GitHub reports it: its conclusion, the workflow's name and the run's page. */
+/** A workflow run as GitHub reports it: its conclusion, the workflow's name, the run's page and which attempt it is. */
 export async function readGitHubWorkflowRun(
   auth: AuthedFetch,
   target: RepoTarget,
   runId: string
-): Promise<{ conclusion: PipelineConclusion; name: string; url: string } | null> {
+): Promise<{
+  conclusion: PipelineConclusion;
+  name: string;
+  url: string;
+  /** 1 for a first run; a re-run keeps the run's id and counts up. */
+  attempt: number;
+} | null> {
   const response = await auth(
     `https://api.github.com/repos/${target.fullName}/actions/runs/${runId}`,
     {
@@ -67,6 +73,7 @@ export async function readGitHubWorkflowRun(
     conclusion: runConclusion(text(record.status), text(record.conclusion)),
     name: text(record.name),
     url: text(record.html_url),
+    attempt: typeof record.run_attempt === 'number' ? record.run_attempt : 1,
   };
 }
 
@@ -138,21 +145,41 @@ const BITBUCKET_HEADERS: Record<string, string> = { Accept: 'application/json' }
  * SUCCESSFUL statuses (and none pending) is "success". No statuses at
  * all reads as "pending" rather than guessing.
  */
-export async function getBitbucketCommitStatusConclusion(
+/** Where a commit's build statuses stand, and when the last of them changed. */
+export interface BitbucketCommitStatus {
+  conclusion: PipelineConclusion;
+  /**
+   * The latest `updated_on` among the statuses ('' with none): what tells
+   * a second run on the same commit from the first.
+   */
+  updatedOn: string;
+}
+
+export async function readBitbucketCommitStatus(
   auth: AuthedFetch,
   target: RepoTarget,
   commitHash: string
-): Promise<PipelineConclusion | null> {
+): Promise<BitbucketCommitStatus | null> {
   const response = await auth(
     `https://api.bitbucket.org/2.0/repositories/${target.fullName}/commit/${encodeURIComponent(commitHash)}/statuses?pagelen=50`,
     { headers: BITBUCKET_HEADERS }
   );
   if (!response.ok) return null;
   const body: unknown = await response.json().catch(() => null);
-  const states = arr(rec(body).values).map((value) => {
-    const state = rec(value).state;
-    return typeof state === 'string' ? state.toUpperCase() : '';
-  });
+  const statuses = arr(rec(body).values).map(rec);
+  const states = statuses.map((status) => text(status.state).toUpperCase());
+  // ISO timestamps from one host compare as text.
+  const updatedOn =
+    statuses
+      .map((status) => text(status.updated_on))
+      .sort()
+      .pop() ?? '';
+  const conclusion = bitbucketConclusion(states);
+  return { conclusion, updatedOn };
+}
+
+/** The states of a commit's build statuses, folded into one conclusion. */
+export function bitbucketConclusion(states: string[]): PipelineConclusion {
   if (states.length === 0) return 'pending';
   if (states.some((state) => state === 'INPROGRESS')) return 'running';
   if (states.some((state) => state === 'FAILED' || state === 'STOPPED')) return 'failure';

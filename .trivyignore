@@ -35,6 +35,10 @@ CVE-2026-102554 exp:2026-12-30
 # Listed 2026-12-03; review by 2027-01-02: bump SALESFORCE_CLI_VERSION
 # once a release bundles an npm with tar >= 8.0.2 and delete these lines,
 # or renew with what is still waited on.
+# Added 2026-12-06: CVE-2026-140229, published after the others against
+# the same copy and fixed only in tar 8.0.0 too; 7.5.24 is still the last
+# 7.x release, and the CLI's latest-rc (2.161.16) bundles the same npm.
+CVE-2026-140229 exp:2027-01-02
 CVE-2026-140230 exp:2027-01-02
 CVE-2026-140231 exp:2027-01-02
 CVE-2026-140234 exp:2027-01-02

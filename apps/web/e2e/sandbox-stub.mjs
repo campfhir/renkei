@@ -1681,6 +1681,17 @@ function handleCiRunners(request, url, response) {
       return error(response, 401, 'unauthorized');
     return json(response, 200, { pagelen: 100, values: CI_RUNNERS.bitbucket });
   }
+  // The workspace's webhooks, as the Targets page reads them with the
+  // service account: none registered. Registering one is not stood in for
+  // (the press comes back refused), so nothing is kept here.
+  if (
+    request.method === 'GET' &&
+    /^\/bitbucket\/2\.0\/workspaces\/e2e-ci-[^/]+\/hooks$/.test(url.pathname)
+  ) {
+    if (request.headers.authorization !== `Bearer ${BITBUCKET_CONSUMER_TOKEN}`)
+      return error(response, 401, 'unauthorized');
+    return json(response, 200, { pagelen: 100, values: [] });
+  }
   return null;
 }
 

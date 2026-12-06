@@ -70,10 +70,10 @@ const ROUTES: Route[] = [
     path: `/api/webhooks/bitbucket`,
     params: { accountId: ACCOUNT },
     validHeaders: {
-      'x-renkei-webhook-secret': 'shared',
+      'x-hub-signature': `sha256=${HEX64}`,
       'x-event-key': 'repo:commit_status_updated',
     },
-    malformedHeaders: { 'x-renkei-webhook-secret': 'x'.repeat(513) },
+    malformedHeaders: { 'x-hub-signature': 'sha256=not-hex' },
   },
   {
     name: 'zoom',

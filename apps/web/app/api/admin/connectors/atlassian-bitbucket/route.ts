@@ -68,7 +68,6 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     redirectUri:
       typeof config?.settings.redirectUri === 'string' ? config.settings.redirectUri : null,
     hasClientSecret: Boolean(config?.secrets.clientSecret),
-    hasWebhookSecret: Boolean(config?.secrets.webhookSecret),
   });
 }
 
@@ -82,7 +81,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   if (!isRecord(body)) {
     return NextResponse.json({ error: 'JSON body required' }, { status: 400 });
   }
-  const { clientId, clientSecret, webhookSecret } = body;
+  const { clientId, clientSecret } = body;
   if (typeof clientId !== 'string' || clientId.length === 0) {
     return NextResponse.json({ error: 'clientId is required' }, { status: 400 });
   }
@@ -123,16 +122,10 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       { status: 400 }
     );
   }
-  // Optional: verifies inbound webhook deliveries
-  // (app/api/webhooks/bitbucket/route.ts) — a repo webhook is
-  // registered by hand in Bitbucket's own repository settings with this
-  // same value as an `X-Renkei-Webhook-Secret` header (or, for older
-  // registrations, a `?secret=` query parameter), since Bitbucket Cloud
-  // does not sign deliveries the way GitHub Apps do.
-  const mergedWebhookSecret =
-    typeof webhookSecret === 'string' && webhookSecret.length > 0
-      ? webhookSecret
-      : storedSecrets.webhookSecret;
+  // The webhook secret is not this form's: it is made when the workspace's
+  // webhook is registered from the Targets page
+  // (api/admin/ci-accounts/bitbucket/webhook), and kept across saves here.
+  const keptWebhookSecret = storedSecrets.webhookSecret;
 
   const settings: Record<string, unknown> = { clientId, scopes };
   if (redirectUri) settings.redirectUri = redirectUri;
@@ -144,7 +137,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       settings,
       secrets: {
         clientSecret: mergedClientSecret,
-        ...(mergedWebhookSecret ? { webhookSecret: mergedWebhookSecret } : {}),
+        ...(keptWebhookSecret ? { webhookSecret: keptWebhookSecret } : {}),
       },
     },
     keyResult.val

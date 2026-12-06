@@ -20,12 +20,9 @@ import ScopePicker from '@/components/scope-picker';
 import ExternalLink from '@/components/external-link';
 import {
   appRegistrationReducer,
-  BITBUCKET_WEBHOOK_HEADER,
-  BITBUCKET_WEBHOOK_LEGACY_QUERY,
   initialAppRegistration,
   saveBody,
   secretField,
-  webhookSecretField,
   type AppRegistrationConfig,
   type AppRegistrationSpec,
 } from './app-registration-form.model';
@@ -137,7 +134,6 @@ export function AtlassianBitbucketForm({ origin }: { origin: string | null }) {
           old choices until they reconnect.
         </>
       }
-      showWebhookSecret
     />
   );
 }
@@ -158,7 +154,6 @@ function AtlassianAppForm({
   alwaysScope = ATLASSIAN_OFFLINE_SCOPE,
   intro,
   scopeHint,
-  showWebhookSecret = false,
 }: {
   origin: string | null;
   connector: string;
@@ -171,14 +166,6 @@ function AtlassianAppForm({
   intro?: ReactNode;
   /** Replaces the default ceiling hint under the scope picker. */
   scopeHint?: ReactNode;
-  /**
-   * Bitbucket only: a shared secret checked against the
-   * `X-Renkei-Webhook-Secret` header (or, for older registrations, a
-   * `?secret=` query parameter) of a repo webhook someone registers by hand
-   * pointing at app/api/webhooks/bitbucket/route.ts — Bitbucket
-   * Cloud has no HMAC-signed delivery the way a GitHub App does.
-   */
-  showWebhookSecret?: boolean;
 }) {
   const url = `/api/admin/connectors/${connector}`;
   const [state, reload] = useConnectorConfig<AppRegistrationConfig>(url);
@@ -187,9 +174,8 @@ function AtlassianAppForm({
       options,
       alwaysScopes: [alwaysScope],
       redirectUri: true,
-      webhookSecret: showWebhookSecret,
     }),
-    [options, alwaysScope, showWebhookSecret]
+    [options, alwaysScope]
   );
   const reducer = useMemo(() => appRegistrationReducer(spec), [spec]);
   const [form, dispatch] = useReducer(reducer, spec, initialAppRegistration);
@@ -228,7 +214,6 @@ function AtlassianAppForm({
   }
   const config = state.data;
   const secret = secretField(Boolean(config?.hasClientSecret));
-  const webhook = webhookSecretField(config);
 
   return (
     <Card
@@ -281,39 +266,6 @@ function AtlassianAppForm({
             <p className={hintClass}>A secret is stored but never shown; leave blank to keep it.</p>
           )}
         </div>
-        {showWebhookSecret && (
-          <div>
-            <label htmlFor={`${connector}-webhook-secret`} className={labelClass}>
-              Webhook secret <span className="font-normal text-gray-500">(optional)</span>
-            </label>
-            <input
-              id={`${connector}-webhook-secret`}
-              type="password"
-              value={fields.webhookSecret}
-              onChange={(e) => dispatch({ type: 'edit', patch: { webhookSecret: e.target.value } })}
-              placeholder={webhook.placeholder}
-              className={`${inputClass} font-mono`}
-            />
-            {webhook.hint === 'stored' ? (
-              <p className={hintClass}>
-                A secret is stored but never shown; leave blank to keep it.
-              </p>
-            ) : (
-              <p className={hintClass}>
-                Set this to the same value a repo webhook sends (Repository settings → Webhooks →
-                add one pointing at{' '}
-                <code className="font-mono">/api/webhooks/bitbucket/&lt;tenant id&gt;</code> with a
-                request header{' '}
-                <code className="font-mono">{BITBUCKET_WEBHOOK_HEADER}: &lt;this value&gt;</code>)
-                to turn on pull request pipeline subscriptions for Bitbucket repositories. Putting
-                the value in the URL as{' '}
-                <code className="font-mono">{BITBUCKET_WEBHOOK_LEGACY_QUERY}</code> still works for
-                webhooks registered that way, but a URL is copied and logged in more places than a
-                header, so prefer the header.
-              </p>
-            )}
-          </div>
-        )}
         <div>
           <fieldset>
             <legend className={labelClass}>What users may grant</legend>
