@@ -51,7 +51,7 @@ export function bitbucketWebhookUrl(origin: string): string {
   return `${origin.replace(/\/+$/, '')}/api/webhooks/bitbucket`;
 }
 
-/** A URL without its query: a webhook added by hand may carry `?secret=`. */
+/** A URL without its query or trailing slash: the same address, however it was written. */
 function withoutQuery(url: string): string {
   return url.split('?')[0].replace(/\/+$/, '');
 }

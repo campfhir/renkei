@@ -1,3 +1,4 @@
+import { BITBUCKET_WEBHOOK_EVENTS } from '@/lib/bitbucket-webhook';
 import type { BitbucketAccount } from './accounts';
 import { forgetRunners } from './runners';
 import {
@@ -11,11 +12,7 @@ import {
 const ORIGIN = 'https://renkei.example.com';
 const URL_HERE = `${ORIGIN}/api/webhooks/bitbucket`;
 const API = 'https://api.bitbucket.org/2.0';
-const EVENTS = [
-  'repo:commit_status_updated',
-  'pullrequest:approved',
-  'pullrequest:changes_request_created',
-];
+const EVENTS = [...BITBUCKET_WEBHOOK_EVENTS];
 const COMPLETE = { uuid: '{hook-1}', url: URL_HERE, active: true, events: EVENTS };
 
 const ACCOUNT: BitbucketAccount = {
@@ -66,7 +63,7 @@ describe('hookToHere', () => {
     expect(hookToHere([hooks[0]], URL_HERE)).toBeNull();
   });
 
-  it('counts one added by hand with ?secret= in its address', () => {
+  it('counts one whose address carries a query', () => {
     expect(hookToHere([{ ...COMPLETE, url: `${URL_HERE}?secret=abc` }], URL_HERE)?.uid).toBe(
       '{hook-1}'
     );
@@ -75,6 +72,11 @@ describe('hookToHere', () => {
   it('is incomplete when switched off or missing an event Renkei queues', () => {
     expect(hookToHere([{ ...COMPLETE, active: false }], URL_HERE)?.complete).toBe(false);
     expect(hookToHere([{ ...COMPLETE, events: ['repo:push'] }], URL_HERE)?.complete).toBe(false);
+  });
+
+  it('is incomplete with only the events acted on: the rest of a pull request’s life is asked for too', () => {
+    const acted = EVENTS.filter((key) => !key.startsWith('pullrequest:comment_'));
+    expect(hookToHere([{ ...COMPLETE, events: acted }], URL_HERE)?.complete).toBe(false);
   });
 });
 

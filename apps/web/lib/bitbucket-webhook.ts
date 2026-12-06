@@ -1,55 +1,53 @@
 /**
- * Bitbucket webhook delivery verification
- * (app/api/webhooks/bitbucket/route.ts), against the webhook secret
- * stored on the Bitbucket connector. A delivery proves itself one of two
- * ways.
+ * Bitbucket webhook deliveries (app/api/webhooks/bitbucket/route.ts):
+ * which events the workspace webhook asks for, which of them are acted
+ * on, and how a delivery proves itself.
  *
- * A webhook Renkei registered itself (lib/ci/workspace-webhook.ts)
- * is created with that secret, and Bitbucket then signs each delivery:
- * `X-Hub-Signature: sha256=<hex HMAC-SHA256 of the raw body>`.
- *
- * A webhook registered by hand in Bitbucket's settings usually has no
- * secret of its own, so it carries the shared value instead, preferably in the `X-Renkei-Webhook-Secret` request
- * header (Bitbucket Cloud lets a webhook carry custom headers), and for
- * compatibility with webhooks registered before the header existed, as a
- * `?secret=` query parameter. The header is preferred because a URL is
- * copied, logged and shown in more places than a header ever is — the
- * proxy's request log redacts webhook queries for exactly that reason
- * (lib/request-log-redaction.ts).
+ * The one way a Bitbucket webhook reaches Renkei is the workspace webhook
+ * registered from the Targets page (lib/ci/workspace-webhook.ts). It is
+ * created with the Bitbucket connector's webhook secret, so Bitbucket
+ * signs each delivery: `X-Hub-Signature: sha256=<hex HMAC-SHA256 of the
+ * raw body>`. A delivery without that signature is refused; a webhook
+ * added by hand in Bitbucket's settings, carrying the secret itself in a
+ * header or its address, is no longer taken.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-/** The event keys the route queues, and so the ones a registered webhook asks for. */
-export const BITBUCKET_WEBHOOK_EVENTS = [
+/**
+ * The events acted on (apps/worker/src/handlers/pr-pipeline-events.ts): a
+ * build status appearing or changing on a commit, and a review.
+ */
+export const BITBUCKET_QUEUED_EVENTS = [
+  'repo:commit_status_created',
   'repo:commit_status_updated',
   'pullrequest:approved',
   'pullrequest:changes_request_created',
 ] as const;
 
+/**
+ * The events the workspace webhook asks Bitbucket for: those acted on,
+ * and the rest of a pull request's life — opened, updated, merged,
+ * declined, a review taken back, comments — which arrive, are
+ * acknowledged and dropped until something is built on them. Asking for
+ * them now means a registered webhook need not be registered again then.
+ */
+export const BITBUCKET_WEBHOOK_EVENTS = [
+  ...BITBUCKET_QUEUED_EVENTS,
+  'pullrequest:created',
+  'pullrequest:updated',
+  'pullrequest:unapproved',
+  'pullrequest:changes_request_removed',
+  'pullrequest:fulfilled',
+  'pullrequest:rejected',
+  'pullrequest:comment_created',
+  'pullrequest:comment_updated',
+  'pullrequest:comment_deleted',
+] as const;
+
 export const BITBUCKET_SIGNATURE_HEADER = 'x-hub-signature';
 
-export const BITBUCKET_WEBHOOK_SECRET_HEADER = 'x-renkei-webhook-secret';
-
-/** The secret a delivery presented: header first, then the legacy query parameter. */
-export function presentedBitbucketSecret(
-  headers: Headers,
-  searchParams: URLSearchParams
-): string | null {
-  const fromHeader = headers.get(BITBUCKET_WEBHOOK_SECRET_HEADER);
-  if (fromHeader) return fromHeader;
-  return searchParams.get('secret');
-}
-
-export function verifyBitbucketSecret(provided: string | null, secret: string): boolean {
-  if (!provided || !secret) return false;
-  const left = Buffer.from(provided, 'utf8');
-  const right = Buffer.from(secret, 'utf8');
-  if (left.byteLength !== right.byteLength) return false;
-  return timingSafeEqual(left, right);
-}
-
-/** Bitbucket's own signature over the raw body, for a webhook that has a secret. */
+/** Bitbucket's signature over the raw body, under the webhook's secret. */
 export function verifyBitbucketSignature(
   rawBody: string,
   signatureHeader: string | null,

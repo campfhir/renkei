@@ -1,8 +1,8 @@
 /**
  * How a Bitbucket delivery proves itself to the webhook route: Bitbucket's
- * own signature (a webhook Renkei registered, which has the secret) or the
- * shared secret in a header (one added by hand). Either is enough; neither
- * is a 401 and nothing is queued.
+ * signature under the connector's webhook secret, and nothing else — the
+ * secret carried in a header, as a webhook added by hand once did, is
+ * refused. And which events are queued: the rest are acknowledged.
  */
 
 const mockEnqueue = jest.fn();
@@ -68,18 +68,22 @@ it('refuses a delivery signed with another secret', async () => {
   expect(mockEnqueue).not.toHaveBeenCalled();
 });
 
-it('still queues a hand-made webhook’s delivery carrying the secret in its header', async () => {
+it('refuses a hand-made webhook’s delivery carrying the secret itself, before reading the connector', async () => {
   const response = await deliver({ 'x-renkei-webhook-secret': SECRET });
-  expect(response.status).toBe(200);
-  expect(mockEnqueue).toHaveBeenCalledTimes(1);
+  expect(response.status).toBe(401);
+  expect(mockReadConfig).not.toHaveBeenCalled();
+  expect(mockEnqueue).not.toHaveBeenCalled();
 });
 
-it('accepts the header secret beside a signature made with the webhook’s own, different secret', async () => {
+it('queues a build status as it first appears', async () => {
   const response = await deliver({
-    'x-hub-signature': sign(BODY, 'the-hooks-own-secret'),
-    'x-renkei-webhook-secret': SECRET,
+    'x-hub-signature': sign(BODY, SECRET),
+    'x-event-key': 'repo:commit_status_created',
   });
   expect(response.status).toBe(200);
+  expect(mockEnqueue).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'repo:commit_status_created' })
+  );
 });
 
 it('refuses a signature of the wrong shape before reading the connector', async () => {
@@ -88,11 +92,11 @@ it('refuses a signature of the wrong shape before reading the connector', async 
   expect(mockReadConfig).not.toHaveBeenCalled();
 });
 
-it('acknowledges an event it does not queue', async () => {
+it('acknowledges a comment the webhook also sends, without queueing it', async () => {
   const response = await deliver({
     'x-hub-signature': sign(BODY, SECRET),
-    'x-event-key': 'repo:push',
+    'x-event-key': 'pullrequest:comment_created',
   });
-  expect(await response.json()).toEqual({ accepted: true, ignored: 'repo:push' });
+  expect(await response.json()).toEqual({ accepted: true, ignored: 'pullrequest:comment_created' });
   expect(mockEnqueue).not.toHaveBeenCalled();
 });

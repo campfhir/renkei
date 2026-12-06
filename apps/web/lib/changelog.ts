@@ -52,7 +52,13 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'added',
         title: "Register Bitbucket's webhook for a whole workspace, from Targets",
         detail:
-          "Pull request watches on Bitbucket no longer need a webhook added by hand to every repository. Under Code projects › Targets, the Bitbucket service account registers one webhook for its workspace with a single press; it covers every repository in the workspace, including ones added later. The account needs credentials of its own (an OAuth consumer, a workspace access token or a bot account's API token) with the Webhooks permission and an owner's standing on the workspace, so nobody's personal Bitbucket connection carries that permission. Webhooks already added by hand keep working.",
+          "Pull request watches on Bitbucket no longer need a webhook added by hand to every repository. Under Code projects › Targets, the Bitbucket service account registers one webhook for its workspace with a single press; it covers every repository in the workspace, including ones added later. The account needs credentials of its own (an OAuth consumer, a workspace access token or a bot account's API token) with the Webhooks permission and an owner's standing on the workspace, so nobody's personal Bitbucket connection carries that permission. This is now the only way: a webhook added by hand in a repository's settings is no longer accepted, and the webhook secret is no longer typed on the Bitbucket connector.",
+      },
+      {
+        kind: 'fixed',
+        title: 'A watched pull request hears how its pipeline ended, every time',
+        detail:
+          'On Bitbucket, a chat watching a pull request could miss the result when the pipeline was still running the first time Renkei looked, or when a build tool reported only its final status. And on both Bitbucket and GitHub, running the pipeline again on the same commit never reached the chat. Each of these now wakes the chat with the outcome.',
       },
       {
         kind: 'added',

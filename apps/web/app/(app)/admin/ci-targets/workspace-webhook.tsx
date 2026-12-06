@@ -61,9 +61,9 @@ export function WorkspaceWebhook() {
       </div>
       <p className="text-xs text-gray-500">
         Chats watching a pull request hear about its pipeline and reviews through one webhook on the
-        workspace, covering every repository in it. The account registers it, so it needs the
-        Webhooks permission with read access to repositories and pull requests, and an owner’s
-        standing on the workspace.
+        workspace, covering every repository in it; registering it here is the only way to set it
+        up. The account registers it, so it needs the Webhooks permission with read access to
+        repositories and pull requests, and an owner’s standing on the workspace.
       </p>
       {trouble ? (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
