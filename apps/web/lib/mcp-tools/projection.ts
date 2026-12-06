@@ -15,7 +15,7 @@ import { withinInstances } from '@/lib/connectors/instance-keys';
 import { provisionedConnectorsFor, type ConnectorAvailability } from './registry';
 
 export function buildProjection(input: {
-  settings: Pick<OrgSettings, 'readOnly' | 'disabledConnectors'>;
+  settings: Pick<OrgSettings, 'readOnly' | 'disabledConnectors' | 'disabledTools'>;
   availability: ConnectorAvailability;
   /** The caller's renkei roles; empty when unknown, which hides role-gated tools. */
   roles: readonly string[];
@@ -30,7 +30,9 @@ export function buildProjection(input: {
       // narrowing the scope ceiling, this touches no grant, so flipping it
       // back restores the tools without anyone reconnecting.
       disabledConnectors: input.settings.disabledConnectors,
-      disabledCapabilities: [],
+      // Single tools an admin unticked on a connector's setup page. A tool's
+      // capability id is its name.
+      disabledCapabilities: input.settings.disabledTools,
       // Connectors scoped to an audience; the caller's share is resolved
       // from their recorded identity, never their token.
       restrictedConnectors: input.audience.restrictedConnectors,

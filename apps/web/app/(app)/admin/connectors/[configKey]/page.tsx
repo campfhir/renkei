@@ -15,6 +15,7 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass, Notice } from '@renkei/ui';
 import { ZOOM } from '@renkei/provider-grants';
 import { ZOOM_CONNECTOR } from '@/lib/zoom-app';
+import { POWERBI_CONNECTOR } from '@/lib/powerbi-app';
 import { missingScopesFor } from '@/lib/connectors/missing-scopes';
 import { instanceKey } from '@/lib/connectors/instance-keys';
 import { listSalesforceConnectors } from '@/lib/salesforce-app';
@@ -78,8 +79,11 @@ export default async function AdminConnectorPage({
         .join(', '),
     }));
 
+  // Power BI's setup lays its tools beside the scopes they need, and takes the room.
+  const width = configKey === POWERBI_CONNECTOR ? 'max-w-5xl' : 'max-w-3xl';
+
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className={`${width} space-y-6`}>
       <div>
         <div className="mb-1 flex items-center gap-2">
           <BackLink href={`/admin/connectors`} label="All connectors" />
