@@ -6,6 +6,10 @@ built from it without reading this repository. Code is quoted from
 `apps/web` unless a path says otherwise; excerpts are trimmed, never
 reworded.
 
+The new project is assumed to use one client on one Atlassian API token
+(section 6). Where sections 1 to 5 speak of grants and scopes, they
+describe Renkei today; none of that carries over.
+
 Contents
 
 1. The shape of the feature
@@ -13,7 +17,7 @@ Contents
 3. Proposing: how a request in names becomes operations by id
 4. Approving: the route, the gate, the queue
 5. The apply job
-6. The HTTP client and the three credentials
+6. The HTTP client: one API token
 7. The nine kinds: payload, re-checks, Jira calls
 8. Every Jira endpoint the feature touches
 9. What a CLI has to carry over, and what it can drop
@@ -41,7 +45,7 @@ page and the results), `read*Payload` (parse the stored JSON or return
 null), and `apply*`. The dispatcher is `applyChangeRequest` in
 `lib/jira-admin/apply.ts`.
 
-| Kind               | Module               | Credential it writes on                    |
+| Kind               | Module               | Credential it writes on today              |
 | ------------------ | -------------------- | ------------------------------------------ |
 | `field_options`    | `field-options.ts`   | Jira Administration OAuth grant            |
 | `create_space`     | `space-creation.ts`  | Jira Administration OAuth grant            |
@@ -543,7 +547,60 @@ carries on to the next rule after a failure.
 
 ---
 
-## 6. The HTTP client and the three credentials
+## 6. The HTTP client: one API token
+
+### In the new project
+
+One client, one credential: an Atlassian API token for a dedicated
+account, sent as HTTP Basic on every call. No OAuth app, so no scopes of
+either kind; what the account may do in Jira is the only limit.
+
+```ts
+interface JiraAccess {
+  siteUrl: string; // https://x.atlassian.net
+  cloudId: string; // the Automation base and ARIs are keyed by it
+  email: string; // the Basic user name
+  token: string; // from the environment, never from a file
+  accountId: string; // from /myself; a new automation rule's actor and author
+}
+```
+
+| Paths                                     | Base                                                         |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `/rest/api/3/…`, `/rest/servicedeskapi/…` | `{siteUrl}`                                                  |
+| `/rest/v1/rule…` (automation)             | `https://api.atlassian.com/automation/public/jira/{cloudId}` |
+
+Every call: `Authorization: Basic base64(email:token)`,
+`Accept: application/json`, and `Content-Type: application/json` only with
+a body. Creating a request type also sends `X-ExperimentalApi: opt-in`.
+
+Configuration, from the pipeline environment's variables: the site URL,
+the email, and the token as a secret. The cloud id can be given or looked
+up once from the site (`GET {siteUrl}/_edge/tenant_info` answers
+`{ cloudId }`).
+
+A preflight replaces the scope gate (`jira whoami`):
+
+- `GET /rest/api/3/myself` proves the token and gives `accountId`.
+- `GET /rest/api/3/mypermissions?permissions=ADMINISTER,ADMINISTER_PROJECTS`
+  says whether the account holds Administer Jira, which Jira checks on
+  site configuration, and Administer Projects.
+
+Without scopes the two refusals read plainly: a 401 is the token or the
+email, a 403 is the account's permissions in Jira.
+
+Because nothing narrows the token, the account is the control. Keep the
+admin account's token on the protected deploy environment only, and give
+pull request checks the token of an account without admin rights, so a
+plan cannot write.
+
+Not verified in this repository: that Basic auth with an API token is
+accepted on `/rest/api/3` and `/rest/servicedeskapi` at the site URL
+(Renkei uses OAuth for those), and the `tenant_info` lookup. The
+Automation API on an API token is what Renkei does today. Check the first
+two against the site before building on them.
+
+### In Renkei today, for reference
 
 `lib/mcp-tools/jira-admin/client.ts`. Everything goes through one function;
 the access object says where and as whom.
@@ -564,6 +621,9 @@ export type JiraAdminResult =
   | { ok: false; error: string; status?: number }; // status absent when Jira was unreachable
 ```
 
+Renkei holds three credentials per person, which the new client replaces
+with the one above:
+
 | Credential                                                 | Base URL                                                     | Auth                | Used for                               |
 | ---------------------------------------------------------- | ------------------------------------------------------------ | ------------------- | -------------------------------------- |
 | Jira Administration grant (OAuth 3LO, classic scopes)      | `https://api.atlassian.com/ex/jira/{cloudId}`                | Bearer              | `/rest/api/3/…` configuration          |
@@ -572,13 +632,10 @@ export type JiraAdminResult =
 
 Why three: a classic-scope app cannot carry the granular scope creating a
 request type needs, and Atlassian's Automation API states "Forge and OAuth2
-apps cannot access this REST resource".
+apps cannot access this REST resource". Both reasons are about OAuth apps
+and neither applies to an API token.
 
-Classic scopes on the admin grant: `read:jira-work`, `read:jira-user`,
-`manage:jira-configuration`, `manage:jira-project`. JSM scopes:
-`read:servicedesk:jira-service-management`,
-`read:requesttype:jira-service-management`,
-`write:requesttype:jira-service-management`.
+The request function's behaviour is worth keeping as it is.
 
 What the request function does (`jiraAdminRequest`):
 
@@ -950,7 +1007,7 @@ export interface RequestTypePayload {
 }
 ```
 
-Apply, on the JSM grant:
+Apply (on the JSM grant today; the one client in the CLI):
 `GET /rest/servicedeskapi/servicedesk/{id}/requesttype?limit=100&includeHiddenRequestTypesInSearch=true&searchQuery={name}`
 (a name taken now is a failure), then
 
@@ -976,7 +1033,7 @@ until an admin groups it in Project settings.
 
 ### 7.7 `automation_state`, `automation_rule`, `automation_run`
 
-All on the API token, against the Automation base.
+All against the Automation base, the only kinds that use it.
 
 ```ts
 export interface AutomationStatePayload {
@@ -1078,6 +1135,8 @@ declines it with a note.
 
 ## 8. Every Jira endpoint the feature touches
 
+On the site URL unless marked as the Automation base.
+
 Writes (all at apply time):
 
 ```
@@ -1101,11 +1160,11 @@ POST   /rest/api/3/project
 POST   /rest/api/3/project/{key}/role/{roleId}
 POST   /rest/api/3/component
 POST   /rest/api/3/version
-POST   /rest/servicedeskapi/servicedesk/{id}/requesttype          (JSM grant, X-ExperimentalApi: opt-in)
-POST   /rest/v1/rule                                              (API token)
-PUT    /rest/v1/rule/{uuid}                                       (API token)
-PUT    /rest/v1/rule/{uuid}/state                                 (API token)
-POST   /rest/v1/rule/manual/{uuid}/invocation                     (API token)
+POST   /rest/servicedeskapi/servicedesk/{id}/requesttype          (X-ExperimentalApi: opt-in)
+POST   /rest/v1/rule                                              (Automation base)
+PUT    /rest/v1/rule/{uuid}                                       (Automation base)
+PUT    /rest/v1/rule/{uuid}/state                                 (Automation base)
+POST   /rest/v1/rule/manual/{uuid}/invocation                     (Automation base)
 ```
 
 Reads (planning and the re-checks at apply):
@@ -1138,10 +1197,10 @@ GET  /rest/api/3/workflows/search?queryString=
 GET  /rest/api/3/fieldconfigurationscheme?id=   /fieldconfigurationscheme/project?projectId=
 GET  /rest/api/3/permissionscheme/{id}   /notificationscheme/{id}
 GET  /rest/api/3/issue/{key}?fields=id
-GET  /rest/servicedeskapi/servicedesk/{key}                       (JSM grant)
-GET  /rest/servicedeskapi/servicedesk/{id}/requesttype            (JSM grant)
-POST /rest/v1/rule/summary                                        (API token)
-GET  /rest/v1/rule/{uuid}?redactSensitiveFields=true              (API token)
+GET  /rest/servicedeskapi/servicedesk/{key}
+GET  /rest/servicedeskapi/servicedesk/{id}/requesttype
+POST /rest/v1/rule/summary                                        (Automation base)
+GET  /rest/v1/rule/{uuid}?redactSensitiveFields=true              (Automation base)
 ```
 
 ---
@@ -1172,16 +1231,9 @@ GET  /rest/v1/rule/{uuid}?redactSensitiveFields=true              (API token)
 
 **Changes shape**
 
-- **Credentials.** The three grants collapse to one: an Atlassian API
-  token over Basic auth is what the Automation API already requires, and
-  Atlassian accepts the same token for `/rest/api/3` and
-  `/rest/servicedeskapi` on `https://{site}.atlassian.net` (not verified
-  in this repository, which uses OAuth for those two). The Automation API
-  keeps its own base, `https://api.atlassian.com/automation/public/jira/{cloudId}`,
-  so the CLI needs the site's cloud id as well as its URL. The scope gate
-  goes away; what is left is
-  the account's own permissions (Administer Jira, Administer Projects),
-  which `GET /mypermissions` reports up front.
+- **Credentials.** One API token client (section 6) in place of three
+  grants. The scope gate goes away; the preflight on the account's own
+  permissions takes its place.
 - **Who acts.** Today the change runs as the approving operator. In a
   pipeline it runs as a service account, and the pull request's approval
   is the record of who agreed.
@@ -1218,11 +1270,12 @@ jira requesttype ensure <name> --space K --work-type T
 jira automation push <rule.json> [--spaces K,…] [--enabled]     # create or update by name
 jira automation state <rule…> --enabled|--disabled
 jira automation run <rule> <ISSUE-1 …>
+jira whoami                                                      # the account and what it may administer
 jira pull <space>                                                # export what is there, to start a repository from
 jira apply <dir>                                                 # every file in a directory, in a fixed order
 ```
 
 With that, the pipeline building block is thin: install the CLI, read the
-site and token from the environment's variables, run `jira apply --plan`
+site, email and token from the environment's variables, run `jira apply --plan`
 on a pull request and `jira apply` on merge, the way the two Salesforce
 blocks wrap `sf`.
