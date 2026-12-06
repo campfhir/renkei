@@ -6,7 +6,10 @@
 
 import {
   busyLabel,
+  eventRows,
   initialWorkspaceWebhook,
+  onBitbucket,
+  sentCount,
   pressOffered,
   problem,
   statusBadge,
@@ -15,8 +18,21 @@ import {
   type WorkspaceWebhookAction,
 } from './workspace-webhook.model';
 
-const MISSING: WorkspaceWebhook = { workspace: 'acme', status: 'missing' };
-const REGISTERED: WorkspaceWebhook = { workspace: 'acme', status: 'registered' };
+const EVENTS = [
+  { key: 'repo:commit_status_updated', acted: true, description: 'A build status changed' },
+  { key: 'pullrequest:comment_created', acted: false, description: '' },
+];
+const BASE = {
+  workspace: 'acme',
+  url: 'https://renkei.example/api/webhooks/bitbucket',
+  events: EVENTS,
+};
+const MISSING: WorkspaceWebhook = { ...BASE, status: 'missing' };
+const REGISTERED: WorkspaceWebhook = {
+  ...BASE,
+  status: 'registered',
+  hook: { active: true, events: EVENTS.map((event) => event.key) },
+};
 
 function after(...actions: WorkspaceWebhookAction[]) {
   return actions.reduce(workspaceWebhookReducer, initialWorkspaceWebhook);
@@ -100,5 +116,55 @@ describe('registering', () => {
       { type: 'registering' }
     );
     expect(problem(state)).toBeNull();
+  });
+});
+
+describe('the registration’s dialog', () => {
+  it('opens and closes without touching what was read', () => {
+    const opened = after({ type: 'loaded', webhook: MISSING }, { type: 'opened' });
+    expect(opened.open).toBe(true);
+    expect(opened.webhook).toEqual(MISSING);
+    expect(workspaceWebhookReducer(opened, { type: 'closed' }).open).toBe(false);
+  });
+
+  it('stays open through a registration, and then shows what Bitbucket has', () => {
+    const state = after(
+      { type: 'loaded', webhook: MISSING },
+      { type: 'opened' },
+      { type: 'registering' },
+      { type: 'registered', webhook: REGISTERED }
+    );
+    expect(state.open).toBe(true);
+    expect(onBitbucket(state.webhook!)).toBe('Switched on');
+    expect(sentCount(state.webhook!)).toBe('2 of 2 sent');
+  });
+
+  it('lists each event asked for with what is done with it; with no webhook, none is sent or missing', () => {
+    expect(eventRows(MISSING)).toEqual([
+      {
+        key: 'repo:commit_status_updated',
+        description: 'A build status changed',
+        use: 'Acted on',
+        sent: null,
+      },
+      { key: 'pullrequest:comment_created', description: '', use: 'Received only', sent: null },
+    ]);
+    expect(onBitbucket(MISSING)).toBe('No webhook to this address');
+    expect(sentCount(MISSING)).toBeNull();
+  });
+
+  it('a stale webhook shows which events it does not send, and whether it is switched off', () => {
+    const stale: WorkspaceWebhook = {
+      ...BASE,
+      status: 'outdated',
+      hook: { active: false, events: ['repo:commit_status_updated'] },
+    };
+    expect(eventRows(stale).map((row) => row.sent)).toEqual([true, false]);
+    expect(onBitbucket(stale)).toBe('Switched off');
+    expect(sentCount(stale)).toBe('1 of 2 sent');
+  });
+
+  it('a workspace that could not be read says so', () => {
+    expect(onBitbucket({ ...BASE, status: 'unreadable', reason: 'No.' })).toBe('Could not be read');
   });
 });

@@ -59,7 +59,7 @@ afterEach(() => {
 describe('hookToHere', () => {
   it('finds the webhook delivering to this deployment among others', () => {
     const hooks = [{ uuid: '{other}', url: 'https://ci.example.com/hook' }, COMPLETE];
-    expect(hookToHere(hooks, URL_HERE)).toEqual({ uid: '{hook-1}', complete: true });
+    expect(hookToHere(hooks, URL_HERE)).toMatchObject({ uid: '{hook-1}', complete: true });
     expect(hookToHere([hooks[0]], URL_HERE)).toBeNull();
   });
 
@@ -83,11 +83,42 @@ describe('hookToHere', () => {
 describe('readWorkspaceWebhook', () => {
   it('reads the workspace as the service account and says where it stands', async () => {
     const calls = bitbucket({ [LIST]: [200, { values: [COMPLETE] }] });
-    expect(await readWorkspaceWebhook(ACCOUNT, ORIGIN)).toEqual({
+    const read = await readWorkspaceWebhook(ACCOUNT, ORIGIN);
+    expect(read).toMatchObject({
       workspace: 'acme',
       status: 'registered',
+      url: `${ORIGIN}/api/webhooks/bitbucket`,
+      hook: { active: true, events: [...BITBUCKET_WEBHOOK_EVENTS] },
     });
     expect(calls[0].authorization).toBe('Bearer workspace-token');
+  });
+
+  it('names every event it asks for, the ones acted on marked, in Bitbucket’s words where it gives them', async () => {
+    bitbucket({
+      [LIST]: [200, { values: [] }],
+      [`GET ${API}/hook_events/workspace?pagelen=100`]: [
+        200,
+        {
+          values: [
+            { event: 'repo:commit_status_updated', description: 'A build status is updated' },
+            { event: 'repo:push', description: 'Not one of ours' },
+          ],
+        },
+      ],
+    });
+    const read = await readWorkspaceWebhook(ACCOUNT, ORIGIN);
+    expect(read.hook).toBeUndefined();
+    expect(read.events.map((event) => event.key)).toEqual([...BITBUCKET_WEBHOOK_EVENTS]);
+    expect(read.events.find((event) => event.key === 'repo:commit_status_updated')).toEqual({
+      key: 'repo:commit_status_updated',
+      acted: true,
+      description: 'A build status is updated',
+    });
+    expect(read.events.find((event) => event.key === 'pullrequest:comment_created')).toEqual({
+      key: 'pullrequest:comment_created',
+      acted: false,
+      description: '',
+    });
   });
 
   it('is missing with no webhook to here, outdated with a stale one', async () => {
@@ -108,7 +139,7 @@ describe('readWorkspaceWebhook', () => {
   it('never asks Bitbucket as the connector’s own consumer', async () => {
     const calls = bitbucket({});
     const read = await readWorkspaceWebhook({ ...ACCOUNT, auth: 'connector' }, ORIGIN);
-    expect(read).toEqual({
+    expect(read).toMatchObject({
       workspace: 'acme',
       status: 'unreadable',
       reason: OWN_CREDENTIALS_NEEDED,
