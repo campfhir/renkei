@@ -315,6 +315,9 @@ test('a chat follows the key: a rotation, a lost delegation, the new key typed b
     expect(newKey).not.toBe(userKey);
     await shot(page, testInfo, 'keys-06-rotated');
     await section.getByRole('button', { name: 'I have written it down' }).click();
+    // The box goes once the device has stored the answer; leaving sooner can
+    // cut the write short, and the key guard then asks again on every page.
+    await expect(revealed).toHaveCount(0);
     await expectChatReadable(page, chatId, title);
 
     // This device lets the key go, and the delegate forgets: the chat says
