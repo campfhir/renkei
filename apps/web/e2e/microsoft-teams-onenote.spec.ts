@@ -81,9 +81,12 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
     const form = admin.getByRole('main');
     await expect(form.getByText('Teams', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(form.getByText('OneNote', { exact: true }).first()).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: /^Read chats/ })).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: /^Post in channels/ })).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: /^Read my notebooks/ })).toBeVisible();
+    // The tools are listed by product, each product a box of its own; what
+    // only widens their reach stays a box under Other permissions.
+    await expect(form.getByRole('checkbox', { name: 'Teams', exact: true })).toBeVisible();
+    await expect(form.getByRole('checkbox', { name: 'OneNote', exact: true })).toBeVisible();
+    await form.getByRole('button', { name: 'OneNote tools' }).click();
+    await expect(form.getByRole('checkbox', { name: 'onenote_read_page' })).toBeVisible();
     await expect(form.getByRole('checkbox', { name: /^Write in shared notebooks/ })).toBeVisible();
     await admin.close();
   } finally {

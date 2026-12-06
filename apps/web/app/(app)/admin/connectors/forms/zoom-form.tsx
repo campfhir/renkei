@@ -1,8 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { ZOOM_SCOPE_GROUPS, ZOOM_SCOPE_OPTIONS, ZOOM_REQUIRED_SCOPES } from '@/lib/zoom-scopes';
-import ScopePicker from '@/components/scope-picker';
+import { ZOOM_SCOPE_OPTIONS, ZOOM_REQUIRED_SCOPES } from '@/lib/zoom-scopes';
+import { ToolSetup, useToolSetup } from './tool-setup';
 import ExternalLink from '@/components/external-link';
 import { optionWithin, scopesOfOptions } from '@/lib/scope-catalog';
 import {
@@ -29,11 +29,10 @@ interface ZoomConfig {
   hasSecretToken: boolean;
 }
 
-export function ZoomForm({ origin }: {
-  origin: string | null;
-}) {
+export function ZoomForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/zoom`;
   const [state, reload] = useConnectorConfig<ZoomConfig>(url);
+  const tools = useToolSetup('zoom');
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [secretToken, setSecretToken] = useState('');
@@ -76,14 +75,15 @@ export function ZoomForm({ origin }: {
       ...scopesOfOptions(ZOOM_SCOPE_OPTIONS, checkedIds),
       ...ZOOM_REQUIRED_SCOPES,
     ].join(' ');
-    const failure = await putJson(url, {
-      clientId: clientId.trim(),
-      // Blank means keep the stored secret — omit it from the payload.
-      ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-      ...(secretToken.trim() ? { secretToken: secretToken.trim() } : {}),
-      enabled,
-      scopes,
-    });
+    const failure =
+      (await putJson(url, {
+        clientId: clientId.trim(),
+        // Blank means keep the stored secret — omit it from the payload.
+        ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
+        ...(secretToken.trim() ? { secretToken: secretToken.trim() } : {}),
+        enabled,
+        scopes,
+      })) ?? (await tools.save(checkedIds));
     setBusy(false);
     if (failure) {
       setError(failure);
@@ -183,14 +183,12 @@ export function ZoomForm({ origin }: {
               <li>
                 Under Features → Access, add an Event Subscription with endpoint URL{' '}
                 {origin ? (
-                  <code className="font-mono text-xs">
-                    {origin}/api/webhooks/zoom
-                  </code>
+                  <code className="font-mono text-xs">{origin}/api/webhooks/zoom</code>
                 ) : (
                   <>
                     this deployment&apos;s origin +{' '}
-                    <code className="font-mono text-xs">/api/webhooks/zoom</code> (the
-                    public base URL is not configured yet, so the exact address cannot be shown)
+                    <code className="font-mono text-xs">/api/webhooks/zoom</code> (the public base
+                    URL is not configured yet, so the exact address cannot be shown)
                   </>
                 )}
                 .
@@ -211,18 +209,18 @@ export function ZoomForm({ origin }: {
           </div>
         </div>
         <fieldset>
-          <legend className={labelClass}>What users may grant</legend>
-          <ScopePicker
-            groups={ZOOM_SCOPE_GROUPS}
-            options={ZOOM_SCOPE_OPTIONS}
+          <legend className={labelClass}>The tools people may be offered</legend>
+          <ToolSetup
+            setup={tools}
             checked={checkedIds}
             onToggle={toggleOption}
+            storedCeiling={state.data?.scopes}
           />
           <p className={hintClass}>
-            This catalog must mirror the scopes selected on the Marketplace app: Zoom&apos;s consent
-            screen cannot narrow, so every grant carries the app&apos;s full scope set. A
-            user&apos;s narrower selection is enforced by Renkei at tool registration — unchecked
-            capabilities never register.{' '}
+            The scopes listed above must be the ones selected on the Marketplace app: Zoom&apos;s
+            consent screen cannot narrow, so every grant carries the app&apos;s full scope set. A
+            user&apos;s narrower selection is enforced by Renkei at tool registration — what they
+            leave out never registers.{' '}
             <code className="font-mono text-xs">{ZOOM_REQUIRED_SCOPES.join(' ')}</code> is always
             included (identifying who granted). Users who already connected keep their old selection
             until they reconnect.

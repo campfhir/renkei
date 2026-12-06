@@ -92,7 +92,9 @@ test('entra developer: register the app, connect with narrowed scopes', async ({
     // The one thing an operator must not miss: it is a separate app, and
     // its permissions need an admin's consent.
     await expect(form.getByText(/separate/)).toBeVisible();
-    await expect(form.getByText('Assign people and groups to app roles')).toBeVisible();
+    await expect(
+      form.getByRole('checkbox', { name: 'entra_assign_app_role_preview' })
+    ).toBeVisible();
     // What the form's Save sends with group lookups held back, so this
     // org's people cannot pick them (below) until an admin ticks the box.
     await saveConnectorConfig(page.request, 'entra-developer', {
@@ -117,7 +119,7 @@ test('entra developer: register the app, connect with narrowed scopes', async ({
       'placeholder',
       'Stored — leave blank to keep'
     );
-    await expect(form.getByRole('checkbox', { name: /Find groups/ })).not.toBeChecked();
+    await expect(form.getByRole('checkbox', { name: 'entra_search_groups' })).not.toBeChecked();
     await shot(page, testInfo, 'entra-developer-01-registered');
 
     // --- The person connects it from its own card. ---

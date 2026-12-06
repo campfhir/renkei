@@ -1,12 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import {
-  MICROSOFT_SCOPE_GROUPS,
-  MICROSOFT_SCOPE_OPTIONS,
-  MICROSOFT_REQUIRED_SCOPES,
-} from '@/lib/microsoft-scopes';
-import ScopePicker from '@/components/scope-picker';
+import { MICROSOFT_SCOPE_OPTIONS, MICROSOFT_REQUIRED_SCOPES } from '@/lib/microsoft-scopes';
+import { ToolSetup, useToolSetup } from './tool-setup';
 import ExternalLink from '@/components/external-link';
 import { optionWithin, scopesOfOptions } from '@/lib/scope-catalog';
 import {
@@ -36,6 +32,7 @@ interface MicrosoftConfig {
 export function MicrosoftForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/microsoft`;
   const [state, reload] = useConnectorConfig<MicrosoftConfig>(url);
+  const tools = useToolSetup('microsoft');
   const [clientId, setClientId] = useState('');
   const [directoryTenantId, setDirectoryTenantId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
@@ -84,14 +81,15 @@ export function MicrosoftForm({ origin }: { origin: string | null }) {
       ...scopesOfOptions(MICROSOFT_SCOPE_OPTIONS, checkedIds),
       ...MICROSOFT_REQUIRED_SCOPES,
     ].join(' ');
-    const failure = await putJson(url, {
-      clientId: clientId.trim(),
-      directoryTenantId: directoryTenantId.trim(),
-      // Blank means keep the stored secret — omit it from the payload.
-      ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-      enabled,
-      scopes,
-    });
+    const failure =
+      (await putJson(url, {
+        clientId: clientId.trim(),
+        directoryTenantId: directoryTenantId.trim(),
+        // Blank means keep the stored secret — omit it from the payload.
+        ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
+        enabled,
+        scopes,
+      })) ?? (await tools.save(checkedIds));
     setBusy(false);
     if (failure) {
       setError(failure);
@@ -187,17 +185,17 @@ export function MicrosoftForm({ origin }: { origin: string | null }) {
           )}
         </div>
         <fieldset>
-          <legend className={labelClass}>What users may grant</legend>
-          <ScopePicker
-            groups={MICROSOFT_SCOPE_GROUPS}
-            options={MICROSOFT_SCOPE_OPTIONS}
+          <legend className={labelClass}>The tools people may be offered</legend>
+          <ToolSetup
+            setup={tools}
             checked={checkedIds}
             onToggle={toggleOption}
+            storedCeiling={state.data?.scopes}
           />
           <p className={hintClass}>
-            This is the ceiling: users can narrow it when they connect, never widen it. Every
-            checked capability must also be added to the app registration as delegated Microsoft
-            Graph permissions — Microsoft refuses the authorize step otherwise.{' '}
+            This is the ceiling: users can narrow it when they connect, never widen it. Every scope
+            listed above must also be added to the app registration as delegated Microsoft Graph
+            permissions — Microsoft refuses the authorize step otherwise.{' '}
             <code className="font-mono text-xs">{MICROSOFT_REQUIRED_SCOPES.join(' ')}</code> are
             always included (identifying who granted, and keeping the grant refreshable). Users who
             already connected keep their old scopes until they reconnect.

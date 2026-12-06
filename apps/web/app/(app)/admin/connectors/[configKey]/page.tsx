@@ -15,9 +15,9 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import { cardClass, Notice } from '@renkei/ui';
 import { ZOOM } from '@renkei/provider-grants';
 import { ZOOM_CONNECTOR } from '@/lib/zoom-app';
-import { POWERBI_CONNECTOR } from '@/lib/powerbi-app';
 import { missingScopesFor } from '@/lib/connectors/missing-scopes';
 import { instanceKey } from '@/lib/connectors/instance-keys';
+import { TOOL_SETUP_SPECS } from '../forms/tool-setup-specs';
 import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 
@@ -79,8 +79,8 @@ export default async function AdminConnectorPage({
         .join(', '),
     }));
 
-  // Power BI's setup lays its tools beside the scopes they need, and takes the room.
-  const width = configKey === POWERBI_CONNECTOR ? 'max-w-5xl' : 'max-w-3xl';
+  // A setup by tool lays the tools beside the scopes they need, and takes the room.
+  const width = Object.hasOwn(TOOL_SETUP_SPECS, configKey) ? 'max-w-5xl' : 'max-w-3xl';
 
   return (
     <div className={`${width} space-y-6`}>

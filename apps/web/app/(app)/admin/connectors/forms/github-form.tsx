@@ -1,8 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { GITHUB_SCOPE_OPTIONS, GITHUB_SCOPE_GROUPS } from '@/lib/github-scopes';
-import ScopePicker from '@/components/scope-picker';
+import { GITHUB_SCOPE_OPTIONS } from '@/lib/github-scopes';
+import { ToolSetup, useToolSetup } from './tool-setup';
 import ExternalLink from '@/components/external-link';
 import { optionWithin, scopesOfOptions } from '@/lib/scope-catalog';
 import {
@@ -40,6 +40,7 @@ interface GitHubConfig {
 export function GitHubForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/github`;
   const [state, reload] = useConnectorConfig<GitHubConfig>(url);
+  const tools = useToolSetup('github');
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -84,16 +85,17 @@ export function GitHubForm({ origin }: { origin: string | null }) {
     setNotice(null);
     setError(null);
     const scopes = scopesOfOptions(GITHUB_SCOPE_OPTIONS, checkedIds).join(' ');
-    const failure = await putJson(url, {
-      clientId: clientId.trim(),
-      // Blank means keep the stored secret — omit it from the payload.
-      ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-      ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
-      enabled,
-      scopes,
-      ...(appSlug.trim() ? { appSlug: appSlug.trim() } : {}),
-      ...(redirectUri.trim() ? { redirectUri: redirectUri.trim() } : {}),
-    });
+    const failure =
+      (await putJson(url, {
+        clientId: clientId.trim(),
+        // Blank means keep the stored secret — omit it from the payload.
+        ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
+        ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
+        enabled,
+        scopes,
+        ...(appSlug.trim() ? { appSlug: appSlug.trim() } : {}),
+        ...(redirectUri.trim() ? { redirectUri: redirectUri.trim() } : {}),
+      })) ?? (await tools.save(checkedIds));
     setBusy(false);
     if (failure) {
       setError(failure);
@@ -214,12 +216,12 @@ export function GitHubForm({ origin }: { origin: string | null }) {
         </div>
         <div>
           <fieldset>
-            <legend className={labelClass}>What users may grant</legend>
-            <ScopePicker
-              groups={GITHUB_SCOPE_GROUPS}
-              options={GITHUB_SCOPE_OPTIONS}
+            <legend className={labelClass}>The tools people may be offered</legend>
+            <ToolSetup
+              setup={tools}
               checked={checkedIds}
               onToggle={toggleOption}
+              storedCeiling={state.data?.scopes}
             />
             <p className={hintClass}>
               This is the ceiling: users can narrow it when they connect, never widen it. Unlike

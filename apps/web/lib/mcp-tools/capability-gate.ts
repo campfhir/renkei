@@ -66,6 +66,38 @@ export function withCapabilityGate(
 export type ScopeRequirements = (toolName: string, readOnly: boolean) => string[];
 
 /**
+ * A server that wants to be told which scopes each tool stands on carries
+ * a function under this key: `(toolName, scopes) => void`. Only the
+ * listing behind the connector setup pages does (tool-catalog.ts,
+ * `listSetupTools`); a server that serves calls never does.
+ */
+export const SCOPE_NOTE = Symbol('renkei.scope-note');
+
+/**
+ * The scope gate for such a server: it filters nothing — the listing wants
+ * every tool, whatever a grant would carry — and says what each tool needs.
+ */
+function notingScopes(
+  server: McpServer,
+  requirements: ScopeRequirements,
+  note: (toolName: string, scopes: string[]) => void
+): McpServer {
+  return new Proxy(server, {
+    get(target, property, receiver) {
+      if (property === 'registerTool') {
+        return (...args: RegisterToolArgs) => {
+          const [name, config] = args;
+          note(name, requirements(name, config.annotations?.readOnlyHint === true));
+          return target.registerTool(...args);
+        };
+      }
+      const value: unknown = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+/**
  * Registration-time scope filter, layered under the capability gate: a tool
  * whose required scopes the grant does not carry is never registered, so the
  * tool list reflects what this user actually authorized — not the full
@@ -79,6 +111,10 @@ export function withScopeGate(
   grantedScopes: readonly string[] | undefined,
   requirements: ScopeRequirements
 ): McpServer {
+  const note: unknown = Reflect.get(server, SCOPE_NOTE);
+  if (typeof note === 'function') {
+    return notingScopes(server, requirements, (name, scopes) => void note(name, scopes));
+  }
   if (grantedScopes === undefined) return server;
   const granted = new Set(grantedScopes);
   return new Proxy(server, {

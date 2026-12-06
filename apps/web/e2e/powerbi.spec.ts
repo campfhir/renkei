@@ -101,27 +101,24 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   await expect(needed).toContainText('Report.ReadWrite.All');
   await shot(page, testInfo, 'powerbi-01-admin');
 
-  // Save sends the tools that are off (none) and no ceiling of its own.
-  const clientId = form.getByLabel('Client ID');
-  if (await clientId.isVisible()) {
-    await clientId.fill('e2e-powerbi-client');
-    await form.getByLabel('Directory (tenant) ID').fill(DIRECTORY_ID);
-    const secret = form.getByLabel('Client secret');
-    if ((await secret.getAttribute('required')) !== null) await secret.fill('e2e-powerbi-secret');
-  }
-  const [save] = await Promise.all([
+  // Save stores the ceiling the tools came to, then which tools are off (none).
+  await form.getByLabel('Client ID').fill('e2e-powerbi-client');
+  await form.getByLabel('Directory (tenant) ID').fill(DIRECTORY_ID);
+  const secret = form.getByLabel('Client secret');
+  if ((await secret.getAttribute('required')) !== null) await secret.fill('e2e-powerbi-secret');
+  const put = (path: string) =>
     page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/admin/connectors/powerbi') &&
-        response.request().method() === 'PUT'
-    ),
+      (response) => response.url().endsWith(path) && response.request().method() === 'PUT'
+    );
+  const [save, tools] = await Promise.all([
+    put('/api/admin/connectors/powerbi'),
+    put('/api/admin/connector-tools/powerbi'),
     form.getByRole('button', { name: 'Save', exact: true }).click(),
   ]);
   expect(save.status()).toBe(200);
-  const sent = save.request().postDataJSON();
-  expect(sent.disabledTools).toEqual([]);
-  expect(sent).not.toHaveProperty('scopes');
-  expect((await save.json()).scopes.split(' ')).toContain(`${RESOURCE}Dataset.Read.All`);
+  expect(save.request().postDataJSON().scopes.split(' ')).toContain(`${RESOURCE}Dataset.Read.All`);
+  expect(tools.status()).toBe(200);
+  expect(tools.request().postDataJSON()).toEqual({ disabledTools: [] });
   await expect(form.getByText('Saved', { exact: true })).toBeVisible();
 
   await registerConnector(

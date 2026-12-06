@@ -5,13 +5,6 @@
  * reports presence only — secret values never leave the server — and the
  * scopes saved here ARE the org's ceiling, which a person connecting can
  * narrow, never widen.
- *
- * The setup page works by tool: GET lists every powerbi_ tool with the
- * scopes it asks for and names the ones switched off; a PUT that carries
- * `disabledTools` stores those names in the org's settings (where the
- * capability projection reads them, so such a tool registers for nobody)
- * and works the ceiling out here, from the tools left on. A PUT without
- * it stores the ceiling as sent and leaves the tools alone.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -25,11 +18,7 @@ import {
 import { POWERBI_CONNECTOR, DEFAULT_POWERBI_SCOPES } from '@/lib/powerbi-app';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
-import { isRecord, isString } from '@renkei/guards';
-import { getOrgSettings, setOrgSettings } from '@renkei/settings';
-import { listPowerBiTools } from '@/lib/powerbi-tool-list';
-import { powerbiCeilingFor, powerbiToolDefaultOn } from '@/lib/powerbi-tools';
-import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
+import { isRecord } from '@renkei/guards';
 
 /** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'Power BI';
@@ -69,11 +58,7 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
   }
 
   const config = configResult.val;
-  const [tools, settings] = await Promise.all([listPowerBiTools(), getOrgSettings()]);
-  const listed = new Set(tools.map((tool) => tool.name));
   return NextResponse.json({
-    tools: tools.map((tool) => ({ ...tool, defaultOn: powerbiToolDefaultOn(tool.name) })),
-    disabledTools: settings.ok ? settings.val.disabledTools.filter((name) => listed.has(name)) : [],
     connector: POWERBI_CONNECTOR,
     configured: config !== null,
     enabled: config?.enabled ?? false,
@@ -108,23 +93,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     );
   }
   const enabled = typeof body.enabled === 'boolean' ? body.enabled : true;
-  // By tool: the names switched off, and the ceiling worked out from the rest.
-  const tools = (await listPowerBiTools()).map((tool) => tool.name);
-  let disabledTools: string[] | null = null;
-  if ('disabledTools' in body) {
-    const submitted = body.disabledTools;
-    if (!Array.isArray(submitted) || !submitted.every(isString)) {
-      return NextResponse.json({ error: 'disabledTools must be a list of names' }, { status: 400 });
-    }
-    // Only names of tools there are: an unknown one would switch nothing off.
-    disabledTools = tools.filter((name) => submitted.includes(name));
-  }
-  const off = new Set(disabledTools ?? []);
-  const scopes = disabledTools
-    ? powerbiCeilingFor(tools.filter((name) => !off.has(name)))
-    : typeof body.scopes === 'string' && body.scopes
-      ? body.scopes
-      : DEFAULT_POWERBI_SCOPES;
+  const scopes =
+    typeof body.scopes === 'string' && body.scopes ? body.scopes : DEFAULT_POWERBI_SCOPES;
 
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {
@@ -181,35 +151,5 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
 
   invalidateConnectorConfigCache(POWERBI_CONNECTOR);
-
-  if (disabledTools) {
-    // Other connectors' switched-off tools stay as they are.
-    const settings = await getOrgSettings();
-    const others = settings.ok
-      ? settings.val.disabledTools.filter((name) => !tools.includes(name))
-      : null;
-    const saved = others
-      ? await setOrgSettings({ disabledTools: [...others, ...disabledTools] })
-      : settings;
-    if (!saved.ok) {
-      logger.error(
-        '{actor} saved the {connector} connector settings with "{disabled}" switched off; the registration and its scopes were stored, but the switched-off tools were not: {error}',
-        {
-          component: 'api/admin/connectors/powerbi',
-          ...who(access),
-          connector: CONNECTOR_LABEL,
-          disabledTools,
-          disabled: disabledTools.join(', ') || 'no tools',
-          error: saved.err.message ?? saved.err.type,
-        }
-      );
-      return NextResponse.json(
-        { error: 'The registration was saved, but which tools are off was not. Save again.' },
-        { status: 500 }
-      );
-    }
-    // Org-wide: every cached catalog may now be wrong about which tools register.
-    invalidateToolCatalogCache();
-  }
-  return NextResponse.json({ connector: POWERBI_CONNECTOR, configured: true, enabled, scopes });
+  return NextResponse.json({ connector: POWERBI_CONNECTOR, configured: true, enabled });
 }

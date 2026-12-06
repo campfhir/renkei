@@ -1,12 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import {
-  WEBEX_USER_SCOPE_OPTIONS,
-  WEBEX_SCOPE_GROUPS,
-  WEBEX_REQUIRED_SCOPES,
-} from '@/lib/webex-scopes';
-import ScopePicker from '@/components/scope-picker';
+import { WEBEX_USER_SCOPE_OPTIONS, WEBEX_REQUIRED_SCOPES } from '@/lib/webex-scopes';
+import { ToolSetup, useToolSetup } from './tool-setup';
 import ExternalLink from '@/components/external-link';
 import { optionWithin, scopesOfOptions } from '@/lib/scope-catalog';
 import {
@@ -37,6 +33,7 @@ interface WebexUserConfig {
 export function WebexUserForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/webex-user`;
   const [state, reload] = useConnectorConfig<WebexUserConfig>(url);
+  const tools = useToolSetup('webex-user');
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   // Checked scopes, spark:kms excluded — it is always sent, never a choice.
@@ -77,13 +74,14 @@ export function WebexUserForm({ origin }: { origin: string | null }) {
       ...scopesOfOptions(WEBEX_USER_SCOPE_OPTIONS, checkedIds),
       ...WEBEX_REQUIRED_SCOPES,
     ].join(' ');
-    const failure = await putJson(url, {
-      clientId: clientId.trim(),
-      // Blank means keep the stored secret — omit it from the payload.
-      ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
-      enabled,
-      scopes,
-    });
+    const failure =
+      (await putJson(url, {
+        clientId: clientId.trim(),
+        // Blank means keep the stored secret — omit it from the payload.
+        ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
+        enabled,
+        scopes,
+      })) ?? (await tools.save(checkedIds));
     setBusy(false);
     if (failure) {
       setError(failure);
@@ -160,16 +158,16 @@ export function WebexUserForm({ origin }: { origin: string | null }) {
           )}
         </div>
         <fieldset>
-          <legend className={labelClass}>What users may grant</legend>
-          <ScopePicker
-            groups={WEBEX_SCOPE_GROUPS}
-            options={WEBEX_USER_SCOPE_OPTIONS}
+          <legend className={labelClass}>The tools people may be offered</legend>
+          <ToolSetup
+            setup={tools}
             checked={checkedIds}
             onToggle={toggleOption}
+            storedCeiling={state.data?.scopes}
           />
           <p className={hintClass}>
-            This is the ceiling: users can narrow it when they connect, never widen it. Every
-            checked scope must also be selected on the Integration at developer.webex.com — WebEx
+            This is the ceiling: users can narrow it when they connect, never widen it. Every scope
+            listed above must also be selected on the Integration at developer.webex.com — WebEx
             refuses the authorize step otherwise.{' '}
             <code className="font-mono text-xs">{WEBEX_REQUIRED_SCOPES.join(' ')}</code> are always
             included (identifying who granted, and decrypting message content). Users who already

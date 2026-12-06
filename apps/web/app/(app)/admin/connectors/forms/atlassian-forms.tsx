@@ -3,20 +3,16 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useReducer } from 'react';
 import {
   ATLASSIAN_SCOPE_OPTIONS,
-  ATLASSIAN_SCOPE_GROUPS,
   ATLASSIAN_JSM_SCOPE_OPTIONS,
-  ATLASSIAN_JSM_SCOPE_GROUPS,
   ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS,
-  ATLASSIAN_CONFLUENCE_SCOPE_GROUPS,
   ATLASSIAN_BITBUCKET_SCOPE_OPTIONS,
-  ATLASSIAN_BITBUCKET_SCOPE_GROUPS,
   ATLASSIAN_ADMIN_SCOPE_OPTIONS,
-  ATLASSIAN_ADMIN_SCOPE_GROUPS,
   ATLASSIAN_OFFLINE_SCOPE,
   BITBUCKET_ACCOUNT_SCOPE,
 } from '@/lib/atlassian-scopes';
-import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
-import ScopePicker from '@/components/scope-picker';
+import type { ScopeOption } from '@/lib/scope-catalog';
+import { ToolSetup, useToolSetup } from './tool-setup';
+import type { ToolSetupKey } from './tool-setup-specs';
 import ExternalLink from '@/components/external-link';
 import {
   appRegistrationReducer,
@@ -47,7 +43,6 @@ export function AtlassianForm({ origin }: { origin: string | null }) {
       origin={origin}
       connector="atlassian"
       title="Atlassian (Jira)"
-      groups={ATLASSIAN_SCOPE_GROUPS}
       options={ATLASSIAN_SCOPE_OPTIONS}
     />
   );
@@ -59,7 +54,6 @@ export function AtlassianJsmForm({ origin }: { origin: string | null }) {
       origin={origin}
       connector="atlassian-jsm"
       title="Atlassian (Service Management & Ops)"
-      groups={ATLASSIAN_JSM_SCOPE_GROUPS}
       options={ATLASSIAN_JSM_SCOPE_OPTIONS}
     />
   );
@@ -71,7 +65,6 @@ export function AtlassianConfluenceForm({ origin }: { origin: string | null }) {
       origin={origin}
       connector="atlassian-confluence"
       title="Atlassian (Confluence)"
-      groups={ATLASSIAN_CONFLUENCE_SCOPE_GROUPS}
       options={ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS}
     />
   );
@@ -83,7 +76,6 @@ export function AtlassianAdminForm({ origin }: { origin: string | null }) {
       origin={origin}
       connector="atlassian-admin"
       title="Atlassian (Jira Administration)"
-      groups={ATLASSIAN_ADMIN_SCOPE_GROUPS}
       options={ATLASSIAN_ADMIN_SCOPE_OPTIONS}
       intro={
         <>
@@ -111,7 +103,6 @@ export function AtlassianBitbucketForm({ origin }: { origin: string | null }) {
       origin={origin}
       connector="atlassian-bitbucket"
       title="Atlassian (Bitbucket)"
-      groups={ATLASSIAN_BITBUCKET_SCOPE_GROUPS}
       options={ATLASSIAN_BITBUCKET_SCOPE_OPTIONS}
       // No offline_access on Bitbucket — refresh tokens are always issued;
       // `account` rides instead, for the identity read at connect time.
@@ -125,8 +116,8 @@ export function AtlassianBitbucketForm({ origin }: { origin: string | null }) {
       }
       scopeHint={
         <>
-          This is the ceiling: users can narrow it when they connect, never widen it. Every checked
-          scope must also be granted to the consumer on bitbucket.org — and unlike the other
+          This is the ceiling: users can narrow it when they connect, never widen it. Every scope
+          listed above must also be granted to the consumer on bitbucket.org — and unlike the other
           Atlassian apps, Bitbucket&apos;s consent screen always shows the consumer&apos;s full set:
           narrowing here decides what Renkei USES, not what the token carries.{' '}
           <code className="font-mono text-xs">{BITBUCKET_ACCOUNT_SCOPE}</code> is always included
@@ -149,16 +140,14 @@ function AtlassianAppForm({
   origin,
   connector,
   title,
-  groups,
   options,
   alwaysScope = ATLASSIAN_OFFLINE_SCOPE,
   intro,
   scopeHint,
 }: {
   origin: string | null;
-  connector: string;
+  connector: ToolSetupKey;
   title: string;
-  groups: ScopeGroup[];
   options: ScopeOption[];
   /** The scope appended to every save, never offered as a checkbox. */
   alwaysScope?: string;
@@ -169,6 +158,7 @@ function AtlassianAppForm({
 }) {
   const url = `/api/admin/connectors/${connector}`;
   const [state, reload] = useConnectorConfig<AppRegistrationConfig>(url);
+  const tools = useToolSetup(connector);
   const spec = useMemo<AppRegistrationSpec>(
     () => ({
       options,
@@ -188,7 +178,8 @@ function AtlassianAppForm({
   async function save(e: FormEvent) {
     e.preventDefault();
     dispatch({ type: 'saving' });
-    const failure = await putJson(url, saveBody(spec, fields));
+    const failure =
+      (await putJson(url, saveBody(spec, fields))) ?? (await tools.save(fields.checkedIds));
     if (failure) {
       dispatch({ type: 'save-failed', error: failure });
       return;
@@ -268,18 +259,18 @@ function AtlassianAppForm({
         </div>
         <div>
           <fieldset>
-            <legend className={labelClass}>What users may grant</legend>
-            <ScopePicker
-              groups={groups}
-              options={options}
+            <legend className={labelClass}>The tools people may be offered</legend>
+            <ToolSetup
+              setup={tools}
               checked={fields.checkedIds}
               onToggle={(optionId, on) => dispatch({ type: 'toggle', optionId, on })}
+              storedCeiling={state.data?.scopes}
             />
             <p className={hintClass}>
               {scopeHint ?? (
                 <>
                   This is the ceiling: users can narrow it when they connect, never widen it. Every
-                  checked scope must also be granted to the app on developer.atlassian.com —
+                  scope listed above must also be granted to the app on developer.atlassian.com —
                   Atlassian refuses the authorize step otherwise.{' '}
                   <code className="font-mono text-xs">{ATLASSIAN_OFFLINE_SCOPE}</code> is always
                   included (without it grants die within an hour). Users who already connected keep
