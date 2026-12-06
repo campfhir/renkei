@@ -81,7 +81,9 @@ it('reads where the workspace stands, or nothing with no service account', async
 });
 
 it('registers with the connector’s stored webhook secret and leaves the connector alone', async () => {
+  mockRead.mockResolvedValue({ workspace: 'acme', status: 'registered' });
   const response = await call(POST);
+  // Read back after registering: what Bitbucket now has.
   expect(await response.json()).toEqual({ webhook: { workspace: 'acme', status: 'registered' } });
   expect(mockRegister).toHaveBeenCalledWith(ACCOUNT, expect.any(String), 'stored-secret');
   expect(mockSetConfig).not.toHaveBeenCalled();

@@ -41,11 +41,14 @@ test('a sealed chat opens for its enrolled owner @smoke', async ({
     });
     expect(asked.status(), await asked.text()).toBe(202);
 
+    // The visible copy: a built app can hold a second, hidden one of the
+    // thread's pieces from its streamed render.
+    const shown = (text: string) => page.getByText(text).filter({ visible: true }).first();
     await expect(async () => {
       await page.goto(`/chat/${chatId}`);
-      await expect(page.getByText(LLM_STUB_REPLY)).toBeVisible({ timeout: 2_000 });
+      await expect(shown(LLM_STUB_REPLY)).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    await expect(page.getByText(QUESTION)).toBeVisible();
+    await expect(shown(QUESTION)).toBeVisible();
     await expect(page.getByText(title).filter({ visible: true }).first()).toBeVisible();
     // Nothing for the KeyGuard to ask: the key is delegated for this session.
     await expect(page.getByTestId('chat-key-unavailable-notice')).toHaveCount(0);

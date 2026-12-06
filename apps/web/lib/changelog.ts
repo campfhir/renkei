@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-06',
     entries: [
       {
+        kind: 'changed',
+        title: "The Bitbucket webhook's registration opens in a dialog",
+        detail:
+          "On Targets, the pull request webhook is now one line with its status. Its dialog shows where it delivers, each event it asks Bitbucket for and what Bitbucket's webhook currently sends, with the button to register or update it.",
+      },
+      {
         kind: 'fixed',
         title: 'Deployment notices are delivered again',
         detail:

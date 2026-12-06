@@ -1,9 +1,11 @@
 /**
- * The Targets page's pull request webhook line, under the Bitbucket
- * service account, with no network or React: where the workspace's
- * webhook stands as the server read it, the one press it offers, and what
- * a press leaves on screen — registered says so, a refusal stays until
- * the next try. Tested in workspace-webhook.model.test.ts.
+ * The Targets page's pull request webhook, under the Bitbucket service
+ * account, with no network or React: where the workspace's webhook stands
+ * as the server read it, the dialog that shows the registration — where
+ * it delivers, what it asks Bitbucket for and what Bitbucket has — the
+ * one press it offers, and what a press leaves on screen: registered says
+ * so, a refusal stays until the next try. Tested in
+ * workspace-webhook.model.test.ts.
  */
 
 import type { WorkspaceWebhook, WorkspaceWebhookStatus } from '@/lib/ci/workspace-webhook';
@@ -12,6 +14,8 @@ export type { WorkspaceWebhook };
 
 export interface WorkspaceWebhookState {
   loading: boolean;
+  /** Whether the registration's dialog is showing. */
+  open: boolean;
   /** Null until read, and when the read itself failed. */
   webhook: WorkspaceWebhook | null;
   /** What is in flight: a registration, or a second look. */
@@ -23,6 +27,8 @@ export interface WorkspaceWebhookState {
 export type WorkspaceWebhookAction =
   | { type: 'loaded'; webhook: WorkspaceWebhook | null }
   | { type: 'load-failed'; error: string }
+  | { type: 'opened' }
+  | { type: 'closed' }
   | { type: 'checking' }
   | { type: 'registering' }
   | { type: 'registered'; webhook: WorkspaceWebhook }
@@ -30,6 +36,7 @@ export type WorkspaceWebhookAction =
 
 export const initialWorkspaceWebhook: WorkspaceWebhookState = {
   loading: true,
+  open: false,
   webhook: null,
   busy: null,
   error: null,
@@ -41,15 +48,19 @@ export function workspaceWebhookReducer(
 ): WorkspaceWebhookState {
   switch (action.type) {
     case 'loaded':
-      return { loading: false, webhook: action.webhook, busy: null, error: null };
+      return { ...state, loading: false, webhook: action.webhook, busy: null, error: null };
     case 'load-failed':
-      return { loading: false, webhook: null, busy: null, error: action.error };
+      return { ...state, loading: false, webhook: null, busy: null, error: action.error };
+    case 'opened':
+      return { ...state, open: true };
+    case 'closed':
+      return { ...state, open: false };
     case 'checking':
       return { ...state, busy: 'check', error: null };
     case 'registering':
       return { ...state, busy: 'register', error: null };
     case 'registered':
-      return { loading: false, webhook: action.webhook, busy: null, error: null };
+      return { ...state, loading: false, webhook: action.webhook, busy: null, error: null };
     case 'register-failed':
       return { ...state, busy: null, error: action.error };
   }
@@ -101,4 +112,38 @@ export function busyLabel(state: WorkspaceWebhookState): string | null {
 export function problem(state: WorkspaceWebhookState): string | null {
   if (state.error) return state.error;
   return state.webhook?.status === 'unreadable' ? (state.webhook.reason ?? null) : null;
+}
+
+/** How Bitbucket has the webhook, in the dialog's words. */
+export function onBitbucket(webhook: WorkspaceWebhook): string {
+  if (webhook.status === 'unreadable') return 'Could not be read';
+  if (!webhook.hook) return 'No webhook to this address';
+  return webhook.hook.active ? 'Switched on' : 'Switched off';
+}
+
+export interface EventRow {
+  key: string;
+  description: string;
+  /** What Renkei does with a delivery of it. */
+  use: 'Acted on' | 'Received only';
+  /** Whether Bitbucket's webhook sends it; null when there is no webhook to read it from. */
+  sent: boolean | null;
+}
+
+/** The events the registration asks for, each beside whether Bitbucket's webhook sends it. */
+export function eventRows(webhook: WorkspaceWebhook): EventRow[] {
+  const sending = webhook.hook ? new Set(webhook.hook.events) : null;
+  return webhook.events.map((event) => ({
+    key: event.key,
+    description: event.description,
+    use: event.acted ? 'Acted on' : 'Received only',
+    sent: sending ? sending.has(event.key) : null,
+  }));
+}
+
+/** How many of the events asked for Bitbucket's webhook sends; null with no webhook. */
+export function sentCount(webhook: WorkspaceWebhook): string | null {
+  const rows = eventRows(webhook);
+  if (rows.every((row) => row.sent === null)) return null;
+  return `${rows.filter((row) => row.sent).length} of ${rows.length} sent`;
 }

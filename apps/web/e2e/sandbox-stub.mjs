@@ -1692,6 +1692,20 @@ function handleCiRunners(request, url, response) {
       return error(response, 401, 'unauthorized');
     return json(response, 200, { pagelen: 100, values: [] });
   }
+  // What Bitbucket says each event a workspace webhook can ask for is.
+  if (request.method === 'GET' && url.pathname === '/bitbucket/2.0/hook_events/workspace') {
+    return json(response, 200, {
+      pagelen: 100,
+      values: [
+        {
+          event: 'repo:commit_status_updated',
+          category: 'Repository',
+          label: 'Build status updated',
+          description: 'Whenever a build status is updated',
+        },
+      ],
+    });
+  }
   return null;
 }
 
@@ -3917,7 +3931,7 @@ const server = createServer((request, response) => {
   // README are exercised without the network.
   // CI runners for the Targets page, on e2e-ci-* organizations and workspaces.
   if (
-    /^\/(github\/orgs\/e2e-ci-|github\/app\/installations\/|bitbucket\/2\.0\/workspaces\/e2e-ci-|bitbucket\/site\/oauth2\/access_token$)/.test(
+    /^\/(github\/orgs\/e2e-ci-|github\/app\/installations\/|bitbucket\/2\.0\/workspaces\/e2e-ci-|bitbucket\/2\.0\/hook_events\/workspace$|bitbucket\/site\/oauth2\/access_token$)/.test(
       url.pathname
     )
   ) {

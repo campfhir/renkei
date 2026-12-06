@@ -110,11 +110,16 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
     await expect(bitbucket).toContainText('Connected');
     await expect(bitbucket).toContainText('2 runners · read just now');
 
-    // --- The pull request webhook is not registered as the connector's consumer… ---
+    // --- The pull request webhook: a line on the card, its registration in a dialog.
+    // Not registered as the connector's consumer… ---
     const webhook = bitbucket.getByTestId('workspace-webhook');
     await expect(webhook).toContainText('Could not check');
-    await expect(webhook.getByRole('alert')).toContainText('a token of its own');
-    await expect(webhook.getByRole('button', { name: 'Register webhook' })).toHaveCount(0);
+    await webhook.getByRole('button', { name: 'View registration' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pull request webhook' });
+    await expect(dialog.getByRole('alert')).toContainText('a token of its own');
+    await expect(dialog.getByRole('button', { name: 'Register webhook' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dialog).toHaveCount(0);
 
     // --- …but as a consumer of the account's own. The stub registers nothing, so the
     // real press comes back refused, and says so. ---
@@ -125,25 +130,50 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
     await bitbucket.getByRole('button', { name: 'Save and read runners' }).click();
     await expect(bitbucket).toContainText('OAuth consumer e2e-bitbucket-client');
     await expect(webhook).toContainText('Not registered');
+    await webhook.getByRole('button', { name: 'Register webhook' }).click();
+    // The dialog shows where it delivers and what it asks for, in Bitbucket's words.
+    await expect(dialog).toContainText('/api/webhooks/bitbucket');
+    await expect(dialog).toContainText('No webhook to this address');
+    const events = dialog.getByTestId('webhook-events');
+    await expect(
+      events.getByRole('row').filter({ hasText: 'repo:commit_status_updated' })
+    ).toContainText('Whenever a build status is updated');
+    await expect(
+      events.getByRole('row').filter({ hasText: 'pullrequest:comment_created' })
+    ).toContainText('Received only');
     const refused = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/admin/ci-accounts/bitbucket/webhook') &&
         response.request().method() === 'POST'
     );
-    await webhook.getByRole('button', { name: 'Register webhook' }).click();
+    await dialog.getByRole('button', { name: 'Register webhook' }).click();
     expect((await refused).status()).toBe(409);
-    await expect(webhook.getByRole('alert')).toContainText(`workspace ${WORKSPACE}`);
+    await expect(dialog.getByRole('alert')).toContainText(`workspace ${WORKSPACE}`);
     await expect(webhook).toContainText('Not registered');
 
     // A registration Bitbucket takes, answered at the browser's edge.
     await page.route('**/api/admin/ci-accounts/bitbucket/webhook', (route) =>
       route.request().method() === 'POST'
-        ? route.fulfill({ json: { webhook: { workspace: WORKSPACE, status: 'registered' } } })
+        ? route.fulfill({
+            json: {
+              webhook: {
+                workspace: WORKSPACE,
+                status: 'registered',
+                url: 'https://renkei.example/api/webhooks/bitbucket',
+                events: [{ key: 'repo:commit_status_updated', acted: true, description: '' }],
+                hook: { active: true, events: ['repo:commit_status_updated'] },
+              },
+            },
+          })
         : route.continue()
     );
-    await webhook.getByRole('button', { name: 'Register webhook' }).click();
+    await dialog.getByRole('button', { name: 'Register webhook' }).click();
+    await expect(dialog).toContainText('Switched on · 1 of 1 sent');
+    await expect(dialog.getByRole('button', { name: 'Register webhook' })).toHaveCount(0);
+    await shot(page, testInfo, 'ci-targets-webhook');
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
     await expect(webhook.getByText('Registered', { exact: true })).toBeVisible();
-    await expect(webhook.getByRole('button')).toHaveCount(0);
+    await expect(webhook.getByRole('button', { name: 'View registration' })).toBeVisible();
     await page.unroute('**/api/admin/ci-accounts/bitbucket/webhook');
 
     // --- GitHub, with the App's ID and private key. ---
