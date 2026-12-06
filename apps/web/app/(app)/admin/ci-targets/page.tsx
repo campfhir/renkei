@@ -14,8 +14,8 @@ export default async function AdminCiTargetsPage(): Promise<React.ReactNode> {
     <div className="max-w-5xl">
       <h1 className="mb-1 text-xl font-bold">Targets</h1>
       <p className="mb-6 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
-        Where deploy blocks run. Runners are read from your Bitbucket workspace and GitHub
-        organization through a service account, so a pipeline names a target and the right runner
+        Where deploy blocks run. Runners are read from your Bitbucket workspaces and GitHub
+        organization through service accounts, so a pipeline names a target and the right runner
         labels follow for each host.
       </p>
       <TargetsPage />

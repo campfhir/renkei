@@ -123,6 +123,7 @@ describe('Bitbucket runners', () => {
     email: '',
     clientId: '',
     token: 'workspace-token',
+    webhookSecret: '',
   };
 
   it('reads the workspace’s runners, following pages', async () => {
@@ -165,6 +166,7 @@ describe('Bitbucket runners', () => {
       email: 'ci-bot@acme.test',
       clientId: '',
       token: 'api-token',
+      webhookSecret: '',
     });
     expect(calls[0].authorization).toBe(
       `Basic ${Buffer.from('ci-bot@acme.test:api-token').toString('base64')}`
@@ -189,6 +191,7 @@ describe('Bitbucket runners, read as an OAuth consumer', () => {
     email: '',
     clientId: 'ConsumerKey123',
     token: 'consumer-secret',
+    webhookSecret: '',
   };
   const listed = {
     status: 200,

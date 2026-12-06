@@ -4,10 +4,11 @@
  * covers every repository in it, now and later, and can only be made
  * through the API (Bitbucket's own pages offer repository webhooks only).
  * An operator registers it once from the Targets page
- * (api/admin/ci-accounts/bitbucket/webhook).
+ * (api/admin/ci-accounts/bitbucket/webhook?workspace=…).
  *
- * It is made by the organization's Bitbucket service account
- * (accounts.ts), never by a person's connection: the people who connect
+ * It is made by that workspace's Bitbucket service account
+ * (accounts.ts; there is one for each workspace), never by a person's
+ * connection: the people who connect
  * Bitbucket are not workspace administrators and their connections are
  * not to carry the webhook permission. For the same reason an account
  * that signs in with the connector's own OAuth consumer is refused — the
@@ -16,8 +17,9 @@
  * permission, the read permissions of the events asked for (repositories
  * and pull requests), and an owner's standing on the workspace.
  *
- * The webhook is created with the Bitbucket connector's webhook secret,
- * so Bitbucket signs each delivery and the receiving route verifies it
+ * The webhook is created with a secret of the workspace's own, kept with
+ * its account, so Bitbucket signs that workspace's deliveries and the
+ * receiving route verifies each against its workspace's secret
  * (lib/bitbucket-webhook.ts).
  */
 

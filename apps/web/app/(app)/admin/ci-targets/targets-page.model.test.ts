@@ -1,8 +1,12 @@
 import type { Runner } from '@renkei/ci-blocks';
 import {
+  BITBUCKET_AUTH_CHOICES,
   accountCards,
   accountProblems,
+  accountRemoval,
   accountRequest,
+  canAddWorkspace,
+  formCard,
   initialTargetsPage,
   knownLabels,
   looseRows,
@@ -28,10 +32,10 @@ const runner = (overrides: Partial<Runner>): Runner => ({
 
 const data: TargetsPageData = {
   accounts: {
-    bitbucket: { workspace: 'acme', auth: 'bearer', email: '', clientId: '', hasToken: true },
+    bitbucket: [{ workspace: 'acme', auth: 'bearer', email: '', clientId: '', hasToken: true }],
     github: { org: 'acme-labs', appId: '42', hasKey: true },
-    bitbucketConsumer: false,
   },
+  workspaces: [{ workspace: 'acme', readAt: '2026-11-18T10:00:00.000Z', error: null, count: 3 }],
   hosts: {
     bitbucket: { connected: true, readAt: '2026-11-18T10:00:00.000Z', error: null, count: 3 },
     github: {
@@ -95,14 +99,18 @@ describe('the service accounts', () => {
   it('say how each signs in and what it read, or why it could not', () => {
     expect(accountCards(data, NOW)).toEqual([
       {
+        key: 'bitbucket:acme',
         host: 'bitbucket',
+        workspace: 'acme',
         title: 'Bitbucket workspace acme',
         state: 'connected',
         how: 'Workspace access token.',
         status: '3 runners · read 4 minutes ago',
       },
       {
+        key: 'github',
         host: 'github',
+        workspace: null,
         title: 'GitHub organization acme-labs',
         state: 'failing',
         how: 'GitHub App 42.',
@@ -130,7 +138,7 @@ describe('the service accounts', () => {
     const state = run([
       {
         type: 'loaded',
-        data: { ...data, accounts: { bitbucket: null, github: null, bitbucketConsumer: false } },
+        data: { ...data, accounts: { bitbucket: [], github: null }, workspaces: [] },
       },
       { type: 'openAccount', host: 'bitbucket' },
       { type: 'accountField', patch: { account: 'acme', auth: 'basic', email: 'nope' } },
@@ -152,29 +160,106 @@ describe('the service accounts', () => {
   });
 });
 
+describe('a Bitbucket account for each workspace', () => {
+  const two: TargetsPageData = {
+    ...data,
+    accounts: {
+      ...data.accounts,
+      bitbucket: [
+        { workspace: 'acme', auth: 'bearer', email: '', clientId: '', hasToken: true },
+        { workspace: 'labs', auth: 'oauth', email: '', clientId: 'LabsKey', hasToken: true },
+      ],
+    },
+    workspaces: [
+      { workspace: 'acme', readAt: '2026-11-18T10:00:00.000Z', error: null, count: 3 },
+      {
+        workspace: 'labs',
+        readAt: null,
+        error: 'Bitbucket did not accept the OAuth consumer’s key and secret.',
+        count: 0,
+      },
+    ],
+  };
+  const both = run([{ type: 'loaded', data: two }]);
+  const titles = (state: typeof both) =>
+    accountCards(two, NOW, state.account).map((card) => [card.key, card.title, card.state]);
+
+  it('has a card for each, each saying what its own account read or why it could not', () => {
+    expect(titles(both)).toEqual([
+      ['bitbucket:acme', 'Bitbucket workspace acme', 'connected'],
+      ['bitbucket:labs', 'Bitbucket workspace labs', 'failing'],
+      ['github', 'GitHub organization acme-labs', 'failing'],
+    ]);
+    expect(accountCards(two, NOW)[1].status).toBe(
+      'Bitbucket did not accept the OAuth consumer’s key and secret.'
+    );
+  });
+
+  it('with no workspace yet, one empty Bitbucket card offers to connect and nothing offers to add', () => {
+    const none: TargetsPageData = {
+      ...data,
+      accounts: { bitbucket: [], github: null },
+      workspaces: [],
+    };
+    expect(accountCards(none, NOW).map((card) => [card.key, card.title, card.state])).toEqual([
+      ['bitbucket:new', 'Bitbucket', 'none'],
+      ['github', 'GitHub', 'none'],
+    ]);
+    expect(canAddWorkspace(none, null)).toBe(false);
+    expect(canAddWorkspace(two, null)).toBe(true);
+  });
+
+  it('adding a workspace opens an empty form on a card of its own, after the others', () => {
+    const adding = run([{ type: 'openAccount', host: 'bitbucket' }], both);
+    expect(adding.account).toMatchObject({ account: '', existing: false, hasSecret: false });
+    expect(formCard(adding.account)).toBe('bitbucket:new');
+    expect(titles(adding).map(([key]) => key)).toEqual([
+      'bitbucket:acme',
+      'bitbucket:labs',
+      'bitbucket:new',
+      'github',
+    ]);
+    expect(canAddWorkspace(two, adding.account)).toBe(false);
+  });
+
+  it('changing one opens its own form, from what is stored for it', () => {
+    const changing = run([{ type: 'openAccount', host: 'bitbucket', workspace: 'labs' }], both);
+    expect(changing.account).toMatchObject({
+      account: 'labs',
+      auth: 'oauth',
+      clientId: 'LabsKey',
+      existing: true,
+      hasSecret: true,
+    });
+    expect(formCard(changing.account)).toBe('bitbucket:labs');
+    expect(accountProblems(changing.account!)).toEqual([]);
+  });
+
+  it('forgetting one names its workspace; GitHub’s names the host', () => {
+    const [acme, , github] = accountCards(two, NOW);
+    expect(accountRemoval(acme)).toEqual({
+      url: '/api/admin/ci-accounts/bitbucket?workspace=acme',
+      confirm:
+        'Forget the Bitbucket service account for workspace acme? Targets keep their labels, and its pull request webhook stops being taken.',
+      done: 'Bitbucket account for acme removed.',
+    });
+    expect(accountRemoval(github).url).toBe('/api/admin/ci-accounts/github');
+  });
+});
+
 describe('a Bitbucket account read as an OAuth consumer', () => {
-  const fresh = (bitbucketConsumer: boolean) =>
+  const fresh = () =>
     run([
       {
         type: 'loaded',
-        data: { ...data, accounts: { bitbucket: null, github: null, bitbucketConsumer } },
+        data: { ...data, accounts: { bitbucket: [], github: null }, workspaces: [] },
       },
       { type: 'openAccount', host: 'bitbucket' },
       { type: 'accountField', patch: { account: 'acme' } },
     ]);
 
-  it('starts a new account on the Bitbucket connector’s consumer, which needs nothing pasted', () => {
-    const state = fresh(true);
-    expect(state.account).toMatchObject({ auth: 'connector', consumer: true });
-    expect(accountProblems(state.account!)).toEqual([]);
-    expect(accountRequest(state.account!)).toEqual({
-      url: '/api/admin/ci-accounts/bitbucket',
-      body: { workspace: 'acme', auth: 'connector' },
-    });
-  });
-
-  it('starts on a consumer’s key and secret when the connector has none, and asks for both', () => {
-    const state = fresh(false);
+  it('starts a new account on a consumer’s key and secret of its own, and asks for both', () => {
+    const state = fresh();
     expect(state.account?.auth).toBe('oauth');
     expect(accountProblems(state.account!)).toEqual([
       'Paste the consumer’s key.',
@@ -193,17 +278,18 @@ describe('a Bitbucket account read as an OAuth consumer', () => {
     });
   });
 
-  it('says the connector has no consumer when that is chosen without one', () => {
-    const state = run([{ type: 'accountField', patch: { auth: 'connector' } }], fresh(false));
-    expect(accountProblems(state.account!)).toEqual([
-      'The Bitbucket connector has no OAuth consumer registered yet: register it under Connectors, or give a key and secret here.',
+  it('never offers the Bitbucket connector’s consumer', () => {
+    expect(BITBUCKET_AUTH_CHOICES.map((choice) => choice.value)).toEqual([
+      'oauth',
+      'bearer',
+      'basic',
     ]);
   });
 
   it('does not count a stored access token as the consumer’s secret', () => {
     const state = run(
       [
-        { type: 'openAccount', host: 'bitbucket' },
+        { type: 'openAccount', host: 'bitbucket', workspace: 'acme' },
         { type: 'accountField', patch: { auth: 'oauth', clientId: 'OwnKey123' } },
       ],
       loaded
@@ -213,28 +299,33 @@ describe('a Bitbucket account read as an OAuth consumer', () => {
     expect(accountProblems(back.account!)).toEqual([]);
   });
 
+  const withAuth = (auth: 'connector' | 'oauth'): TargetsPageData => ({
+    ...data,
+    accounts: {
+      ...data.accounts,
+      bitbucket: [{ workspace: 'acme', auth, email: '', clientId: 'OwnKey123', hasToken: true }],
+    },
+  });
+
   it('says on the card which consumer reads the runners', () => {
-    const withAuth = (auth: 'connector' | 'oauth') =>
-      accountCards(
-        {
-          ...data,
-          accounts: {
-            ...data.accounts,
-            bitbucket: {
-              workspace: 'acme',
-              auth,
-              email: '',
-              clientId: 'OwnKey123',
-              hasToken: true,
-            },
-          },
-        },
-        NOW
-      )[0].how;
-    expect(withAuth('connector')).toBe(
-      'The Bitbucket connector’s OAuth consumer, by client credentials.'
+    expect(accountCards(withAuth('oauth'), NOW)[0].how).toBe(
+      'OAuth consumer OwnKey123, by client credentials.'
     );
-    expect(withAuth('oauth')).toBe('OAuth consumer OwnKey123, by client credentials.');
+  });
+
+  it('an account still on the connector’s consumer is told to bring its own, and its form asks for them', () => {
+    expect(accountCards(withAuth('connector'), NOW)[0].how).toBe(
+      'The Bitbucket connector’s OAuth consumer. Give it credentials of its own: this one cannot register the pull request webhook.'
+    );
+    const state = run([
+      { type: 'loaded', data: withAuth('connector') },
+      { type: 'openAccount', host: 'bitbucket', workspace: 'acme' },
+    ]);
+    expect(state.account).toMatchObject({ account: 'acme', auth: 'oauth', existing: true });
+    expect(accountProblems(state.account!)).toEqual([
+      'Paste the consumer’s key.',
+      'Paste the consumer’s secret.',
+    ]);
   });
 });
 

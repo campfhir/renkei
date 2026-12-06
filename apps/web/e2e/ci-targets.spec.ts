@@ -1,15 +1,14 @@
 /**
- * Targets, end to end in a browser: an operator connects the Bitbucket
- * workspace (through the Bitbucket connector's OAuth consumer, by client
- * credentials: nothing pasted) and the GitHub organization (a
+ * Targets, end to end in a browser: an operator connects a Bitbucket
+ * workspace (an OAuth consumer's key and secret of the account's own, by
+ * client credentials), adds a second workspace beside it with an account
+ * and a webhook line of its own, and the GitHub organization (a
  * GitHub App's ID and private key, generated here), the runners each host
  * reports appear in no target, a target made by hand takes the runners
  * carrying its labels on both hosts, another is made from a loose runner's
  * labels in one click, a mistake in the labels is called out, and the page
- * fits a phone. On the way, the Bitbucket account's pull request webhook:
- * refused for the connector's own consumer, offered for a consumer of the
- * account's own, a refused press saying why and a taken one reading
- * Registered (its rules: workspace-webhook.model.test.ts; the calls to
+ * fits a phone. On the way, the first workspace's pull request webhook: a
+ * refused press saying why and a taken one reading Registered (its rules: workspace-webhook.model.test.ts; the calls to
  * Bitbucket: lib/ci/workspace-webhook.test.ts).
  *
  * The hosts are the sandbox stub's (e2e/sandbox-stub.mjs, `e2e-ci-*`): its
@@ -32,9 +31,18 @@ import path from 'node:path';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { prepareCodeHost } from './support/code-host';
+import { hydrated } from './support/settle';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const WORKSPACE = 'e2e-ci-acme';
+const SECOND_WORKSPACE = 'e2e-ci-labs';
+
+/** Forget both workspaces' accounts: organization-wide, and only this spec writes them. */
+async function removeBitbucketAccounts(request: APIRequestContext) {
+  for (const workspace of [WORKSPACE, SECOND_WORKSPACE]) {
+    await request.delete(`/api/admin/ci-accounts/bitbucket?workspace=${workspace}`);
+  }
+}
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -81,7 +89,7 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
   await removeTargets(page.request);
-  // The Bitbucket connector's OAuth consumer, which the workspace is read with.
+  // The Bitbucket connector is switched on: webhooks are taken only while it is.
   await prepareCodeHost(request);
 
   try {
@@ -92,42 +100,41 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
       .click();
     await expect(page.getByRole('heading', { name: 'Targets', level: 1 })).toBeVisible();
 
-    // --- Bitbucket, with the connector's OAuth consumer: nothing to paste. ---
-    await page.request.delete('/api/admin/ci-accounts/bitbucket');
+    // --- Bitbucket, with an OAuth consumer of the account's own. ---
+    await removeBitbucketAccounts(page.request);
     await page.reload();
-    const bitbucket = page.getByTestId('account-bitbucket');
-    await bitbucket.getByRole('button', { name: 'Connect Bitbucket' }).click();
-    await expect(bitbucket.getByRole('combobox', { name: 'Signs in with' })).toHaveValue(
-      'connector'
-    );
-    await expect(bitbucket.getByRole('textbox', { name: /token|secret/i })).toHaveCount(0);
-    await bitbucket.getByRole('textbox', { name: 'Workspace', exact: true }).fill(WORKSPACE);
-    await bitbucket.getByRole('button', { name: 'Save and read runners' }).click();
+    await hydrated(page);
+    const accounts = page.getByTestId('account-bitbucket');
+    await accounts.getByRole('button', { name: 'Connect Bitbucket' }).click();
+    // The Bitbucket connector's consumer is not on offer: each account brings its own.
+    await expect(
+      accounts.getByRole('combobox', { name: 'Signs in with' }).getByRole('option')
+    ).toHaveText([
+      'An OAuth consumer’s key and secret',
+      'A workspace access token',
+      'A bot account’s API token',
+    ]);
+    await accounts.getByRole('textbox', { name: 'Workspace', exact: true }).fill(WORKSPACE);
+    await accounts.getByRole('textbox', { name: 'Key', exact: true }).fill('e2e-bitbucket-client');
+    await accounts.getByRole('textbox', { name: /^Secret/ }).fill('e2e-bitbucket-secret');
+    await accounts.getByRole('button', { name: 'Save and read runners' }).click();
     await expect(page.getByRole('status')).toHaveText('Bitbucket account saved.');
-    await expect(bitbucket).toContainText(
-      'The Bitbucket connector’s OAuth consumer, by client credentials.'
+    const bitbucket = page.locator(
+      `[data-testid="account-bitbucket"][data-workspace="${WORKSPACE}"]`
     );
     await expect(bitbucket).toContainText('Connected');
     await expect(bitbucket).toContainText('2 runners · read just now');
 
-    // --- The pull request webhook is not registered as the connector's consumer… ---
+    // --- Its pull request webhook. The stub registers nothing, so the real
+    // press comes back refused, and says so. ---
     const webhook = bitbucket.getByTestId('workspace-webhook');
-    await expect(webhook).toContainText('Could not check');
-    await expect(webhook.getByRole('alert')).toContainText('a token of its own');
-    await expect(webhook.getByRole('button', { name: 'Register webhook' })).toHaveCount(0);
-
-    // --- …but as a consumer of the account's own. The stub registers nothing, so the
-    // real press comes back refused, and says so. ---
-    await bitbucket.getByRole('button', { name: 'Change' }).click();
-    await bitbucket.getByRole('combobox', { name: 'Signs in with' }).selectOption('oauth');
-    await bitbucket.getByRole('textbox', { name: 'Key', exact: true }).fill('e2e-bitbucket-client');
-    await bitbucket.getByRole('textbox', { name: /^Secret/ }).fill('e2e-bitbucket-secret');
-    await bitbucket.getByRole('button', { name: 'Save and read runners' }).click();
     await expect(bitbucket).toContainText('OAuth consumer e2e-bitbucket-client');
     await expect(webhook).toContainText('Not registered');
     const refused = page.waitForResponse(
       (response) =>
-        response.url().endsWith('/api/admin/ci-accounts/bitbucket/webhook') &&
+        response
+          .url()
+          .endsWith(`/api/admin/ci-accounts/bitbucket/webhook?workspace=${WORKSPACE}`) &&
         response.request().method() === 'POST'
     );
     await webhook.getByRole('button', { name: 'Register webhook' }).click();
@@ -136,7 +143,10 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
     await expect(webhook).toContainText('Not registered');
 
     // A registration Bitbucket takes, answered at the browser's edge.
-    await page.route('**/api/admin/ci-accounts/bitbucket/webhook', (route) =>
+    const itsWebhook = (url: URL) =>
+      url.pathname === '/api/admin/ci-accounts/bitbucket/webhook' &&
+      url.searchParams.get('workspace') === WORKSPACE;
+    await page.route(itsWebhook, (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({ json: { webhook: { workspace: WORKSPACE, status: 'registered' } } })
         : route.continue()
@@ -144,7 +154,23 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
     await webhook.getByRole('button', { name: 'Register webhook' }).click();
     await expect(webhook.getByText('Registered', { exact: true })).toBeVisible();
     await expect(webhook.getByRole('button')).toHaveCount(0);
-    await page.unroute('**/api/admin/ci-accounts/bitbucket/webhook');
+    await page.unroute(itsWebhook);
+
+    // --- A second workspace beside it: its own account, runners and webhook line. ---
+    await page.getByRole('button', { name: 'Add a workspace' }).click();
+    const adding = accounts.filter({ hasText: 'Another Bitbucket workspace' });
+    await adding.getByRole('textbox', { name: 'Workspace', exact: true }).fill(SECOND_WORKSPACE);
+    await adding.getByRole('textbox', { name: 'Key', exact: true }).fill('e2e-bitbucket-client');
+    await adding.getByRole('textbox', { name: /^Secret/ }).fill('e2e-bitbucket-secret');
+    await adding.getByRole('button', { name: 'Save and read runners' }).click();
+    await expect(page.getByRole('status')).toHaveText('Bitbucket account saved.');
+    const second = page.locator(
+      `[data-testid="account-bitbucket"][data-workspace="${SECOND_WORKSPACE}"]`
+    );
+    await expect(second).toContainText('1 runner · read just now');
+    await expect(second.getByTestId('workspace-webhook')).toContainText('Not registered');
+    await expect(bitbucket).toContainText('2 runners · read just now');
+    await expect(page.getByRole('button', { name: 'Add a workspace' })).toBeVisible();
 
     // --- GitHub, with the App's ID and private key. ---
     const github = page.getByTestId('account-github');
@@ -158,7 +184,7 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
 
     // --- Every runner is in no target yet. ---
     const loose = page.getByRole('region', { name: 'Runners in no target' });
-    for (const name of ['workers-01', 'dmz-edge-01', 'workers-02', 'build-mac-01']) {
+    for (const name of ['workers-01', 'dmz-edge-01', 'labs-01', 'workers-02', 'build-mac-01']) {
       await expect(loose).toContainText(name);
     }
 
@@ -213,7 +239,7 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
     await shot(page, testInfo, 'ci-targets-02-phone');
   } finally {
     await removeTargets(page.request);
-    await page.request.delete('/api/admin/ci-accounts/bitbucket');
+    await removeBitbucketAccounts(page.request);
     await page.request.delete('/api/admin/ci-accounts/github');
   }
 });

@@ -2,7 +2,7 @@
 
 /**
  * The Targets page: the service accounts Renkei reads each host's runners
- * with, the targets — each a name and the runner labels a pipeline's
+ * with (one for each Bitbucket workspace, one for GitHub), the targets — each a name and the runner labels a pipeline's
  * runs-on gets on Bitbucket and on GitHub — with the runners that fit
  * them, and the runners in no target, each one click from becoming a
  * target. Every rule is targets-page.model.ts's; this makes the calls.
@@ -13,6 +13,9 @@ import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import {
   HOST_NAMES,
   accountCards,
+  accountRemoval,
+  canAddWorkspace,
+  formCard,
   BITBUCKET_AUTH_CHOICES,
   bitbucketAuthOf,
   needsSecret,
@@ -25,7 +28,7 @@ import {
   targetFormProblems,
   targetRequest,
   targetsPageReducer,
-  type HostKey,
+  type AccountCard,
   type TargetsPageData,
 } from './targets-page.model';
 import { badgeShapeClass, badgeToneClass, buttonClass, fieldClass } from '@renkei/ui';
@@ -81,15 +84,13 @@ export default function TargetsPage() {
     else await load({ fresh: true, notice: `${HOST_NAMES[state.account.host]} account saved.` });
   };
 
-  const removeAccount = async (host: HostKey) => {
-    if (
-      !window.confirm(`Forget the ${HOST_NAMES[host]} service account? Targets keep their labels.`)
-    )
-      return;
+  const removeAccount = async (card: AccountCard) => {
+    const removal = accountRemoval(card);
+    if (!window.confirm(removal.confirm)) return;
     dispatch({ type: 'sent', busy: 'account' });
-    const result = await sendJsonFull(`/api/admin/ci-accounts/${host}`, 'DELETE');
+    const result = await sendJsonFull(removal.url, 'DELETE');
     if (result.error) dispatch({ type: 'failed', error: result.error });
-    else await load({ notice: `${HOST_NAMES[host]} account removed.` });
+    else await load({ fresh: true, notice: removal.done });
   };
 
   const saveTarget = async () => {
@@ -160,6 +161,16 @@ export default function TargetsPage() {
       <section aria-label="Service accounts" className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex-1 text-base font-semibold">Service accounts</h2>
+          {canAddWorkspace(data, accountForm) ? (
+            <button
+              type="button"
+              className={secondary}
+              disabled={state.busy !== null}
+              onClick={() => dispatch({ type: 'openAccount', host: 'bitbucket' })}
+            >
+              Add a workspace
+            </button>
+          ) : null}
           <button
             type="button"
             className={secondary}
@@ -170,11 +181,12 @@ export default function TargetsPage() {
           </button>
         </div>
         <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-          {accountCards(data, now).map((card) => (
+          {accountCards(data, now, accountForm).map((card) => (
             <div
-              key={card.host}
+              key={card.key}
               className="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-800"
               data-testid={`account-${card.host}`}
+              data-workspace={card.workspace ?? undefined}
             >
               <div className="flex items-center gap-2">
                 <h3 className="min-w-0 flex-1 text-sm font-semibold break-words">{card.title}</h3>
@@ -200,7 +212,7 @@ export default function TargetsPage() {
               >
                 {card.status}
               </p>
-              {accountForm?.host === card.host ? (
+              {accountForm && formCard(accountForm) === card.key ? (
                 <div className="space-y-2 border-t border-gray-200 pt-2 dark:border-gray-800">
                   {card.host === 'bitbucket' ? (
                     <>
@@ -211,6 +223,8 @@ export default function TargetsPage() {
                             className={`${input} font-mono`}
                             value={accountForm.account}
                             placeholder="acme"
+                            // The workspace is which account this is: another one is added, not renamed.
+                            readOnly={accountForm.existing}
                             onChange={(e) =>
                               dispatch({ type: 'accountField', patch: { account: e.target.value } })
                             }
@@ -236,13 +250,6 @@ export default function TargetsPage() {
                           </select>
                         </label>
                       </div>
-                      {accountForm.auth === 'connector' ? (
-                        <p className={hint}>
-                          {accountForm.consumer
-                            ? 'Reads the runners with the consumer people connect Bitbucket through, by client credentials. The consumer must be private and have the Runners: Read permission.'
-                            : 'The Bitbucket connector has no OAuth consumer registered yet: register it under Connectors, or give a key and secret here.'}
-                        </p>
-                      ) : null}
                       {accountForm.auth === 'oauth' ? (
                         <label className={label}>
                           Key
@@ -272,32 +279,30 @@ export default function TargetsPage() {
                           />
                         </label>
                       ) : null}
-                      {accountForm.auth === 'connector' ? null : (
-                        <label className={label}>
+                      <label className={label}>
+                        {accountForm.auth === 'oauth'
+                          ? 'Secret'
+                          : accountForm.auth === 'basic'
+                            ? 'API token'
+                            : 'Access token'}
+                        <input
+                          className={`${input} font-mono`}
+                          type="password"
+                          autoComplete="off"
+                          value={accountForm.secret}
+                          placeholder={
+                            needsSecret(accountForm) ? '' : 'Stored — leave blank to keep it'
+                          }
+                          onChange={(e) =>
+                            dispatch({ type: 'accountField', patch: { secret: e.target.value } })
+                          }
+                        />
+                        <span className={hint}>
                           {accountForm.auth === 'oauth'
-                            ? 'Secret'
-                            : accountForm.auth === 'basic'
-                              ? 'API token'
-                              : 'Access token'}
-                          <input
-                            className={`${input} font-mono`}
-                            type="password"
-                            autoComplete="off"
-                            value={accountForm.secret}
-                            placeholder={
-                              needsSecret(accountForm) ? '' : 'Stored — leave blank to keep it'
-                            }
-                            onChange={(e) =>
-                              dispatch({ type: 'accountField', patch: { secret: e.target.value } })
-                            }
-                          />
-                          <span className={hint}>
-                            {accountForm.auth === 'oauth'
-                              ? 'A private OAuth consumer on bitbucket.org with the Runners: Read permission. Never shown again once saved.'
-                              : 'Needs read access to the workspace’s runners. Never shown again once saved.'}
-                          </span>
-                        </label>
-                      )}
+                            ? 'A private OAuth consumer on bitbucket.org with the Runners: Read permission. Never shown again once saved.'
+                            : 'Needs read access to the workspace’s runners. Never shown again once saved.'}
+                        </span>
+                      </label>
                     </>
                   ) : (
                     <>
@@ -377,7 +382,13 @@ export default function TargetsPage() {
                     type="button"
                     className={secondary}
                     disabled={state.busy !== null}
-                    onClick={() => dispatch({ type: 'openAccount', host: card.host })}
+                    onClick={() =>
+                      dispatch({
+                        type: 'openAccount',
+                        host: card.host,
+                        ...(card.workspace ? { workspace: card.workspace } : {}),
+                      })
+                    }
                   >
                     {card.state === 'none' ? `Connect ${HOST_NAMES[card.host]}` : 'Change'}
                   </button>
@@ -386,7 +397,7 @@ export default function TargetsPage() {
                       type="button"
                       className="text-sm text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
                       disabled={state.busy !== null}
-                      onClick={() => void removeAccount(card.host)}
+                      onClick={() => void removeAccount(card)}
                     >
                       Remove
                     </button>
@@ -394,10 +405,8 @@ export default function TargetsPage() {
                 </div>
               )}
               {/* Read again when the account changes: the key is what it signs in as. */}
-              {card.host === 'bitbucket' && data.accounts.bitbucket && !accountForm ? (
-                <WorkspaceWebhook
-                  key={`${data.accounts.bitbucket.workspace}:${data.accounts.bitbucket.auth}:${data.accounts.bitbucket.clientId}`}
-                />
+              {card.workspace && formCard(accountForm) !== card.key ? (
+                <WorkspaceWebhook key={`${card.key}:${card.how}`} workspace={card.workspace} />
               ) : null}
             </div>
           ))}

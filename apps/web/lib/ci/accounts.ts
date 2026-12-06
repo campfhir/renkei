@@ -3,12 +3,18 @@
  * deployment environments and pipeline runs as the CI pages grow — kept
  * as connector configs with their secrets sealed (@renkei/connector-config):
  *
- * - Bitbucket (`ci-bitbucket`): a workspace, and what reads its runners:
- *   an OAuth consumer swapping its key and secret for a token of its own
- *   (the client credentials grant) — the Bitbucket connector's consumer,
- *   read from its registration at the time (`connector`), or one given
- *   here (`oauth`) — or else a workspace access token (Bearer), or a bot
- *   account's email and API token (Basic);
+ * - Bitbucket (`ci-bitbucket`): one account for each workspace, each with
+ *   credentials of its own — an OAuth consumer swapping its key and
+ *   secret for a token (the client credentials grant), a workspace access
+ *   token (Bearer), or a bot account's email and API token (Basic) — and,
+ *   once its pull request webhook is registered, the secret Bitbucket
+ *   signs that workspace's deliveries with. They are kept in the one
+ *   config: the accounts in its settings, and each workspace's secrets
+ *   under `token:<workspace>` and `webhook:<workspace>`. An account saved
+ *   when there was only one (a `workspace` in the settings, a `token`
+ *   secret) reads as the first of the list, and one that signed in with
+ *   the Bitbucket connector's consumer (`connector`) still does until it
+ *   is given credentials of its own; no new account can choose that;
  * - GitHub (`ci-github`): an organization, and a GitHub App installed on
  *   it with read access to its self-hosted runners: the App's ID and its
  *   private key.
@@ -22,6 +28,7 @@ import { loadKeyring } from '@renkei/crypto';
 import {
   getConnectorConfig,
   invalidateConnectorConfigCache,
+  readConnectorConfigCached,
   setConnectorConfig,
 } from '@renkei/connector-config';
 import { getDataStore } from '@renkei/db';
@@ -32,9 +39,10 @@ export const CI_BITBUCKET = 'ci-bitbucket';
 export const CI_GITHUB = 'ci-github';
 
 /**
- * How Renkei signs in to read the workspace: the Bitbucket connector's
- * OAuth consumer, an OAuth consumer of the account's own, a workspace
- * access token, or a bot account's API token.
+ * How Renkei signs in to read a workspace: an OAuth consumer of the
+ * account's own, a workspace access token, or a bot account's API token.
+ * `connector` — the Bitbucket connector's OAuth consumer — is only ever
+ * read, from an account saved before each had to bring its own.
  */
 export type BitbucketAuth = 'connector' | 'oauth' | 'bearer' | 'basic';
 export const BITBUCKET_AUTHS: readonly BitbucketAuth[] = ['connector', 'oauth', 'bearer', 'basic'];
@@ -48,6 +56,8 @@ export interface BitbucketAccount {
   clientId: string;
   /** The token, or the OAuth consumer's secret; empty when the connector has no consumer. */
   token: string;
+  /** What Bitbucket signs this workspace's webhook deliveries with; empty until it is registered here. */
+  webhookSecret: string;
 }
 
 export interface GithubAccount {
@@ -57,6 +67,7 @@ export interface GithubAccount {
 }
 
 export interface AccountsView {
+  /** One for each workspace, in the order they were added. */
   bitbucket: {
     workspace: string;
     auth: BitbucketAuth;
@@ -64,10 +75,8 @@ export interface AccountsView {
     /** The OAuth consumer's key: the account's own (`oauth`), or the connector's (`connector`). */
     clientId: string;
     hasToken: boolean;
-  } | null;
+  }[];
   github: { org: string; appId: string; hasKey: boolean } | null;
-  /** Whether the Bitbucket connector has an OAuth consumer registered, for `connector`. */
-  bitbucketConsumer: boolean;
 }
 
 type Read<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -90,12 +99,52 @@ interface Consumer {
   clientSecret: string;
 }
 
+/** An account as its settings keep it: everything but its secrets. */
+interface StoredBitbucketAccount {
+  workspace: string;
+  auth: BitbucketAuth;
+  email: string;
+  clientId: string;
+}
+
+const tokenKey = (workspace: string) => `token:${workspace}`;
+const webhookKey = (workspace: string) => `webhook:${workspace}`;
+/** Workspaces are told apart whatever their case: Bitbucket's slugs have none. */
+const sameWorkspace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** The accounts a stored config holds, the one from before there was a list included. */
+function storedBitbucketAccounts(
+  settings: Record<string, unknown>,
+  secrets: Record<string, string>
+): { accounts: StoredBitbucketAccount[]; secrets: Record<string, string> } {
+  const stored = (entry: Record<string, unknown>): StoredBitbucketAccount => ({
+    workspace: text(entry.workspace),
+    auth: bitbucketAuthOf(entry.auth),
+    email: text(entry.email),
+    clientId: text(entry.clientId),
+  });
+  if (Array.isArray(settings.accounts)) {
+    return {
+      accounts: settings.accounts
+        .filter(isRecord)
+        .map(stored)
+        .filter((account) => account.workspace),
+      secrets,
+    };
+  }
+  const only = stored(settings);
+  if (!only.workspace) return { accounts: [], secrets: {} };
+  return {
+    accounts: [only],
+    secrets: secrets.token ? { [tokenKey(only.workspace)]: secrets.token } : {},
+  };
+}
+
 export async function readAccounts(): Promise<
   Read<{
-    bitbucket: BitbucketAccount | null;
+    /** One for each workspace, in the order they were added. */
+    bitbucket: BitbucketAccount[];
     github: GithubAccount | null;
-    /** The Bitbucket connector's OAuth consumer, when one is registered. */
-    consumer: Consumer | null;
   }>
 > {
   const key = keyring();
@@ -107,11 +156,10 @@ export async function readAccounts(): Promise<
   ]);
   if (!bitbucket.ok || !github.ok || !connector.ok)
     return { ok: false, error: 'The service accounts could not be read.' };
-  const bb = bitbucket.val;
   const gh = github.val;
-  // The consumer people connect Bitbucket through, registered or not. Its
-  // switch is for people's connects, so a consumer kept while it is off
-  // still reads the runners.
+  // The consumer people connect Bitbucket through: what an account saved
+  // as `connector` still signs in with. Its switch is for people's
+  // connects, so a consumer kept while it is off still reads the runners.
   const registered = connector.val;
   const consumer: Consumer | null =
     registered && text(registered.settings.clientId) && registered.secrets.clientSecret
@@ -120,23 +168,22 @@ export async function readAccounts(): Promise<
           clientSecret: registered.secrets.clientSecret,
         }
       : null;
-  const auth = bitbucketAuthOf(bb?.settings.auth);
+  const stored = storedBitbucketAccounts(
+    bitbucket.val?.settings ?? {},
+    bitbucket.val?.secrets ?? {}
+  );
   return {
     ok: true,
     value: {
-      consumer,
-      bitbucket:
-        bb && text(bb.settings.workspace)
-          ? {
-              workspace: text(bb.settings.workspace),
-              auth,
-              email: text(bb.settings.email),
-              clientId:
-                auth === 'connector' ? (consumer?.clientId ?? '') : text(bb.settings.clientId),
-              token:
-                auth === 'connector' ? (consumer?.clientSecret ?? '') : (bb.secrets.token ?? ''),
-            }
-          : null,
+      bitbucket: stored.accounts.map((account) => ({
+        ...account,
+        clientId: account.auth === 'connector' ? (consumer?.clientId ?? '') : account.clientId,
+        token:
+          account.auth === 'connector'
+            ? (consumer?.clientSecret ?? '')
+            : (stored.secrets[tokenKey(account.workspace)] ?? ''),
+        webhookSecret: stored.secrets[webhookKey(account.workspace)] ?? '',
+      })),
       github:
         gh && text(gh.settings.org)
           ? {
@@ -149,41 +196,94 @@ export async function readAccounts(): Promise<
   };
 }
 
+/** The account of a workspace, whatever case it is named in. */
+export function bitbucketAccountFor(
+  accounts: readonly BitbucketAccount[],
+  workspace: string
+): BitbucketAccount | null {
+  return accounts.find((account) => sameWorkspace(account.workspace, workspace)) ?? null;
+}
+
+/**
+ * What Bitbucket signs a workspace's webhook deliveries with, for the
+ * receiving route: read on every delivery, so from the config cache.
+ * Null when the workspace has no account here, or its webhook was never
+ * registered through one.
+ */
+export async function bitbucketWebhookSecretFor(workspace: string): Promise<Read<string | null>> {
+  const key = keyring();
+  if (!key.ok) return key;
+  const config = await readConnectorConfigCached(CI_BITBUCKET, key.value);
+  if (!config.ok) return { ok: false, error: 'The service accounts could not be read.' };
+  const stored = storedBitbucketAccounts(config.val?.settings ?? {}, config.val?.secrets ?? {});
+  const account = stored.accounts.find((entry) => sameWorkspace(entry.workspace, workspace));
+  return {
+    ok: true,
+    value: (account && stored.secrets[webhookKey(account.workspace)]) || null,
+  };
+}
+
 /** What the page shows of the accounts: everything but the secrets, which it sees only as stored or not. */
 export async function accountsView(): Promise<Read<AccountsView>> {
   const accounts = await readAccounts();
   if (!accounts.ok) return accounts;
-  const { bitbucket, github, consumer } = accounts.value;
+  const { bitbucket, github } = accounts.value;
   return {
     ok: true,
     value: {
-      bitbucket: bitbucket
-        ? {
-            workspace: bitbucket.workspace,
-            auth: bitbucket.auth,
-            email: bitbucket.email,
-            clientId: bitbucket.clientId,
-            hasToken: Boolean(bitbucket.token),
-          }
-        : null,
+      bitbucket: bitbucket.map((account) => ({
+        workspace: account.workspace,
+        auth: account.auth,
+        email: account.email,
+        clientId: account.clientId,
+        hasToken: Boolean(account.token),
+      })),
       github: github
         ? { org: github.org, appId: github.appId, hasKey: Boolean(github.privateKey) }
         : null,
-      bitbucketConsumer: consumer !== null,
     },
   };
 }
 
-/** What saving and reading say when the Bitbucket connector's consumer is chosen but none is registered. */
+/** What reading says when an account still signs in with the connector's consumer and there is none. */
 export const NO_CONSUMER =
-  'The Bitbucket connector has no OAuth consumer registered yet: register it under Connectors, or give this account a key and secret of its own.';
+  'The Bitbucket connector has no OAuth consumer registered any more: give this account a key and secret of its own.';
+
+/** What saving says to an account that asks for the connector's consumer. */
+export const OWN_CREDENTIALS_ONLY =
+  'Each workspace’s account brings its own credentials: an OAuth consumer’s key and secret, a workspace access token, or a bot account’s API token.';
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
+/** Rewrite the Bitbucket accounts as the list they are now, each workspace's secrets beside it. */
+async function writeBitbucketAccounts(accounts: readonly BitbucketAccount[]): Promise<Read<true>> {
+  const secrets: Record<string, string> = {};
+  for (const account of accounts) {
+    // The connector's consumer is read from its registration, never kept here.
+    if (account.auth !== 'connector' && account.token)
+      secrets[tokenKey(account.workspace)] = account.token;
+    if (account.webhookSecret) secrets[webhookKey(account.workspace)] = account.webhookSecret;
+  }
+  return write(
+    CI_BITBUCKET,
+    {
+      accounts: accounts.map(({ workspace, auth, email, clientId }) => ({
+        workspace,
+        auth,
+        email: auth === 'basic' ? email : '',
+        clientId: auth === 'oauth' ? clientId : '',
+      })),
+    },
+    secrets,
+    accounts.length > 0
+  );
+}
+
 /**
- * Save the Bitbucket account. A blank token or consumer secret keeps the
- * stored one while the account signs in the same way; the connector's
- * consumer stores nothing here, and is read from its registration.
+ * Save a workspace's Bitbucket account: a new workspace is added to the
+ * list, one already there is changed. A blank token or consumer secret
+ * keeps the stored one while the account signs in the same way, and the
+ * secret its webhook is signed with stays as it is.
  */
 export async function saveBitbucketAccount(body: unknown): Promise<Read<true>> {
   if (!isRecord(body)) return { ok: false, error: 'Send the account as JSON.' };
@@ -193,33 +293,60 @@ export async function saveBitbucketAccount(body: unknown): Promise<Read<true>> {
   const clientId = text(body.clientId).trim();
   if (!SLUG.test(workspace))
     return { ok: false, error: 'The workspace is its slug, as in bitbucket.org/<workspace>.' };
+  if (auth === 'connector') return { ok: false, error: OWN_CREDENTIALS_ONLY };
   if (auth === 'basic' && !/^[^@\s]+@[^@\s]+$/.test(email))
     return { ok: false, error: 'A bot account signs in with its email.' };
   if (auth === 'oauth' && !/^[A-Za-z0-9_-]{1,100}$/.test(clientId))
     return { ok: false, error: 'The key is the one on the OAuth consumer’s settings.' };
   const current = await readAccounts();
   if (!current.ok) return current;
-  if (auth === 'connector') {
-    if (!current.value.consumer) return { ok: false, error: NO_CONSUMER };
-    return write(CI_BITBUCKET, { workspace, auth }, {});
-  }
-  const stored = current.value.bitbucket;
+  const accounts = current.value.bitbucket;
+  const stored = bitbucketAccountFor(accounts, workspace);
   const token = text(body.token).trim() || (stored?.auth === auth ? stored.token : '') || '';
   if (!token)
     return {
       ok: false,
       error: auth === 'oauth' ? 'Paste the consumer’s secret.' : 'Paste the token.',
     };
-  return write(
-    CI_BITBUCKET,
-    {
-      workspace,
-      auth,
-      email: auth === 'basic' ? email : '',
-      clientId: auth === 'oauth' ? clientId : '',
-    },
-    { token }
+  const saved: BitbucketAccount = {
+    // A workspace already listed keeps the spelling it was added under.
+    workspace: stored?.workspace ?? workspace,
+    auth,
+    email,
+    clientId,
+    token,
+    webhookSecret: stored?.webhookSecret ?? '',
+  };
+  return writeBitbucketAccounts(
+    stored
+      ? accounts.map((account) => (account === stored ? saved : account))
+      : [...accounts, saved]
   );
+}
+
+/** Keep what Bitbucket now signs a workspace's webhook deliveries with. */
+export async function saveBitbucketWebhookSecret(
+  workspace: string,
+  webhookSecret: string
+): Promise<Read<true>> {
+  const current = await readAccounts();
+  if (!current.ok) return current;
+  const accounts = current.value.bitbucket;
+  const stored = bitbucketAccountFor(accounts, workspace);
+  if (!stored) return { ok: false, error: `There is no account for workspace ${workspace}.` };
+  return writeBitbucketAccounts(
+    accounts.map((account) => (account === stored ? { ...stored, webhookSecret } : account))
+  );
+}
+
+/** Forget one workspace's Bitbucket account; the others stay as they are. */
+export async function removeBitbucketAccount(workspace: string): Promise<Read<true>> {
+  const current = await readAccounts();
+  if (!current.ok) return current;
+  const accounts = current.value.bitbucket;
+  const stored = bitbucketAccountFor(accounts, workspace);
+  if (!stored) return { ok: true, value: true };
+  return writeBitbucketAccounts(accounts.filter((account) => account !== stored));
 }
 
 /** Save the GitHub account; a blank private key keeps the stored one. */
@@ -248,33 +375,20 @@ export async function saveGithubAccount(body: unknown): Promise<Read<true>> {
 async function write(
   connector: string,
   settings: Record<string, unknown>,
-  secrets: Record<string, string>
+  secrets: Record<string, string>,
+  enabled = true
 ): Promise<Read<true>> {
   const key = keyring();
   if (!key.ok) return key;
-  const saved = await setConnectorConfig(
-    connector,
-    { enabled: true, settings, secrets },
-    key.value
-  );
+  const saved = await setConnectorConfig(connector, { enabled, settings, secrets }, key.value);
   invalidateConnectorConfigCache(connector);
   return saved.ok ? { ok: true, value: true } : { ok: false, error: 'The account was not saved.' };
 }
 
-/** Forget a host's account: its row is kept, emptied, and switched off. */
-export async function removeAccount(host: 'bitbucket' | 'github'): Promise<Read<true>> {
-  const connector = host === 'bitbucket' ? CI_BITBUCKET : CI_GITHUB;
-  const existing = await getDataStore().connectorConfigs.get(connector);
+/** Forget the GitHub account: its row is kept, emptied, and switched off. */
+export async function removeGithubAccount(): Promise<Read<true>> {
+  const existing = await getDataStore().connectorConfigs.get(CI_GITHUB);
   if (!existing) return { ok: true, value: true };
-  const key = keyring();
-  if (!key.ok) return key;
-  const saved = await setConnectorConfig(
-    connector,
-    { enabled: false, settings: {}, secrets: {} },
-    key.value
-  );
-  invalidateConnectorConfigCache(connector);
-  return saved.ok
-    ? { ok: true, value: true }
-    : { ok: false, error: 'The account was not removed.' };
+  const saved = await write(CI_GITHUB, {}, {}, false);
+  return saved.ok ? saved : { ok: false, error: 'The account was not removed.' };
 }
