@@ -33,6 +33,19 @@ import { logger } from './logger';
  * processed. A tenant without configuration fails its events visibly (into
  * the retry/dead-letter path) rather than having them silently swallowed.
  */
+/** Bitbucket's pull request events that are queued and recorded, with nothing acting on them. */
+export const BITBUCKET_RECORDED_ONLY_EVENTS = [
+  'pullrequest:created',
+  'pullrequest:updated',
+  'pullrequest:unapproved',
+  'pullrequest:changes_request_removed',
+  'pullrequest:fulfilled',
+  'pullrequest:rejected',
+  'pullrequest:comment_created',
+  'pullrequest:comment_updated',
+  'pullrequest:comment_deleted',
+] as const;
+
 export function registerConnectorHandlers(): void {
   registerHandler('webex', 'user-message.created', createWebexUserMessageHandler());
   registerHandler('microsoft', 'grant.connected', createMicrosoftGrantConnectedHandler());
@@ -55,6 +68,13 @@ export function registerConnectorHandlers(): void {
   const bitbucketReviews = createBitbucketPrReviewHandler();
   registerHandler('atlassian-bitbucket', 'pullrequest:approved', bitbucketReviews);
   registerHandler('atlassian-bitbucket', 'pullrequest:changes_request_created', bitbucketReviews);
+  // The rest of a pull request's life, which the workspace webhook also
+  // sends (BITBUCKET_WEBHOOK_EVENTS, apps/web/lib/bitbucket-webhook.ts):
+  // nothing acts on these yet, so each is recorded as skipped and Events
+  // shows that it arrived.
+  for (const type of BITBUCKET_RECORDED_ONLY_EVENTS) {
+    registerHandler('atlassian-bitbucket', type, async () => 'skipped');
+  }
   // Async Outlook bulk mail actions — submitted by the MCP tool as a bare
   // {jobId} pointer; the mail_bulk_jobs row is the source of truth.
   registerHandler('mailjobs', 'bulk-action', createMailBulkJobHandler());

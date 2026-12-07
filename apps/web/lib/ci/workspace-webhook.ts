@@ -22,7 +22,7 @@
  */
 
 import { isRecord, isString } from '@renkei/guards';
-import { BITBUCKET_QUEUED_EVENTS, BITBUCKET_WEBHOOK_EVENTS } from '@/lib/bitbucket-webhook';
+import { BITBUCKET_ACTED_EVENTS, BITBUCKET_WEBHOOK_EVENTS } from '@/lib/bitbucket-webhook';
 import type { BitbucketAccount } from './accounts';
 import { bitbucketAccountCall } from './runners';
 
@@ -51,7 +51,7 @@ export interface WorkspaceWebhook {
 /** One event the registration asks for. */
 export interface WebhookEvent {
   key: string;
-  /** Whether a delivery of it is acted on, or only acknowledged for now. */
+  /** Whether a delivery of it is acted on, or only recorded in Events for now. */
   acted: boolean;
   /** What Bitbucket says the event is, when its list of events could be read. */
   description: string;
@@ -138,7 +138,7 @@ async function eventDescriptions(account: BitbucketAccount): Promise<Map<string,
 
 /** The events the registration asks for, with Bitbucket's words for each where it gave them. */
 export function webhookEvents(described: Map<string, string> = new Map()): WebhookEvent[] {
-  const acted = new Set<string>(BITBUCKET_QUEUED_EVENTS);
+  const acted = new Set<string>(BITBUCKET_ACTED_EVENTS);
   return BITBUCKET_WEBHOOK_EVENTS.map((key) => ({
     key,
     acted: acted.has(key),
