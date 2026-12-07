@@ -183,7 +183,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           'Watch a pull request on this project’s repository: when its pipeline finishes or a review ' +
           'is submitted, this chat is woken with what happened, as a new message, and can act on it. ' +
           'Use it right after you open a pull request, when your instructions say to watch the ones ' +
-          'you open (then `watch` is ["pipelines"] and there is no `instruction`), and whenever the ' +
+          'you open (then there is no `watch`, so both are watched, and no `instruction`), and whenever the ' +
           'person asks you to keep an eye on one or to do something once it passes, fails or is ' +
           'reviewed. Put what they asked for in `instruction`, in their words (“merge it when green, ' +
           'fix it when red, stop after two tries”); you are given it back with each update. `watch` ' +
