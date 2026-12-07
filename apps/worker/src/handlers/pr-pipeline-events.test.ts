@@ -760,8 +760,9 @@ describe('createBitbucketPrClosedHandler', () => {
     await seedBitbucketWatch({});
     state('merged');
 
-    await createBitbucketPrClosedHandler()(merged);
-    await createBitbucketPrClosedHandler()(merged);
+    // Heard once: the delivery reads processed, its redelivery skipped.
+    expect(await createBitbucketPrClosedHandler()(merged)).toBeUndefined();
+    expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
 
     const events = await store.codeProjects.listPrEvents(SUB, 5);
     expect(events).toHaveLength(1);
@@ -785,7 +786,7 @@ describe('createBitbucketPrClosedHandler', () => {
   it('records nothing when Bitbucket still shows the pull request open', async () => {
     await seedBitbucketWatch({});
     state('open');
-    await createBitbucketPrClosedHandler()(merged);
+    expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
     expect(await recorded()).toBeNull();
   });
 
@@ -839,5 +840,20 @@ describe('createBitbucketPrCommentHandler', () => {
   it('is not heard by a watch of pipelines alone', async () => {
     await seedBitbucketWatch({});
     expect(await createBitbucketPrCommentHandler()(comment)).toBe('skipped');
+  });
+});
+
+describe('how a delivery reads on the Events page', () => {
+  it('a build status that tells a watch something is processed; the same again is skipped', async () => {
+    await seedBitbucketWatch();
+    statusIs('success', '2026-12-06T10:00:00Z');
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBeUndefined();
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
+  });
+
+  it('a build status the watcher’s connection cannot read is skipped', async () => {
+    await seedBitbucketWatch();
+    mockResolveBitbucket.mockResolvedValue(null);
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
   });
 });
