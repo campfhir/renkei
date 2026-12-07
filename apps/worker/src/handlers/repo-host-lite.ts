@@ -238,3 +238,63 @@ export async function getBitbucketReview(
     url: text(rec(rec(record.links).html).href),
   };
 }
+
+/** Where a pull request stands on its host, and who closed it. */
+export interface HostPullRequestState {
+  state: 'open' | 'merged' | 'declined';
+  /** Who merged or declined it; empty while it is open or when the host does not say. */
+  by: string;
+  /** Why it was declined, in the words of whoever declined it; empty when none were given. */
+  reason: string;
+  url: string;
+}
+
+/** A Bitbucket pull request's state, read back rather than taken from a delivery. */
+export async function readBitbucketPullRequestState(
+  auth: AuthedFetch,
+  target: RepoTarget,
+  prNumber: number
+): Promise<HostPullRequestState | null> {
+  const response = await auth(
+    `https://api.bitbucket.org/2.0/repositories/${target.fullName}/pullrequests/${prNumber}`,
+    { headers: BITBUCKET_HEADERS }
+  );
+  if (!response.ok) return null;
+  const record = rec(await response.json().catch(() => null));
+  const raw = text(record.state).toUpperCase();
+  if (!raw) return null;
+  return {
+    // A superseded pull request is closed without merging, as a declined one is.
+    state: raw === 'MERGED' ? 'merged' : raw === 'OPEN' ? 'open' : 'declined',
+    by: text(rec(record.closed_by).display_name),
+    reason: text(record.reason),
+    url: text(rec(rec(record.links).html).href),
+  };
+}
+
+/**
+ * One comment on a Bitbucket pull request, read back, as the review it
+ * is to a watching chat; null when it is gone or cannot be read.
+ */
+export async function getBitbucketComment(
+  auth: AuthedFetch,
+  target: RepoTarget,
+  prNumber: number,
+  commentId: number
+): Promise<HostReview | null> {
+  const response = await auth(
+    `https://api.bitbucket.org/2.0/repositories/${target.fullName}/pullrequests/${prNumber}/comments/${commentId}`,
+    { headers: BITBUCKET_HEADERS }
+  );
+  if (!response.ok) return null;
+  const record = rec(await response.json().catch(() => null));
+  if (record.deleted === true) return null;
+  const path = text(rec(record.inline).path);
+  const body = text(rec(record.content).raw);
+  return {
+    state: 'commented',
+    reviewer: text(rec(record.user).display_name),
+    body: path ? `On ${path}: ${body}` : body,
+    url: text(rec(rec(record.links).html).href),
+  };
+}

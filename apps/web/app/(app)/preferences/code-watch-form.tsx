@@ -68,9 +68,10 @@ export default function CodeWatchForm({ initial }: { initial: CodeWatchPrefs }) 
         <span>
           Watch the pipeline
           <span className="block text-xs text-gray-500 dark:text-gray-400">
-            The chat is woken when the pipeline finishes and says how it went. A project with no
-            pipeline is not watched, and a watch ends on its own after a week with no news. Tell a
-            chat to skip it for one project and it will.
+            The chat is woken when the pipeline passes or fails, when someone approves it, asks for
+            changes or comments, and when it is merged or declined, and says what happened. A watch
+            ends on its own after a week with no news. Tell a chat to skip it for one project and it
+            will.
           </span>
         </span>
       </label>

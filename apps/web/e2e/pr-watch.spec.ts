@@ -4,8 +4,10 @@
  * the scripted stand-in model), and from then on the indicator above the
  * message box says so — a pill with the count, and a row that names the
  * pull request, what is watched and when the watch ends. Stop watching
- * ends it, the row and the pill go, and the server agrees. Then the
- * setting behind the automatic watch: Preferences › Code projects saves
+ * ends it, the row and the pill go, and the server agrees. A turn the
+ * server starts while the page is open — as what arrives on the pull
+ * request does — does not refuse the person's next message: it waits
+ * behind that turn and goes out when it ends. Then the setting behind the automatic watch: Preferences › Code projects saves
  * "Fix a failing pipeline" and shows it again after a reload.
  *
  * Bitbucket is the sandbox stub's (`acme/pipeline-demo-watched-*` starts
@@ -14,14 +16,15 @@
  * The rules — what the pill counts, what a row says, one press at a
  * time, a refused stop — are background-activity.model.test.ts's; which
  * box can be changed and what Save sends, code-watch-form.model.test.ts's;
- * when a watch is refused, ends or runs out, lib/code/pr-tools.test.ts's
+ * what a refused Send becomes and when the page looks for a woken turn,
+ * chat-thread.model.test.ts's; when a watch is refused, ends or runs out, lib/code/pr-tools.test.ts's
  * and pr-expiry.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
-import { removeModel, scripted, toolStep } from './support/stub-model';
+import { releaseStub, removeModel, scripted, toolStep } from './support/stub-model';
 import { askAndWait, createChat, createCodeProject, setUpCode } from './support/code-host';
 import { settled } from './support/chat';
 import { hydrated } from './support/settle';
@@ -39,6 +42,7 @@ test('a chat watching a pull request says so above the message box, and Stop wat
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const repo = `acme/pipeline-demo-watched-${tag}`;
   const model = await setUpCode(page, request, tag);
+  const hold = `pr-watch-${tag}`;
   try {
     const projectId = await createCodeProject(page.request, {
       name: `Watched ${tag}`,
@@ -120,6 +124,40 @@ test('a chat watching a pull request says so above the message box, and Stop wat
     );
     expect(overflow).toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press('Escape');
+
+    // ── A turn the page did not start is running (the chat was woken): a
+    //    message sent now waits behind it instead of being refused ──
+    const woken = await page.request.post(`/api/chat/chats/${chatId}/turns`, {
+      data: {
+        text: scripted('The pipeline finished.', [{ text: 'It passed.', until: hold }]),
+        llmModelId: model,
+      },
+    });
+    expect(woken.ok(), await woken.text()).toBe(true);
+    const box = main.getByRole('textbox', { name: 'Message' });
+    await box.fill('Why would the two differ?');
+    await box.press('Enter');
+    await expect(
+      main.getByRole('button', { name: 'Remove "Why would the two differ?" from the queue' })
+    ).toBeVisible();
+    await expect(main.getByText('A reply is already in progress.')).toHaveCount(0);
+    await releaseStub(page.request, hold);
+    // The woken turn's reply is drawn, then the held message goes out and is answered.
+    await expect(main.getByText('It passed.')).toBeVisible({ timeout: 30_000 });
+    // Read back as the page reads it: a model's turn, slow whatever serves it.
+    await expect
+      .poll(
+        async () => {
+          const view = await settled(page.request, chatId);
+          const asked = view.messages.findIndex((message) =>
+            JSON.stringify(message.blocks).includes('Why would the two differ?')
+          );
+          return asked >= 0 && view.messages.at(-1)?.role === 'assistant' && view.chat.queue.length;
+        },
+        { timeout: 30_000 }
+      )
+      .toBe(0);
 
     // ── The setting: watching is on, fixing is off, and a change is kept ──
     await page.goto('/preferences/code');
@@ -142,6 +180,7 @@ test('a chat watching a pull request says so above the message box, and Stop wat
     await hydrated(page);
     await expect(fix).toBeChecked();
   } finally {
+    await releaseStub(page.request, hold).catch(() => {});
     await removeModel(page.request, model);
   }
 });

@@ -237,6 +237,7 @@ export const EXPECTED_MIGRATIONS = [
   '211-pr-subscription-branch',
   '212-notification-kind-width',
   '213-pr-event-stopped',
+  '214-pr-event-closed',
 ];
 
 export interface MigrationStatus {

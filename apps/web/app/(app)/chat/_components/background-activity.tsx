@@ -60,6 +60,7 @@ export function BackgroundActivity({
   onJumpToLatest,
   onShown,
   onUnwatched,
+  onWatching,
 }: {
   chatId: string;
   /** What the server found behind the chat as the page rendered: nothing is asked on opening. */
@@ -80,6 +81,8 @@ export function BackgroundActivity({
   onShown: (shown: boolean) => void;
   /** A watch was stopped here: the server tells the chat, in a turn to follow. */
   onUnwatched: () => void;
+  /** Told whether the chat watches a pull request: the thread then looks for the turn one wakes. */
+  onWatching: (watching: boolean) => void;
 }) {
   const [state, dispatch] = useReducer(backgroundReducer, initial, initBackground);
   const [now, setNow] = useState(() => Date.now());
@@ -178,6 +181,10 @@ export function BackgroundActivity({
   useEffect(() => {
     onShown(shown);
   }, [shown, onShown]);
+  const watching = state.watches.length > 0;
+  useEffect(() => {
+    onWatching(watching);
+  }, [watching, onWatching]);
   if (!pill) return null;
   const agents = panelAgents(state);
   const free = canAct(state);

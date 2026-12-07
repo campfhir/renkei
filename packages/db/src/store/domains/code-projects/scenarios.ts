@@ -178,6 +178,13 @@ const prWakeFixture = {
       wake_state: 'pending',
       observed_at: at(9),
     }),
+    wakeEvent(uid(1319), {
+      kind: 'closed',
+      conclusion: 'merged',
+      detail: { by: 'carol' },
+      wake_state: 'pending',
+      observed_at: at(10),
+    }),
   ],
 };
 

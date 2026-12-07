@@ -88,9 +88,11 @@ export function eventLine(event: PrEventRecord): string {
   const what =
     event.kind === 'stopped'
       ? 'the person stopped the watch'
-      : event.kind === 'review'
-        ? `review by ${typeof detail.reviewer === 'string' && detail.reviewer ? detail.reviewer : 'someone'}: ${event.conclusion}`
-        : `pipeline${typeof detail.workflow === 'string' && detail.workflow ? ` “${detail.workflow}”` : ''}: ${event.conclusion}`;
+      : event.kind === 'closed'
+        ? `the pull request was ${event.conclusion}${typeof detail.by === 'string' && detail.by ? ` by ${detail.by}` : ''}`
+        : event.kind === 'review'
+          ? `review by ${typeof detail.reviewer === 'string' && detail.reviewer ? detail.reviewer : 'someone'}: ${event.conclusion}`
+          : `pipeline${typeof detail.workflow === 'string' && detail.workflow ? ` “${detail.workflow}”` : ''}: ${event.conclusion}`;
   const did =
     event.actionTaken === 'merged'
       ? ', merged'
@@ -181,11 +183,13 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           'Watch a pull request on this project’s repository: when its pipeline finishes or a review ' +
           'is submitted, this chat is woken with what happened, as a new message, and can act on it. ' +
           'Use it right after you open a pull request, when your instructions say to watch the ones ' +
-          'you open (then `watch` is ["pipelines"] and there is no `instruction`), and whenever the ' +
+          'you open (then there is no `watch`, so both are watched, and no `instruction`), and whenever the ' +
           'person asks you to keep an eye on one or to do something once it passes, fails or is ' +
           'reviewed. Put what they asked for in `instruction`, in their words (“merge it when green, ' +
           'fix it when red, stop after two tries”); you are given it back with each update. `watch` ' +
-          'picks pipelines, reviews or both (default both). `mergeWhenGreen` merges it the moment a ' +
+          'picks pipelines, reviews or both (default both); on Bitbucket a comment arrives with ' +
+          'the reviews, and whatever is watched, the chat is also woken when the pull request is ' +
+          'merged or declined, to judge whether anything is left to do. `mergeWhenGreen` merges it the moment a ' +
           'pipeline passes, without waiting for you — only when the person asked for exactly that. ' +
           'A failing pipeline wakes the chat a few times at most, and the watch ends on its own a ' +
           'week after the last thing arrived. Watching pipelines alone is refused when the branch ' +
