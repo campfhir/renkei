@@ -297,7 +297,8 @@ export function unwatching(state: BackgroundState, id: string): boolean {
  * a new sub-agent from the reply's stream, and of a sleep when the reply
  * ends, and asks then. A failure alone is over; nothing more will come.
  * A watch alone does not poll either: it can last days, and what arrives
- * on it wakes the chat, which the page hears of like any other turn.
+ * on it wakes the chat, which the thread looks for itself (looksForWake,
+ * chat-thread.model.ts).
  */
 export function shouldPoll(state: BackgroundState): boolean {
   return running(state).length > 0 || state.sleep !== null;

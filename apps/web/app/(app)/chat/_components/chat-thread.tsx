@@ -70,17 +70,20 @@ import {
   initialThreadSend,
   isCompactCommand,
   lastQueueId,
+  looksForWake,
   menuRefreshOnTurnStart,
   nextToSend,
   promptActionsOffered,
   promptTextOf,
   queueView as queueViewOf,
+  refusedForRunningTurn,
   renameRequest,
   resendRequest,
   resentPrompt,
   submitRoute,
   threadSendReducer,
   turnRequest,
+  wakeFound,
 } from './chat-thread.model';
 import MessageList from './message-list';
 import type { JumpOffer } from './message-list.model';
@@ -153,7 +156,7 @@ function parseEvent(data: string): ChatStreamEvent | null {
   return null;
 }
 
-/** How often a chat suspended on its tasks looks for the turn that wakes it. */
+/** How often a chat suspended on its tasks, or watching a pull request, looks for the turn that wakes it. */
 const TASK_WAKE_POLL_MS = 5_000;
 
 /** The chat pane keeps its compact title bar under this width. */
@@ -223,6 +226,11 @@ export default function ChatThread({
   // turn that wakes it, which no Send of this page started.
   const [tasksOpen, setTasksOpen] = useState(false);
   const [taskWait, setTaskWait] = useState(initialChat.taskWait === true);
+  // A pull request the chat watches wakes it the same way (code/pr-wakes.ts);
+  // the indicator above the message box says whether there is one.
+  const [watching, setWatching] = useState((initialChat.background?.watches.length ?? 0) > 0);
+  // The chat's `updatedAt` as this page last read it: a later one is a turn it missed.
+  const seenAt = useRef(initialChat.updatedAt);
   // The send path's state (chat-thread.model.ts): the queue, the prompt
   // being edited or resent, and the rename / delete / branch dialogs.
   const [sendState, sendDispatch] = useReducer(threadSendReducer, initialChat, initialThreadSend);
@@ -566,36 +574,53 @@ export default function ChatThread({
     return () => source.close();
   }, [chat, activeTurnId, router]);
 
+  /** The chat as just read: its running turn is followed, or the rows this page lacks are taken. */
+  const takeUp = useCallback((fresh: { chat: ChatView; messages: ChatMessageView[] }): boolean => {
+    seenAt.current = fresh.chat.updatedAt;
+    const turn = fresh.chat.activeTurn ?? null;
+    if (turn && turn.status === 'running') {
+      dispatch({
+        type: 'snapshot',
+        turn,
+        messages: fresh.messages.filter((message) => message.turnId === turn.id),
+      });
+      setActiveTurnId(turn.id);
+      return true;
+    }
+    // Started and already answered: take the rows we lack.
+    const known = new Set(messagesRef.current.map((message) => message.id));
+    for (const message of fresh.messages) {
+      if (!known.has(message.id)) dispatch({ type: 'row', message });
+    }
+    return false;
+  }, []);
+
   // A chat suspended on its tasks is woken by the server (tasks/wake.ts):
   // a background sub-agent finished, a task was completed, the wait timed
-  // out. Ask now and then, and follow the woken turn like one of our own.
+  // out. So is one watching a pull request, by what arrives on it
+  // (code/pr-wakes.ts). Ask now and then, and follow the woken turn like
+  // one of our own.
+  const lookingForWake = looksForWake({ running, taskWait, watching });
   useEffect(() => {
-    if (running || !taskWait) return;
+    if (!lookingForWake) return;
     let cancelled = false;
     const look = async () => {
+      // A watch can last days: a tab nobody is looking at asks nothing.
+      if (!taskWait && document.hidden) return;
       const result = await chatClient.getTasks(chat.id);
       if (cancelled || !result.data) return;
-      const { wait, activeTurn } = result.data;
-      if (wait && !(activeTurn && activeTurn.status === 'running')) return;
+      const { wait, activeTurn, updatedAt } = result.data;
+      const found = wakeFound({
+        taskWait,
+        waiting: wait !== null,
+        turnRunning: activeTurn?.status === 'running',
+        seenAt: seenAt.current,
+        updatedAt,
+      });
+      if (!found) return;
       const fresh = await chatClient.getChat(chat.id);
       if (cancelled || !fresh.data) return;
-      // Settled before any state changes: a change re-runs this effect,
-      // and its cleanup would cancel this look halfway.
-      const turn = fresh.data.chat.activeTurn ?? null;
-      if (turn && turn.status === 'running') {
-        dispatch({
-          type: 'snapshot',
-          turn,
-          messages: fresh.data.messages.filter((message) => message.turnId === turn.id),
-        });
-        setActiveTurnId(turn.id);
-      } else {
-        // Woken and already answered between two looks: take the rows we lack.
-        const known = new Set(state.messages.map((message) => message.id));
-        for (const message of fresh.data.messages) {
-          if (!known.has(message.id)) dispatch({ type: 'row', message });
-        }
-      }
+      takeUp(fresh.data);
       setTaskWait(fresh.data.chat.taskWait === true);
     };
     const timer = setInterval(() => void look(), TASK_WAKE_POLL_MS);
@@ -603,7 +628,7 @@ export default function ChatThread({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [running, taskWait, chat.id, state.messages]);
+  }, [lookingForWake, taskWait, chat.id, takeUp]);
 
   // Stopping a watch from the indicator has the server tell the chat, in a
   // note turn of its own (watches/[watchId]/stop): follow that turn, or
@@ -611,22 +636,8 @@ export default function ChatThread({
   const followStoppedWatch = useCallback(async () => {
     if (runningRef.current) return;
     const fresh = await chatClient.getChat(chat.id);
-    if (!fresh.data) return;
-    const turn = fresh.data.chat.activeTurn ?? null;
-    if (turn && turn.status === 'running') {
-      dispatch({
-        type: 'snapshot',
-        turn,
-        messages: fresh.data.messages.filter((message) => message.turnId === turn.id),
-      });
-      setActiveTurnId(turn.id);
-      return;
-    }
-    const known = new Set(state.messages.map((message) => message.id));
-    for (const message of fresh.data.messages) {
-      if (!known.has(message.id)) dispatch({ type: 'row', message });
-    }
-  }, [chat.id, state.messages]);
+    if (fresh.data) takeUp(fresh.data);
+  }, [chat.id, takeUp]);
 
   useEffect(() => {
     runningRef.current = running;
@@ -734,9 +745,20 @@ export default function ChatThread({
     return true;
   }, [chat.id]);
 
-  /** Send, and the message it became — for a voice correction to name later; null when it could not be sent. */
+  // The last queue id drawn (the queue itself is further down).
+  const nextQueueId = useRef(lastQueueId(initialChat.queue));
+  /**
+   * Send, and the message it became — for a voice correction to name later;
+   * null when it could not be sent. Refused because a turn this page had
+   * not heard of is running (the server woke the chat), the message is
+   * held first in the queue behind that turn, under `queuedAs` when it
+   * came out of the queue, and the turn is followed.
+   */
   const send = useCallback(
-    async (input: ComposerSubmit): Promise<{ userMessageId: string } | null> => {
+    async (
+      input: ComposerSubmit,
+      queuedAs?: number
+    ): Promise<{ userMessageId: string } | { queued: number } | null> => {
       // A slash command, not a message — /compact runs the same fold a
       // person could ask the model for in plain language, directly rather
       // than waiting on the model to decide to call the tool.
@@ -747,6 +769,16 @@ export default function ChatThread({
       setSending(true);
       const started = await chatClient.sendTurn(chat.id, turnRequest(input, modelId));
       setSending(false);
+      if (refusedForRunningTurn(started)) {
+        const fresh = await chatClient.getChat(chat.id);
+        if (fresh.data) {
+          // Followed and held in one go, so the queue never sees a free model between the two.
+          takeUp(fresh.data);
+          const id = queuedAs ?? (nextQueueId.current += 1);
+          sendDispatch({ type: 'sendHeld', id, input });
+          return { queued: id };
+        }
+      }
       if (started.error || !started.data) {
         setError(started.error ?? 'The message could not be sent.');
         void refreshModels();
@@ -756,7 +788,7 @@ export default function ChatThread({
       begin(started.data, input, (state.messages[state.messages.length - 1]?.seq ?? 0) + 1);
       return { userMessageId: started.data.userMessageId };
     },
-    [forceCompact, modelId, state.messages, chat.id, begin]
+    [forceCompact, modelId, state.messages, chat.id, begin, takeUp]
   );
   const submit = useCallback(
     async (input: ComposerSubmit): Promise<boolean> => (await send(input)) !== null,
@@ -775,7 +807,6 @@ export default function ChatThread({
   // elsewhere, still finds what is waiting: seeded from the page's load,
   // rewritten below on every change. Ids are drawn here, at once: a voice
   // ticket names its queue place before the reducer has run.
-  const nextQueueId = useRef(lastQueueId(initialChat.queue));
   const savedQueue = useRef(JSON.stringify(initialChat.queue));
   const queueWrites = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
@@ -833,8 +864,10 @@ export default function ChatThread({
     sendDispatch({ type: 'queuedSent', id: next.id });
     if (next.kind === 'compact') void forceCompact();
     else {
-      void send(next.input).then((started) => {
-        if (started) queuedSent.current.set(next.id, started.userMessageId);
+      void send(next.input, next.id).then((started) => {
+        if (started && 'userMessageId' in started) {
+          queuedSent.current.set(next.id, started.userMessageId);
+        }
       });
     }
   }, [running, readingReply, speechQueue, queue, send, forceCompact]);
@@ -978,7 +1011,8 @@ export default function ChatThread({
         return { queued: id };
       }
       const started = await send(input);
-      return started ? { message: started.userMessageId } : null;
+      if (!started) return null;
+      return 'queued' in started ? started : { message: started.userMessageId };
     },
     [running, send]
   );
@@ -1574,6 +1608,7 @@ export default function ChatThread({
                   onJumpToLatest={() => jumpToLatest.current?.()}
                   onShown={setBackgroundShown}
                   onUnwatched={followStoppedWatch}
+                  onWatching={setWatching}
                 />
               </div>
 
