@@ -101,10 +101,11 @@ export const PR_MAX_FAILURE_WAKES = 3;
 export type PrEventKind = 'pipeline' | 'review';
 
 /**
- * What a subscription's record holds: what arrived, or 'stopped' — the
- * person ending the watch themselves, recorded so the chat is told.
+ * What a subscription's record holds: what arrived; 'closed' — the pull
+ * request merged or declined on its host; or 'stopped' — the person
+ * ending the watch themselves, recorded so the chat is told.
  */
-export type PrRecordKind = PrEventKind | 'stopped';
+export type PrRecordKind = PrEventKind | 'closed' | 'stopped';
 
 /** Whether an event is to wake its chat, and how that went. */
 export type PrWakeState = 'pending' | 'woken' | 'skipped';

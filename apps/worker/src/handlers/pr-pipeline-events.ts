@@ -1,6 +1,7 @@
 /**
  * A GitHub or Bitbucket webhook delivery — a pipeline outcome or a review
- * on a pull request — matched against pr_subscriptions and recorded as a
+ * on a pull request, and on Bitbucket a comment on it or its being merged
+ * or declined — matched against pr_subscriptions and recorded as a
  * pr_pipeline_events row, then acted on per that subscription: an
  * automatic merge on a green pipeline when it asked for one, and, when it
  * asked to wake its chat, the row marked to wake it. Never trusts the
@@ -18,6 +19,11 @@
  * rarely has more than a handful of subscribed PRs at once), reading
  * each PR's current head commit's build statuses. A review names its
  * pull request on both hosts.
+ *
+ * A comment reaches the watches that asked for reviews, as a review that
+ * commented. A merge or a decline reaches every watch on the pull
+ * request and does not end it: the chat is told and judges what is left
+ * to do. Only a watch with no chat to tell is ended there.
  *
  * One outcome is recorded once: a redelivery finds its record and does
  * nothing. What names an outcome is githubRunKey / bitbucketRunKey — a
@@ -46,6 +52,7 @@ import {
   PR_WATCH_WINDOW_MS,
   getDataStore,
   type PrEventKind,
+  type PrRecordKind,
   type PrPipelineSubscriptionRecord,
   type PrWakeState,
 } from '@renkei/db';
@@ -62,6 +69,8 @@ import {
   mergeGitHubPullRequest,
   readBitbucketCommitStatus,
   getBitbucketReview,
+  getBitbucketComment,
+  readBitbucketPullRequestState,
   mergeBitbucketPullRequest,
   type HostReview,
   type PipelineConclusion,
@@ -161,7 +170,7 @@ export function bitbucketRunKey(
  */
 async function wakeFor(
   subscription: SubscriptionRow,
-  kind: PrEventKind,
+  kind: PrRecordKind,
   conclusion: string
 ): Promise<PrWakeState | null> {
   if (!subscription.wakeChat || !subscription.chatId) return null;
@@ -545,6 +554,145 @@ export function createBitbucketPrReviewHandler(): EventHandler {
         review,
         event.payload
       );
+    }
+  };
+}
+
+/** The repository and pull request a Bitbucket pull request delivery names. */
+export function parseBitbucketPullRequest(
+  payload: Record<string, unknown>
+): { repoFullName: string; prNumber: number } | null {
+  const repoFullName = rec(payload.repository).full_name;
+  const prNumber = rec(payload.pullrequest).id;
+  if (typeof repoFullName !== 'string' || !repoFullName || typeof prNumber !== 'number') {
+    return null;
+  }
+  return { repoFullName, prNumber };
+}
+
+/** Every active watch on one pull request, whatever it watches, by id once. */
+async function everyWatch(
+  provider: string,
+  repoFullName: string,
+  prNumber: number
+): Promise<SubscriptionRow[]> {
+  const watches = [
+    ...(await activeSubscriptions(provider, repoFullName, 'pipeline', prNumber)),
+    ...(await activeSubscriptions(provider, repoFullName, 'review', prNumber)),
+  ];
+  return watches.filter((watch, index) => watches.findIndex((w) => w.id === watch.id) === index);
+}
+
+/**
+ * A Bitbucket pull request merged or declined (pullrequest:fulfilled,
+ * pullrequest:rejected): recorded on every watch of it, as the host now
+ * reports it, and the chat marked to wake — it decides whether to stop
+ * watching or whether something is left to do.
+ */
+export function createBitbucketPrClosedHandler(): EventHandler {
+  return async (event: ClaimedEvent) => {
+    const parsed = parseBitbucketPullRequest(rec(event.payload));
+    if (!parsed) return 'skipped';
+    const candidates = await everyWatch(ATLASSIAN_BITBUCKET, parsed.repoFullName, parsed.prNumber);
+    if (candidates.length === 0) return 'skipped';
+    for (const subscription of candidates) {
+      const access = await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
+      if (!access) {
+        await unheard(subscription, 'merge or decline', '{actor} has no live Bitbucket connection');
+        continue;
+      }
+      const read = await readBitbucketPullRequestState(
+        access.auth,
+        { fullName: parsed.repoFullName },
+        parsed.prNumber
+      );
+      if (!read || read.state === 'open') {
+        await unheard(
+          subscription,
+          'merge or decline',
+          read
+            ? "Bitbucket shows the pull request still open under {actor}'s connection"
+            : "Bitbucket would not show the pull request under {actor}'s connection"
+        );
+        continue;
+      }
+      const key = `closed:${read.state}`;
+      if (await alreadyRecorded(subscription.id, key)) continue;
+      const wakeState = await wakeFor(subscription, 'closed', read.state);
+      await getDataStore().codeProjects.recordPrPipelineEvent({
+        subscriptionId: subscription.id,
+        providerRunId: key,
+        conclusion: read.state,
+        rawPayload: event.payload,
+        actionTaken: null,
+        kind: 'closed',
+        detail: {
+          ...(read.by ? { by: read.by } : {}),
+          ...(read.reason ? { reason: read.reason.slice(0, REVIEW_BODY_MAX) } : {}),
+          ...(read.url ? { url: read.url } : {}),
+        },
+        wakeState,
+      });
+      logger.info(
+        'Bitbucket reported pull request #{pr} on {repo}, watched by {actor}, as {conclusion}',
+        {
+          component: COMPONENT,
+          ...(await whoIs(subscription.subscriberSubject)),
+          pr: subscription.prNumber,
+          repo: parsed.repoFullName,
+          conclusion: read.state,
+        }
+      );
+      // A chat judges what is left to do; with none to tell, the watch is over.
+      if (wakeState) await keepWatching(subscription);
+      else await getDataStore().codeProjects.endPrSubscription(subscription.id, 'resolved');
+    }
+  };
+}
+
+/** The repository, pull request and comment a Bitbucket pullrequest:comment_created delivery names. */
+export function parseBitbucketComment(
+  payload: Record<string, unknown>
+): { repoFullName: string; prNumber: number; commentId: number } | null {
+  const named = parseBitbucketPullRequest(payload);
+  const commentId = rec(payload.comment).id;
+  if (!named || typeof commentId !== 'number') return null;
+  return { ...named, commentId };
+}
+
+/** A comment on a Bitbucket pull request: a review that commented, to the watches that asked for reviews. */
+export function createBitbucketPrCommentHandler(): EventHandler {
+  return async (event: ClaimedEvent) => {
+    const parsed = parseBitbucketComment(rec(event.payload));
+    if (!parsed) return 'skipped';
+    const candidates = await activeSubscriptions(
+      ATLASSIAN_BITBUCKET,
+      parsed.repoFullName,
+      'review',
+      parsed.prNumber
+    );
+    if (candidates.length === 0) return 'skipped';
+    for (const subscription of candidates) {
+      const access = await resolveBitbucketSubjectAccess(subscription.subscriberSubject);
+      if (!access) {
+        await unheard(subscription, 'comment', '{actor} has no live Bitbucket connection');
+        continue;
+      }
+      const comment = await getBitbucketComment(
+        access.auth,
+        { fullName: parsed.repoFullName },
+        parsed.prNumber,
+        parsed.commentId
+      );
+      if (!comment) {
+        await unheard(
+          subscription,
+          'comment',
+          "Bitbucket would not show the comment under {actor}'s connection"
+        );
+        continue;
+      }
+      await actOnReview(subscription, `comment:${parsed.commentId}`, comment, event.payload);
     }
   };
 }

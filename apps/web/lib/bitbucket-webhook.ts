@@ -17,19 +17,24 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
  * The events acted on (apps/worker/src/handlers/pr-pipeline-events.ts): a
- * build status appearing or changing on a commit, and a review.
+ * build status appearing or changing on a commit, a review, a comment,
+ * and the pull request being merged or declined — each tells the chats
+ * watching that pull request.
  */
 export const BITBUCKET_ACTED_EVENTS = [
   'repo:commit_status_created',
   'repo:commit_status_updated',
   'pullrequest:approved',
   'pullrequest:changes_request_created',
+  'pullrequest:comment_created',
+  'pullrequest:fulfilled',
+  'pullrequest:rejected',
 ] as const;
 
 /**
  * The events the workspace webhook asks Bitbucket for: those acted on,
- * and the rest of a pull request's life — opened, updated, merged,
- * declined, a review taken back, comments — which arrive, are queued and
+ * and the rest of a pull request's life — opened, updated, a review
+ * taken back, a comment edited or deleted — which arrive, are queued and
  * recorded as skipped (apps/worker/src/connector-handlers.ts) until
  * something is built on them, so Events shows that Bitbucket sent them.
  * Asking for them now means a registered webhook need not be registered
@@ -41,9 +46,6 @@ export const BITBUCKET_WEBHOOK_EVENTS = [
   'pullrequest:updated',
   'pullrequest:unapproved',
   'pullrequest:changes_request_removed',
-  'pullrequest:fulfilled',
-  'pullrequest:rejected',
-  'pullrequest:comment_created',
   'pullrequest:comment_updated',
   'pullrequest:comment_deleted',
 ] as const;

@@ -18,6 +18,8 @@ import {
   createBitbucketPrPipelineHandler,
   createGitHubPrReviewHandler,
   createBitbucketPrReviewHandler,
+  createBitbucketPrClosedHandler,
+  createBitbucketPrCommentHandler,
 } from './handlers/pr-pipeline-events';
 import { DEPLOYMENTS_SOURCE, DEPLOYMENT_CHANGED, HEALTH_CHANGED } from '@renkei/ci-blocks';
 import { createDeploymentsChangeHandler } from './deployments/changes';
@@ -39,9 +41,6 @@ export const BITBUCKET_RECORDED_ONLY_EVENTS = [
   'pullrequest:updated',
   'pullrequest:unapproved',
   'pullrequest:changes_request_removed',
-  'pullrequest:fulfilled',
-  'pullrequest:rejected',
-  'pullrequest:comment_created',
   'pullrequest:comment_updated',
   'pullrequest:comment_deleted',
 ] as const;
@@ -68,6 +67,16 @@ export function registerConnectorHandlers(): void {
   const bitbucketReviews = createBitbucketPrReviewHandler();
   registerHandler('atlassian-bitbucket', 'pullrequest:approved', bitbucketReviews);
   registerHandler('atlassian-bitbucket', 'pullrequest:changes_request_created', bitbucketReviews);
+  // A watched pull request merged or declined, and a comment on one: the
+  // chat is told and judges what to do.
+  const bitbucketClosed = createBitbucketPrClosedHandler();
+  registerHandler('atlassian-bitbucket', 'pullrequest:fulfilled', bitbucketClosed);
+  registerHandler('atlassian-bitbucket', 'pullrequest:rejected', bitbucketClosed);
+  registerHandler(
+    'atlassian-bitbucket',
+    'pullrequest:comment_created',
+    createBitbucketPrCommentHandler()
+  );
   // The rest of a pull request's life, which the workspace webhook also
   // sends (BITBUCKET_WEBHOOK_EVENTS, apps/web/lib/bitbucket-webhook.ts):
   // nothing acts on these yet, so each is recorded as skipped and Events

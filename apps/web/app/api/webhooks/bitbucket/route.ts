@@ -14,10 +14,11 @@
  * is refused (lib/bitbucket-webhook.ts).
  *
  * Acted on: a build status appearing or changing on a commit
- * (repo:commit_status_created, repo:commit_status_updated) and a review
- * on a pull request (pullrequest:approved,
- * pullrequest:changes_request_created). The webhook also sends the rest
- * of a pull request's life (opened, comments, pushes, merges); those are
+ * (repo:commit_status_created, repo:commit_status_updated), a review on
+ * a pull request (pullrequest:approved,
+ * pullrequest:changes_request_created), a comment on one, and its being
+ * merged or declined. The webhook also sends the rest of a pull
+ * request's life (opened, pushes, a review taken back); those are
  * queued too, and the worker records each as skipped, so Events shows
  * everything Bitbucket sent. An event the webhook never asked for is
  * acknowledged and dropped.

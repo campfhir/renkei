@@ -114,8 +114,8 @@ describe('readWorkspaceWebhook', () => {
       acted: true,
       description: 'A build status is updated',
     });
-    expect(read.events.find((event) => event.key === 'pullrequest:comment_created')).toEqual({
-      key: 'pullrequest:comment_created',
+    expect(read.events.find((event) => event.key === 'pullrequest:comment_updated')).toEqual({
+      key: 'pullrequest:comment_updated',
       acted: false,
       description: '',
     });
