@@ -139,7 +139,7 @@ test('targets: connect both hosts, make targets from runners @smoke', async ({
       events.getByRole('row').filter({ hasText: 'repo:commit_status_updated' })
     ).toContainText('Whenever a build status is updated');
     await expect(
-      events.getByRole('row').filter({ hasText: 'pullrequest:comment_created' })
+      events.getByRole('row').filter({ hasText: 'pullrequest:comment_updated' })
     ).toContainText('Received only');
     const refused = page.waitForResponse(
       (response) =>
