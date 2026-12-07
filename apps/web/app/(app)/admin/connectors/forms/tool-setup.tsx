@@ -38,14 +38,24 @@ export interface ToolSetupHandle {
    * ceiling. Answers why it did not go through, or null.
    */
   save: (checked: ReadonlySet<string>) => Promise<string | null>;
+  /** The tools that are not on, given the form's ticked boxes; null until the tools are read. */
+  disabled: (checked: ReadonlySet<string>) => string[] | null;
 }
 
 /**
  * A registration's tools, read once, and the save of which are off — the
  * calls behind <ToolSetup>. The form keeps its ticked boxes and its own
  * save; it calls `save` here once that went through.
+ *
+ * Where one registration holds several instances, each with tools of its
+ * own switched off (a Salesforce org), the form passes that instance's
+ * list as `ofInstance` and saves `disabled(checked)` with the instance
+ * itself: nothing is read from or written to the organization-wide list.
  */
-export function useToolSetup(configKey: ToolSetupKey): ToolSetupHandle {
+export function useToolSetup(
+  configKey: ToolSetupKey,
+  ofInstance?: readonly string[]
+): ToolSetupHandle {
   const spec: ToolSetupSpec = TOOL_SETUP_SPECS[configKey];
   const url = `/api/admin/connector-tools/${configKey}`;
   const [state, dispatch] = useReducer(toolSetupReducer, INITIAL_TOOL_SETUP);
@@ -66,7 +76,7 @@ export function useToolSetup(configKey: ToolSetupKey): ToolSetupHandle {
           type: 'loaded',
           tools: setupTools(body.tools, spec),
           disabledTools:
-            spec.boxesOnly || !Array.isArray(body.disabledTools) ? [] : body.disabledTools,
+            ofInstance ?? (Array.isArray(body.disabledTools) ? body.disabledTools : []),
         });
       })
       .catch((error: unknown) => {
@@ -76,12 +86,13 @@ export function useToolSetup(configKey: ToolSetupKey): ToolSetupHandle {
     return () => {
       cancelled = true;
     };
+    // The instance's list is read once, with the tools: later picks are the page's.
   }, [url, spec]);
 
   const { tools, off } = state;
   const save = useCallback(
     async (checked: ReadonlySet<string>) => {
-      if (!tools || spec.boxesOnly) return null;
+      if (!tools || ofInstance) return null;
       const disabledTools = disabledToSave(tools, { off, checked });
       const failure = await putJson(url, { disabledTools });
       if (failure) {
@@ -92,10 +103,14 @@ export function useToolSetup(configKey: ToolSetupKey): ToolSetupHandle {
       dispatch({ type: 'saved', disabledTools });
       return null;
     },
-    [tools, off, spec, url]
+    [tools, off, ofInstance, url]
+  );
+  const disabled = useCallback(
+    (checked: ReadonlySet<string>) => (tools ? disabledToSave(tools, { off, checked }) : null),
+    [tools, off]
   );
 
-  return { spec, state, dispatch, save };
+  return { spec, state, dispatch, save, disabled };
 }
 
 const sectionHead =
@@ -186,7 +201,7 @@ export function ToolSetup({
   const folds = tools.length > FOLD_OVER;
 
   function toggle(names: readonly string[], on: boolean) {
-    const next = toggled(tools ?? [], picked, names, on, spec.boxesOnly);
+    const next = toggled(tools ?? [], picked, names, on);
     for (const option of spec.options) {
       const now = next.checked.has(option.id);
       if (now !== checked.has(option.id)) onToggle(option.id, now);

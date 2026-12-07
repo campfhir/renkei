@@ -28,6 +28,8 @@ export interface SalesforceConnectorRow {
   excludedFields: string[];
   hideRestricted: boolean;
   productionChanges: boolean;
+  /** The tools switched off for this org, by name. */
+  disabledTools: string[];
   hasClientSecret: boolean;
 }
 
@@ -191,14 +193,16 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
 /**
  * What Save sends (PUT to the type's admin API): trimmed, the secret only
- * when typed, the checked boxes as the ceiling's scopes, and each type's
- * own extras — an admin connector's production switch (never on for a
+ * when typed, the checked boxes as the ceiling's scopes, the tools that
+ * are off in this org (left out while the tools are not read yet, which
+ * keeps the stored ones), and each type's own extras — an admin connector's production switch (never on for a
  * sandbox), a CRM connector's kept-away lists.
  */
 export function saveBody(
   kind: SalesforceKind,
   existing: Pick<SalesforceConnectorRow, 'key'> | null,
-  state: EditorState
+  state: EditorState,
+  disabledTools: readonly string[] | null = null
 ): Record<string, unknown> {
   const secret = state.clientSecret.trim();
   return {
@@ -210,6 +214,7 @@ export function saveBody(
     ...(secret ? { clientSecret: secret } : {}),
     enabled: state.enabled,
     scopes: scopesOfOptions(kind.scopeOptions, state.checkedIds).join(' '),
+    ...(disabledTools ? { disabledTools } : {}),
     ...(isAdminKind(kind)
       ? { productionChanges: !state.sandbox && state.productionChanges }
       : {

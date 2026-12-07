@@ -232,7 +232,7 @@ function ConnectorEditor({
   onCancel: () => void;
 }) {
   const [state, dispatch] = useReducer(editorReducer, { kind, existing, isFirst }, initEditor);
-  const tools = useToolSetup(kind.key);
+  const tools = useToolSetup(kind.key, existing?.disabledTools ?? []);
   const setText = (field: TextField) => (value: string) => dispatch({ type: 'text', field, value });
   const setFlag = (field: FlagField) => (value: boolean) =>
     dispatch({ type: 'flag', field, value });
@@ -242,7 +242,10 @@ function ConnectorEditor({
   async function save(e: FormEvent) {
     e.preventDefault();
     dispatch({ type: 'sent' });
-    const failure = await putJson(kind.adminApi, saveBody(kind, existing, state));
+    const failure = await putJson(
+      kind.adminApi,
+      saveBody(kind, existing, state, tools.disabled(state.checkedIds))
+    );
     if (failure) {
       dispatch({ type: 'failed', error: failure });
       return;

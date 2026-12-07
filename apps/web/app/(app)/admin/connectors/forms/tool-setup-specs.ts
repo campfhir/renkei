@@ -121,13 +121,11 @@ export const TOOL_SETUP_SPECS = {
     options: SALESFORCE_SCOPE_OPTIONS,
     groups: SALESFORCE_SCOPE_GROUPS,
     alwaysScopes: [],
-    boxesOnly: true,
   },
   'salesforce-admin': {
     options: SALESFORCE_ADMIN_SCOPE_OPTIONS,
     groups: SALESFORCE_ADMIN_SCOPE_GROUPS,
     alwaysScopes: [],
-    boxesOnly: true,
   },
   'webex-user': {
     options: WEBEX_USER_SCOPE_OPTIONS,

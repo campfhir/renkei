@@ -57,6 +57,7 @@ const org = (key: string, myDomain: string, extra: Partial<SalesforceOrg> = {}):
   scopes: [],
   policy: EMPTY_POLICY,
   productionChanges: false,
+  disabledTools: [],
   ...extra,
 });
 

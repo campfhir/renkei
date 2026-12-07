@@ -46,12 +46,6 @@ export interface ToolSetupSpec {
   groupOf?: (toolName: string) => string | undefined;
   /** Said beside a group's name: "Returns rows of data". */
   flags?: Readonly<Record<string, string>>;
-  /**
-   * The ceiling is kept per instance (each Salesforce org has its own), so
-   * a tool is on exactly when its boxes are ticked there: none is switched
-   * off singly, and nothing is saved beside the form.
-   */
-  boxesOnly?: boolean;
 }
 
 export interface SetupTool {
@@ -172,23 +166,11 @@ export function toggled(
   tools: readonly SetupTool[],
   picked: Picked,
   names: readonly string[],
-  on: boolean,
-  boxesOnly = false
+  on: boolean
 ): Picked {
   const named = new Set(names);
   const off = new Set(picked.off);
   const checked = new Set(picked.checked);
-  if (boxesOnly) {
-    // A box is the smallest thing there is: its tools come and go together.
-    for (const tool of tools) {
-      if (!named.has(tool.name)) continue;
-      for (const id of tool.optionIds) {
-        if (on) checked.add(id);
-        else checked.delete(id);
-      }
-    }
-    return { off, checked };
-  }
   if (on) {
     const wasOn = new Set(tools.filter((tool) => isOn(tool, off, checked)).map((t) => t.name));
     for (const tool of tools) {

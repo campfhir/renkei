@@ -159,13 +159,6 @@ describe('turning tools on and off', () => {
     expect(disabledToSave(TOOLS, next)).toContain('whoami');
     expect(onNames(toggled(TOOLS, next, ['whoami'], true))).toContain('whoami');
   });
-
-  it('where the ceiling is per instance, a box’s tools come and go together and none is switched off', () => {
-    const on = toggled(TOOLS, picked([]), ['list_mail'], true, true);
-    expect(onNames(on)).toEqual(['whoami', 'list_mail', 'read_mail']);
-    expect([...on.off]).toEqual([]);
-    expect(onNames(toggled(TOOLS, on, ['read_mail'], false, true))).toEqual(['whoami']);
-  });
 });
 
 describe('what the page says', () => {

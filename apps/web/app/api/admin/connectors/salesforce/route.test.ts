@@ -50,6 +50,7 @@ interface Listed {
     excludedFields: string[];
     hideRestricted: boolean;
     productionChanges: boolean;
+    disabledTools: string[];
     hasClientSecret: boolean;
   }[];
 }
@@ -266,5 +267,40 @@ describe('the admin type', () => {
       )
     );
     expect((await listed(admin.GET, URL_ADMIN)).connectors[1]?.productionChanges).toBe(true);
+  });
+});
+
+describe('the tools switched off for an org', () => {
+  const off = async () =>
+    (await listed()).connectors.map((connector) => [connector.key, connector.disabledTools]);
+
+  it('are stored with that org alone, as names of this type’s tools', async () => {
+    await PUT(put(production));
+    await PUT(put({ ...production, name: 'UAT', myDomain: UAT, sandbox: true, clientId: 'u' }));
+    const saved = await PUT(
+      put({
+        ...production,
+        key: 'production',
+        disabledTools: ['salesforce_query', 'salesforce_admin_propose_object', 'made_up'],
+      })
+    );
+    expect(saved.status).toBe(200);
+    expect(await off()).toEqual([
+      ['production', ['salesforce_query']],
+      ['uat', []],
+    ]);
+  });
+
+  it('stay as stored through a save that says nothing about them, and go with an empty list', async () => {
+    await PUT(put({ ...production, disabledTools: ['salesforce_query'] }));
+    await PUT(put({ ...production, key: 'production', name: 'Prod' }));
+    expect(await off()).toEqual([['production', ['salesforce_query']]]);
+    await PUT(put({ ...production, key: 'production', disabledTools: [] }));
+    expect(await off()).toEqual([['production', []]]);
+  });
+
+  it('are refused when not a list of names', async () => {
+    const response = await PUT(put({ ...production, disabledTools: 'salesforce_query' }));
+    expect(response.status).toBe(400);
   });
 });

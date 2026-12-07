@@ -124,7 +124,26 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await form.locator('#salesforce-new-domain').fill(`https://${PRODUCTION}/lightning/page/home`);
   await form.locator('#salesforce-new-client-id').fill('e2e-sf-client');
   await form.locator('#salesforce-new-client-secret').fill('e2e-sf-secret');
-  await form.getByRole('button', { name: 'Save' }).click();
+  // The org's tools, each with a switch of its own: one goes off and the
+  // count says so, then back on — every run leaves this org as it started.
+  const count = form.getByTestId('tool-count');
+  await expect(count).toHaveText(/^\d+ of \d+ on$/);
+  const before = (await count.textContent()) ?? '';
+  await form.getByRole('button', { name: 'Records tools' }).click();
+  const query = form.getByRole('checkbox', { name: 'salesforce_query', exact: true });
+  await query.uncheck();
+  await expect(count).not.toHaveText(before);
+  await query.check();
+  await expect(count).toHaveText(before);
+  const [saved] = await Promise.all([
+    page.waitForRequest((request) => request.url().endsWith(CONFIG) && request.method() === 'PUT'),
+    form.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  // Which tools are off travels with the org, not to the organization's list:
+  // the ones whose capability starts unticked, and not the one put back.
+  const off: string[] = saved.postDataJSON().disabledTools;
+  expect(off).not.toContain('salesforce_query');
+  expect(off).toContain('salesforce_delete_records_preview');
   await expect(form.getByRole('heading', { name: 'Salesforce · Production' })).toBeVisible({
     timeout: 30_000,
   });

@@ -92,7 +92,8 @@ export async function resolveSalesforceAccess(
     call?.org,
     call ? scopeFor(call.tool) : [],
     kind.label,
-    kind.key === SALESFORCE_CRM_KIND.key
+    kind.key === SALESFORCE_CRM_KIND.key,
+    call?.tool
   );
   if (!choice.ok) return choice.error;
   const grant = { provider: kind.provider, accountId: choice.connection.accountId };
