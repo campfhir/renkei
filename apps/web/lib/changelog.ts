@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-07',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Events lists every Bitbucket pull request delivery',
+        detail:
+          'A pull request being opened, updated, merged, declined or commented on now shows in Events. A delivery reads Processed when a watching chat heard something new from it, and Skipped otherwise.',
+      },
+      {
+        kind: 'added',
+        title: 'A watched pull request tells its chat about merges, declines and comments',
+        detail:
+          'On Bitbucket, a chat watching a pull request is now woken when it is merged or declined and when someone comments on it, and decides whether to stop watching or what is left to do. The watch a chat starts on a pull request it opens hears approvals and change requests too.',
+      },
+      {
+        kind: 'fixed',
+        title: 'A chat watching a pull request takes your next message',
+        detail:
+          'When a watched pull request woke its chat, a message sent just then was refused with “A reply is already in progress.” The chat now shows the woken reply as it arrives, and a message sent meanwhile waits and goes out when that reply ends.',
+      },
+    ],
+  },
+  {
     date: '2026-12-06',
     entries: [
       {
