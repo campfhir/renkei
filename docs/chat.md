@@ -103,7 +103,7 @@ The CLI keeps file paths inside the folder as best it can, but `code_run` is the
 
 The git family runs there too: `code_git_status`, `_log`, `_commit`, `_push`, `_pull`, `_fetch`, `_branch`, `_merge`, `_rebase`, `_stash`, `_reset` and `_clean`, their definitions taken from a code project's own (`gitSpecs` in `tools.ts`) and run by the CLI with the person's own git, remotes and logins. What only a sandbox has is not offered: the clone, worktrees and branch clean-up, sparse checkouts, previews, services, the project's environment, sub-agents.
 
-A chat is picked up again by its **resume code** (`resume-code.ts`): the first eight characters of its id, shown on the project page beside each chat. The CLI asks `GET /api/code/local/projects/[projectId]/chats/[code]` which of the person's own chats in the project that is (409 when two share a head: a longer code settles it), then carries on in it — the history is the server's, so nothing is kept on the machine but the project it belongs to.
+A chat is picked up again by its **resume code** (`resume-code.ts`): the first eight characters of its id, shown on the project page beside each chat. The CLI asks `GET /api/code/local/projects/[projectId]/chats/[code]` which of the person's own chats in the project that is (409 when two share a head: a longer code settles it), then carries on in it — the history is the server's, so nothing is kept on the machine but the project it belongs to. The command itself is `apps/cli` (`docs/cli.md`).
 
 ## Agents in chat (`lib/chat/agent-asks.ts`, `agent-ask-tool.ts`, `agent-ask-view.ts`)
 
