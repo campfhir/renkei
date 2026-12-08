@@ -38,6 +38,13 @@ CVE-2026-102554 exp:2026-12-30
 # Added 2026-12-06: CVE-2026-140229, published after the others against
 # the same copy and fixed only in tar 8.0.0 too; 7.5.24 is still the last
 # 7.x release, and the CLI's latest-rc (2.161.16) bundles the same npm.
+# Added 2026-12-08: CVE-2026-140118 and CVE-2026-140119, published today
+# against the same copy and fixed only in tar 8.0.0 too. Checked the same
+# day: npm 12.2.3 is still the latest and depends on tar ^7.5.22, 7.5.24 is
+# still the last 7.x, and the CLI's latest-rc (2.161.16) and nightly
+# (2.162.5) bundle npm ^11.21.3.
+CVE-2026-140118 exp:2027-01-02
+CVE-2026-140119 exp:2027-01-02
 CVE-2026-140229 exp:2027-01-02
 CVE-2026-140230 exp:2027-01-02
 CVE-2026-140231 exp:2027-01-02
