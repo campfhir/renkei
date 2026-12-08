@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
 import ProjectToolSettings from './project-tool-settings';
 import LocalTime from '@/components/local-time';
+import { resumeCodeOf } from '@/lib/code/local/resume-code';
 import { Icon, ICONS } from '@/components/icons';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { chatClient } from '@/lib/chat/client';
@@ -284,10 +285,20 @@ export default function ProjectView({
       <li key={chat.id}>
         <Link href={`/chat/${chat.id}`} className="flex items-center gap-2 py-1.5 hover:underline">
           <Icon
-            path={variant === 'code' ? ICONS.code : ICONS.pages}
+            path={local ? ICONS.computer : variant === 'code' ? ICONS.code : ICONS.pages}
             className="h-4 w-4 shrink-0 text-gray-400"
           />
           <span className="min-w-0 flex-1 truncate">{chat.title ?? 'New chat'}</span>
+          {local ? (
+            // What the Renkei CLI takes to pick this chat up again (resume-code.ts).
+            <code
+              title="Resume code: give it to the Renkei CLI to carry this chat on"
+              className="shrink-0 text-xs text-gray-500 dark:text-gray-400"
+              data-testid="chat-resume-code"
+            >
+              {resumeCodeOf(chat.id)}
+            </code>
+          ) : null}
           {showPrBadge ? <ChatPrBadge chatId={chat.id} /> : null}
           {tokens > 0 ? (
             <span

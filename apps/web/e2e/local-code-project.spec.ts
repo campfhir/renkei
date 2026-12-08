@@ -3,7 +3,8 @@
  * person's own machine. The test is the Renkei CLI (e2e/support/machine.ts):
  * it makes the project, connects a machine, is handed the model's file
  * call when the person sends a message from the page, and answers it. The
- * page says whether a machine is connected, and the reply drawn in the
+ * page says whether a machine is connected and gives each chat its resume
+ * code, and the reply drawn in the
  * thread is the one built on what the machine answered. What a call does
  * when the machine is slow, stopped or gone is lib/code/local/machine.test.ts's.
  */
@@ -48,6 +49,13 @@ test('a chat in a local code project works in the files of the connected machine
     await page.reload();
     await expect(main.getByTestId('code-local-machine')).toContainText(`laptop-${tag}`);
     await expect(main.getByTestId('code-local-machine')).toContainText('/home/ada/site');
+    // The chat's row carries its resume code, and the code names the chat to the CLI.
+    const code = await main.getByTestId('chat-resume-code').first().innerText();
+    expect(chatId.startsWith(code)).toBe(true);
+    const resumed = await page.request.get(`/api/code/local/projects/${projectId}/chats/${code}`);
+    expect(await resumed.json()).toMatchObject({ chatId, code });
+    const unknown = await page.request.get(`/api/code/local/projects/${projectId}/chats/00000000`);
+    expect(unknown.status()).toBe(404);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/1-project.png`, caret: 'initial' });
     await hydrated(page);
     await main.getByTestId('project-code-chats').getByRole('link').first().click();
@@ -74,6 +82,13 @@ test('a chat in a local code project works in the files of the connected machine
     expect(await machine.answer(call, 'again')).toBe(404);
 
     await expect(main.getByText(answer)).toBeVisible({ timeout: 60_000 });
+    // In the menu, the chat is marked as one on the person's machine.
+    await expect(
+      page
+        .locator(`a[href="/chat/${chatId}"]`)
+        .filter({ visible: true })
+        .locator('[data-kind="local"]')
+    ).toHaveCount(1);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-chat.png`, caret: 'initial' });
 
     // A phone shows the same thread, and a message box to carry on from.

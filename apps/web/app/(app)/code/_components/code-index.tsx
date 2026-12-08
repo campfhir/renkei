@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, ICONS } from '@/components/icons';
 import Link from 'next/link';
 import type { ProjectListItem } from '@/lib/chat/sidebar';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
@@ -198,7 +199,10 @@ function Row({ project, showOwner }: { project: ProjectListItem; showOwner: bool
       </td>
       <td className="truncate px-3 align-middle font-mono text-xs text-gray-600 dark:text-gray-400">
         {project.local ? (
-          <span className="font-sans">On your machine</span>
+          <span className="inline-flex items-center gap-1.5 font-sans">
+            <Icon path={ICONS.computer} className="h-4 w-4 shrink-0" />
+            On your machine
+          </span>
         ) : (
           (project.repoFullName ?? '—')
         )}
@@ -231,9 +235,16 @@ function Card({ project, showOwner }: { project: ProjectListItem; showOwner: boo
             </span>
           ) : null}
         </span>
-        <span className="truncate font-mono text-xs text-gray-500">
-          {project.local ? 'On your machine' : (project.repoFullName ?? '')}
-        </span>
+        {project.local ? (
+          <span className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Icon path={ICONS.computer} className="h-4 w-4 shrink-0" />
+            On your machine
+          </span>
+        ) : (
+          <span className="truncate font-mono text-xs text-gray-500">
+            {project.repoFullName ?? ''}
+          </span>
+        )}
         {project.description ? (
           <span className="truncate text-xs text-gray-600 dark:text-gray-400">
             {project.description}

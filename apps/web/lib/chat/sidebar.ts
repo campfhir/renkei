@@ -69,7 +69,7 @@ function item(
   chat: ChatRow,
   via: ChatListItem['via'],
   ownerName: string | null,
-  project: { name: string; kind: 'chat' | 'code' } | null,
+  project: { name: string; kind: 'chat' | 'code'; local: boolean } | null,
   branch: string | null
 ): ChatListItem {
   return {
@@ -78,6 +78,7 @@ function item(
     projectId: chat.projectId,
     projectName: project?.name ?? null,
     projectKind: project?.kind ?? null,
+    ...(project?.local ? { projectLocal: true } : {}),
     projectBranch: branch,
     updatedAt: chat.updatedAt.toISOString(),
     lastMessageAt: chat.lastMessageAt ? chat.lastMessageAt.toISOString() : null,
@@ -92,9 +93,12 @@ function item(
 /** A project's name and kind, by id. */
 function projectMapFor(
   projects: Awaited<ReturnType<typeof listProjectsById>>
-): Map<string, { name: string; kind: 'chat' | 'code' }> {
+): Map<string, { name: string; kind: 'chat' | 'code'; local: boolean }> {
   return new Map(
-    projects.map((project) => [project.id, { name: project.name, kind: project.kind }])
+    projects.map((project) => [
+      project.id,
+      { name: project.name, kind: project.kind, local: project.local },
+    ])
   );
 }
 

@@ -291,6 +291,8 @@ export interface ChatListItem {
   /** Which kind of project that is — a chat in a code project is listed
    *  with a different mark than one in a chat project. Null outside one. */
   projectKind: 'chat' | 'code' | null;
+  /** That project is a local code project: its files are on the person's own machine. */
+  projectLocal?: boolean;
   /** A code project's checkout branch, named under the title beside the project. */
   projectBranch: string | null;
   updatedAt: string;

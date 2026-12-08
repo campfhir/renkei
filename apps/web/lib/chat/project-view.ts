@@ -131,6 +131,7 @@ export async function loadProjectView(
       projectId: chat.projectId,
       projectName: project.name,
       projectKind: project.kind,
+      ...(project.local ? { projectLocal: true } : {}),
       // The project page names the branch in its own repository section.
       projectBranch: null,
       updatedAt: chat.updatedAt.toISOString(),

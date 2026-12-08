@@ -13,7 +13,7 @@ import { resourceCipher } from '@/lib/chat/content-crypto';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
 import { getProjectRow } from '@/lib/chat/projects';
 import { answerMachineCall, callMachine, connectedMachine, onWake } from './machine';
-import { MACHINE_TOOL_NAMES, machineTools, machineWaitMs } from './tools';
+import { machineToolNames, machineTools, machineWaitMs } from './tools';
 import { localCodeContext, machineToolsRefusal } from './turn';
 
 const ADA = 'machine-ada';
@@ -215,7 +215,16 @@ describe('a local code project’s machine', () => {
     const project = await getProjectRow(projectId);
     if (!project) throw new Error('no project');
     const context = await localCodeContext(project, ADA);
-    expect(context.tools.map((tool) => tool.def.name)).toEqual(MACHINE_TOOL_NAMES);
+    const names = context.tools.map((tool) => tool.def.name);
+    expect(names).toEqual(machineToolNames());
+    // Files, commands and git; nothing that only a sandbox has.
+    expect(names).toEqual(
+      expect.arrayContaining(['code_read_file', 'code_run', 'code_git_status', 'code_git_push'])
+    );
+    expect(names).toHaveLength(21);
+    expect(
+      names.filter((name) => /clone|preview|service|delegate|env|sparse|cleanup/.test(name))
+    ).toEqual([]);
     expect(context.prompt).toMatchObject({
       ready: true,
       machine: { label: 'laptop', root: '/home/ada/site' },
@@ -252,6 +261,26 @@ describe('a local code project’s machine', () => {
     expect(await getDataStore().codeMachines.claimCalls(machine.id, new Date())).toEqual([]);
     expect(tools.get('code_grep')?.readOnly).toBe(true);
     expect(tools.get('code_run')?.readOnly).toBeUndefined();
+    expect(tools.get('code_git_status')?.readOnly).toBe(true);
+    expect(tools.get('code_git_commit')?.readOnly).toBeUndefined();
+  });
+
+  it('runs git on the machine under a code project’s own names and inputs', async () => {
+    const { chatId, machine } = await world();
+    const commit = machineTools(machine).find((tool) => tool.def.name === 'code_git_commit');
+    if (!commit) throw new Error('no commit tool');
+    const context: LocalToolContext = {
+      subject: ADA,
+      chatId,
+      cipher,
+      projectId: machine.projectId,
+      readOnly: false,
+    };
+    const asked = commit.execute({ message: 'Fix the login' }, context);
+    const call = await nextCall(machine.id);
+    expect(call).toMatchObject({ tool: 'code_git_commit', input: { message: 'Fix the login' } });
+    await answerMachineCall({ machine, callId: call.id, cipher, text: 'abc1234', isError: false });
+    expect(await asked).toMatchObject({ isError: false, content: [{ text: 'abc1234' }] });
   });
 
   it('waits on a command for as long as the command was given, and a little more', () => {

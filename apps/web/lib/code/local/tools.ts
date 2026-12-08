@@ -14,8 +14,14 @@
  * is told, which is why auto mode asks before the ones on the high-risk
  * list.
  *
- * There is no git family here: the folder may be no repository at all,
- * and where it is one, `git` in code_run uses the person's own setup.
+ * The git family is a code project's too (`GIT_ON_MACHINE`): the same
+ * names and inputs, taken from the tools as lib/code/tools.ts defines
+ * them, so the two cannot drift. There the worker runs git with a
+ * credential handed over for the one call; here the CLI runs the
+ * person's own git, with their own remotes and logins, and a folder that
+ * is no repository answers so. What is left out is what only a sandbox
+ * has: the clone, worktrees and their branch clean-up, sparse checkouts,
+ * previews, services, the project's environment, sub-agents.
  */
 
 import type { CodeMachineRecord } from '@renkei/db';
@@ -31,6 +37,7 @@ import {
 } from '@renkei/connector-sandbox';
 import type { LlmToolDef } from '@renkei/agent-llm';
 import { errorResult, type LocalTool } from '@/lib/chat/local-tools';
+import { codeTools } from '@/lib/code/tools';
 import { callMachine } from './machine';
 
 /** How long a file call waits on the machine: inside a local tool's own two minutes. */
@@ -47,6 +54,8 @@ interface MachineToolSpec {
   def: LlmToolDef;
   /** Changes nothing on the machine. */
   reads?: true;
+  /** The runner's budget for the call, when it is more than a local tool's two minutes. */
+  timeoutMs?: number;
 }
 
 const SPECS: MachineToolSpec[] = [
@@ -223,12 +232,73 @@ const SPECS: MachineToolSpec[] = [
   },
 ];
 
-/** The names a local code project's turn may call on the machine. */
-export const MACHINE_TOOL_NAMES: readonly string[] = SPECS.map((spec) => spec.def.name);
+/** The git tools a machine runs with the person's own git. */
+const GIT_ON_MACHINE: readonly string[] = [
+  'code_git_status',
+  'code_git_log',
+  'code_git_commit',
+  'code_git_push',
+  'code_git_pull',
+  'code_git_fetch',
+  'code_git_branch',
+  'code_git_merge',
+  'code_git_rebase',
+  'code_git_stash',
+  'code_git_reset',
+  'code_git_clean',
+];
 
-/** How long the turn waits on the machine for this call. */
-export function machineWaitMs(tool: string, input: Record<string, unknown>): number {
-  if (tool !== 'code_run') return FILE_WAIT_MS;
+/**
+ * Those tools as a code project defines them — name, input, whether they
+ * only read, how long they may take — without what runs them there. The
+ * binding names no checkout: nothing of it is used until a tool is called,
+ * and none of these is.
+ */
+function gitSpecs(): MachineToolSpec[] {
+  const defined = new Map(
+    codeTools({
+      target: { subject: '' },
+      workspaceId: '',
+      repoFullName: '',
+      repoProvider: '',
+      origin: '',
+      subagent: true,
+    }).map((tool) => [tool.def.name, tool])
+  );
+  return GIT_ON_MACHINE.flatMap((name) => {
+    const tool = defined.get(name);
+    if (!tool) return [];
+    return [
+      {
+        def: tool.def,
+        ...(tool.readOnly ? { reads: true as const } : {}),
+        ...(tool.timeoutMs ? { timeoutMs: tool.timeoutMs } : {}),
+      },
+    ];
+  });
+}
+
+let specs: MachineToolSpec[] | null = null;
+function machineSpecs(): MachineToolSpec[] {
+  return (specs ??= [...SPECS, ...gitSpecs()]);
+}
+
+/** The names a local code project's turn may call on the machine. */
+export function machineToolNames(): string[] {
+  return machineSpecs().map((spec) => spec.def.name);
+}
+
+/**
+ * How long the turn waits on the machine for this call: inside the
+ * runner's own budget for the tool, so the machine is told to give a call
+ * up before the runner walks away from it.
+ */
+export function machineWaitMs(
+  tool: string,
+  input: Record<string, unknown>,
+  budgetMs?: number
+): number {
+  if (tool !== 'code_run') return budgetMs ? budgetMs - RUN_GRACE_MS : FILE_WAIT_MS;
   const asked = typeof input.timeoutSeconds === 'number' ? input.timeoutSeconds : null;
   const seconds = Math.min(
     asked && asked > 0 ? asked : RUN_DEFAULT_SECONDS,
@@ -239,21 +309,25 @@ export function machineWaitMs(tool: string, input: Record<string, unknown>): num
 
 /** The code_* tools bound to one connected machine. */
 export function machineTools(machine: CodeMachineRecord): LocalTool[] {
-  return SPECS.map(({ def, reads }) => ({
-    def,
-    ...(reads ? { readOnly: true } : {}),
-    ...(def.name === 'code_run' ? { timeoutMs: MACHINE_RUN_TOOL_TIMEOUT_MS } : {}),
-    async execute(input, context) {
-      if (!reads && context.readOnly) return errorResult('The organization is in read-only mode.');
-      return callMachine({
-        machine,
-        chatId: context.chatId,
-        cipher: context.cipher,
-        tool: def.name,
-        input,
-        waitMs: machineWaitMs(def.name, input),
-        ...(context.signal ? { signal: context.signal } : {}),
-      });
-    },
-  }));
+  return machineSpecs().map(({ def, reads, timeoutMs }) => {
+    const budgetMs = def.name === 'code_run' ? MACHINE_RUN_TOOL_TIMEOUT_MS : timeoutMs;
+    return {
+      def,
+      ...(reads ? { readOnly: true } : {}),
+      ...(budgetMs ? { timeoutMs: budgetMs } : {}),
+      async execute(input, context) {
+        if (!reads && context.readOnly)
+          return errorResult('The organization is in read-only mode.');
+        return callMachine({
+          machine,
+          chatId: context.chatId,
+          cipher: context.cipher,
+          tool: def.name,
+          input,
+          waitMs: machineWaitMs(def.name, input, timeoutMs),
+          ...(context.signal ? { signal: context.signal } : {}),
+        });
+      },
+    };
+  });
 }

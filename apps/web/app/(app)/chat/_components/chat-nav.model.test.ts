@@ -8,6 +8,7 @@ import {
   isCustomFilter,
   listedChats,
   rowActions,
+  rowKind,
   shouldRefreshOnReturn,
   stateCounts,
   type ChatListAction,
@@ -217,5 +218,20 @@ describe('a row’s menu', () => {
       'archive',
       'delete',
     ]);
+  });
+});
+
+describe('the mark at the head of a row', () => {
+  test('says which kind of chat it is', () => {
+    expect(rowKind(chat('a'))).toBe('chat');
+    expect(rowKind(chat('a', { temporary: true }))).toBe('temporary');
+    expect(rowKind(chat('a', { projectId: 'p', projectKind: 'chat' }))).toBe('project');
+    expect(rowKind(chat('a', { projectId: 'p', projectKind: 'code' }))).toBe('code');
+  });
+
+  test('a chat in a local code project is marked as on the person’s machine', () => {
+    expect(rowKind(chat('a', { projectId: 'p', projectKind: 'code', projectLocal: true }))).toBe(
+      'local'
+    );
   });
 });

@@ -4,6 +4,8 @@
  * machine is connected now (as it stood when the page was loaded), since
  * its chats can only work in the files while it is.
  */
+import { Icon, ICONS } from '@/components/icons';
+
 export default function LocalStrip({
   machine,
 }: {
@@ -15,7 +17,10 @@ export default function LocalStrip({
       className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 dark:border-gray-800 dark:bg-gray-900/40"
       data-testid="code-local-strip"
     >
-      <h2 className="text-sm font-semibold">On your machine</h2>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+        <Icon path={ICONS.computer} className="h-4 w-4 shrink-0" />
+        On your machine
+      </h2>
       <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
         This project’s files stay on your machine; nothing is cloned or stored here. Its chats read,
         change and run things there, as you, while the Renkei CLI is running in the project’s
