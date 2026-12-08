@@ -1,0 +1,473 @@
+// The renkei command: Renkei working in the folder it is started in.
+//
+//	renkei login --server https://renkei.example.com
+//	renkei                      a new chat in this folder
+//	renkei resume 1a2b3c4d      carry on the chat with that resume code
+//	renkei -p "run the tests"   one message, then exit (also with resume)
+//	renkei logout
+//
+// The folder becomes a local code project on the first run. While the
+// command runs, this machine is on the line (package machine): the turn
+// itself runs on the server with the person's connectors and permissions,
+// and its file, command and git calls are carried out here. Closing the
+// command takes the machine off the line; the chat stays on the server
+// and is picked up again by its resume code, from here or from the page.
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/campfhir/renkei/apps/cli/internal/api"
+	"github.com/campfhir/renkei/apps/cli/internal/machine"
+	"github.com/campfhir/renkei/apps/cli/internal/signin"
+	"github.com/campfhir/renkei/apps/cli/internal/store"
+	"github.com/campfhir/renkei/apps/cli/internal/tools"
+	"github.com/campfhir/renkei/apps/cli/internal/transcript"
+	"github.com/campfhir/renkei/apps/cli/internal/turn"
+)
+
+// version is set when a release is built (-ldflags -X main.version=…).
+var version = "dev"
+
+const notice = `Renkei will work in this folder on your machine, as you.
+
+  It can read, change and delete files, and run commands in your own
+  shell with your own logins. It is told to stay in this folder unless
+  the work calls for more, but nothing holds it there: it can reach
+  whatever you can. Tools you mark high risk (Preferences › Code
+  projects) ask you first. Stop it at any time with Ctrl-C.
+`
+
+const help = `renkei                      a new chat in this folder
+renkei resume <code>        carry on the chat with that resume code
+renkei -p "<message>"       send one message and exit (also after resume <code>)
+renkei login --server <url> sign this machine in: accept it in your browser
+renkei login --code         the same on a remote machine: type the code the page shows
+renkei logout               forget the sign-in
+renkei version`
+
+// quit ends the command with a message for the person and a failing exit.
+type quit string
+
+func (q quit) Error() string { return string(q) }
+
+func quitf(format string, args ...any) error { return quit(fmt.Sprintf(format, args...)) }
+
+func say(text string) { fmt.Println(text) }
+
+func dim(text string) string {
+	if info, err := os.Stdout.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+		return "\x1b[2m" + text + "\x1b[0m"
+	}
+	return text
+}
+
+type session struct {
+	args  args
+	input *input
+	// ctx ends when the command is to end.
+	ctx context.Context
+	// interrupt is what Ctrl-C does now: stops the turn that is running,
+	// else ends the command.
+	mu        sync.Mutex
+	interrupt func()
+}
+
+func (s *session) onInterrupt(do func()) (restore func()) {
+	s.mu.Lock()
+	before := s.interrupt
+	s.interrupt = do
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		s.interrupt = before
+		s.mu.Unlock()
+	}
+}
+
+func (s *session) login() error {
+	stored := store.Read()
+	server := s.args.server
+	if server == "" {
+		server = stored.Server
+	}
+	if server == "" {
+		typed, _ := s.input.ask("Renkei address: ")
+		server = strings.TrimSpace(typed)
+	}
+	if address, err := url.Parse(server); err != nil || (address.Scheme != "https" && address.Scheme != "http") || address.Host == "" {
+		return quit("The address starts with https://")
+	}
+	client := api.New(server, "")
+	granted, err := s.accepted(client)
+	if err != nil {
+		return quitf("Not signed in: %s.", err)
+	}
+	client.Session = granted.Session
+	// Straight after the person accepted this server in their browser,
+	// its key service is taken as it is.
+	trust, connectErr := signin.Connect(s.ctx, client, granted.UserKey, store.Trust{}, true)
+	stored.Server, stored.Trust = client.Server, trust
+	inKeychain, err := stored.KeepSignIn(store.SignIn{
+		Session: granted.Session,
+		UserKey: base64.StdEncoding.EncodeToString(granted.UserKey),
+	})
+	if err == nil {
+		err = store.Write(stored)
+	}
+	if err != nil {
+		return quitf("The sign-in could not be kept on this machine: %s", err)
+	}
+	if !inKeychain {
+		say(dim("This machine has no keychain: the sign-in is kept in a file only you can read."))
+	}
+	if connectErr != nil {
+		say("Signed in, but your encryption key could not be connected yet: " + connectErr.Error())
+		return nil
+	}
+	say("Signed in to " + client.Server + ".")
+	return nil
+}
+
+// accepted starts a sign-in and waits for the person to accept it: the
+// browser comes back to this machine by itself, or, with --code, the
+// person types the code the page shows.
+func (s *session) accepted(client *api.Client) (signin.Granted, error) {
+	ask := signin.Ask
+	if s.args.typedCode {
+		ask = signin.AskForCode
+	}
+	asked, err := ask(s.ctx, client)
+	if err != nil {
+		return signin.Granted{}, fmt.Errorf("the sign-in could not be started: %w", err)
+	}
+	say("Accept this machine in your browser:\n\n  " + asked.URL + "\n")
+	say("The page must show the code " + asked.Code + ".")
+	if !s.args.typedCode {
+		if !s.args.noBrowser {
+			signin.OpenBrowser(asked.URL)
+		}
+		say(dim("Waiting for you to accept in the browser on this machine… (on a remote machine: renkei login --code)"))
+		return asked.Wait(s.ctx, client)
+	}
+	for {
+		typed, more := s.input.ask("\nOnce accepted, the page shows another code. Type it here: ")
+		if !more {
+			return signin.Granted{}, errors.New("no code was typed")
+		}
+		granted, err := asked.Claim(s.ctx, client, strings.TrimSpace(typed))
+		if err == nil || errors.Is(err, signin.ErrClosed) {
+			return granted, err
+		}
+		say(err.Error())
+	}
+}
+
+func logout() error {
+	stored := store.Read()
+	if session := stored.SignedIn().Session; session != "" {
+		// Best effort: the session is forgotten here whatever the server says.
+		_, _ = api.New(stored.Server, session).Request(context.Background(), "POST", "/api/auth/sign-out", nil)
+	}
+	stored.ForgetSignIn()
+	if err := store.Write(stored); err != nil {
+		return quitf("The sign-in could not be taken off this machine: %s", err)
+	}
+	say("Signed out on this machine.")
+	return nil
+}
+
+// signedIn is the client of the remembered sign-in, with the person's key
+// connected to its session.
+func (s *session) signedIn() (*api.Client, error) {
+	stored := store.Read()
+	signIn := stored.SignedIn()
+	if stored.Server == "" || signIn.Session == "" {
+		return nil, quit("Not signed in. Run: renkei login --server <address>")
+	}
+	client := api.New(stored.Server, signIn.Session)
+	userKey, err := base64.StdEncoding.DecodeString(signIn.UserKey)
+	if err != nil || len(userKey) == 0 {
+		return client, nil
+	}
+	trust, err := signin.Connect(s.ctx, client, userKey, stored.Trust, false)
+	switch {
+	case errors.Is(err, signin.ErrUntrusted):
+		return nil, quit(err.Error())
+	case err != nil:
+		// The turn will say so itself if the key is really missing.
+		say(dim("[your encryption key could not be connected: " + err.Error() + "]"))
+	case len(trust.InstanceKeys) != len(stored.Trust.InstanceKeys) || len(trust.SigningKeys) != len(stored.Trust.SigningKeys):
+		stored.Trust = trust
+		_ = store.Write(stored)
+	}
+	return client, nil
+}
+
+var yes = regexp.MustCompile(`(?i)^y(es)?$`)
+
+// projectFor is the local code project of this folder: the one
+// remembered, else a new one.
+func (s *session) projectFor(client *api.Client, root string) (string, error) {
+	stored := store.Read()
+	if !slices.Contains(stored.Accepted, root) {
+		say(notice)
+		answer, _ := s.input.ask("Work in " + root + "? [y/N] ")
+		if !yes.MatchString(strings.TrimSpace(answer)) {
+			return "", quit("Nothing was started.")
+		}
+		stored.Accepted = append(stored.Accepted, root)
+		_ = store.Write(stored)
+	}
+	if known := stored.Projects[root]; known != "" {
+		return known, nil
+	}
+	name := filepath.Base(root)
+	made, err := client.Request(s.ctx, "POST", "/api/code/local/projects", map[string]string{"name": name})
+	if err != nil {
+		return "", quitf("The server could not be reached: %s", err)
+	}
+	projectID := made.Text("projectId")
+	if !made.OK() || projectID == "" {
+		return "", quitf("The project could not be made: %s", made.Why())
+	}
+	stored.Projects[root] = projectID
+	_ = store.Write(stored)
+	say(dim(fmt.Sprintf("Made the code project %q for this folder.", name)))
+	return projectID, nil
+}
+
+func (s *session) chatFor(client *api.Client, projectID string) (string, error) {
+	if code := s.args.code; code != "" {
+		found, err := client.Request(s.ctx, "GET",
+			"/api/code/local/projects/"+projectID+"/chats/"+url.PathEscape(code), nil)
+		switch {
+		case err != nil:
+			return "", quitf("The server could not be reached: %s", err)
+		case found.Status == 404:
+			return "", quitf("No chat of yours in this project has the code %s.", code)
+		case !found.OK() || found.Text("chatId") == "":
+			return "", quit(found.Why())
+		}
+		title := "the chat"
+		if found.Text("title") != "" {
+			title = fmt.Sprintf("%q", found.Text("title"))
+		}
+		say(dim(fmt.Sprintf("Resuming %s (%s).", title, code)))
+		return found.Text("chatId"), nil
+	}
+	made, err := client.Request(s.ctx, "POST", "/api/chat/chats", map[string]string{"projectId": projectID})
+	if err != nil {
+		return "", quitf("The server could not be reached: %s", err)
+	}
+	chatID := made.Text("chatId")
+	if !made.OK() || chatID == "" {
+		return "", quitf("A chat could not be started: %s", made.Why())
+	}
+	code := strings.ReplaceAll(chatID, "-", "")
+	say(dim("New chat. Resume it later with: renkei resume " + code[:min(8, len(code))]))
+	return chatID, nil
+}
+
+// printer draws a turn's items, keeping track of whether the model's
+// words left the cursor in the middle of a line.
+func printer() func(transcript.Printed) {
+	midLine := false
+	line := func(text string) {
+		if midLine {
+			fmt.Println()
+		}
+		fmt.Println(text)
+		midLine = false
+	}
+	return func(item transcript.Printed) {
+		switch item.Kind {
+		case transcript.Text:
+			fmt.Print(item.Text)
+			midLine = !strings.HasSuffix(item.Text, "\n")
+		case transcript.Tool:
+			if item.Text == "" {
+				line(dim("● " + item.Name))
+			} else {
+				line(dim("● " + item.Name + "  " + item.Text))
+			}
+		case transcript.Result:
+			mark := "↳"
+			if item.Failed {
+				mark = "✗"
+			}
+			line(dim("  " + mark + " " + item.Text))
+		case transcript.Ask:
+			line("Renkei wants to run " + item.Name + ".")
+		}
+	}
+}
+
+func (s *session) decide(ask transcript.Printed) string {
+	choices := "[y] once  [c] for this chat  [a] always  [n] no"
+	if ask.Locked {
+		choices = "[y] once  [n] no"
+	}
+	// No answer to be had (input ended) is a no.
+	typed, _ := s.input.ask("Allow " + ask.Name + "? " + choices + " ")
+	switch answer := strings.ToLower(strings.TrimSpace(typed)); {
+	case answer == "y" || answer == "yes":
+		return "once"
+	case answer == "c" && !ask.Locked:
+		return "chat"
+	case answer == "a" && !ask.Locked:
+		return "always"
+	}
+	return "deny"
+}
+
+// send runs one turn; it answers whether the turn completed.
+func (s *session) send(client *api.Client, chatID, text string) bool {
+	stop := make(chan struct{})
+	var once sync.Once
+	var restore func()
+	restore = s.onInterrupt(func() {
+		stopped := true
+		once.Do(func() {
+			stopped = false
+			say(dim("\nStopping… (Ctrl-C again to quit)"))
+			close(stop)
+		})
+		if stopped {
+			os.Exit(130)
+		}
+	})
+	defer restore()
+
+	end := turn.Run(s.ctx, stop, client, chatID, text, turn.IO{Print: printer(), Decide: s.decide})
+	fmt.Println()
+	switch {
+	case !end.Started:
+		say("The message was not sent: " + end.Error)
+	case end.Status != "completed" && end.Error != "":
+		say(dim("[" + end.Status + ": " + end.Error + "]"))
+	case end.Status != "completed":
+		say(dim("[" + end.Status + "]"))
+	}
+	return end.Started && end.Status == "completed"
+}
+
+func (s *session) chat() error {
+	client, err := s.signedIn()
+	if err != nil {
+		return err
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		return quitf("This folder could not be read: %s", err)
+	}
+	projectID, err := s.projectFor(client, root)
+	if err != nil {
+		return err
+	}
+	onLine, hangUp := context.WithCancel(s.ctx)
+	defer hangUp()
+	first := machine.Hold(onLine, client, machine.Options{
+		ProjectID: projectID, Root: root, Run: tools.Run,
+		OnLine: func(line machine.Line) {
+			if !line.Connected && !line.Refused {
+				say(dim("[off the line: " + line.Why + "; trying again]"))
+			}
+		},
+	})
+	var line machine.Line
+	select {
+	case line = <-first:
+	case <-s.ctx.Done():
+		return nil
+	}
+	switch {
+	case line.Refused && line.Status == 404:
+		// The project was deleted on the server: forget it, so the next
+		// run makes a new one.
+		stored := store.Read()
+		delete(stored.Projects, root)
+		_ = store.Write(stored)
+		return quit("This folder’s project no longer exists on the server. Run renkei again to make a new one.")
+	case line.Refused && line.Status == 401:
+		return quit("The sign-in has ended. Run: renkei login")
+	case line.Refused:
+		return quitf("The server refused this machine: %s", line.Why)
+	}
+	say(dim("On the line: " + root))
+	chatID, err := s.chatFor(client, projectID)
+	if err != nil {
+		return err
+	}
+	if s.args.prompt != nil {
+		if !s.send(client, chatID, *s.args.prompt) {
+			return quit("")
+		}
+		return nil
+	}
+	for {
+		typed, more := s.input.ask("\n> ")
+		typed = strings.TrimSpace(typed)
+		// Ctrl-D, or the end of piped input, ends the session like /exit.
+		if !more || typed == "/exit" || typed == "/quit" {
+			return nil
+		}
+		if typed != "" {
+			s.send(client, chatID, typed)
+		}
+	}
+}
+
+func run() error {
+	parsed, err := parseArgs(os.Args[1:])
+	if err != nil {
+		return err
+	}
+	ctx, end := context.WithCancel(context.Background())
+	defer end()
+	s := &session{args: parsed, input: readLines(os.Stdin), ctx: ctx}
+	s.interrupt = func() { os.Exit(130) }
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	go func() {
+		for range interrupts {
+			s.mu.Lock()
+			do := s.interrupt
+			s.mu.Unlock()
+			do()
+		}
+	}()
+	switch parsed.command {
+	case "help":
+		say(help)
+	case "version":
+		say("renkei " + version)
+	case "login":
+		return s.login()
+	case "logout":
+		return logout()
+	default:
+		return s.chat()
+	}
+	return nil
+}
+
+func main() {
+	if err := run(); err != nil {
+		if message := err.Error(); message != "" {
+			fmt.Fprintln(os.Stderr, message)
+		}
+		os.Exit(1)
+	}
+}

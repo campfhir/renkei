@@ -36,8 +36,10 @@ export interface ProjectListItem {
   ownerName: string | null;
   role: 'owner' | 'member';
   updatedAt: string;
-  /** A code project's repository (`workspace/repo`); null on a chat project. */
+  /** A code project's repository (`workspace/repo`); null on a chat project and on a local code project. */
   repoFullName: string | null;
+  /** A code project whose files are on the person's own machine. */
+  local: boolean;
   /** A code project's description (typed, or filled in from its README); null when it has none. */
   description: string | null;
 }
@@ -67,7 +69,7 @@ function item(
   chat: ChatRow,
   via: ChatListItem['via'],
   ownerName: string | null,
-  project: { name: string; kind: 'chat' | 'code' } | null,
+  project: { name: string; kind: 'chat' | 'code'; local: boolean } | null,
   branch: string | null
 ): ChatListItem {
   return {
@@ -76,6 +78,7 @@ function item(
     projectId: chat.projectId,
     projectName: project?.name ?? null,
     projectKind: project?.kind ?? null,
+    ...(project?.local ? { projectLocal: true } : {}),
     projectBranch: branch,
     updatedAt: chat.updatedAt.toISOString(),
     lastMessageAt: chat.lastMessageAt ? chat.lastMessageAt.toISOString() : null,
@@ -90,9 +93,12 @@ function item(
 /** A project's name and kind, by id. */
 function projectMapFor(
   projects: Awaited<ReturnType<typeof listProjectsById>>
-): Map<string, { name: string; kind: 'chat' | 'code' }> {
+): Map<string, { name: string; kind: 'chat' | 'code'; local: boolean }> {
   return new Map(
-    projects.map((project) => [project.id, { name: project.name, kind: project.kind }])
+    projects.map((project) => [
+      project.id,
+      { name: project.name, kind: project.kind, local: project.local },
+    ])
   );
 }
 
@@ -174,6 +180,7 @@ export async function loadChatSidebar(
     role: project.ownerSubject === subject ? 'owner' : 'member',
     updatedAt: project.updatedAt.toISOString(),
     repoFullName: project.repo?.fullName ?? null,
+    local: project.local,
     description: project.description?.trim() || null,
   });
   return {

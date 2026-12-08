@@ -186,3 +186,20 @@ export function rowActions(chat: Pick<ChatListItem, 'projectKind' | 'temporary'>
     ? ['rename', 'share', 'archive', 'delete']
     : ['rename', 'move', 'share', 'archive', 'delete'];
 }
+
+/** Which kind of chat a row is, for the mark at its head. */
+export type ChatRowKind = 'chat' | 'project' | 'code' | 'local' | 'temporary';
+
+/**
+ * A chat in a local code project has a mark of its own — a computer — so
+ * the ones that work on the person's machine are told apart at a glance.
+ */
+export function rowKind(
+  chat: Pick<ChatListItem, 'projectId' | 'projectKind' | 'projectLocal' | 'temporary'>
+): ChatRowKind {
+  if (chat.projectKind === 'code') return chat.projectLocal ? 'local' : 'code';
+  if (chat.projectId) return 'project';
+  // A temporary chat is never in a project (lib/chat/temporary.ts).
+  if (chat.temporary) return 'temporary';
+  return 'chat';
+}

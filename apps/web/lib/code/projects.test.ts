@@ -38,6 +38,7 @@ function project(workspaceId: string | null, branch = 'main'): ProjectRow {
     toolConfig: null,
     kind: 'code',
     repo: { provider: 'atlassian-bitbucket', fullName: 'acme/pace', branch },
+    local: false,
     workspaceId,
     llmModelId: null,
     createdAt: new Date(NOW),

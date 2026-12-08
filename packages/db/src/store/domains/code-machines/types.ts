@@ -1,0 +1,90 @@
+/** A person's own computer, connected to a local code project through the CLI. */
+export interface CodeMachineRecord {
+  id: string;
+  projectId: string;
+  subject: string;
+  /** What the CLI calls the machine. */
+  label: string;
+  /** The directory the CLI was started in, as that machine spells it. */
+  root: string;
+  /** The stream that holds the machine now; connecting again replaces it. */
+  connection: string;
+  connectedAt: Date;
+  seenAt: Date;
+}
+
+/** One tool call a chat turn handed to a machine. */
+export interface CodeMachineCallRecord {
+  id: string;
+  machineId: string;
+  chatId: string;
+  tool: string;
+  /** Ciphertext under the chat's key. */
+  input: string;
+  /** The machine's answer, ciphertext under the chat's key; null until it answers. */
+  result: string | null;
+  isError: boolean;
+  createdAt: Date;
+  deliveredAt: Date | null;
+  answeredAt: Date | null;
+  canceledAt: Date | null;
+}
+
+/**
+ * Connected machines and the calls in flight to them (migration 220).
+ * Who may connect, call or answer is the caller's to decide; ids arrive
+ * from URLs and a malformed one is refused (22P02).
+ */
+export interface CodeMachineStore {
+  /**
+   * This person's machine for the project, held by `connection` from
+   * `now`: a new row, or theirs taken over by this stream. A call the
+   * stream before was handed and never answered is handed out again.
+   */
+  connect(input: {
+    projectId: string;
+    subject: string;
+    label: string;
+    root: string;
+    connection: string;
+    now: Date;
+  }): Promise<CodeMachineRecord>;
+  /** The stream is still there at `now`; false when another holds the machine, or none. */
+  touch(id: string, connection: string, now: Date): Promise<boolean>;
+  /** The stream closed: drop the machine and its calls, unless another stream holds it. */
+  disconnect(id: string, connection: string): Promise<void>;
+  /** This person's machine for the project, when its stream was seen at or after `since`. */
+  getForProject(projectId: string, subject: string, since: Date): Promise<CodeMachineRecord | null>;
+  get(id: string): Promise<CodeMachineRecord | null>;
+
+  createCall(input: {
+    machineId: string;
+    chatId: string;
+    tool: string;
+    input: string;
+  }): Promise<CodeMachineCallRecord>;
+  getCall(id: string): Promise<CodeMachineCallRecord | null>;
+  /**
+   * Hand out the machine's calls nobody was handed yet (not canceled),
+   * marking them delivered at `now`; oldest first, ties by id.
+   */
+  claimCalls(machineId: string, now: Date): Promise<CodeMachineCallRecord[]>;
+  /** The machine's answer to one of its calls not answered or canceled yet; how many rows changed. */
+  answerCall(input: {
+    id: string;
+    machineId: string;
+    result: string;
+    isError: boolean;
+    now: Date;
+  }): Promise<number>;
+  /** The turn gave up on a call not answered yet; how many rows changed. */
+  cancelCall(id: string, now: Date): Promise<number>;
+  /**
+   * The ids of the machine's canceled calls it had been handed, for
+   * telling it to stop; they are dropped with this, as are canceled calls
+   * it never saw. Sorted.
+   */
+  takeCanceled(machineId: string): Promise<string[]>;
+  /** Drop a call the turn has read. */
+  deleteCall(id: string): Promise<void>;
+}

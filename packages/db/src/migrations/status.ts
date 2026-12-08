@@ -242,6 +242,9 @@ export const EXPECTED_MIGRATIONS = [
   '216-agent-connector-instances',
   '217-jsm-own-connector-key',
   '218-content-watch-readers',
+  '219-local-code-projects',
+  '220-code-machines',
+  '221-cli-sign-ins',
 ];
 
 export interface MigrationStatus {

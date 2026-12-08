@@ -210,7 +210,8 @@ export async function deleteCodeProject(ownerSubject: string, projectId: string)
   if (!project || project.ownerSubject !== ownerSubject) return false;
   const deleted = await deleteProject(ownerSubject, projectId);
   if (!deleted) return false;
-  if (await sandboxWorkspacesEnabled()) {
+  // A local project holds nothing on the sandbox worker.
+  if (!project.local && (await sandboxWorkspacesEnabled())) {
     const target = codeProjectTarget(projectId);
     // Best effort, after the row: what the worker still holds expires on
     // its own if this does not reach it.

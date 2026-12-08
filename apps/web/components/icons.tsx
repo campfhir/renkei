@@ -133,6 +133,8 @@ export const ICONS = {
     'M5 21V11a7 7 0 0 1 14 0v10l-2.33-2-2.34 2-2.33-2-2.33 2-2.34-2zM9.5 10.5h.01M14.5 10.5h.01',
   /** Three sheets fanned out — a chat in a project, and the Projects door. */
   pages: 'M4 8h11v13H4zM7 8V5h11v13h-3M10 5V2h11v13h-3',
+  /** A screen on its stand — a code project on the person's own machine, and its chats. */
+  computer: 'M3 5h18v11H3zM8 20h8M12 16v4',
   /** Angle brackets around a slash — a chat in a code project, and the Code door. */
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
   /** A square speech bubble with lines of text — the Prompt libraries door. */

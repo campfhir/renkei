@@ -1,0 +1,179 @@
+# The Renkei CLI (`apps/cli`)
+
+`renkei` is Renkei working in a folder on the person's own machine. The
+folder is a **local code project** (`docs/chat.md`, "Local code projects"):
+the turn runs on the server through the ordinary turn runner — the person's
+connectors, auto mode, the high-risk list, the organization's locks, the
+history in the chat's own rows — and only the `code_*` file, command and
+git calls are carried out on the machine, by this command.
+
+```
+renkei login --server https://renkei.example.com
+renkei login --code         the same from a remote machine
+renkei                      a new chat in this folder
+renkei resume 1a2b3c4d      carry on the chat with that resume code
+renkei -p "run the tests"   one message, then exit (also after resume <code>)
+renkei logout
+renkei version
+```
+
+It is written in Go with the standard library only, so it is one static
+file per platform and cross-compiles from any machine. `rg` is used for
+searches when the machine has it; `git` for the git tools.
+
+## Getting it
+
+The **Connectors** page has a "Renkei CLI" card whose Download opens a
+dialog on the build for the machine the browser runs on — its system and
+its processor — with the other builds a pick away and the lines to paste
+for the one shown (download, put on the path,
+`renkei login --server <this server>`).
+The web app serves the builds from `cli-dist` beside it (`RENKEI_CLI_DIST`
+moves it) at `/api/cli/downloads/<file>`, without a sign-in: the files are
+the same for everybody and an install line has no session to show
+(`apps/web/lib/cli/downloads.ts`).
+
+`apps/cli/build.sh [out] [version]` builds all six — Linux, macOS and
+Windows, each for x86-64 and ARM64 — and the web image's build runs it
+(`docker/Dockerfile`, stage `cli`). From a checkout:
+`pnpm --filter @renkei/cli dist`, or `go run ./cmd/renkei` in `apps/cli`.
+A server with no builds beside it (a dev server) says so on the card.
+CI builds the six on every run and keeps them as the run's `renkei-cli`
+artifact (`.github/workflows/ci.yml`, job `cli`).
+
+## Signing in
+
+No code is typed, no cookie pasted and nothing is polled
+(`apps/web/lib/cli/sign-in.ts`, `apps/cli/internal/signin`):
+
+1. `renkei login` makes an X25519 key pair, opens a port on `127.0.0.1`,
+   and asks the server for a sign-in (`POST /api/cli/sign-ins`: its public
+   key, the machine's name, the port). It is given the sign-in's id and a
+   token only it holds, prints the page's address and the key's **code**,
+   and opens the page in the browser (`--no-browser` only prints).
+2. The person, signed in to Renkei in that browser, sees the machine's
+   name and the same code, and presses **Accept**. Their browser seals
+   their user key to the machine's public key; the server makes the
+   machine a session of the person's own and answers a one-time **grant**
+   inside the address of the machine's loopback port.
+3. The page sends the browser there. The command, now holding the grant,
+   claims the session and the sealed key with it and its token, once
+   (`…/sign-ins/:id/claim`). It opens the key with the private half that
+   never left it and seals it to Renkei's key service for its session,
+   exactly as a browser does at sign-in.
+
+The grant is what proves the machine. It only ever travels to the
+loopback of the computer the accepting browser runs on, so somebody who
+starts a sign-in and gets a person to press Accept on its page gains
+nothing: their machine never sees the grant, and the token alone claims
+nothing. The address the browser is sent to is built by the server from
+the port and is always `127.0.0.1`. The page still says what accepting
+means and shows the code to compare.
+
+It follows that the browser must be able to reach the command's
+loopback: they run on the same computer.
+
+**A remote machine: `renkei login --code`.** The command then opens no
+port and asks without one. Accepting answers a short code instead of an
+address; the page shows it, the person types it at the command's prompt,
+and the command claims with it as it would with the grant — the session
+and key come back in that answer. Case, spaces and the dash are
+forgiven. A code can be guessed at where a grant cannot, so the server
+counts wrong ones from the machine holding the token and closes the
+sign-in at the fifth. And a code can be read out: the page says to type
+it only into the terminal the person started themselves.
+
+A sign-in lasts ten minutes, is answered once, and is in the audit log
+(`cli.sign-in-accepted`, `cli.sign-in-denied`). Deny sends the browser to
+the command as well, so it stops waiting at once. Accept needs a browser
+that holds the person's key; one that does not says so and can only deny.
+
+When the key service restarts, a session's key is gone from it. The
+command seals it again at its next start from the copy it keeps, to
+instances it has sealed to before or that a signing key it already trusts
+vouches for; anything else it refuses, and `renkei login` settles it.
+
+## What it does
+
+- **The line** (`internal/machine`). While the command runs it holds
+  `POST /api/code/local/projects/:id/machine` open. `call` events are run
+  in the folder (`internal/tools`) and answered at
+  `…/machines/:machineId/calls/:callId`; `cancel` kills what is running for
+  a call. A dropped line is opened again with a growing pause; a call
+  already running is not started twice, and an answer that could not be
+  delivered is offered again. A 4xx (signed out, the project deleted) ends
+  it rather than retrying.
+- **A turn** (`internal/turn`, `internal/transcript`). A message is the
+  page's own `POST /api/chat/chats/:id/turns`; the turn's stream is
+  followed and printed. The stream comes as live deltas or as snapshots,
+  sometimes one after the other, so the transcript remembers what it
+  printed per message and block. A permission ask is put to the person in
+  the terminal and answered through the turn's `permission` route; Ctrl-C
+  asks the server to stop the turn (`cancel`), and a second Ctrl-C quits.
+- **The tools** (`internal/tools`). `code_ls`, `code_find`, `code_grep`,
+  `code_read_file`, `code_write_file`, `code_edit_file`,
+  `code_delete_file`, `code_move_file`, `code_run`, and the git family
+  (`git.go`), each taking the input the server's tool of that name
+  declares (`apps/web/lib/code/local/tools.ts`) and answering the text the
+  model reads. A tool this build does not know answers so.
+- **Resuming.** A chat's resume code is the head of its id; the server
+  holds the history, so `renkei resume <code>` needs nothing kept here.
+
+## Nothing is confined
+
+The command works as the person, and nothing holds it to the folder. A
+tool's path is taken relative to the project folder; `..` and an absolute
+path lead wherever they say (`internal/tools/paths.go`), and a command
+(`code_run`) is the person's own shell with their logins. What keeps the
+work in the project is the model's instructions (`LOCAL_CODE_BRIEF` in
+`apps/web/lib/chat/request-builder.ts`): work in the folder, leave it only
+when the work calls for it, and say so. The command says this once per
+folder before it starts.
+
+What is still refused, because it is never what anybody meant: writing,
+moving or deleting under the project's `.git` by hand, deleting the
+project folder itself, and a git name or revision that starts with a dash
+(the git tools pass what the model wrote as arguments, never through a
+shell and never as options). A command ends at its time limit or on Stop,
+process tree and all. A person who wants to be asked first marks
+`code_run` — or any tool — high risk under Preferences › Code projects.
+
+## What it keeps
+
+The sign-in — the session and the person's user key — is kept in the
+system's own store for secrets, under the server's address
+(`internal/keychain`): the macOS Keychain (through `security`), the
+Windows Credential Manager (the system's `advapi32`), and the Secret
+Service on Linux (through libsecret's `secret-tool`). A machine with none
+— a server with no desktop session, or no `secret-tool` — keeps it in
+`cli.json` instead and says so at sign-in; `RENKEI_KEYCHAIN=file` asks
+for that outright (the test suite does). `renkei logout` ends the session
+on the server and removes it from either.
+
+Everything else is one file, `cli.json`, in the person's config folder
+(`$RENKEI_CONFIG_DIR`, else `$XDG_CONFIG_HOME/renkei`, `%APPDATA%\renkei`
+on Windows), readable by its owner only: the server, which key service it
+trusts, which project each folder belongs to, and which folders' notice
+was accepted. Nothing is written into the project folder.
+
+## Tests
+
+`pnpm --filter @renkei/cli test` (`go vet` and `go test`): the tools
+against a real temporary folder, paths that leave it included; the key
+formats against values the web app's own code wrote; the line against a
+stand-in server (a call run once, a cancel, a refusal); sign-in through
+the loopback port and sealing to the key service; the file the sign-in
+falls back to; the stream parser, the transcript, the
+command line. The sign-in's storage has its scenarios in
+`packages/db/src/store/domains/cli-sign-ins`, and the two cards their
+model tests (`cli/sign-in/[signInId]/sign-in.model.test.ts`,
+`connectors/cli-card.model.test.ts`).
+
+`apps/web/e2e/cli.spec.ts` builds the command and runs it as a process
+against the browser suite's server: it signs in through the sign-in page,
+sends a message whose turn writes a file and runs a command in the folder,
+reads the reply in the terminal and on the page, resumes by code, holds a
+session at the prompt, is denied from the page, signs in a second
+time by a typed code, and downloads a build from the Connectors page's
+dialog. It needs Go, and skips
+without it.

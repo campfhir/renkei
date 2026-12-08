@@ -49,6 +49,11 @@ export interface SystemPromptInput {
       servicesEnabled?: boolean;
       /** The person's setting: the chat watches the pipeline of a pull request it opens, unasked. */
       watchPullRequests?: boolean;
+      /**
+       * A local code project: the person's own machine the code_* tools run
+       * on, null while none is connected. Absent for a project with a checkout.
+       */
+      machine?: { label: string; root: string } | null;
     } | null;
   } | null;
   /** Memory carried across every chat this person owns; null inside a project. */
@@ -224,6 +229,14 @@ const DISCOVERY_BRIEF = `This chat has connectors enabled beyond the tools liste
  * watch wakes it is said then, in the update itself (pr-wake-note.ts).
  */
 const PR_WATCH_BRIEF = `Watch the pull requests you open. Right after a pull request is opened from this chat, call code_pr_subscribe for it with no watch (its pipeline and its reviews are both watched) and no instruction, and say in one line that you are watching it. Do not when the person, or this project's memory, says not to watch pull requests here. A watch you started this way is for reporting: when it wakes you, say what arrived (how the pipeline ended, who approved or asked for changes, that it was merged or declined) and what you would do next, and change or merge nothing unless the update itself says you may.`;
+
+/**
+ * How a local code project is worked in (lib/code/local/tools.ts): the
+ * same code_* file and command tools, run on the person's own machine.
+ */
+const LOCAL_CODE_BRIEF = `The code_* tools work in that folder, on the person's machine, as the person: there is no sandbox and no copy. Every write, delete and command changes their real files at once, the files may not be under version control, and a command runs in their own shell with their own logins and nothing confining it to the folder. Nothing holds the file tools to the folder either: a path is taken relative to the project folder, and one with .. or an absolute one reaches wherever it says. So work in the project folder, and go outside it only when the work calls for it — a sibling repository the person points at, a config file they ask about — never to look around; say so when you do, and leave the rest of the machine alone. Work the way a careful developer would on someone else's computer: read the files you will change and the project's own conventions first (code_ls, code_find, code_grep, code_read_file), make changes with code_edit_file rather than rewriting whole files (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one), and run the project's own tests, lint or build with code_run and read what they say. What is installed is whatever the person has: look before assuming a toolchain, and ask before installing anything outside the project. If the folder is a git repository, the code_git_* tools run the person's own git there, with their own remotes and logins (a description that speaks of a checkout, a worktree or a credential handed over means the folder and their own git setup); in a folder that is not one they answer so. Commit when the person asks or the work calls for it, and push only when they say so. Never ask for a secret's value and never print one. The person may be working in the same files in their editor while you do: read a file again before editing it if time has passed. If a tool answers that the machine is no longer connected, stop and say so; nothing more can run until their CLI is back.
+
+Whenever you name a file of the project in a reply, give its path relative to the project folder (absolute for a file outside it), with the line where you are pointing at something (src/auth/login.ts:42), taken from what you read, not from memory.`;
 
 const CODE_BRIEF = `The code_* tools work in this chat's own git worktree of the repository on the sandbox, on a branch of its own started from the repository's default branch. Other chats in this project work in worktrees of theirs at the same time, so your edits and branch switches never touch theirs and theirs never touch yours; work reaches another chat only once it is committed, pushed and merged. Work the way a careful developer would: read the files you will change and the project's own conventions first (code_ls, code_find, code_grep, code_read_file — the repository is already checked out here, so read and search it with these and never through the Bitbucket or GitHub file, source-browsing or code-search tools, which are slower and see the remote branch rather than this working tree), make changes with code_edit_file rather than rewriting whole files (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one — the repository is yours to reshape, deletions and new files included, as any change on a branch is), run the project's own tests, lint or build with code_run and read what they say, then commit with a clear message (code_git_commit) and push (code_git_push); a pull request is bitbucket_create_pull_request. Commit and push as the work goes, not once at the end: the worktree lives on the sandbox, and a restart of the sandbox or the server in the middle of a run loses whatever was never pushed — the remote is the only copy that survives. So each time a piece of the work stands (a step done, a test passing, a sub-agent's report checked), commit it and push the branch, work in progress included; an unfinished branch on the remote costs nothing and is picked up again, lost work is not. Whether to work on a new branch is your call from what the person asks: a change meant for review goes on a branch of its own, a quick fix or an experiment they want on the current branch stays there. The rest of git is there when the work calls for it: code_git_log for the history, code_git_fetch and code_git_branch for the remote's branches and your own, code_git_rebase and code_git_merge (both stop on conflicts and tell you which files — fix each with the file tools, then continue; abort to go back), code_git_stash to set work aside, code_git_reset and code_git_clean to undo (dry by default; both discard work, so say what will go before you do), and code_git_sparse_checkout to narrow a large repository's working tree to the directories the task touches. After a rebase the remote branch has to be replaced: code_git_push with forceWithLease, on your own branch only.
 
@@ -423,7 +436,14 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
         `Project artifacts to consult on demand (artifact_search finds the passages across them that match a question; chat_read_attachment reads one by id, in pages; chat_attach_to_sandbox stages its bytes into the sandbox):\n${onDemand.map(fileLine).join('\n')}`
       );
     }
-    if (input.project.code) {
+    if (input.project.code?.machine !== undefined) {
+      const machine = input.project.code.machine;
+      project.push(
+        machine
+          ? `This is a code project on the person’s own machine: the folder ${machine.root} on ${machine.label}, connected through their Renkei CLI.\n\n${LOCAL_CODE_BRIEF}`
+          : 'This is a code project on the person’s own machine, and no machine is connected to it right now, so the code_* tools are not available in this turn. If the person asks for work in the project, say that their Renkei CLI has to be running in the project’s folder, and that the next message tries again.'
+      );
+    } else if (input.project.code) {
       const code = input.project.code;
       project.push(
         `This is a code project on the repository ${code.repoFullName}` +
@@ -470,7 +490,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     sections.push(
       input.hasDelegate
         ? `${TASKS_BRIEF}\n\n${TASKS_DELEGATE_BRIEF}`
-        : input.project?.code?.ready
+        : input.project?.code?.ready && input.project.code.machine === undefined
           ? `${TASKS_BRIEF}\n\n${CODE_TASKS_DELEGATE_BRIEF}`
           : TASKS_BRIEF
     );

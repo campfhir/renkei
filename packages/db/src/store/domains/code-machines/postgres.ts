@@ -1,0 +1,153 @@
+import type { Kysely } from 'kysely';
+import type { DB } from '../../../db.types';
+import { codeMachineCallFromRow, codeMachineFromRow } from './record';
+import type { CodeMachineStore } from './types';
+
+export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
+  return {
+    async connect(input) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const row = await trx
+            .insertInto('code_machines')
+            .values({
+              project_id: input.projectId,
+              subject: input.subject,
+              label: input.label,
+              root: input.root,
+              connection: input.connection,
+              connected_at: input.now,
+              seen_at: input.now,
+            })
+            .onConflict((oc) =>
+              oc.columns(['project_id', 'subject']).doUpdateSet({
+                label: input.label,
+                root: input.root,
+                connection: input.connection,
+                connected_at: input.now,
+                seen_at: input.now,
+              })
+            )
+            .returningAll()
+            .executeTakeFirstOrThrow();
+          await trx
+            .updateTable('code_machine_calls')
+            .set({ delivered_at: null })
+            .where('machine_id', '=', row.id)
+            .where('answered_at', 'is', null)
+            .execute();
+          return codeMachineFromRow(row);
+        });
+    },
+    async touch(id, connection, now) {
+      const result = await db()
+        .updateTable('code_machines')
+        .set({ seen_at: now })
+        .where('id', '=', id)
+        .where('connection', '=', connection)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async disconnect(id, connection) {
+      await db()
+        .deleteFrom('code_machines')
+        .where('id', '=', id)
+        .where('connection', '=', connection)
+        .execute();
+    },
+    async getForProject(projectId, subject, since) {
+      const row = await db()
+        .selectFrom('code_machines')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .where('subject', '=', subject)
+        .where('seen_at', '>=', since)
+        .executeTakeFirst();
+      return row ? codeMachineFromRow(row) : null;
+    },
+    async get(id) {
+      const row = await db()
+        .selectFrom('code_machines')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return row ? codeMachineFromRow(row) : null;
+    },
+    async createCall(input) {
+      const row = await db()
+        .insertInto('code_machine_calls')
+        .values({
+          machine_id: input.machineId,
+          chat_id: input.chatId,
+          tool: input.tool,
+          input: input.input,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      return codeMachineCallFromRow(row);
+    },
+    async getCall(id) {
+      const row = await db()
+        .selectFrom('code_machine_calls')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return row ? codeMachineCallFromRow(row) : null;
+    },
+    async claimCalls(machineId, now) {
+      const rows = await db()
+        .updateTable('code_machine_calls')
+        .set({ delivered_at: now })
+        .where('machine_id', '=', machineId)
+        .where('delivered_at', 'is', null)
+        .where('answered_at', 'is', null)
+        .where('canceled_at', 'is', null)
+        .returningAll()
+        .execute();
+      return rows
+        .map(codeMachineCallFromRow)
+        .sort(
+          (a, b) =>
+            a.createdAt.getTime() - b.createdAt.getTime() ||
+            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+        );
+    },
+    async answerCall(input) {
+      const result = await db()
+        .updateTable('code_machine_calls')
+        .set({ result: input.result, is_error: input.isError, answered_at: input.now })
+        .where('id', '=', input.id)
+        .where('machine_id', '=', input.machineId)
+        .where('answered_at', 'is', null)
+        .where('canceled_at', 'is', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows);
+    },
+    async cancelCall(id, now) {
+      const result = await db()
+        .updateTable('code_machine_calls')
+        .set({ canceled_at: now })
+        .where('id', '=', id)
+        .where('answered_at', 'is', null)
+        .where('canceled_at', 'is', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows);
+    },
+    async takeCanceled(machineId) {
+      const rows = await db()
+        .deleteFrom('code_machine_calls')
+        .where('machine_id', '=', machineId)
+        .where('canceled_at', 'is not', null)
+        .returning(['id', 'delivered_at'])
+        .execute();
+      return rows
+        .filter((row) => row.delivered_at !== null)
+        .map((row) => row.id)
+        .sort();
+    },
+    async deleteCall(id) {
+      await db().deleteFrom('code_machine_calls').where('id', '=', id).execute();
+    },
+  };
+}

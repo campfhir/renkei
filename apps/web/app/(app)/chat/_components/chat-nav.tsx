@@ -43,7 +43,9 @@ import {
   isCustomFilter,
   listedChats,
   rowActions,
+  rowKind,
   stateCounts,
+  type ChatRowKind,
   type ChatStates,
 } from './chat-nav.model';
 import { fieldClass, iconButtonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
@@ -211,17 +213,14 @@ function StateFilter({
   );
 }
 
-/** The mark at the head of a row: which kind of chat this is. */
-function kindOf(chat: ChatListItem): {
-  kind: 'chat' | 'project' | 'code' | 'temporary';
-  path: string;
-} {
-  if (chat.projectKind === 'code') return { kind: 'code', path: ICONS.code };
-  if (chat.projectId) return { kind: 'project', path: ICONS.pages };
-  // A temporary chat is never in a project (lib/chat/temporary.ts).
-  if (chat.temporary) return { kind: 'temporary', path: ICONS.ghost };
-  return { kind: 'chat', path: ICONS.chat };
-}
+/** The mark at the head of a row, by the kind of chat it is (`rowKind`). */
+const KIND_ICON: Record<ChatRowKind, string> = {
+  chat: ICONS.chat,
+  project: ICONS.pages,
+  code: ICONS.code,
+  local: ICONS.computer,
+  temporary: ICONS.ghost,
+};
 
 /**
  * A day's heading. It sticks to the top of the list while that day's chats
@@ -279,7 +278,7 @@ function ChatRow({
     setMenuUp(panel.getBoundingClientRect().bottom > Math.min(list, window.innerHeight));
   }, [menuOpen]);
   const isOwner = chat.via === 'owner';
-  const mark = kindOf(chat);
+  const kind = rowKind(chat);
   const actions = rowActions(chat);
 
   const run = async (action: () => Promise<{ error: string | null }>) => {
@@ -302,11 +301,11 @@ function ChatRow({
         className={`flex min-w-0 flex-1 items-center gap-2 ${chat.archived ? 'text-gray-500' : ''}`}
       >
         <span
-          data-kind={mark.kind}
-          {...(mark.kind === 'temporary' ? { title: TEMPORARY_NOTICE } : {})}
+          data-kind={kind}
+          {...(kind === 'temporary' ? { title: TEMPORARY_NOTICE } : {})}
           className={`shrink-0 ${active ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}`}
         >
-          <Icon path={mark.path} className="h-4 w-4" />
+          <Icon path={KIND_ICON[kind]} className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
           {/* The tags sit outside the truncating title, so a long name never hides them. */}

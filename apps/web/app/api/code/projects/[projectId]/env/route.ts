@@ -39,7 +39,8 @@ async function projectFor(request: NextRequest, projectId: string, edit: boolean
     };
   }
   const project = await getProjectRow(projectId);
-  if (!project || project.kind !== 'code') {
+  // A local code project has no environment here: its commands run on the person's machine.
+  if (!project || project.kind !== 'code' || project.local) {
     return { ok: false as const, response: jsonError(404, 'not-found', 'No such project') };
   }
   return { ok: true as const, project, session };

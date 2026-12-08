@@ -121,6 +121,8 @@ export type AuditAction =
   | 'encryption-key.automation-renewed'
   | 'encryption-key.device-approved'
   | 'encryption-key.device-denied'
+  | 'cli.sign-in-accepted'
+  | 'cli.sign-in-denied'
   | 'encryption-key.shredded'
   | 'sandbox.secret.created'
   | 'sandbox.secret.unlocked'

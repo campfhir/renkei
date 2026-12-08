@@ -57,3 +57,6 @@ dist/
 # client secret from a test, which GitHub push protection caught.
 test-results/
 playwright-report/
+
+# builds of the renkei command the browser suite hands out (e2e/cli.spec.ts)
+apps/web/e2e/.cli-dist/

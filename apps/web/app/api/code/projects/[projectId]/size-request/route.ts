@@ -25,7 +25,9 @@ export async function POST(
   const { session } = ready.context;
   const access = await resolveResourceAccess(session.subject, 'chat_project', projectId);
   const project = access ? await getProjectRow(projectId) : null;
-  if (!project || project.kind !== 'code') return jsonError(404, 'not-found', 'No such project');
+  if (!project || project.kind !== 'code' || project.local) {
+    return jsonError(404, 'not-found', 'No such project');
+  }
 
   const body = await readJsonBody(request);
   const settings = await getOrgSettings();

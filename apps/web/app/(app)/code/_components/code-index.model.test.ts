@@ -20,6 +20,7 @@ const project = (i: number, more: Partial<ProjectListItem> = {}): ProjectListIte
   role: 'owner',
   updatedAt: '2026-10-01T00:00:00.000Z',
   repoFullName: `acme/repo-${i}`,
+  local: false,
   description: null,
   ...more,
 });
@@ -73,9 +74,12 @@ describe('the two tables', () => {
     const view = codeIndexView(list, codeIndexQuery({ q: 'ada' }));
     expect(view.mine.empty).toBe('no-match');
     expect(ids(view.shared.paging.rows)).toEqual(['p1']);
-    expect(codeIndexView(list.filter((p) => p.role === 'owner'), codeIndexQuery({})).shared.empty).toBe(
-      'none'
-    );
+    expect(
+      codeIndexView(
+        list.filter((p) => p.role === 'owner'),
+        codeIndexQuery({})
+      ).shared.empty
+    ).toBe('none');
   });
 
   it('pages each table ten at a time, on its own', () => {

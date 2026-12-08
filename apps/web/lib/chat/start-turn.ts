@@ -40,6 +40,7 @@ import {
 } from '@renkei/settings';
 import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renkei/sandbox-client';
 import { CODE_TURN_LIMITS, codeProjectContext, codeToolsRefusal } from '@/lib/code/turn';
+import { localCodeContext, machineToolsRefusal } from '@/lib/code/local/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
@@ -763,20 +764,24 @@ async function executeTurnBody(
       tenantBlobStoreConfigured(),
       // A code project's checkout, when it is there to work in: the code_*
       // tools bound to it, and what the prompt says about it either way.
-      project?.kind === 'code'
-        ? codeProjectContext(project, {
-            subject: input.session.subject,
-            roles: input.session.roles,
-            chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
-            // Someone the project is no longer shared with reads as a viewer:
-            // their chat keeps its history, not the tools that change things.
-            projectRole:
-              (await resolveResourceAccess(input.session.subject, 'chat_project', project.id))
-                ?.role ?? 'viewer',
-            // Auto mode's sub-agents run long (delegate.ts).
-            auto: input.chat.autoMode && !readOnly,
-          })
-        : null,
+      // A local code project has no checkout: its tools run on the
+      // person's connected machine (lib/code/local/turn.ts).
+      project?.local
+        ? localCodeContext(project, input.session.subject)
+        : project?.kind === 'code'
+          ? codeProjectContext(project, {
+              subject: input.session.subject,
+              roles: input.session.roles,
+              chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
+              // Someone the project is no longer shared with reads as a viewer:
+              // their chat keeps its history, not the tools that change things.
+              projectRole:
+                (await resolveResourceAccess(input.session.subject, 'chat_project', project.id))
+                  ?.role ?? 'viewer',
+              // Auto mode's sub-agents run long (delegate.ts).
+              auto: input.chat.autoMode && !readOnly,
+            })
+          : null,
       chatPromptContext(input.chat, project, projectCipher),
       // The roster a chat's sub-agent picks from; a code project's chat has
       // no such sub-agent (see `delegate` below), nor does a caller with
@@ -1182,7 +1187,11 @@ async function executeTurnBody(
           ...(input.chat.temporary
             ? { unavailable: temporaryUnavailableTools() }
             : code && !code.prompt.ready
-              ? { unavailable: codeToolsRefusal(code.prompt) }
+              ? {
+                  unavailable: project?.local
+                    ? machineToolsRefusal()
+                    : codeToolsRefusal(code.prompt),
+                }
               : {}),
         },
         ...(auto

@@ -1,0 +1,10 @@
+{
+  "name": "@renkei/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The renkei command (Go). This file only puts its tests in `pnpm test`; see docs/cli.md.",
+  "scripts": {
+    "test": "go vet ./... && go test ./...",
+    "dist": "sh build.sh"
+  }
+}

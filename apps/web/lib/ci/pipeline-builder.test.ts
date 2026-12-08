@@ -81,6 +81,7 @@ const project = (provider: string): CodeRepoProject => ({
   description: null,
   sealedInstructions: null,
   repo: { provider, fullName: 'acme/sync-worker', branch: 'main' },
+  local: false,
   workspaceId: null,
   llmModelId: null,
   toolConfig: null,

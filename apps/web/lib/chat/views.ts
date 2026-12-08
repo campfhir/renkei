@@ -202,6 +202,12 @@ export interface ChatView {
   projectName: string | null;
   /** Which section the project lives under; null outside a project. */
   projectKind: 'chat' | 'code' | null;
+  /**
+   * The chat sits in a local code project (lib/code/local/): its code_*
+   * tools run on the person's own machine, so there is no checkout here
+   * to show beside the thread.
+   */
+  local?: boolean;
   /** The host of a code project's repository, which names its pipelines: Actions on GitHub, Pipelines on Bitbucket. */
   projectHost?: 'github' | 'bitbucket' | null;
   /** The branch of a code chat's worktree as the worker last saw it; null when it has none yet. */
@@ -285,6 +291,8 @@ export interface ChatListItem {
   /** Which kind of project that is — a chat in a code project is listed
    *  with a different mark than one in a chat project. Null outside one. */
   projectKind: 'chat' | 'code' | null;
+  /** That project is a local code project: its files are on the person's own machine. */
+  projectLocal?: boolean;
   /** A code project's checkout branch, named under the title beside the project. */
   projectBranch: string | null;
   updatedAt: string;

@@ -420,7 +420,9 @@ export default function ChatThread({
   const touch = useMediaQuery('(pointer: coarse)');
   const lastPrompt = useRef<ComposerSubmit | null>(null);
   // The code pane's layout: beside the chat, or the Code tab.
-  const codeProjectId = chat.projectKind === 'code' && chat.projectId ? chat.projectId : null;
+  // A local code project has no checkout here: no code pane, none of its panels.
+  const codeProjectId =
+    chat.projectKind === 'code' && !chat.local && chat.projectId ? chat.projectId : null;
   const paneMode = paneLayoutFor(frameWidth);
   const [paneOpen, setPaneOpen] = useState(true);
   const [paneTab, setPaneTab] = useState<'chat' | 'code'>('chat');

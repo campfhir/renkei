@@ -596,6 +596,7 @@ export interface ChatProjects {
   instructions: string | null;
   kind: Generated<string>;
   llm_model_id: string | null;
+  local: Generated<boolean>;
   name: string;
   owner_subject: string;
   published_to_org: Generated<boolean>;
@@ -868,6 +869,48 @@ export interface CoachMarkProgress {
   tour_version: Generated<number>;
   updated_at: Generated<Timestamp>;
   view_count: Generated<number>;
+}
+
+export interface CliSignIns {
+  callback_port: number | null;
+  claim_attempts: Generated<number>;
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  denied_at: Timestamp | null;
+  expires_at: Timestamp;
+  grant_hash: string | null;
+  id: Generated<string>;
+  label: string;
+  machine_token_hash: string;
+  public_key: string;
+  sealed_key: string | null;
+  session_id: string | null;
+  subject: string | null;
+}
+
+export interface CodeMachines {
+  connected_at: Timestamp;
+  connection: string;
+  id: Generated<string>;
+  label: string;
+  project_id: string;
+  root: string;
+  seen_at: Timestamp;
+  subject: string;
+}
+
+export interface CodeMachineCalls {
+  answered_at: Timestamp | null;
+  canceled_at: Timestamp | null;
+  chat_id: string;
+  created_at: Generated<Timestamp>;
+  delivered_at: Timestamp | null;
+  id: Generated<string>;
+  input: string;
+  is_error: Generated<boolean>;
+  machine_id: string;
+  result: string | null;
+  tool: string;
 }
 
 export interface CodeLanguageGaps {
@@ -2041,8 +2084,11 @@ export interface DB {
   ci_pipelines: CiPipelines;
   ci_repo_keys: CiRepoKeys;
   ci_targets: CiTargets;
+  cli_sign_ins: CliSignIns;
   coach_mark_progress: CoachMarkProgress;
   code_language_gaps: CodeLanguageGaps;
+  code_machine_calls: CodeMachineCalls;
+  code_machines: CodeMachines;
   code_project_templates: CodeProjectTemplates;
   code_service_image_rules: CodeServiceImageRules;
   connector_configs: ConnectorConfigs;

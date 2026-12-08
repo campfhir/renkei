@@ -1,6 +1,7 @@
 /**
  * Chat projects — and code projects, the same row with a repository on it
- * (migrations 092, 102) — with their memory (chat_project_memories).
+ * (migrations 092, 102), or with its files on the person's own machine
+ * (migration 219) — with their memory (chat_project_memories).
  * Instructions and memory come back sealed, as stored; who may open a
  * project is apps/web/lib/chat/access.ts's decision.
  */
@@ -26,6 +27,8 @@ export interface ChatProjectRecord {
   repoFullName: string | null;
   repoBranch: string | null;
   workspaceId: string | null;
+  /** A code project whose files are on the person's own machine: no repository, no checkout. */
+  local: boolean;
   /** The model the project's new chats start on; null for none of its own. */
   llmModelId: string | null;
   createdAt: Date;
@@ -37,8 +40,10 @@ export interface NewChatProject {
   name: string;
   description: string | null;
   toolConfig: unknown;
-  /** A code project's repository; absent makes a chat project. */
+  /** A code project's repository; absent (and not `local`) makes a chat project. */
   repo?: { provider: string; fullName: string; branch: string | null };
+  /** A code project on the person's own machine; it names no repository, so `repo` is ignored. */
+  local?: boolean;
 }
 
 /** Absent fields stay; every update bumps `updatedAt`, unless `keepUpdatedAt` is set. */

@@ -30,6 +30,12 @@ export interface Person {
   roles: string[];
   /** `cookie: renkei_session=…`, for staging through the app's routes as this person. */
   headers: Record<string, string>;
+  /**
+   * The person's user key, as their enrolled browser would hold it; null
+   * when they were not enrolled. For a spec that plays that browser's part
+   * in handing the key on (the CLI's sign-in).
+   */
+  userKey: Buffer | null;
 }
 
 export interface PersonOptions {
@@ -82,7 +88,10 @@ async function liveInstances(
 }
 
 /** Enroll the signed-in person as their browser would: keys made here, sealed to the delegate. */
-async function enroll(request: APIRequestContext, headers: Record<string, string>): Promise<void> {
+async function enroll(
+  request: APIRequestContext,
+  headers: Record<string, string>
+): Promise<Buffer> {
   const userKey = randomBytes(32);
   const automationKey = randomBytes(32);
   const { publicKey, privateKey } = x25519Pair();
@@ -106,6 +115,7 @@ async function enroll(request: APIRequestContext, headers: Record<string, string
     }),
     'POST /api/keys/enroll'
   );
+  return userKey;
 }
 
 /** Sign a new person in, enroll them, and answer who they are. */
@@ -131,7 +141,7 @@ export async function createPerson(
   }
   const headers = { cookie: `renkei_session=${sessionId}` };
 
-  if (options.enroll !== false) await enroll(request, headers);
+  const userKey = options.enroll !== false ? await enroll(request, headers) : null;
   if (!options.coachMarks) {
     await expectOk(
       await request.patch(`${MEMORY_BASE_URL}/api/preferences`, {
@@ -141,7 +151,7 @@ export async function createPerson(
       'PATCH /api/preferences'
     );
   }
-  return { subject, sessionId, displayName, roles, headers };
+  return { subject, sessionId, displayName, roles, headers, userKey };
 }
 
 /** Put the person's session cookie in a browser context. */

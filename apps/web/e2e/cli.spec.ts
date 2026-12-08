@@ -1,0 +1,373 @@
+/**
+ * The Renkei CLI, run for real: the `renkei` command (apps/cli, Go) built
+ * and run as a process in a folder of its own, against this server.
+ *
+ * It signs in the way a person does: `renkei login` prints the page to
+ * accept it on, the page shows the machine and the same code, and once
+ * the person's browser has accepted — handing over their key sealed to
+ * the machine — it is sent on to the loopback port the command listens
+ * on, with the grant the command claims its own session with. Then a message sent from the terminal runs its turn here,
+ * the model's file and command calls are carried out in that folder, and
+ * the reply is printed in the terminal and kept in the chat the page
+ * shows; a second run picks the same chat up by its resume code, and a
+ * third holds a session at the prompt. What each tool answers and what
+ * the terminal prints of a turn are apps/cli's own tests.
+ */
+
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { hostname, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, expect } from './fixtures';
+import { MEMORY_BASE_URL } from './constants';
+import { E2E_CLI_DIST } from './server-env';
+import { sealToPublicKey } from './support/crypto';
+import { hydrated } from './support/settle';
+import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
+
+const CLI_SOURCE = fileURLToPath(new URL('../../cli', import.meta.url));
+
+/** Go on this machine, or null: the command is built from source for the test. */
+function goVersion(): string | null {
+  try {
+    return execFileSync('go', ['version'], { encoding: 'utf8' });
+  } catch {
+    return null;
+  }
+}
+
+const HANDED_OUT = [
+  ['linux', 'amd64', 'renkei-linux-amd64'],
+  ['windows', 'amd64', 'renkei-windows-amd64.exe'],
+] as const;
+
+let binDir = '';
+let RENKEI = '';
+
+test.beforeAll(async () => {
+  if (!goVersion()) return;
+  binDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-bin-'));
+  RENKEI = join(binDir, process.platform === 'win32' ? 'renkei.exe' : 'renkei');
+  execFileSync('go', ['build', '-o', RENKEI, './cmd/renkei'], {
+    cwd: CLI_SOURCE,
+    stdio: 'inherit',
+  });
+  // Two builds for the server to hand out on its Connectors page, as the
+  // image's build leaves all six beside the app (apps/cli/build.sh).
+  for (const [goos, goarch, file] of HANDED_OUT) {
+    execFileSync('go', ['build', '-o', join(E2E_CLI_DIST, file), './cmd/renkei'], {
+      cwd: CLI_SOURCE,
+      env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: '0' },
+      stdio: 'inherit',
+    });
+  }
+});
+
+test.afterAll(async () => {
+  if (binDir) await rm(binDir, { recursive: true, force: true });
+});
+
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+/**
+ * The command's environment: a config folder of the test's own, and the
+ * sign-in kept in it rather than in the keychain of whoever runs the suite.
+ */
+const cliEnv = (configDir: string) => ({
+  ...process.env,
+  RENKEI_CONFIG_DIR: configDir,
+  RENKEI_KEYCHAIN: 'file',
+});
+
+/** Run the command to its end; what it printed, and how it exited. */
+function renkei(
+  args: string[],
+  options: { cwd: string; configDir: string; stdin?: string }
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((done) => {
+    const child = execFile(
+      RENKEI,
+      args,
+      {
+        cwd: options.cwd,
+        env: cliEnv(options.configDir),
+        timeout: 90_000,
+      },
+      (error, stdout, stderr) => done({ code: child.exitCode ?? (error ? 1 : 0), stdout, stderr })
+    );
+    child.stdin?.end(options.stdin ?? '');
+  });
+}
+
+/**
+ * `renkei login`, started and left waiting for its answer: the page it
+ * asks the person to open and the code it shows, once it has printed
+ * them, and its end.
+ */
+async function startLogin(
+  configDir: string,
+  how: '--no-browser' | '--code' = '--no-browser'
+): Promise<{
+  url: string;
+  code: string;
+  /** Type a line at the command's prompt. */
+  type: (line: string) => void;
+  ended: Promise<{ code: number; stdout: string }>;
+}> {
+  const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, how], {
+    env: cliEnv(configDir),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  const asked = new Promise<{ url: string; code: string }>((found, failed) => {
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString();
+      const url = /(http\S+\/cli\/sign-in\/[0-9a-f-]+)/.exec(stdout)?.[1];
+      const code = /code ([A-Z2-7]{5}-[A-Z2-7]{5})/.exec(stdout)?.[1];
+      if (url && code) found({ url, code });
+    });
+    child.on('close', () => failed(new Error(`renkei login ended before asking: ${stdout}`)));
+  });
+  const ended = new Promise<{ code: number; stdout: string }>((done) => {
+    child.on('close', (code) => done({ code: code ?? 1, stdout }));
+  });
+  return { ...(await asked), type: (line) => child.stdin.write(`${line}\n`), ended };
+}
+
+test('the renkei command signs in, works in its folder, and resumes the chat by its code', async ({
+  page,
+  person,
+}, testInfo) => {
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  test.setTimeout(240_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'renkei-e2e-folder-')));
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  const run = (args: string[], stdin?: string) =>
+    renkei(args, { cwd: folder, configDir, ...(stdin ? { stdin } : {}) });
+
+  try {
+    await writeFile(join(folder, 'README.md'), `# ${tag}\n`);
+
+    // Signing in: the command asks, the page shows which machine and the
+    // code the terminal printed, and nothing is typed from one to the other.
+    const login = await startLogin(configDir);
+    const signInId = login.url.split('/').pop() ?? '';
+    const main = page.getByRole('main');
+    await page.goto(new URL(login.url).pathname);
+    await expect(main.getByTestId('cli-sign-in-machine')).toHaveText(hostname());
+    await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
+    // This browser was never given the person's key (the suite enrolls
+    // through the routes), so the page will not offer to hand it on.
+    await expect(main.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    // The accepting browser's part, then, done here: the person's key
+    // sealed to the machine's public key.
+    const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
+    if (!person.userKey) throw new Error('the person was not enrolled');
+    const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
+      data: {
+        sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
+      },
+    });
+    expect(accepted.ok(), await accepted.text()).toBe(true);
+    // The page then sends the browser on to the command's loopback port
+    // with the grant, which is how the command hears: nothing is polled.
+    const { redirect } = await accepted.json();
+    expect(redirect).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/accepted\?/);
+    await page.goto(redirect);
+    await expect(page.getByText('This machine is signed in')).toBeVisible();
+    const signedIn = await login.ended;
+    expect(signedIn.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
+
+    // The folder's project, made the way the command makes one, so that its
+    // chats start on this test's model rather than the organization's default.
+    const made = await page.request.post('/api/code/local/projects', {
+      data: { name: `CLI ${tag}` },
+    });
+    const { projectId } = await made.json();
+    const modelSet = await page.request.patch(`/api/chat/projects/${projectId}`, {
+      data: { llmModelId: modelId },
+    });
+    expect(modelSet.ok(), await modelSet.text()).toBe(true);
+    const storeFile = join(configDir, 'cli.json');
+    const stored = JSON.parse(await readFile(storeFile, 'utf8'));
+    await writeFile(storeFile, JSON.stringify({ ...stored, projects: { [folder]: projectId } }));
+
+    // One message from the terminal: the model writes a file and runs a command, here.
+    const answer = `The note is written, ${tag}.`;
+    const first = await run(
+      [
+        '-p',
+        scripted('Write a note and show it.', [
+          toolStep('code_write_file', { path: 'notes/hello.md', content: `hello ${tag}\n` }),
+          toolStep('code_run', { command: 'cat notes/hello.md && git --version' }),
+          { text: answer },
+        ]),
+      ],
+      // The notice about working on this machine, accepted once per folder.
+      'y\n'
+    );
+    expect(first.code, first.stdout + first.stderr).toBe(0);
+    expect(first.stdout).toContain('Renkei will work in this folder on your machine');
+    expect(first.stdout).toContain('code_write_file  notes/hello.md');
+    expect(first.stdout).toContain('code_run  cat notes/hello.md');
+    expect(first.stdout).toContain(answer);
+    expect(await readFile(join(folder, 'notes/hello.md'), 'utf8')).toBe(`hello ${tag}\n`);
+    const code = /renkei resume ([0-9a-f]{8})/.exec(first.stdout)?.[1];
+    expect(code).toBeTruthy();
+
+    // The page shows the same chat: its code on the project page, its reply in the thread.
+    await page.goto(`/code/${projectId}`);
+    await expect(main.getByTestId('chat-resume-code')).toHaveText(code ?? '');
+    await page.goto(
+      `/chat/${(await page.request.get(`/api/code/local/projects/${projectId}/chats/${code}`).then((found) => found.json())).chatId}`
+    );
+    await expect(main.getByText(answer)).toBeVisible();
+    // The command's output, as the machine answered it, is in the transcript.
+    await expect(main.getByText('2 tool calls')).toBeVisible();
+
+    // Another run, another day: the code picks the chat up, and the notice is not shown again.
+    const second = `Still here, ${tag}.`;
+    const resumed = await run([
+      'resume',
+      code ?? '',
+      '-p',
+      scripted('Are you still there?', [{ text: second }]),
+    ]);
+    expect(resumed.code, resumed.stdout + resumed.stderr).toBe(0);
+    expect(resumed.stdout).toContain('Resuming');
+    expect(resumed.stdout).not.toContain('Renkei will work in this folder on your machine');
+    expect(resumed.stdout).toContain(second);
+    await page.reload();
+    await expect(main.getByText(second)).toBeVisible();
+
+    // A session at the prompt: messages typed one after the other, then /exit.
+    const third = `Typed at the prompt, ${tag}.`;
+    const session = await run(
+      ['resume', code ?? ''],
+      `Anything else? ${stubScript([{ text: third }])}\n/exit\n`
+    );
+    expect(session.code, session.stdout + session.stderr).toBe(0);
+    expect(session.stdout).toContain(third);
+
+    // A code that names no chat says so and sends nothing.
+    const unknown = await run(['resume', '00000000', '-p', 'hello']);
+    expect(unknown.code).toBe(1);
+    expect(unknown.stderr).toContain('No chat of yours in this project has the code 00000000');
+  } finally {
+    await removeModel(page.request, modelId);
+    await rm(folder, { recursive: true, force: true });
+    await rm(configDir, { recursive: true, force: true });
+  }
+});
+
+test('a sign-in denied on its page leaves the machine signed out', async ({ page, person }) => {
+  // Whoever denies is signed in: the page is behind the sign-in like any other.
+  expect(person.subject).toBeTruthy();
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  try {
+    const login = await startLogin(configDir);
+    const main = page.getByRole('main');
+    await page.goto(new URL(login.url).pathname);
+    await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
+    await hydrated(page);
+    await main.getByRole('button', { name: 'Deny' }).click();
+    // Deny sends the browser to the command too, so it stops waiting at once.
+    await expect(page.getByText('Denied. This machine was not signed in.')).toBeVisible();
+    const ended = await login.ended;
+    expect(ended.code).toBe(1);
+    const kept = await readFile(join(configDir, 'cli.json'), 'utf8').catch(() => '{}');
+    expect(JSON.parse(kept).session ?? '').toBe('');
+  } finally {
+    await rm(configDir, { recursive: true, force: true });
+  }
+});
+
+test('the Connectors page offers the build for the computer the browser is on', async ({
+  page,
+  person,
+}) => {
+  test.skip(!goVersion(), 'the builds handed out are made from source, which needs Go');
+  expect(person.subject).toBeTruthy();
+  await page.goto('/connectors');
+  await hydrated(page);
+  const card = page.getByRole('main').getByTestId('cli-card');
+  await expect(card.getByRole('heading', { name: 'Renkei CLI' })).toBeVisible();
+  await card.getByTestId('cli-card-open').click();
+
+  const dialog = page.getByRole('dialog', { name: 'Download the Renkei CLI' });
+  const build = dialog.getByLabel('Build');
+  // The dialog opens on the build for this browser's machine: the suite's
+  // browser says it is Windows on x86-64 (Playwright's Desktop Chrome).
+  await expect(build).toHaveValue('renkei-windows-amd64.exe');
+  await expect(dialog.getByTestId('cli-build-fit')).toContainText('the computer you are on');
+  const download = dialog.getByTestId('cli-download');
+  await expect(download).toHaveAttribute('href', '/api/cli/downloads/renkei-windows-amd64.exe');
+  // Only the builds the server has are offered.
+  await expect(build.locator('option')).toHaveText(['Linux (x86-64)', 'Windows (x86-64)']);
+
+  // Another machine's build is a pick away, with its own lines to paste.
+  await build.selectOption('renkei-linux-amd64');
+  await expect(dialog.getByTestId('cli-build-fit')).toContainText('Pick the system');
+  await expect(dialog.getByTestId('cli-install')).toContainText(
+    `renkei login --server ${MEMORY_BASE_URL}`
+  );
+  await build.selectOption('renkei-windows-amd64.exe');
+
+  // The download is the executable itself, to anybody: an install line has no session.
+  const [saved] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  expect(saved.suggestedFilename()).toBe('renkei-windows-amd64.exe');
+  const stream = await saved.createReadStream();
+  const head: Buffer = await new Promise((resolve, reject) => {
+    stream.once('data', (chunk: Buffer) => resolve(chunk));
+    stream.once('error', reject);
+  });
+  expect(head.subarray(0, 2).toString('latin1')).toBe('MZ');
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('the server hands out only builds of the command', async ({ page, person }) => {
+  expect(person.subject).toBeTruthy();
+  // One there is no file for, and a name that is not a build's at all.
+  const missing = await page.request.get('/api/cli/downloads/renkei-darwin-amd64');
+  expect(missing.status()).toBe(404);
+  const notOne = await page.request.get('/api/cli/downloads/..%2Fpackage.json');
+  expect(notOne.status()).toBe(404);
+});
+
+test('a remote machine signs in with the code its sign-in page shows', async ({ page, person }) => {
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  try {
+    // `--code`: the command opens no loopback port, so there is nowhere to send the browser.
+    const login = await startLogin(configDir, '--code');
+    const signInId = login.url.split('/').pop() ?? '';
+    const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
+    if (!person.userKey) throw new Error('the person was not enrolled');
+    // The accepting browser's part (see the first test): answered a code, not an address.
+    const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
+      data: {
+        sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
+      },
+    });
+    const answer = await accepted.json();
+    expect(answer.redirect).toBeUndefined();
+    expect(answer.code).toMatch(/^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
+
+    // A typo is refused and can be tried again; the code is forgiven its case and dash.
+    login.type('AAAAA-AAAAA');
+    login.type(answer.code.toLowerCase().replace('-', ' '));
+    const ended = await login.ended;
+    expect(ended.stdout).toContain('That is not the code the page is showing.');
+    expect(ended.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
+    expect(ended.code).toBe(0);
+  } finally {
+    await rm(configDir, { recursive: true, force: true });
+  }
+});
