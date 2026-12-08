@@ -46,6 +46,52 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-07',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Events lists every Bitbucket pull request delivery',
+        detail:
+          'A pull request being opened, updated, merged, declined or commented on now shows in Events. A delivery reads Processed when a watching chat heard something new from it, and Skipped otherwise.',
+      },
+      {
+        kind: 'added',
+        title: 'A watched pull request tells its chat about merges, declines and comments',
+        detail:
+          'On Bitbucket, a chat watching a pull request is now woken when it is merged or declined and when someone comments on it, and decides whether to stop watching or what is left to do. The watch a chat starts on a pull request it opens hears approvals and change requests too.',
+      },
+      {
+        kind: 'fixed',
+        title: 'A chat watching a pull request takes your next message',
+        detail:
+          'When a watched pull request woke its chat, a message sent just then was refused with “A reply is already in progress.” The chat now shows the woken reply as it arrives, and a message sent meanwhile waits and goes out when that reply ends.',
+      },
+    ],
+  },
+  {
+    date: '2026-12-06',
+    entries: [
+      {
+        kind: 'changed',
+        title: "The Bitbucket webhook's registration opens in a dialog",
+        detail:
+          "On Targets, the pull request webhook is now one line with its status. Its dialog shows where it delivers, each event it asks Bitbucket for and what Bitbucket's webhook currently sends, with the button to register or update it.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Deployment notices are delivered again',
+        detail:
+          'A failed or finished deployment, a transferred artifact and a finished Fabric definition were not reaching your notifications, and a failed deployment woke no agent. They do now.',
+      },
+      {
+        kind: 'changed',
+        title: 'Stopping a pull request watch tells the chat',
+        detail:
+          'When you press Stop watching above the message box, the chat is told and answers that it is no longer watching the pull request. If it is busy, it is told once it finishes.',
+      },
+    ],
+  },
+  {
     date: '2026-12-05',
     entries: [
       {

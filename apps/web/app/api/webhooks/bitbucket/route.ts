@@ -18,11 +18,14 @@
  * one secret for all is still checked against that one.
  *
  * Acted on: a build status appearing or changing on a commit
- * (repo:commit_status_created, repo:commit_status_updated) and a review
- * on a pull request (pullrequest:approved,
- * pullrequest:changes_request_created). The webhook also sends the rest
- * of a pull request's life (comments, pushes, merges); those are
- * acknowledged and dropped without enqueueing.
+ * (repo:commit_status_created, repo:commit_status_updated), a review on
+ * a pull request (pullrequest:approved,
+ * pullrequest:changes_request_created), a comment on one, and its being
+ * merged or declined. The webhook also sends the rest of a pull
+ * request's life (opened, pushes, a review taken back); those are
+ * queued too, and the worker records each as skipped, so Events shows
+ * everything Bitbucket sent. An event the webhook never asked for is
+ * acknowledged and dropped.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,7 +35,7 @@ import { readConnectorConfigCached } from '@renkei/connector-config';
 import { ATLASSIAN_BITBUCKET_CONNECTOR } from '@/lib/atlassian-app';
 import { bitbucketWebhookSecretFor } from '@/lib/ci/accounts';
 import {
-  BITBUCKET_QUEUED_EVENTS,
+  BITBUCKET_WEBHOOK_EVENTS,
   workspaceOfDelivery,
   BITBUCKET_SIGNATURE_HEADER,
   verifyBitbucketSignature,
@@ -49,8 +52,8 @@ import {
 } from '@/lib/webhook-intake';
 import { isRecord } from '@renkei/guards';
 
-/** The event keys queued for the worker. */
-const QUEUED_EVENT_KEYS = new Set<string>(BITBUCKET_QUEUED_EVENTS);
+/** The event keys queued for the worker: every one the webhook asks for. */
+const QUEUED_EVENT_KEYS = new Set<string>(BITBUCKET_WEBHOOK_EVENTS);
 
 const eventsQueue = webhookEventsQueue();
 

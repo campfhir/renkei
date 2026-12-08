@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import {
-  BITBUCKET_QUEUED_EVENTS,
+  BITBUCKET_ACTED_EVENTS,
   BITBUCKET_WEBHOOK_EVENTS,
   verifyBitbucketSignature,
   workspaceOfDelivery,
@@ -41,10 +41,15 @@ describe('verifyBitbucketSignature', () => {
 
 describe('the events', () => {
   it('everything acted on is asked for, beside the rest of a pull request’s life', () => {
-    for (const key of BITBUCKET_QUEUED_EVENTS) expect(BITBUCKET_WEBHOOK_EVENTS).toContain(key);
-    expect(BITBUCKET_WEBHOOK_EVENTS).toContain('pullrequest:comment_created');
-    expect(BITBUCKET_WEBHOOK_EVENTS).toContain('pullrequest:fulfilled');
-    expect(BITBUCKET_QUEUED_EVENTS).not.toContain('pullrequest:comment_created');
+    for (const key of BITBUCKET_ACTED_EVENTS) expect(BITBUCKET_WEBHOOK_EVENTS).toContain(key);
+    expect(BITBUCKET_WEBHOOK_EVENTS).toContain('pullrequest:updated');
+    expect(BITBUCKET_ACTED_EVENTS).not.toContain('pullrequest:updated');
+  });
+
+  it('a merge, a decline and a comment are acted on: the watching chat is told', () => {
+    expect(BITBUCKET_ACTED_EVENTS).toContain('pullrequest:fulfilled');
+    expect(BITBUCKET_ACTED_EVENTS).toContain('pullrequest:rejected');
+    expect(BITBUCKET_ACTED_EVENTS).toContain('pullrequest:comment_created');
   });
 
   it('asks for nothing twice', () => {

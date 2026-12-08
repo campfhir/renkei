@@ -1,7 +1,8 @@
 /**
  * Bitbucket webhook deliveries (app/api/webhooks/bitbucket/route.ts):
- * which events the workspace webhook asks for, which of them are acted
- * on, and how a delivery proves itself.
+ * which events the workspace webhook asks for (each delivery of one is
+ * queued, so it shows in Events), which of them are acted on, and how a
+ * delivery proves itself.
  *
  * The one way a Bitbucket webhook reaches Renkei is the workspace webhook
  * registered from the Targets page (lib/ci/workspace-webhook.ts), one for
@@ -17,31 +18,35 @@ import { isRecord } from '@renkei/guards';
 
 /**
  * The events acted on (apps/worker/src/handlers/pr-pipeline-events.ts): a
- * build status appearing or changing on a commit, and a review.
+ * build status appearing or changing on a commit, a review, a comment,
+ * and the pull request being merged or declined — each tells the chats
+ * watching that pull request.
  */
-export const BITBUCKET_QUEUED_EVENTS = [
+export const BITBUCKET_ACTED_EVENTS = [
   'repo:commit_status_created',
   'repo:commit_status_updated',
   'pullrequest:approved',
   'pullrequest:changes_request_created',
+  'pullrequest:comment_created',
+  'pullrequest:fulfilled',
+  'pullrequest:rejected',
 ] as const;
 
 /**
  * The events the workspace webhook asks Bitbucket for: those acted on,
- * and the rest of a pull request's life — opened, updated, merged,
- * declined, a review taken back, comments — which arrive, are
- * acknowledged and dropped until something is built on them. Asking for
- * them now means a registered webhook need not be registered again then.
+ * and the rest of a pull request's life — opened, updated, a review
+ * taken back, a comment edited or deleted — which arrive, are queued and
+ * recorded as skipped (apps/worker/src/connector-handlers.ts) until
+ * something is built on them, so Events shows that Bitbucket sent them.
+ * Asking for them now means a registered webhook need not be registered
+ * again then.
  */
 export const BITBUCKET_WEBHOOK_EVENTS = [
-  ...BITBUCKET_QUEUED_EVENTS,
+  ...BITBUCKET_ACTED_EVENTS,
   'pullrequest:created',
   'pullrequest:updated',
   'pullrequest:unapproved',
   'pullrequest:changes_request_removed',
-  'pullrequest:fulfilled',
-  'pullrequest:rejected',
-  'pullrequest:comment_created',
   'pullrequest:comment_updated',
   'pullrequest:comment_deleted',
 ] as const;

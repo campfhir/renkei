@@ -100,13 +100,20 @@ export const PR_MAX_FAILURE_WAKES = 3;
 /** What a pull request's pipeline or reviews can bring. */
 export type PrEventKind = 'pipeline' | 'review';
 
+/**
+ * What a subscription's record holds: what arrived; 'closed' — the pull
+ * request merged or declined on its host; or 'stopped' — the person
+ * ending the watch themselves, recorded so the chat is told.
+ */
+export type PrRecordKind = PrEventKind | 'closed' | 'stopped';
+
 /** Whether an event is to wake its chat, and how that went. */
 export type PrWakeState = 'pending' | 'woken' | 'skipped';
 
 /** One thing that arrived for a subscription, as the chat's tools read it back. */
 export interface PrEventRecord {
   id: string;
-  kind: PrEventKind;
+  kind: PrRecordKind;
   conclusion: string;
   actionTaken: string | null;
   wakeState: PrWakeState | null;
@@ -251,7 +258,7 @@ export interface PrPipelineEventInput {
   rawPayload: unknown;
   actionTaken: string | null;
   /** Absent: 'pipeline'. */
-  kind?: PrEventKind;
+  kind?: PrRecordKind;
   /** Absent: none. */
   detail?: Record<string, unknown>;
   /** Absent: the chat is not woken. */

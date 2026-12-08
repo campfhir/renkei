@@ -13,7 +13,7 @@ export interface OAuthAccessTokenRecord {
   toolNames: string[] | null;
   /** The sandbox scratch space a chat turn's run token stages in (migration 169); null otherwise. */
   sandboxScope: string | null;
-  /** The only servers and orgs the token may reach, by connector key (migration 212); null = every one. */
+  /** The only servers and orgs the token may reach, by connector key (migration 215); null = every one. */
   connectorInstances: string[] | null;
   expiresAt: Date;
 }

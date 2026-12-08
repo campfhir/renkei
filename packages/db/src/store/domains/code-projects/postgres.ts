@@ -460,7 +460,10 @@ export function prEventFromRow(row: {
 }): PrEventRecord {
   return {
     id: row.id,
-    kind: row.kind === 'review' ? 'review' : 'pipeline',
+    kind:
+      row.kind === 'review' || row.kind === 'closed' || row.kind === 'stopped'
+        ? row.kind
+        : 'pipeline',
     conclusion: row.conclusion,
     actionTaken: row.action_taken,
     wakeState:

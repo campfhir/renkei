@@ -109,7 +109,8 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
   const stored = account.webhookSecret;
   const secret = stored || randomBytes(32).toString('hex');
 
-  const registered = await registerWorkspaceWebhook(account, await originOf(request), secret);
+  const origin = await originOf(request);
+  const registered = await registerWorkspaceWebhook(account, origin, secret);
   if (!registered.ok) {
     logger.warn(
       '{actor} asked to register the Bitbucket webhook for workspace {workspace}, but it was refused; nothing was registered: {error}',
@@ -145,5 +146,6 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
       created: registered.created,
     },
   });
-  return NextResponse.json({ webhook: { workspace: account.workspace, status: 'registered' } });
+  // Read back, so the dialog shows the webhook as Bitbucket now has it.
+  return NextResponse.json({ webhook: await readWorkspaceWebhook(account, origin) });
 }

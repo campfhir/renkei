@@ -102,7 +102,9 @@ it('asks which workspace, and for an account saved for it', async () => {
 });
 
 it('makes each workspace a secret of its own and keeps it with that workspace’s account', async () => {
+  mockRead.mockResolvedValue({ workspace: 'acme', status: 'registered' });
   const response = await call(POST, 'acme');
+  // Read back after registering: what Bitbucket now has.
   expect(await response.json()).toEqual({ webhook: { workspace: 'acme', status: 'registered' } });
   expect((await call(POST, 'labs')).status).toBe(200);
 

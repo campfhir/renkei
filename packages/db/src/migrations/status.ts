@@ -235,10 +235,13 @@ export const EXPECTED_MIGRATIONS = [
   '209-code-themes',
   '210-pr-subscription-expiry',
   '211-pr-subscription-branch',
-  '212-run-token-connectors',
-  '213-agent-connector-instances',
-  '214-jsm-own-connector-key',
-  '215-content-watch-readers',
+  '212-notification-kind-width',
+  '213-pr-event-stopped',
+  '214-pr-event-closed',
+  '215-run-token-connectors',
+  '216-agent-connector-instances',
+  '217-jsm-own-connector-key',
+  '218-content-watch-readers',
 ];
 
 export interface MigrationStatus {

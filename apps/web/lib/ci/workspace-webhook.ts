@@ -23,8 +23,8 @@
  * (lib/bitbucket-webhook.ts).
  */
 
-import { isRecord } from '@renkei/guards';
-import { BITBUCKET_WEBHOOK_EVENTS } from '@/lib/bitbucket-webhook';
+import { isRecord, isString } from '@renkei/guards';
+import { BITBUCKET_ACTED_EVENTS, BITBUCKET_WEBHOOK_EVENTS } from '@/lib/bitbucket-webhook';
 import type { BitbucketAccount } from './accounts';
 import { bitbucketAccountCall } from './runners';
 
@@ -42,6 +42,21 @@ export interface WorkspaceWebhook {
   workspace: string;
   status: WorkspaceWebhookStatus;
   reason?: string;
+  /** The address the webhook delivers to: this deployment's receiving route. */
+  url: string;
+  /** The events the registration asks Bitbucket for, in the order they are asked. */
+  events: WebhookEvent[];
+  /** The webhook to here as Bitbucket has it; absent when there is none, or it could not be read. */
+  hook?: { active: boolean; events: string[] };
+}
+
+/** One event the registration asks for. */
+export interface WebhookEvent {
+  key: string;
+  /** Whether a delivery of it is acted on, or only recorded in Events for now. */
+  acted: boolean;
+  /** What Bitbucket says the event is, when its list of events could be read. */
+  description: string;
 }
 
 /** What an account signing in with the connector's consumer is told. */
@@ -62,15 +77,18 @@ function withoutQuery(url: string): string {
 export function hookToHere(
   hooks: unknown[],
   url: string
-): { uid: string; complete: boolean } | null {
+): { uid: string; complete: boolean; active: boolean; events: string[] } | null {
   const hook = hooks
     .filter(isRecord)
     .find((candidate) => withoutQuery(String(candidate.url ?? '')) === withoutQuery(url));
   if (!hook) return null;
-  const events = Array.isArray(hook.events) ? hook.events : [];
+  const events = (Array.isArray(hook.events) ? hook.events : []).filter(isString);
+  const active = hook.active === true;
   return {
     uid: typeof hook.uuid === 'string' ? hook.uuid : '',
-    complete: hook.active === true && BITBUCKET_WEBHOOK_EVENTS.every((key) => events.includes(key)),
+    complete: active && BITBUCKET_WEBHOOK_EVENTS.every((key) => events.includes(key)),
+    active,
+    events,
   };
 }
 
@@ -103,16 +121,54 @@ async function listHooks(account: BitbucketAccount): Promise<Hooks> {
   return { ok: true, hooks: values };
 }
 
+/**
+ * What Bitbucket says each event a workspace webhook can ask for is
+ * (`GET /hook_events/workspace`), by event key. Only words for the
+ * registration's dialog: empty when the list cannot be read.
+ */
+async function eventDescriptions(account: BitbucketAccount): Promise<Map<string, string>> {
+  const described = new Map<string, string>();
+  const listed = await bitbucketAccountCall(account, '/hook_events/workspace?pagelen=100');
+  if (!listed.ok || listed.status !== 200 || !isRecord(listed.body)) return described;
+  const values = Array.isArray(listed.body.values) ? listed.body.values : [];
+  for (const value of values.filter(isRecord)) {
+    if (isString(value.event) && isString(value.description))
+      described.set(value.event, value.description);
+  }
+  return described;
+}
+
+/** The events the registration asks for, with Bitbucket's words for each where it gave them. */
+export function webhookEvents(described: Map<string, string> = new Map()): WebhookEvent[] {
+  const acted = new Set<string>(BITBUCKET_ACTED_EVENTS);
+  return BITBUCKET_WEBHOOK_EVENTS.map((key) => ({
+    key,
+    acted: acted.has(key),
+    description: described.get(key) ?? '',
+  }));
+}
+
 /** Where the service account's workspace stands. */
 export async function readWorkspaceWebhook(
   account: BitbucketAccount,
   origin: string
 ): Promise<WorkspaceWebhook> {
   const { workspace } = account;
+  const url = bitbucketWebhookUrl(origin);
   const listed = await listHooks(account);
-  if (!listed.ok) return { workspace, status: 'unreadable', reason: listed.error };
-  const found = hookToHere(listed.hooks, bitbucketWebhookUrl(origin));
-  return { workspace, status: !found ? 'missing' : found.complete ? 'registered' : 'outdated' };
+  if (!listed.ok) {
+    return { workspace, status: 'unreadable', reason: listed.error, url, events: webhookEvents() };
+  }
+  const events = webhookEvents(await eventDescriptions(account));
+  const found = hookToHere(listed.hooks, url);
+  if (!found) return { workspace, status: 'missing', url, events };
+  return {
+    workspace,
+    status: found.complete ? 'registered' : 'outdated',
+    url,
+    events,
+    hook: { active: found.active, events: found.events },
+  };
 }
 
 /**

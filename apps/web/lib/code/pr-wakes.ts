@@ -22,7 +22,7 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { chatCipherById } from '@/lib/chat/chat-keys';
 import { openNoteTurn, type OpenWakeTurn } from '@/lib/chat/tasks/wake';
-import { wakeNoteText } from './pr-wake-note';
+import { stoppedNoteText, wakeNoteText } from './pr-wake-note';
 
 const COMPONENT = 'code/pr-wakes';
 /** The most events read in one pass; the rest wait for the next. */
@@ -73,24 +73,30 @@ async function noteFor(chatId: string, wakes: PendingPrWakeRecord[]): Promise<st
   const notes: string[] = [];
   for (const [subscriptionId, events] of bySubscription) {
     const first = events[0]!;
+    const arrived = events.filter((event) => event.kind !== 'stopped');
     const instruction = first.instructionSealed ? cipher.open(first.instructionSealed) : null;
-    notes.push(
-      wakeNoteText({
-        repoFullName: first.repoFullName,
-        prNumber: first.prNumber,
-        events,
-        instruction: instruction && !cipher.unavailable ? instruction : null,
-        failureWakes: await getDataStore().codeProjects.countPrWakes(
-          subscriptionId,
-          'pipeline',
-          'failure'
-        ),
-        maxFailureWakes: PR_MAX_FAILURE_WAKES,
-        // Read now, not when the chat subscribed: the setting applies to
-        // the watches already running.
-        mayFix: (await getCodeWatchPrefs(first.subscriberSubject, { fresh: true })).fixFailures,
-      })
-    );
+    if (arrived.length > 0) {
+      notes.push(
+        wakeNoteText({
+          repoFullName: first.repoFullName,
+          prNumber: first.prNumber,
+          events: arrived,
+          instruction: instruction && !cipher.unavailable ? instruction : null,
+          failureWakes: await getDataStore().codeProjects.countPrWakes(
+            subscriptionId,
+            'pipeline',
+            'failure'
+          ),
+          maxFailureWakes: PR_MAX_FAILURE_WAKES,
+          // Read now, not when the chat subscribed: the setting applies to
+          // the watches already running.
+          mayFix: (await getCodeWatchPrefs(first.subscriberSubject, { fresh: true })).fixFailures,
+        })
+      );
+    }
+    // The person stopped the watch themselves: said last, after whatever
+    // had arrived and was still waiting.
+    if (arrived.length < events.length) notes.push(stoppedNoteText(first));
   }
   return notes.join('\n\n---\n\n');
 }

@@ -92,12 +92,22 @@ it('refuses a signature of the wrong shape before reading the connector', async 
   expect(mockReadConfig).not.toHaveBeenCalled();
 });
 
-it('acknowledges a comment the webhook also sends, without queueing it', async () => {
+it('queues a pull request being opened or merged, so Events shows it arrived', async () => {
+  for (const key of ['pullrequest:created', 'pullrequest:fulfilled']) {
+    const response = await deliver({ 'x-hub-signature': sign(BODY, SECRET), 'x-event-key': key });
+    expect(await response.json()).toEqual({ accepted: true });
+    expect(mockEnqueue).toHaveBeenLastCalledWith(
+      expect.objectContaining({ source: 'atlassian-bitbucket', type: key })
+    );
+  }
+});
+
+it('acknowledges an event the webhook never asked for, without queueing it', async () => {
   const response = await deliver({
     'x-hub-signature': sign(BODY, SECRET),
-    'x-event-key': 'pullrequest:comment_created',
+    'x-event-key': 'issue:created',
   });
-  expect(await response.json()).toEqual({ accepted: true, ignored: 'pullrequest:comment_created' });
+  expect(await response.json()).toEqual({ accepted: true, ignored: 'issue:created' });
   expect(mockEnqueue).not.toHaveBeenCalled();
 });
 

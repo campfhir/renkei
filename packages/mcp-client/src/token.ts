@@ -77,7 +77,7 @@ export async function mintRunToken(params: {
   sandboxScope?: string;
   /**
    * The only servers and orgs the token may reach, by connector key
-   * (`mirth:<id>`, `salesforce:<org>`; migration 212). Omitted = every one
+   * (`mirth:<id>`, `salesforce:<org>`; migration 215). Omitted = every one
    * the person can reach.
    */
   connectorInstances?: readonly string[];

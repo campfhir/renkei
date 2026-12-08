@@ -254,7 +254,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // The sandbox scope (migration 169) is baked into every sandbox tool's
     // context, so two chats of one person never share a handler either.
     const sandboxScope = tokenRecord.sandboxScope ?? '';
-    // The servers and orgs a token is kept to (migration 212) decide what
+    // The servers and orgs a token is kept to (migration 215) decide what
     // a call may reach, so they shape the handler like the allow-list does.
     const connectorInstances = tokenRecord.connectorInstances ?? undefined;
     const instancesKey = connectorInstances

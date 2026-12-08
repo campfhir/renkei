@@ -45,7 +45,12 @@ function as(role: 'owner' | 'viewer') {
   resolveChatAccess.mockResolvedValue({
     role,
     cipher,
-    chat: { id: CHAT, title: 'Release notes', ownerSubject: 'ann' },
+    chat: {
+      id: CHAT,
+      title: 'Release notes',
+      ownerSubject: 'ann',
+      updatedAt: new Date('2026-12-07T10:00:00.000Z'),
+    },
   });
 }
 
@@ -105,6 +110,8 @@ describe('GET tasks', () => {
     ]);
     expect(body.wait).toBeNull();
     expect(body.activeTurn).toBeNull();
+    // When the chat was last touched: how a page sees a turn that came and went.
+    expect(body.updatedAt).toBe('2026-12-07T10:00:00.000Z');
   });
 
   it('answers the list as a Markdown file to save', async () => {

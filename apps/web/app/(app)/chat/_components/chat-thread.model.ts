@@ -50,6 +50,12 @@ export type ThreadSendAction =
   /** A message held behind the running turn; `id` is drawn by the component. */
   | { type: 'messageQueued'; id: number; input: ComposerSubmit }
   | { type: 'compactQueued'; id: number }
+  /**
+   * A Send the server refused because a turn was already running — one the
+   * page had not heard of: the message waits first in line, under the id it
+   * had if it came out of the queue.
+   */
+  | { type: 'sendHeld'; id: number; input: ComposerSubmit }
   | { type: 'queuedRemoved'; id: number }
   | { type: 'queueCleared' }
   /** The oldest held send went out. */
@@ -83,6 +89,14 @@ export function threadSendReducer(
       };
     case 'compactQueued':
       return { ...state, queue: [...state.queue, { id: action.id, kind: 'compact' }] };
+    case 'sendHeld':
+      return {
+        ...state,
+        queue: [
+          { id: action.id, kind: 'message', input: action.input },
+          ...state.queue.filter((item) => item.id !== action.id),
+        ],
+      };
     case 'queuedRemoved':
     case 'queuedSent':
       return { ...state, queue: state.queue.filter((item) => item.id !== action.id) };
@@ -138,6 +152,54 @@ export function submitRoute(
 ): 'resend' | 'send' | 'queue' {
   if (state.editing) return 'resend';
   return running ? 'queue' : 'send';
+}
+
+/**
+ * Whether a refused Send was refused for a running turn. The page sends
+ * only when it knows of none, so this is a turn the server started (a
+ * watched pull request or a finished task woke the chat) or another tab
+ * did: the message is held behind it, not lost to an error.
+ */
+export function refusedForRunningTurn(answer: {
+  status: number;
+  data: { code?: string } | null;
+}): boolean {
+  return answer.status === 409 && answer.data?.code === 'turn-running';
+}
+
+/**
+ * Whether the page looks, now and then, for a turn no Send of its own
+ * started: the chat is suspended on its tasks, or watches a pull request —
+ * either wakes it on the server. Not while a turn runs: its stream says
+ * when it ends.
+ */
+export function looksForWake(chat: {
+  running: boolean;
+  taskWait: boolean;
+  watching: boolean;
+}): boolean {
+  return !chat.running && (chat.taskWait || chat.watching);
+}
+
+/**
+ * What a look found, and whether the chat is to be read again for it: a
+ * turn is running, the wait the page knew of is over, or the chat was
+ * touched since the page last read it (woken and already answered between
+ * two looks).
+ */
+export function wakeFound(look: {
+  /** The page believed the chat suspended on its tasks. */
+  taskWait: boolean;
+  /** The server still holds that wait. */
+  waiting: boolean;
+  turnRunning: boolean;
+  /** The chat's `updatedAt` as the page last read it, and as it is now. */
+  seenAt: string;
+  updatedAt: string;
+}): boolean {
+  if (look.turnRunning) return true;
+  if (look.taskWait && !look.waiting) return true;
+  return look.updatedAt !== look.seenAt;
 }
 
 /** "/compact" is a command, not a message: it runs a compaction pass directly. */

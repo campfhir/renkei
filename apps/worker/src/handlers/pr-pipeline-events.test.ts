@@ -15,6 +15,8 @@ jest.mock('./repo-host-lite', () => ({
   mergeGitHubPullRequest: jest.fn(),
   readBitbucketCommitStatus: jest.fn(),
   getBitbucketReview: jest.fn(),
+  getBitbucketComment: jest.fn(),
+  readBitbucketPullRequestState: jest.fn(),
   mergeBitbucketPullRequest: jest.fn(),
 }));
 jest.mock('./chat-note', () => ({ insertChatNote: jest.fn() }));
@@ -33,6 +35,8 @@ import {
   bitbucketRunKey,
   createBitbucketPrPipelineHandler,
   createBitbucketPrReviewHandler,
+  createBitbucketPrClosedHandler,
+  createBitbucketPrCommentHandler,
   createGitHubPrPipelineHandler,
   createGitHubPrReviewHandler,
   githubRunKey,
@@ -61,12 +65,16 @@ const {
   mergeGitHubPullRequest: mockMerge,
   readBitbucketCommitStatus: mockBitbucketStatus,
   getBitbucketReview: mockBitbucketReview,
+  getBitbucketComment: mockBitbucketComment,
+  readBitbucketPullRequestState: mockBitbucketState,
 } = jest.requireMock<{
   readGitHubWorkflowRun: jest.Mock;
   getGitHubReview: jest.Mock;
   mergeGitHubPullRequest: jest.Mock;
   readBitbucketCommitStatus: jest.Mock;
   getBitbucketReview: jest.Mock;
+  getBitbucketComment: jest.Mock;
+  readBitbucketPullRequestState: jest.Mock;
 }>('./repo-host-lite');
 
 /** GitHub reports the run with this conclusion, on this attempt. */
@@ -240,6 +248,7 @@ interface Subscription {
   wake_chat: boolean;
   auto_merge: boolean;
   pr_number: number;
+  watch_pipelines?: boolean;
   watch_reviews?: boolean;
   status?: string;
   /** 'github' unless named. */
@@ -728,5 +737,123 @@ describe('createBitbucketPrReviewHandler', () => {
       wakeState: 'pending',
       detail: { reviewer: 'Erin' },
     });
+  });
+});
+
+describe('createBitbucketPrClosedHandler', () => {
+  const merged: ClaimedEvent = {
+    id: 'evt-5',
+    source: 'atlassian-bitbucket',
+    type: 'pullrequest:fulfilled',
+    attempts: 1,
+    payload: { repository: { full_name: 'acme/site' }, pullrequest: { id: 42 } },
+  };
+  const state = (value: 'open' | 'merged' | 'declined') =>
+    mockBitbucketState.mockResolvedValue({
+      state: value,
+      by: 'Dana',
+      reason: '',
+      url: 'https://bitbucket.org/acme/site/pull-requests/42',
+    });
+
+  it('tells the watching chat the pull request was merged, once, and leaves the watch to its judgment', async () => {
+    await seedBitbucketWatch({});
+    state('merged');
+
+    // Heard once: the delivery reads processed, its redelivery skipped.
+    expect(await createBitbucketPrClosedHandler()(merged)).toBeUndefined();
+    expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
+
+    const events = await store.codeProjects.listPrEvents(SUB, 5);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'closed',
+      conclusion: 'merged',
+      wakeState: 'pending',
+      detail: { by: 'Dana' },
+    });
+    // Still watched: the chat decides.
+    expect(await store.codeProjects.listChatPrSubscriptions(CHAT)).toHaveLength(1);
+  });
+
+  it('reaches a watch of reviews alone too', async () => {
+    await seedBitbucketWatch({ watch_pipelines: false, watch_reviews: true });
+    state('declined');
+    await createBitbucketPrClosedHandler()(merged);
+    expect(await recorded()).toMatchObject({ kind: 'closed', conclusion: 'declined' });
+  });
+
+  it('records nothing when Bitbucket still shows the pull request open', async () => {
+    await seedBitbucketWatch({});
+    state('open');
+    expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
+    expect(await recorded()).toBeNull();
+  });
+
+  it('skips a pull request nobody watches', async () => {
+    expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
+    expect(mockBitbucketState).not.toHaveBeenCalled();
+  });
+});
+
+describe('createBitbucketPrCommentHandler', () => {
+  const comment: ClaimedEvent = {
+    id: 'evt-6',
+    source: 'atlassian-bitbucket',
+    type: 'pullrequest:comment_created',
+    attempts: 1,
+    payload: {
+      repository: { full_name: 'acme/site' },
+      pullrequest: { id: 42 },
+      comment: { id: 7 },
+    },
+  };
+
+  it('tells a chat watching reviews what was written, read back from Bitbucket, once', async () => {
+    await seedBitbucketWatch({ watch_reviews: true });
+    mockBitbucketComment.mockResolvedValue({
+      state: 'commented',
+      reviewer: 'Erin',
+      body: 'Why not reuse the helper?',
+      url: 'https://bitbucket.org/acme/site/pull-requests/42#comment-7',
+    });
+
+    await createBitbucketPrCommentHandler()(comment);
+    await createBitbucketPrCommentHandler()(comment);
+
+    expect(mockBitbucketComment).toHaveBeenCalledWith(
+      bitbucketAuth,
+      { fullName: 'acme/site' },
+      42,
+      7
+    );
+    const events = await store.codeProjects.listPrEvents(SUB, 5);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'review',
+      conclusion: 'commented',
+      wakeState: 'pending',
+      detail: { reviewer: 'Erin', body: 'Why not reuse the helper?' },
+    });
+  });
+
+  it('is not heard by a watch of pipelines alone', async () => {
+    await seedBitbucketWatch({});
+    expect(await createBitbucketPrCommentHandler()(comment)).toBe('skipped');
+  });
+});
+
+describe('how a delivery reads on the Events page', () => {
+  it('a build status that tells a watch something is processed; the same again is skipped', async () => {
+    await seedBitbucketWatch();
+    statusIs('success', '2026-12-06T10:00:00Z');
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBeUndefined();
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
+  });
+
+  it('a build status the watcher’s connection cannot read is skipped', async () => {
+    await seedBitbucketWatch();
+    mockResolveBitbucket.mockResolvedValue(null);
+    expect(await createBitbucketPrPipelineHandler()(commitStatusEvent())).toBe('skipped');
   });
 });

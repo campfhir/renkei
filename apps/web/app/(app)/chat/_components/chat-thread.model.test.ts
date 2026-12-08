@@ -15,17 +15,20 @@ import {
   initialThreadSend,
   isCompactCommand,
   lastQueueId,
+  looksForWake,
   menuRefreshOnTurnStart,
   nextToSend,
   promptActionsOffered,
   promptTextOf,
   queueView,
+  refusedForRunningTurn,
   renameRequest,
   resendRequest,
   resentPrompt,
   submitRoute,
   threadSendReducer,
   turnRequest,
+  wakeFound,
   type ThreadSendAction,
   type ThreadSendState,
 } from './chat-thread.model';
@@ -172,6 +175,32 @@ describe('the queue behind a running reply', () => {
     ]);
   });
 
+  it('a Send refused for a turn the page had not heard of waits first in line, not lost to an error', () => {
+    expect(refusedForRunningTurn({ status: 409, data: { code: 'turn-running' } })).toBe(true);
+    expect(refusedForRunningTurn({ status: 409, data: { code: 'locked' } })).toBe(false);
+    expect(refusedForRunningTurn({ status: 500, data: null })).toBe(false);
+    const held = run(
+      [{ type: 'sendHeld', id: 3, input: message('why would they differ?') }],
+      run([{ type: 'messageQueued', id: 2, input: message('later') }])
+    );
+    expect(held.queue.map((item) => item.id)).toEqual([3, 2]);
+  });
+
+  it('a queued send refused on its way out goes back to the front under its own id', () => {
+    const queued = run([
+      { type: 'messageQueued', id: 1, input: message('first') },
+      { type: 'messageQueued', id: 2, input: message('second') },
+    ]);
+    const refused = run(
+      [
+        { type: 'queuedSent', id: 1 },
+        { type: 'sendHeld', id: 1, input: message('first') },
+      ],
+      queued
+    );
+    expect(refused.queue).toEqual(queued.queue);
+  });
+
   it('a reloaded page keeps what was waiting and draws new ids after it', () => {
     const held: QueuedSend[] = [
       { id: 4, kind: 'compact' },
@@ -180,6 +209,37 @@ describe('the queue behind a running reply', () => {
     expect(initialThreadSend({ queue: held }).queue).toEqual(held);
     expect(lastQueueId(held)).toBe(9);
     expect(lastQueueId([])).toBe(0);
+  });
+});
+
+describe('a turn the server started', () => {
+  const look = {
+    taskWait: false,
+    waiting: false,
+    turnRunning: false,
+    seenAt: '2026-12-07T10:00:00.000Z',
+    updatedAt: '2026-12-07T10:00:00.000Z',
+  };
+
+  it('is looked for while the chat sleeps on its tasks or watches a pull request, and nothing runs', () => {
+    expect(looksForWake({ running: false, taskWait: true, watching: false })).toBe(true);
+    expect(looksForWake({ running: false, taskWait: false, watching: true })).toBe(true);
+    expect(looksForWake({ running: false, taskWait: false, watching: false })).toBe(false);
+    expect(looksForWake({ running: true, taskWait: true, watching: true })).toBe(false);
+  });
+
+  it('a quiet watch reads nothing; a running turn is followed', () => {
+    expect(wakeFound(look)).toBe(false);
+    expect(wakeFound({ ...look, turnRunning: true })).toBe(true);
+  });
+
+  it('a chat woken and already answered between two looks is read again', () => {
+    expect(wakeFound({ ...look, updatedAt: '2026-12-07T10:00:09.000Z' })).toBe(true);
+  });
+
+  it('a chat still suspended on its tasks is left alone; its wait ending is read', () => {
+    expect(wakeFound({ ...look, taskWait: true, waiting: true })).toBe(false);
+    expect(wakeFound({ ...look, taskWait: true, waiting: false })).toBe(true);
   });
 });
 

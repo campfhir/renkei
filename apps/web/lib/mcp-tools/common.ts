@@ -197,7 +197,7 @@ export interface MCPToolContext {
   sandboxScope?: string;
   /**
    * The only servers and orgs this caller's token may reach, by connector
-   * key (`mirth:<id>`, `salesforce:<org>`; migration 212): an agent or a
+   * key (`mirth:<id>`, `salesforce:<org>`; migration 215): an agent or a
    * chat given some of them. Absent = every one the person can reach.
    */
   connectorInstances?: readonly string[];

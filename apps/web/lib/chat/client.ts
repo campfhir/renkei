@@ -69,11 +69,17 @@ export const chatClient = {
       `${base()}/chats/search?${new URLSearchParams({ q: query }).toString()}`
     ),
 
-  /** The chat's task list, what it is suspended on, and the turn running now (tasks dialog). */
+  /**
+   * The chat's task list, what it is suspended on, the turn running now
+   * (tasks dialog) and when the chat was last touched.
+   */
   getTasks: (chatId: string) =>
-    getJson<{ tasks: ChatTaskView[]; wait: TaskWaitView | null; activeTurn: TurnView | null }>(
-      `${base()}/chats/${chatId}/tasks`
-    ),
+    getJson<{
+      tasks: ChatTaskView[];
+      wait: TaskWaitView | null;
+      activeTurn: TurnView | null;
+      updatedAt: string;
+    }>(`${base()}/chats/${chatId}/tasks`),
 
   /** The task list as a Markdown file, for a download link. */
   tasksMarkdownUrl: (chatId: string) => `${base()}/chats/${chatId}/tasks?format=markdown`,
