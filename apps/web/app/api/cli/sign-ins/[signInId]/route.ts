@@ -1,7 +1,9 @@
 /**
  * One CLI sign-in, from the signed-in person's side (lib/cli/sign-in.ts):
  * GET says which machine asks, POST accepts it with the person's user key
- * sealed to the machine's public key, DELETE denies it.
+ * sealed to the machine's public key, DELETE denies it. Accepting and
+ * denying answer `redirect`: the machine's loopback port, where the page
+ * sends the browser so the machine hears at once.
  */
 
 import type { NextRequest } from 'next/server';
@@ -9,7 +11,7 @@ import { NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { cliSignInState, machineCode } from '@/lib/cli/sign-in';
+import { cliSignInState, machineCallbackUrl, machineCode, newSecret } from '@/lib/cli/sign-in';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import { SESSION_TTL_SECONDS, createSession, destroySession } from '@/lib/session';
@@ -50,9 +52,10 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
   }
   const made = await createSession(session.subject, session.roles, SESSION_TTL_SECONDS);
   if (!made.ok) return jsonError(500, 'session', 'The machine could not be signed in.');
+  const grant = newSecret();
   const accepted = await store.accept(
     row.id,
-    { subject: session.subject, sessionId: made.val.id, sealedKey },
+    { subject: session.subject, sessionId: made.val.id, sealedKey, grantHash: grant.hash },
     new Date()
   );
   if (accepted === 0) {
@@ -74,7 +77,10 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
     targetLabel: row.label,
     details: { signInId: row.id, code: machineCode(row.publicKey) },
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    redirect: machineCallbackUrl(row, { accepted: grant.secret }),
+  });
 }
 
 export async function DELETE(request: NextRequest, { params }: Params): Promise<Response> {
@@ -92,6 +98,7 @@ export async function DELETE(request: NextRequest, { params }: Params): Promise<
       targetLabel: row.label,
       details: { signInId: row.id },
     });
+    return NextResponse.json({ ok: true, redirect: machineCallbackUrl(row, 'denied') });
   }
   return NextResponse.json({ ok: true });
 }

@@ -5,8 +5,8 @@
  * It signs in the way a person does: `renkei login` prints the page to
  * accept it on, the page shows the machine and the same code, and once
  * the person's browser has accepted — handing over their key sealed to
- * the machine — the command has a session of its own and connects the
- * key to it. Then a message sent from the terminal runs its turn here,
+ * the machine — it is sent on to the loopback port the command listens
+ * on, with the grant the command claims its own session with. Then a message sent from the terminal runs its turn here,
  * the model's file and command calls are carried out in that folder, and
  * the reply is printed in the terminal and kept in the chat the page
  * shows; a second run picks the same chat up by its resume code, and a
@@ -56,6 +56,16 @@ test.afterAll(async () => {
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
+/**
+ * The command's environment: a config folder of the test's own, and the
+ * sign-in kept in it rather than in the keychain of whoever runs the suite.
+ */
+const cliEnv = (configDir: string) => ({
+  ...process.env,
+  RENKEI_CONFIG_DIR: configDir,
+  RENKEI_KEYCHAIN: 'file',
+});
+
 /** Run the command to its end; what it printed, and how it exited. */
 function renkei(
   args: string[],
@@ -67,7 +77,7 @@ function renkei(
       args,
       {
         cwd: options.cwd,
-        env: { ...process.env, RENKEI_CONFIG_DIR: options.configDir },
+        env: cliEnv(options.configDir),
         timeout: 90_000,
       },
       (error, stdout, stderr) => done({ code: child.exitCode ?? (error ? 1 : 0), stdout, stderr })
@@ -87,7 +97,7 @@ async function startLogin(configDir: string): Promise<{
   ended: Promise<{ code: number; stdout: string }>;
 }> {
   const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, '--no-browser'], {
-    env: { ...process.env, RENKEI_CONFIG_DIR: configDir },
+    env: cliEnv(configDir),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stdout = '';
@@ -143,11 +153,14 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
       },
     });
     expect(accepted.ok(), await accepted.text()).toBe(true);
+    // The page then sends the browser on to the command's loopback port
+    // with the grant, which is how the command hears: nothing is polled.
+    const { redirect } = await accepted.json();
+    expect(redirect).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/accepted\?/);
+    await page.goto(redirect);
+    await expect(page.getByText('This machine is signed in')).toBeVisible();
     const signedIn = await login.ended;
     expect(signedIn.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
-    // An answered sign-in is not there to answer twice.
-    await page.reload();
-    await expect(main.getByText('The machine is signed in')).toBeVisible();
 
     // The folder's project, made the way the command makes one, so that its
     // chats start on this test's model rather than the organization's default.
@@ -243,7 +256,8 @@ test('a sign-in denied on its page leaves the machine signed out', async ({ page
     await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
     await hydrated(page);
     await main.getByRole('button', { name: 'Deny' }).click();
-    await expect(main.getByText('The machine was not signed in')).toBeVisible();
+    // Deny sends the browser to the command too, so it stops waiting at once.
+    await expect(page.getByText('Denied. This machine was not signed in.')).toBeVisible();
     const ended = await login.ended;
     expect(ended.code).toBe(1);
     const kept = await readFile(join(configDir, 'cli.json'), 'utf8').catch(() => '{}');

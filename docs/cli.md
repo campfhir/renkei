@@ -38,30 +38,42 @@ A server with no builds beside it (a dev server) says so on the card.
 
 ## Signing in
 
-No code is typed and no cookie pasted (`apps/web/lib/cli/sign-in.ts`,
-`apps/cli/internal/signin`):
+No code is typed, no cookie pasted and nothing is polled
+(`apps/web/lib/cli/sign-in.ts`, `apps/cli/internal/signin`):
 
-1. `renkei login` makes an X25519 key pair and asks the server for a
-   sign-in (`POST /api/cli/sign-ins`: its public key, the machine's name).
-   It is given the sign-in's id and a token only it holds, prints the
-   page's address and the key's **code**, and opens the page in the
-   browser (`--no-browser` only prints).
+1. `renkei login` makes an X25519 key pair, opens a port on `127.0.0.1`,
+   and asks the server for a sign-in (`POST /api/cli/sign-ins`: its public
+   key, the machine's name, the port). It is given the sign-in's id and a
+   token only it holds, prints the page's address and the key's **code**,
+   and opens the page in the browser (`--no-browser` only prints).
 2. The person, signed in to Renkei in that browser, sees the machine's
    name and the same code, and presses **Accept**. Their browser seals
    their user key to the machine's public key; the server makes the
-   machine a session of the person's own.
-3. The command, polling with its token, is handed the session and the
-   sealed key once. It opens the key with the private half that never
-   left it and seals it to Renkei's key service for its session, exactly
-   as a browser does at sign-in.
+   machine a session of the person's own and answers a one-time **grant**
+   inside the address of the machine's loopback port.
+3. The page sends the browser there. The command, now holding the grant,
+   claims the session and the sealed key with it and its token, once
+   (`…/sign-ins/:id/claim`). It opens the key with the private half that
+   never left it and seals it to Renkei's key service for its session,
+   exactly as a browser does at sign-in.
 
-Accept is one press, so the page carries the weight: it says that
-accepting signs a machine in **as the person**, and to accept only what
-they started themselves a moment ago. The code is there to compare, not
-to type. A sign-in lasts ten minutes, is answered once, and is in the
-audit log (`cli.sign-in-accepted`, `cli.sign-in-denied`). Accept needs a
-browser that holds the person's key; one that does not says so and can
-only deny.
+The grant is what proves the machine. It only ever travels to the
+loopback of the computer the accepting browser runs on, so somebody who
+starts a sign-in and gets a person to press Accept on its page gains
+nothing: their machine never sees the grant, and the token alone claims
+nothing. The address the browser is sent to is built by the server from
+the port and is always `127.0.0.1`. The page still says what accepting
+means and shows the code to compare.
+
+It follows that the browser must be able to reach the command's
+loopback: they run on the same computer. For a command on a remote
+machine, forward the port it prints (`ssh -L`), or sign in where the
+browser is.
+
+A sign-in lasts ten minutes, is answered once, and is in the audit log
+(`cli.sign-in-accepted`, `cli.sign-in-denied`). Deny sends the browser to
+the command as well, so it stops waiting at once. Accept needs a browser
+that holds the person's key; one that does not says so and can only deny.
 
 When the key service restarts, a session's key is gone from it. The
 command seals it again at its next start from the copy it keeps, to
@@ -115,25 +127,30 @@ process tree and all. A person who wants to be asked first marks
 
 ## What it keeps
 
-One file, `cli.json`, in the person's config folder (`$RENKEI_CONFIG_DIR`,
-else `$XDG_CONFIG_HOME/renkei`, `%APPDATA%\renkei` on Windows), readable by
-its owner only: the server, the session, the person's user key, which key
-service it trusts, which project each folder belongs to, and which
-folders' notice was accepted. `renkei logout` ends the session on the
-server and takes it and the key out of the file. Nothing is written into
-the project folder.
+The sign-in — the session and the person's user key — is kept in the
+system's own store for secrets, under the server's address
+(`internal/keychain`): the macOS Keychain (through `security`), the
+Windows Credential Manager (the system's `advapi32`), and the Secret
+Service on Linux (through libsecret's `secret-tool`). A machine with none
+— a server with no desktop session, or no `secret-tool` — keeps it in
+`cli.json` instead and says so at sign-in; `RENKEI_KEYCHAIN=file` asks
+for that outright (the test suite does). `renkei logout` ends the session
+on the server and removes it from either.
 
-The user key in that file is protected by the file's permissions and
-nothing more — as a browser's copy is by its profile. Keeping it in the
-system's keychain instead is a possible next step.
+Everything else is one file, `cli.json`, in the person's config folder
+(`$RENKEI_CONFIG_DIR`, else `$XDG_CONFIG_HOME/renkei`, `%APPDATA%\renkei`
+on Windows), readable by its owner only: the server, which key service it
+trusts, which project each folder belongs to, and which folders' notice
+was accepted. Nothing is written into the project folder.
 
 ## Tests
 
 `pnpm --filter @renkei/cli test` (`go vet` and `go test`): the tools
 against a real temporary folder, paths that leave it included; the key
 formats against values the web app's own code wrote; the line against a
-stand-in server (a call run once, a cancel, a refusal); sign-in and
-sealing to the key service; the stream parser, the transcript, the
+stand-in server (a call run once, a cancel, a refusal); sign-in through
+the loopback port and sealing to the key service; the file the sign-in
+falls back to; the stream parser, the transcript, the
 command line. The sign-in's storage has its scenarios in
 `packages/db/src/store/domains/cli-sign-ins`, and the two cards their
 model tests (`cli/sign-in/[signInId]/sign-in.model.test.ts`,

@@ -9,9 +9,10 @@ export function postgresCliSignIns(db: () => Kysely<DB>): CliSignInStore {
       const row = await db()
         .insertInto('cli_sign_ins')
         .values({
-          poll_token_hash: input.pollTokenHash,
+          machine_token_hash: input.machineTokenHash,
           public_key: input.publicKey,
           label: input.label,
+          callback_port: input.callbackPort,
           expires_at: input.expiresAt,
         })
         .returningAll()
@@ -46,7 +47,12 @@ export function postgresCliSignIns(db: () => Kysely<DB>): CliSignInStore {
     async accept(id, input, now) {
       const result = await db()
         .updateTable('cli_sign_ins')
-        .set({ subject: input.subject, session_id: input.sessionId, sealed_key: input.sealedKey })
+        .set({
+          subject: input.subject,
+          session_id: input.sessionId,
+          sealed_key: input.sealedKey,
+          grant_hash: input.grantHash,
+        })
         .where('id', '=', id)
         .where('subject', 'is', null)
         .where('denied_at', 'is', null)
@@ -67,7 +73,7 @@ export function postgresCliSignIns(db: () => Kysely<DB>): CliSignInStore {
     async consume(id, at) {
       await db()
         .updateTable('cli_sign_ins')
-        .set({ session_id: null, sealed_key: null, consumed_at: at })
+        .set({ session_id: null, sealed_key: null, grant_hash: null, consumed_at: at })
         .where('id', '=', id)
         .execute();
     },

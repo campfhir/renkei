@@ -10,12 +10,14 @@ export function memoryCliSignIns(tables: MemoryTables): CliSignInStore {
       return cliSignInFromRow(
         tables.insert(TABLE, {
           id: globalThis.crypto.randomUUID(),
-          poll_token_hash: input.pollTokenHash,
+          machine_token_hash: input.machineTokenHash,
           public_key: input.publicKey,
           label: input.label,
+          callback_port: input.callbackPort,
           subject: null,
           session_id: null,
           sealed_key: null,
+          grant_hash: null,
           denied_at: null,
           consumed_at: null,
           created_at: new Date(),
@@ -44,7 +46,12 @@ export function memoryCliSignIns(tables: MemoryTables): CliSignInStore {
           r.subject === null &&
           r.denied_at === null &&
           r.expires_at.getTime() > now.getTime(),
-        { subject: input.subject, session_id: input.sessionId, sealed_key: input.sealedKey }
+        {
+          subject: input.subject,
+          session_id: input.sessionId,
+          sealed_key: input.sealedKey,
+          grant_hash: input.grantHash,
+        }
       ).length;
     },
     async deny(id, at) {
@@ -58,6 +65,7 @@ export function memoryCliSignIns(tables: MemoryTables): CliSignInStore {
       tables.update(TABLE, (r) => r.id === id, {
         session_id: null,
         sealed_key: null,
+        grant_hash: null,
         consumed_at: at,
       });
     },

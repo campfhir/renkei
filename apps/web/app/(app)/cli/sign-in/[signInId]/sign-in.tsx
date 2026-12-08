@@ -27,6 +27,17 @@ function machineOf(body: Record<string, unknown>): AskingMachine | null {
   return { label, code, publicKey, askedAt: createdAt };
 }
 
+/**
+ * Send the browser on to the machine's loopback port, where the command
+ * is listening: that is how it hears the answer. Only ever a loopback
+ * address — the server builds it, and this checks it.
+ */
+function backToTheMachine(redirect: unknown): void {
+  if (isString(redirect) && redirect.startsWith('http://127.0.0.1:')) {
+    window.location.assign(redirect);
+  }
+}
+
 function stateOf(value: unknown): 'waiting' | 'accepted' | 'denied' | 'expired' {
   return value === 'waiting' || value === 'accepted' || value === 'denied' ? value : 'expired';
 }
@@ -35,7 +46,8 @@ function stateOf(value: unknown): 'waiting' | 'accepted' | 'denied' | 'expired' 
  * A machine running `renkei login` asks to be signed in as the person
  * looking at this page. Accept seals their user key to the machine's
  * public key, here in the browser, and posts it; the server makes the
- * machine its session. What may be pressed when is sign-in.model.ts.
+ * machine its session, and the browser is sent on to the machine's
+ * loopback port with the grant it claims that session with. What may be pressed when is sign-in.model.ts.
  */
 export default function CliSignIn({ signInId }: { signInId: string }): React.ReactNode {
   const [state, dispatch] = useReducer(signInReducer, initialSignIn);
@@ -77,8 +89,11 @@ export default function CliSignIn({ signInId }: { signInId: string }): React.Rea
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sealedKey }),
     }).catch(() => null);
-    if (response?.ok) return dispatch({ type: 'accepted' });
     const body = response ? await answerOf(response) : {};
+    if (response?.ok) {
+      dispatch({ type: 'accepted' });
+      return backToTheMachine(body.redirect);
+    }
     dispatch({
       type: 'refused',
       error: isString(body.error) ? body.error : 'The server could not be reached.',
@@ -88,7 +103,10 @@ export default function CliSignIn({ signInId }: { signInId: string }): React.Rea
 
   const deny = () => {
     dispatch({ type: 'deny-pressed' });
-    void fetch(path, { method: 'DELETE' }).catch(() => null);
+    void fetch(path, { method: 'DELETE' })
+      .then(answerOf)
+      .then((body) => backToTheMachine(body.redirect))
+      .catch(() => null);
   };
 
   const { machine } = state;
@@ -152,7 +170,8 @@ export default function CliSignIn({ signInId }: { signInId: string }): React.Rea
 
         {state.phase === 'accepted' && (
           <Notice tone="success" className="mt-4">
-            The machine is signed in. You can close this page and go back to your terminal.
+            Accepted. Sending you back to the machine… If nothing happens, the browser could not
+            reach it: the command must be running on this computer.
           </Notice>
         )}
         {state.phase === 'denied' && (

@@ -7,12 +7,14 @@ const ASK = { waiting: uid(801), accepted: uid(802), denied: uid(803), expired: 
 function ask(id: string, state: { accepted?: boolean; denied?: boolean; expires?: number } = {}) {
   return {
     id,
-    poll_token_hash: `hash-${id.slice(-3)}`,
+    machine_token_hash: `hash-${id.slice(-3)}`,
     public_key: `key-${id.slice(-3)}`,
     label: `laptop-${id.slice(-3)}`,
+    callback_port: 40000 + Number(id.slice(-3)),
     subject: state.accepted ? 'ann' : null,
     session_id: state.accepted ? 'session-ann' : null,
     sealed_key: state.accepted ? 'sbox1:sealed' : null,
+    grant_hash: state.accepted ? 'grant-ann' : null,
     denied_at: state.denied ? at(3) : null,
     consumed_at: null,
     created_at: at(1),
@@ -39,9 +41,10 @@ export const cliSignInScenarios: Scenario<DataStore>[] = [
     fixture: fixture(),
     run: async (store) => {
       const made = await store.cliSignIns.create({
-        pollTokenHash: 'hash-new',
+        machineTokenHash: 'hash-new',
         publicKey: 'key-new',
         label: 'desk',
+        callbackPort: 41234,
         expiresAt: at(30),
       });
       const { id, createdAt: _createdAt, ...rest } = made;
@@ -87,6 +90,7 @@ export const cliSignInScenarios: Scenario<DataStore>[] = [
         subject,
         sessionId: `session-${subject}`,
         sealedKey: `sbox1:${subject}`,
+        grantHash: `grant-${subject}`,
       });
       return {
         expired: await store.cliSignIns.accept(ASK.expired, by('bob'), at(5)),

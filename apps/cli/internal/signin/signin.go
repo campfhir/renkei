@@ -2,12 +2,18 @@
 // connected to its session.
 //
 // Signing in (the web app's lib/cli/sign-in.ts has the other half): the
-// machine makes a key pair and asks the server for a sign-in, then sends
-// the person's browser to the sign-in's page. There the person, signed
-// in, presses Accept. Nothing is typed from one screen into the other;
-// the page shows the same code this terminal prints, to compare. The
-// machine polls until it is handed a session and the person's user key,
-// sealed to the public key it sent — the private half never left it.
+// machine makes a key pair, starts listening on a loopback port, and asks
+// the server for a sign-in, naming that port. It then sends the person's
+// browser to the sign-in's page. There the person, signed in, presses
+// Accept, and the page sends the browser on to the loopback port with a
+// one-time grant. With the grant and the token it was given when it
+// asked, the machine claims a session and the person's user key, sealed
+// to the public key it sent — the private half never left it.
+//
+// The grant only ever goes to the loopback of the machine the accepting
+// browser runs on, so a sign-in somebody else started cannot be finished
+// by having a person press Accept on its page. Nothing is typed and
+// nothing is polled; the page also shows the code this terminal prints.
 //
 // The key is then sealed to each instance of Renkei's key service for the
 // new session, as a browser does at sign-in, and again whenever the
@@ -19,6 +25,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"runtime"
@@ -30,18 +38,17 @@ import (
 	"github.com/campfhir/renkei/apps/cli/internal/store"
 )
 
-const pollEvery = 2 * time.Second
-
 // Asked is a sign-in waiting for the person.
 type Asked struct {
 	// URL is the page to accept it on, and Code what that page must show.
 	URL  string
 	Code string
 
-	id        string
-	pollToken string
-	pair      keys.KeyPair
-	expires   time.Time
+	id       string
+	token    string
+	pair     keys.KeyPair
+	expires  time.Time
+	callback net.Listener
 }
 
 // Granted is what an accepted sign-in hands the machine.
@@ -50,23 +57,36 @@ type Granted struct {
 	UserKey []byte
 }
 
-// Ask starts a sign-in on the server.
+// ErrDenied: the person pressed Deny on the sign-in's page.
+var ErrDenied = errors.New("the sign-in was denied in the browser")
+
+// Ask starts a sign-in on the server, with a loopback port open for the
+// browser to come back to.
 func Ask(ctx context.Context, client *api.Client) (Asked, error) {
 	pair, err := keys.GenerateKeyPair()
 	if err != nil {
 		return Asked{}, err
 	}
-	label, _ := os.Hostname()
-	made, err := client.Request(ctx, "POST", "/api/cli/sign-ins", map[string]string{
-		"publicKey": base64.StdEncoding.EncodeToString(pair.Public),
-		"label":     label,
-	})
+	// Port 0: whichever is free. Loopback only: nothing off this machine
+	// reaches it.
+	callback, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return Asked{}, err
+		return Asked{}, fmt.Errorf("no loopback port could be opened: %w", err)
 	}
-	id, token := made.Text("id"), made.Text("pollToken")
-	if !made.OK() || id == "" || token == "" {
-		return Asked{}, errors.New(made.Why())
+	port := callback.Addr().(*net.TCPAddr).Port
+	label, _ := os.Hostname()
+	made, err := client.Request(ctx, "POST", "/api/cli/sign-ins", map[string]any{
+		"publicKey":    base64.StdEncoding.EncodeToString(pair.Public),
+		"label":        label,
+		"callbackPort": port,
+	})
+	id, token := made.Text("id"), made.Text("machineToken")
+	if err == nil && (!made.OK() || id == "" || token == "") {
+		err = errors.New(made.Why())
+	}
+	if err != nil {
+		callback.Close()
+		return Asked{}, err
 	}
 	expires, err := time.Parse(time.RFC3339, made.Text("expiresAt"))
 	if err != nil {
@@ -75,38 +95,95 @@ func Ask(ctx context.Context, client *api.Client) (Asked, error) {
 	return Asked{
 		URL:  client.Server + "/cli/sign-in/" + id,
 		Code: keys.Code(pair.Public),
-		id:   id, pollToken: token, pair: pair, expires: expires,
+		id:   id, token: token, pair: pair, expires: expires, callback: callback,
 	}, nil
 }
 
-// Wait polls until the person has answered, the sign-in has run out, or
-// ctx is done.
+// claim trades the grant the browser brought for the session and the key.
+func (a Asked) claim(ctx context.Context, client *api.Client, grant string) (Granted, error) {
+	claimed, err := client.Request(ctx, "POST", "/api/cli/sign-ins/"+a.id+"/claim",
+		map[string]string{"machineToken": a.token, "grant": grant})
+	if err != nil {
+		return Granted{}, err
+	}
+	if !claimed.OK() || claimed.Text("session") == "" {
+		return Granted{}, errors.New(claimed.Why())
+	}
+	userKey, err := keys.Open(a.pair, claimed.Text("sealedKey"))
+	if err != nil {
+		return Granted{}, fmt.Errorf("the key the server handed over could not be opened: %w", err)
+	}
+	return Granted{Session: claimed.Text("session"), UserKey: userKey}, nil
+}
+
+// page is what the browser shows once it has come back to this machine.
+func page(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>Renkei CLI</title>`+
+		`<body style="font:16px system-ui;margin:4rem auto;max-width:32rem">`+
+		`<h1 style="font-size:1.25rem">Renkei CLI</h1><p>%s</p>`, message)
+}
+
+// Wait serves the loopback port until the browser comes back from the
+// sign-in's page — accepted, with a grant the server honours, or denied —
+// the sign-in runs out, or ctx is done.
 func (a Asked) Wait(ctx context.Context, client *api.Client) (Granted, error) {
-	path := "/api/cli/sign-ins/" + a.id + "/poll"
-	for time.Now().Before(a.expires) {
+	type outcome struct {
+		granted Granted
+		err     error
+	}
+	// Buffered: the handler never waits on a Wait that has given up.
+	done := make(chan outcome, 1)
+	finish := func(result outcome) {
 		select {
-		case <-ctx.Done():
-			return Granted{}, ctx.Err()
-		case <-time.After(pollEvery):
-		}
-		polled, err := client.Request(ctx, "POST", path, map[string]string{"pollToken": a.pollToken})
-		if err != nil {
-			continue // The network blinked; the sign-in is still there.
-		}
-		switch {
-		case polled.Status == 404:
-			return Granted{}, errors.New("the sign-in is no longer there")
-		case polled.Text("state") == "denied":
-			return Granted{}, errors.New("the sign-in was denied in the browser")
-		case polled.Text("state") == "accepted":
-			userKey, err := keys.Open(a.pair, polled.Text("sealedKey"))
-			if err != nil || polled.Text("session") == "" {
-				return Granted{}, fmt.Errorf("the server's answer could not be read: %v", err)
-			}
-			return Granted{Session: polled.Text("session"), UserKey: userKey}, nil
+		case done <- result:
+		default:
 		}
 	}
-	return Granted{}, errors.New("nobody accepted the sign-in in time")
+	routes := http.NewServeMux()
+	// Only the sign-in this machine asked for: its id rides along.
+	mine := func(r *http.Request) bool { return r.URL.Query().Get("id") == a.id }
+	routes.HandleFunc("GET /accepted", func(w http.ResponseWriter, r *http.Request) {
+		if !mine(r) {
+			page(w, http.StatusNotFound, "That is not the sign-in this machine is waiting for.")
+			return
+		}
+		granted, err := a.claim(r.Context(), client, r.URL.Query().Get("grant"))
+		if err != nil {
+			// A grant the server does not honour is not the person's
+			// Accept: keep waiting for the real one.
+			page(w, http.StatusBadRequest, "The sign-in could not be confirmed. Go back to your terminal.")
+			return
+		}
+		page(w, http.StatusOK, "This machine is signed in. You can close this tab and go back to your terminal.")
+		finish(outcome{granted: granted})
+	})
+	routes.HandleFunc("GET /denied", func(w http.ResponseWriter, r *http.Request) {
+		if !mine(r) {
+			page(w, http.StatusNotFound, "That is not the sign-in this machine is waiting for.")
+			return
+		}
+		page(w, http.StatusOK, "Denied. This machine was not signed in.")
+		finish(outcome{err: ErrDenied})
+	})
+	server := &http.Server{Handler: routes, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = server.Serve(a.callback) }()
+	defer func() {
+		// Let the page that was just answered reach the browser.
+		closing, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = server.Shutdown(closing)
+	}()
+
+	select {
+	case result := <-done:
+		return result.granted, result.err
+	case <-time.After(time.Until(a.expires)):
+		return Granted{}, errors.New("nobody accepted the sign-in in time")
+	case <-ctx.Done():
+		return Granted{}, ctx.Err()
+	}
 }
 
 // OpenBrowser asks the desktop to open the page. It is a courtesy: the

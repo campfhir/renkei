@@ -11,15 +11,24 @@ import { jsonError, readJsonBody } from '@/lib/chat/route-support';
 import {
   CLI_SIGN_INS_OPEN_MAX,
   CLI_SIGN_IN_TTL_MS,
+  machineCallbackPort,
   machineLabel,
   machinePublicKey,
-  newPollToken,
+  newSecret,
 } from '@/lib/cli/sign-in';
 
 export async function POST(request: NextRequest): Promise<Response> {
   const body = await readJsonBody(request);
   const publicKey = machinePublicKey(body.publicKey);
   if (!publicKey) return jsonError(400, 'bad_request', 'A machine public key is 32 bytes.');
+  const callbackPort = machineCallbackPort(body.callbackPort);
+  if (!callbackPort) {
+    return jsonError(
+      400,
+      'bad_request',
+      'A sign-in names the loopback port the machine listens on.'
+    );
+  }
   const store = getDataStore().cliSignIns;
   const now = new Date();
   await store.purgeBefore(now);
@@ -30,15 +39,16 @@ export async function POST(request: NextRequest): Promise<Response> {
       'Too many sign-ins are waiting to be accepted; try again in a few minutes.'
     );
   }
-  const poll = newPollToken();
+  const token = newSecret();
   const made = await store.create({
-    pollTokenHash: poll.hash,
+    machineTokenHash: token.hash,
     publicKey: publicKey.toString('base64'),
     label: machineLabel(body.label),
+    callbackPort,
     expiresAt: new Date(now.getTime() + CLI_SIGN_IN_TTL_MS),
   });
   return NextResponse.json(
-    { id: made.id, pollToken: poll.token, expiresAt: made.expiresAt.toISOString() },
+    { id: made.id, machineToken: token.secret, expiresAt: made.expiresAt.toISOString() },
     { status: 201 }
   );
 }

@@ -872,13 +872,15 @@ export interface CoachMarkProgress {
 }
 
 export interface CliSignIns {
+  callback_port: number;
   consumed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   denied_at: Timestamp | null;
   expires_at: Timestamp;
+  grant_hash: string | null;
   id: Generated<string>;
   label: string;
-  poll_token_hash: string;
+  machine_token_hash: string;
   public_key: string;
   sealed_key: string | null;
   session_id: string | null;

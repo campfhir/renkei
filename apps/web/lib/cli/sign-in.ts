@@ -2,23 +2,28 @@
  * A machine signing in through the Renkei CLI (docs/cli.md, "Signing in";
  * the rows are migration 221's).
  *
- *   1. `renkei login` makes a key pair and asks for a sign-in
- *      (POST /api/cli/sign-ins): its public key and what the machine is
- *      called. It gets the sign-in's id and a token only it holds, prints
- *      the key's code, and sends the person's browser to the sign-in's
- *      page.
+ *   1. `renkei login` makes a key pair, opens a loopback port, and asks
+ *      for a sign-in (POST /api/cli/sign-ins): its public key, what the
+ *      machine is called, and the port. It gets the sign-in's id and a
+ *      token only it holds, prints the key's code, and sends the person's
+ *      browser to the sign-in's page.
  *   2. The person, signed in there, sees the machine's name and the same
  *      code, and presses Accept. Their browser seals their user key to
  *      the machine's public key; the server makes the machine a session
- *      of the person's and keeps both on the row.
- *   3. The machine, polling with its token, is handed the session and the
- *      sealed key once. It opens the key with the private half that never
+ *      of the person's, keeps both on the row, and answers a one-time
+ *      grant inside the address of the machine's loopback port.
+ *   3. The page sends the browser there. The machine, now holding the
+ *      grant, claims the session and the sealed key with it and its
+ *      token, once. It opens the key with the private half that never
  *      left it, and connects the key to its session as a browser does.
  *
- * Nothing is typed from one screen into the other. That makes accepting
- * easy and puts the weight on the page: it must say plainly that
- * accepting signs a machine in as the person, so that a link somebody
- * else sent is not accepted in passing. The code is there to compare.
+ * Nothing is typed from one screen into the other, and nothing is
+ * polled. What proves the machine is the grant: it travels only to
+ * 127.0.0.1 of the computer the accepting browser runs on, so a person
+ * who accepts a sign-in somebody else started hands that somebody
+ * nothing — their machine never sees the grant, and the token alone
+ * claims nothing. The address the browser is sent to is built here from
+ * the port, never taken whole from the machine: it is always loopback.
  *
  * Asking needs no sign-in — there is none yet — so the only limit there
  * can be is on how many sign-ins wait at once, across everybody.
@@ -61,18 +66,43 @@ export function machineCode(publicKey: string): string {
   return deviceCodeOf(new Uint8Array(Buffer.from(publicKey, 'base64')));
 }
 
-export function newPollToken(): { token: string; hash: string } {
-  const token = randomBytes(32).toString('base64url');
-  return { token, hash: pollTokenHash(token) };
+/** The loopback port a machine listens on, or null when it is not a port a program may open. */
+export function machineCallbackPort(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1024 && value <= 65535
+    ? value
+    : null;
 }
 
-function pollTokenHash(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+/** A secret handed out once, and the hash of it that is kept. */
+export function newSecret(): { secret: string; hash: string } {
+  const secret = randomBytes(32).toString('base64url');
+  return { secret, hash: hashOf(secret) };
 }
 
-export function pollTokenMatches(row: CliSignInRecord, token: unknown): boolean {
-  if (typeof token !== 'string' || !token) return false;
-  const given = Buffer.from(pollTokenHash(token));
-  const kept = Buffer.from(row.pollTokenHash);
+function hashOf(secret: string): string {
+  return createHash('sha256').update(secret).digest('hex');
+}
+
+/** Whether what was shown is the secret a hash was kept of. */
+export function secretMatches(hash: string | null, shown: unknown): boolean {
+  if (!hash || typeof shown !== 'string' || !shown) return false;
+  const given = Buffer.from(hashOf(shown));
+  const kept = Buffer.from(hash);
   return given.byteLength === kept.byteLength && timingSafeEqual(given, kept);
+}
+
+/**
+ * Where the accepting browser is sent: the asking machine's loopback
+ * port, with the sign-in's id and, when accepted, the grant.
+ */
+export function machineCallbackUrl(
+  row: Pick<CliSignInRecord, 'id' | 'callbackPort'>,
+  outcome: { accepted: string } | 'denied'
+): string {
+  const url = new URL(
+    `http://127.0.0.1:${row.callbackPort}/${outcome === 'denied' ? 'denied' : 'accepted'}`
+  );
+  url.searchParams.set('id', row.id);
+  if (outcome !== 'denied') url.searchParams.set('grant', outcome.accepted);
+  return url.toString();
 }

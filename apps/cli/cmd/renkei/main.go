@@ -118,7 +118,7 @@ func (s *session) login() error {
 	if !s.args.noBrowser {
 		signin.OpenBrowser(asked.URL)
 	}
-	say(dim("Waiting for you to accept…"))
+	say(dim("Waiting for you to accept in the browser on this machine…"))
 	granted, err := asked.Wait(s.ctx, client)
 	if err != nil {
 		return quitf("Not signed in: %s.", err)
@@ -126,14 +126,23 @@ func (s *session) login() error {
 	client.Session = granted.Session
 	// Straight after the person accepted this server in their browser,
 	// its key service is taken as it is.
-	trust, err := signin.Connect(s.ctx, client, granted.UserKey, store.Trust{}, true)
-	stored.Server, stored.Session, stored.Trust = client.Server, granted.Session, trust
-	stored.UserKey = base64.StdEncoding.EncodeToString(granted.UserKey)
-	if err := store.Write(stored); err != nil {
-		return quitf("The sign-in could not be kept on this machine: %s", err)
+	trust, connectErr := signin.Connect(s.ctx, client, granted.UserKey, store.Trust{}, true)
+	stored.Server, stored.Trust = client.Server, trust
+	inKeychain, err := stored.KeepSignIn(store.SignIn{
+		Session: granted.Session,
+		UserKey: base64.StdEncoding.EncodeToString(granted.UserKey),
+	})
+	if err == nil {
+		err = store.Write(stored)
 	}
 	if err != nil {
-		say("Signed in, but your encryption key could not be connected yet: " + err.Error())
+		return quitf("The sign-in could not be kept on this machine: %s", err)
+	}
+	if !inKeychain {
+		say(dim("This machine has no keychain: the sign-in is kept in a file only you can read."))
+	}
+	if connectErr != nil {
+		say("Signed in, but your encryption key could not be connected yet: " + connectErr.Error())
 		return nil
 	}
 	say("Signed in to " + client.Server + ".")
@@ -142,11 +151,11 @@ func (s *session) login() error {
 
 func logout() error {
 	stored := store.Read()
-	if stored.Session != "" {
+	if session := stored.SignedIn().Session; session != "" {
 		// Best effort: the session is forgotten here whatever the server says.
-		_, _ = api.New(stored.Server, stored.Session).Request(context.Background(), "POST", "/api/auth/sign-out", nil)
+		_, _ = api.New(stored.Server, session).Request(context.Background(), "POST", "/api/auth/sign-out", nil)
 	}
-	stored.Session, stored.UserKey = "", ""
+	stored.ForgetSignIn()
 	if err := store.Write(stored); err != nil {
 		return quitf("The sign-in could not be taken off this machine: %s", err)
 	}
@@ -158,11 +167,12 @@ func logout() error {
 // connected to its session.
 func (s *session) signedIn() (*api.Client, error) {
 	stored := store.Read()
-	if stored.Server == "" || stored.Session == "" {
+	signIn := stored.SignedIn()
+	if stored.Server == "" || signIn.Session == "" {
 		return nil, quit("Not signed in. Run: renkei login --server <address>")
 	}
-	client := api.New(stored.Server, stored.Session)
-	userKey, err := base64.StdEncoding.DecodeString(stored.UserKey)
+	client := api.New(stored.Server, signIn.Session)
+	userKey, err := base64.StdEncoding.DecodeString(signIn.UserKey)
 	if err != nil || len(userKey) == 0 {
 		return client, nil
 	}
