@@ -18,6 +18,12 @@ import {
 
 const WEB = path.join(import.meta.dirname, '..');
 
+/**
+ * Where the suite's server looks for builds of the renkei command to hand
+ * out (lib/cli/downloads.ts). Empty until cli.spec.ts builds some into it.
+ */
+export const E2E_CLI_DIST = path.join(WEB, 'e2e', '.cli-dist');
+
 export function memoryServerEnv(): Record<string, string> {
   return {
     RENKEI_DATA_STORE: 'memory',
@@ -45,6 +51,7 @@ export function memoryServerEnv(): Record<string, string> {
     SANDBOX_WORKER_URL: SANDBOX_STUB_URL,
     SANDBOX_WORKER_API_KEY: 'e2e-sandbox-key',
     SETUP_SECRET: E2E_SETUP_SECRET,
+    RENKEI_CLI_DIST: E2E_CLI_DIST,
     BITBUCKET_API_BASE_URL: `${SANDBOX_STUB_URL}/bitbucket/2.0`,
     BITBUCKET_OAUTH_TOKEN_URL: `${SANDBOX_STUB_URL}/bitbucket/site/oauth2/access_token`,
     GITHUB_API_BASE_URL: `${SANDBOX_STUB_URL}/github`,

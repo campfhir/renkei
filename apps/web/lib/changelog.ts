@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Renkei in a folder on your own machine',
+        detail:
+          'The new renkei command works on a project where it lives: Renkei reads, edits and runs it on your computer, with your connectors and permissions from here. Download it for your system from the Renkei CLI card on Connectors, then run renkei login and accept the machine in your browser.',
+      },
+      {
+        kind: 'added',
         title: 'A Bitbucket service account for each workspace',
         detail:
           'Targets takes a service account per Bitbucket workspace, each with its own pull request webhook and signing secret.',

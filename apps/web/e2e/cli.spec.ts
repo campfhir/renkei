@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures';
 import { MEMORY_BASE_URL } from './constants';
+import { E2E_CLI_DIST } from './server-env';
 import { sealToPublicKey } from './support/crypto';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -37,6 +38,11 @@ function goVersion(): string | null {
   }
 }
 
+const HANDED_OUT = [
+  ['linux', 'amd64', 'renkei-linux-amd64'],
+  ['windows', 'amd64', 'renkei-windows-amd64.exe'],
+] as const;
+
 let binDir = '';
 let RENKEI = '';
 
@@ -48,6 +54,15 @@ test.beforeAll(async () => {
     cwd: CLI_SOURCE,
     stdio: 'inherit',
   });
+  // Two builds for the server to hand out on its Connectors page, as the
+  // image's build leaves all six beside the app (apps/cli/build.sh).
+  for (const [goos, goarch, file] of HANDED_OUT) {
+    execFileSync('go', ['build', '-o', join(E2E_CLI_DIST, file), './cmd/renkei'], {
+      cwd: CLI_SOURCE,
+      env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: '0' },
+      stdio: 'inherit',
+    });
+  }
 });
 
 test.afterAll(async () => {
@@ -272,17 +287,55 @@ test('a sign-in denied on its page leaves the machine signed out', async ({ page
   }
 });
 
-test('the Connectors page offers the command, and hands out only its own builds', async ({
+test('the Connectors page offers the build for the computer the browser is on', async ({
   page,
   person,
 }) => {
+  test.skip(!goVersion(), 'the builds handed out are made from source, which needs Go');
   expect(person.subject).toBeTruthy();
   await page.goto('/connectors');
+  await hydrated(page);
   const card = page.getByRole('main').getByTestId('cli-card');
   await expect(card.getByRole('heading', { name: 'Renkei CLI' })).toBeVisible();
-  // The suite's server has no builds beside it; a deployed image does (docker/Dockerfile).
-  await expect(card.getByTestId('cli-card-none')).toBeVisible();
-  const missing = await page.request.get('/api/cli/downloads/renkei-linux-amd64');
+  await card.getByTestId('cli-card-open').click();
+
+  const dialog = page.getByRole('dialog', { name: 'Download the Renkei CLI' });
+  const build = dialog.getByLabel('Build');
+  // The dialog opens on the build for this browser's machine: the suite's
+  // browser says it is Windows on x86-64 (Playwright's Desktop Chrome).
+  await expect(build).toHaveValue('renkei-windows-amd64.exe');
+  await expect(dialog.getByTestId('cli-build-fit')).toContainText('the computer you are on');
+  const download = dialog.getByTestId('cli-download');
+  await expect(download).toHaveAttribute('href', '/api/cli/downloads/renkei-windows-amd64.exe');
+  // Only the builds the server has are offered.
+  await expect(build.locator('option')).toHaveText(['Linux (x86-64)', 'Windows (x86-64)']);
+
+  // Another machine's build is a pick away, with its own lines to paste.
+  await build.selectOption('renkei-linux-amd64');
+  await expect(dialog.getByTestId('cli-build-fit')).toContainText('Pick the system');
+  await expect(dialog.getByTestId('cli-install')).toContainText(
+    `renkei login --server ${MEMORY_BASE_URL}`
+  );
+  await build.selectOption('renkei-windows-amd64.exe');
+
+  // The download is the executable itself, to anybody: an install line has no session.
+  const [saved] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  expect(saved.suggestedFilename()).toBe('renkei-windows-amd64.exe');
+  const stream = await saved.createReadStream();
+  const head: Buffer = await new Promise((resolve, reject) => {
+    stream.once('data', (chunk: Buffer) => resolve(chunk));
+    stream.once('error', reject);
+  });
+  expect(head.subarray(0, 2).toString('latin1')).toBe('MZ');
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('the server hands out only builds of the command', async ({ page, person }) => {
+  expect(person.subject).toBeTruthy();
+  // One there is no file for, and a name that is not a build's at all.
+  const missing = await page.request.get('/api/cli/downloads/renkei-darwin-amd64');
   expect(missing.status()).toBe(404);
   const notOne = await page.request.get('/api/cli/downloads/..%2Fpackage.json');
   expect(notOne.status()).toBe(404);

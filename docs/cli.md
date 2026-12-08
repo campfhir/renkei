@@ -23,9 +23,11 @@ searches when the machine has it; `git` for the git tools.
 
 ## Getting it
 
-The **Connectors** page has a "Renkei CLI" card: a download for the
-machine the browser runs on, the other builds beside it, and the lines to
-paste (download, put on the path, `renkei login --server <this server>`).
+The **Connectors** page has a "Renkei CLI" card whose Download opens a
+dialog on the build for the machine the browser runs on — its system and
+its processor — with the other builds a pick away and the lines to paste
+for the one shown (download, put on the path,
+`renkei login --server <this server>`).
 The web app serves the builds from `cli-dist` beside it (`RENKEI_CLI_DIST`
 moves it) at `/api/cli/downloads/<file>`, without a sign-in: the files are
 the same for everybody and an install line has no session to show
@@ -36,6 +38,8 @@ Windows, each for x86-64 and ARM64 — and the web image's build runs it
 (`docker/Dockerfile`, stage `cli`). From a checkout:
 `pnpm --filter @renkei/cli dist`, or `go run ./cmd/renkei` in `apps/cli`.
 A server with no builds beside it (a dev server) says so on the card.
+CI builds the six on every run and keeps them as the run's `renkei-cli`
+artifact (`.github/workflows/ci.yml`, job `cli`).
 
 ## Signing in
 
@@ -169,6 +173,7 @@ model tests (`cli/sign-in/[signInId]/sign-in.model.test.ts`,
 against the browser suite's server: it signs in through the sign-in page,
 sends a message whose turn writes a file and runs a command in the folder,
 reads the reply in the terminal and on the page, resumes by code, holds a
-session at the prompt, is denied from the page, and signs in a second
-time by a typed code. It needs Go, and skips
+session at the prompt, is denied from the page, signs in a second
+time by a typed code, and downloads a build from the Connectors page's
+dialog. It needs Go, and skips
 without it.

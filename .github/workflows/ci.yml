@@ -37,6 +37,13 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # The renkei command (apps/cli) is Go: its tests are part of `pnpm test`,
+      # and the browser suite builds it to run it.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache: false
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -54,6 +61,34 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  # The renkei command for every platform it is offered for (apps/cli/build.sh:
+  # Linux, macOS and Windows, x86-64 and ARM64), kept as the run's artifact.
+  # The web image builds the same files for its Connectors page
+  # (docker/Dockerfile, stage `cli`); this is where to fetch them without it.
+  cli:
+    name: cli binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache: false
+
+      - name: Build
+        working-directory: apps/cli
+        env:
+          VERSION: ${{ github.sha }}
+        run: sh build.sh dist "$VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: renkei-cli
+          path: apps/cli/dist/
+          if-no-files-found: error
+          retention-days: 30
 
   # The data store against a real, migrated Postgres. `pnpm test` above
   # holds the memory store to itself (every repository method has a
@@ -218,6 +253,13 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+
+      # The renkei command (apps/cli) is Go: its tests are part of `pnpm test`,
+      # and the browser suite builds it to run it.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -1,6 +1,7 @@
 /**
- * The Renkei CLI card on the Connectors page: which build is offered
- * first to the person looking, and the lines they paste to install it.
+ * The Renkei CLI card on the Connectors page and its download dialog:
+ * which build is offered to the person looking, which one they have
+ * chosen instead, and the lines they paste to install it.
  */
 
 export interface CliBuild {
@@ -43,11 +44,6 @@ export function suggestedBuild(builds: readonly CliBuild[], machine: Machine): C
   return mine.find((build) => build.arch === arch) ?? mine[0] ?? null;
 }
 
-/** The builds besides the suggested one, in the order given. */
-export function otherBuilds(builds: readonly CliBuild[], suggested: CliBuild | null): CliBuild[] {
-  return builds.filter((build) => build !== suggested);
-}
-
 /** Where a build is downloaded from on this server. */
 export function downloadPath(build: CliBuild): string {
   return `/api/cli/downloads/${build.file}`;
@@ -69,4 +65,49 @@ export function installLines(build: CliBuild, origin: string): string {
     'chmod +x renkei && sudo mv renkei /usr/local/bin/',
     `renkei login --server ${origin}`,
   ].join('\n');
+}
+
+/** The download dialog: closed, or open on one build. */
+export interface CliDialogState {
+  open: boolean;
+  /** The file of the build the dialog is on; null when there is none to be on. */
+  chosen: string | null;
+}
+
+export type CliDialogAction =
+  /** Download was pressed: the dialog opens on the build for the person's machine. */
+  | { type: 'opened'; builds: readonly CliBuild[]; machine: Machine }
+  /** Another build was picked from the list. */
+  | { type: 'chosen'; file: string }
+  | { type: 'closed' };
+
+export const closedCliDialog: CliDialogState = { open: false, chosen: null };
+
+export function cliDialogReducer(state: CliDialogState, action: CliDialogAction): CliDialogState {
+  switch (action.type) {
+    case 'opened': {
+      // A build the person picked before stays picked; else the one that fits their machine.
+      const kept = action.builds.find((build) => build.file === state.chosen);
+      const first = kept ?? suggestedBuild(action.builds, action.machine) ?? action.builds[0];
+      return { open: true, chosen: first?.file ?? null };
+    }
+    case 'chosen':
+      return { ...state, chosen: action.file };
+    case 'closed':
+      return { ...state, open: false };
+  }
+}
+
+/** The build the dialog is on. */
+export function chosenBuild(builds: readonly CliBuild[], state: CliDialogState): CliBuild | null {
+  return builds.find((build) => build.file === state.chosen) ?? null;
+}
+
+/** Whether the dialog's build is the one for the person's machine: said beside it. */
+export function fitsThisMachine(
+  builds: readonly CliBuild[],
+  machine: Machine,
+  state: CliDialogState
+): boolean {
+  return state.chosen !== null && suggestedBuild(builds, machine)?.file === state.chosen;
 }
