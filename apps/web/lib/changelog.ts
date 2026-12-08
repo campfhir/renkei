@@ -46,6 +46,46 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-08',
+    entries: [
+      {
+        kind: 'added',
+        title: 'A Bitbucket service account for each workspace',
+        detail:
+          'Targets takes a service account per Bitbucket workspace, each with its own pull request webhook and signing secret.',
+      },
+      {
+        kind: 'added',
+        title: 'Connectors are set up by tool',
+        detail:
+          'An administrator ticks the tools people may be offered, and the page lists the scopes to add at the provider. A tool left off is offered to nobody; Salesforce keeps the choice per org.',
+      },
+      {
+        kind: 'changed',
+        title: 'Knowledge search lists documents',
+        detail: 'A search answers with a list of documents; choosing one opens it in a dialog.',
+      },
+      {
+        kind: 'changed',
+        title: 'Indexing lives under Knowledge, in a Sources tab',
+        detail:
+          'What is indexed for search moved from Connectors to Knowledge. Search finds only the sources you added, and Remove takes one out.',
+      },
+      {
+        kind: 'added',
+        title: 'A chat or an agent can be kept to some servers or orgs',
+        detail:
+          'Where a connector has several servers or orgs, a chat or an agent can be kept to the ones it needs. A chat can narrow what its agent is kept to, never widen it.',
+      },
+      {
+        kind: 'changed',
+        title: 'Connectors is one list of rows',
+        detail:
+          'Each connector is a row that opens for its details. Each Atlassian and Hyland product, each Mirth and ADManager Plus server and each Salesforce org has a row of its own.',
+      },
+    ],
+  },
+  {
     date: '2026-12-07',
     entries: [
       {
