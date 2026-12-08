@@ -76,6 +76,12 @@ overrides:
   # helper that used it is commented out in pptxgenjs 4.0.1), so the lift
   # to 2.x changes nothing at run time and retires the audit baseline.
   'image-size@<2.0.4': '2.0.4'
+  # unzipper 0.10 under exceljs (GHSA-2756-j7rr-9464, a zip-slip write
+  # when extracting to disk; fixed in 0.12.4). exceljs reaches it only in
+  # its streaming WorkbookReader, as unzip.Parse({ forceStream: true }),
+  # which 0.12 keeps; Renkei reads workbooks with xlsx.load and xlsx.read,
+  # which go through jszip and never touch it.
+  'unzipper@<0.12.4': '0.12.5'
   # glob 10 and 13 and minimatch 9 under jest (reporters, and
   # babel-plugin-istanbul → test-exclude): jest 30.5.2 is the latest and
   # still asks for them. glob 13's own patched release (13.0.7) is inside
