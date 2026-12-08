@@ -1,6 +1,7 @@
 import {
   connectorLabel,
   effectiveTools,
+  instanceChecked,
   explanation,
   footer,
   initialToolsDialogState,
@@ -9,6 +10,7 @@ import {
   needsConnectors,
   optionLabel,
   saveDefaultConnectors,
+  toggledInstance,
   toggledTools,
   toolsDialogReducer,
   triggerCount,
@@ -254,5 +256,56 @@ describe('saving and clearing the personal default', () => {
     expect(state.savedWord).toBe('Your default is cleared.');
     expect(checked(state, chatProps())).toEqual(answer.core);
     expect(footer(state, chatProps()).clear).toBeNull();
+  });
+});
+
+describe('a connector with several servers', () => {
+  const mirth = {
+    key: 'mirth',
+    instances: [
+      { key: 'mirth:prod', label: 'Mirth Connect · Production' },
+      { key: 'mirth:test', label: 'Mirth Connect · Test' },
+    ],
+  };
+  const state = initialToolsDialogState();
+  const chat = (selected: string[]): ToolsDialogProps => ({
+    selected,
+    context: 'chat',
+    kind: 'chat',
+    projectDefault: null,
+    locked: [],
+  });
+
+  it('has every server on until one is unticked', () => {
+    const effective = effectiveTools(state, chat(['mirth']));
+    expect(instanceChecked(effective, mirth, 'mirth:prod')).toBe(true);
+    expect(instanceChecked(effective, mirth, 'mirth:test')).toBe(true);
+  });
+
+  it('unticking one keeps the chat to the other', () => {
+    const next = toggledInstance(state, chat(['mirth']), mirth, 'mirth:prod', false);
+    expect(next).toEqual(['mirth', 'mirth:test']);
+    const effective = effectiveTools(state, chat(next));
+    expect(instanceChecked(effective, mirth, 'mirth:prod')).toBe(false);
+    expect(instanceChecked(effective, mirth, 'mirth:test')).toBe(true);
+  });
+
+  it('ticking it back names none, so a server connected later is on too', () => {
+    expect(
+      toggledInstance(state, chat(['mirth', 'mirth:test']), mirth, 'mirth:prod', true)
+    ).toEqual(['mirth']);
+  });
+
+  it('keeps the last server ticked: turning them all off is the connector’s box', () => {
+    expect(
+      toggledInstance(state, chat(['mirth', 'mirth:test']), mirth, 'mirth:test', false)
+    ).toEqual(['mirth', 'mirth:test']);
+  });
+
+  it('turning the connector off drops its choice of servers, and the count is of connectors', () => {
+    expect(toggledTools(state, chat(['jira', 'mirth', 'mirth:test']), 'mirth', false)).toEqual([
+      'jira',
+    ]);
+    expect(triggerCount(chat(['jira', 'mirth', 'mirth:test']))).toBe(2);
   });
 });

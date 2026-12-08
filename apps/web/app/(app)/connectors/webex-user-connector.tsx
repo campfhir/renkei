@@ -38,7 +38,7 @@ export default function WebexUserConnector({
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="webex" label="WebEx" size={20} />
-          WebEx (your account)
+          WebEx
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>

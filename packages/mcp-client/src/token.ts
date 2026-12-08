@@ -75,6 +75,12 @@ export async function mintRunToken(params: {
    * a code project's. Omitted = the person's own scratch space.
    */
   sandboxScope?: string;
+  /**
+   * The only servers and orgs the token may reach, by connector key
+   * (`mirth:<id>`, `salesforce:<org>`; migration 215). Omitted = every one
+   * the person can reach.
+   */
+  connectorInstances?: readonly string[];
 }): Promise<string> {
   const clientId = await ensureAgentRunnerClient();
   const token = generateSecret(32);
@@ -91,6 +97,9 @@ export async function mintRunToken(params: {
     ...(params.roles ? { roles: params.roles } : {}),
     toolNames: params.tools ? [...new Set(params.tools)].sort() : null,
     sandboxScope: params.sandboxScope ?? null,
+    connectorInstances: params.connectorInstances
+      ? [...new Set(params.connectorInstances)].sort()
+      : null,
     expiresAt: new Date(Date.now() + params.ttlSeconds * 1000),
   });
   return token;

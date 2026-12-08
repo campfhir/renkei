@@ -24,6 +24,7 @@ import {
 import type { ToolDescriptor } from '@/lib/mcp-tools/tool-catalog';
 import type { MintedApiKey, StoredAgent, TriggerPayload } from '@/lib/agents/store';
 import { parseReviewNotes, type ReviewNote } from '@/lib/agents/notes';
+import { instanceOn, toggledInstances } from '@/lib/connectors/instance-keys';
 
 /** The payload shape plus the read-only decorations a stored row carries. */
 export type BuilderTrigger = TriggerPayload & {
@@ -59,6 +60,8 @@ export interface BuilderState {
   canAskQuestions: boolean;
   /** Of its act tools, the ones it runs without asking its owner. */
   allowedActions: string[];
+  /** The servers and orgs it is kept to, by connector key; empty is every one. */
+  connectorInstances: string[];
   selection: Selection | null;
   saving: boolean;
   /** What the server refused the last save with; shown instead of the local check. */
@@ -93,6 +96,8 @@ export type BuilderAction =
   | { type: 'flagChanged'; flag: Flag; value: boolean }
   /** "Runs without asking" switched for one of its act tools. */
   | { type: 'actionAllowed'; tool: string; allowed: boolean }
+  /** One of a connector's servers (`all` of them, by key) ticked or unticked. */
+  | { type: 'instanceToggled'; all: string[]; key: string; on: boolean }
   | { type: 'modelChanged'; llmModelId: string | null }
   | { type: 'sectionAdded'; heading: string }
   | { type: 'triggerAddOpened' }
@@ -153,6 +158,7 @@ export function initBuilder(existing?: StoredAgent): BuilderState {
     guardrails: existing?.guardrails ?? '',
     canAskQuestions: existing?.canAskQuestions ?? false,
     allowedActions: existing?.allowedActions ?? [],
+    connectorInstances: existing?.connectorInstances ?? [],
     selection: null,
     saving: false,
     serverIssues: [],
@@ -253,6 +259,16 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
       const rest = state.allowedActions.filter((tool) => tool !== action.tool);
       return { ...state, allowedActions: action.allowed ? [...rest, action.tool].sort() : rest };
     }
+    case 'instanceToggled':
+      return {
+        ...state,
+        connectorInstances: toggledInstances(
+          state.connectorInstances,
+          action.all,
+          action.key,
+          action.on
+        ),
+      };
     case 'flagChanged':
       return { ...state, [action.flag]: action.value };
     case 'modelChanged':
@@ -410,6 +426,7 @@ export function agentDraftOf(state: BuilderState): AgentDraft {
     guardrails: state.guardrails.trim() ? state.guardrails : null,
     canAskQuestions: state.canAskQuestions,
     allowedActions: state.allowedActions,
+    connectorInstances: state.connectorInstances,
   };
 }
 
@@ -499,6 +516,7 @@ export function saveRequestOf(state: BuilderState): {
       guardrails: state.guardrails.trim() ? state.guardrails : null,
       canAskQuestions: state.canAskQuestions,
       allowedActions: state.allowedActions,
+      connectorInstances: state.connectorInstances,
       // Every save is content the owner may have changed — the summary is
       // rewritten in the background (see the PUT route).
       refreshDescription: true,
@@ -621,4 +639,38 @@ export function allowedActionsNote(policy: ActApprovalPolicy): string {
     case 'externally_triggered':
       return `${base} Runs started by an email, a message or an API call still wait for you — your organization requires it.`;
   }
+}
+
+/** One connector whose servers the agent can be kept to some of. */
+export interface InstanceChoice {
+  connector: string;
+  servers: { key: string; label: string; on: boolean }[];
+}
+
+/**
+ * The connectors to choose servers for: those the agent has a tool of and
+ * its owner is connected to more than one server or org of. Every server
+ * is on until one is unticked.
+ */
+export function instanceChoices(
+  state: Pick<BuilderState, 'tools' | 'connectorInstances'>,
+  catalog: readonly { name: string; connector: string | null }[],
+  instances: Readonly<Record<string, readonly { key: string; label: string }[]>>
+): InstanceChoice[] {
+  const used = new Set(
+    catalog.filter((tool) => state.tools.includes(tool.name)).map((tool) => tool.connector)
+  );
+  return Object.entries(instances)
+    .filter(([connector, servers]) => used.has(connector) && servers.length > 1)
+    .map(([connector, servers]) => {
+      const all = servers.map((server) => server.key);
+      return {
+        connector,
+        servers: servers.map((server) => ({
+          ...server,
+          on: instanceOn(state.connectorInstances, all, server.key),
+        })),
+      };
+    })
+    .sort((a, b) => a.connector.localeCompare(b.connector));
 }

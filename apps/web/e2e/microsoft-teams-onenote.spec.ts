@@ -4,8 +4,7 @@
  * person's card renders just the panels they added; one press goes end to
  * end — Connect through the real flow (the in-memory app's fake OAuth, the
  * callback storing the grant as production does) and each panel drawing
- * what was granted ("5 of 5 on", "4 of 4 on") and that nothing of its is
- * indexed. Then the card at phone width.
+ * what was granted ("5 of 5 on", "4 of 4 on") and how it is read. Then the card at phone width.
  *
  * Where the rest went: the card's rules (which panels show, everything
  * ticked for a first connection, the "N of M" summaries, a product the org
@@ -20,7 +19,12 @@
 
 import path from 'node:path';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { addConnectors, connectThrough, registerConnector } from './support/connectors';
+import {
+  addConnectors,
+  connectThrough,
+  registerConnector,
+  showDetails,
+} from './support/connectors';
 import { createPerson, signIn } from './support/person';
 import { test, expect } from './fixtures';
 
@@ -77,9 +81,12 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
     const form = admin.getByRole('main');
     await expect(form.getByText('Teams', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(form.getByText('OneNote', { exact: true }).first()).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: /^Read chats/ })).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: /^Post in channels/ })).toBeVisible();
-    await expect(form.getByRole('checkbox', { name: /^Read my notebooks/ })).toBeVisible();
+    // The tools are listed by product, each product a box of its own; what
+    // only widens their reach stays a box under Other permissions.
+    await expect(form.getByRole('checkbox', { name: 'Teams', exact: true })).toBeVisible();
+    await expect(form.getByRole('checkbox', { name: 'OneNote', exact: true })).toBeVisible();
+    await form.getByRole('button', { name: 'OneNote tools' }).click();
+    await expect(form.getByRole('checkbox', { name: 'onenote_read_page' })).toBeVisible();
     await expect(form.getByRole('checkbox', { name: /^Write in shared notebooks/ })).toBeVisible();
     await admin.close();
   } finally {
@@ -111,10 +118,12 @@ test('Teams and OneNote: two panels on the one Microsoft consent', async ({
   // stores the grant with every scope the card asked for.
   await connectThrough(page, '/api/microsoft/authorize');
   await expect(card.getByText('Connected', { exact: true })).toBeVisible();
+  // Connected, the card is one line; its panels are under it.
+  await showDetails(page, card);
   await expect(teams.getByText('5 of 5 on')).toBeVisible();
   await expect(onenote.getByText('4 of 4 on')).toBeVisible();
-  await expect(teams.getByText(/Nothing from Teams is indexed/)).toBeVisible();
-  await expect(onenote.getByText(/Nothing from OneNote is indexed/)).toBeVisible();
+  await expect(teams.getByText(/Chats and channels are read live as you/)).toBeVisible();
+  await expect(onenote.getByText(/Pages are read live as you/)).toBeVisible();
   await shot(page, testInfo, 'microsoft-teams-onenote-02-connected');
 
   // Phone width: the card and both panels fit without sideways scrolling.

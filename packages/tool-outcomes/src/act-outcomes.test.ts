@@ -30,7 +30,7 @@ describe('the curated catalog', () => {
     // that belong to something else.
     expect(resolveAct('confluence_create_page', 'act')?.connector).toBe('atlassian-confluence');
     expect(resolveAct('card_create', 'act')?.connector).toBe('cards');
-    expect(resolveAct('jsm_create_request', 'act')?.connector).toBe('jira');
+    expect(resolveAct('jsm_create_request', 'act')?.connector).toBe('jsm');
   });
 
   it('uses only categories the preferences page can show', () => {

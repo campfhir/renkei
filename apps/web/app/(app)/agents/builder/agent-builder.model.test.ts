@@ -16,6 +16,7 @@ import {
   hasRealInstructions,
   hasSection,
   initBuilder,
+  instanceChoices,
   instructionIssuesOf,
   issuesAt,
   overviewHref,
@@ -87,6 +88,7 @@ function storedAgent(overrides: Partial<StoredAgent> = {}): StoredAgent {
     guardrails: null,
     canAskQuestions: false,
     allowedActions: [],
+    connectorInstances: [],
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
     triggers: [
@@ -203,6 +205,7 @@ describe('Save', () => {
         guardrails: null,
         canAskQuestions: true,
         allowedActions: [],
+        connectorInstances: [],
         refreshDescription: true,
       },
     });
@@ -665,5 +668,55 @@ describe('the switches', () => {
       'Organization default (Claude)'
     );
     expect(defaultModelLabel([{ label: 'Claude', isDefault: false }])).toBe('Organization default');
+  });
+});
+
+describe('the servers and orgs an agent is kept to', () => {
+  const catalog = [
+    { name: 'mirth_list_channels', connector: 'mirth' },
+    { name: 'jira_search', connector: 'jira' },
+  ];
+  const instances = {
+    mirth: [
+      { key: 'mirth:prod', label: 'Mirth Connect · Production' },
+      { key: 'mirth:test', label: 'Mirth Connect · Test' },
+    ],
+    salesforce: [
+      { key: 'salesforce:prod', label: 'Salesforce · Production' },
+      { key: 'salesforce:uat', label: 'Salesforce · UAT' },
+    ],
+    admanager: [{ key: 'admanager:one', label: 'ADManager Plus · One' }],
+  };
+  const withTools = (tools: string[]) =>
+    builderReducer(initBuilder(undefined), { type: 'toolsChanged', tools });
+
+  it('offers a choice only for a connector it has a tool of, with more than one server', () => {
+    expect(instanceChoices(withTools(['jira_search']), catalog, instances)).toEqual([]);
+    expect(
+      instanceChoices(withTools(['mirth_list_channels']), catalog, instances).map(
+        (choice) => choice.connector
+      )
+    ).toEqual(['mirth']);
+  });
+
+  it('has every server on for a new agent, and Save names none', () => {
+    const state = withTools(['mirth_list_channels']);
+    expect(
+      instanceChoices(state, catalog, instances)[0].servers.map((server) => server.on)
+    ).toEqual([true, true]);
+    expect(saveRequestOf(state).body.connectorInstances).toEqual([]);
+  });
+
+  it('unticking production keeps the agent to test, and Save sends that', () => {
+    const state = builderReducer(withTools(['mirth_list_channels']), {
+      type: 'instanceToggled',
+      all: ['mirth:prod', 'mirth:test'],
+      key: 'mirth:prod',
+      on: false,
+    });
+    expect(
+      instanceChoices(state, catalog, instances)[0].servers.map((server) => server.on)
+    ).toEqual([false, true]);
+    expect(saveRequestOf(state).body.connectorInstances).toEqual(['mirth:test']);
   });
 });

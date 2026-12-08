@@ -40,6 +40,7 @@ import { clientLogger } from '@/lib/client-logger';
 import {
   allowedActionRows,
   allowedActionsNote,
+  instanceChoices,
   builderReducer,
   canDraft,
   canSave,
@@ -68,6 +69,8 @@ import { buttonClass, fieldClass as plainFieldClass, insetClass } from '@renkei/
 
 export interface AgentBuilderProps {
   tools: ToolDescriptor[];
+  /** The servers and orgs the owner is connected to, by connector. */
+  instances: Record<string, { key: string; label: string }[]>;
   /** The caller's other agents (for agent-finished triggers). */
   otherAgents: AgentChoice[];
   /** The org's holiday calendars (for schedule blackouts). */
@@ -93,6 +96,7 @@ export function AgentBuilder({
   tools,
   otherAgents,
   calendars,
+  instances,
   models,
   runLimits,
   actApprovalPolicy,
@@ -278,6 +282,7 @@ export function AgentBuilder({
   const allowedRows = allowedActionRows(state, tools, lockedTools);
   const issues = shownIssues(state, clientIssues);
   const issuesAt = (prefix: string) => issuesAtOf(issues, prefix);
+  const serverChoices = instanceChoices(state, tools, instances);
   const instructionIssues = instructionIssuesOf(state, issues);
   const triggerValues = useMemo(() => triggerValuesOf(state), [triggers]);
 
@@ -798,6 +803,40 @@ export function AgentBuilder({
             onChange={(next) => dispatch({ type: 'toolsChanged', tools: next })}
             issues={issuesAt('tools')}
           />
+
+          {serverChoices.length > 0 && (
+            <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+              <h2 className="text-sm font-semibold">Servers and orgs</h2>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Its tools can reach every one you are connected to. Untick one to keep this agent
+                away from it.
+              </p>
+              <div className="mt-3 space-y-3">
+                {serverChoices.map((choice) => (
+                  <fieldset key={choice.connector}>
+                    <legend className="sr-only">{choice.connector}</legend>
+                    {choice.servers.map((server) => (
+                      <label key={server.key} className="flex items-center gap-2 py-1 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={server.on}
+                          onChange={(event) =>
+                            dispatch({
+                              type: 'instanceToggled',
+                              all: choice.servers.map((each) => each.key),
+                              key: server.key,
+                              on: event.target.checked,
+                            })
+                          }
+                        />
+                        {server.label}
+                      </label>
+                    ))}
+                  </fieldset>
+                ))}
+              </div>
+            </section>
+          )}
 
           <TriggerList
             triggers={triggers}

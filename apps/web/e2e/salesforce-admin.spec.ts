@@ -59,7 +59,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { askAndWait, createChat } from './support/code-host';
-import { addConnectors, connectThrough } from './support/connectors';
+import { addConnectors, connectThrough, showDetails } from './support/connectors';
 import { createPerson, signIn } from './support/person';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { test, expect } from './fixtures';
@@ -168,7 +168,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
   await shot(page, testInfo, 'salesforce-admin-01-registered');
 
   // --- The person's cards: one per org, and the sandbox's connect link. ---
-  await addConnectors(page.request, ['salesforce-admin']);
+  await addConnectors(page.request, ['salesforce-admin:production', 'salesforce-admin:uat']);
   const cards = page.locator('[data-coach="card-salesforce-admin"]').filter({ visible: true });
   // The connectors page reads the config through a 60-second cache
   // (@renkei/connector-config) that a save in another module instance does
@@ -216,7 +216,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
   try {
     await signIn(askerContext, asker);
     const askerPage = await askerContext.newPage();
-    await addConnectors(askerPage.request, ['salesforce-admin']);
+    await addConnectors(askerPage.request, ['salesforce-admin:uat']);
     await connectThrough(askerPage, '/api/salesforce-admin/uat/authorize');
     const chatId = await createChat(askerPage.request, { llmModelId: modelId });
     // Change requests are the org's (one UAT for the whole server): this
@@ -234,6 +234,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
 
     // The operator: the request waiting, counted on the sandbox's card.
     await page.goto('/connectors');
+    await showDetails(page, uat);
     await expect(
       uat.getByRole('link', { name: /^\d+ change requests? waiting for review$/ })
     ).toBeVisible();

@@ -196,6 +196,12 @@ export interface MCPToolContext {
    */
   sandboxScope?: string;
   /**
+   * The only servers and orgs this caller's token may reach, by connector
+   * key (`mirth:<id>`, `salesforce:<org>`; migration 215): an agent or a
+   * chat given some of them. Absent = every one the person can reach.
+   */
+  connectorInstances?: readonly string[];
+  /**
    * The caller's renkei roles (migration 091), carried onto their MCP
    * token from the browser session that authorized it — see
    * lib/mcp-token.ts's AccessTokenRecord. Registration-time role gating

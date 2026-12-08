@@ -57,8 +57,19 @@ export default function SalesforceConnector({
   const base = `${kind.apiBase}/${encodeURIComponent(connectorKey)}`;
   const label = `${kind.label} · ${name}`;
 
+  const changesLink = (
+    <Link href="/salesforce-admin/changes" className="underline">
+      {pendingChanges > 0
+        ? `${pendingChanges} change request${pendingChanges === 1 ? '' : 's'} waiting for review`
+        : 'Change requests'}
+    </Link>
+  );
+
   return (
-    <ConnectorShell anchor={admin ? 'card-salesforce-admin' : 'card-salesforce'}>
+    <ConnectorShell
+      anchor={admin ? 'card-salesforce-admin' : 'card-salesforce'}
+      summary={admin && pendingChanges > 0 ? changesLink : undefined}
+    >
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="salesforce" label="Salesforce" size={20} />
@@ -102,15 +113,7 @@ export default function SalesforceConnector({
         )}
       </p>
 
-      {admin && (
-        <p className="mt-2 text-sm">
-          <Link href="/salesforce-admin/changes" className="underline">
-            {pendingChanges > 0
-              ? `${pendingChanges} change request${pendingChanges === 1 ? '' : 's'} waiting for review`
-              : 'Change requests'}
-          </Link>
-        </p>
-      )}
+      {admin && <p className="mt-2 text-sm">{changesLink}</p>}
 
       {!connected && (
         <ConnectScopePanel

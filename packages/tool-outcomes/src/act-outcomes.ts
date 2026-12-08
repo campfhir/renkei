@@ -133,7 +133,7 @@ export interface ActOutcomeDescriptor {
    *
    * Two fields rather than one derived from the other, because the
    * derivation would be a regex over English and would get
-   * `jsm_create_request` ("Raised a service request", under Jira) wrong.
+   * `jsm_create_request` ("Raised a service request") wrong.
    */
   short: string;
   /**
@@ -541,9 +541,8 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
   },
 
   // ---- Jira Service Management -----------------------------------------
-  // Same capability key as Jira ('jira'), so these appear in the same
-  // preferences group. Their wording says "service request" precisely so
-  // the two are still tellable apart in one list.
+  // A connector of its own ('jsm'), so these have their own preferences
+  // group beside Jira's.
   jsm_create_request: {
     category: 'created',
     entity: 'request',

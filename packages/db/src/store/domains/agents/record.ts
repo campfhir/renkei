@@ -34,13 +34,14 @@ export function agentFromRow(row: Selectable<Agents>, triggers: AgentTriggerReco
     guardrails: row.guardrails,
     canAskQuestions: row.can_ask_questions,
     allowedActions: actionNames(row.allowed_actions),
+    connectorInstances: actionNames(row.connector_instances),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     triggers,
   };
 }
 
-/** The stored allowed actions, whatever jsonb hands back: names only, sorted, unique. */
+/** A stored list of names (allowed actions, connector instances), whatever jsonb hands back: strings only, sorted, unique. */
 export function actionNames(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return [...new Set(raw.filter((entry): entry is string => typeof entry === 'string'))].sort();
@@ -57,6 +58,7 @@ export function definitionColumns(values: AgentDefinitionValues) {
     guardrails: values.guardrails,
     can_ask_questions: values.canAskQuestions,
     allowed_actions: JSON.stringify([...new Set(values.allowedActions)].sort()),
+    connector_instances: JSON.stringify([...new Set(values.connectorInstances ?? [])].sort()),
   };
 }
 

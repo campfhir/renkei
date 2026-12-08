@@ -122,9 +122,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       { status: 400 }
     );
   }
-  // The webhook secret is not this form's: it is made when the workspace's
-  // webhook is registered from the Targets page
-  // (api/admin/ci-accounts/bitbucket/webhook), and kept across saves here.
+  // The webhook secret is not this form's. A workspace's webhook registered
+  // from the Targets page before each workspace had a secret of its own was
+  // signed with this one; its deliveries still are, so it is kept across saves.
   const keptWebhookSecret = storedSecrets.webhookSecret;
 
   const settings: Record<string, unknown> = { clientId, scopes };

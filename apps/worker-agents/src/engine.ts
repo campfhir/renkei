@@ -783,6 +783,11 @@ export function createAgentRunHandler(deps: EngineDeps) {
     };
     const tokenTtl = settings.agentRunTimeoutMinutes * 60 + TOKEN_SLACK_SECONDS;
 
+    // The servers and orgs the agent is kept to ride on every token of the
+    // run: the gateway refuses a call that names another.
+    const connectorInstances =
+      agentRow.connectorInstances.length > 0 ? agentRow.connectorInstances : undefined;
+
     // The PROBE token names every tool the agent selected (plus the
     // notifier's own): it is how the engine learns which of them read and
     // which act, and it carries the notifier's mail/WebEx calls. The model
@@ -792,6 +797,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       agentId: run.agentId,
       ttlSeconds: tokenTtl,
       tools: [...new Set([...definition.tools, ...NOTIFIER_TOOLS])],
+      connectorInstances,
     });
     const minted = [probeToken];
     try {
@@ -820,6 +826,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           ...readTools.map((tool) => tool.name),
           ...(context.knowledgeText ? [KNOWLEDGE_TOOL] : []),
         ],
+        connectorInstances,
       });
       minted.push(agentToken);
       const mcp = createClient(agentToken, deps.webBaseUrl, run.id);

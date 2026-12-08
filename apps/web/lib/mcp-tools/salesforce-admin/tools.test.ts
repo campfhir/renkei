@@ -85,6 +85,7 @@ const org = (key: string, sandbox: boolean, productionChanges = false): Salesfor
   scopes: ALL_SALESFORCE_ADMIN_SCOPES,
   policy: EMPTY_POLICY,
   productionChanges,
+  disabledTools: [],
 });
 
 let connector: SalesforceOrg;

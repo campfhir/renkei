@@ -17,7 +17,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getConnectorPrefs, setConnectorPrefs } from '@renkei/user-prefs';
+import { setConnectorPrefs } from '@renkei/user-prefs';
 import { getSessionFromRequest } from '@/lib/session';
 import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
 import { resolveAudienceAllows } from '@/lib/connectors/audience';
@@ -52,8 +52,10 @@ async function change(
     return NextResponse.json({ error: 'Unknown or unavailable connector' }, { status: 400 });
   }
 
-  const current = await getConnectorPrefs(session.subject, { fresh: true });
-  const added = apply(current.added, connector);
+  // The catalog's reading of what is added: a product from before its
+  // servers were connectors of their own is already each of them here, so
+  // taking one off leaves the others.
+  const added = apply(catalog.added, connector);
   const saved = await setConnectorPrefs(session.subject, { added });
   if (!saved.ok) {
     logger.error(

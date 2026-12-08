@@ -172,7 +172,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
         title: 'Connect',
         target: 'confluence-connect',
         placement: 'auto',
-        body: 'Approve on Atlassian’s screen and come back connected. Once connected, a space can be watched so its pages join knowledge search.',
+        body: 'Approve on Atlassian’s screen and come back connected. Its spaces can then be indexed from Knowledge, under Sources.',
       },
     ],
   },

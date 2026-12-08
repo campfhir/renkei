@@ -13,6 +13,7 @@ export function runTokenFromRow(row: Selectable<OauthAccessTokens>): RunTokenRec
     roles: row.roles,
     toolNames: row.tool_names,
     sandboxScope: row.sandbox_scope ?? null,
+    connectorInstances: row.connector_instances ?? null,
     expiresAt: new Date(row.expires_at),
   };
 }
@@ -28,6 +29,7 @@ export function runTokenValues(token: NewRunToken) {
     ...(token.roles ? { roles: token.roles } : {}),
     tool_names: token.toolNames,
     sandbox_scope: token.sandboxScope ?? null,
+    connector_instances: token.connectorInstances ?? null,
     expires_at: token.expiresAt,
   };
 }

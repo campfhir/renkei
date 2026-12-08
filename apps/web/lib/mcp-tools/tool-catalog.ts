@@ -39,7 +39,12 @@ import type { MCPToolContext } from '@/lib/mcp-tools/common';
 import { connectorKeyForTool } from '@/lib/mcp-tools/tool-connector';
 import { PREVIEW_OF_META_KEY } from '@/lib/mcp-tools/act-preview';
 import { resolveOutcomes, type ToolOutcomes } from '@/lib/mcp-tools/outcomes';
-import { resolveConnectorAvailability, registerRenkeiTools } from '@/lib/mcp-tools/registry';
+import {
+  resolveConnectorAvailability,
+  registerRenkeiTools,
+  type ConnectorAvailability,
+} from '@/lib/mcp-tools/registry';
+import { SCOPE_NOTE } from '@/lib/mcp-tools/capability-gate';
 
 export interface ToolDescriptor {
   name: string;
@@ -96,9 +101,23 @@ interface RegisteredConfig {
  * The gates call `registerTool` on whatever they wrap, so collecting at this
  * level sees exactly the tools that survived them.
  */
-function collectingServer(): { server: McpServer; tools: ToolDescriptor[] } {
+function collectingServer(scopes?: Map<string, Set<string>>): {
+  server: McpServer;
+  tools: ToolDescriptor[];
+} {
   const tools: ToolDescriptor[] = [];
   const collector = {
+    // Asked for by the setup listing alone: the scope gates then say what
+    // each tool stands on instead of filtering (capability-gate.ts).
+    ...(scopes
+      ? {
+          [SCOPE_NOTE]: (name: string, needed: readonly string[]) => {
+            const known = scopes.get(name) ?? new Set<string>();
+            needed.forEach((scope) => known.add(scope));
+            scopes.set(name, known);
+          },
+        }
+      : {}),
     registerTool: (name: string, config: RegisteredConfig) => {
       // Same rule the capability gate applies: an absent hint means mutating.
       const kind = config?.annotations?.readOnlyHint === true ? 'read' : 'act';
@@ -305,4 +324,122 @@ export async function listAvailableTools(
   const sorted = tools.sort((a, b) => a.name.localeCompare(b.name));
   catalogCache.set(key, { value: sorted, expiresAt: Date.now() + CACHE_TTL_MS });
   return sorted;
+}
+
+/** A tool as a connector's setup page lists it. */
+export interface SetupToolListing {
+  name: string;
+  /** Catalog capability key. */
+  connector: string;
+  kind: 'read' | 'act';
+  description: string;
+  /** The OAuth scopes its registration gate checks, as the grant names them. */
+  scopes: string[];
+}
+
+/**
+ * The connectors whose tools stand on OAuth scopes an organization sets a
+ * ceiling for: everyone has them connected here, on every scope. The rest
+ * (file shares, Mirth, the sandbox…) are set up one instance at a time on
+ * pages of their own and are left out.
+ */
+const EVERY_SCOPED_CONNECTOR: ConnectorAvailability = {
+  knowledgeAvailable: false,
+  webexAvailable: true,
+  webexScopes: [],
+  microsoftAvailable: true,
+  graphScopes: [],
+  sharepointAvailable: true,
+  onedriveAvailable: true,
+  teamsAvailable: true,
+  onenoteAvailable: true,
+  entraDeveloperAvailable: true,
+  entraDeveloperScopes: [],
+  fabricAvailable: true,
+  fabricScopes: [],
+  powerbiAvailable: true,
+  powerbiScopes: [],
+  zoomAvailable: true,
+  zoomScopes: [],
+  confluenceAvailable: true,
+  confluenceScopes: [],
+  jiraAdminAvailable: true,
+  jiraAdminScopes: [],
+  jiraAdminTokenAvailable: true,
+  bitbucketAvailable: true,
+  bitbucketScopes: [],
+  githubAvailable: true,
+  githubScopes: [],
+  salesforceAvailable: true,
+  salesforceScopes: [],
+  salesforceAdminAvailable: true,
+  salesforceAdminScopes: [],
+  filesharesAvailable: false,
+  fileshareWrite: false,
+  fileshareDelete: false,
+  mirthAvailable: false,
+  mirthPermissions: [],
+  mirthInstanceIds: [],
+  admanagerAvailable: false,
+  admanagerPermissions: [],
+  admanagerInstanceIds: [],
+  onbaseAvailable: false,
+  onbaseAdminAvailable: false,
+  sandboxAvailable: false,
+  webSearchAvailable: false,
+  mcpServers: [],
+};
+
+let setupTools: Promise<SetupToolListing[]> | null = null;
+
+/**
+ * Every tool of the scope-gated connectors, whoever is asking and whatever
+ * they connected, each with the scopes it stands on — what a connector's
+ * setup page offers to switch on and off. Read off the same registration
+ * the MCP route runs, with nothing refused and the scope gates reporting
+ * instead of filtering; it reaches no provider and no store, and its
+ * answer is the build's, so it is worked out once.
+ *
+ * Left out: tools only a card's buttons call, and the preview generated
+ * for an act (it goes when its act does).
+ */
+export function listSetupTools(): Promise<SetupToolListing[]> {
+  setupTools ??= enumerateSetupTools().catch((error: unknown) => {
+    setupTools = null;
+    throw error;
+  });
+  return setupTools;
+}
+
+async function enumerateSetupTools(): Promise<SetupToolListing[]> {
+  const scopes = new Map<string, Set<string>>();
+  const { server, tools } = collectingServer(scopes);
+  const context: MCPToolContext = {
+    accountId: '',
+    // Deliberately empty: enumeration must not be able to call a provider.
+    siteUrl: '',
+    apiBaseUrl: '',
+    jiraAuth: null,
+    maxJqlResults: 0,
+    subject: '',
+    grantedScopes: [],
+    jiraAdminTokenAvailable: true,
+    jsmGrant: { auth: null, cloudId: '', accountId: '', scopes: [] },
+  };
+  await registerRenkeiTools(server, context, EVERY_SCOPED_CONNECTOR, { allows: () => true });
+  return tools
+    .filter((tool) => !tool.appOnly && tool.previewOf === null)
+    .flatMap((tool) =>
+      tool.connector === null
+        ? []
+        : [
+            {
+              name: tool.name,
+              connector: tool.connector,
+              kind: tool.kind,
+              description: tool.description ?? '',
+              scopes: [...(scopes.get(tool.name) ?? [])],
+            },
+          ]
+    );
 }

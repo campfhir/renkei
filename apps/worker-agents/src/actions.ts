@@ -176,11 +176,16 @@ export function createActionsHandler(deps: ActionsDeps) {
     const failedEarlier = () => results.some((result) => result.outcome !== 'succeeded');
     let canceledMidway = false;
     if (results.length < actions.length && !failedEarlier()) {
+      // The agent's servers and orgs as they are now: an action staged
+      // before its owner narrowed them is refused like any other call.
+      const keptTo =
+        (await store().agents.findRunSettings(batch.agentId))?.connectorInstances ?? [];
       const token = await mint({
         subject: batch.ownerSubject,
         agentId: batch.agentId,
         ttlSeconds: TOKEN_TTL_SECONDS,
         tools: [...new Set([...actions.map((action) => action.tool), ...NOTIFIER_TOOLS])],
+        ...(keptTo.length > 0 ? { connectorInstances: keptTo } : {}),
       });
       try {
         const mcp = createClient(token, deps.webBaseUrl, batch.runId);

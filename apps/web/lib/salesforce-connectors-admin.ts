@@ -34,7 +34,8 @@ import {
   type SalesforceOrg,
 } from '@renkei/connector-salesforce';
 import type { SalesforceKind } from '@/lib/salesforce-kinds';
-import { isRecord } from '@renkei/guards';
+import { isRecord, isString } from '@renkei/guards';
+import { listSetupTools } from '@/lib/mcp-tools/tool-catalog';
 
 async function load(
   kind: SalesforceKind
@@ -84,6 +85,7 @@ async function save(
       excludedFields: org.policy.excludedFields,
       hideRestricted: org.policy.hideRestricted,
       productionChanges: org.productionChanges,
+      disabledTools: org.disabledTools,
     })),
   };
   const written = await setConnectorConfig(
@@ -118,6 +120,7 @@ async function get(kind: SalesforceKind): Promise<NextResponse> {
       excludedFields: org.policy.excludedFields,
       hideRestricted: org.policy.hideRestricted,
       productionChanges: org.productionChanges,
+      disabledTools: org.disabledTools,
       hasClientSecret: Boolean(loaded.config?.secrets[orgSecretName(org.key)]),
     })),
   });
@@ -146,7 +149,24 @@ async function put(kind: SalesforceKind, request: NextRequest): Promise<NextResp
       { status: 400 }
     );
   }
-  const checked = validateOrg({ ...body, scopes: [...new Set(scopes)] }, orgs, existingKey);
+  // Which tools are off in this org: names of this type's tools only, and a
+  // save that says nothing about them (a script's, an older form's) keeps
+  // what is stored.
+  let disabledTools = orgs.find((org) => org.key === existingKey)?.disabledTools ?? [];
+  if ('disabledTools' in body) {
+    const submitted = body.disabledTools;
+    if (!Array.isArray(submitted) || !submitted.every(isString)) {
+      return NextResponse.json({ error: 'disabledTools must be a list of names' }, { status: 400 });
+    }
+    disabledTools = (await listSetupTools())
+      .filter((tool) => tool.connector === kind.key && submitted.includes(tool.name))
+      .map((tool) => tool.name);
+  }
+  const checked = validateOrg(
+    { ...body, scopes: [...new Set(scopes)], disabledTools },
+    orgs,
+    existingKey
+  );
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
 
   // Secrets survive settings-only saves: a blank secret keeps the stored one.

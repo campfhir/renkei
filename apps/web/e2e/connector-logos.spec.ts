@@ -35,14 +35,11 @@ const ADDED = [
   'microsoft',
   'entra-developer',
   'github',
-  'salesforce',
   'webex',
   'zoom',
   'onbase',
   'onbase-admin',
   'fileshares',
-  'mirth',
-  'admanager',
 ];
 
 /** Add what the org offers; the route refuses the rest, which stay off the page. */
@@ -133,6 +130,12 @@ test('connectors page: every card heading carries a mark that loads', async ({
   expect(share.ok(), await share.text()).toBe(true);
   try {
     await addOffered(page);
+    // An ADManager Plus server is a connector of its own, added by its key.
+    const { id }: { id: string } = await instance.json();
+    const added = await page.request.put('/api/connector-selections', {
+      data: { connector: `admanager:${id}` },
+    });
+    expect(added.ok(), await added.text()).toBe(true);
     await checkCardMarks(page, testInfo);
   } finally {
     const instances: { instances: { id: string; name: string }[] } = await (

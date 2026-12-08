@@ -8,7 +8,17 @@ import {
 } from '@/lib/jira-admin/change-requests';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import AtlassianConnector from './atlassian-connector';
+import JiraConnector, { JiraNotEnabled } from './jira-connector';
+import JsmConnector from './jsm-connector';
+import JiraAdminConnector from './jira-admin-connector';
+import ConfluenceConnector from './confluence-connector';
+import BitbucketConnector from './bitbucket-connector';
+import { ConnectorRow } from './connector-shell';
+import {
+  parseInstanceKey,
+  productOfKey,
+  type InstanceProduct,
+} from '@/lib/connectors/instance-keys';
 import WebexUserConnector from './webex-user-connector';
 import MicrosoftConnector from './microsoft-connector';
 import EntraDeveloperConnector from './entra-developer-connector';
@@ -17,7 +27,8 @@ import PowerBiConnector from './powerbi-connector';
 import ZoomConnector from './zoom-connector';
 import GitHubConnector from './github-connector';
 import SalesforceConnector, { SalesforceOrphanedConnections } from './salesforce-connector';
-import HylandConnector from './hyland-connector';
+import OnBaseConnector from './onbase-connector';
+import OnBaseAdminConnector from './onbase-admin-connector';
 import McpEndpoint from './mcp-endpoint';
 import FilesharesConnector from './fileshares-connector';
 import McpServerCard from './mcp-server-card';
@@ -90,10 +101,10 @@ import {
   connectorCards,
   microsoftShownKeys,
   pageSections,
+  suiteOf,
   removableProducts,
   storedScopes,
   webexAllSpaces,
-  zoomMissingScopes,
   type ConnectorCard,
 } from './connectors-page.model';
 
@@ -137,7 +148,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   }, 'DB_ERROR' as const);
   if (!loaded.ok) {
     return (
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-4xl">
         <h1 className="mb-1 text-xl font-bold">Connectors</h1>
         <p className="text-sm text-red-700 dark:text-red-400">The database is unavailable.</p>
       </div>
@@ -176,7 +187,11 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   // Mirth instances follow the same arrangement as file shares: an admin
   // registers each server, and this person connects it with their own
   // Mirth account right on the card. Every enabled instance is offered.
-  const mirthRows = shown.has('mirth') ? await listInstancesWithConnection(session.subject) : null;
+  const shownServers = (product: InstanceProduct) =>
+    [...shown].some((key) => parseInstanceKey(key)?.product === product);
+  const mirthRows = shownServers('mirth')
+    ? await listInstancesWithConnection(session.subject)
+    : null;
   const connectableMirthInstances =
     mirthRows && mirthRows.ok
       ? mirthRows.val.map((entry) => ({
@@ -196,7 +211,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   // ADManager Plus instances follow the same arrangement as Mirth: an
   // admin registers each server, and this person connects it with their
   // own authtoken right on the card. Every enabled instance is offered.
-  const admanagerRows = shown.has('admanager')
+  const admanagerRows = shownServers('admanager')
     ? await listAdManagerInstancesWithConnection(session.subject)
     : null;
   const connectableAdManagerInstances =
@@ -247,20 +262,21 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   // connected separately; plus any connection to an org since removed —
   // for the CRM and the admin connector alike, each on its own grants.
   const salesforceKinds = await Promise.all(
-    [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND]
-      .filter((kind) => shown.has(kind.key))
-      .map(async (kind) => {
-        const all = await listSalesforceConnectors(kind);
-        return {
-          kind,
-          connectors: all.filter((org) => org.enabled),
-          connections: await listSalesforceConnections(session.subject, all, kind.provider),
-        };
-      })
+    [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].map(async (kind) => {
+      const all = await listSalesforceConnectors(kind);
+      return {
+        kind,
+        connectors: all.filter((org) => org.enabled),
+        connections: await listSalesforceConnections(session.subject, all, kind.provider),
+      };
+    })
+  );
+  const salesforceAdminShown = [...shown].some(
+    (key) => productOfKey(key) === SALESFORCE_ADMIN_KIND.key
   );
   // An operator is the one who approves, so the card counts everything
   // waiting; anyone else's count is their own requests still undecided.
-  const salesforcePending = shown.has(SALESFORCE_ADMIN_KIND.key)
+  const salesforcePending = salesforceAdminShown
     ? session.roles.includes(ROLE_OPERATOR)
       ? await countSalesforceAwaitingReview()
       : await countSalesforceAdminChanges(session.subject)
@@ -293,8 +309,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const onbaseAdminGrant = grants.get(ONBASE_ADMIN);
   const webexGrant = grants.get(WEBEX_USER);
 
-  // Jira and JSM share the 'jira' capability key: the Atlassian card hosts
-  // each only where the org registered its app (atlassianProducts).
   const enabledConfig = new Set(configs.map((c) => c.connector));
   const products = atlassianProducts(shown, enabledConfig);
   const catalogItems: CatalogItem[] = catalogItemsOf(catalog);
@@ -321,12 +335,21 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const mcpLabels = new Map(
     catalog.mcpServers.map((server) => [mcpCapabilityKey(server.slug), server.name])
   );
+  // A server's own entry (its product and name) is in the person's catalog.
+  const offeredLabels = new Map(
+    catalog.available.map((entry) => [entry.capabilityKey, entry.label])
+  );
   const labelOf = (capabilityKey: string) =>
-    mcpLabels.get(capabilityKey) ?? catalogLabelOf(capabilityKey);
+    mcpLabels.get(capabilityKey) ??
+    offeredLabels.get(capabilityKey) ??
+    catalogLabelOf(capabilityKey);
   const removable = (keys: readonly string[]) => removableProducts(catalog, keys, labelOf);
 
   const microsoftKeys = microsoftShownKeys(shown);
-  const anyCard = anyConnectorCard(shown, mcpServerViews.length);
+  const anyCard =
+    anyConnectorCard(shown, mcpServerViews.length) ||
+    // A connection to an org since removed still has a card to clear it from.
+    salesforceKinds.some(({ connections }) => connections.some((c) => c.connector === null));
 
   /**
    * Each card, tagged with whether it has something a person added but
@@ -346,9 +369,11 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     })),
     fileshares: connectableShares.map((share) => ({ connected: share.connection !== null })),
     mirth: connectableMirthInstances.map((instance) => ({
+      id: instance.id,
       connected: instance.connection !== null,
     })),
     admanager: connectableAdManagerInstances.map((instance) => ({
+      id: instance.id,
       connected: instance.connection !== null,
     })),
     mcpServers: mcpServerViews,
@@ -363,6 +388,27 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         <>
           <McpServerCard initial={server} />
           <RemovableProducts products={removable([card.key])} />
+        </>
+      );
+    }
+    if (card.kind === 'instance') {
+      const remove = <RemovableProducts products={removable([card.key])} />;
+      if (card.product === 'mirth') {
+        const instance = connectableMirthInstances.find(({ id }) => id === card.instanceId);
+        if (!instance) return null;
+        return (
+          <>
+            <MirthConnector instance={instance} first={card.first} />
+            {remove}
+          </>
+        );
+      }
+      const instance = connectableAdManagerInstances.find(({ id }) => id === card.instanceId);
+      if (!instance) return null;
+      return (
+        <>
+          <AdManagerConnector instance={instance} first={card.first} />
+          {remove}
         </>
       );
     }
@@ -388,7 +434,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             pendingChanges={salesforcePending.get(org.key) ?? 0}
             takesChanges={takesChanges(org)}
           />
-          {card.last && <RemovableProducts products={removable([kind.key])} />}
+          <RemovableProducts products={removable([card.key])} />
         </>
       );
     }
@@ -403,73 +449,72 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       );
     }
     switch (card.key) {
-      case 'atlassian':
+      case 'jira':
         return (
           <>
-            <AtlassianConnector
-              jira={
-                products.jira
-                  ? {
-                      connected: atlassianGrant !== undefined,
-                      displayName: atlassianGrant?.displayName ?? null,
-                      ceiling: atlassianCeiling,
-                      priorScopes: atlassianGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
-              jsm={
-                products.jsm
-                  ? {
-                      connected: jsmGrant !== undefined,
-                      displayName: jsmGrant?.displayName ?? null,
-                      ceiling: jsmCeiling,
-                      priorScopes: jsmGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
-              jiraAdmin={
-                products.jiraAdmin
-                  ? {
-                      connected: jiraAdminGrant !== undefined,
-                      displayName: jiraAdminGrant?.displayName ?? null,
-                      ceiling: jiraAdminCeiling,
-                      priorScopes: jiraAdminGrant?.requestedScopes ?? null,
-                      changesHref: `/jira-admin/changes`,
-                      templatesHref: `/jira-admin/templates`,
-                      pendingChanges: pendingJiraAdminChanges,
-                      apiTokenFor: jiraAdminToken?.displayName ?? null,
-                    }
-                  : undefined
-              }
-              confluence={
-                products.confluence
-                  ? {
-                      connected: confluenceGrant !== undefined,
-                      displayName: confluenceGrant?.displayName ?? null,
-                      ceiling: confluenceCeiling,
-                      priorScopes: confluenceGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
-              bitbucket={
-                products.bitbucket
-                  ? {
-                      connected: bitbucketGrant !== undefined,
-                      displayName: bitbucketGrant?.displayName ?? null,
-                      ceiling: bitbucketCeiling,
-                      priorScopes: bitbucketGrant?.requestedScopes ?? null,
-                    }
-                  : undefined
-              }
+            {products.jira ? (
+              <JiraConnector
+                connected={atlassianGrant !== undefined}
+                displayName={atlassianGrant?.displayName ?? null}
+                ceiling={atlassianCeiling}
+                priorScopes={atlassianGrant?.requestedScopes ?? null}
+              />
+            ) : (
+              <JiraNotEnabled />
+            )}
+            <RemovableProducts products={removable(['jira'])} />
+          </>
+        );
+      case 'jsm':
+        return (
+          <>
+            <JsmConnector
+              connected={jsmGrant !== undefined}
+              displayName={jsmGrant?.displayName ?? null}
+              ceiling={jsmCeiling}
+              priorScopes={jsmGrant?.requestedScopes ?? null}
             />
-            <RemovableProducts
-              products={removable([
-                'jira',
-                'jira-admin',
-                'atlassian-confluence',
-                'atlassian-bitbucket',
-              ])}
+            <RemovableProducts products={removable(['jsm'])} />
+          </>
+        );
+      case 'jira-admin':
+        return (
+          <>
+            <JiraAdminConnector
+              connected={jiraAdminGrant !== undefined}
+              displayName={jiraAdminGrant?.displayName ?? null}
+              ceiling={jiraAdminCeiling}
+              priorScopes={jiraAdminGrant?.requestedScopes ?? null}
+              changesHref={`/jira-admin/changes`}
+              templatesHref={`/jira-admin/templates`}
+              pendingChanges={pendingJiraAdminChanges}
+              apiTokenFor={jiraAdminToken?.displayName ?? null}
             />
+            <RemovableProducts products={removable(['jira-admin'])} />
+          </>
+        );
+      case 'atlassian-confluence':
+        return (
+          <>
+            <ConfluenceConnector
+              connected={confluenceGrant !== undefined}
+              displayName={confluenceGrant?.displayName ?? null}
+              ceiling={confluenceCeiling}
+              priorScopes={confluenceGrant?.requestedScopes ?? null}
+            />
+            <RemovableProducts products={removable(['atlassian-confluence'])} />
+          </>
+        );
+      case 'atlassian-bitbucket':
+        return (
+          <>
+            <BitbucketConnector
+              connected={bitbucketGrant !== undefined}
+              displayName={bitbucketGrant?.displayName ?? null}
+              ceiling={bitbucketCeiling}
+              priorScopes={bitbucketGrant?.requestedScopes ?? null}
+            />
+            <RemovableProducts products={removable(['atlassian-bitbucket'])} />
           </>
         );
       case 'webex':
@@ -547,7 +592,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 requested scope the app doesn't carry, and the only symptom is
                 tools quietly not registering. Surface the difference here. */}
             <ZoomConnector
-              missingScopes={zoomMissingScopes(zoomGrant)}
               connected={zoomGrant !== undefined}
               displayName={zoomGrant?.displayName ?? null}
               ceiling={zoomCeiling}
@@ -568,28 +612,24 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             <RemovableProducts products={removable(['github'])} />
           </>
         );
-      case 'hyland':
+      case 'onbase':
         return (
           <>
-            <HylandConnector
-              onbase={
-                shown.has('onbase')
-                  ? {
-                      connected: onbaseGrant !== undefined,
-                      displayName: onbaseGrant?.displayName ?? null,
-                    }
-                  : undefined
-              }
-              onbaseAdmin={
-                shown.has('onbase-admin')
-                  ? {
-                      connected: onbaseAdminGrant !== undefined,
-                      displayName: onbaseAdminGrant?.displayName ?? null,
-                    }
-                  : undefined
-              }
+            <OnBaseConnector
+              connected={onbaseGrant !== undefined}
+              displayName={onbaseGrant?.displayName ?? null}
             />
-            <RemovableProducts products={removable(['onbase', 'onbase-admin'])} />
+            <RemovableProducts products={removable(['onbase'])} />
+          </>
+        );
+      case 'onbase-admin':
+        return (
+          <>
+            <OnBaseAdminConnector
+              connected={onbaseAdminGrant !== undefined}
+              displayName={onbaseAdminGrant?.displayName ?? null}
+            />
+            <RemovableProducts products={removable(['onbase-admin'])} />
           </>
         );
       case 'fileshares':
@@ -599,20 +639,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             <RemovableProducts products={removable(['fileshares'])} />
           </>
         );
-      case 'mirth':
-        return (
-          <>
-            <MirthConnector instances={connectableMirthInstances} />
-            <RemovableProducts products={removable(['mirth'])} />
-          </>
-        );
-      case 'admanager':
-        return (
-          <>
-            <AdManagerConnector instances={connectableAdManagerInstances} />
-            <RemovableProducts products={removable(['admanager'])} />
-          </>
-        );
       case 'browser-secrets':
         // Not an "add and connect" surface: it never counts as needing setup.
         return <SandboxSecrets secrets={browserSecrets?.ok ? browserSecrets.val : []} />;
@@ -620,9 +646,31 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   }
 
   const { needsSetup, settled, settledHeading } = pageSections(cards);
+  // A link to a product whose servers are rows of their own lands on its first.
+  const firstSalesforce = new Map<string, string>();
+  for (const card of cards) {
+    if (card.kind === 'salesforce' && !firstSalesforce.has(card.kindKey))
+      firstSalesforce.set(card.kindKey, card.key);
+  }
+  // A link to a suite (`#connector-atlassian`) lands on its first row.
+  const firstOfSuite = new Map<string, string>();
+  for (const card of cards) {
+    const suite = card.kind === 'single' ? suiteOf(card.key) : null;
+    if (suite && !firstOfSuite.has(suite)) firstOfSuite.set(suite, card.key);
+  }
+  const rowAlias = (card: ConnectorCard) => {
+    if (card.kind === 'single') {
+      const suite = suiteOf(card.key);
+      return suite && firstOfSuite.get(suite) === card.key ? `connector-${suite}` : undefined;
+    }
+    if (card.kind === 'instance' && card.first) return `connector-${card.product}`;
+    if (card.kind === 'salesforce' && firstSalesforce.get(card.kindKey) === card.key)
+      return `connector-${card.kindKey}`;
+    return undefined;
+  };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-4xl">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="mb-1 text-xl font-bold">Connectors</h1>
@@ -661,55 +709,33 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         )}
 
         {/*
-        Two passes over the same card list, in the same column mechanism,
-        rather than one flat pass: a card that has something added but not
-        connected is the one thing on this page actually blocking someone,
-        and used to sit wherever the DOM order happened to put it — often
-        below several already-working cards nobody needed to look at again.
-        `needsSetup` gets its own heading and renders first; `settled`
-        follows, unlabeled when nothing needed setup (the common case, once
-        someone has finished onboarding) so the page doesn't insist on a
-        heading for a distinction that isn't live today.
+        Two passes over the same card list rather than one flat pass: a
+        connector that is added but not connected is the one thing on this
+        page actually blocking someone, so `needsSetup` gets its own heading
+        and comes first, its rows open; `settled` follows, unlabeled when
+        nothing needed setup (the common case, once someone has finished
+        onboarding).
 
-        Columns rather than one long stack within each section: with six
-        connectors the stack made you scroll past everything already
-        connected to reach the one you had not.
-
-        Capped at TWO. Three fit the page at `xl` but not the cards: inside
-        `max-w-6xl` a third of the width is ~350px, and Atlassian — three
-        nested product panels, each with its own capability list and connect
-        button — spent it all on padding and two-line button labels. Two
-        columns give every card ~540px, which is what the densest one needs.
-
-        CSS multi-column rather than a grid, because these cards differ in
-        height by a factor of five. Columns pack vertically instead, and
-        `break-inside-avoid` on each card is what stops one being split down
-        the middle across a column boundary. Splitting `needsSetup` into its
-        own multi-column block (instead of just sorting one shared list)
-        keeps that packing well-behaved too: without it, a handful of small
-        unconnected cards trying to balance against one huge connected one
-        is exactly the uneven-column case multi-column already struggles
-        with — a short section balances far more predictably on its own.
-
-        The `-mb-6` cancels the trailing margin of whichever card ends a
-        section's flow, so the gap to what follows — the next section, or
-        the endpoint row on a phone — is the same `gap-6` as everywhere
-        else.
+        One list of rows, not columns of cards: a connected connector is a
+        line saying so, and its permissions and controls open under it when
+        asked for (connector-shell.tsx), so the page is scanned top to
+        bottom and nothing working has to be scrolled past.
       */}
         {needsSetup.length > 0 && (
           <div>
             <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
               Needs setup
             </h2>
-            <div className="-mb-6 lg:columns-2 lg:gap-6">
+            <div className="space-y-2">
               {needsSetup.map((card) => (
-                <div
+                <ConnectorRow
                   key={card.key}
                   id={`connector-${card.key}`}
-                  className="mb-6 break-inside-avoid"
+                  alias={rowAlias(card)}
+                  needsSetup={card.needsAttention}
                 >
                   {renderCard(card)}
-                </div>
+                </ConnectorRow>
               ))}
             </div>
           </div>
@@ -722,15 +748,16 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 {settledHeading}
               </h2>
             )}
-            <div className="-mb-6 lg:columns-2 lg:gap-6">
+            <div className="space-y-2">
               {settled.map((card) => (
-                <div
+                <ConnectorRow
                   key={card.key}
                   id={`connector-${card.key}`}
-                  className="mb-6 break-inside-avoid"
+                  alias={rowAlias(card)}
+                  needsSetup={card.needsAttention}
                 >
                   {renderCard(card)}
-                </div>
+                </ConnectorRow>
               ))}
             </div>
           </div>

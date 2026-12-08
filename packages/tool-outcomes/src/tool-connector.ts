@@ -3,10 +3,10 @@
  *
  * This returns the CATALOG capability key (`connector-catalog.ts`), not the
  * tool's name prefix. The two differ often enough to matter: `outlook_*` tools
- * belong to the `microsoft` connector, `webex_*` to `webex`, and `jsm_*` sits
- * under `jira`. Splitting a name at its first underscore would produce
- * `outlook`, `webex` and `jsm` — keys no logo, catalog entry or admin toggle
- * recognises, so a usage page built on them would show unlabelled rows and
+ * belong to the `microsoft` connector and `confluence_*` to
+ * `atlassian-confluence`. Splitting a name at its first underscore would
+ * produce `outlook` and `confluence` — keys no logo, catalog entry or admin
+ * toggle recognises, so a usage page built on them would show unlabelled rows and
  * blank icons.
  *
  * One caveat worth stating: for the summary tools this is a DISPLAY grouping,
@@ -40,7 +40,8 @@ const PREFIXES: [string, string][] = [
   // Before `jira_`: the admin tools are a separate connector and grant.
   ['jira_admin_', 'jira-admin'],
   ['jira_', 'jira'],
-  ['jsm_', 'jira'],
+  // Jira Service Management: its own connector, apart from Jira.
+  ['jsm_', 'jsm'],
   ['confluence_', 'atlassian-confluence'],
   ['bitbucket_', 'atlassian-bitbucket'],
   ['github_', 'github'],

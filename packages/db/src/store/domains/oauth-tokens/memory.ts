@@ -18,6 +18,7 @@ export function memoryOAuthTokens(tables: MemoryTables): OAuthTokenStore {
         agent_id: null,
         tool_names: null,
         sandbox_scope: null,
+        connector_instances: null,
         created_at: new Date(),
       });
     },
@@ -97,6 +98,7 @@ export function memoryOAuthTokens(tables: MemoryTables): OAuthTokenStore {
         agent_id: null,
         tool_names: null,
         sandbox_scope: null,
+        connector_instances: null,
         created_at: now,
       });
       tables.update('oauth_refresh_tokens', (r) => r.token_id === token.token_id, {

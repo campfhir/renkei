@@ -37,6 +37,12 @@ export interface AgentRecord {
    * tool. Anything else waits; the organization's locked tools always wait.
    */
   allowedActions: string[];
+  /**
+   * The servers and orgs this agent is kept to, by connector key
+   * (`mirth:<id>`, `salesforce:<org>`). A product with none named is left
+   * whole; empty is every one its owner is connected to.
+   */
+  connectorInstances: string[];
   createdAt: Date;
   updatedAt: Date;
   triggers: AgentTriggerRecord[];
@@ -53,6 +59,8 @@ export interface AgentDefinitionValues {
   canAskQuestions: boolean;
   /** See AgentRecord.allowedActions. */
   allowedActions: string[];
+  /** See AgentRecord.connectorInstances; omitted is none named. */
+  connectorInstances?: string[];
 }
 
 /** What a trigger reconcile does to an agent's rows, decided by the caller. */
@@ -314,6 +322,7 @@ export interface AgentRunSettingsRecord {
   guardrails: string | null;
   canAskQuestions: boolean;
   allowedActions: string[];
+  connectorInstances: string[];
 }
 
 /** A chained agent to start after another finishes, with its definition. */

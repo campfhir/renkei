@@ -58,6 +58,7 @@ const AGENT: StoredAgent = {
   guardrails: null,
   canAskQuestions: false,
   allowedActions: [],
+  connectorInstances: [],
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',
   triggers: [],

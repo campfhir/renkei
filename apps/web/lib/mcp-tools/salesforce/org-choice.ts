@@ -16,7 +16,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { findOrg, type SalesforceOrg } from '@renkei/connector-salesforce';
+import { findOrg, toolOffFor, type SalesforceOrg } from '@renkei/connector-salesforce';
 import type { SalesforceConnection } from '@/lib/salesforce-grants';
 
 export const orgCall = new AsyncLocalStorage<{ org?: string; tool: string }>();
@@ -54,7 +54,9 @@ function names(orgs: readonly SalesforceOrg[]): string {
  * `label` names the connector type in what it says. With several
  * connections and no org named, the CRM takes the one production org; the
  * admin connector (`preferProduction: false`) always asks, since what it
- * proposes changes an org's setup.
+ * proposes changes an org's setup. `tool` is the tool being called: one
+ * set of tools serves every org, and which of them an org takes is its
+ * admin's, checked here on every call rather than left to the model.
  */
 export function chooseConnection(
   connectors: readonly SalesforceOrg[],
@@ -62,7 +64,8 @@ export function chooseConnection(
   ref: string | undefined,
   needs: readonly string[],
   label = 'Salesforce',
-  preferProduction = true
+  preferProduction = true,
+  tool?: string
 ): OrgChoice {
   const live = connectors.filter((org) => org.enabled);
   const connected = live.filter((org) => connections.some((c) => c.connector === org.key));
@@ -103,6 +106,12 @@ export function chooseConnection(
   }
   const connection = connections.find((c) => c.connector === org.key);
   if (!connection) return { ok: false, error: `You are not connected to ${label} ${org.name}.` };
+  if (tool && toolOffFor(org, tool)) {
+    return {
+      ok: false,
+      error: `Your organization has switched ${tool} off for ${label} ${org.name}.`,
+    };
+  }
   const missing = needs.filter(
     (scope) => scope !== '__unmapped__' && !connection.requestedScopes.includes(scope)
   );

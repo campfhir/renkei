@@ -81,6 +81,14 @@ export interface OrgSettings {
    */
   disabledConnectors: string[];
   /**
+   * Tool names switched off org-wide, one at a time: a connector's setup
+   * page lists its tools and an admin unticks the ones nobody should be
+   * offered. Enforced where disabledConnectors is — the capability
+   * projection — so a tool named here never registers, for anyone,
+   * whatever their grant carries.
+   */
+  disabledTools: string[];
+  /**
    * Connector audiences: capability key → the IdP group values a person
    * must carry (any one of them) to be offered that connector. A key that
    * is absent, or maps to an empty list, means everyone. Enforced in the
@@ -476,6 +484,7 @@ export function coerceModelTokenLimits(
 export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   readOnly: false,
   disabledConnectors: [],
+  disabledTools: [],
   connectorAudiences: {},
   enableDcr: false,
   sandboxBrowserEnabled: false,
@@ -613,6 +622,7 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
   const settings: OrgSettings = {
     readOnly: Boolean(coerce(stored.get('read_only'), d.readOnly)),
     disabledConnectors: coerceStringList(stored.get('disabled_connectors'), d.disabledConnectors),
+    disabledTools: coerceStringList(stored.get('disabled_tools'), d.disabledTools),
     connectorAudiences: coerceStringListRecord(
       stored.get('connector_audiences'),
       d.connectorAudiences
@@ -808,6 +818,7 @@ export async function setOrgSettings(
   > = [
     ['read_only', updates.readOnly],
     ['disabled_connectors', updates.disabledConnectors],
+    ['disabled_tools', updates.disabledTools],
     ['connector_audiences', updates.connectorAudiences],
     ['enable_dcr', updates.enableDcr],
     ['sandbox_browser_enabled', updates.sandboxBrowserEnabled],

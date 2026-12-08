@@ -1,12 +1,13 @@
 'use client';
 
 import { FormEvent, useReducer, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   SALESFORCE_ADMIN_KIND,
   SALESFORCE_CRM_KIND,
   type SalesforceKind,
 } from '@/lib/salesforce-kinds';
-import ScopePicker from '@/components/scope-picker';
+import { ToolSetup, useToolSetup } from './tool-setup';
 import {
   addButtonLabel,
   capabilityLabels,
@@ -72,6 +73,7 @@ function SalesforceConnectorsForm({
 }) {
   const [state, reload] = useConnectorConfig<SalesforceConfig>(kind.adminApi);
   const [editing, setEditing] = useState<string | null>(null);
+  const router = useRouter();
 
   if (state.loading)
     return (
@@ -128,6 +130,8 @@ function SalesforceConnectorsForm({
             onDone={() => {
               setEditing(null);
               reload();
+              // The page lists an audience per org below this form.
+              router.refresh();
             }}
             onCancel={() => setEditing(null)}
           />
@@ -149,6 +153,7 @@ function SalesforceConnectorsForm({
           onDone={() => {
             setEditing(null);
             reload();
+            router.refresh();
           }}
           onCancel={() => setEditing(null)}
         />
@@ -227,6 +232,7 @@ function ConnectorEditor({
   onCancel: () => void;
 }) {
   const [state, dispatch] = useReducer(editorReducer, { kind, existing, isFirst }, initEditor);
+  const tools = useToolSetup(kind.key, existing?.disabledTools ?? []);
   const setText = (field: TextField) => (value: string) => dispatch({ type: 'text', field, value });
   const setFlag = (field: FlagField) => (value: boolean) =>
     dispatch({ type: 'flag', field, value });
@@ -236,7 +242,10 @@ function ConnectorEditor({
   async function save(e: FormEvent) {
     e.preventDefault();
     dispatch({ type: 'sent' });
-    const failure = await putJson(kind.adminApi, saveBody(kind, existing, state));
+    const failure = await putJson(
+      kind.adminApi,
+      saveBody(kind, existing, state, tools.disabled(state.checkedIds))
+    );
     if (failure) {
       dispatch({ type: 'failed', error: failure });
       return;
@@ -343,16 +352,16 @@ function ConnectorEditor({
           />
         </div>
         <fieldset>
-          <legend className={labelClass}>What people may let Renkei do in this org</legend>
-          <ScopePicker
-            groups={kind.scopeGroups}
-            options={kind.scopeOptions}
+          <legend className={labelClass}>The tools people may be offered in this org</legend>
+          <ToolSetup
+            setup={tools}
             checked={state.checkedIds}
             onToggle={(optionId, on) => dispatch({ type: 'toggleOption', optionId, on })}
+            storedCeiling={existing?.scopes}
           />
           <p className={hintClass}>
             This is the ceiling: people can narrow it when they connect, never widen it. Salesforce
-            grants the whole API to a connection, so these boxes are Renkei&apos;s own limit on
+            grants the whole API to a connection, so these tools are Renkei&apos;s own limit on
             which tools it offers — each person&apos;s Salesforce permissions still decide what any
             tool may do.{' '}
             {isAdmin(kind)

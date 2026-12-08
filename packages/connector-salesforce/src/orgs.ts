@@ -39,11 +39,31 @@ export interface SalesforceOrg {
    * until an admin says otherwise; a sandbox always takes them.
    */
   productionChanges: boolean;
+  /**
+   * Tools switched off for this org, by name: the tools are one set that
+   * takes an `org`, and a call naming this org with one of these is
+   * refused where the call resolves its org, whatever the connection allows.
+   */
+  disabledTools: string[];
 }
 
 /** Whether an admin connector's org takes change requests: any sandbox, production only when allowed. */
 export function takesChanges(org: SalesforceOrg): boolean {
   return org.sandbox || org.productionChanges;
+}
+
+/**
+ * Whether a tool is switched off for an org. A change's confirm step goes
+ * with its preview: with the preview off, a card drawn before it was
+ * switched off confirms nothing.
+ */
+export function toolOffFor(org: Pick<SalesforceOrg, 'disabledTools'>, tool: string): boolean {
+  if (org.disabledTools.includes(tool)) return true;
+  const confirm = '_confirm';
+  return (
+    tool.endsWith(confirm) &&
+    org.disabledTools.includes(`${tool.slice(0, -confirm.length)}_preview`)
+  );
 }
 
 export const MAX_ORGS = 20;
@@ -106,6 +126,7 @@ export function orgsFromSettings(settings: unknown): SalesforceOrg[] {
       scopes: stringList(org.scopes),
       policy: policyFromSettings(org),
       productionChanges: org.productionChanges === true,
+      disabledTools: Array.isArray(org.disabledTools) ? stringList(org.disabledTools) : [],
     });
   }
   return orgs;
@@ -180,6 +201,9 @@ export function validateOrg(
       scopes: stringList(entry.scopes),
       policy: policy.policy,
       productionChanges: entry.productionChanges === true,
+      disabledTools: Array.isArray(entry.disabledTools)
+        ? [...new Set(stringList(entry.disabledTools))]
+        : [],
     },
   };
 }

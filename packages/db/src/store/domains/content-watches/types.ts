@@ -1,8 +1,13 @@
 /**
- * A person's content watches (content_watches): the scopes their grants
- * poll into the knowledge index, read for the progress view and the
- * rebuild route. The pollers own the cursor and the tallies; this resets
- * them for a rebuild and otherwise only reads.
+ * Content watches (content_watches): one row for each person who has a
+ * source (a Jira project, a Confluence space, a SharePoint library).
+ *
+ * A source is read once a round, with the connection of one of the people
+ * who have it, so its cursor, tallies and status are the source's: every
+ * write of them goes to each row on the source, whichever row it is named
+ * by. What is a person's own is having the source, whether they stopped
+ * it, the account their connection reads with, and when that connection
+ * last failed to read.
  */
 export interface ContentWatchRecord {
   id: string;
@@ -29,37 +34,38 @@ export interface ContentWatchStore {
     scopeKey: string
   ): Promise<ContentWatchRecord | null>;
   /**
-   * Start a watch over: cursor and tallies cleared, never synced (so the
-   * next sweep takes it at once), status 'syncing', error cleared.
-   * Returns how many rows changed.
+   * Start the watch's source over, on every row it has: cursor and
+   * tallies cleared, never synced (so the next sweep takes it at once),
+   * status 'syncing', error cleared. Returns how many rows changed.
    */
   resetForRebuild(id: string): Promise<number>;
   /**
    * Create or re-enable the owner's watch on a scope. An existing one is
-   * re-enabled, its failure cleared, `idle`, rebound to `owner.accountId`
-   * with the new label, cursor kept; `created` is whether it had been off.
-   * A new one inherits the cursor of the most recently updated watch on
-   * the same scope that has one (anyone's), so the index is not re-read;
-   * `created` is true.
+   * re-enabled and rebound to `owner.accountId` with the new label, its
+   * connection counted as working again; `created` is whether it had been
+   * off. A new one takes the source's state (cursor, tallies, status) from
+   * the most recently updated watch on the scope, anyone's, so the source
+   * is not read again; `created` is true.
    */
   watch(
     owner: ContentWatchOwner,
     scope: { provider: string; scopeType: string; scopeKey: string; scopeLabel: string | null }
   ): Promise<{ created: boolean }>;
-  /**
-   * Rebind every watch on a scope, whoever owns it, to `owner`: enabled,
-   * failure cleared, `idle`, never-synced (so it polls first), cursor kept.
-   * Returns how many rows changed.
-   */
-  repair(
-    owner: ContentWatchOwner,
-    scope: { provider: string; scopeType: string; scopeKey: string }
-  ): Promise<number>;
   /** Pause the subject's enabled watch on a scope; returns how many rows changed (0 or 1). */
   disable(
     subject: string,
     scope: { provider: string; scopeType: string; scopeKey: string }
   ): Promise<number>;
+  /**
+   * Take the subject's watch on a scope away altogether, enabled or not.
+   * `removed` is how many rows went (0 or 1); `left` is how many watches
+   * anyone still has on that scope, so the caller knows when the last one
+   * went.
+   */
+  remove(
+    subject: string,
+    scope: { provider: string; scopeType: string; scopeKey: string }
+  ): Promise<{ removed: number; left: number }>;
   /** The subject's watches on one provider, by scope key then scope type. */
   list(subject: string, provider: string): Promise<ContentWatchRecord[]>;
   /**
@@ -75,25 +81,33 @@ export interface ContentWatchStore {
   /** One watch's poller state — its cursor and tallies — by id, or null. */
   getSyncState(id: string): Promise<ContentWatchSyncState | null>;
   /**
-   * A poll round finished: the new cursor, `items` as this run's count and
-   * added to the running total, the status, any failure cleared, synced now.
+   * A round finished, read with this watch's connection. On every row of
+   * its source: the new cursor, `items` as this run's count and added to
+   * the running total, the status, any failure cleared, synced now. The
+   * watch itself is counted as a working reader again.
    */
   recordRound(
     id: string,
     round: { cursor: string | null; items: number; syncStatus: string }
   ): Promise<void>;
-  /** Drop the cursor so the next round enumerates from scratch; status 'syncing'. */
+  /** Drop the source's cursor so the next round enumerates from scratch; status 'syncing'. */
   restartCursor(id: string): Promise<void>;
   /**
-   * Enabled watches, whoever owns them, never synced or last synced before
-   * `dueBefore`: never-synced first, then the stalest (ties by id), at
-   * most `limit` — the poll sweep's candidates.
+   * Sources due a read: ones somebody has switched on, never synced or
+   * last synced before `dueBefore`: never-synced first, then the stalest
+   * (ties by provider, scope type, scope key), at most `limit`. Each with
+   * the watches that may read it: the switched-on ones, those whose
+   * connection has not failed first, then the longest since it failed
+   * (ties by when added, then id).
    */
-  listDue(dueBefore: Date, limit: number): Promise<ContentWatchDueRecord[]>;
+  listDue(dueBefore: Date, limit: number): Promise<ContentSourceDue[]>;
+  /** This watch's connection could not read its source just now; that row only. */
+  recordReaderFailure(id: string): Promise<void>;
   /**
-   * A poll failed: status `error` with the message as given, and synced
-   * now all the same, so a broken watch is retried on the
-   * normal cadence rather than every pass.
+   * No connection could read the watch's source this round. On every row
+   * of the source: status `error` with the message as given, and synced
+   * now all the same, so a broken source is retried on the normal cadence
+   * rather than every pass.
    */
   recordSyncFailure(id: string, message: string): Promise<void>;
 }
@@ -120,14 +134,20 @@ export interface ContentWatchScopeCount {
   objects: number;
 }
 
-/** A watch as the poller needs it: its scope, owner account and cursor. */
-export interface ContentWatchDueRecord {
-  id: string;
+/** A source as the poller needs it: its scope, its cursor, and who may read it. */
+export interface ContentSourceDue {
   provider: string;
-  accountId: string;
   scopeType: string;
   scopeKey: string;
   scopeLabel: string | null;
   cursor: string | null;
   lastSyncedAt: Date | null;
+  /** In the order to try them; never empty. */
+  readers: ContentWatchReader[];
+}
+
+/** A watch whose connection may read its source: the row, and the account to read as. */
+export interface ContentWatchReader {
+  id: string;
+  accountId: string;
 }

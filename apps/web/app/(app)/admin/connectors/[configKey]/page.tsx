@@ -12,7 +12,14 @@ import AudienceControl from './audience-control';
 import { observedIdpGroups } from '@/lib/identity';
 import { getTenantOidcClaims } from '@/lib/tenant-operations';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { cardClass } from '@renkei/ui';
+import { cardClass, Notice } from '@renkei/ui';
+import { ZOOM } from '@renkei/provider-grants';
+import { ZOOM_CONNECTOR } from '@/lib/zoom-app';
+import { missingScopesFor } from '@/lib/connectors/missing-scopes';
+import { instanceKey } from '@/lib/connectors/instance-keys';
+import { TOOL_SETUP_SPECS } from '../forms/tool-setup-specs';
+import { listSalesforceConnectors } from '@/lib/salesforce-app';
+import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 
 /**
  * One connector's page: its credentials form, and the org-wide switches
@@ -44,9 +51,18 @@ export default async function AdminConnectorPage({
   // null: no groups claim is configured, so nobody is in any group and a
   // restricted audience closes the connector to everyone. The control says so.
   const groupsClaim = (oidcClaims.ok ? oidcClaims.val?.groupsClaim : null) || null;
+  // Each Salesforce org is a connector of its own, with its own audience
+  // beside the one for the connector type as a whole.
+  const salesforceKind = [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].find(
+    (kind) => kind.key === configKey
+  );
+  const salesforceOrgs = salesforceKind ? await listSalesforceConnectors(salesforceKind) : [];
+  // Zoom mints only the scopes on the organization's Marketplace app: what
+  // people asked for and did not get is the admin's to fix, so it is said here.
+  const zoomMissing = configKey === ZOOM_CONNECTOR ? await missingScopesFor(ZOOM) : null;
   const Form = definition.adminForm;
   const togglable = definition.entries.filter((entry) => entry.togglable);
-  // Jira and JSM share one capability key; one switch, listed once.
+  // One switch per capability key, listed once.
   const seen = new Set<string>();
   const switches = togglable
     .filter((entry) => {
@@ -56,15 +72,18 @@ export default async function AdminConnectorPage({
     })
     .map((entry) => ({
       capabilityKey: entry.capabilityKey,
-      label: entry.capabilityKey === 'jira' ? 'Jira and Jira Service Management' : entry.label,
+      label: entry.label,
       toolPrefix: togglable
         .filter((product) => product.capabilityKey === entry.capabilityKey)
         .map((product) => product.toolPrefix)
         .join(', '),
     }));
 
+  // A setup by tool lays the tools beside the scopes they need, and takes the room.
+  const width = Object.hasOwn(TOOL_SETUP_SPECS, configKey) ? 'max-w-5xl' : 'max-w-3xl';
+
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className={`${width} space-y-6`}>
       <div>
         <div className="mb-1 flex items-center gap-2">
           <BackLink href={`/admin/connectors`} label="All connectors" />
@@ -82,6 +101,21 @@ export default async function AdminConnectorPage({
             : `One registration provisions ${definition.entries.map((entry) => entry.label).join(', ')}.`}
         </p>
       </div>
+
+      {zoomMissing && (
+        <Notice tone="warning" data-testid="missing-scopes">
+          <strong>
+            {zoomMissing.people === 1
+              ? '1 person connected Zoom without permissions they asked for.'
+              : `${zoomMissing.people} people connected Zoom without permissions they asked for.`}
+          </strong>{' '}
+          Zoom only grants scopes that exist on your Marketplace app, so the tools needing these are
+          not offered to them:
+          <code className="mt-1 block font-mono text-xs">{zoomMissing.scopes.join(' ')}</code>
+          Add them to the Marketplace app (Scopes → Add Scopes). Each person then disconnects Zoom
+          and connects it again.
+        </Notice>
+      )}
 
       <CoachTarget name="admin-connector-form">
         {Form ? (
@@ -107,6 +141,21 @@ export default async function AdminConnectorPage({
           observedGroups={observedGroups.length}
         />
       ))}
+
+      {salesforceKind &&
+        salesforceOrgs.map((org) => {
+          const capabilityKey = instanceKey(salesforceKind.key, org.key);
+          return (
+            <AudienceControl
+              key={capabilityKey}
+              capabilityKey={capabilityKey}
+              label={`${salesforceKind.label} · ${org.name}`}
+              initialValues={audiences[capabilityKey] ?? []}
+              groupsClaim={groupsClaim}
+              observedGroups={observedGroups.length}
+            />
+          );
+        })}
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
         People connect their own account from{' '}

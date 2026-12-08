@@ -31,10 +31,11 @@ import {
   connectThrough,
   fakeConsentRequest,
   registerConnector,
+  showDetails,
 } from './support/connectors';
 import { createChat, readChat } from './support/chat';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
-import { pointerReaches } from './support/settle';
+import { hydrated, pointerReaches } from './support/settle';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -72,17 +73,54 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   page,
   person: _person,
 }, testInfo) => {
-  // --- The operator's page renders; the registration is staged through its route. ---
+  // --- The operator sets Power BI up by tool; the scopes to add follow. ---
   await page.goto('/admin/connectors/powerbi');
   await expect(page.getByRole('heading', { name: 'Power BI', level: 1 })).toBeVisible();
+  await hydrated(page);
   const form = page.locator('[data-coach="admin-connector-form"]');
-  await expect(
-    form.getByRole('checkbox', { name: /^Read a report’s visuals and filters/ })
-  ).toBeVisible();
-  await expect(
-    form.getByRole('checkbox', { name: /^Describe semantic models and query their data/ })
-  ).toBeVisible();
+  // Everything on, a model's data included: the registration is the
+  // organization's, and every run of this spec leaves it the same.
+  for (const group of ['Reports', 'Dashboards', 'Apps', 'Semantic models']) {
+    await form.getByRole('checkbox', { name: group, exact: true }).check();
+  }
+  const needed = form.getByTestId('scopes-needed');
+  await expect(needed).toContainText('Dataset.Read.All');
+  await expect(needed).toContainText('Renkei only reads with it.');
+
+  // One tool off takes away the scope only it needed, and says the app can drop it.
+  const layout = form.getByRole('checkbox', { name: 'powerbi_get_report_layout' });
+  await layout.uncheck();
+  await expect(needed).not.toContainText('Report.ReadWrite.All');
+  await form.getByRole('button', { name: 'powerbi_get_report_layout' }).click();
+  const dialog = page.getByRole('dialog', { name: 'powerbi_get_report_layout' });
+  await expect(dialog).toContainText('Report.ReadWrite.All');
+  await expect(dialog).toContainText('only this tool needs it');
+  await dialog.getByRole('button', { name: 'Turn this tool on' }).click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(layout).toBeChecked();
+  await expect(needed).toContainText('Report.ReadWrite.All');
   await shot(page, testInfo, 'powerbi-01-admin');
+
+  // Save stores the ceiling the tools came to, then which tools are off (none).
+  await form.getByLabel('Client ID').fill('e2e-powerbi-client');
+  await form.getByLabel('Directory (tenant) ID').fill(DIRECTORY_ID);
+  const secret = form.getByLabel('Client secret');
+  if ((await secret.getAttribute('required')) !== null) await secret.fill('e2e-powerbi-secret');
+  const put = (path: string) =>
+    page.waitForResponse(
+      (response) => response.url().endsWith(path) && response.request().method() === 'PUT'
+    );
+  const [save, tools] = await Promise.all([
+    put('/api/admin/connectors/powerbi'),
+    put('/api/admin/connector-tools/powerbi'),
+    form.getByRole('button', { name: 'Save', exact: true }).click(),
+  ]);
+  expect(save.status()).toBe(200);
+  expect(save.request().postDataJSON().scopes.split(' ')).toContain(`${RESOURCE}Dataset.Read.All`);
+  expect(tools.status()).toBe(200);
+  expect(tools.request().postDataJSON()).toEqual({ disabledTools: [] });
+  await expect(form.getByText('Saved', { exact: true })).toBeVisible();
+
   await registerConnector(
     page.request,
     'powerbi',
@@ -110,6 +148,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   // --- Connected from its card. ---
   await connectThrough(page, '/api/powerbi/authorize');
   const card = page.locator('[data-coach="card-powerbi"]').filter({ visible: true });
+  await showDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Disconnect Power BI' })).toBeVisible();
   await shot(page, testInfo, 'powerbi-02-connected');
@@ -178,6 +217,7 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   // --- Phone width: the card fits. ---
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto('/connectors');
+  await showDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth

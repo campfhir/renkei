@@ -219,6 +219,7 @@ describe('Salesforce connections', () => {
           scopes: [],
           policy: EMPTY_POLICY,
           productionChanges: false,
+          disabledTools: [],
         },
       ],
       'salesforce-admin'

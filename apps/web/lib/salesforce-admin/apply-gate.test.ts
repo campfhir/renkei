@@ -35,6 +35,7 @@ const UAT: SalesforceOrg = {
   scopes: [],
   policy: EMPTY_POLICY,
   productionChanges: false,
+  disabledTools: [],
 };
 
 const passed = {

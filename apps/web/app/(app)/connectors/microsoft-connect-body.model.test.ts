@@ -5,7 +5,6 @@ import {
   disconnectRefusal,
   initMicrosoftCard,
   microsoftCardReducer,
-  offersSharePointWatches,
   pickableOptions,
   reauthorize,
   selectionSummary,
@@ -100,7 +99,7 @@ describe('the Microsoft 365 card', () => {
     expect(changesPending(state, connectedWithAll)).toBe(false);
     expect(reauthorize(state, connectedWithAll)).toEqual({
       label: 'Re-authorize',
-      hint: 'Re-authorizing sends your current selections as one consent. Nothing already indexed is removed.',
+      hint: 'Re-authorizing sends your current selections as one consent.',
       emphasized: false,
     });
   });
@@ -127,15 +126,6 @@ describe('the Microsoft 365 card', () => {
     const context = { ...connectedWithAll, priorScopes: null };
     const state = run(context, { type: 'toggled', optionId: 'Chat.Read', on: false });
     expect(changesPending(state, context)).toBe(false);
-  });
-
-  it('offers SharePoint’s library picker only with Sites.Read.All granted, or on an old grant', () => {
-    expect(offersSharePointWatches(connectedWithAll)).toBe(ALL_SCOPES.includes('Sites.Read.All'));
-    expect(offersSharePointWatches({ ...connectedWithAll, priorScopes: ['Chat.Read'] })).toBe(
-      false
-    );
-    expect(offersSharePointWatches({ ...connectedWithAll, priorScopes: null })).toBe(true);
-    expect(offersSharePointWatches(notConnected)).toBe(false);
   });
 
   describe('disconnecting', () => {

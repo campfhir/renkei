@@ -123,7 +123,7 @@ export default function MicrosoftProductCard({
             <>
               Adjust what {title} may do, then use <strong>Re-authorize</strong> at the bottom of
               this card — one approval covers every Microsoft product. You do not need to
-              disconnect, and nothing already indexed is removed.
+              disconnect.
             </>
           }
         >

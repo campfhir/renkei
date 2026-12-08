@@ -110,3 +110,59 @@ it('acknowledges an event the webhook never asked for, without queueing it', asy
   expect(await response.json()).toEqual({ accepted: true, ignored: 'issue:created' });
   expect(mockEnqueue).not.toHaveBeenCalled();
 });
+
+describe('with an account for each workspace', () => {
+  const ACME = 'acme-own-secret';
+  const LABS = 'labs-own-secret';
+  const LABS_BODY = JSON.stringify({ repository: { full_name: 'labs/api' } });
+
+  const deliverBody = (body: string, secret: string) =>
+    POST(
+      new NextRequest('http://localhost/api/webhooks/bitbucket', {
+        method: 'POST',
+        headers: {
+          'x-event-key': 'repo:commit_status_updated',
+          'x-hub-signature': sign(body, secret),
+        },
+        body,
+      })
+    );
+
+  beforeEach(() => {
+    mockReadConfig.mockImplementation(async (connector: string) =>
+      connector === 'ci-bitbucket'
+        ? {
+            ok: true,
+            val: {
+              enabled: true,
+              settings: {
+                accounts: [
+                  { workspace: 'acme', auth: 'oauth', clientId: 'a' },
+                  { workspace: 'labs', auth: 'oauth', clientId: 'b' },
+                  { workspace: 'old', auth: 'bearer' },
+                ],
+              },
+              secrets: { 'webhook:acme': ACME, 'webhook:labs': LABS },
+            },
+          }
+        : { ok: true, val: { enabled: true, settings: {}, secrets: { webhookSecret: SECRET } } }
+    );
+  });
+
+  it('queues each workspace’s delivery signed with that workspace’s own secret', async () => {
+    expect((await deliverBody(BODY, ACME)).status).toBe(200);
+    expect((await deliverBody(LABS_BODY, LABS)).status).toBe(200);
+    expect(mockEnqueue).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses one workspace’s delivery signed with another’s secret, or with the connector’s', async () => {
+    expect((await deliverBody(LABS_BODY, ACME)).status).toBe(401);
+    expect((await deliverBody(BODY, SECRET)).status).toBe(401);
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it('still takes the connector’s secret for a workspace registered before it had its own', async () => {
+    const body = JSON.stringify({ repository: { full_name: 'old/site' } });
+    expect((await deliverBody(body, SECRET)).status).toBe(200);
+  });
+});

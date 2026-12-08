@@ -3,26 +3,28 @@
  * (lib/ci/workspace-webhook.ts) — operators only, and Bitbucket only: a
  * GitHub App's webhook is the App's own.
  *
- *   GET  /api/admin/ci-accounts/bitbucket/webhook → where the service account's workspace stands
- *   POST                                          → registers it, or brings it up to date
+ *   GET  /api/admin/ci-accounts/bitbucket/webhook?workspace=acme → where that workspace stands
+ *   POST                                                         → registers it, or brings it up to date
  *
- * Bitbucket signs deliveries with the Bitbucket connector's webhook
- * secret. When none is stored yet, one is made here and stored once
- * Bitbucket has taken the webhook, so there is nothing to type.
+ * Each workspace's account registers its own webhook, and Bitbucket signs
+ * that workspace's deliveries with a secret of its own, kept with the
+ * account. When the account has none yet, one is made here and stored
+ * once Bitbucket has taken the webhook, so there is nothing to type.
  */
 
 import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { loadKeyring } from '@renkei/crypto';
-import {
-  getConnectorConfig,
-  invalidateConnectorConfigCache,
-  setConnectorConfig,
-} from '@renkei/connector-config';
+import { getConnectorConfig } from '@renkei/connector-config';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { ATLASSIAN_BITBUCKET_CONNECTOR } from '@/lib/atlassian-app';
 import { recordAuditEvent } from '@/lib/audit-events';
-import { readAccounts } from '@/lib/ci/accounts';
+import {
+  bitbucketAccountFor,
+  readAccounts,
+  saveBitbucketWebhookSecret,
+  type BitbucketAccount,
+} from '@/lib/ci/accounts';
 import { readWorkspaceWebhook, registerWorkspaceWebhook } from '@/lib/ci/workspace-webhook';
 import { getOrigin } from '@/lib/get-origin';
 import { logger } from '@/lib/logger';
@@ -36,16 +38,38 @@ async function originOf(request: NextRequest): Promise<string> {
   return origin.ok ? origin.val : '';
 }
 
+type Found = { account: BitbucketAccount } | { refusal: NextResponse };
+
+/** The account of the workspace the request names. */
+async function accountOf(request: NextRequest): Promise<Found> {
+  const workspace = request.nextUrl.searchParams.get('workspace')?.trim() ?? '';
+  if (!workspace) {
+    return { refusal: NextResponse.json({ error: 'Name the workspace.' }, { status: 400 }) };
+  }
+  const accounts = await readAccounts();
+  if (!accounts.ok) {
+    return { refusal: NextResponse.json({ error: accounts.error }, { status: 500 }) };
+  }
+  const account = bitbucketAccountFor(accounts.value.bitbucket, workspace);
+  return account
+    ? { account }
+    : {
+        refusal: NextResponse.json(
+          { error: `Save a Bitbucket service account for workspace ${workspace} first.` },
+          { status: 409 }
+        ),
+      };
+}
+
 export async function GET(request: NextRequest, { params }: Params): Promise<NextResponse> {
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if ((await params).host !== 'bitbucket')
     return NextResponse.json({ error: 'Not a host with a webhook to register' }, { status: 404 });
-  const accounts = await readAccounts();
-  if (!accounts.ok) return NextResponse.json({ error: accounts.error }, { status: 500 });
-  const account = accounts.value.bitbucket;
+  const found = await accountOf(request);
+  if ('refusal' in found) return found.refusal;
   return NextResponse.json({
-    webhook: account ? await readWorkspaceWebhook(account, await originOf(request)) : null,
+    webhook: await readWorkspaceWebhook(found.account, await originOf(request)),
   });
 }
 
@@ -54,15 +78,9 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if ((await params).host !== 'bitbucket')
     return NextResponse.json({ error: 'Not a host with a webhook to register' }, { status: 404 });
-  const accounts = await readAccounts();
-  if (!accounts.ok) return NextResponse.json({ error: accounts.error }, { status: 500 });
-  const account = accounts.value.bitbucket;
-  if (!account) {
-    return NextResponse.json(
-      { error: 'Save the Bitbucket service account first.' },
-      { status: 409 }
-    );
-  }
+  const found = await accountOf(request);
+  if ('refusal' in found) return found.refusal;
+  const { account } = found;
   const about = { component: COMPONENT, ...who(session), workspace: account.workspace };
 
   const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
@@ -88,7 +106,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
       { status: 409 }
     );
   }
-  const stored = connector.secrets.webhookSecret;
+  const stored = account.webhookSecret;
   const secret = stored || randomBytes(32).toString('hex');
 
   const origin = await originOf(request);
@@ -101,26 +119,17 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     return NextResponse.json({ error: registered.error }, { status: 409 });
   }
   if (!stored) {
-    const kept = await setConnectorConfig(
-      ATLASSIAN_BITBUCKET_CONNECTOR,
-      {
-        enabled: connector.enabled,
-        settings: connector.settings,
-        secrets: { ...connector.secrets, webhookSecret: secret },
-      },
-      key.val
-    );
+    const kept = await saveBitbucketWebhookSecret(account.workspace, secret);
     if (!kept.ok) {
       logger.error(
         '{actor} registered the Bitbucket webhook for workspace {workspace}, but its secret was not stored, so its deliveries will be refused until it is registered again: {error}',
-        { ...about, error: kept.err.message ?? kept.err.type }
+        { ...about, error: kept.error }
       );
       return NextResponse.json(
         { error: 'The webhook was registered but its secret was not stored; register it again.' },
         { status: 500 }
       );
     }
-    invalidateConnectorConfigCache(ATLASSIAN_BITBUCKET_CONNECTOR);
   }
   logger.info(
     '{actor} {did} the Bitbucket webhook for workspace {workspace}; its repositories’ pull request updates now reach Renkei',

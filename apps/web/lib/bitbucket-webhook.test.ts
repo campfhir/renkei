@@ -3,6 +3,7 @@ import {
   BITBUCKET_ACTED_EVENTS,
   BITBUCKET_WEBHOOK_EVENTS,
   verifyBitbucketSignature,
+  workspaceOfDelivery,
 } from './bitbucket-webhook';
 
 describe('verifyBitbucketSignature', () => {
@@ -53,5 +54,24 @@ describe('the events', () => {
 
   it('asks for nothing twice', () => {
     expect(new Set(BITBUCKET_WEBHOOK_EVENTS).size).toBe(BITBUCKET_WEBHOOK_EVENTS.length);
+  });
+});
+
+describe('the workspace a delivery names', () => {
+  it('is the repository’s workspace, or the owner in its full name', () => {
+    expect(
+      workspaceOfDelivery(
+        JSON.stringify({ repository: { full_name: 'acme/site', workspace: { slug: 'acme' } } })
+      )
+    ).toBe('acme');
+    expect(workspaceOfDelivery(JSON.stringify({ repository: { full_name: 'labs/api' } }))).toBe(
+      'labs'
+    );
+  });
+
+  it('is nothing for a body that names no repository, or is not JSON', () => {
+    expect(workspaceOfDelivery(JSON.stringify({ actor: {} }))).toBeNull();
+    expect(workspaceOfDelivery(JSON.stringify({ repository: { full_name: 'site' } }))).toBeNull();
+    expect(workspaceOfDelivery('not json')).toBeNull();
   });
 });

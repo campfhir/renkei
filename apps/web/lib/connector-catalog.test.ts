@@ -25,12 +25,14 @@ describe('connector catalog', () => {
   });
 
   it('offers one switch per capability key, not per product', () => {
-    // Jira and JSM share the 'jira' capability key, so the registry cannot
-    // separate them — two toggles would promise a control that does not exist.
     const keys = togglableConnectors().map((entry) => entry.capabilityKey);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('switches Jira and Jira Service Management apart', () => {
+    const keys = togglableConnectors().map((entry) => entry.capabilityKey);
     expect(keys).toContain('jira');
-    expect(keys.filter((key) => key === 'jira')).toHaveLength(1);
+    expect(keys).toContain('jsm');
   });
 
   it('offers no switch for an entry that registers no tools', () => {
@@ -43,8 +45,7 @@ describe('connector catalog', () => {
   });
 
   it('keeps a shared config row within one suite', () => {
-    // Outlook, SharePoint and OneDrive ride one Entra app; Jira and JSM ride
-    // one capability key but separate apps. Either way, the products sharing
+    // Outlook, SharePoint and OneDrive ride one Entra app. The products sharing
     // a config row must render inside the same composite card, or a person
     // would connect the same app twice from two places.
     const suiteOf = new Map<string, string | undefined>();

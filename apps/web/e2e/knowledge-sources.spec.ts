@@ -1,0 +1,178 @@
+/**
+ * Indexing lives under Knowledge, not on Connectors: someone who has
+ * connected Jira finds its projects to index on the Sources tab, reached
+ * from the search page, and the Jira card on Connectors says nothing of
+ * indexing. The tab is one list of what the person keeps indexed, under
+ * four figures, with a press on a row reaching the route it names.
+ *
+ * What a row says of a source (its status, how much is searchable, when
+ * it was checked), the figures, the filter and what each change answers
+ * are app/(app)/knowledge/sources.model.test.ts. A source's rows are only
+ * written once a vendor answers for the project, so the list drawn here
+ * is the list route answered at the browser edge; the empty state and the
+ * picker's opening are the real server's.
+ */
+import { expect, test } from './fixtures';
+import { connectJira, showDetails } from './support/connectors';
+import { hydrated } from './support/settle';
+
+// Registering the organization's Jira app is an operator's.
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+const WATCHES = [
+  {
+    provider: 'jira',
+    scopeKey: 'ENG',
+    scopeLabel: 'Engineering',
+    enabled: true,
+    lastSyncedAt: minutesAgo(4),
+    indexedObjects: 1342,
+    queuedObjects: 0,
+    syncStatus: 'idle',
+    lastError: null,
+  },
+  {
+    provider: 'jira',
+    scopeKey: 'OPS',
+    scopeLabel: 'Operations',
+    enabled: true,
+    lastSyncedAt: minutesAgo(0),
+    indexedObjects: 310,
+    queuedObjects: 5490,
+    syncStatus: 'idle',
+    lastError: null,
+  },
+  {
+    provider: 'confluence',
+    scopeKey: '98311',
+    scopeLabel: 'Engineering Handbook',
+    enabled: true,
+    lastSyncedAt: minutesAgo(12),
+    indexedObjects: 412,
+    queuedObjects: 0,
+    syncStatus: 'idle',
+    lastError: null,
+  },
+];
+
+test('a connected Jira is indexed from Knowledge’s Sources tab, not its card', async ({
+  page,
+  person: _person,
+}) => {
+  await connectJira(page);
+
+  await page.goto('/knowledge');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: 'Sources' }).click();
+  await expect(page).toHaveURL(/\/knowledge\/sources$/);
+  await expect(main.getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
+  await expect(main.getByText('Sources kept up to date')).toBeVisible();
+  await expect(main.getByText('Nothing indexed yet.')).toBeVisible();
+
+  // The picker opens for the connection the person holds.
+  await hydrated(page);
+  await main.getByRole('button', { name: 'Jira project' }).click();
+  await expect(main.getByText('Index a Jira project')).toBeVisible();
+  await main.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.goto('/connectors');
+  const jira = page.locator('[data-coach="card-jira"]').filter({ visible: true });
+  await showDetails(page, jira);
+  await expect(jira.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: /Jira project|Add project/ })).toHaveCount(0);
+
+  // A phone keeps the tabs, the figures and the picker's button on the page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/knowledge/sources');
+  await expect(main.getByRole('button', { name: 'Jira project' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('the sources are one list under their figures, and a press reaches its route', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  let stopped: string | null = null;
+  let removed: string | null = null;
+  await page.route('**/api/watches**', (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname !== '/api/watches') return route.fallback();
+    if (request.method() === 'DELETE') {
+      if (url.searchParams.has('remove')) removed = url.search;
+      else stopped = url.search;
+      return route.fulfill({ json: { found: true } });
+    }
+    return request.method() === 'GET'
+      ? route.fulfill({
+          json: {
+            watches: WATCHES.filter((watch) => !(removed && watch.scopeKey === 'OPS')).map(
+              (watch) =>
+                stopped && watch.scopeKey === 'ENG' ? { ...watch, enabled: false } : watch
+            ),
+          },
+        })
+      : route.fallback();
+  });
+
+  await page.goto('/knowledge/sources');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const rows = main.getByTestId('source-row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Engineering');
+  await expect(rows.nth(0)).toContainText('Jira project ENG');
+  await expect(rows.nth(0)).toContainText('Up to date');
+  await expect(rows.nth(0)).toContainText('1,342 issues');
+  await expect(rows.nth(1)).toContainText('310 of 5,800 issues');
+  await expect(rows.nth(2)).toContainText('Confluence space');
+  await page.screenshot({
+    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-01-list.png`,
+    fullPage: true,
+  });
+
+  // The filter narrows the list to a kind.
+  await main.getByRole('button', { name: /^Confluence/ }).click();
+  await expect(rows).toHaveCount(1);
+  await main.getByRole('button', { name: /^Confluence/ }).click();
+  await expect(rows).toHaveCount(3);
+
+  // The one press through: Stop updates names the source to the route, and the row says so.
+  await main.getByRole('button', { name: 'Stop updates of Engineering', exact: true }).click();
+  await expect(main.getByText(/What was already indexed stays searchable/)).toBeVisible();
+  expect(stopped).toBe('?provider=jira&scopeKey=ENG');
+  await expect(rows.nth(0)).toContainText('Stopped');
+  await expect(
+    main.getByRole('button', { name: 'Resume updates of Engineering', exact: true })
+  ).toBeVisible();
+
+  // Remove asks first, saying what goes and what does not, then names the source to the route.
+  await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove Operations from Knowledge?' });
+  await expect(dialog.getByText('Nothing in Jira changes.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(removed).toBeNull();
+  await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
+  await page.screenshot({
+    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-03-remove.png`,
+  });
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(
+    main.getByText('Removed from your knowledge. Nothing changed in Jira.')
+  ).toBeVisible();
+  expect(removed).toBe('?provider=jira&scopeKey=OPS&remove=1');
+  await expect(rows).toHaveCount(2);
+
+  // A phone stacks each row; nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rows.nth(0)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: `test-results/screens/${testInfo.project.name}/knowledge-sources-02-phone.png`,
+    fullPage: true,
+  });
+});

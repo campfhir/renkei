@@ -231,12 +231,9 @@ export default function ConnectorList({
         ))}
       </div>
 
-      {/* Jira and JSM share one capability key, so one switch covers both.
-          Saying so beats letting an operator discover it. */}
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Jira and Jira Service Management share a switch. Turning a connector off does not delete
-        anything it has already indexed — indexed content stays searchable and is still access
-        checked per reader. Tool lists refresh within a minute.
+        Turning a connector off does not delete anything it has already indexed — indexed content
+        stays searchable and is still access checked per reader. Tool lists refresh within a minute.
       </p>
     </div>
   );

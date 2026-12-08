@@ -57,7 +57,7 @@ async function openCard(page: Page, testInfo: TestInfo): Promise<string> {
   const title = `JSM create card (${tag})`;
   const chatId = await createChat(page.request, { modelId, title });
   const configured = await page.request.patch(`/api/chat/chats/${chatId}`, {
-    data: { toolConfig: { connectors: ['jira'] } },
+    data: { toolConfig: { connectors: ['jira', 'jsm'] } },
   });
   expect(configured.ok(), await configured.text()).toBe(true);
   const view = await send(

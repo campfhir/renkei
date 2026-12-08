@@ -26,6 +26,21 @@ export interface ChunkFilters {
    */
   ownerScopedProviders: readonly string[];
   ownerEmail: string;
+  /**
+   * Providers whose rows belong to sources a person takes up one by one (a
+   * Jira project, a Confluence space, a SharePoint library): a provider
+   * named here has its rows proposed only when `metadata ->> key` is one
+   * of `values`. With no values none of its rows are; a provider not
+   * named is left whole.
+   */
+  memberScopes: readonly MemberScope[];
+}
+
+/** The sources of one provider a reader has taken up, by the metadata key that names a row's source. */
+export interface MemberScope {
+  provider: string;
+  key: string;
+  values: readonly string[];
 }
 
 /** A proposed chunk, still ciphertext and still unverified — the gate decides what is shown. */

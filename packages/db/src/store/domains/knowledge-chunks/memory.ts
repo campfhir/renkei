@@ -20,6 +20,11 @@ function passes(row: Chunk, filters: ChunkFilters): boolean {
     const ownPrefix = `${escapeLike(filters.ownerEmail.trim().toLowerCase())}/%`;
     if (!like(row.ref_id, ownPrefix, true)) return false;
   }
+  const scope = filters.memberScopes.find((each) => each.provider === row.provider);
+  if (scope) {
+    const source = metadataText(row.metadata, scope.key);
+    if (source === null || !scope.values.includes(source)) return false;
+  }
   const at = row.source_at?.getTime() ?? null;
   if (filters.after && (at === null || at < filters.after.getTime())) return false;
   if (filters.before && (at === null || at >= filters.before.getTime())) return false;

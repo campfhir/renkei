@@ -25,6 +25,7 @@ export default async function NewAgentPage(): Promise<React.ReactNode> {
       </div>
       <AgentBuilder
         tools={data.tools}
+        instances={data.instances}
         otherAgents={data.otherAgents}
         calendars={data.calendars}
         models={data.models}

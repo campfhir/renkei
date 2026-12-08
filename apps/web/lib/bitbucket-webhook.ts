@@ -5,15 +5,16 @@
  * delivery proves itself.
  *
  * The one way a Bitbucket webhook reaches Renkei is the workspace webhook
- * registered from the Targets page (lib/ci/workspace-webhook.ts). It is
- * created with the Bitbucket connector's webhook secret, so Bitbucket
- * signs each delivery: `X-Hub-Signature: sha256=<hex HMAC-SHA256 of the
+ * registered from the Targets page (lib/ci/workspace-webhook.ts), one for
+ * each workspace. It is created with a secret of that workspace's own, so
+ * Bitbucket signs each delivery: `X-Hub-Signature: sha256=<hex HMAC-SHA256 of the
  * raw body>`. A delivery without that signature is refused; a webhook
  * added by hand in Bitbucket's settings, carrying the secret itself in a
  * header or its address, is no longer taken.
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { isRecord } from '@renkei/guards';
 
 /**
  * The events acted on (apps/worker/src/handlers/pr-pipeline-events.ts): a
@@ -64,4 +65,25 @@ export function verifyBitbucketSignature(
   const right = Buffer.from(signatureHeader.trim().toLowerCase(), 'utf8');
   if (left.byteLength !== right.byteLength) return false;
   return timingSafeEqual(left, right);
+}
+
+/**
+ * The workspace a delivery says it is from, read before its signature is
+ * checked and used for one thing: picking the secret to check it against.
+ * A repository event names its workspace; a body that names none, or is
+ * not JSON, gives null.
+ */
+export function workspaceOfDelivery(rawBody: string): string | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return null;
+  }
+  const repository = isRecord(body) && isRecord(body.repository) ? body.repository : null;
+  if (!repository) return null;
+  const workspace = isRecord(repository.workspace) ? repository.workspace : {};
+  if (typeof workspace.slug === 'string' && workspace.slug) return workspace.slug;
+  const fullName = typeof repository.full_name === 'string' ? repository.full_name : '';
+  return fullName.includes('/') ? fullName.split('/')[0] || null : null;
 }

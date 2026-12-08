@@ -15,6 +15,7 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { createInstance } from '@renkei/connector-mirth';
 import { GET, PUT } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -76,6 +77,28 @@ describe('PUT /api/admin/connector-audience/:capabilityKey', () => {
     expect((await put('jira', { claimValues: many })).status).toBe(400);
     expect((await put('jira', {})).status).toBe(400);
     expect((await put('not-a-connector', { claimValues: [] })).status).toBe(404);
+  });
+
+  it('a Mirth server is a connector of its own: its audience is saved under its key', async () => {
+    const created = await createInstance({
+      name: 'Integration engine',
+      environment: 'prod',
+      baseUrl: 'https://mirth.example:8443',
+      tlsVerify: true,
+      caPem: undefined,
+      allowInsecureHttp: false,
+      enabled: true,
+    });
+    if (!created.ok) throw new Error('the server was not registered');
+    const key = `mirth:${created.val}`;
+    expect((await put(key, { claimValues: ['interface-team'] })).status).toBe(200);
+    expect(await stored(key)).toEqual({ claimValues: ['interface-team'] });
+    // The product's own audience is another matter.
+    expect(await stored('mirth')).toEqual({ claimValues: [] });
+  });
+
+  it('refuses a server nobody registered', async () => {
+    expect((await put('mirth:not-registered', { claimValues: [] })).status).toBe(404);
   });
 
   it('is an operator’s', async () => {

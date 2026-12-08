@@ -30,6 +30,7 @@ export {
   findOrg,
   validateOrg,
   takesChanges,
+  toolOffFor,
   type SalesforceOrg,
 } from './orgs';
 export {

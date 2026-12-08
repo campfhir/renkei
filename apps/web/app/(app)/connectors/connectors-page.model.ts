@@ -27,6 +27,13 @@ import {
   WEBEX_USER,
   ZOOM,
 } from '@renkei/provider-grants';
+import {
+  SERVER_PRODUCTS,
+  instanceKey,
+  parseInstanceKey,
+  type OrgProduct,
+  type ServerProduct,
+} from '@/lib/connectors/instance-keys';
 
 // ---------------------------------------------------------------------------
 // Scope ceilings
@@ -91,17 +98,16 @@ export function microsoftShownKeys(shown: ReadonlySet<string>): string[] {
 }
 
 /**
- * The Atlassian card's products. Jira and JSM share the 'jira' capability
- * key, so each is hosted only where the org registered its app too.
+ * The Atlassian products on the page. Jira is hosted only where the org
+ * registered its app.
  */
 export function atlassianProducts(
   shown: ReadonlySet<string>,
   enabledConfigs: ReadonlySet<string>
 ): { jira: boolean; jsm: boolean; jiraAdmin: boolean; confluence: boolean; bitbucket: boolean } {
-  const jiraShown = shown.has('jira');
   return {
-    jira: jiraShown && enabledConfigs.has('atlassian'),
-    jsm: jiraShown && enabledConfigs.has('atlassian-jsm'),
+    jira: shown.has('jira') && enabledConfigs.has('atlassian'),
+    jsm: shown.has('jsm'),
     jiraAdmin: shown.has('jira-admin'),
     confluence: shown.has('atlassian-confluence'),
     bitbucket: shown.has('atlassian-bitbucket'),
@@ -111,6 +117,7 @@ export function atlassianProducts(
 function atlassianCardShown(shown: ReadonlySet<string>): boolean {
   return (
     shown.has('jira') ||
+    shown.has('jsm') ||
     shown.has('jira-admin') ||
     shown.has('atlassian-confluence') ||
     shown.has('atlassian-bitbucket')
@@ -136,30 +143,11 @@ export function anyConnectorCard(shown: ReadonlySet<string>, mcpServerCount: num
     shown.has('powerbi') ||
     shown.has('zoom') ||
     shown.has('github') ||
-    shown.has('salesforce') ||
-    shown.has('salesforce-admin') ||
     hylandCardShown(shown) ||
     shown.has('fileshares') ||
-    shown.has('mirth') ||
-    shown.has('admanager') ||
+    [...shown].some((key) => parseInstanceKey(key) !== null) ||
     mcpServerCount > 0
   );
-}
-
-/**
- * Scopes the person asked Zoom for that the minted token does not carry.
- * Zoom silently drops a scope missing from the Marketplace app, and the
- * only other symptom is tools quietly not registering. A grant with no
- * recorded granted scopes claims no drift.
- */
-export function zoomMissingScopes(
-  grant:
-    | { requestedScopes: readonly string[] | null; grantedScopes: readonly string[] | null }
-    | undefined
-): string[] {
-  const granted = grant?.grantedScopes;
-  if (!granted) return [];
-  return (grant.requestedScopes ?? []).filter((scope) => !granted.includes(scope));
 }
 
 /** Whether a WebEx grant reads every space, not only the ones the person picks. */
@@ -178,16 +166,17 @@ export interface CardsInput {
   grants: ReadonlySet<string>;
   /** Connector configs the org switched on. */
   enabledConfigs: ReadonlySet<string>;
-  /** Per Salesforce kind on the page: its enabled orgs, and the person's connections (a null org is one since removed). */
+  /** Per Salesforce kind: its enabled orgs, and the person's connections (a null org is one since removed). Only orgs with a card (`shown`) get a row. */
   salesforce: readonly {
-    kindKey: string;
+    kindKey: OrgProduct;
     orgKeys: readonly string[];
     connectedOrgs: readonly (string | null)[];
   }[];
-  /** Per registered share / instance: whether the person connected it. */
+  /** Per registered share: whether the person connected it. */
   fileshares: readonly { connected: boolean }[];
-  mirth: readonly { connected: boolean }[];
-  admanager: readonly { connected: boolean }[];
+  /** Per registered server, in the page's order: whether the person connected it. Only those with a card (`shown`) get a row. */
+  mirth: readonly { id: string; connected: boolean }[];
+  admanager: readonly { id: string; connected: boolean }[];
   /** The remote MCP servers with a card on the page, in the page's order. */
   mcpServers: readonly { slug: string; authMode: string; connected: boolean }[];
   /** Whether the deployment runs the sandbox browser (its secrets card). */
@@ -195,7 +184,11 @@ export interface CardsInput {
 }
 
 export type SingleCardKey =
-  | 'atlassian'
+  | 'jira'
+  | 'jsm'
+  | 'jira-admin'
+  | 'atlassian-confluence'
+  | 'atlassian-bitbucket'
   | 'webex'
   | 'microsoft'
   | 'entra-developer'
@@ -203,10 +196,9 @@ export type SingleCardKey =
   | 'powerbi'
   | 'zoom'
   | 'github'
-  | 'hyland'
+  | 'onbase'
+  | 'onbase-admin'
   | 'fileshares'
-  | 'mirth'
-  | 'admanager'
   | 'browser-secrets';
 
 export type ConnectorCard =
@@ -214,24 +206,52 @@ export type ConnectorCard =
   | {
       kind: 'salesforce';
       key: string;
-      kindKey: string;
+      kindKey: OrgProduct;
       orgKey: string;
-      /** The kind's last org card carries the kind's remove link. */
-      last: boolean;
       needsAttention: boolean;
     }
   | { kind: 'salesforce-removed'; key: string; kindKey: string; needsAttention: true }
+  /** One Mirth or ADManager Plus server, a connector of its own; `key` is its capability key. */
+  | {
+      kind: 'instance';
+      key: string;
+      product: ServerProduct;
+      instanceId: string;
+      /** The first of its product on the page, which the product's tour points at. */
+      first: boolean;
+      needsAttention: boolean;
+    }
   /** One remote MCP server; `key` is its capability key, `mcp-<slug>`. */
   | { kind: 'mcp-server'; key: string; slug: string; needsAttention: boolean };
+
+/**
+ * The suite a card belongs to, for a link that names the suite
+ * (`#connector-atlassian`): it lands on the suite's first row.
+ */
+export function suiteOf(key: SingleCardKey): 'atlassian' | 'hyland' | null {
+  switch (key) {
+    case 'jira':
+    case 'jsm':
+    case 'jira-admin':
+    case 'atlassian-confluence':
+    case 'atlassian-bitbucket':
+      return 'atlassian';
+    case 'onbase':
+    case 'onbase-admin':
+      return 'hyland';
+    default:
+      return null;
+  }
+}
 
 /**
  * The page's cards in their fixed order, each tagged with whether it has
  * something a person added but never finished connecting.
  *
  * A single-grant card needs setup until it is connected. Microsoft is one
- * consent for every panel, so it too is simply "not connected". Atlassian
- * and Hyland need setup while any product they host is unconnected; file
- * shares, Mirth and AD Manager while any registered one is. A remote MCP
+ * consent for every panel, so it too is simply "not connected". Each
+ * Atlassian and Hyland product is a row of its own, on its own grant; file
+ * shares need setup while any registered one is unconnected. A remote MCP
  * server is a card of its own, and needs setup only where it signs each
  * person in and this one has not (an open server, or one on the
  * organization's credential, has nothing to finish). A connection to a Salesforce org since removed always does.
@@ -244,17 +264,15 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   const single = (key: SingleCardKey, needsAttention: boolean) =>
     cards.push({ kind: 'single', key, needsAttention });
 
-  if (atlassianCardShown(shown)) {
-    const products = atlassianProducts(shown, input.enabledConfigs);
-    single(
-      'atlassian',
-      (products.jira && missing(ATLASSIAN)) ||
-        (products.jsm && missing(ATLASSIAN_JSM)) ||
-        (products.jiraAdmin && missing(ATLASSIAN_ADMIN)) ||
-        (products.confluence && missing(ATLASSIAN_CONFLUENCE)) ||
-        (products.bitbucket && missing(ATLASSIAN_BITBUCKET))
-    );
-  }
+  // The Atlassian products are five separate apps and grants: a row each.
+  // A Jira the org has not set up keeps its row, to say so and to be
+  // removed from.
+  const atlassian = atlassianProducts(shown, input.enabledConfigs);
+  if (shown.has('jira')) single('jira', atlassian.jira && missing(ATLASSIAN));
+  if (atlassian.jsm) single('jsm', missing(ATLASSIAN_JSM));
+  if (atlassian.jiraAdmin) single('jira-admin', missing(ATLASSIAN_ADMIN));
+  if (atlassian.confluence) single('atlassian-confluence', missing(ATLASSIAN_CONFLUENCE));
+  if (atlassian.bitbucket) single('atlassian-bitbucket', missing(ATLASSIAN_BITBUCKET));
   if (shown.has('webex')) single('webex', missing(WEBEX_USER));
   if (microsoftShownKeys(shown).length > 0) single('microsoft', missing(MICROSOFT));
   if (shown.has('entra-developer')) single('entra-developer', missing(ENTRA_DEVELOPER));
@@ -264,16 +282,18 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
   if (shown.has('github')) single('github', missing(GITHUB));
 
   for (const { kindKey, orgKeys, connectedOrgs } of input.salesforce) {
-    orgKeys.forEach((orgKey, index) =>
+    // An org each, a connector of its own, added and removed alone.
+    for (const orgKey of orgKeys) {
+      const key = instanceKey(kindKey, orgKey);
+      if (!shown.has(key)) continue;
       cards.push({
         kind: 'salesforce',
-        key: `${kindKey}:${orgKey}`,
+        key,
         kindKey,
         orgKey,
-        last: index === orgKeys.length - 1,
         needsAttention: !connectedOrgs.includes(orgKey),
-      })
-    );
+      });
+    }
     if (connectedOrgs.includes(null)) {
       cards.push({
         kind: 'salesforce-removed',
@@ -284,18 +304,26 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
     }
   }
 
-  if (hylandCardShown(shown)) {
-    single(
-      'hyland',
-      (shown.has('onbase') && missing(ONBASE)) ||
-        (shown.has('onbase-admin') && missing(ONBASE_ADMIN))
-    );
-  }
+  if (shown.has('onbase')) single('onbase', missing(ONBASE));
+  if (shown.has('onbase-admin')) single('onbase-admin', missing(ONBASE_ADMIN));
   const anyUnconnected = (rows: readonly { connected: boolean }[]) =>
     rows.some((row) => !row.connected);
   if (shown.has('fileshares')) single('fileshares', anyUnconnected(input.fileshares));
-  if (shown.has('mirth')) single('mirth', anyUnconnected(input.mirth));
-  if (shown.has('admanager')) single('admanager', anyUnconnected(input.admanager));
+  // A server each, a connector of its own: one may be connected while
+  // another still needs setting up, and each is added and removed alone.
+  for (const product of SERVER_PRODUCTS) {
+    const servers = input[product].filter((server) => shown.has(instanceKey(product, server.id)));
+    servers.forEach((server, index) =>
+      cards.push({
+        kind: 'instance',
+        key: instanceKey(product, server.id),
+        product,
+        instanceId: server.id,
+        first: index === 0,
+        needsAttention: !server.connected,
+      })
+    );
+  }
   for (const server of input.mcpServers) {
     cards.push({
       kind: 'mcp-server',

@@ -23,7 +23,6 @@ export default function BitbucketConnector({
   displayName,
   ceiling,
   priorScopes,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
@@ -31,19 +30,13 @@ export default function BitbucketConnector({
   ceiling: string[];
   /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /**
-   * Rendered inside the Atlassian suite card rather than as a card of its
-   * own. Affects presentation only — the connect and disconnect controls
-   * stay here, on the product they act on.
-   */
-  nested?: boolean;
 }) {
   const authorizePath = `/api/atlassian-bitbucket/authorize`;
 
   return (
-    <ConnectorShell nested={nested} anchor="card-bitbucket">
+    <ConnectorShell anchor="card-bitbucket">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           <ConnectorIcon capabilityKey="atlassian-bitbucket" label="Bitbucket" size={20} />
           Bitbucket
         </ConnectorHeading>

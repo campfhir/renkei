@@ -20,7 +20,7 @@
  * box above the list narrows it by name as you type.
  */
 
-import { useEffect, useReducer, useState } from 'react';
+import React, { useEffect, useReducer, useState } from 'react';
 import Modal from '@/components/modal';
 import ConnectorIcon from '@/components/connector-icon';
 import { Icon, ICONS } from '@/components/icons';
@@ -34,6 +34,7 @@ import {
   connectorLabel,
   optionLabel,
   effectiveTools,
+  instanceChecked,
   explanation as explanationFor,
   footer as footerFor,
   hasConnectors,
@@ -43,6 +44,7 @@ import {
   missingLocked as missingLockedFor,
   needsConnectors,
   saveDefaultConnectors,
+  toggledInstance,
   toggledTools,
   toolsDialogReducer,
   triggerCount,
@@ -239,37 +241,62 @@ export default function ToolsDialog({
                 list.rows.map((option) => {
                   const isLocked = isLockedKey(model, option.key);
                   return (
-                    <label
-                      key={option.key}
-                      title={isLocked ? 'Always on in a code project' : undefined}
-                      className={`flex items-center gap-2 rounded px-2 py-1.5 ${
-                        isLocked ? 'cursor-default' : 'hover:bg-gray-100 dark:hover:bg-gray-800'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={effective.has(option.key)}
-                        disabled={isLocked}
-                        aria-label={
-                          isLocked
-                            ? `${optionLabel(option)} (always on in a code project)`
-                            : undefined
-                        }
-                        onChange={(event) =>
-                          onChange(toggledTools(state, model, option.key, event.target.checked))
-                        }
-                      />
-                      <ConnectorIcon
-                        capabilityKey={option.key}
-                        label={optionLabel(option)}
-                        size={16}
-                      />
-                      <span className="flex-1">{optionLabel(option)}</span>
-                      {isLocked ? (
-                        <Icon path={ICONS.lock} className="h-3.5 w-3.5 text-gray-400" />
-                      ) : null}
-                      <span className="text-xs text-gray-400">{option.count}</span>
-                    </label>
+                    <React.Fragment key={option.key}>
+                      <label
+                        title={isLocked ? 'Always on in a code project' : undefined}
+                        className={`flex items-center gap-2 rounded px-2 py-1.5 ${
+                          isLocked ? 'cursor-default' : 'hover:bg-gray-100 dark:hover:bg-gray-800'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={effective.has(option.key)}
+                          disabled={isLocked}
+                          aria-label={
+                            isLocked
+                              ? `${optionLabel(option)} (always on in a code project)`
+                              : undefined
+                          }
+                          onChange={(event) =>
+                            onChange(toggledTools(state, model, option.key, event.target.checked))
+                          }
+                        />
+                        <ConnectorIcon
+                          capabilityKey={option.key}
+                          label={optionLabel(option)}
+                          size={16}
+                        />
+                        <span className="flex-1">{optionLabel(option)}</span>
+                        {isLocked ? (
+                          <Icon path={ICONS.lock} className="h-3.5 w-3.5 text-gray-400" />
+                        ) : null}
+                        <span className="text-xs text-gray-400">{option.count}</span>
+                      </label>
+                      {effective.has(option.key) &&
+                        option.instances?.map((instance) => (
+                          <label
+                            key={instance.key}
+                            className="flex items-center gap-2 rounded py-1 pl-8 pr-2 text-xs hover:bg-gray-100 dark:hover:bg-gray-800"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={instanceChecked(effective, option, instance.key)}
+                              onChange={(event) =>
+                                onChange(
+                                  toggledInstance(
+                                    state,
+                                    model,
+                                    option,
+                                    instance.key,
+                                    event.target.checked
+                                  )
+                                )
+                              }
+                            />
+                            <span className="flex-1">{instance.label}</span>
+                          </label>
+                        ))}
+                    </React.Fragment>
                   );
                 })
               )}

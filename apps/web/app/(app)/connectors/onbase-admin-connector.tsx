@@ -19,20 +19,18 @@ import { buttonClass } from '@renkei/ui';
 export default function OnBaseAdminConnector({
   connected,
   displayName,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
-  nested?: boolean;
 }) {
   return (
-    <ConnectorShell nested={nested} anchor="card-onbase-admin">
+    <ConnectorShell anchor="card-onbase-admin">
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           {/* Resolves to the same Hyland mark as OnBase via connector-logos'
               LOGO_FILE map — same vendor/product, its Administration surface. */}
           <ConnectorIcon capabilityKey="onbase-admin" label="OnBase Administration" size={20} />
-          OnBase Administration (your account)
+          OnBase Administration
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>

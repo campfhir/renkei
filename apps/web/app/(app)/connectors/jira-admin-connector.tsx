@@ -28,7 +28,6 @@ export default function JiraAdminConnector({
   templatesHref,
   pendingChanges,
   apiTokenFor,
-  nested = false,
 }: {
   connected: boolean;
   displayName: string | null;
@@ -47,19 +46,28 @@ export default function JiraAdminConnector({
    * API's only key, since it refuses OAuth apps — or null for none.
    */
   apiTokenFor: string | null;
-  /**
-   * Rendered inside the Atlassian suite card rather than as a card of its
-   * own. Presentation only: the connect and disconnect controls stay here,
-   * on the product they act on.
-   */
-  nested?: boolean;
 }) {
   const authorizePath = `/api/atlassian-admin/authorize`;
 
+  const changesLink = (
+    <Link
+      href={changesHref}
+      data-testid="jira-admin-changes-link"
+      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+    >
+      {pendingChanges > 0
+        ? `${pendingChanges} proposed ${pendingChanges === 1 ? 'change' : 'changes'} waiting for review`
+        : 'Proposed changes'}
+    </Link>
+  );
+
   return (
-    <ConnectorShell nested={nested} anchor="card-jira-admin">
+    <ConnectorShell
+      anchor="card-jira-admin"
+      summary={connected && pendingChanges > 0 ? changesLink : undefined}
+    >
       <div className="flex items-center justify-between gap-4">
-        <ConnectorHeading nested={nested}>
+        <ConnectorHeading>
           <ConnectorIcon capabilityKey="jira-admin" label="Jira Administration" size={20} />
           Jira Administration
         </ConnectorHeading>
@@ -93,15 +101,7 @@ export default function JiraAdminConnector({
 
       {connected && (
         <p className="mt-2 text-sm">
-          <Link
-            href={changesHref}
-            data-testid="jira-admin-changes-link"
-            className="font-medium text-blue-700 hover:underline dark:text-blue-400"
-          >
-            {pendingChanges > 0
-              ? `${pendingChanges} proposed ${pendingChanges === 1 ? 'change' : 'changes'} waiting for review`
-              : 'Proposed changes'}
-          </Link>
+          {changesLink}
           <span aria-hidden="true" className="px-2 text-gray-400">
             ·
           </span>

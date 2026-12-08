@@ -473,8 +473,7 @@ export function categoryLabel(category: string): { label: string; hint: string |
 
 /**
  * The connectors the form lists, each with the categories its acts fall
- * into. One row per capability key (Jira and Jira Service Management share
- * one, and two rows would be two switches for one thing); 'other' is
+ * into. One row per capability key; 'other' is
  * always offered, as the catch-all; a connector with no curated acts is
  * left out — there is nothing to decide yet. Categories in `order`.
  */

@@ -15,6 +15,7 @@ import {
   IconButton,
   Input,
   MenuItem,
+  MultiSelect,
   Notice,
   Select,
   badgeClass,
@@ -208,5 +209,47 @@ describe('a notice', () => {
   it('announces an error as it appears, and plain information politely', () => {
     expect(html(<Notice tone="error">Could not save.</Notice>)).toContain('role="alert"');
     expect(html(<Notice>Saved.</Notice>)).toContain('role="status"');
+  });
+});
+
+describe('a multi-select box', () => {
+  const options = [
+    { id: 'jira', label: 'Jira', note: '2 results' },
+    { id: 'notes', label: 'My notes' },
+  ];
+
+  it('says everything is included while nothing is chosen, with its list closed', () => {
+    const markup = html(
+      <MultiSelect
+        label="Sources"
+        options={options}
+        chosen={[]}
+        onChange={() => {}}
+        placeholder="All sources"
+        addHint="Add a source"
+      />
+    );
+    expect(markup).toContain('placeholder="All sources"');
+    expect(markup).toContain('role="combobox"');
+    expect(markup).toContain('aria-label="Sources"');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).not.toContain('type="checkbox"');
+  });
+
+  it('shows what is chosen as pills that say what a press on them does', () => {
+    const markup = html(
+      <MultiSelect
+        label="Sources"
+        options={options}
+        chosen={['notes']}
+        onChange={() => {}}
+        placeholder="All sources"
+        addHint="Add a source"
+      />
+    );
+    expect(markup).toContain('aria-label="Remove My notes"');
+    expect(markup).toContain(chipClass());
+    expect(markup).toContain('placeholder="Add a source"');
+    expect(markup).not.toContain('aria-label="Remove Jira"');
   });
 });

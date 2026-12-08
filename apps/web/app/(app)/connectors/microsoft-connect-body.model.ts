@@ -137,22 +137,9 @@ export function reauthorize(
       }
     : {
         label: 'Re-authorize',
-        hint: 'Re-authorizing sends your current selections as one consent. Nothing already indexed is removed.',
+        hint: 'Re-authorizing sends your current selections as one consent.',
         emphasized: false,
       };
-}
-
-/**
- * SharePoint's library picker needs Sites.Read.All on the grant: without
- * it listing sites and the background sweep can only end in a 403. A grant
- * from before scopes were recorded is offered it, and the picker's own
- * error does the explaining.
- */
-export function offersSharePointWatches(context: MicrosoftContext): boolean {
-  return (
-    context.connected &&
-    (context.priorScopes === null || context.priorScopes.includes('Sites.Read.All'))
-  );
 }
 
 /** The disconnect's refusal words, or "Could not disconnect". */

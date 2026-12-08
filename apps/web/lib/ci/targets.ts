@@ -37,7 +37,10 @@ export interface HostRead {
 
 export interface TargetsPage {
   accounts: AccountsView;
+  /** Each host as a whole: Bitbucket's is its workspaces together. */
   hosts: { bitbucket: HostRead; github: HostRead };
+  /** What each Bitbucket workspace's account could read, in the accounts' order. */
+  workspaces: (HostRead & { workspace: string })[];
   targets: TargetView[];
   /** Runners no target takes. */
   loose: Runner[];
@@ -72,6 +75,22 @@ function hostRead(connected: boolean, read: RunnersRead | null): HostRead {
     : { connected, readAt: null, error: read.error, count: 0 };
 }
 
+/**
+ * Bitbucket as one host: its workspaces' runners together, read as of the
+ * one read longest ago, and failing only when no workspace could be read
+ * (each workspace says for itself what went wrong with it).
+ */
+function bitbucketAsOne(workspaces: readonly HostRead[]): HostRead {
+  if (workspaces.length === 0) return { connected: false, readAt: null, error: null, count: 0 };
+  const read = workspaces.filter((workspace) => workspace.readAt !== null);
+  return {
+    connected: true,
+    readAt: read.map((workspace) => workspace.readAt ?? '').sort()[0] ?? null,
+    error: read.length === 0 ? (workspaces[0].error ?? null) : null,
+    count: workspaces.reduce((sum, workspace) => sum + workspace.count, 0),
+  };
+}
+
 /** Everything the Targets page shows; `fresh` reads the runners again rather than from the minute's cache. */
 export async function targetsPage(
   options: { fresh?: boolean } = {}
@@ -80,20 +99,25 @@ export async function targetsPage(
   if (!accounts.ok) return { error: accounts.error };
   if (!view.ok) return { error: view.error };
   const { bitbucket, github } = accounts.value;
-  const [bitbucketRead, githubRead] = await Promise.all([
-    bitbucket ? readBitbucketRunners(bitbucket, options) : Promise.resolve(null),
+  const [bitbucketReads, githubRead] = await Promise.all([
+    Promise.all(bitbucket.map((account) => readBitbucketRunners(account, options))),
     github?.privateKey ? readGithubRunners(github, options) : Promise.resolve(null),
   ]);
   const runners = [
-    ...(bitbucketRead?.ok ? bitbucketRead.runners : []),
+    ...bitbucketReads.flatMap((read) => (read.ok ? read.runners : [])),
     ...(githubRead?.ok ? githubRead.runners : []),
   ];
+  const workspaces = bitbucket.map((account, index) => ({
+    workspace: account.workspace,
+    ...hostRead(true, bitbucketReads[index]),
+  }));
   return {
     accounts: view.value,
     hosts: {
-      bitbucket: hostRead(Boolean(bitbucket), bitbucketRead),
+      bitbucket: bitbucketAsOne(workspaces),
       github: hostRead(Boolean(github?.privateKey), githubRead),
     },
+    workspaces,
     targets: list.map((target) => {
       const health = targetHealth(target, runners);
       return { ...target, runners: health.byHost, online: health.online, total: health.total };

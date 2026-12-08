@@ -68,13 +68,14 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'contentWatches.resetForRebuild',
-    name: 'cursor and tallies cleared, syncing again; others untouched',
+    name: 'cursor and tallies cleared, syncing again, on every row of the source; other sources untouched',
     fixture,
     run: async (store) => [
       await store.contentWatches.resetForRebuild(id(1)),
       await store.contentWatches.resetForRebuild(id(9)),
       await store.contentWatches.findForSubject('ann', 'jira', 'OPS'),
       await store.contentWatches.findForSubject('bob', 'jira', 'OPS'),
+      await store.contentWatches.findForSubject('ann', 'jira', 'ENG'),
     ],
   },
   {
@@ -90,7 +91,7 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'contentWatches.watch',
-    name: 're-enables an existing watch; a new one inherits the newest sibling cursor',
+    name: 're-enables an existing watch; a new one takes the source’s state from a sibling',
     fixture,
     run: async (store) => {
       const reEnabled = await store.contentWatches.watch(
@@ -105,6 +106,11 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         { subject: 'cy', accountId: 'acct-c' },
         { ...space('ENG'), scopeLabel: null }
       );
+      // A project someone else has read: the newcomer starts where it stands.
+      const joined = await store.contentWatches.watch(
+        { subject: 'cy', accountId: 'acct-c' },
+        { provider: 'jira', scopeType: 'project', scopeKey: 'FIN', scopeLabel: 'Finance' }
+      );
       const brandNew = await store.contentWatches.watch(
         { subject: 'cy', accountId: 'acct-c' },
         { ...space('NEW'), scopeLabel: 'New' }
@@ -113,27 +119,15 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         reEnabled,
         again,
         fresh,
+        joined,
         brandNew,
         ann: await rows(store, 'ann'),
         cy: await rows(store, 'cy'),
+        cyJira: (await store.contentWatches.list('cy', 'jira')).map(
+          ({ id: _id, ...watch }) => watch
+        ),
       };
     },
-  },
-  {
-    method: 'contentWatches.repair',
-    name: 'every owner’s watch on the scope, rebound and never-synced',
-    fixture,
-    run: async (store) => [
-      await store.contentWatches.repair({ subject: 'cy', accountId: 'acct-c' }, space('OPS')),
-      await store.contentWatches.repair({ subject: 'cy', accountId: 'acct-c' }, space('NONE')),
-      // Two owners on one scope collapse onto one key: refused, as the unique index does.
-      await store.contentWatches.repair({ subject: 'cy', accountId: 'acct-c' }, space('ENG')).then(
-        (count) => count,
-        (error: { code?: string }) => error.code
-      ),
-      await rows(store, 'cy'),
-      await rows(store, 'ann'),
-    ],
   },
   {
     method: 'contentWatches.disable',
@@ -146,6 +140,24 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
       await rows(store, 'ann'),
       await rows(store, 'bob'),
     ],
+  },
+  {
+    method: 'contentWatches.remove',
+    name: 'the subject’s watch goes, enabled or not, and says how many are left on the scope',
+    fixture,
+    run: async (store) => {
+      const ops = { provider: 'jira', scopeType: 'project', scopeKey: 'OPS' };
+      return [
+        await store.contentWatches.remove('ann', ops),
+        await store.contentWatches.remove('ann', ops),
+        await store.contentWatches.remove('bob', ops),
+        // A stopped watch goes too.
+        await store.contentWatches.remove('ann', space('ENG')),
+        await store.contentWatches.remove('ann', space('NOPE')),
+        (await store.contentWatches.listForSubject('ann')).map((watch) => watch.scopeKey),
+        await store.contentWatches.listForSubject('bob'),
+      ];
+    },
   },
   {
     method: 'contentWatches.objectCounts',
@@ -196,7 +208,7 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'contentWatches.recordRound',
-    name: 'cursor, run count added to the total, status, failure cleared; others untouched',
+    name: 'cursor, run count added to the total, status, failure cleared, on every row of the source',
     fixture,
     run: async (store) => {
       await store.contentWatches.recordRound(id(1), {
@@ -213,45 +225,76 @@ export const contentWatchScenarios: Scenario<DataStore>[] = [
         const state = await store.contentWatches.getSyncState(id(n));
         return state ? { ...state, lastSyncedAt: state.lastSyncedAt !== null } : null;
       };
-      return [await view(1), await view(2), await view(5)];
+      return [await view(1), await view(2), await view(5), await view(3)];
     },
   },
   {
     method: 'contentWatches.restartCursor',
-    name: 'cursor dropped and syncing, tallies kept, that watch only',
+    name: 'cursor dropped and syncing, tallies kept, on every row of the source',
     fixture,
     run: async (store) => {
       await store.contentWatches.restartCursor(id(1));
       return [
         await store.contentWatches.getSyncState(id(1)),
         await store.contentWatches.getSyncState(id(5)),
+        await store.contentWatches.getSyncState(id(3)),
       ];
     },
   },
   {
     method: 'contentWatches.listDue',
-    name: 'enabled, never synced first then stalest, anyone’s; limited; none due',
+    name: 'one entry a source, never synced first then stalest, its readers in the order to try; limited; none due',
     fixture: {
       content_watches: [
         ...fixture.content_watches,
         watch(6, 'bob', 'sharepoint', 'drive-1', { last_synced_at: at(10), cursor: 'delta-1' }),
         watch(7, 'cy', 'jira', 'NEW', { scope_label: 'New' }),
         watch(8, 'cy', 'jira', 'LATE', { last_synced_at: at(50) }),
+        // Three people on one project: a failed connection goes behind the
+        // others, the longest-failed of two first, and a stopped watch reads nothing.
+        watch(9, 'ann', 'jira', 'TEAM', { reader_failed_at: at(20), cursor: 'c-1' }),
+        watch(10, 'bob', 'jira', 'TEAM', { reader_failed_at: at(5), cursor: 'c-1' }),
+        watch(11, 'cy', 'jira', 'TEAM', { cursor: 'c-1', scope_label: 'Team' }),
+        watch(12, 'dee', 'jira', 'TEAM', { enabled: false }),
+        // Nobody has it switched on: not read at all.
+        watch(13, 'dee', 'jira', 'OFF', { enabled: false }),
+        // Read lately by one row: the row added since does not make it due.
+        watch(14, 'dee', 'jira', 'LATE'),
       ],
     },
     run: async (store) => [
       await store.contentWatches.listDue(new Date(at(40)), 10),
       await store.contentWatches.listDue(new Date(at(40)), 3),
-      (await store.contentWatches.listDue(new Date(at(0)), 10)).map((w) => w.id),
+      (await store.contentWatches.listDue(new Date(at(0)), 10)).map((source) => source.scopeKey),
     ],
   },
   {
+    method: 'contentWatches.recordReaderFailure',
+    name: 'that watch goes behind the source’s other readers; an unknown id changes nothing',
+    fixture,
+    run: async (store) => {
+      const readers = async () =>
+        (await store.contentWatches.listDue(new Date(at(59)), 10))
+          .filter((source) => source.scopeKey === 'OPS')
+          .map((source) => source.readers);
+      const before = await readers();
+      await store.contentWatches.recordReaderFailure(id(1));
+      await store.contentWatches.recordReaderFailure(id(99));
+      const after = await readers();
+      return [before, after];
+    },
+  },
+  {
     method: 'contentWatches.recordSyncFailure',
-    name: 'error status and message, synced now; other watches untouched',
+    name: 'error status and message, synced now, on every row of the source; other sources untouched',
     fixture,
     run: async (store) => {
       await store.contentWatches.recordSyncFailure(id(3), 'token revoked');
       await store.contentWatches.recordSyncFailure(id(99), 'nobody');
+      await store.contentWatches.recordSyncFailure(id(5), 'nobody could read it');
+      const bob = await store.contentWatches.findForSubject('bob', 'jira', 'OPS');
+      const ann = await store.contentWatches.findForSubject('ann', 'jira', 'OPS');
+      if (ann?.lastError !== bob?.lastError) throw new Error('the source’s rows differ');
       return (await store.contentWatches.listForSubject('ann')).map((w) => ({
         id: w.id,
         syncStatus: w.syncStatus,

@@ -41,6 +41,7 @@ const UAT: SalesforceConnectorRow = {
   excludedFields: ['Contact.Diagnosis__c', 'Contact.Ssn__c'],
   hideRestricted: false,
   productionChanges: false,
+  disabledTools: [],
   hasClientSecret: true,
 };
 
@@ -165,6 +166,15 @@ describe('a new connector', () => {
       hideRestricted: false,
     });
     expect(sortedScopes(body)).toEqual(['sf-records-read', 'sf-records-write', 'sf-reports']);
+  });
+
+  it('sends the tools that are off in this org once they are read, and says nothing of them before', () => {
+    const state = editor({ kind: CRM, existing: UAT });
+    expect(saveBody(CRM, UAT, state)).not.toHaveProperty('disabledTools');
+    expect(saveBody(CRM, UAT, state, ['salesforce_query']).disabledTools).toEqual([
+      'salesforce_query',
+    ]);
+    expect(saveBody(CRM, UAT, state, []).disabledTools).toEqual([]);
   });
 });
 

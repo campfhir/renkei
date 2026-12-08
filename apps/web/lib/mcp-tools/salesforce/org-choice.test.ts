@@ -20,6 +20,7 @@ const org = (key: string, sandbox: boolean, enabled = true): SalesforceOrg => ({
   scopes: ['sf-records-read', 'sf-records-write'],
   policy: EMPTY_POLICY,
   productionChanges: false,
+  disabledTools: [],
 });
 const connection = (connector: string, scopes: string[]): SalesforceConnection => ({
   accountId: `00D/${connector}`,
@@ -98,5 +99,30 @@ describe('chooseConnection', () => {
     expect(chooseConnection(orgs, connections, 'prod', ['__unmapped__'])).toMatchObject({
       ok: false,
     });
+  });
+
+  it('refuses a tool the org’s admin switched off there, and takes it in the org beside it', () => {
+    const picky = [
+      {
+        ...org('prod', false),
+        disabledTools: ['salesforce_query', 'salesforce_delete_records_preview'],
+      },
+      org('uat', true),
+    ];
+    const connections = [
+      connection('prod', ['sf-records-read', 'sf-records-write']),
+      connection('uat', ['sf-records-read']),
+    ];
+    const choose = (ref: string, tool: string) =>
+      chooseConnection(picky, connections, ref, ['sf-records-read'], 'Salesforce', true, tool);
+    expect(choose('prod', 'salesforce_query')).toEqual({
+      ok: false,
+      error: 'Your organization has switched salesforce_query off for Salesforce PROD.',
+    });
+    expect(choose('uat', 'salesforce_query')).toMatchObject({ ok: true });
+    expect(choose('prod', 'salesforce_get_record')).toMatchObject({ ok: true });
+    // A card drawn before its preview was switched off confirms nothing.
+    expect(choose('prod', 'salesforce_delete_records_confirm')).toMatchObject({ ok: false });
+    expect(choose('uat', 'salesforce_delete_records_confirm')).toMatchObject({ ok: true });
   });
 });

@@ -66,6 +66,8 @@
  *    never reach a state a full update could not.
  */
 
+import { connectedInstances } from '@/lib/connectors/connected-instances';
+import { instanceOn, withoutInstances } from '@/lib/connectors/instance-keys';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { getDataStore } from '@renkei/db';
@@ -242,6 +244,33 @@ async function agentAccessFor(
 /** The instructions, verbatim, or a note that there are none yet. */
 function instructionsOf(instructions: string): string {
   return instructions.trim() ? instructions : '(no instructions yet)';
+}
+
+/**
+ * The servers and orgs of a connector the agent has a tool of, where its
+ * owner is connected to more than one: which it may reach, by name and key
+ * (the key is what agent_patch's removeServers takes). Nothing when there
+ * is no choice to speak of.
+ */
+async function serverLines(
+  ownerSubject: string,
+  agent: { tools: string[]; connectorInstances: string[] }
+): Promise<string[]> {
+  const offered = await connectedInstances(ownerSubject);
+  const lines: string[] = [];
+  for (const [product, servers] of offered) {
+    if (
+      servers.length < 2 ||
+      !agent.tools.some((tool) => tool.startsWith(`${product.replace('-', '_')}_`))
+    )
+      continue;
+    const all = servers.map((server) => server.key);
+    for (const server of servers) {
+      const on = instanceOn(agent.connectorInstances, all, server.key);
+      lines.push(`- ${server.label} (${server.key}): ${on ? 'may reach' : 'kept away from'}`);
+    }
+  }
+  return lines.length > 0 ? ['', 'Servers and orgs:', ...lines] : [];
 }
 
 /** The tool selection, one per line, or a note that there is none. */
@@ -526,6 +555,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
               guardrails: agent.guardrails,
               canAskQuestions: agent.canAskQuestions,
               allowedActions: agent.allowedActions,
+              connectorInstances: agent.connectorInstances,
               llmModelId: agent.llmModelId,
             }),
           },
@@ -561,6 +591,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // finalize query that actually fires them.
       const chained = await getDataStore().agents.listChainedAfter(agent.id, access.ownerSubject);
 
+      const servers = await serverLines(access.ownerSubject, agent);
+
       const lines = [
         `${agent.name} — ${agent.enabled ? 'ON' : 'off'} (agentId: ${agent.id})`,
         ...(agent.description ? ['', agent.description] : []),
@@ -570,6 +602,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         '',
         'Tools:',
         ...toolListLines(agent.tools),
+        ...servers,
         ...(agent.guardrails ? ['', 'Standing guardrails:', agent.guardrails] : []),
         '',
         `Can ask you questions: ${agent.canAskQuestions ? 'yes' : 'no'}`,
@@ -2274,6 +2307,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       guardrails: typeof args.guardrails === 'string' ? args.guardrails : null,
       canAskQuestions: args.canAskQuestions === true,
       allowedActions: Array.isArray(args.allowedActions) ? args.allowedActions : [],
+      // Chosen in the builder, never by a model: an edit here carries the
+      // agent's own through (the callers below hand it in).
+      connectorInstances: Array.isArray(args.connectorInstances) ? args.connectorInstances : [],
     });
   }
 
@@ -2542,6 +2578,14 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
             'The [act] tools it runs without asking you, replacing the list it has (where the ' +
               "org's policy allows; never a tool the organization locks)"
           ),
+        removeServers: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'Servers or orgs to keep this agent away from, by the key agent_get_description lists ' +
+              '(mirth:<id>, salesforce:<org>). This only ever narrows: giving one back is done ' +
+              'in the builder, by its owner.'
+          ),
         keepEnabled: z
           .boolean()
           .optional()
@@ -2579,6 +2623,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         'canAskQuestions',
         'allowedActions',
         'llmModelId',
+        'removeServers',
       ];
       if (!fields.some(given) && args.keepEnabled === undefined) {
         return errText(`Nothing to change — send at least one of ${fields.join(', ')}.`);
@@ -2616,6 +2661,29 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         triggers = patched.triggers;
       }
 
+      let connectorInstances = agent.connectorInstances;
+      if (given('removeServers')) {
+        const offered = await connectedInstances(access.ownerSubject);
+        const narrowed = withoutInstances(
+          connectorInstances,
+          Object.fromEntries(
+            [...offered].map(([product, list]) => [product, list.map((entry) => entry.key)])
+          ),
+          names(args.removeServers)
+        );
+        if (!narrowed.ok) {
+          return errText(
+            narrowed.why === 'unknown'
+              ? `${narrowed.key} is not a server or org this agent's owner is connected to.`
+              : narrowed.why === 'off'
+                ? `This agent is already kept away from ${narrowed.key}.`
+                : `${narrowed.key} is the last one this agent can reach there. To stop it ` +
+                  'reaching any, remove the tools instead (removeTools).'
+          );
+        }
+        connectorInstances = narrowed.named;
+      }
+
       // enabled is never RAISED here, exactly as in agent_update.
       const enabled = agent.enabled && args.keepEnabled !== false;
       // Everything the caller left out is the agent as stored, and the whole
@@ -2632,6 +2700,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           guardrails: given('guardrails') ? args.guardrails : agent.guardrails,
           canAskQuestions: given('canAskQuestions') ? args.canAskQuestions : agent.canAskQuestions,
           allowedActions: given('allowedActions') ? args.allowedActions : agent.allowedActions,
+          connectorInstances,
         },
         enabled
       );
@@ -2645,6 +2714,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         ...(given('guardrails') ? ['guardrails'] : []),
         ...(given('canAskQuestions') ? ['canAskQuestions'] : []),
         ...(given('allowedActions') ? ['allowedActions'] : []),
+        ...(given('removeServers') ? ['servers'] : []),
         ...(given('llmModelId') ? ['model'] : []),
         ...(agent.enabled && !enabled ? ['turned off'] : []),
       ].join(', ');
@@ -2746,7 +2816,10 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // enabled is never RAISED here: an off agent stays off; an on agent
       // stays on (the owner armed it knowingly) unless keepEnabled:false.
       const enabled = agent.enabled && args.keepEnabled !== false;
-      const parsed = parseDefinition(args, enabled);
+      const parsed = parseDefinition(
+        { ...args, connectorInstances: agent.connectorInstances },
+        enabled
+      );
       if ('error' in parsed) return errText(parsed.error);
 
       const dryRun = args.confirm !== true;

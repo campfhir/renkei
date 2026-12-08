@@ -21,6 +21,7 @@ const ACCOUNT: BitbucketAccount = {
   email: '',
   clientId: '',
   token: 'workspace-token',
+  webhookSecret: '',
 };
 
 interface Call {

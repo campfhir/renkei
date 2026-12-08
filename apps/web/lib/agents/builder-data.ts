@@ -17,6 +17,7 @@ import { listAgents } from '@/lib/agents/store';
 import { listChatModels } from '@/lib/chat/models';
 import { loadCalendarOptions } from '@/lib/schedule-calendars';
 import { logger } from '@/lib/logger';
+import { connectedInstances, type ConnectedInstance } from '@/lib/connectors/connected-instances';
 import { whoIs } from '@/lib/log-actor';
 
 export interface BuilderData {
@@ -33,6 +34,11 @@ export interface BuilderData {
   /** The organization's locked high-risk tools: they always wait, whatever the agent is allowed. */
   lockedTools: string[];
   /**
+   * The servers and orgs the owner is connected to, by connector: the
+   * agent can be kept to some of a connector's (connected-instances.ts).
+   */
+  instances: Record<string, ConnectedInstance[]>;
+  /**
    * The org's holiday calendars, DATES INCLUDED: the schedule editor's
    * live next-run preview computes client-side with the same function the
    * server uses, so it needs the real blackout dates, not just names.
@@ -44,8 +50,9 @@ export async function loadBuilderData(
   subject: string,
   excludeAgentId?: string
 ): Promise<BuilderData> {
-  const [tools, agents, modelRows, settings, calendars] = await Promise.all([
+  const [tools, instances, agents, modelRows, settings, calendars] = await Promise.all([
     listAvailableTools(subject),
+    connectedInstances(subject),
     listAgents(subject),
     // An agent runs on a chat model; an image generation model cannot answer.
     listChatModels().catch(async (error: unknown) => {
@@ -75,6 +82,7 @@ export async function loadBuilderData(
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
   return {
     tools,
+    instances: Object.fromEntries(instances),
     otherAgents: agents
       .filter((agent) => agent.id !== excludeAgentId)
       .map((agent) => ({ id: agent.id, name: agent.name })),

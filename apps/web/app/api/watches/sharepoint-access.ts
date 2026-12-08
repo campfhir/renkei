@@ -18,9 +18,7 @@ export interface SharePointAccess {
 }
 
 /** The caller's Microsoft grant, or the sentence to show when there is none usable. */
-export async function resolveSharePointAccess(
-  subject: string
-): Promise<SharePointAccess | string> {
+export async function resolveSharePointAccess(subject: string): Promise<SharePointAccess | string> {
   const ref = { provider: MICROSOFT, subject };
   const described = await delegateGrants().describe(ref);
   if (!described.ok) {

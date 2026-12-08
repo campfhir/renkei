@@ -153,6 +153,13 @@ export interface AgentDraft {
    * accepts.
    */
   allowedActions: string[];
+  /**
+   * The servers and orgs the agent is kept to, by connector key
+   * (`mirth:<id>`, `salesforce:<org>`): its tools take the server as an
+   * argument, and a run may only name these. A product with none named is
+   * left whole; absent or empty is every one its owner is connected to.
+   */
+  connectorInstances?: string[];
 }
 
 export interface ValidationIssue {
@@ -185,6 +192,9 @@ export function normalizeAgentDraft(draft: AgentDraft): AgentDraft {
     ]
       .filter((tool) => draft.tools.map((entry) => entry.trim()).includes(tool))
       .sort(),
+    connectorInstances: [
+      ...new Set((draft.connectorInstances ?? []).map((key) => key.trim()).filter(Boolean)),
+    ].sort(),
   };
 }
 

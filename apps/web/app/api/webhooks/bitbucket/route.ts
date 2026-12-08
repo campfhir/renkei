@@ -5,13 +5,17 @@
  * acknowledge. Matching and acting happens in the worker
  * (apps/worker/src/handlers/pr-pipeline-events.ts).
  *
- * Bitbucket has no app-level webhook the way a GitHub App does. The one
- * webhook taken here is the workspace's, registered from the Targets page
- * as the organization's Bitbucket service account
- * (lib/ci/workspace-webhook.ts): it covers every repository in the
- * workspace and is created with the connector's webhook secret, so
+ * Bitbucket has no app-level webhook the way a GitHub App does. The
+ * webhooks taken here are workspaces', each registered from the Targets
+ * page as that workspace's Bitbucket service account
+ * (lib/ci/workspace-webhook.ts): one covers every repository in its
+ * workspace and is created with a secret of that account's own, so
  * Bitbucket signs each delivery (`X-Hub-Signature`) and an unsigned one
- * is refused (lib/bitbucket-webhook.ts).
+ * is refused (lib/bitbucket-webhook.ts). The delivery names its
+ * workspace; that name only picks which secret the signature is checked
+ * against, and nothing else in the body is believed before it verifies.
+ * A workspace whose webhook was registered when the connector held the
+ * one secret for all is still checked against that one.
  *
  * Acted on: a build status appearing or changing on a commit
  * (repo:commit_status_created, repo:commit_status_updated), a review on
@@ -29,8 +33,10 @@ import { webhookEventsQueue } from '@renkei/queue';
 import { loadKeyring } from '@renkei/crypto';
 import { readConnectorConfigCached } from '@renkei/connector-config';
 import { ATLASSIAN_BITBUCKET_CONNECTOR } from '@/lib/atlassian-app';
+import { bitbucketWebhookSecretFor } from '@/lib/ci/accounts';
 import {
   BITBUCKET_WEBHOOK_EVENTS,
+  workspaceOfDelivery,
   BITBUCKET_SIGNATURE_HEADER,
   verifyBitbucketSignature,
 } from '@/lib/bitbucket-webhook';
@@ -90,13 +96,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Connector configuration unavailable' }, { status: 500 });
   }
   const config = configResult.val;
-  const webhookSecret = config?.secrets.webhookSecret;
+  const workspace = workspaceOfDelivery(rawBody);
+  const own = workspace ? await bitbucketWebhookSecretFor(workspace) : null;
+  if (own && !own.ok) {
+    logger.error(
+      'A Bitbucket {type} delivery arrived for workspace {workspace}, but its service account could not be read; answered 500 and the delivery was not queued',
+      { component: 'bitbucket/webhook', type: eventKey ?? 'unknown', workspace }
+    );
+    return NextResponse.json({ error: 'Service accounts unavailable' }, { status: 500 });
+  }
+  // The workspace's own secret; the connector's for one registered before each had its own.
+  const webhookSecret = (own?.ok && own.value) || config?.secrets.webhookSecret;
   if (!config || !config.enabled || typeof webhookSecret !== 'string' || !webhookSecret) {
     logger.warn(
-      'A Bitbucket {type} delivery arrived, but the Bitbucket connector is off or has no webhook secret; answered 503 and the delivery was dropped',
+      'A Bitbucket {type} delivery arrived for workspace {workspace}, but the Bitbucket connector is off or the workspace has no webhook secret; answered 503 and the delivery was dropped',
       {
         component: 'bitbucket/webhook',
         type: eventKey ?? 'unknown',
+        workspace: workspace ?? '(not named)',
       }
     );
     return NextResponse.json(
@@ -107,10 +124,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   if (!verifyBitbucketSignature(rawBody, signature, webhookSecret)) {
     logger.warn(
-      "A Bitbucket {type} delivery was rejected (401) because its signature did not verify against the connector's webhook secret; dropped",
+      "A Bitbucket {type} delivery for workspace {workspace} was rejected (401) because its signature did not verify against that workspace's webhook secret; dropped",
       {
         component: 'bitbucket/webhook',
         type: eventKey ?? 'unknown',
+        workspace: workspace ?? '(not named)',
       }
     );
     return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });

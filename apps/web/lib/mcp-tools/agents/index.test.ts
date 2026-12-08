@@ -11,6 +11,7 @@ jest.mock('@renkei/db', () => ({
   getDataStore: jest.fn(),
 }));
 jest.mock('@/lib/agents/store', () => ({ listAgents: jest.fn() }));
+jest.mock('@/lib/connectors/connected-instances', () => ({ connectedInstances: jest.fn() }));
 jest.mock('@/lib/agents/access-grants', () => ({
   resolveAgentAccess: jest.fn(),
   listAgentsSharedWith: jest.fn(async () => []),
@@ -119,6 +120,9 @@ const accessGrantsMock = jest.requireMock<{
   listAgentsSharedWith: jest.Mock;
 }>('@/lib/agents/access-grants');
 const identityMock = jest.requireMock<{ getIdentityEmail: jest.Mock }>('@/lib/identity');
+const instancesMock = jest.requireMock<{ connectedInstances: jest.Mock }>(
+  '@/lib/connectors/connected-instances'
+);
 const saveMock = jest.requireMock<{ saveAgent: jest.Mock }>('@/lib/agents/save');
 const runsMock = jest.requireMock<{ listRunsForOwner: jest.Mock; getRunForOwner: jest.Mock }>(
   '@/lib/agents/runs-view'
@@ -217,6 +221,8 @@ function stubDb(
   });
 }
 
+const NO_SERVERS: string[] = [];
+
 const AGENT = {
   id: 'agent-1',
   name: 'Triage',
@@ -231,10 +237,22 @@ const AGENT = {
   guardrails: 'Never invent numbers.',
   canAskQuestions: false,
   allowedActions: [],
+  connectorInstances: NO_SERVERS,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   triggers: [],
 };
+
+/** An owner connected to two Mirth servers. */
+const TWO_SERVERS = new Map([
+  [
+    'mirth',
+    [
+      { key: 'mirth:east', label: 'East' },
+      { key: 'mirth:west', label: 'West' },
+    ],
+  ],
+]);
 
 /** Minimal wire-valid instructions for create/update payloads. */
 const INSTRUCTIONS = '## Goal\n\nDo the thing.';
@@ -267,6 +285,7 @@ beforeEach(() => {
   usageMock.getTokenUsageByModel.mockResolvedValue([]);
   usageMock.getAgentToolUsage.mockResolvedValue([]);
   accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(AGENT));
+  instancesMock.connectedInstances.mockResolvedValue(new Map());
   accessGrantsMock.listAgentsSharedWith.mockResolvedValue([]);
   identityMock.getIdentityEmail.mockResolvedValue({ ok: true, val: 'alice@example.com' });
 });
@@ -313,6 +332,98 @@ test('agent_get_description renders the readable view without the definition', a
   expect(text).toContain('- jira_add_comment');
   expect(text).toContain('Staged changes: wait for you to accept them');
   expect(text).not.toContain('renkei-agent');
+});
+
+describe('the servers an agent is kept to', () => {
+  const MIRTH_AGENT = { ...AGENT, tools: ['mirth_channel_status'] };
+
+  beforeEach(() => {
+    instancesMock.connectedInstances.mockResolvedValue(TWO_SERVERS);
+    saveMock.saveAgent.mockResolvedValue({
+      outcome: 'saved',
+      agentId: 'agent-1',
+      apiKeys: [],
+      normalized: { ...NORMALIZED, name: 'Triage', enabled: true },
+    });
+  });
+
+  it('the description says which servers it may reach, by the key a patch takes', async () => {
+    accessGrantsMock.resolveAgentAccess.mockResolvedValue(
+      ownerAccess({ ...MIRTH_AGENT, connectorInstances: ['mirth:east'] })
+    );
+    const handlers = registerAll({});
+    const text =
+      (await handlers.get('agent_get_description')!({ agentId: 'agent-1' })).content[0]?.text ?? '';
+    expect(text).toContain('- East (mirth:east): may reach');
+    expect(text).toContain('- West (mirth:west): kept away from');
+  });
+
+  it('says nothing of servers for an agent with no tool of theirs', async () => {
+    const handlers = registerAll({});
+    const text =
+      (await handlers.get('agent_get_description')!({ agentId: 'agent-1' })).content[0]?.text ?? '';
+    expect(text).not.toContain('Servers and orgs');
+  });
+
+  it('a patch takes a server away and saves the ones left', async () => {
+    accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(MIRTH_AGENT));
+    const handlers = registerAll({});
+    const result = await handlers.get('agent_patch')!({
+      agentId: 'agent-1',
+      removeServers: ['mirth:west'],
+      confirm: true,
+    });
+    expect(result.isError).toBeUndefined();
+    expect(saveMock.saveAgent).toHaveBeenCalledWith(
+      'auth0|alice',
+      expect.objectContaining({
+        draft: expect.objectContaining({ connectorInstances: ['mirth:east'] }),
+      }),
+      expect.anything()
+    );
+  });
+
+  it('a patch refuses to take the last server away, and saves nothing', async () => {
+    accessGrantsMock.resolveAgentAccess.mockResolvedValue(
+      ownerAccess({ ...MIRTH_AGENT, connectorInstances: ['mirth:east'] })
+    );
+    const handlers = registerAll({});
+    const result = await handlers.get('agent_patch')!({
+      agentId: 'agent-1',
+      removeServers: ['mirth:east'],
+      confirm: true,
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('the last one');
+    expect(saveMock.saveAgent).not.toHaveBeenCalled();
+  });
+
+  it('a patch refuses a server the owner is not connected to', async () => {
+    accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(MIRTH_AGENT));
+    const handlers = registerAll({});
+    const result = await handlers.get('agent_patch')!({
+      agentId: 'agent-1',
+      removeServers: ['mirth:north'],
+      confirm: true,
+    });
+    expect(result.isError).toBe(true);
+    expect(saveMock.saveAgent).not.toHaveBeenCalled();
+  });
+
+  it('a patch that names no servers leaves the list as it was', async () => {
+    accessGrantsMock.resolveAgentAccess.mockResolvedValue(
+      ownerAccess({ ...MIRTH_AGENT, connectorInstances: ['mirth:east'] })
+    );
+    const handlers = registerAll({});
+    await handlers.get('agent_patch')!({ agentId: 'agent-1', name: 'Triage 2', confirm: true });
+    expect(saveMock.saveAgent).toHaveBeenCalledWith(
+      'auth0|alice',
+      expect.objectContaining({
+        draft: expect.objectContaining({ connectorInstances: ['mirth:east'] }),
+      }),
+      expect.anything()
+    );
+  });
 });
 
 test('read, knowledge, and memory tools stay available to agent-run callers', async () => {

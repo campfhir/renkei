@@ -1,12 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useReducer } from 'react';
-import {
-  POWERBI_SCOPE_GROUPS,
-  POWERBI_SCOPE_OPTIONS,
-  POWERBI_REQUIRED_SCOPES,
-} from '@/lib/powerbi-scopes';
-import ScopePicker from '@/components/scope-picker';
+import { POWERBI_SCOPE_OPTIONS, POWERBI_REQUIRED_SCOPES } from '@/lib/powerbi-scopes';
+import { ToolSetup, useToolSetup } from './tool-setup';
 import ExternalLink from '@/components/external-link';
 import {
   appRegistrationReducer,
@@ -46,6 +42,7 @@ const reducer = appRegistrationReducer(SPEC);
 export function PowerBiForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/powerbi`;
   const [state, reload] = useConnectorConfig<AppRegistrationConfig>(url);
+  const tools = useToolSetup('powerbi');
   const [form, dispatch] = useReducer(reducer, SPEC, initialAppRegistration);
   const { fields, busy, notice, error } = form;
 
@@ -56,7 +53,8 @@ export function PowerBiForm({ origin }: { origin: string | null }) {
   async function save(e: FormEvent) {
     e.preventDefault();
     dispatch({ type: 'saving' });
-    const failure = await putJson(url, saveBody(SPEC, fields));
+    const failure =
+      (await putJson(url, saveBody(SPEC, fields))) ?? (await tools.save(fields.checkedIds));
     if (failure) {
       dispatch({ type: 'save-failed', error: failure });
       return;
@@ -158,18 +156,18 @@ export function PowerBiForm({ origin }: { origin: string | null }) {
           )}
         </div>
         <fieldset>
-          <legend className={labelClass}>What users may grant</legend>
-          <ScopePicker
-            groups={POWERBI_SCOPE_GROUPS}
-            options={POWERBI_SCOPE_OPTIONS}
+          <legend className={labelClass}>The tools people may be offered</legend>
+          <ToolSetup
+            setup={tools}
             checked={fields.checkedIds}
             onToggle={(optionId, on) => dispatch({ type: 'toggle', optionId, on })}
+            storedCeiling={state.data?.scopes}
           />
           <p className={hintClass}>
-            This is the ceiling: users can narrow it when they connect, never widen it. Every
-            checked capability must also be added to the app registration as a delegated Power BI
-            Service permission, with consent granted where your tenant requires it — Microsoft
-            refuses the authorize step otherwise.{' '}
+            This is the ceiling: users can narrow it when they connect, never widen it. Every scope
+            listed above must also be added to the app registration as a delegated Power BI Service
+            permission, with consent granted where your tenant requires it — Microsoft refuses the
+            authorize step otherwise.{' '}
             <code className="font-mono text-xs">{POWERBI_REQUIRED_SCOPES.join(' ')}</code> are
             always included (identifying who granted, and keeping the grant refreshable). Users who
             already connected keep their old scopes until they reconnect.

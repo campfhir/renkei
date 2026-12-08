@@ -9,7 +9,12 @@
  */
 
 import type { MetadataFilterExpr } from './metadata-filter';
-import { getDataStore, type ChunkCandidate, type ChunkFilters } from '@renkei/db';
+import {
+  getDataStore,
+  type ChunkCandidate,
+  type ChunkFilters,
+  type MemberScope,
+} from '@renkei/db';
 import { contentEncryptionKey, revealContent } from '@renkei/crypto';
 import { verifyCandidates } from '@renkei/gates';
 import type { AccessVerifier, SourceRef, VerifierLogger } from '@renkei/gates';
@@ -187,6 +192,8 @@ export interface SearchOptions {
   before?: string;
   /** `key:value` narrowing over metadata — see metadata-filter.ts. */
   metadata?: MetadataFilterExpr | null;
+  /** The sources the reader has taken up — see CandidateFilters. */
+  memberScopes?: readonly MemberScope[];
   /**
    * Cosine distance past which a semantic-only candidate is dropped and
    * counted in `weak` (KnowledgeTuning.maxDistance). A candidate the
@@ -232,6 +239,15 @@ interface CandidateFilters {
   before?: string;
   /** `key:value` narrowing over metadata — see metadata-filter.ts. */
   metadata?: MetadataFilterExpr | null;
+  /**
+   * The sources the reader has taken up, for providers whose content is
+   * indexed source by source (a Jira project, a Confluence space, a
+   * SharePoint library): a provider named here proposes only rows of the
+   * sources listed. What a colleague indexed is not the reader's until
+   * they add it themselves, whatever they could open in the tool. Omitted
+   * means no provider is narrowed this way.
+   */
+  memberScopes?: readonly MemberScope[];
 }
 
 /**
@@ -261,6 +277,7 @@ function chunkFilters(
       .filter((verifier) => verifier.ownerScoped)
       .map((verifier) => verifier.provider),
     ownerEmail: userEmail,
+    memberScopes: filters.memberScopes ?? [],
   };
 }
 

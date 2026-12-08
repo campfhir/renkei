@@ -10,6 +10,7 @@
 import {
   anyConnectorCard,
   atlassianProducts,
+  suiteOf,
   catalogItems,
   ceilingFrom,
   connectorCards,
@@ -18,7 +19,6 @@ import {
   removableProducts,
   storedScopes,
   webexAllSpaces,
-  zoomMissingScopes,
   type CardsInput,
 } from './connectors-page.model';
 
@@ -84,8 +84,6 @@ describe('the connectors page sections', () => {
       'atlassian-confluence',
       'onbase',
       'fileshares',
-      'mirth',
-      'admanager',
     ]);
     const all = connectorCards(
       input({
@@ -95,7 +93,7 @@ describe('the connectors page sections', () => {
       })
     );
     expect(keys(all)).toEqual([
-      'atlassian',
+      'atlassian-confluence',
       'webex',
       'microsoft',
       'entra-developer',
@@ -103,10 +101,8 @@ describe('the connectors page sections', () => {
       'powerbi',
       'zoom',
       'github',
-      'hyland',
+      'onbase',
       'fileshares',
-      'mirth',
-      'admanager',
       'mcp-keeper',
       'browser-secrets',
     ]);
@@ -146,67 +142,80 @@ describe('the connectors page sections', () => {
   });
 });
 
-describe('the Atlassian card', () => {
-  it('hosts Jira and JSM only where the org registered each app', () => {
-    expect(atlassianProducts(new Set(['jira']), new Set(['atlassian']))).toEqual({
+describe('the Atlassian rows', () => {
+  it('shows Jira and Jira Service Management each on its own key', () => {
+    expect(atlassianProducts(new Set(['jira']), new Set(['atlassian', 'atlassian-jsm']))).toEqual({
       jira: true,
       jsm: false,
       jiraAdmin: false,
       confluence: false,
       bitbucket: false,
     });
-    expect(atlassianProducts(new Set(['jira']), new Set(['atlassian', 'atlassian-jsm'])).jsm).toBe(
-      true
-    );
+    expect(
+      atlassianProducts(new Set(['jsm']), new Set(['atlassian', 'atlassian-jsm']))
+    ).toMatchObject({ jira: false, jsm: true });
   });
 
-  it('needs setup while any product it hosts is unconnected', () => {
-    const shown = new Set(['jira', 'atlassian-confluence']);
+  it('Service Management alone is a row of its own, with no Jira row beside it', () => {
+    expect(
+      sections({ shown: new Set(['jsm']), enabledConfigs: new Set(['atlassian-jsm']) }).needsSetup
+    ).toEqual(['jsm']);
+  });
+
+  it('is a row per product, each needing setup on its own grant', () => {
+    const shown = new Set([
+      'jira',
+      'jsm',
+      'jira-admin',
+      'atlassian-confluence',
+      'atlassian-bitbucket',
+    ]);
     const enabledConfigs = new Set(['atlassian', 'atlassian-jsm']);
     expect(
       sections({ shown, enabledConfigs, grants: new Set(['atlassian', 'atlassian-confluence']) })
-        .needsSetup
-    ).toEqual(['atlassian']);
-    expect(
-      sections({
-        shown,
-        enabledConfigs,
-        grants: new Set(['atlassian', 'atlassian-jsm', 'atlassian-confluence']),
-      }).settled
-    ).toEqual(['atlassian']);
+    ).toEqual({
+      needsSetup: ['jsm', 'jira-admin', 'atlassian-bitbucket'],
+      settled: ['jira', 'atlassian-confluence'],
+      settledHeading: 'Connected',
+    });
   });
 
-  it('a Jira product the org has not registered is nothing to set up', () => {
-    expect(sections({ shown: new Set(['jira']) }).settled).toEqual(['atlassian']);
+  it('a Jira the org has not registered keeps its row, with nothing to set up', () => {
+    expect(sections({ shown: new Set(['jira']) }).settled).toEqual(['jira']);
+  });
+
+  it('a link to the suite lands on its first row', () => {
+    expect(suiteOf('jsm')).toBe('atlassian');
+    expect(suiteOf('onbase-admin')).toBe('hyland');
+    expect(suiteOf('github')).toBeNull();
   });
 });
 
-describe('the Hyland card', () => {
-  it('needs setup while OnBase or OnBase admin is shown and unconnected', () => {
-    expect(sections({ shown: new Set(['onbase-admin']) }).needsSetup).toEqual(['hyland']);
+describe('the Hyland rows', () => {
+  it('OnBase and OnBase admin are each a row, set up on its own', () => {
+    expect(sections({ shown: new Set(['onbase-admin']) }).needsSetup).toEqual(['onbase-admin']);
     expect(
       sections({ shown: new Set(['onbase', 'onbase-admin']), grants: new Set(['onbase']) })
-        .needsSetup
-    ).toEqual(['hyland']);
-    expect(sections({ shown: new Set(['onbase']), grants: new Set(['onbase']) }).settled).toEqual([
-      'hyland',
-    ]);
+    ).toEqual({
+      needsSetup: ['onbase-admin'],
+      settled: ['onbase'],
+      settledHeading: 'Connected',
+    });
   });
 });
 
-describe('the registered-instance cards (file shares, Mirth, AD Manager)', () => {
-  it.each(['fileshares', 'mirth', 'admanager'] as const)(
-    '%s needs setup while any registered one is unconnected',
-    (key) => {
-      expect(
-        sections({ shown: new Set([key]), [key]: [{ connected: true }, { connected: false }] })
-          .needsSetup
-      ).toEqual([key]);
-      expect(sections({ shown: new Set([key]), [key]: [{ connected: true }] }).settled).toEqual([
-        key,
-      ]);
-    }
-  );
+describe('file shares, one card for every share', () => {
+  it('needs setup while any registered share is unconnected', () => {
+    expect(
+      sections({
+        shown: new Set(['fileshares']),
+        fileshares: [{ connected: true }, { connected: false }],
+      }).needsSetup
+    ).toEqual(['fileshares']);
+    expect(
+      sections({ shown: new Set(['fileshares']), fileshares: [{ connected: true }] }).settled
+    ).toEqual(['fileshares']);
+  });
 
   it('with nothing registered there is nothing to set up', () => {
     expect(sections({ shown: new Set(['fileshares']) }).settled).toEqual(['fileshares']);
@@ -243,9 +252,10 @@ describe('the remote MCP servers', () => {
 });
 
 describe('the Salesforce cards', () => {
-  it('draws a card per enabled org, each set up on its own, the last carrying the remove link', () => {
+  it('draws a card per org the person added, each set up and removed on its own', () => {
     const cards = connectorCards(
       input({
+        shown: new Set(['salesforce:prod', 'salesforce:sandbox']),
         salesforce: [
           { kindKey: 'salesforce', orgKeys: ['prod', 'sandbox'], connectedOrgs: ['sandbox'] },
         ],
@@ -257,7 +267,6 @@ describe('the Salesforce cards', () => {
         key: 'salesforce:prod',
         kindKey: 'salesforce',
         orgKey: 'prod',
-        last: false,
         needsAttention: true,
       },
       {
@@ -265,15 +274,30 @@ describe('the Salesforce cards', () => {
         key: 'salesforce:sandbox',
         kindKey: 'salesforce',
         orgKey: 'sandbox',
-        last: true,
         needsAttention: false,
       },
     ]);
   });
 
+  it('an org the person removed, or never added, has no card', () => {
+    expect(
+      keys(
+        connectorCards(
+          input({
+            shown: new Set(['salesforce:sandbox']),
+            salesforce: [
+              { kindKey: 'salesforce', orgKeys: ['prod', 'sandbox'], connectedOrgs: [] },
+            ],
+          })
+        )
+      )
+    ).toEqual(['salesforce:sandbox']);
+  });
+
   it('a connection to an org since removed gets its own card, always under "Needs setup"', () => {
     expect(
       sections({
+        shown: new Set(['salesforce:prod']),
         salesforce: [
           { kindKey: 'salesforce', orgKeys: ['prod'], connectedOrgs: ['prod', null] },
           { kindKey: 'salesforce-admin', orgKeys: [], connectedOrgs: [null, null] },
@@ -291,12 +315,12 @@ describe('the Salesforce cards', () => {
       keys(
         connectorCards(
           input({
-            shown: new Set(['github', 'onbase']),
+            shown: new Set(['github', 'onbase', 'salesforce:prod']),
             salesforce: [{ kindKey: 'salesforce', orgKeys: ['prod'], connectedOrgs: [] }],
           })
         )
       )
-    ).toEqual(['github', 'salesforce:prod', 'hyland']);
+    ).toEqual(['github', 'salesforce:prod', 'onbase']);
   });
 });
 
@@ -305,8 +329,9 @@ describe('whether the page has any connector card', () => {
     expect(anyConnectorCard(new Set(), 0)).toBe(false);
   });
 
-  it('counts a Salesforce kind added even before an org is enabled', () => {
-    expect(anyConnectorCard(new Set(['salesforce-admin']), 0)).toBe(true);
+  it('counts one Salesforce org or one server', () => {
+    expect(anyConnectorCard(new Set(['salesforce-admin:prod']), 0)).toBe(true);
+    expect(anyConnectorCard(new Set(['mirth:abc']), 0)).toBe(true);
   });
 
   it('counts an offered MCP server, and any single product', () => {
@@ -356,25 +381,44 @@ describe('what the cards are handed', () => {
     ]);
   });
 
-  it("Zoom's warning lists the scopes asked for that the token does not carry", () => {
-    expect(
-      zoomMissingScopes({
-        requestedScopes: ['meeting:read', 'recording:read'],
-        grantedScopes: ['meeting:read'],
-      })
-    ).toEqual(['recording:read']);
-  });
-
-  it('Zoom claims no drift without a grant or without recorded granted scopes', () => {
-    expect(zoomMissingScopes(undefined)).toEqual([]);
-    expect(zoomMissingScopes({ requestedScopes: ['a'], grantedScopes: null })).toEqual([]);
-    expect(zoomMissingScopes({ requestedScopes: null, grantedScopes: ['a'] })).toEqual([]);
-  });
-
   it('WebEx reads every space only when the grant says so', () => {
     expect(webexAllSpaces({ metadata: { allSpaces: true } })).toBe(true);
     expect(webexAllSpaces({ metadata: { allSpaces: 'yes' } })).toBe(false);
     expect(webexAllSpaces({ metadata: [] })).toBe(false);
     expect(webexAllSpaces(undefined)).toBe(false);
+  });
+});
+
+describe('Mirth and ADManager Plus, a connector for each server', () => {
+  const servers = [
+    { id: 'prod', connected: true },
+    { id: 'test', connected: false },
+  ];
+
+  it.each(['mirth', 'admanager'] as const)(
+    '%s: a connected server is settled while another still needs setup',
+    (product) => {
+      const shown = new Set([`${product}:prod`, `${product}:test`]);
+      const { needsSetup, settled } = sections({ shown, [product]: servers });
+      expect(needsSetup).toEqual([`${product}:test`]);
+      expect(settled).toEqual([`${product}:prod`]);
+    }
+  );
+
+  it('a server the person has not added has no row', () => {
+    expect(keys(connectorCards(input({ shown: new Set(['mirth:test']), mirth: servers })))).toEqual(
+      ['mirth:test']
+    );
+    expect(anyConnectorCard(new Set(['mirth:test']), 0)).toBe(true);
+  });
+
+  it('the first row of a product carries its tour', () => {
+    const cards = connectorCards(
+      input({ shown: new Set(['mirth:prod', 'mirth:test']), mirth: servers })
+    );
+    expect(cards).toMatchObject([
+      { key: 'mirth:prod', first: true },
+      { key: 'mirth:test', first: false },
+    ]);
   });
 });

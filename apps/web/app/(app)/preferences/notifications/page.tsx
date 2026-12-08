@@ -33,7 +33,7 @@ export default async function NotificationsPreferencesPage(): Promise<React.Reac
   ]);
   /*
     The categories each connector's acts fall into, one row per capability
-    key (Jira and Jira Service Management share one), resolved here rather
+    key, resolved here rather
     than in the form: pure data the server already has in memory. A
     connector with no curated acts is dropped rather than shown empty.
   */

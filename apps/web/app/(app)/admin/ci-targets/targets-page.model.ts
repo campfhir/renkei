@@ -1,6 +1,6 @@
 /**
- * The Targets page (targets-page.tsx): the two service accounts and their
- * forms, each target with the runners that fit it, the runners in no
+ * The Targets page (targets-page.tsx): the service accounts and their
+ * forms — one for each Bitbucket workspace, one for GitHub — each target with the runners that fit it, the runners in no
  * target, the target form — its problems as the person types, what Save
  * sends — and "make a target from these labels". Tested in
  * targets-page.model.test.ts.
@@ -13,13 +13,14 @@ import { splitLabels, targetFromRunner, targetProblems, type Runner } from '@ren
 export type HostKey = 'bitbucket' | 'github';
 
 /**
- * How the Bitbucket account signs in: the Bitbucket connector's OAuth
- * consumer, an OAuth consumer of its own (both by client credentials), a
- * workspace access token, or a bot account's API token.
+ * How a Bitbucket account signs in: an OAuth consumer of its own (by
+ * client credentials), a workspace access token, or a bot account's API
+ * token. `connector` — the Bitbucket connector's consumer — is only what
+ * an account saved before each had to bring its own may still say; the
+ * form does not offer it.
  */
 export type BitbucketAuth = 'connector' | 'oauth' | 'bearer' | 'basic';
 export const BITBUCKET_AUTH_CHOICES: { value: BitbucketAuth; label: string }[] = [
-  { value: 'connector', label: 'The Bitbucket connector’s OAuth consumer' },
   { value: 'oauth', label: 'An OAuth consumer’s key and secret' },
   { value: 'bearer', label: 'A workspace access token' },
   { value: 'basic', label: 'A bot account’s API token' },
@@ -33,17 +34,23 @@ export const HOST_NAMES: Record<HostKey, string> = { bitbucket: 'Bitbucket', git
 /** What GET /api/admin/ci-targets answers. */
 export interface TargetsPageData {
   accounts: {
+    /** One for each workspace. */
     bitbucket: {
       workspace: string;
       auth: BitbucketAuth;
       email: string;
       clientId: string;
       hasToken: boolean;
-    } | null;
+    }[];
     github: { org: string; appId: string; hasKey: boolean } | null;
-    /** Whether the Bitbucket connector has an OAuth consumer registered. */
-    bitbucketConsumer: boolean;
   };
+  /** What each Bitbucket workspace's account could read. */
+  workspaces: {
+    workspace: string;
+    readAt: string | null;
+    error: string | null;
+    count: number;
+  }[];
   hosts: Record<
     HostKey,
     { connected: boolean; readAt: string | null; error: string | null; count: number }
@@ -74,8 +81,8 @@ export interface AccountForm {
   /** Whether a secret is stored already, for the way the account signs in now (`storedAuth`). */
   hasSecret: boolean;
   storedAuth: BitbucketAuth | null;
-  /** Bitbucket: whether the connector has an OAuth consumer to sign in with. */
-  consumer: boolean;
+  /** The account is saved already: a Bitbucket one keeps its workspace. */
+  existing: boolean;
 }
 
 export interface TargetForm {
@@ -104,10 +111,11 @@ export type TargetsPageAction =
   | { type: 'sent'; busy: Busy }
   | { type: 'loaded'; data: TargetsPageData; notice?: string }
   | { type: 'failed'; error: string; problems?: string[] }
-  | { type: 'openAccount'; host: HostKey }
+  /** `workspace` names the Bitbucket account to change; without it, a new one. */
+  | { type: 'openAccount'; host: HostKey; workspace?: string }
   | {
       type: 'accountField';
-      patch: Partial<Omit<AccountForm, 'host' | 'hasSecret' | 'storedAuth' | 'consumer'>>;
+      patch: Partial<Omit<AccountForm, 'host' | 'hasSecret' | 'storedAuth' | 'existing'>>;
     }
   | { type: 'closeAccount' }
   | { type: 'newTarget' }
@@ -149,21 +157,21 @@ export function targetsPageReducer(
       return { ...state, busy: null, error: action.error, problems: action.problems ?? [] };
     case 'openAccount': {
       const accounts = state.data?.accounts;
+      const stored = accounts?.bitbucket.find((entry) => entry.workspace === action.workspace);
       const form: AccountForm =
         action.host === 'bitbucket'
           ? {
               host: 'bitbucket',
-              account: accounts?.bitbucket?.workspace ?? '',
-              // A new account signs in as an OAuth consumer: the connector's when there is one.
-              auth:
-                accounts?.bitbucket?.auth ?? (accounts?.bitbucketConsumer ? 'connector' : 'oauth'),
-              email: accounts?.bitbucket?.email ?? '',
-              clientId: accounts?.bitbucket?.auth === 'oauth' ? accounts.bitbucket.clientId : '',
+              account: stored?.workspace ?? '',
+              // An account that signed in with the connector's consumer is given its own.
+              auth: stored && stored.auth !== 'connector' ? stored.auth : 'oauth',
+              email: stored?.email ?? '',
+              clientId: stored?.auth === 'oauth' ? stored.clientId : '',
               appId: '',
               secret: '',
-              hasSecret: accounts?.bitbucket?.hasToken ?? false,
-              storedAuth: accounts?.bitbucket?.auth ?? null,
-              consumer: accounts?.bitbucketConsumer ?? false,
+              hasSecret: stored?.hasToken ?? false,
+              storedAuth: stored?.auth ?? null,
+              existing: Boolean(stored),
             }
           : {
               host: 'github',
@@ -175,7 +183,7 @@ export function targetsPageReducer(
               secret: '',
               hasSecret: accounts?.github?.hasKey ?? false,
               storedAuth: null,
-              consumer: false,
+              existing: Boolean(accounts?.github),
             };
       return { ...state, account: form, target: null, error: null, notice: null, problems: [] };
     }
@@ -249,7 +257,11 @@ export function ago(iso: string, now: number): string {
 }
 
 export interface AccountCard {
+  /** Which card this is: `github`, `bitbucket:<workspace>`, or `bitbucket:new`. */
+  key: string;
   host: HostKey;
+  /** The Bitbucket workspace the card is for; null for GitHub and for one not saved yet. */
+  workspace: string | null;
   title: string;
   state: 'connected' | 'failing' | 'none';
   /** How the account signs in. */
@@ -258,46 +270,104 @@ export interface AccountCard {
   status: string;
 }
 
-export function accountCards(data: TargetsPageData, now: number): AccountCard[] {
+export const NEW_WORKSPACE = 'bitbucket:new';
+
+/** The card an open form belongs under. */
+export function formCard(form: AccountForm | null): string | null {
+  if (!form) return null;
+  if (form.host === 'github') return 'github';
+  return form.existing ? `bitbucket:${form.account}` : NEW_WORKSPACE;
+}
+
+/**
+ * A card for each Bitbucket workspace, then GitHub's. With no workspace
+ * yet, or while a new one is being typed, an empty Bitbucket card holds
+ * the form.
+ */
+export function accountCards(
+  data: TargetsPageData,
+  now: number,
+  form: AccountForm | null = null
+): AccountCard[] {
   const { bitbucket, github } = data.accounts;
-  const status = (host: HostKey): Pick<AccountCard, 'state' | 'status'> => {
-    const read = data.hosts[host];
-    if (!read.connected)
-      return { state: 'none', status: 'Not connected: runners from this host are not listed.' };
+  const NONE = {
+    state: 'none' as const,
+    status: 'Not connected: runners from this host are not listed.',
+  };
+  const status = (
+    read: { readAt: string | null; error: string | null; count: number } | undefined
+  ): Pick<AccountCard, 'state' | 'status'> => {
+    if (!read) return NONE;
     if (read.error) return { state: 'failing', status: read.error };
     return {
       state: 'connected',
       status: `${read.count} runner${read.count === 1 ? '' : 's'} · read ${read.readAt ? ago(read.readAt, now) : 'just now'}`,
     };
   };
+  const workspaces: AccountCard[] = bitbucket.map((account) => ({
+    key: `bitbucket:${account.workspace}`,
+    host: 'bitbucket',
+    workspace: account.workspace,
+    title: `Bitbucket workspace ${account.workspace}`,
+    how: {
+      connector:
+        'The Bitbucket connector’s OAuth consumer. Give it credentials of its own: this one cannot register the pull request webhook.',
+      oauth: `OAuth consumer ${account.clientId}, by client credentials.`,
+      bearer: 'Workspace access token.',
+      basic: `Bot account ${account.email}, with an API token.`,
+    }[account.auth],
+    ...status(data.workspaces.find((read) => read.workspace === account.workspace)),
+  }));
+  const adding = bitbucket.length === 0 || formCard(form) === NEW_WORKSPACE;
   return [
+    ...workspaces,
+    ...(adding
+      ? [
+          {
+            key: NEW_WORKSPACE,
+            host: 'bitbucket' as const,
+            workspace: null,
+            title: bitbucket.length === 0 ? 'Bitbucket' : 'Another Bitbucket workspace',
+            how: 'An account for each workspace, with credentials of its own: an OAuth consumer with Runners: Read, by client credentials — or a workspace access token, or a bot account’s API token.',
+            ...NONE,
+          },
+        ]
+      : []),
     {
-      host: 'bitbucket',
-      title: bitbucket ? `Bitbucket workspace ${bitbucket.workspace}` : 'Bitbucket',
-      how: bitbucket
-        ? {
-            connector: 'The Bitbucket connector’s OAuth consumer, by client credentials.',
-            oauth: `OAuth consumer ${bitbucket.clientId}, by client credentials.`,
-            bearer: 'Workspace access token.',
-            basic: `Bot account ${bitbucket.email}, with an API token.`,
-          }[bitbucket.auth]
-        : 'An OAuth consumer with Runners: Read, by client credentials — or a workspace access token, or a bot account’s API token.',
-      ...status('bitbucket'),
-    },
-    {
+      key: 'github',
       host: 'github',
+      workspace: null,
       title: github ? `GitHub organization ${github.org}` : 'GitHub',
       how: github
         ? `GitHub App ${github.appId}.`
         : 'A GitHub App installed on the organization, with read access to its self-hosted runners.',
-      ...status('github'),
+      ...(github && data.hosts.github.connected ? status(data.hosts.github) : NONE),
     },
   ];
 }
 
+/** Whether "Add a workspace" is offered: there is one already, and no new one is being typed. */
+export function canAddWorkspace(data: TargetsPageData, form: AccountForm | null): boolean {
+  return data.accounts.bitbucket.length > 0 && formCard(form) !== NEW_WORKSPACE;
+}
+
+/** What forgetting a card's account asks, and where it is sent. */
+export function accountRemoval(card: AccountCard): { url: string; confirm: string; done: string } {
+  return card.workspace
+    ? {
+        url: `/api/admin/ci-accounts/bitbucket?workspace=${encodeURIComponent(card.workspace)}`,
+        confirm: `Forget the Bitbucket service account for workspace ${card.workspace}? Targets keep their labels, and its pull request webhook stops being taken.`,
+        done: `Bitbucket account for ${card.workspace} removed.`,
+      }
+    : {
+        url: `/api/admin/ci-accounts/${card.host}`,
+        confirm: `Forget the ${HOST_NAMES[card.host]} service account? Targets keep their labels.`,
+        done: `${HOST_NAMES[card.host]} account removed.`,
+      };
+}
+
 /** Whether the form must be given a secret: none is stored for the way it signs in now. */
 export function needsSecret(form: AccountForm): boolean {
-  if (form.host === 'bitbucket' && form.auth === 'connector') return false;
   const stored = form.hasSecret && (form.host === 'github' || form.storedAuth === form.auth);
   return !stored;
 }
@@ -309,11 +379,6 @@ export function accountProblems(form: AccountForm): string[] {
     problems.push(form.host === 'bitbucket' ? 'Name the workspace.' : 'Name the organization.');
   }
   if (form.host === 'bitbucket') {
-    if (form.auth === 'connector' && !form.consumer) {
-      problems.push(
-        'The Bitbucket connector has no OAuth consumer registered yet: register it under Connectors, or give a key and secret here.'
-      );
-    }
     if (form.auth === 'oauth' && !form.clientId.trim()) problems.push('Paste the consumer’s key.');
     if (form.auth === 'basic' && !/^[^@\s]+@[^@\s]+$/.test(form.email.trim())) {
       problems.push('A bot account signs in with its email.');
@@ -343,8 +408,7 @@ export function accountRequest(form: AccountForm): { url: string; body: Record<s
           auth: form.auth,
           ...(form.auth === 'basic' ? { email: form.email.trim() } : {}),
           ...(form.auth === 'oauth' ? { clientId: form.clientId.trim() } : {}),
-          // The connector's consumer is read from its registration: nothing to send.
-          ...(form.auth === 'connector' ? {} : { token: form.secret.trim() }),
+          token: form.secret.trim(),
         },
       }
     : {

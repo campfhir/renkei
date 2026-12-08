@@ -16,12 +16,15 @@ export interface RunTokenRecord {
   toolNames: string[] | null;
   /** The sandbox scratch space a chat turn's token stages in (migration 169); null otherwise. */
   sandboxScope: string | null;
+  /** The only servers and orgs the token may reach, by connector key (migration 215); null = every one. */
+  connectorInstances: string[] | null;
   expiresAt: Date;
 }
 
-export type NewRunToken = Omit<RunTokenRecord, 'roles' | 'sandboxScope'> & {
+export type NewRunToken = Omit<RunTokenRecord, 'roles' | 'sandboxScope' | 'connectorInstances'> & {
   roles?: string[];
   sandboxScope?: string | null;
+  connectorInstances?: string[] | null;
 };
 
 export interface RunTokenStore {
@@ -29,7 +32,7 @@ export interface RunTokenStore {
   ensureClient(client: { clientId: string; clientName: string; secretHash: string }): Promise<void>;
   /**
    * Store one token's digest; `roles` omitted stores the column default
-   * (none), `sandboxScope` omitted stores null.
+   * (none), `sandboxScope` or `connectorInstances` omitted stores null.
    */
   insert(token: NewRunToken): Promise<void>;
   /** Drop a token by its digest; returns how many went. */

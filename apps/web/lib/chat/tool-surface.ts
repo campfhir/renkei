@@ -33,6 +33,8 @@ import { listAvailableTools, type ToolDescriptor } from '@/lib/mcp-tools/tool-ca
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { previewTwinOf } from '@/lib/mcp-tools/act-preview';
+import { connectedInstances, type ConnectedInstance } from '@/lib/connectors/connected-instances';
+import { parseInstanceKey } from '@/lib/connectors/instance-keys';
 import { internalMcpEndpoint } from './internal-origin';
 import { CHAT_ALWAYS_TOOLS, CHAT_CORE_CONNECTORS, type ChatToolConfig } from './tool-config';
 
@@ -231,6 +233,12 @@ export interface ConnectorOption {
    * MCP server's own name, as its admin wrote it.
    */
   label?: string;
+  /**
+   * The servers or orgs of this connector the person is connected to,
+   * when there is more than one to choose among: a chat may be kept to
+   * some of them (instance-keys.ts withinInstances).
+   */
+  instances?: ConnectedInstance[];
 }
 
 /** The picker's data: connectors the person can offer, with tool counts. */
@@ -250,14 +258,17 @@ export async function listChatConnectors(subject: string): Promise<ConnectorOpti
   const names = new Map(
     (servers?.ok ? servers.val : []).map((server) => [mcpCapabilityKey(server.slug), server.name])
   );
+  const instances = await connectedInstances(subject);
   return [...counts.entries()]
     .map(([key, count]) => {
       const label = names.get(key);
+      const servers = instances.get(key) ?? [];
       return {
         key,
         count,
         core: CHAT_CORE_CONNECTORS.includes(key),
         ...(label ? { label } : {}),
+        ...(servers.length > 1 ? { instances: servers } : {}),
       };
     })
     .sort((a, b) => a.key.localeCompare(b.key));
@@ -366,6 +377,9 @@ export async function resolveChatToolSurface(input: {
     ttlSeconds: input.ttlSeconds,
     roles: input.roles,
     ...(input.sandboxScope ? { sandboxScope: input.sandboxScope } : {}),
+    // The servers and orgs the chat is kept to, which the endpoint checks
+    // on every call; a connector with none named is left whole.
+    connectorInstances: input.config.connectors.filter((key) => parseInstanceKey(key) !== null),
   });
   let released = false;
   const release = async () => {

@@ -17,23 +17,22 @@ import {
   type WorkspaceWebhook as Webhook,
 } from './workspace-webhook.model';
 
-const URL = '/api/admin/ci-accounts/bitbucket/webhook';
-
 /**
- * The pull request webhook of the Bitbucket service account's workspace:
- * a line saying where it stands, and a dialog showing the registration —
- * where it delivers, what it asks Bitbucket for, what Bitbucket has — with
- * the press that registers it. What it says and offers is
- * workspace-webhook.model.ts.
+ * The pull request webhook of one Bitbucket workspace, under that
+ * workspace's service account: a line saying where it stands, and a
+ * dialog showing the registration — where it delivers, what it asks
+ * Bitbucket for, what Bitbucket has — with the press that registers it.
+ * What it says and offers is workspace-webhook.model.ts.
  */
-export function WorkspaceWebhook() {
+export function WorkspaceWebhook({ workspace }: { workspace: string }) {
   const [state, dispatch] = useReducer(workspaceWebhookReducer, initialWorkspaceWebhook);
+  const url = `/api/admin/ci-accounts/bitbucket/webhook?workspace=${encodeURIComponent(workspace)}`;
 
   const read = useCallback(async () => {
-    const { data, error } = await getJson<{ webhook: Webhook | null }>(URL);
+    const { data, error } = await getJson<{ webhook: Webhook | null }>(url);
     if (data) dispatch({ type: 'loaded', webhook: data.webhook });
     else dispatch({ type: 'load-failed', error: error ?? 'The webhook could not be read.' });
-  }, []);
+  }, [url]);
 
   useEffect(() => {
     void read();
@@ -46,7 +45,7 @@ export function WorkspaceWebhook() {
       return;
     }
     dispatch({ type: 'registering' });
-    const result = await sendJsonFull<{ webhook: Webhook }>(URL, 'POST');
+    const result = await sendJsonFull<{ webhook: Webhook }>(url, 'POST');
     if (result.data && !result.error)
       dispatch({ type: 'registered', webhook: result.data.webhook });
     else dispatch({ type: 'register-failed', error: result.error ?? 'Not registered.' });
@@ -79,9 +78,10 @@ export function WorkspaceWebhook() {
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Chats watching a pull request hear about its pipeline and reviews through one webhook
               on the workspace, covering every repository in it; registering it here is the only way
-              to set it up. The service account registers it, so it needs the Webhooks permission
-              with read access to repositories and pull requests, and an owner’s standing on the
-              workspace.
+              to set it up. Bitbucket signs this workspace’s updates with a secret of its own, made
+              when it is registered. The service account registers it, so it needs the Webhooks
+              permission with read access to repositories and pull requests, and an owner’s standing
+              on the workspace.
             </p>
 
             {webhook ? (

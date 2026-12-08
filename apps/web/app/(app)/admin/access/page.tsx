@@ -28,7 +28,7 @@ import { cardClass } from '@renkei/ui';
 /** provider_grants.provider → the icon the connector catalog uses. */
 const PROVIDER_ICON_KEY: Record<string, string> = {
   atlassian: 'jira',
-  'atlassian-jsm': 'jira',
+  'atlassian-jsm': 'jsm',
   'atlassian-confluence': 'atlassian-confluence',
   'atlassian-bitbucket': 'atlassian-bitbucket',
   'atlassian-admin': 'jira-admin',

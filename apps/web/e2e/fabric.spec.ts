@@ -34,6 +34,7 @@ import {
   connectThrough,
   fakeConsentRequest,
   registerConnector,
+  withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
 
@@ -59,7 +60,9 @@ test('fabric: connect, browse a workspace, and watch a notebook definition arriv
   await expect(page.getByRole('heading', { name: 'Microsoft Fabric', level: 1 })).toBeVisible();
   const form = page.locator('[data-coach="admin-connector-form"]');
   // Read-only: changes go through CI, so nothing that changes a workspace is offered.
-  await expect(form.getByRole('checkbox', { name: /^Read notebooks/ })).toBeVisible();
+  await expect(
+    form.getByRole('checkbox', { name: 'fabric_get_notebook_definition' })
+  ).toBeVisible();
   await expect(form.getByRole('checkbox', { name: /^Create and change workspaces/ })).toHaveCount(
     0
   );
@@ -89,6 +92,7 @@ test('fabric: connect, browse a workspace, and watch a notebook definition arriv
   // --- Connected from its card; the menu now carries the Fabric page. ---
   await connectThrough(page, '/api/fabric/authorize');
   const card = page.locator('[data-coach="card-fabric"]').filter({ visible: true });
+  await withDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   await expect(card.getByRole('link', { name: 'Open Fabric' })).toHaveAttribute('href', '/fabric');
   await page.getByRole('link', { name: 'Fabric', exact: true }).filter({ visible: true }).click();

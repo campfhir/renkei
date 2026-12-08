@@ -20,7 +20,6 @@ export default function ZoomConnector({
   displayName,
   ceiling,
   priorScopes,
-  missingScopes = [],
 }: {
   connected: boolean;
   displayName: string | null;
@@ -28,12 +27,6 @@ export default function ZoomConnector({
   ceiling: string[];
   /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /**
-   * Requested scopes the minted token did NOT carry. Zoom silently drops
-   * any scope missing from the Marketplace app, and the only symptom is
-   * tools quietly not registering — so the drift is shown here instead.
-   */
-  missingScopes?: string[];
 }) {
   const authorizePath = `/api/zoom/authorize`;
 
@@ -42,7 +35,7 @@ export default function ZoomConnector({
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="zoom" label="Zoom" size={20} />
-          Zoom (your account)
+          Zoom
         </ConnectorHeading>
         <ConnectorStatusBadge connected={connected} />
       </div>
@@ -58,15 +51,6 @@ export default function ZoomConnector({
           'Grant Renkei access to your own Zoom: read meetings, recordings, transcripts and AI Companion summaries; ingest transcripts into knowledge; schedule or manage a meeting as you when you ask.'
         )}
       </p>
-
-      {connected && missingScopes.length > 0 && (
-        <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
-          <strong>Some requested permissions were not granted.</strong> Zoom only mints scopes that
-          exist on the Marketplace app; the tools needing these never register:
-          <code className="mt-1 block font-mono text-xs">{missingScopes.join(' ')}</code>
-          Add them to the Marketplace app (Scopes → Add Scopes), then disconnect and reconnect.
-        </div>
-      )}
 
       {!connected && (
         <ConnectScopePanel

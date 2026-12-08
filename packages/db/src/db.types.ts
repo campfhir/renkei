@@ -285,6 +285,7 @@ export interface AgentRunSteps {
 
 export interface Agents {
   allowed_actions: Generated<Json>;
+  connector_instances: Generated<Json>;
   auto_accept_actions: Generated<boolean>;
   blocked_tools: Json | null;
   can_ask_questions: Generated<boolean>;
@@ -918,6 +919,7 @@ export interface ContentWatches {
   last_run_items: Generated<number>;
   last_synced_at: Timestamp | null;
   provider: string;
+  reader_failed_at: Timestamp | null;
   scope_key: string;
   scope_label: string | null;
   scope_type: string;
@@ -1324,6 +1326,7 @@ export interface OauthAccessTokens {
   agent_id: string | null;
   application: Generated<string>;
   client_id: string;
+  connector_instances: string[] | null;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
   roles: Generated<string[]>;

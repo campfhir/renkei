@@ -57,6 +57,15 @@ const none: ChunkFilters = {
   metadata: null,
   ownerScopedProviders: [],
   ownerEmail: 'scott@example.com',
+  memberScopes: [],
+};
+
+/** Jira kept to its open issues' "source", Confluence to none: Microsoft is left whole. */
+const members: Pick<ChunkFilters, 'memberScopes'> = {
+  memberScopes: [
+    { provider: 'jira', key: 'status', values: ['open', 'nowhere'] },
+    { provider: 'confluence', key: 'space', values: [] },
+  ],
 };
 
 const refs = (rows: ChunkCandidate[]) => rows.map((row) => row.refId);
@@ -150,6 +159,10 @@ export const knowledgeChunkScenarios: Scenario<DataStore>[] = [
           await recent({ ownerScopedProviders: ['microsoft'], ownerEmail: '  Scott@Example.com ' })
         ),
         refs(await recent({ sources: [{ provider: 'nobody' }] })),
+        refs(await recent(members)),
+        refs(
+          await recent({ ...members, sources: [{ provider: 'jira' }, { provider: 'confluence' }] })
+        ),
       ];
     },
   },
@@ -217,6 +230,7 @@ export const knowledgeChunkScenarios: Scenario<DataStore>[] = [
           )
         ).map((row) => row.refId),
         await hybrid({ sources: [{ provider: 'nobody' }] }, [1, 0, 0]),
+        (await hybrid(members, [1, 0.1, 0])).map((row) => row.refId),
       ];
     },
   },

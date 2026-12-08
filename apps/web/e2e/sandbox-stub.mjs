@@ -1636,6 +1636,14 @@ const CI_RUNNERS = {
       state: { status: 'OFFLINE' },
     },
   ],
+  labs: [
+    {
+      uuid: '{e2e-runner-3}',
+      name: 'labs-01',
+      labels: ['self.hosted', 'linux', 'labs'],
+      state: { status: 'ONLINE' },
+    },
+  ],
 };
 
 function handleCiRunners(request, url, response) {
@@ -1679,7 +1687,11 @@ function handleCiRunners(request, url, response) {
   ) {
     if (request.headers.authorization !== `Bearer ${BITBUCKET_CONSUMER_TOKEN}`)
       return error(response, 401, 'unauthorized');
-    return json(response, 200, { pagelen: 100, values: CI_RUNNERS.bitbucket });
+    // A second workspace has a runner of its own, so the page can show each account's count.
+    return json(response, 200, {
+      pagelen: 100,
+      values: url.pathname.includes('/e2e-ci-labs/') ? CI_RUNNERS.labs : CI_RUNNERS.bitbucket,
+    });
   }
   // The workspace's webhooks, as the Targets page reads them with the
   // service account: none registered. Registering one is not stood in for
