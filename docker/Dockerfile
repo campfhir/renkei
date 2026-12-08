@@ -104,7 +104,7 @@ RUN pnpm --filter renkei build
 # The renkei command (apps/cli, Go), built for every platform it is offered
 # for. The web image hands these out from its Connectors page
 # (apps/web/lib/cli/downloads.ts); nothing of Go is in the runtime image.
-FROM golang:1.24-alpine@sha256:8bee1901f1e530bfb4a7850aa7a479d17ae3a18beb6e09064ed54cfd245b7191 AS cli
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS cli
 ARG APP_VERSION
 WORKDIR /src
 COPY apps/cli ./
