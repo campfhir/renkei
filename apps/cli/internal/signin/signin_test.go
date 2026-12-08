@@ -31,6 +31,7 @@ type web struct {
 	userKey    []byte
 	machineKey []byte
 	port       float64
+	namedPort  bool
 	claims     int
 }
 
@@ -43,12 +44,17 @@ func (w *web) client(t *testing.T) *api.Client {
 		case "/api/cli/sign-ins":
 			publicKey, _ := body["publicKey"].(string)
 			w.machineKey, _ = b64.DecodeString(publicKey)
-			w.port, _ = body["callbackPort"].(float64)
+			port, named := body["callbackPort"].(float64)
+			w.port, w.namedPort = port, named
 			respond(out, 201, map[string]string{"id": "s1", "machineToken": "token", "expiresAt": "2999-01-01T00:00:00Z"})
 		case "/api/cli/sign-ins/s1/claim":
 			w.claims++
 			if body["machineToken"] != "token" || body["grant"] != "the-grant" {
-				respond(out, 404, map[string]string{"error": "No such sign-in to claim."})
+				if w.claims >= 3 {
+					respond(out, 403, map[string]string{"error": "Too many.", "code": "closed"})
+				} else {
+					respond(out, 403, map[string]string{"error": "That is not the code the page is showing."})
+				}
 				return
 			}
 			// The accepting browser's part: the person's key, sealed to the machine.
@@ -129,6 +135,35 @@ func TestAGrantTheServerDoesNotHonourSignsNothingInAndTheMachineKeepsWaiting(t *
 	w.browser(t, "/accepted?id=s1&grant=the-grant")
 	if got := <-done; got.err != nil || got.granted.Session != "the-session" {
 		t.Fatalf("granted %+v, %v", got.granted, got.err)
+	}
+}
+
+func TestARemoteMachineIsTypedTheCodeThePageShows(t *testing.T) {
+	w := &web{userKey: bytes.Repeat([]byte{7}, 32)}
+	client := w.client(t)
+	asked, err := AskForCode(context.Background(), client)
+	if err != nil || w.namedPort {
+		t.Fatalf("named a port %v, %v", w.namedPort, err)
+	}
+	if _, err := asked.Claim(context.Background(), client, "a-typo"); err == nil || err == ErrClosed {
+		t.Fatalf("err %v", err)
+	}
+	granted, err := asked.Claim(context.Background(), client, "the-grant")
+	if err != nil || granted.Session != "the-session" || !bytes.Equal(granted.UserKey, w.userKey) {
+		t.Fatalf("granted %+v, %v", granted, err)
+	}
+}
+
+func TestTooManyWrongCodesCloseTheSignIn(t *testing.T) {
+	w := &web{}
+	client := w.client(t)
+	asked, _ := AskForCode(context.Background(), client)
+	var err error
+	for range 3 {
+		_, err = asked.Claim(context.Background(), client, "wrong")
+	}
+	if err != ErrClosed {
+		t.Fatalf("err %v", err)
 	}
 }
 

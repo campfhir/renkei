@@ -91,14 +91,19 @@ function renkei(
  * asks the person to open and the code it shows, once it has printed
  * them, and its end.
  */
-async function startLogin(configDir: string): Promise<{
+async function startLogin(
+  configDir: string,
+  how: '--no-browser' | '--code' = '--no-browser'
+): Promise<{
   url: string;
   code: string;
+  /** Type a line at the command's prompt. */
+  type: (line: string) => void;
   ended: Promise<{ code: number; stdout: string }>;
 }> {
-  const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, '--no-browser'], {
+  const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, how], {
     env: cliEnv(configDir),
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['pipe', 'pipe', 'pipe'],
   });
   let stdout = '';
   const asked = new Promise<{ url: string; code: string }>((found, failed) => {
@@ -113,7 +118,7 @@ async function startLogin(configDir: string): Promise<{
   const ended = new Promise<{ code: number; stdout: string }>((done) => {
     child.on('close', (code) => done({ code: code ?? 1, stdout }));
   });
-  return { ...(await asked), ended };
+  return { ...(await asked), type: (line) => child.stdin.write(`${line}\n`), ended };
 }
 
 test('the renkei command signs in, works in its folder, and resumes the chat by its code', async ({
@@ -281,4 +286,35 @@ test('the Connectors page offers the command, and hands out only its own builds'
   expect(missing.status()).toBe(404);
   const notOne = await page.request.get('/api/cli/downloads/..%2Fpackage.json');
   expect(notOne.status()).toBe(404);
+});
+
+test('a remote machine signs in with the code its sign-in page shows', async ({ page, person }) => {
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  try {
+    // `--code`: the command opens no loopback port, so there is nowhere to send the browser.
+    const login = await startLogin(configDir, '--code');
+    const signInId = login.url.split('/').pop() ?? '';
+    const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
+    if (!person.userKey) throw new Error('the person was not enrolled');
+    // The accepting browser's part (see the first test): answered a code, not an address.
+    const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
+      data: {
+        sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
+      },
+    });
+    const answer = await accepted.json();
+    expect(answer.redirect).toBeUndefined();
+    expect(answer.code).toMatch(/^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
+
+    // A typo is refused and can be tried again; the code is forgiven its case and dash.
+    login.type('AAAAA-AAAAA');
+    login.type(answer.code.toLowerCase().replace('-', ' '));
+    const ended = await login.ended;
+    expect(ended.stdout).toContain('That is not the code the page is showing.');
+    expect(ended.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
+    expect(ended.code).toBe(0);
+  } finally {
+    await rm(configDir, { recursive: true, force: true });
+  }
 });

@@ -25,18 +25,29 @@
  * claims nothing. The address the browser is sent to is built here from
  * the port, never taken whole from the machine: it is always loopback.
  *
+ * A machine the browser cannot reach — a remote one, `renkei login
+ * --code` — asks with no port. Accepting it answers a short code instead
+ * of an address; the page shows it, the person types it into the
+ * terminal, and the machine claims with it as it would with the grant.
+ * A code is short enough to guess at, so wrong ones are counted and the
+ * fifth closes the sign-in. The page tells the person to type it only
+ * into the terminal they started: read out to somebody else, it signs
+ * that somebody in.
+ *
  * Asking needs no sign-in — there is none yet — so the only limit there
  * can be is on how many sign-ins wait at once, across everybody.
  */
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { deviceCodeOf } from '@renkei/crypto';
+import { deviceCodeFromDigest, deviceCodeOf, normalizeDeviceCode } from '@renkei/crypto';
 import type { CliSignInRecord } from '@renkei/db';
 
 export const CLI_SIGN_IN_TTL_MS = 10 * 60_000;
 /** Sign-ins that may wait for an answer at once; one more is refused. */
 export const CLI_SIGN_INS_OPEN_MAX = 200;
 const LABEL_CHARS = 80;
+/** Wrong grants a sign-in survives; the next one closes it. */
+export const CLI_CLAIM_ATTEMPTS_MAX = 5;
 
 export type CliSignInState = 'waiting' | 'accepted' | 'denied' | 'expired';
 
@@ -66,11 +77,41 @@ export function machineCode(publicKey: string): string {
   return deviceCodeOf(new Uint8Array(Buffer.from(publicKey, 'base64')));
 }
 
-/** The loopback port a machine listens on, or null when it is not a port a program may open. */
-export function machineCallbackPort(value: unknown): number | null {
+/**
+ * The loopback port a machine listens on; null for a machine that names
+ * none and will be typed a code; 'bad' for anything else.
+ */
+export function machineCallbackPort(value: unknown): number | null | 'bad' {
+  if (value === undefined || value === null) return null;
   return typeof value === 'number' && Number.isInteger(value) && value >= 1024 && value <= 65535
     ? value
-    : null;
+    : 'bad';
+}
+
+/**
+ * The grant of an accepted sign-in: what the machine must show to claim
+ * it, and its hash. Long and carried by the browser for a machine with a
+ * loopback port; a code a person can type for one without.
+ */
+export function newGrant(row: Pick<CliSignInRecord, 'callbackPort'>): {
+  secret: string;
+  hash: string;
+} {
+  if (row.callbackPort !== null) return newSecret();
+  const secret = deviceCodeFromDigest(new Uint8Array(randomBytes(32)));
+  return { secret, hash: hashOf(secret) };
+}
+
+/** Whether what the machine showed is the sign-in's grant; a typed code forgives case, spaces and dashes. */
+export function grantMatches(
+  row: Pick<CliSignInRecord, 'callbackPort' | 'grantHash'>,
+  shown: unknown
+): boolean {
+  if (row.callbackPort !== null) return secretMatches(row.grantHash, shown);
+  return secretMatches(
+    row.grantHash,
+    typeof shown === 'string' ? normalizeDeviceCode(shown) : null
+  );
 }
 
 /** A secret handed out once, and the hash of it that is kept. */
@@ -98,7 +139,8 @@ export function secretMatches(hash: string | null, shown: unknown): boolean {
 export function machineCallbackUrl(
   row: Pick<CliSignInRecord, 'id' | 'callbackPort'>,
   outcome: { accepted: string } | 'denied'
-): string {
+): string | null {
+  if (row.callbackPort === null) return null;
   const url = new URL(
     `http://127.0.0.1:${row.callbackPort}/${outcome === 'denied' ? 'denied' : 'accepted'}`
   );

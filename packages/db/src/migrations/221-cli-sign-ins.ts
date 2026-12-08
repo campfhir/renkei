@@ -15,8 +15,12 @@ import { Kysely, sql } from 'kysely';
  * and the row is emptied.
  *
  * The grant is what proves the machine: it only ever reaches the
- * loopback of the computer the accepting browser runs on. A row lasts
- * ten minutes.
+ * loopback of the computer the accepting browser runs on.
+ *
+ * A machine the browser cannot reach (a remote one) asks with no port.
+ * Its grant is then a short code the page shows and the person types
+ * into the terminal; `claim_attempts` counts the wrong ones, and the
+ * fifth closes the sign-in. A row lasts ten minutes.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
@@ -25,11 +29,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn('machine_token_hash', 'text', (col) => col.notNull())
     .addColumn('public_key', 'text', (col) => col.notNull())
     .addColumn('label', 'text', (col) => col.notNull())
-    .addColumn('callback_port', 'integer', (col) => col.notNull())
+    .addColumn('callback_port', 'integer')
     .addColumn('subject', 'text')
     .addColumn('session_id', 'text')
     .addColumn('sealed_key', 'text')
     .addColumn('grant_hash', 'text')
+    .addColumn('claim_attempts', 'integer', (col) => col.notNull().defaultTo(0))
     .addColumn('denied_at', 'timestamptz')
     .addColumn('consumed_at', 'timestamptz')
     .addColumn('created_at', 'timestamptz', (col) => col.notNull().defaultTo(sql`now()`))

@@ -22,12 +22,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const publicKey = machinePublicKey(body.publicKey);
   if (!publicKey) return jsonError(400, 'bad_request', 'A machine public key is 32 bytes.');
   const callbackPort = machineCallbackPort(body.callbackPort);
-  if (!callbackPort) {
-    return jsonError(
-      400,
-      'bad_request',
-      'A sign-in names the loopback port the machine listens on.'
-    );
+  if (callbackPort === 'bad') {
+    return jsonError(400, 'bad_request', 'That is not a loopback port a machine can listen on.');
   }
   const store = getDataStore().cliSignIns;
   const now = new Date();

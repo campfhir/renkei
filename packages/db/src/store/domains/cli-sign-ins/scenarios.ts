@@ -10,11 +10,13 @@ function ask(id: string, state: { accepted?: boolean; denied?: boolean; expires?
     machine_token_hash: `hash-${id.slice(-3)}`,
     public_key: `key-${id.slice(-3)}`,
     label: `laptop-${id.slice(-3)}`,
-    callback_port: 40000 + Number(id.slice(-3)),
+    // The denied one asked with no port: its grant would have been typed.
+    callback_port: state.denied ? null : 40000 + Number(id.slice(-3)),
     subject: state.accepted ? 'ann' : null,
     session_id: state.accepted ? 'session-ann' : null,
     sealed_key: state.accepted ? 'sbox1:sealed' : null,
     grant_hash: state.accepted ? 'grant-ann' : null,
+    claim_attempts: 0,
     denied_at: state.denied ? at(3) : null,
     consumed_at: null,
     created_at: at(1),
@@ -112,6 +114,17 @@ export const cliSignInScenarios: Scenario<DataStore>[] = [
       accepted: await store.cliSignIns.deny(ASK.accepted, at(7)),
       rows: await all(store),
     }),
+  },
+  {
+    method: 'cliSignIns.recordMiss',
+    name: 'a wrong grant counts, and the last one closes the sign-in',
+    fixture: fixture(),
+    run: async (store) => {
+      await store.cliSignIns.recordMiss(ASK.accepted, 1, null);
+      const counted = await store.cliSignIns.get(ASK.accepted);
+      await store.cliSignIns.recordMiss(ASK.accepted, 5, at(9));
+      return { counted, closed: await store.cliSignIns.get(ASK.accepted) };
+    },
   },
   {
     method: 'cliSignIns.consume',

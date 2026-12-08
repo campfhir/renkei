@@ -22,6 +22,13 @@ const waiting = (holdsKey = true): SignInAction => ({
   holdsKey,
 });
 
+const acceptedAlready: SignInAction = {
+  type: 'loaded',
+  state: 'accepted',
+  machine,
+  holdsKey: true,
+};
+
 describe('accepting a CLI sign-in', () => {
   it('offers nothing until the sign-in has been read', () => {
     expect(canAccept(initialSignIn)).toBe(false);
@@ -47,7 +54,19 @@ describe('accepting a CLI sign-in', () => {
     expect(pressed.phase).toBe('accepting');
     expect(canAccept(pressed)).toBe(false);
     expect(canDeny(pressed)).toBe(false);
-    expect(signInReducer(pressed, { type: 'accepted' }).phase).toBe('accepted');
+    expect(signInReducer(pressed, { type: 'accepted', code: null }).phase).toBe('accepted');
+  });
+
+  it('shows the code to type when the machine cannot be reached from the browser', () => {
+    const state = after(
+      waiting(),
+      { type: 'accept-pressed' },
+      { type: 'accepted', code: 'ABCDE-FGH23' }
+    );
+    expect(state.phase).toBe('accepted');
+    expect(state.code).toBe('ABCDE-FGH23');
+    // Read again later, the code is not there to be shown twice.
+    expect(signInReducer(state, acceptedAlready).code).toBeNull();
   });
 
   it('a refused Accept puts the buttons back and shows why', () => {

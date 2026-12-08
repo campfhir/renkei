@@ -70,6 +70,23 @@ export function postgresCliSignIns(db: () => Kysely<DB>): CliSignInStore {
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0);
     },
+    async recordMiss(id, attempts, deniedAt) {
+      await db()
+        .updateTable('cli_sign_ins')
+        .set(
+          deniedAt
+            ? {
+                claim_attempts: attempts,
+                denied_at: deniedAt,
+                session_id: null,
+                sealed_key: null,
+                grant_hash: null,
+              }
+            : { claim_attempts: attempts }
+        )
+        .where('id', '=', id)
+        .execute();
+    },
     async consume(id, at) {
       await db()
         .updateTable('cli_sign_ins')

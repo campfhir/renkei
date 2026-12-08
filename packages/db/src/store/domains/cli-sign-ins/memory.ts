@@ -18,6 +18,7 @@ export function memoryCliSignIns(tables: MemoryTables): CliSignInStore {
           session_id: null,
           sealed_key: null,
           grant_hash: null,
+          claim_attempts: 0,
           denied_at: null,
           consumed_at: null,
           created_at: new Date(),
@@ -60,6 +61,21 @@ export function memoryCliSignIns(tables: MemoryTables): CliSignInStore {
         (r) => r.id === id && r.subject === null && r.denied_at === null,
         { denied_at: at }
       ).length;
+    },
+    async recordMiss(id, attempts, deniedAt) {
+      tables.update(
+        TABLE,
+        (r) => r.id === id,
+        deniedAt
+          ? {
+              claim_attempts: attempts,
+              denied_at: deniedAt,
+              session_id: null,
+              sealed_key: null,
+              grant_hash: null,
+            }
+          : { claim_attempts: attempts }
+      );
     },
     async consume(id, at) {
       tables.update(TABLE, (r) => r.id === id, {

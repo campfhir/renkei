@@ -53,6 +53,7 @@ const help = `renkei                      a new chat in this folder
 renkei resume <code>        carry on the chat with that resume code
 renkei -p "<message>"       send one message and exit (also after resume <code>)
 renkei login --server <url> sign this machine in: accept it in your browser
+renkei login --code         the same on a remote machine: type the code the page shows
 renkei logout               forget the sign-in
 renkei version`
 
@@ -109,17 +110,7 @@ func (s *session) login() error {
 		return quit("The address starts with https://")
 	}
 	client := api.New(server, "")
-	asked, err := signin.Ask(s.ctx, client)
-	if err != nil {
-		return quitf("The sign-in could not be started: %s", err)
-	}
-	say("Accept this machine in your browser:\n\n  " + asked.URL + "\n")
-	say("The page must show the code " + asked.Code + ".")
-	if !s.args.noBrowser {
-		signin.OpenBrowser(asked.URL)
-	}
-	say(dim("Waiting for you to accept in the browser on this machine…"))
-	granted, err := asked.Wait(s.ctx, client)
+	granted, err := s.accepted(client)
 	if err != nil {
 		return quitf("Not signed in: %s.", err)
 	}
@@ -147,6 +138,40 @@ func (s *session) login() error {
 	}
 	say("Signed in to " + client.Server + ".")
 	return nil
+}
+
+// accepted starts a sign-in and waits for the person to accept it: the
+// browser comes back to this machine by itself, or, with --code, the
+// person types the code the page shows.
+func (s *session) accepted(client *api.Client) (signin.Granted, error) {
+	ask := signin.Ask
+	if s.args.typedCode {
+		ask = signin.AskForCode
+	}
+	asked, err := ask(s.ctx, client)
+	if err != nil {
+		return signin.Granted{}, fmt.Errorf("the sign-in could not be started: %w", err)
+	}
+	say("Accept this machine in your browser:\n\n  " + asked.URL + "\n")
+	say("The page must show the code " + asked.Code + ".")
+	if !s.args.typedCode {
+		if !s.args.noBrowser {
+			signin.OpenBrowser(asked.URL)
+		}
+		say(dim("Waiting for you to accept in the browser on this machine… (on a remote machine: renkei login --code)"))
+		return asked.Wait(s.ctx, client)
+	}
+	for {
+		typed, more := s.input.ask("\nOnce accepted, the page shows another code. Type it here: ")
+		if !more {
+			return signin.Granted{}, errors.New("no code was typed")
+		}
+		granted, err := asked.Claim(s.ctx, client, strings.TrimSpace(typed))
+		if err == nil || errors.Is(err, signin.ErrClosed) {
+			return granted, err
+		}
+		say(err.Error())
+	}
 }
 
 func logout() error {

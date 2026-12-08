@@ -9,6 +9,7 @@ git calls are carried out on the machine, by this command.
 
 ```
 renkei login --server https://renkei.example.com
+renkei login --code         the same from a remote machine
 renkei                      a new chat in this folder
 renkei resume 1a2b3c4d      carry on the chat with that resume code
 renkei -p "run the tests"   one message, then exit (also after resume <code>)
@@ -66,9 +67,17 @@ the port and is always `127.0.0.1`. The page still says what accepting
 means and shows the code to compare.
 
 It follows that the browser must be able to reach the command's
-loopback: they run on the same computer. For a command on a remote
-machine, forward the port it prints (`ssh -L`), or sign in where the
-browser is.
+loopback: they run on the same computer.
+
+**A remote machine: `renkei login --code`.** The command then opens no
+port and asks without one. Accepting answers a short code instead of an
+address; the page shows it, the person types it at the command's prompt,
+and the command claims with it as it would with the grant — the session
+and key come back in that answer. Case, spaces and the dash are
+forgiven. A code can be guessed at where a grant cannot, so the server
+counts wrong ones from the machine holding the token and closes the
+sign-in at the fifth. And a code can be read out: the page says to type
+it only into the terminal the person started themselves.
 
 A sign-in lasts ten minutes, is answered once, and is in the audit log
 (`cli.sign-in-accepted`, `cli.sign-in-denied`). Deny sends the browser to
@@ -160,5 +169,6 @@ model tests (`cli/sign-in/[signInId]/sign-in.model.test.ts`,
 against the browser suite's server: it signs in through the sign-in page,
 sends a message whose turn writes a file and runs a command in the folder,
 reads the reply in the terminal and on the page, resumes by code, holds a
-session at the prompt, and is denied from the page. It needs Go, and skips
+session at the prompt, is denied from the page, and signs in a second
+time by a typed code. It needs Go, and skips
 without it.

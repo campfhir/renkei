@@ -872,7 +872,8 @@ export interface CoachMarkProgress {
 }
 
 export interface CliSignIns {
-  callback_port: number;
+  callback_port: number | null;
+  claim_attempts: Generated<number>;
   consumed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   denied_at: Timestamp | null;

@@ -15,6 +15,7 @@ export function cliSignInFromRow(row: Selectable<CliSignIns>): CliSignInRecord {
     sessionId: row.session_id,
     sealedKey: row.sealed_key,
     grantHash: row.grant_hash,
+    claimAttempts: row.claim_attempts,
     deniedAt: date(row.denied_at),
     consumedAt: date(row.consumed_at),
     createdAt: new Date(row.created_at),

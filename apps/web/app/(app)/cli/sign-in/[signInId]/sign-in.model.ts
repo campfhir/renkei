@@ -31,6 +31,11 @@ export interface SignInState {
   holdsKey: boolean;
   /** Why the last press did nothing. */
   error: string | null;
+  /**
+   * The code to type into the machine's terminal, once accepted: a machine
+   * the browser cannot be sent back to is told this way.
+   */
+  code: string | null;
 }
 
 export type SignInAction =
@@ -42,7 +47,8 @@ export type SignInAction =
     }
   | { type: 'missing' }
   | { type: 'accept-pressed' }
-  | { type: 'accepted' }
+  /** `code` when the machine has to be typed its answer; null when the browser is sent to it. */
+  | { type: 'accepted'; code: string | null }
   | { type: 'deny-pressed' }
   /** The server would not take the answer; `gone` when the sign-in is no longer there to answer. */
   | { type: 'refused'; error: string; gone: boolean };
@@ -52,6 +58,7 @@ export const initialSignIn: SignInState = {
   machine: null,
   holdsKey: false,
   error: null,
+  code: null,
 };
 
 export function signInReducer(state: SignInState, action: SignInAction): SignInState {
@@ -62,13 +69,14 @@ export function signInReducer(state: SignInState, action: SignInAction): SignInS
         machine: action.machine,
         holdsKey: action.holdsKey,
         error: null,
+        code: null,
       };
     case 'missing':
       return { ...state, phase: 'gone', machine: null };
     case 'accept-pressed':
       return canAccept(state) ? { ...state, phase: 'accepting', error: null } : state;
     case 'accepted':
-      return { ...state, phase: 'accepted', error: null };
+      return { ...state, phase: 'accepted', error: null, code: action.code };
     case 'deny-pressed':
       return state.phase === 'waiting' ? { ...state, phase: 'denied', error: null } : state;
     case 'refused':

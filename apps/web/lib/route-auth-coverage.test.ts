@@ -68,8 +68,9 @@ const NON_SESSION_AUTH: Record<string, string> = {
   'api/mcp/oauth/token/route.ts': 'OAuth token endpoint: client secret + PKCE code_verifier',
   'api/cli/sign-ins/[signInId]/claim/route.ts':
     'the asking machine, known by the token it was given when it asked and the one-time grant ' +
-    'the accepting browser carried to its loopback port (both hashed on the row); handed the ' +
-    'session a signed-in person accepted for it, once (lib/cli/sign-in.ts)',
+    'the accepting browser carried to its loopback port, or the person typed as a code (both ' +
+    'hashed on the row; wrong grants are counted and the fifth closes it); handed the session ' +
+    'a signed-in person accepted for it, once (lib/cli/sign-in.ts)',
   'api/oauth/callback/route.ts':
     'single-use OAuth state row bound to the pending authorization, to the starting ' +
     'browser (connect_state_ cookie) and to its session subject (lib/connect-flow-binding.ts)',

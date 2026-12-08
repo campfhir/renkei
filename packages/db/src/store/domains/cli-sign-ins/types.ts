@@ -6,16 +6,25 @@ export interface CliSignInRecord {
   /** The machine's X25519 public key, raw, base64. */
   publicKey: string;
   label: string;
-  /** The loopback port the machine listens on for the browser to come back to. */
-  callbackPort: number;
+  /**
+   * The loopback port the machine listens on for the browser to come back
+   * to; null for a machine the browser cannot reach, whose grant is a code
+   * the person types.
+   */
+  callbackPort: number | null;
   /** Who accepted; null until somebody has. */
   subject: string | null;
   /** The session made for the machine; null until accepted and once handed over. */
   sessionId: string | null;
   /** The person's user key sealed to `publicKey`; null like `sessionId`. */
   sealedKey: string | null;
-  /** SHA-256, hex, of the one-time grant the browser carries to the machine; null like `sessionId`. */
+  /**
+   * SHA-256, hex, of the one-time grant: carried to the machine by the
+   * browser, or typed by the person; null like `sessionId`.
+   */
   grantHash: string | null;
+  /** Wrong grants shown so far. */
+  claimAttempts: number;
   deniedAt: Date | null;
   consumedAt: Date | null;
   createdAt: Date;
@@ -33,7 +42,7 @@ export interface CliSignInStore {
     machineTokenHash: string;
     publicKey: string;
     label: string;
-    callbackPort: number;
+    callbackPort: number | null;
     expiresAt: Date;
   }): Promise<CliSignInRecord>;
   get(id: string): Promise<CliSignInRecord | null>;
@@ -53,6 +62,11 @@ export interface CliSignInStore {
   ): Promise<number>;
   /** Deny a sign-in nobody has answered; returns how many rows changed. */
   deny(id: string, at: Date): Promise<number>;
+  /**
+   * A wrong grant was shown: set the count, and when `deniedAt` is given
+   * close the sign-in, taking the session and key off it.
+   */
+  recordMiss(id: string, attempts: number, deniedAt: Date | null): Promise<void>;
   /** The session and key were handed to the machine: clear them and the grant, and mark it at `at`. */
   consume(id: string, at: Date): Promise<void>;
 }

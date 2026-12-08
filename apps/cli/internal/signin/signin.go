@@ -15,6 +15,12 @@
 // by having a person press Accept on its page. Nothing is typed and
 // nothing is polled; the page also shows the code this terminal prints.
 //
+// A machine the browser cannot reach — a remote one — asks with no port
+// (AskForCode). The page then shows a short code, the person types it
+// into this terminal, and it is claimed with as the grant would be
+// (Claim). The server counts wrong codes and closes the sign-in at the
+// fifth.
+//
 // The key is then sealed to each instance of Renkei's key service for the
 // new session, as a browser does at sign-in, and again whenever the
 // service has restarted (Connect).
@@ -44,10 +50,12 @@ type Asked struct {
 	URL  string
 	Code string
 
-	id       string
-	token    string
-	pair     keys.KeyPair
-	expires  time.Time
+	id      string
+	token   string
+	pair    keys.KeyPair
+	expires time.Time
+	// callback is the loopback port the browser comes back to; nil when
+	// the person will type a code instead.
 	callback net.Listener
 }
 
@@ -60,32 +68,50 @@ type Granted struct {
 // ErrDenied: the person pressed Deny on the sign-in's page.
 var ErrDenied = errors.New("the sign-in was denied in the browser")
 
+// ErrClosed: too many wrong codes; the server closed the sign-in.
+var ErrClosed = errors.New("that was wrong too many times, and the sign-in is closed")
+
 // Ask starts a sign-in on the server, with a loopback port open for the
 // browser to come back to.
 func Ask(ctx context.Context, client *api.Client) (Asked, error) {
-	pair, err := keys.GenerateKeyPair()
-	if err != nil {
-		return Asked{}, err
-	}
 	// Port 0: whichever is free. Loopback only: nothing off this machine
 	// reaches it.
 	callback, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return Asked{}, fmt.Errorf("no loopback port could be opened: %w", err)
 	}
-	port := callback.Addr().(*net.TCPAddr).Port
+	asked, err := ask(ctx, client, callback)
+	if err != nil {
+		callback.Close()
+	}
+	return asked, err
+}
+
+// AskForCode starts a sign-in whose answer the person types: for a
+// machine the accepting browser cannot reach.
+func AskForCode(ctx context.Context, client *api.Client) (Asked, error) {
+	return ask(ctx, client, nil)
+}
+
+func ask(ctx context.Context, client *api.Client, callback net.Listener) (Asked, error) {
+	pair, err := keys.GenerateKeyPair()
+	if err != nil {
+		return Asked{}, err
+	}
 	label, _ := os.Hostname()
-	made, err := client.Request(ctx, "POST", "/api/cli/sign-ins", map[string]any{
-		"publicKey":    base64.StdEncoding.EncodeToString(pair.Public),
-		"label":        label,
-		"callbackPort": port,
-	})
+	request := map[string]any{
+		"publicKey": base64.StdEncoding.EncodeToString(pair.Public),
+		"label":     label,
+	}
+	if callback != nil {
+		request["callbackPort"] = callback.Addr().(*net.TCPAddr).Port
+	}
+	made, err := client.Request(ctx, "POST", "/api/cli/sign-ins", request)
 	id, token := made.Text("id"), made.Text("machineToken")
 	if err == nil && (!made.OK() || id == "" || token == "") {
 		err = errors.New(made.Why())
 	}
 	if err != nil {
-		callback.Close()
 		return Asked{}, err
 	}
 	expires, err := time.Parse(time.RFC3339, made.Text("expiresAt"))
@@ -99,12 +125,17 @@ func Ask(ctx context.Context, client *api.Client) (Asked, error) {
 	}, nil
 }
 
-// claim trades the grant the browser brought for the session and the key.
-func (a Asked) claim(ctx context.Context, client *api.Client, grant string) (Granted, error) {
+// Claim trades the grant — the one the browser brought, or the code the
+// person typed — for the session and the key. A wrong one is an error
+// that can be tried again, until ErrClosed.
+func (a Asked) Claim(ctx context.Context, client *api.Client, grant string) (Granted, error) {
 	claimed, err := client.Request(ctx, "POST", "/api/cli/sign-ins/"+a.id+"/claim",
 		map[string]string{"machineToken": a.token, "grant": grant})
 	if err != nil {
 		return Granted{}, err
+	}
+	if claimed.Text("code") == "closed" {
+		return Granted{}, ErrClosed
 	}
 	if !claimed.OK() || claimed.Text("session") == "" {
 		return Granted{}, errors.New(claimed.Why())
@@ -149,7 +180,7 @@ func (a Asked) Wait(ctx context.Context, client *api.Client) (Granted, error) {
 			page(w, http.StatusNotFound, "That is not the sign-in this machine is waiting for.")
 			return
 		}
-		granted, err := a.claim(r.Context(), client, r.URL.Query().Get("grant"))
+		granted, err := a.Claim(r.Context(), client, r.URL.Query().Get("grant"))
 		if err != nil {
 			// A grant the server does not honour is not the person's
 			// Accept: keep waiting for the real one.

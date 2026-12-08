@@ -11,6 +11,9 @@ type args struct {
 	prompt    *string
 	server    string
 	noBrowser bool
+	// typedCode is "login --code": the answer is typed, for a machine the
+	// browser cannot reach.
+	typedCode bool
 }
 
 func parseArgs(words []string) (args, error) {
@@ -33,6 +36,8 @@ func parseArgs(words []string) (args, error) {
 			parsed.server = next()
 		case "--no-browser":
 			parsed.noBrowser = true
+		case "--code":
+			parsed.typedCode = true
 		case "-h", "--help", "help":
 			parsed.command = "help"
 		case "-v", "--version", "version":

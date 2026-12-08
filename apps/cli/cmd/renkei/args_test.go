@@ -11,8 +11,8 @@ func TestTheCommandLineIsRead(t *testing.T) {
 	if parsed.command != "chat" || parsed.prompt != nil {
 		t.Fatalf("got %+v", parsed)
 	}
-	parsed, _ = parseArgs([]string{"login", "--server", "https://renkei.example.com", "--no-browser"})
-	if parsed.command != "login" || parsed.server != "https://renkei.example.com" || !parsed.noBrowser {
+	parsed, _ = parseArgs([]string{"login", "--server", "https://renkei.example.com", "--no-browser", "--code"})
+	if parsed.command != "login" || parsed.server != "https://renkei.example.com" || !parsed.noBrowser || !parsed.typedCode {
 		t.Fatalf("got %+v", parsed)
 	}
 }

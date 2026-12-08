@@ -91,7 +91,7 @@ export default function CliSignIn({ signInId }: { signInId: string }): React.Rea
     }).catch(() => null);
     const body = response ? await answerOf(response) : {};
     if (response?.ok) {
-      dispatch({ type: 'accepted' });
+      dispatch({ type: 'accepted', code: isString(body.code) ? body.code : null });
       return backToTheMachine(body.redirect);
     }
     dispatch({
@@ -168,7 +168,24 @@ export default function CliSignIn({ signInId }: { signInId: string }): React.Rea
           </>
         )}
 
-        {state.phase === 'accepted' && (
+        {state.phase === 'accepted' && state.code && (
+          <div className="mt-4">
+            <p className="text-sm">
+              Accepted. Type this code into the terminal where <code>renkei login</code> is waiting:
+            </p>
+            <p
+              className="my-3 font-mono text-2xl tracking-widest"
+              data-testid="cli-sign-in-typed-code"
+            >
+              {state.code}
+            </p>
+            <Notice tone="warning">
+              Type it only into the terminal you started. Read out or sent to somebody else, it
+              signs them in as you.
+            </Notice>
+          </div>
+        )}
+        {state.phase === 'accepted' && !state.code && (
           <Notice tone="success" className="mt-4">
             Accepted. Sending you back to the machine… If nothing happens, the browser could not
             reach it: the command must be running on this computer.
