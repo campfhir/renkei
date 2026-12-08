@@ -73,7 +73,6 @@ import {
   looksForWake,
   menuRefreshOnTurnStart,
   nextToSend,
-  canContinueHere,
   promptActionsOffered,
   promptTextOf,
   queueView as queueViewOf,
@@ -259,8 +258,6 @@ export default function ChatThread({
     initialChat.toolConfig?.connectors ?? null
   );
   const isOwner = chat.role === 'owner';
-  // A local code project's chat is continued from the person's machine, never from here.
-  const canContinue = canContinueHere({ isOwner, local: chat.local === true });
   // Agents in chat (lib/chat/agent-asks.ts): the owner of an ordinary chat
   // or chat project's chat may hand one of their agents a task — `@` in the
   // composer, a name in the empty chat, Reply on an agent's card. A code
@@ -423,7 +420,7 @@ export default function ChatThread({
   const touch = useMediaQuery('(pointer: coarse)');
   const lastPrompt = useRef<ComposerSubmit | null>(null);
   // The code pane's layout: beside the chat, or the Code tab.
-  // A local code project has no checkout here: no code pane, none of its tools.
+  // A local code project has no checkout here: no code pane, none of its panels.
   const codeProjectId =
     chat.projectKind === 'code' && !chat.local && chat.projectId ? chat.projectId : null;
   const paneMode = paneLayoutFor(frameWidth);
@@ -1109,7 +1106,7 @@ export default function ChatThread({
     canEdit: isOwner,
     running,
     messages: state.messages,
-    onAsk: canContinue && !running && !sending ? (text) => submit({ text, attachments: [] }) : null,
+    onAsk: isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null,
     projectName: chat.projectName,
     onCheckoutChanged: bumpCheckout,
   });
@@ -1306,14 +1303,12 @@ export default function ChatThread({
       refreshKey={checkoutVersion}
       backHref={paneMode === 'split' ? backHref : null}
       onNote={(note) => void postNote(note)}
-      onAsk={
-        canContinue && !running && !sending ? (text) => submit({ text, attachments: [] }) : null
-      }
+      onAsk={isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null}
       onClose={togglePane}
     />
   ) : null;
   const canRetry =
-    canContinue &&
+    isOwner &&
     !running &&
     lastPrompt.current !== null &&
     (lastTurn?.status === 'failed' || lastTurn?.status === 'interrupted');
@@ -1498,14 +1493,6 @@ export default function ChatThread({
                   Shared by {chat.ownerName ?? 'its owner'} — you can read this chat and watch it
                   live. Only the owner can continue it.
                 </div>
-              ) : chat.local ? (
-                <div
-                  className="border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-700 dark:border-gray-800 dark:bg-gray-900/40 dark:text-gray-300"
-                  data-testid="local-chat-notice"
-                >
-                  This chat runs on your machine. Continue it from the Renkei CLI in the project’s
-                  folder; what is asked and answered there shows here.
-                </div>
               ) : null}
 
               <MessageList
@@ -1516,7 +1503,7 @@ export default function ChatThread({
                 turn={state.turn}
                 compaction={state.compaction}
                 promptActions={
-                  promptActionsOffered({ isOwner: canContinue, running, sending })
+                  promptActionsOffered({ isOwner, running, sending })
                     ? {
                         onResend: (message) => sendDispatch({ type: 'resendAsked', message }),
                         onEdit: (message) => sendDispatch({ type: 'editStarted', message }),
@@ -1538,9 +1525,9 @@ export default function ChatThread({
                 overlay={backgroundShown ? threadOverlay : null}
                 onShowSubagent={setSubagent}
                 onReplyToAgent={agentsOffered ? addressAgent : null}
-                onWidgetDecision={canContinue ? beginWidgetTurn : null}
-                onAnswerForm={canContinue ? (text) => queueOrSend({ text, attachments: [] }) : null}
-                onAskFromMockup={canContinue ? (text) => setOffered({ text }) : null}
+                onWidgetDecision={isOwner ? beginWidgetTurn : null}
+                onAnswerForm={isOwner ? (text) => queueOrSend({ text, attachments: [] }) : null}
+                onAskFromMockup={isOwner ? (text) => setOffered({ text }) : null}
                 speech={
                   voice && speechQueue
                     ? {
@@ -1627,7 +1614,7 @@ export default function ChatThread({
                 />
               </div>
 
-              {canContinue ? (
+              {isOwner ? (
                 <Composer
                   chatId={chat.id}
                   draft={initialChat.draft}

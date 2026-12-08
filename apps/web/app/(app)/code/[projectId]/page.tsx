@@ -5,6 +5,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { resolveProjectAccess } from '@/lib/chat/access';
 import { loadCodeProjectCore } from '@/lib/code/project-view';
 import { loadLocalCodeProjectCore } from '@/lib/code/local/project-view';
+import { connectedMachine } from '@/lib/code/local/machine';
 import ProjectView from '../../chat/_components/project-view';
 import { CodeRail, EnvironmentCardSkeleton } from '../_components/code-sections';
 import {
@@ -61,7 +62,14 @@ export default async function CodeProjectPage({
         variant="code"
         local
         usage={local.usage}
-        strip={<LocalStrip key="strip" />}
+        strip={
+          <LocalStrip
+            key="strip"
+            machine={await connectedMachine(projectId, session.subject).then((machine) =>
+              machine ? { label: machine.label, root: machine.root } : null
+            )}
+          />
+        }
       />
     );
   }

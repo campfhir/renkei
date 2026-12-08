@@ -117,9 +117,9 @@ export default function ProjectView({
   download?: { repoFullName: string } | null;
   /**
    * A local code project: its files are on the person's own machine, and
-   * its chats are started and continued from the Renkei CLI there. The page
-   * lists them to read; it starts none, and shows nothing that asks a
-   * sandbox checkout or a git host (pull request badges, issue cards).
+   * its chats work there while the Renkei CLI is connected. The page shows
+   * nothing that asks a sandbox checkout or a git host (pull request
+   * badges, issue cards).
    */
   local?: boolean;
 }) {
@@ -325,13 +325,13 @@ export default function ProjectView({
         <>
           <p className="mb-2 text-xs text-gray-500">
             {local
-              ? 'Each chat is a session started from the Renkei CLI on your machine. What was asked and answered is kept here to read.'
+              ? 'Each chat works in the project’s folder on your machine, while the Renkei CLI is connected there. What was asked and answered is kept here.'
               : 'Each chat works in a worktree of its own, on its own branch, so any number can run at once without stepping on each other.'}
           </p>
           {chats.length === 0 ? (
             <p className="text-sm text-gray-500" data-testid="project-chats-empty">
               {local
-                ? 'No chats yet. Start one from the Renkei CLI in the project’s folder.'
+                ? 'No chats yet. Start one here, or from the Renkei CLI in the project’s folder.'
                 : 'No chats yet. Start a new chat to work in the repository.'}
             </p>
           ) : (
@@ -474,7 +474,7 @@ export default function ProjectView({
             ] satisfies OverflowItem[]
           }
         />
-        {local ? null : variant === 'code' ? (
+        {variant === 'code' ? (
           <button
             type="button"
             onClick={() => void startNewChat()}

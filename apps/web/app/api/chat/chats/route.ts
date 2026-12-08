@@ -68,7 +68,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   const chatId = await createChat({
     ...input,
     projectId,
-    autoMode: project?.kind === 'code' && !project.local,
+    autoMode: project?.kind === 'code',
     temporary,
   });
   // A code chat's checkout is prepared now, behind the answer, so its first

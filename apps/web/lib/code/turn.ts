@@ -175,6 +175,12 @@ export interface CodeTurnContext {
     servicesEnabled: boolean;
     /** The person's setting: the chat watches the pipeline of a pull request it opens, unasked. */
     watchPullRequests: boolean;
+    /**
+     * A local code project (lib/code/local/turn.ts): the person's own
+     * machine the tools run on, null while none is connected. Absent for
+     * a project with a checkout.
+     */
+    machine?: { label: string; root: string } | null;
   };
   /** The clone to run before the model speaks; null when the checkout is already usable. */
   prelude: PreludeStep | null;

@@ -290,15 +290,6 @@ export function resentPrompt(
 }
 
 /** An earlier prompt can be edited or resent only by the owner, with nothing running or sending. */
-/**
- * Whether this page can continue the chat: its owner's to do, except in a
- * local code project, whose turns are run from the person's own machine —
- * there the page is for reading, whoever looks.
- */
-export function canContinueHere(context: { isOwner: boolean; local: boolean }): boolean {
-  return context.isOwner && !context.local;
-}
-
 export function promptActionsOffered(context: {
   isOwner: boolean;
   running: boolean;

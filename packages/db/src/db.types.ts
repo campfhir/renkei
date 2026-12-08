@@ -871,6 +871,31 @@ export interface CoachMarkProgress {
   view_count: Generated<number>;
 }
 
+export interface CodeMachines {
+  connected_at: Timestamp;
+  connection: string;
+  id: Generated<string>;
+  label: string;
+  project_id: string;
+  root: string;
+  seen_at: Timestamp;
+  subject: string;
+}
+
+export interface CodeMachineCalls {
+  answered_at: Timestamp | null;
+  canceled_at: Timestamp | null;
+  chat_id: string;
+  created_at: Generated<Timestamp>;
+  delivered_at: Timestamp | null;
+  id: Generated<string>;
+  input: string;
+  is_error: Generated<boolean>;
+  machine_id: string;
+  result: string | null;
+  tool: string;
+}
+
 export interface CodeLanguageGaps {
   extension: string;
   first_seen_at: Generated<Timestamp>;
@@ -2044,6 +2069,8 @@ export interface DB {
   ci_targets: CiTargets;
   coach_mark_progress: CoachMarkProgress;
   code_language_gaps: CodeLanguageGaps;
+  code_machine_calls: CodeMachineCalls;
+  code_machines: CodeMachines;
   code_project_templates: CodeProjectTemplates;
   code_service_image_rules: CodeServiceImageRules;
   connector_configs: ConnectorConfigs;

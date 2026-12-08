@@ -40,6 +40,7 @@ import {
 } from '@renkei/settings';
 import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renkei/sandbox-client';
 import { CODE_TURN_LIMITS, codeProjectContext, codeToolsRefusal } from '@/lib/code/turn';
+import { localCodeContext, machineToolsRefusal } from '@/lib/code/local/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
@@ -158,10 +159,7 @@ export function splitPaste(text: string, chunkChars: number): string[] {
  * (attachment excerpts) riding the last one — same place they always sat,
  * right after the person's own text.
  */
-export function chunkedUserBlocks(
-  text: string,
-  extraBlocks: LlmContentBlock[]
-): LlmContentBlock[][] {
+function chunkedUserBlocks(text: string, extraBlocks: LlmContentBlock[]): LlmContentBlock[][] {
   const chunks = text ? splitPaste(text, PASTE_CHUNK_CHARS) : [];
   if (chunks.length <= 1) {
     return [[...(chunks[0] ? [{ type: 'text' as const, text: chunks[0] }] : []), ...extraBlocks]];
@@ -195,8 +193,6 @@ export type StartTurnError =
   | 'EMPTY'
   | 'TOO_LONG'
   | 'ALREADY_RUNNING'
-  /** The chat is a local code project's: its turns run on the person's machine (lib/code/local/turn.ts). */
-  | 'LOCAL'
   | 'TOO_MANY_RUNNING'
   | 'NO_MODEL'
   | 'MODEL_ERROR'
@@ -339,11 +335,6 @@ export async function startChatTurn(
   const access = await resolveChatAccess(input.session.subject, input.chatId);
   if (!access) return err('NOT_FOUND' as const);
   if (access.role !== 'owner') return err('FORBIDDEN' as const);
-  // A local code project's chat has no loop here to run a reply: the CLI
-  // on the person's machine drives its turns.
-  if (access.chat.projectId && (await getProjectRow(access.chat.projectId))?.local) {
-    return err('LOCAL' as const);
-  }
   if (
     (await getDataStore().chatThreads.countRunningForOwner(input.session.subject)) >=
     MAX_RUNNING_TURNS_PER_SUBJECT
@@ -773,20 +764,24 @@ async function executeTurnBody(
       tenantBlobStoreConfigured(),
       // A code project's checkout, when it is there to work in: the code_*
       // tools bound to it, and what the prompt says about it either way.
-      project?.kind === 'code'
-        ? codeProjectContext(project, {
-            subject: input.session.subject,
-            roles: input.session.roles,
-            chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
-            // Someone the project is no longer shared with reads as a viewer:
-            // their chat keeps its history, not the tools that change things.
-            projectRole:
-              (await resolveResourceAccess(input.session.subject, 'chat_project', project.id))
-                ?.role ?? 'viewer',
-            // Auto mode's sub-agents run long (delegate.ts).
-            auto: input.chat.autoMode && !readOnly,
-          })
-        : null,
+      // A local code project has no checkout: its tools run on the
+      // person's connected machine (lib/code/local/turn.ts).
+      project?.local
+        ? localCodeContext(project, input.session.subject)
+        : project?.kind === 'code'
+          ? codeProjectContext(project, {
+              subject: input.session.subject,
+              roles: input.session.roles,
+              chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
+              // Someone the project is no longer shared with reads as a viewer:
+              // their chat keeps its history, not the tools that change things.
+              projectRole:
+                (await resolveResourceAccess(input.session.subject, 'chat_project', project.id))
+                  ?.role ?? 'viewer',
+              // Auto mode's sub-agents run long (delegate.ts).
+              auto: input.chat.autoMode && !readOnly,
+            })
+          : null,
       chatPromptContext(input.chat, project, projectCipher),
       // The roster a chat's sub-agent picks from; a code project's chat has
       // no such sub-agent (see `delegate` below), nor does a caller with
@@ -1192,7 +1187,11 @@ async function executeTurnBody(
           ...(input.chat.temporary
             ? { unavailable: temporaryUnavailableTools() }
             : code && !code.prompt.ready
-              ? { unavailable: codeToolsRefusal(code.prompt) }
+              ? {
+                  unavailable: project?.local
+                    ? machineToolsRefusal()
+                    : codeToolsRefusal(code.prompt),
+                }
               : {}),
         },
         ...(auto
