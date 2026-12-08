@@ -69,7 +69,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('Directory relative to the project folder (default: the folder itself).'),
+          path: path('Directory relative to the project folder, or absolute (default: the folder itself).'),
         },
       },
     },
@@ -85,7 +85,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          glob: path('Glob relative to the project folder (default: every file).'),
+          glob: path('Glob relative to the project folder, or absolute (default: every file).'),
           max: { type: 'integer', minimum: 1, maximum: FIND_MAX_RESULTS },
         },
       },
@@ -124,7 +124,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File path relative to the project folder.'),
+          path: path('File path relative to the project folder, or absolute.'),
           startLine: {
             type: 'integer',
             minimum: 1,
@@ -147,7 +147,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File path relative to the project folder.'),
+          path: path('File path relative to the project folder, or absolute.'),
           content: { type: 'string', maxLength: WRITE_MAX_CHARS },
         },
         required: ['path', 'content'],
@@ -164,7 +164,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File path relative to the project folder.'),
+          path: path('File path relative to the project folder, or absolute.'),
           oldText: { type: 'string', minLength: 1, maxLength: WRITE_MAX_CHARS },
           newText: { type: 'string', maxLength: WRITE_MAX_CHARS },
           replaceAll: { type: 'boolean' },
@@ -182,7 +182,7 @@ const SPECS: MachineToolSpec[] = [
         'work retires, and nothing you have not looked at. Nothing under .git.',
       inputSchema: {
         type: 'object',
-        properties: { path: path('File or folder path relative to the project folder.') },
+        properties: { path: path('File or folder path relative to the project folder, or absolute.') },
         required: ['path'],
       },
     },
@@ -191,13 +191,13 @@ const SPECS: MachineToolSpec[] = [
     def: {
       name: 'code_move_file',
       description:
-        'Rename or move one file or folder within the project folder (parent directories of the ' +
+        'Rename or move one file or folder (parent directories of the ' +
         'destination are created). Refuses when the destination already exists. Nothing under .git.',
       inputSchema: {
         type: 'object',
         properties: {
-          from: path('The path to move, relative to the project folder.'),
-          to: path('Where it goes, relative to the project folder.'),
+          from: path('The path to move, relative to the project folder, or absolute.'),
+          to: path('Where it goes, relative to the project folder, or absolute.'),
         },
         required: ['from', 'to'],
       },

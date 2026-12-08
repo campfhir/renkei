@@ -61,6 +61,7 @@ import { actionableItems } from './actionable-items';
 import { firstRun } from './first-run';
 import { oauthConsents } from './oauth-consents';
 import { deviceKeyRequests } from './device-key-requests';
+import { cliSignIns } from './cli-sign-ins';
 import { codeMachines } from './code-machines';
 import { personalAccount } from './personal-account';
 import { activityLogs } from './activity-logs';
@@ -164,6 +165,7 @@ export const DOMAINS = {
   firstRun,
   oauthConsents,
   deviceKeyRequests,
+  cliSignIns,
   codeMachines,
   personalAccount,
   activityLogs,

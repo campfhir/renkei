@@ -101,6 +101,15 @@ RUN node packages/db/scripts/build-migrations.js
 # Build the web application
 RUN pnpm --filter renkei build
 
+# The renkei command (apps/cli, Go), built for every platform it is offered
+# for. The web image hands these out from its Connectors page
+# (apps/web/lib/cli/downloads.ts); nothing of Go is in the runtime image.
+FROM golang:1.24-alpine@sha256:8bee1901f1e530bfb4a7850aa7a479d17ae3a18beb6e09064ed54cfd245b7191 AS cli
+ARG APP_VERSION
+WORKDIR /src
+COPY apps/cli ./
+RUN sh build.sh /out "${APP_VERSION}"
+
 # Web runtime stage
 FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runtime
 ARG PNPM_VERSION
@@ -159,6 +168,7 @@ RUN addgroup -g 1001 -S nodejs && \
 # Copy built application from builder stage
 COPY --chown=nextjs:nodejs --from=builder /app/apps/web/.next ./apps/web/.next
 COPY --chown=nextjs:nodejs --from=builder /app/apps/web/public ./apps/web/public
+COPY --chown=nextjs:nodejs --from=cli /out ./apps/web/cli-dist
 COPY --chown=nextjs:nodejs --from=builder /app/apps/web/next.config.ts /app/apps/web/tsconfig.json /app/apps/web/proxy.ts ./apps/web/
 # `next start` transpiles next.config.ts at boot and resolves its imports
 # from disk, so every module the config pulls in has to be here too. Today

@@ -30,6 +30,7 @@ import SalesforceConnector, { SalesforceOrphanedConnections } from './salesforce
 import OnBaseConnector from './onbase-connector';
 import OnBaseAdminConnector from './onbase-admin-connector';
 import McpEndpoint from './mcp-endpoint';
+import CliCard from './cli-card';
 import FilesharesConnector from './fileshares-connector';
 import McpServerCard from './mcp-server-card';
 import MirthConnector from './mirth-connector';
@@ -93,6 +94,7 @@ import {
 import { resolveUserCatalog } from '@/lib/connectors/user-catalog';
 import { resolveAudienceAllows } from '@/lib/connectors/audience';
 import { connectorEntryFor } from '@/lib/connector-catalog';
+import { availableCliDownloads } from '@/lib/cli/downloads';
 import {
   anyConnectorCard,
   atlassianProducts,
@@ -646,6 +648,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   }
 
   const { needsSetup, settled, settledHeading } = pageSections(cards);
+  const cliBuilds = await availableCliDownloads();
   // A link to a product whose servers are rows of their own lands on its first.
   const firstSalesforce = new Map<string, string>();
   for (const card of cards) {
@@ -696,6 +699,9 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       <div className="flex flex-col gap-6">
         <div className="order-last lg:order-first">
           <McpEndpoint />
+        </div>
+        <div className="order-last">
+          <CliCard builds={cliBuilds} />
         </div>
 
         {!anyCard && (

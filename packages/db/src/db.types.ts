@@ -871,6 +871,20 @@ export interface CoachMarkProgress {
   view_count: Generated<number>;
 }
 
+export interface CliSignIns {
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  denied_at: Timestamp | null;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  label: string;
+  poll_token_hash: string;
+  public_key: string;
+  sealed_key: string | null;
+  session_id: string | null;
+  subject: string | null;
+}
+
 export interface CodeMachines {
   connected_at: Timestamp;
   connection: string;
@@ -2067,6 +2081,7 @@ export interface DB {
   ci_pipelines: CiPipelines;
   ci_repo_keys: CiRepoKeys;
   ci_targets: CiTargets;
+  cli_sign_ins: CliSignIns;
   coach_mark_progress: CoachMarkProgress;
   code_language_gaps: CodeLanguageGaps;
   code_machine_calls: CodeMachineCalls;

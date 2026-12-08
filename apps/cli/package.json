@@ -1,25 +1,10 @@
 {
   "name": "@renkei/cli",
   "version": "0.1.0",
-  "type": "module",
   "private": true,
-  "bin": {
-    "renkei": "./bin/renkei.mjs"
-  },
+  "description": "The renkei command (Go). This file only puts its tests in `pnpm test`; see docs/cli.md.",
   "scripts": {
-    "start": "tsx src/main.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "jest"
-  },
-  "dependencies": {
-    "@renkei/guards": "workspace:*",
-    "tsx": "^4.23.15"
-  },
-  "devDependencies": {
-    "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.2",
-    "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
-    "typescript": "^5.9.3"
+    "test": "go vet ./... && go test ./...",
+    "dist": "sh build.sh"
   }
 }

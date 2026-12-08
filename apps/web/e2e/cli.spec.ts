@@ -1,25 +1,58 @@
 /**
- * The Renkei CLI, run for real: the `renkei` command (apps/cli) as a
- * process in a folder of its own, signed in as the test's person, against
- * this server. A message sent from the terminal runs its turn here, the
- * model's file and command calls are carried out in that folder, and the
- * reply is printed in the terminal and kept in the chat the page shows; a
- * second run picks the same chat up by its resume code, and a third holds
- * a session at the prompt. What each tool
- * answers and what the terminal prints of a turn are apps/cli's own tests.
+ * The Renkei CLI, run for real: the `renkei` command (apps/cli, Go) built
+ * and run as a process in a folder of its own, against this server.
+ *
+ * It signs in the way a person does: `renkei login` prints the page to
+ * accept it on, the page shows the machine and the same code, and once
+ * the person's browser has accepted — handing over their key sealed to
+ * the machine — the command has a session of its own and connects the
+ * key to it. Then a message sent from the terminal runs its turn here,
+ * the model's file and command calls are carried out in that folder, and
+ * the reply is printed in the terminal and kept in the chat the page
+ * shows; a second run picks the same chat up by its resume code, and a
+ * third holds a session at the prompt. What each tool answers and what
+ * the terminal prints of a turn are apps/cli's own tests.
  */
 
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures';
 import { MEMORY_BASE_URL } from './constants';
+import { sealToPublicKey } from './support/crypto';
+import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
 
-const RENKEI = fileURLToPath(new URL('../../cli/bin/renkei.mjs', import.meta.url));
+const CLI_SOURCE = fileURLToPath(new URL('../../cli', import.meta.url));
+
+/** Go on this machine, or null: the command is built from source for the test. */
+function goVersion(): string | null {
+  try {
+    return execFileSync('go', ['version'], { encoding: 'utf8' });
+  } catch {
+    return null;
+  }
+}
+
+let binDir = '';
+let RENKEI = '';
+
+test.beforeAll(async () => {
+  if (!goVersion()) return;
+  binDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-bin-'));
+  RENKEI = join(binDir, process.platform === 'win32' ? 'renkei.exe' : 'renkei');
+  execFileSync('go', ['build', '-o', RENKEI, './cmd/renkei'], {
+    cwd: CLI_SOURCE,
+    stdio: 'inherit',
+  });
+});
+
+test.afterAll(async () => {
+  if (binDir) await rm(binDir, { recursive: true, force: true });
+});
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -30,8 +63,8 @@ function renkei(
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((done) => {
     const child = execFile(
-      process.execPath,
-      [RENKEI, ...args],
+      RENKEI,
+      args,
       {
         cwd: options.cwd,
         env: { ...process.env, RENKEI_CONFIG_DIR: options.configDir },
@@ -43,10 +76,41 @@ function renkei(
   });
 }
 
-test('the renkei command works in its folder, and resumes the chat by its code', async ({
+/**
+ * `renkei login`, started and left waiting for its answer: the page it
+ * asks the person to open and the code it shows, once it has printed
+ * them, and its end.
+ */
+async function startLogin(configDir: string): Promise<{
+  url: string;
+  code: string;
+  ended: Promise<{ code: number; stdout: string }>;
+}> {
+  const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, '--no-browser'], {
+    env: { ...process.env, RENKEI_CONFIG_DIR: configDir },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  const asked = new Promise<{ url: string; code: string }>((found, failed) => {
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString();
+      const url = /(http\S+\/cli\/sign-in\/[0-9a-f-]+)/.exec(stdout)?.[1];
+      const code = /code ([A-Z2-7]{5}-[A-Z2-7]{5})/.exec(stdout)?.[1];
+      if (url && code) found({ url, code });
+    });
+    child.on('close', () => failed(new Error(`renkei login ended before asking: ${stdout}`)));
+  });
+  const ended = new Promise<{ code: number; stdout: string }>((done) => {
+    child.on('close', (code) => done({ code: code ?? 1, stdout }));
+  });
+  return { ...(await asked), ended };
+}
+
+test('the renkei command signs in, works in its folder, and resumes the chat by its code', async ({
   page,
   person,
 }, testInfo) => {
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
   test.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
@@ -58,14 +122,32 @@ test('the renkei command works in its folder, and resumes the chat by its code',
   try {
     await writeFile(join(folder, 'README.md'), `# ${tag}\n`);
 
-    const signedIn = await run([
-      'login',
-      '--server',
-      MEMORY_BASE_URL,
-      '--session',
-      person.sessionId,
-    ]);
-    expect(signedIn.stdout + signedIn.stderr).toContain('Signed in');
+    // Signing in: the command asks, the page shows which machine and the
+    // code the terminal printed, and nothing is typed from one to the other.
+    const login = await startLogin(configDir);
+    const signInId = login.url.split('/').pop() ?? '';
+    const main = page.getByRole('main');
+    await page.goto(new URL(login.url).pathname);
+    await expect(main.getByTestId('cli-sign-in-machine')).toHaveText(hostname());
+    await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
+    // This browser was never given the person's key (the suite enrolls
+    // through the routes), so the page will not offer to hand it on.
+    await expect(main.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    // The accepting browser's part, then, done here: the person's key
+    // sealed to the machine's public key.
+    const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
+    if (!person.userKey) throw new Error('the person was not enrolled');
+    const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
+      data: {
+        sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
+      },
+    });
+    expect(accepted.ok(), await accepted.text()).toBe(true);
+    const signedIn = await login.ended;
+    expect(signedIn.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
+    // An answered sign-in is not there to answer twice.
+    await page.reload();
+    await expect(main.getByText('The machine is signed in')).toBeVisible();
 
     // The folder's project, made the way the command makes one, so that its
     // chats start on this test's model rather than the organization's default.
@@ -96,7 +178,7 @@ test('the renkei command works in its folder, and resumes the chat by its code',
       'y\n'
     );
     expect(first.code, first.stdout + first.stderr).toBe(0);
-    expect(first.stdout).toContain('It can read, change and delete files here');
+    expect(first.stdout).toContain('Renkei will work in this folder on your machine');
     expect(first.stdout).toContain('code_write_file  notes/hello.md');
     expect(first.stdout).toContain('code_run  cat notes/hello.md');
     expect(first.stdout).toContain(answer);
@@ -105,7 +187,6 @@ test('the renkei command works in its folder, and resumes the chat by its code',
     expect(code).toBeTruthy();
 
     // The page shows the same chat: its code on the project page, its reply in the thread.
-    const main = page.getByRole('main');
     await page.goto(`/code/${projectId}`);
     await expect(main.getByTestId('chat-resume-code')).toHaveText(code ?? '');
     await page.goto(
@@ -125,7 +206,7 @@ test('the renkei command works in its folder, and resumes the chat by its code',
     ]);
     expect(resumed.code, resumed.stdout + resumed.stderr).toBe(0);
     expect(resumed.stdout).toContain('Resuming');
-    expect(resumed.stdout).not.toContain('It can read, change and delete files here');
+    expect(resumed.stdout).not.toContain('Renkei will work in this folder on your machine');
     expect(resumed.stdout).toContain(second);
     await page.reload();
     await expect(main.getByText(second)).toBeVisible();
@@ -148,4 +229,42 @@ test('the renkei command works in its folder, and resumes the chat by its code',
     await rm(folder, { recursive: true, force: true });
     await rm(configDir, { recursive: true, force: true });
   }
+});
+
+test('a sign-in denied on its page leaves the machine signed out', async ({ page, person }) => {
+  // Whoever denies is signed in: the page is behind the sign-in like any other.
+  expect(person.subject).toBeTruthy();
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  try {
+    const login = await startLogin(configDir);
+    const main = page.getByRole('main');
+    await page.goto(new URL(login.url).pathname);
+    await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
+    await hydrated(page);
+    await main.getByRole('button', { name: 'Deny' }).click();
+    await expect(main.getByText('The machine was not signed in')).toBeVisible();
+    const ended = await login.ended;
+    expect(ended.code).toBe(1);
+    const kept = await readFile(join(configDir, 'cli.json'), 'utf8').catch(() => '{}');
+    expect(JSON.parse(kept).session ?? '').toBe('');
+  } finally {
+    await rm(configDir, { recursive: true, force: true });
+  }
+});
+
+test('the Connectors page offers the command, and hands out only its own builds', async ({
+  page,
+  person,
+}) => {
+  expect(person.subject).toBeTruthy();
+  await page.goto('/connectors');
+  const card = page.getByRole('main').getByTestId('cli-card');
+  await expect(card.getByRole('heading', { name: 'Renkei CLI' })).toBeVisible();
+  // The suite's server has no builds beside it; a deployed image does (docker/Dockerfile).
+  await expect(card.getByTestId('cli-card-none')).toBeVisible();
+  const missing = await page.request.get('/api/cli/downloads/renkei-linux-amd64');
+  expect(missing.status()).toBe(404);
+  const notOne = await page.request.get('/api/cli/downloads/..%2Fpackage.json');
+  expect(notOne.status()).toBe(404);
 });

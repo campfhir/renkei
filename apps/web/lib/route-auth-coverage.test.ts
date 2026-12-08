@@ -66,6 +66,9 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'agent-worker bearer (resolveAccessToken, application "agent"); the token names the ' +
     'owner whose run history the analysis may read, and the row is read under that subject',
   'api/mcp/oauth/token/route.ts': 'OAuth token endpoint: client secret + PKCE code_verifier',
+  'api/cli/sign-ins/[signInId]/poll/route.ts':
+    'the asking machine, known by the poll token it was given when it asked (its hash is on ' +
+    'the row); handed the session a signed-in person accepted for it, once (lib/cli/sign-in.ts)',
   'api/oauth/callback/route.ts':
     'single-use OAuth state row bound to the pending authorization, to the starting ' +
     'browser (connect_state_ cookie) and to its session subject (lib/connect-flow-binding.ts)',
@@ -122,6 +125,12 @@ const PUBLIC: Record<string, string> = {
     "posts with the SETUP_SECRET from the app's environment (lib/setup-secret.ts), " +
     'and the page redirects home once a provider exists',
   'api/auth/oidc/login/route.ts': 'starts the OIDC redirect — the thing that creates sessions',
+  'api/cli/sign-ins/route.ts':
+    'a machine asks to be signed in — there is no session yet; it only makes a row that waits ' +
+    'for a signed-in person to accept it, capped in how many may wait (lib/cli/sign-in.ts)',
+  'api/cli/downloads/[file]/route.ts':
+    'the renkei command’s builds: the same files for everybody, holding nothing of this ' +
+    'organization, fetched by an install line that has no session (lib/cli/downloads.ts)',
   // Protocol discovery documents. Public by specification.
   'api/mcp/.well-known/oauth-authorization-server/route.ts': 'RFC 8414 metadata, public by spec',
   'api/mcp/.well-known/oauth-protected-resource/route.ts': 'RFC 9728 metadata, public by spec',
