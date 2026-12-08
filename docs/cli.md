@@ -13,13 +13,66 @@ renkei login --code         the same from a remote machine
 renkei                      a new chat in this folder
 renkei resume 1a2b3c4d      carry on the chat with that resume code
 renkei -p "run the tests"   one message, then exit (also after resume <code>)
+renkei --plain              the chat as plain lines instead of the full screen
 renkei logout
 renkei version
 ```
 
-It is written in Go with the standard library only, so it is one static
-file per platform and cross-compiles from any machine. `rg` is used for
-searches when the machine has it; `git` for the git tools.
+It is written in Go, with no cgo, so it is one static file per platform
+and cross-compiles from any machine. Everything but the full screen is
+the standard library; the screen is drawn with Bubble Tea and its
+companions (`charm.land/bubbletea/v2`, `bubbles`, `lipgloss`). `rg` is
+used for searches when the machine has it; `git` for the git tools.
+
+## The screen
+
+In a terminal, `renkei` takes the whole screen (`internal/tui`): a
+banner nobody takes for their shell, the chat's thread under it, and at
+the bottom the message box with a line saying which model, thinking and
+mode the next message goes out with. Between the two sits what is
+waiting: the reply in progress (a spinner, what it is doing, for how
+long), the messages queued behind it, the files to go with the next
+one, and a tool asking to run, answered with a key.
+
+It shows the chat, not only what was typed here. It reads the thread
+when it opens, and holds the chat's **watch**
+(`GET /api/chat/chats/:id/watch`, `apps/web/lib/chat/watch.ts`): which
+turn is running, the queue, and whether the thread has grown — so a
+message sent from the page streams in the terminal too, with its
+prompt, and a queue changed on the page changes here.
+
+The message box does what the page's does, less voice:
+
+| Typed                                | Key    | Does                                                       |
+| ------------------------------------ | ------ | ---------------------------------------------------------- |
+| `/model [name]`                      | Ctrl+O | the models to pick from, or switch to the one named        |
+| `/thinking [on\|off]`                | Ctrl+T | let the model think before it answers                      |
+| `/auto [on\|off]`                    |        | auto mode                                                  |
+| `/retry`                             | Ctrl+R | send the last message again, dropping the replies after it |
+| `/edit`                              |        | put the last message back in the box to correct and resend |
+| `/attach <file>`                     |        | attach a file or screenshot to the next message            |
+| `/paste`                             | Ctrl+V | attach the image on the clipboard                          |
+| `/detach`                            |        | drop the files waiting to be sent                          |
+| `/queue [drop <n>\|edit <n>\|clear]` |        | the messages waiting behind the reply                      |
+| `/compact`                           |        | fold the older part of the chat into a summary             |
+| `/stop`                              | Esc    | stop the reply                                             |
+| `/new`, `/resume <code>`             |        | another chat of this folder                                |
+| `/help`, `/exit`                     | Ctrl+D |                                                            |
+
+Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. A
+message sent while a reply runs is queued behind it, on the server,
+where the page shows it too; whichever of the two is open sends it when
+the reply ends. Tab completes a `/command` or an `@file` of the folder —
+an `@file` is only its path in the message: the model reads it on the
+machine itself. An image dragged into the terminal (pasted as its path)
+is attached; `/paste` reads the clipboard with the system's own tool
+(`osascript`, PowerShell, `wl-paste` or `xclip`) and says so when there
+is none. The model's words are shown as it wrote them: Markdown is not
+drawn.
+
+With `-p`, `--plain`, or input or output that is not a terminal, the
+chat is lines printed one after another, for a script: that form shows
+only the turns it sends itself.
 
 ## Getting it
 
@@ -164,7 +217,11 @@ formats against values the web app's own code wrote; the line against a
 stand-in server (a call run once, a cancel, a refusal); sign-in through
 the loopback port and sealing to the key service; the file the sign-in
 falls back to; the stream parser, the transcript, the
-command line. The sign-in's storage has its scenarios in
+command line; the thread a turn's stream builds (`internal/thread`, the
+page's reducer in Go); and the screen's rules (`internal/tui`): messages
+in, the state and what is drawn after — a message queued behind a
+reply, a turn started elsewhere followed, a tool's ask answered by a
+key, each command. The sign-in's storage has its scenarios in
 `packages/db/src/store/domains/cli-sign-ins`, and the two cards their
 model tests (`cli/sign-in/[signInId]/sign-in.model.test.ts`,
 `connectors/cli-card.model.test.ts`).
@@ -175,5 +232,8 @@ sends a message whose turn writes a file and runs a command in the folder,
 reads the reply in the terminal and on the page, resumes by code, holds a
 session at the prompt, is denied from the page, signs in a second
 time by a typed code, and downloads a build from the Connectors page's
-dialog. It needs Go, and skips
+dialog. Where the machine has `script` to give it a terminal, it also
+runs the full screen: a message sent from the page comes up in it with
+its reply, one typed into it reaches the page, and the model is picked
+from its list. It needs Go, and skips
 without it.

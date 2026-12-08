@@ -20,6 +20,7 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { test, expect } from './fixtures';
 import { MEMORY_BASE_URL } from './constants';
 import { E2E_CLI_DIST } from './server-env';
@@ -99,6 +100,42 @@ function renkei(
     );
     child.stdin?.end(options.stdin ?? '');
   });
+}
+
+/**
+ * The command on a terminal of its own, where the chat takes the whole
+ * screen: `script` gives it the terminal. What it has drawn so far, keys
+ * to type, and its end.
+ */
+function screen(args: string[], options: { cwd: string; configDir: string }) {
+  const command = [RENKEI, ...args].map((word) => `'${word}'`).join(' ');
+  const child = spawn('script', ['-qfec', `stty rows 40 cols 120; exec ${command}`, '/dev/null'], {
+    cwd: options.cwd,
+    env: { ...cliEnv(options.configDir), TERM: 'xterm-256color' },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let written = '';
+  child.stdout.on('data', (chunk: Buffer) => {
+    written += chunk.toString();
+  });
+  const ended = new Promise<number>((done) => child.on('close', (code) => done(code ?? 1)));
+  return {
+    // What the terminal shows of it: the text, less the codes that place and colour it.
+    drawn: () => stripVTControlCharacters(written),
+    type: (keys: string) => child.stdin.write(keys),
+    ended,
+    kill: () => child.kill(),
+  };
+}
+
+/** Whether this machine can give the command a terminal of its own. */
+function hasScript(): boolean {
+  try {
+    execFileSync('script', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -252,6 +289,49 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     );
     expect(session.code, session.stdout + session.stderr).toBe(0);
     expect(session.stdout).toContain(third);
+
+    // On a terminal the chat takes the whole screen, and shows what the
+    // page sends as well as what is typed into it. Each marker is one
+    // word: a terminal is sent only the cells that change, so a sentence
+    // streamed word by word never appears in what was written as one piece.
+    if (hasScript()) {
+      const chatId = page.url().split('/').pop() ?? '';
+      const full = screen(['resume', code ?? ''], { cwd: folder, configDir });
+      try {
+        // It opens on its banner, with the thread so far under it.
+        await expect.poll(full.drawn).toContain('working in');
+        await expect.poll(full.drawn).toContain(third);
+
+        // A message sent from the page: its prompt and its reply come up here.
+        const asked = `from-the-page-${tag}`;
+        const heard = `heard-on-the-terminal-${tag}`;
+        const sent = await page.request.post(`/api/chat/chats/${chatId}/turns`, {
+          data: { text: scripted(asked, [{ text: heard }]) },
+        });
+        expect(sent.status(), await sent.text()).toBe(202);
+        await expect.poll(full.drawn, { timeout: 30_000 }).toContain(asked);
+        await expect.poll(full.drawn, { timeout: 30_000 }).toContain(heard);
+
+        // And one typed here reaches the page.
+        const typedReply = `typed-on-the-terminal-${tag}`;
+        full.type(`Once more? ${stubScript([{ text: typedReply }])}\r`);
+        await expect.poll(full.drawn, { timeout: 30_000 }).toContain(typedReply);
+        await page.reload();
+        await expect(main.getByText(typedReply)).toBeVisible();
+        await expect(main.getByText(heard)).toBeVisible();
+
+        // The box's controls are commands: the models to pick from, and the one picked.
+        full.type('/model\r');
+        await expect.poll(full.drawn).toContain('Up and Down choose');
+        full.type('\r');
+        await expect.poll(full.drawn).toContain('Model: Stub model');
+        full.type('/exit\r');
+        expect(await full.ended).toBe(0);
+        expect(full.drawn()).toContain(`renkei resume ${code}`);
+      } finally {
+        full.kill();
+      }
+    }
 
     // A code that names no chat says so and sends nothing.
     const unknown = await run(['resume', '00000000', '-p', 'hello']);

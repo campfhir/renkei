@@ -4,31 +4,27 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"strings"
 )
 
-// input is asking the person a line. Lines typed, or piped in, before
-// they were asked for wait their turn.
+// input is asking the person a line. It reads only when asked, so the
+// full screen (package tui), which reads the keyboard itself, finds
+// nothing taken from it.
 type input struct {
-	lines chan string
+	from *bufio.Reader
 }
 
 func readLines(from io.Reader) *input {
-	in := &input{lines: make(chan string)}
-	go func() {
-		scanner := bufio.NewScanner(from)
-		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-		for scanner.Scan() {
-			in.lines <- scanner.Text()
-		}
-		close(in.lines)
-	}()
-	return in
+	return &input{from: bufio.NewReaderSize(from, 64*1024)}
 }
 
 // ask prints the question and waits for a line; more is false when there
 // is no more input to be had.
 func (in *input) ask(question string) (line string, more bool) {
 	fmt.Print(question)
-	line, more = <-in.lines
-	return line, more
+	line, err := in.from.ReadString('\n')
+	if err != nil && line == "" {
+		return "", false
+	}
+	return strings.TrimRight(line, "\r\n"), true
 }

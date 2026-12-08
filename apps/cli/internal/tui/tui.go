@@ -1,0 +1,705 @@
+// Package tui is Renkei in the terminal, full screen: the chat's thread
+// above, the message box below, and between them what is waiting — the
+// reply in progress, the messages queued behind it, the files to go with
+// the next one, a tool asking to run.
+//
+// The model is the screen's state and Update is its only writer, as a
+// reducer is on the page: a key or an answer from the server comes in as
+// a message, the state changes, and what has to happen next goes out as a
+// command (effects.go). view.go draws the state; commands.go says what
+// the slash commands and Tab mean. The thread itself is package thread's.
+package tui
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/campfhir/renkei/apps/cli/internal/chat"
+	"github.com/campfhir/renkei/apps/cli/internal/machine"
+	"github.com/campfhir/renkei/apps/cli/internal/thread"
+)
+
+// Options is what the screen is started with.
+type Options struct {
+	Chat chat.Client
+	// Root is the project's folder, and Server where Renkei is.
+	Root    string
+	Server  string
+	Version string
+	// NewChat starts another chat in the folder's project and answers
+	// its id; Resume finds one by its resume code.
+	NewChat func(ctx context.Context) (string, error)
+	Resume  func(ctx context.Context, code string) (string, error)
+}
+
+// Code is a chat's resume code: the head of its id.
+func Code(chatID string) string {
+	code := strings.ReplaceAll(chatID, "-", "")
+	return code[:min(8, len(code))]
+}
+
+type model struct {
+	options Options
+	ctx     context.Context
+	// out is how work running beside the screen reports back (effects.go).
+	out *outbox
+	// unwatch ends the watch of the chat on screen.
+	unwatch context.CancelFunc
+
+	chat   chat.Chat
+	models []chat.Model
+	thread *thread.Thread
+	loaded bool
+
+	// turn is the reply being followed, empty when none is; sending is
+	// the moment between a message leaving and its turn being known.
+	turn     string
+	since    time.Time
+	sending  bool
+	stopping bool
+
+	queue []chat.Queued
+	// attached are the files to go with the next message.
+	attached []thread.Attachment
+	// editing is the prompt being corrected: Enter resends it.
+	editing string
+
+	// notice is the one line of news under the thread; bad when it is a
+	// failure.
+	notice string
+	bad    bool
+	// offLine says why the machine is off the line, when it is.
+	offLine string
+
+	// overlay is what covers the thread: "", "help", "models" or "queue".
+	overlay string
+	pick    int
+	// offers are Tab's completions, shown until the next key.
+	offers []string
+
+	input  textarea.Model
+	scroll viewport.Model
+	spin   spinner.Model
+	width  int
+	height int
+	drawn  map[string]string
+}
+
+func newModel(ctx context.Context, options Options) *model {
+	input := textarea.New()
+	input.Prompt = "› "
+	input.Placeholder = "Message Renkei — / for commands, @ for files"
+	input.ShowLineNumbers = false
+	input.DynamicHeight = true
+	input.MinHeight = 1
+	input.MaxHeight = 8
+	input.CharLimit = 200_000
+	// Enter sends; a new line is typed with one of these.
+	input.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("shift+enter", "alt+enter", "ctrl+j"))
+	input.Focus()
+	m := &model{
+		options: options, ctx: ctx, out: &outbox{},
+		thread: thread.New(),
+		input:  input,
+		scroll: viewport.New(),
+		spin:   spinner.New(spinner.WithSpinner(spinner.MiniDot)),
+		width:  80, height: 24,
+		drawn: map[string]string{},
+	}
+	m.scroll.KeyMap = viewport.KeyMap{}
+	m.layout()
+	return m
+}
+
+func (m *model) Init() tea.Cmd {
+	return tea.Batch(m.load(""), m.loadModels(), m.watch(), m.spin.Tick)
+}
+
+// busy: a reply is running, or about to; a message sent now waits its turn.
+func (m *model) busy() bool {
+	return m.turn != "" || m.sending
+}
+
+func (m *model) say(format string, args ...any) {
+	m.notice, m.bad = fmt.Sprintf(format, args...), false
+}
+
+func (m *model) fail(format string, args ...any) {
+	m.notice, m.bad = fmt.Sprintf(format, args...), true
+}
+
+func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	atBottom, covered := m.scroll.AtBottom(), m.overlay
+	command := m.take(message)
+	m.layout()
+	switch {
+	case m.overlay != "" && m.overlay != covered:
+		// What covers the thread is read from its top.
+		m.scroll.GotoTop()
+	case m.overlay == "" && (atBottom || covered != ""):
+		// The thread stays on its newest line unless the person scrolled away.
+		m.scroll.GotoBottom()
+	}
+	return m, command
+}
+
+func (m *model) take(message tea.Msg) tea.Cmd {
+	switch message := message.(type) {
+	case tea.WindowSizeMsg:
+		if message.Width > 0 && message.Height > 0 {
+			m.width, m.height = message.Width, message.Height
+			m.drawn = map[string]string{}
+		}
+	case tea.KeyPressMsg:
+		return m.key(message)
+	case tea.PasteMsg:
+		if file := droppedFile(message.Content); file != "" {
+			return m.attach(file)
+		}
+		return m.typeInto(message)
+	case spinner.TickMsg:
+		var next tea.Cmd
+		m.spin, next = m.spin.Update(message)
+		return next
+	case loadedMsg:
+		return m.onLoaded(message)
+	case modelsMsg:
+		if message.err == nil {
+			m.models = message.models
+		}
+	case watchedMsg:
+		return m.onWatched(message)
+	case eventMsg:
+		if message.turnID != m.turn {
+			return nil
+		}
+		if end := m.thread.Apply(message.event); end != nil {
+			return m.onEnd(*end)
+		}
+	case sentMsg:
+		return m.onSent(message)
+	case attachedMsg:
+		if message.err != nil {
+			m.fail("%s was not attached: %s", filepath.Base(message.file), message.err)
+			return nil
+		}
+		m.attached = append(m.attached, message.attachment)
+		m.say("Attached %s. It goes with your next message.", message.attachment.Filename)
+	case doneMsg:
+		if message.err != nil {
+			m.fail("%s: %s", message.what, message.err)
+		}
+	case chatMsg:
+		return m.onChat(message)
+	case lineMsg:
+		m.offLine = ""
+		if !message.Connected {
+			m.offLine = message.Why
+		}
+	default:
+		return m.typeInto(message)
+	}
+	return nil
+}
+
+// typeInto hands the message box what is its own: typing, the cursor's blink.
+func (m *model) typeInto(message tea.Msg) tea.Cmd {
+	var next tea.Cmd
+	m.input, next = m.input.Update(message)
+	return next
+}
+
+func (m *model) onLoaded(message loadedMsg) tea.Cmd {
+	if message.chatID != m.options.Chat.ChatID {
+		return nil
+	}
+	if message.err != nil {
+		m.fail("The chat could not be read: %s", message.err)
+		return nil
+	}
+	m.chat, m.loaded = message.chat, true
+	// A reading asked for before a reply began would undo what its
+	// stream has brought since: the reply's end asks again.
+	if message.following != m.turn {
+		return nil
+	}
+	m.thread.Load(message.messages, message.following)
+	m.drawn = map[string]string{}
+	// A reply was already running when the chat was opened.
+	if active := message.chat.ActiveTurn; active != nil && m.turn == "" && message.following == "" {
+		return m.follow(active.ID)
+	}
+	return nil
+}
+
+func (m *model) onWatched(message watchedMsg) tea.Cmd {
+	if message.chatID != m.options.Chat.ChatID {
+		return nil
+	}
+	if message.Queue != nil {
+		m.queue = *message.Queue
+	}
+	// A turn this screen did not start: sent from the page, or from the queue there.
+	if message.Turn != nil && *message.Turn != "" && *message.Turn != m.turn {
+		return m.follow(*message.Turn)
+	}
+	// A reply that was over before it could be followed; one being
+	// followed is read again at its end anyway.
+	if message.Thread && !m.busy() {
+		return m.load("")
+	}
+	return nil
+}
+
+func (m *model) onEnd(end thread.End) tea.Cmd {
+	m.turn, m.stopping = "", false
+	switch {
+	case end.Status == "completed":
+		m.notice = ""
+	case end.Status == "canceled":
+		m.say("Stopped.")
+	case end.Error != "":
+		m.fail("The reply %s: %s", end.Status, end.Error)
+	default:
+		m.fail("The reply was %s.", end.Status)
+	}
+	// The chat as the server has it now: the rows as they were kept, and its size.
+	return tea.Batch(m.load(""), m.drain())
+}
+
+// drain sends the first of the queue, now that the reply before it is done.
+func (m *model) drain() tea.Cmd {
+	if len(m.queue) == 0 {
+		return nil
+	}
+	next := m.queue[0]
+	m.queue = append([]chat.Queued{}, m.queue[1:]...)
+	m.sending = true
+	if next.Kind == "compact" {
+		return m.send(sending{queue: m.queue, compact: true, drained: true})
+	}
+	return m.send(sending{queue: m.queue, text: next.Input.Text, attachments: next.Input.Attachments, drained: true})
+}
+
+func (m *model) onSent(message sentMsg) tea.Cmd {
+	m.sending = false
+	switch {
+	case message.err == nil:
+		if message.turnID != m.turn {
+			return m.follow(message.turnID)
+		}
+	case chat.Running(message.err) && message.was.drained:
+		// The page had the queue too and sent it first.
+	case chat.Running(message.err) && !message.was.compact && message.was.resend == "":
+		// A reply started elsewhere in the meantime: the message waits behind it.
+		return m.enqueue(message.was.text, message.was.attachments)
+	default:
+		m.fail("Not sent: %s", message.err)
+		if m.input.Value() == "" && message.was.text != "" {
+			m.input.SetValue(message.was.text)
+			m.attached = message.was.attachments
+		}
+	}
+	return nil
+}
+
+func (m *model) onChat(message chatMsg) tea.Cmd {
+	if message.err != nil {
+		m.fail("%s", message.err)
+		return nil
+	}
+	m.options.Chat.ChatID = message.chatID
+	m.chat, m.loaded = chat.Chat{}, false
+	m.thread = thread.New()
+	m.turn, m.sending, m.queue, m.attached, m.editing = "", false, nil, nil, ""
+	m.drawn = map[string]string{}
+	m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
+	return tea.Batch(m.load(""), m.watch())
+}
+
+// enqueue holds a message behind the running reply, on the server, where
+// the page sees it too.
+func (m *model) enqueue(text string, attachments []thread.Attachment) tea.Cmd {
+	if attachments == nil {
+		attachments = []thread.Attachment{}
+	}
+	m.queue = append(m.queue, chat.Queued{
+		ID: time.Now().UnixMilli(), Kind: "message",
+		Input: &chat.QueuedInput{Text: text, Attachments: attachments},
+	})
+	return m.saveQueue()
+}
+
+func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
+	name := press.String()
+	hadOffers := m.offers != nil
+	m.offers = nil
+	switch name {
+	case "ctrl+c":
+		switch {
+		case m.turn != "":
+			return m.stop()
+		case m.input.Value() != "":
+			m.input.Reset()
+			return nil
+		}
+		return tea.Quit
+	case "ctrl+d":
+		if m.input.Value() == "" {
+			return tea.Quit
+		}
+	}
+	if m.overlay != "" {
+		return m.overlayKey(name)
+	}
+	if ask := m.thread.Ask; ask != nil && m.turn != "" && m.input.Value() == "" {
+		if decision := decisionOf(name, ask.Locked); decision != "" {
+			m.thread.Ask = nil
+			return m.decide(ask.ToolUseID, decision)
+		}
+		// An answer the ask does not offer is not typed into the box either.
+		if decisionOf(name, false) != "" {
+			return nil
+		}
+	}
+	switch name {
+	case "esc":
+		switch {
+		case hadOffers:
+		case m.turn != "":
+			return m.stop()
+		case m.editing != "":
+			m.editing = ""
+			m.input.Reset()
+			m.say("Left your message as it was.")
+		}
+		return nil
+	case "enter":
+		return m.submit()
+	case "tab":
+		m.complete()
+		return nil
+	case "pgup":
+		m.scroll.PageUp()
+		return nil
+	case "pgdown":
+		m.scroll.PageDown()
+		return nil
+	case "shift+up":
+		m.scroll.ScrollUp(3)
+		return nil
+	case "shift+down":
+		m.scroll.ScrollDown(3)
+		return nil
+	case "ctrl+o":
+		return m.run("model", "")
+	case "ctrl+t":
+		return m.run("thinking", "")
+	case "ctrl+r":
+		return m.run("retry", "")
+	case "ctrl+v":
+		return m.run("paste", "")
+	}
+	return m.typeInto(press)
+}
+
+// decisionOf is the answer a key gives a tool's ask, empty for a key
+// that is not one. A tool the organization locks cannot be remembered.
+func decisionOf(name string, locked bool) string {
+	switch {
+	case name == "y":
+		return "once"
+	case name == "n":
+		return "deny"
+	case name == "c" && !locked:
+		return "chat"
+	case name == "a" && !locked:
+		return "always"
+	}
+	return ""
+}
+
+func (m *model) overlayKey(name string) tea.Cmd {
+	switch name {
+	case "esc", "q":
+		m.overlay = ""
+	case "pgup":
+		m.scroll.PageUp()
+	case "pgdown":
+		m.scroll.PageDown()
+	case "up", "k":
+		m.pick = max(m.pick-1, 0)
+	case "down", "j":
+		m.pick = min(m.pick+1, max(len(m.models)-1, 0))
+	case "enter":
+		if m.overlay != "models" || m.pick >= len(m.models) {
+			m.overlay = ""
+			return nil
+		}
+		return m.useModel(m.models[m.pick])
+	}
+	return nil
+}
+
+func (m *model) useModel(picked chat.Model) tea.Cmd {
+	if picked.LimitReached != "" {
+		m.fail("%s cannot be used right now: %s", picked.Label, picked.LimitReached)
+		return nil
+	}
+	m.overlay = ""
+	m.chat.ModelID = picked.ID
+	m.say("Model: %s", picked.Label)
+	return m.set("llmModelId", picked.ID, "The model was not changed")
+}
+
+// complete fills in the word under the cursor as far as its offers
+// agree, and shows them when there are several.
+func (m *model) complete() {
+	text := m.input.Value()
+	word, offers := completions(m.options.Root, text)
+	if len(offers) == 0 {
+		return
+	}
+	filled := common(offers)
+	if len(offers) == 1 && !strings.HasSuffix(filled, "/") {
+		filled += " "
+	}
+	if len(filled) > len(word) {
+		m.input.SetValue(strings.TrimSuffix(text, word) + filled)
+		m.input.MoveToEnd()
+	}
+	if len(offers) > 1 {
+		m.offers = offers
+	}
+}
+
+func (m *model) submit() tea.Cmd {
+	text := strings.TrimSpace(m.input.Value())
+	if name, rest, ok := typed(text); ok {
+		m.input.Reset()
+		return m.run(name, rest)
+	}
+	if text == "" && len(m.attached) == 0 {
+		return nil
+	}
+	if !m.loaded {
+		m.fail("The chat is not open yet.")
+		return nil
+	}
+	attachments := m.attached
+	m.input.Reset()
+	m.attached = nil
+	m.notice = ""
+	if editing := m.editing; editing != "" {
+		m.editing = ""
+		if m.busy() {
+			m.fail("Wait for the reply to end, or stop it, before resending.")
+			m.input.SetValue(text)
+			m.editing = editing
+			return nil
+		}
+		m.sending = true
+		return m.send(sending{resend: editing, text: text})
+	}
+	if m.busy() {
+		return m.enqueue(text, attachments)
+	}
+	m.sending = true
+	return m.send(sending{text: text, attachments: attachments})
+}
+
+// run carries out a slash command.
+func (m *model) run(name, rest string) tea.Cmd {
+	found := named(name)
+	if found == nil {
+		m.fail("No command /%s. /help lists them.", name)
+		return nil
+	}
+	switch found.name {
+	case "help":
+		m.overlay = "help"
+	case "exit":
+		return tea.Quit
+	case "model":
+		return m.pickModel(rest)
+	case "thinking":
+		to, ok := onOff(rest, m.chat.Thinking)
+		if !ok {
+			m.fail("/thinking on, or /thinking off")
+			return nil
+		}
+		m.chat.Thinking = to
+		m.say("Thinking is %s.", onWord(to))
+		return m.set("thinkingEnabled", to, "Thinking was not changed")
+	case "auto":
+		to, ok := onOff(rest, m.chat.Auto)
+		if !ok {
+			m.fail("/auto on, or /auto off")
+			return nil
+		}
+		m.chat.Auto = to
+		m.say("Auto mode is %s.", onWord(to))
+		return m.set("autoMode", to, "Auto mode was not changed")
+	case "retry", "edit":
+		return m.again(found.name == "edit")
+	case "attach":
+		if rest == "" {
+			m.fail("Which file? /attach <file>")
+			return nil
+		}
+		return m.attach(strings.Trim(rest, `'"`))
+	case "paste":
+		return m.pasteImage()
+	case "detach":
+		m.attached = nil
+		m.say("Nothing is attached.")
+	case "queue":
+		return m.queued(rest)
+	case "compact":
+		if m.busy() {
+			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact"})
+			return m.saveQueue()
+		}
+		m.sending = true
+		return m.send(sending{compact: true})
+	case "stop":
+		if m.turn == "" {
+			m.say("Nothing is running.")
+			return nil
+		}
+		return m.stop()
+	case "new":
+		return m.another("", "New chat.")
+	case "resume":
+		if rest == "" {
+			m.fail("Which chat? /resume <code>")
+			return nil
+		}
+		return m.another(rest, "Resumed.")
+	}
+	return nil
+}
+
+func onWord(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
+}
+
+// pickModel switches to the model named, or opens the list of them.
+func (m *model) pickModel(named string) tea.Cmd {
+	if len(m.models) == 0 {
+		m.fail("The models could not be read; try again in a moment.")
+		return m.loadModels()
+	}
+	if named == "" {
+		m.overlay, m.pick = "models", 0
+		for at, each := range m.models {
+			if each.ID == m.chat.ModelID || (m.chat.ModelID == "" && each.IsDefault) {
+				m.pick = at
+			}
+		}
+		// The limits may have moved since the list was read.
+		return m.loadModels()
+	}
+	var matches []chat.Model
+	for _, each := range m.models {
+		if strings.EqualFold(each.Label, named) || strings.EqualFold(each.Model, named) {
+			return m.useModel(each)
+		}
+		if strings.Contains(strings.ToLower(each.Label+" "+each.Model), strings.ToLower(named)) {
+			matches = append(matches, each)
+		}
+	}
+	if len(matches) != 1 {
+		m.fail("Which model is %q? /model lists them.", named)
+		return nil
+	}
+	return m.useModel(matches[0])
+}
+
+// again resends the person's last message: as it was, or put back in the
+// box to correct first.
+func (m *model) again(edit bool) tea.Cmd {
+	last := m.thread.LastPrompt()
+	switch {
+	case last == nil:
+		m.fail("There is no message of yours to send again.")
+	case m.busy():
+		m.fail("Wait for the reply to end, or stop it, first.")
+	case edit:
+		m.editing = last.ID
+		m.input.SetValue(last.Text())
+		m.input.MoveToEnd()
+		m.say("Correct your message and press Enter to resend it; Esc leaves it.")
+	default:
+		m.sending = true
+		return m.send(sending{resend: last.ID})
+	}
+	return nil
+}
+
+// queued shows the queue, or changes it: drop <n>, edit <n>, clear.
+func (m *model) queued(rest string) tea.Cmd {
+	verb, number, _ := strings.Cut(rest, " ")
+	switch verb {
+	case "":
+		m.overlay = "queue"
+		return nil
+	case "clear":
+		m.queue = nil
+		return m.saveQueue()
+	case "drop", "edit":
+		at, err := strconv.Atoi(strings.TrimSpace(number))
+		if err != nil || at < 1 || at > len(m.queue) {
+			m.fail("/queue %s <n>, with n from 1 to %d", verb, len(m.queue))
+			return nil
+		}
+		taken := m.queue[at-1]
+		m.queue = append(append([]chat.Queued{}, m.queue[:at-1]...), m.queue[at:]...)
+		if verb == "edit" && taken.Input != nil {
+			m.input.SetValue(taken.Input.Text)
+			m.input.MoveToEnd()
+			m.attached = taken.Input.Attachments
+		}
+		return m.saveQueue()
+	}
+	m.fail("/queue, /queue drop <n>, /queue edit <n> or /queue clear")
+	return nil
+}
+
+// Run shows the screen until the person leaves it. lines are the
+// machine line's changes of state, shown as they come.
+func Run(ctx context.Context, options Options, lines <-chan machine.Line) error {
+	ctx, end := context.WithCancel(ctx)
+	defer end()
+	m := newModel(ctx, options)
+	program := tea.NewProgram(m, tea.WithContext(ctx))
+	m.out.send = program.Send
+	go func() {
+		for line := range lines {
+			program.Send(lineMsg(line))
+		}
+	}()
+	_, err := program.Run()
+	if m.unwatch != nil {
+		m.unwatch()
+	}
+	if err != nil && ctx.Err() == nil {
+		return err
+	}
+	fmt.Fprintln(os.Stdout, "Resume this chat with: renkei resume "+Code(m.options.Chat.ChatID))
+	return nil
+}

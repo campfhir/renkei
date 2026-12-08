@@ -49,7 +49,8 @@ type Printed struct {
 
 const summaryChars = 120
 
-func oneLine(text string) string {
+// OneLine is the first line of a text, cut to what fits on one.
+func OneLine(text string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
 	if runes := []rune(line); len(runes) > summaryChars {
 		return string(runes[:summaryChars]) + "…"
@@ -63,14 +64,14 @@ func ToolSummary(input any) string {
 	fields, _ := input.(map[string]any)
 	for _, key := range []string{"command", "path", "pattern", "glob", "message", "from", "action"} {
 		if text, _ := fields[key].(string); text != "" {
-			return oneLine(text)
+			return OneLine(text)
 		}
 	}
 	if len(fields) == 0 {
 		return ""
 	}
 	text, _ := json.Marshal(fields)
-	return oneLine(string(text))
+	return OneLine(string(text))
 }
 
 type Transcript struct {
@@ -127,7 +128,7 @@ func (t *Transcript) block(messageID string, index int, value any, complete bool
 			return nil
 		}
 		t.shown[key] = true
-		return []Printed{{Kind: Result, Text: oneLine(content), Failed: block["isError"] == true}}
+		return []Printed{{Kind: Result, Text: OneLine(content), Failed: block["isError"] == true}}
 	}
 	return nil
 }

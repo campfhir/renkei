@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'The renkei command takes the whole screen',
+        detail:
+          "In a terminal, renkei now opens full screen with the chat's thread, a loading line while a reply runs, and the page's controls as commands: /model, /thinking, /retry, /attach, /paste, /queue and more (/help lists them). A message sent from the page now shows in the terminal too, and messages queued behind a reply are listed.",
+      },
+      {
+        kind: 'added',
         title: 'Renkei in a folder on your own machine',
         detail:
           'The new renkei command works on a project where it lives: Renkei reads, edits and runs it on your computer, with your connectors and permissions from here. Download it for your system from the Renkei CLI card on Connectors, then run renkei login and accept the machine in your browser.',
