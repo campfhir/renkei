@@ -68,12 +68,13 @@ export async function POST(request: NextRequest): Promise<Response> {
   const chatId = await createChat({
     ...input,
     projectId,
-    autoMode: project?.kind === 'code',
+    autoMode: project?.kind === 'code' && !project.local,
     temporary,
   });
   // A code chat's checkout is prepared now, behind the answer, so its first
-  // message finds the tools ready rather than waiting on the clone.
-  if (project?.kind === 'code') {
+  // message finds the tools ready rather than waiting on the clone. A local
+  // code project has no checkout here to prepare.
+  if (project?.kind === 'code' && !project.local) {
     const origin = await getOrigin(request);
     after(() =>
       startCheckoutPreparation({

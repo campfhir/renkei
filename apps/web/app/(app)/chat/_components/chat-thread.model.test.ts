@@ -16,6 +16,7 @@ import {
   isCompactCommand,
   lastQueueId,
   looksForWake,
+  canContinueHere,
   menuRefreshOnTurnStart,
   nextToSend,
   promptActionsOffered,
@@ -240,6 +241,18 @@ describe('a turn the server started', () => {
   it('a chat still suspended on its tasks is left alone; its wait ending is read', () => {
     expect(wakeFound({ ...look, taskWait: true, waiting: true })).toBe(false);
     expect(wakeFound({ ...look, taskWait: true, waiting: false })).toBe(true);
+  });
+});
+
+describe('continuing a chat from the page', () => {
+  it('is the owner’s to do, and nobody else’s', () => {
+    expect(canContinueHere({ isOwner: true, local: false })).toBe(true);
+    expect(canContinueHere({ isOwner: false, local: false })).toBe(false);
+  });
+
+  it('a local code project’s chat is only read here, even by its owner', () => {
+    expect(canContinueHere({ isOwner: true, local: true })).toBe(false);
+    expect(canContinueHere({ isOwner: false, local: true })).toBe(false);
   });
 });
 

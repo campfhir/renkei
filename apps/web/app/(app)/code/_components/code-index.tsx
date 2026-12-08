@@ -197,7 +197,11 @@ function Row({ project, showOwner }: { project: ProjectListItem; showOwner: bool
         ) : null}
       </td>
       <td className="truncate px-3 align-middle font-mono text-xs text-gray-600 dark:text-gray-400">
-        {project.repoFullName ?? '—'}
+        {project.local ? (
+          <span className="font-sans">On your machine</span>
+        ) : (
+          (project.repoFullName ?? '—')
+        )}
       </td>
       {showOwner ? (
         <td className="truncate px-3 align-middle text-gray-600 dark:text-gray-400">
@@ -228,7 +232,7 @@ function Card({ project, showOwner }: { project: ProjectListItem; showOwner: boo
           ) : null}
         </span>
         <span className="truncate font-mono text-xs text-gray-500">
-          {project.repoFullName ?? ''}
+          {project.local ? 'On your machine' : (project.repoFullName ?? '')}
         </span>
         {project.description ? (
           <span className="truncate text-xs text-gray-600 dark:text-gray-400">

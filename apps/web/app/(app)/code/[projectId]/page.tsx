@@ -4,10 +4,17 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { resolveProjectAccess } from '@/lib/chat/access';
 import { loadCodeProjectCore } from '@/lib/code/project-view';
+import { loadLocalCodeProjectCore } from '@/lib/code/local/project-view';
 import ProjectView from '../../chat/_components/project-view';
 import { CodeRail, EnvironmentCardSkeleton } from '../_components/code-sections';
-import { CheckoutStrip, CheckoutStripSkeleton, Environment, Readme } from '../_components/code-islands';
+import {
+  CheckoutStrip,
+  CheckoutStripSkeleton,
+  Environment,
+  Readme,
+} from '../_components/code-islands';
 import ReadmeSection from '../_components/readme-section';
+import LocalStrip from '../_components/local-strip';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
 
 /**
@@ -26,6 +33,11 @@ import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
  * the git host (code-islands.tsx). The rail's other cards read their own
  * data in the browser already. A slow worker or host no longer holds the
  * whole page.
+ *
+ * A local code project (its files on the person's own machine) is the
+ * same page without the parts a checkout or a git host answers for: a
+ * strip saying where the files are, its chats, instructions, memory and
+ * sharing.
  */
 export default async function CodeProjectPage({
   params,
@@ -40,6 +52,19 @@ export default async function CodeProjectPage({
   if (!session) redirect(signInUrl(`/code/${projectId}`));
   const access = await resolveProjectAccess(session.subject, projectId);
   if (!access) notFound();
+  const local = await loadLocalCodeProjectCore(session.subject, projectId, access);
+  if (local) {
+    return (
+      <ProjectView
+        key={projectId}
+        initial={local.view}
+        variant="code"
+        local
+        usage={local.usage}
+        strip={<LocalStrip key="strip" />}
+      />
+    );
+  }
   const core = await loadCodeProjectCore(session.subject, projectId, access);
   if (!core) notFound();
   const canEdit = core.view.role !== 'viewer';

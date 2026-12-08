@@ -76,7 +76,7 @@ export const chatProjectScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'chatProjects.create',
-    name: 'chat and code projects',
+    name: 'chat, code and local code projects',
     run: async (store) => {
       const chat = await store.chatProjects.create({
         ownerSubject: ANN,
@@ -91,6 +91,13 @@ export const chatProjectScenarios: Scenario<DataStore>[] = [
         toolConfig: null,
         repo: { provider: 'github', fullName: 'a/b', branch: null },
       });
+      const local = await store.chatProjects.create({
+        ownerSubject: ANN,
+        name: 'l',
+        description: null,
+        toolConfig: null,
+        local: true,
+      });
       const shape = (p: Awaited<ReturnType<DataStore['chatProjects']['get']>>) =>
         p && {
           kind: p.kind,
@@ -100,8 +107,13 @@ export const chatProjectScenarios: Scenario<DataStore>[] = [
           toolConfig: p.toolConfig,
           repo: [p.repoProvider, p.repoFullName, p.repoBranch],
           workspaceId: p.workspaceId,
+          local: p.local,
         };
-      return [shape(await store.chatProjects.get(chat)), shape(await store.chatProjects.get(code))];
+      return [
+        shape(await store.chatProjects.get(chat)),
+        shape(await store.chatProjects.get(code)),
+        shape(await store.chatProjects.get(local)),
+      ];
     },
   },
   {

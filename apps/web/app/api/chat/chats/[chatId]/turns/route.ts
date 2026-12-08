@@ -65,6 +65,12 @@ export async function POST(
         return jsonError(413, 'too-long', 'The message is too long.');
       case 'ALREADY_RUNNING':
         return jsonError(409, 'turn-running', 'A reply is already in progress.');
+      case 'LOCAL':
+        return jsonError(
+          409,
+          'local',
+          'This chat runs on your own machine. Continue it from the Renkei CLI there.'
+        );
       case 'TOO_MANY_RUNNING':
         return jsonError(
           429,

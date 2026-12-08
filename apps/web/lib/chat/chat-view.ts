@@ -112,6 +112,7 @@ export async function loadChatView(
       projectId: chat.projectId,
       projectName: project?.name ?? null,
       projectKind: project?.kind ?? null,
+      ...(project?.local ? { local: true } : {}),
       projectHost: project?.repo
         ? project.repo.provider === 'github'
           ? 'github'

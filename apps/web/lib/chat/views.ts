@@ -25,8 +25,12 @@ export type MessageRole = 'user' | 'assistant';
 export type MessageKind = 'prompt' | 'assistant' | 'tool_results' | 'nudge' | 'note' | 'decision';
 export type MessageStatus = 'complete' | 'streaming' | 'canceled' | 'interrupted' | 'failed';
 export type TurnStatus = 'running' | 'completed' | 'failed' | 'canceled' | 'interrupted';
-/** 'compaction': a chat_compact pass riding the turn machinery, no messages of its own. */
-export type TurnKind = 'reply' | 'compaction';
+/**
+ * 'compaction': a chat_compact pass riding the turn machinery, no messages of its own.
+ * 'local': a turn the Renkei CLI drives from the person's machine (lib/code/local/turn.ts);
+ * no process here runs it, so none resumes it.
+ */
+export type TurnKind = 'reply' | 'compaction' | 'local';
 
 /** A content block as rendered: attachments carry size, not bytes. */
 /** A widget card's terminal receipt (mcp-widgets/src/ui.ts's `DoneState`), as reported back
@@ -202,6 +206,12 @@ export interface ChatView {
   projectName: string | null;
   /** Which section the project lives under; null outside a project. */
   projectKind: 'chat' | 'code' | null;
+  /**
+   * The chat sits in a local code project (lib/code/local/): its turns are
+   * run from the Renkei CLI on the person's own machine, so the page shows
+   * the thread and offers no message box, not even to its owner.
+   */
+  local?: boolean;
   /** The host of a code project's repository, which names its pipelines: Actions on GitHub, Pipelines on Bitbucket. */
   projectHost?: 'github' | 'bitbucket' | null;
   /** The branch of a code chat's worktree as the worker last saw it; null when it has none yet. */

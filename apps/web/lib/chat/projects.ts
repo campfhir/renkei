@@ -14,7 +14,9 @@ import { createKey, deleteKey } from './chat-keys';
 /**
  * A chat project, or a code project: the latter is the same row with a
  * repository on it — a checkout on the sandbox worker and an environment
- * its commands run with (migration 102, docs/sandbox-workspaces-design.md).
+ * its commands run with (migration 102, docs/sandbox-workspaces-design.md)
+ * — or, `local`, with its files on the person's own machine and no
+ * repository named at all (migration 219, lib/code/local/).
  */
 export type ProjectKind = 'chat' | 'code';
 
@@ -42,8 +44,10 @@ export interface ProjectRow {
   toolConfig: ChatToolConfig | null;
   /** The project's own tool settings for its chats (project-permissions.ts). */
   toolSettings?: ProjectToolSettings;
-  /** A code project's repository; null on a chat project. */
+  /** A code project's repository; null on a chat project and on a local code project. */
   repo: ProjectRepo | null;
+  /** A code project whose files are on the person's own machine: no checkout, no sandbox. */
+  local: boolean;
   /** A code project's base clone on the sandbox worker, once cloned; each chat works in a worktree of it (chats.workspace_id). */
   workspaceId: string | null;
   /** The model the project's new chats start on; null for none of its own. */
@@ -73,6 +77,7 @@ function rowOf(raw: ChatProjectRecord): ProjectRow {
             branch: raw.repoBranch ?? '',
           }
         : null,
+    local: raw.kind === 'code' && raw.local,
     workspaceId: raw.workspaceId,
     llmModelId: raw.llmModelId,
     createdAt: raw.createdAt,
@@ -114,8 +119,10 @@ export async function createProject(input: {
   description: string | null;
   instructions: string | null;
   toolConfig: ChatToolConfig | null;
-  /** A code project names its repository; absent means a chat project. */
+  /** A code project names its repository; absent (and not `local`) means a chat project. */
   repo?: ProjectRepo;
+  /** A code project on the person's own machine; it names no repository. */
+  local?: boolean;
 }): Promise<string | null> {
   const store = getDataStore();
   const id = await store.chatProjects.create({
@@ -123,7 +130,8 @@ export async function createProject(input: {
     name: input.name,
     description: input.description,
     toolConfig: input.toolConfig ? toolConfigJson(input.toolConfig) : null,
-    ...(input.repo
+    ...(input.local ? { local: true } : {}),
+    ...(input.repo && !input.local
       ? {
           repo: {
             provider: input.repo.provider,

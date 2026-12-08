@@ -47,6 +47,7 @@ export function projectRow(
     repo_branch: null,
     workspace_id: null,
     llm_model_id: null,
+    local: false,
     published_to_org: false,
     created_at: at(0),
     updated_at: at(0),

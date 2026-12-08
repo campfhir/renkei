@@ -80,6 +80,7 @@ export default function ProjectView({
   readme = null,
   usage = null,
   download = null,
+  local = false,
 }: {
   initial: ProjectViewData;
   /**
@@ -114,6 +115,13 @@ export default function ProjectView({
    * "Download offline copy" in the header's menu, named after the repository.
    */
   download?: { repoFullName: string } | null;
+  /**
+   * A local code project: its files are on the person's own machine, and
+   * its chats are started and continued from the Renkei CLI there. The page
+   * lists them to read; it starts none, and shows nothing that asks a
+   * sandbox checkout or a git host (pull request badges, issue cards).
+   */
+  local?: boolean;
 }) {
   const router = useRouter();
   const { project, role, files, alwaysTokens, viewerSubject, memory, chats } = initial;
@@ -316,12 +324,15 @@ export default function ProjectView({
       {variant === 'code' ? (
         <>
           <p className="mb-2 text-xs text-gray-500">
-            Each chat works in a worktree of its own, on its own branch, so any number can run at
-            once without stepping on each other.
+            {local
+              ? 'Each chat is a session started from the Renkei CLI on your machine. What was asked and answered is kept here to read.'
+              : 'Each chat works in a worktree of its own, on its own branch, so any number can run at once without stepping on each other.'}
           </p>
           {chats.length === 0 ? (
             <p className="text-sm text-gray-500" data-testid="project-chats-empty">
-              No chats yet. Start a new chat to work in the repository.
+              {local
+                ? 'No chats yet. Start one from the Renkei CLI in the project’s folder.'
+                : 'No chats yet. Start a new chat to work in the repository.'}
             </p>
           ) : (
             <ul
@@ -329,7 +340,7 @@ export default function ProjectView({
               data-testid="project-code-chats"
             >
               {(allChats ? chats : chats.slice(0, CHATS_SHOWN)).map((chat, index) =>
-                chatRow(chat, index < PR_BADGE_ROW_LIMIT)
+                chatRow(chat, !local && index < PR_BADGE_ROW_LIMIT)
               )}
             </ul>
           )}
@@ -342,7 +353,7 @@ export default function ProjectView({
               {allChats ? 'Show fewer' : `Show ${chats.length - CHATS_SHOWN} more`}
             </button>
           ) : null}
-          {latestChat ? (
+          {latestChat && !local ? (
             <div className="mt-2">
               <IssueCards projectId={project.id} chatId={latestChat.id} />
             </div>
@@ -433,7 +444,7 @@ export default function ProjectView({
               }}
               context="project"
               kind={variant === 'code' ? 'code' : 'chat'}
-              locked={variant === 'code' ? CODE_PROJECT_CONNECTORS : undefined}
+              locked={variant === 'code' && !local ? CODE_PROJECT_CONNECTORS : undefined}
               open={toolsOpen}
               onOpenChange={setToolsOpen}
               trigger={false}
@@ -463,7 +474,7 @@ export default function ProjectView({
             ] satisfies OverflowItem[]
           }
         />
-        {variant === 'code' ? (
+        {local ? null : variant === 'code' ? (
           <button
             type="button"
             onClick={() => void startNewChat()}

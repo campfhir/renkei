@@ -22,6 +22,7 @@ export function projectFromRow(row: Selectable<ChatProjects>): ChatProjectRecord
     repoFullName: row.repo_full_name,
     repoBranch: row.repo_branch,
     workspaceId: row.workspace_id,
+    local: row.local,
     llmModelId: row.llm_model_id,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
@@ -47,14 +48,16 @@ export function newProjectValues(project: NewChatProject) {
     description: project.description,
     instructions: null,
     tool_config: jsonOrNull(project.toolConfig),
-    ...(project.repo
-      ? {
-          kind: 'code',
-          repo_provider: project.repo.provider,
-          repo_full_name: project.repo.fullName,
-          repo_branch: project.repo.branch,
-        }
-      : {}),
+    ...(project.local
+      ? { kind: 'code', local: true }
+      : project.repo
+        ? {
+            kind: 'code',
+            repo_provider: project.repo.provider,
+            repo_full_name: project.repo.fullName,
+            repo_branch: project.repo.branch,
+          }
+        : {}),
   };
 }
 

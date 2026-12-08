@@ -40,7 +40,9 @@ export async function GET(
   const access = await resolveResourceAccess(session.subject, 'chat_project', projectId);
   if (!access) return jsonError(404, 'not-found', 'No such project');
   const project = await getProjectRow(projectId);
-  if (!project || project.kind !== 'code') return jsonError(404, 'not-found', 'No such project');
+  if (!project || project.kind !== 'code' || project.local) {
+    return jsonError(404, 'not-found', 'No such project');
+  }
   const scope = await resolveChatScope(session.subject, project, chatId, { write: false });
   if (!scope.ok) return scope.response;
   const workspaceId = scope.workspaceId;

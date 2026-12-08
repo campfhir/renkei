@@ -115,7 +115,7 @@ export interface TurnRow {
 }
 
 function turnKindOf(value: string): TurnKind {
-  return value === 'compaction' ? 'compaction' : 'reply';
+  return value === 'compaction' || value === 'local' ? value : 'reply';
 }
 
 export function turnStatusOf(value: string): TurnStatus {

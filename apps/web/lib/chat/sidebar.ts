@@ -36,8 +36,10 @@ export interface ProjectListItem {
   ownerName: string | null;
   role: 'owner' | 'member';
   updatedAt: string;
-  /** A code project's repository (`workspace/repo`); null on a chat project. */
+  /** A code project's repository (`workspace/repo`); null on a chat project and on a local code project. */
   repoFullName: string | null;
+  /** A code project whose files are on the person's own machine. */
+  local: boolean;
   /** A code project's description (typed, or filled in from its README); null when it has none. */
   description: string | null;
 }
@@ -174,6 +176,7 @@ export async function loadChatSidebar(
     role: project.ownerSubject === subject ? 'owner' : 'member',
     updatedAt: project.updatedAt.toISOString(),
     repoFullName: project.repo?.fullName ?? null,
+    local: project.local,
     description: project.description?.trim() || null,
   });
   return {
