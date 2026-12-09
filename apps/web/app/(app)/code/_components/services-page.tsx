@@ -117,7 +117,7 @@ export default function ServicesPage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <BackLink href={`/code/${projectId}`} label={projectName} />
+        <BackLink href={`/code/${projectId}?tab=repository`} label={projectName} />
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 text-sm font-semibold">
             <span className="truncate">Services</span>
