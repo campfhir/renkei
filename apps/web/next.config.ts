@@ -21,6 +21,23 @@ const nextConfig: NextConfig = {
   // largest Max attachment size an organization may choose (100MB).
   experimental: {
     proxyClientMaxBodySize: '110mb',
+    // Turbopack writes its build cache to .next/cache/turbopack (on by
+    // default since Next 16.3), which only pays off where that directory
+    // survives to the next build: a developer's checkout. The image build
+    // and CI's e2e build start clean every time, so there it is 15–20s of
+    // writing a cache nobody reads, and in the image build it rode into
+    // the builder layer and the GitHub Actions layer cache besides.
+    // RENKEI_BUILD_CACHE=off (docker/Dockerfile, ci.yml) skips it.
+    turbopackFileSystemCacheForBuild: process.env.RENKEI_BUILD_CACHE !== 'off',
+  },
+  // `next build` type-checks after it compiles: about a minute on CI's
+  // runners. The image build skips it when RENKEI_BUILD_TYPECHECK=off,
+  // which CI passes because the docker job only runs after `checks`
+  // (pnpm typecheck) and the e2e build (a full `next build`, route types
+  // included) have passed on the same commit. A local image build
+  // (scripts/docker-build.sh) leaves it on.
+  typescript: {
+    ignoreBuildErrors: process.env.RENKEI_BUILD_TYPECHECK === 'off',
   },
   // Dev only: Next 16 blocks dev resources (chunks, HMR) requested from an
   // origin other than "localhost", and it counts 127.0.0.1 as other — which
@@ -57,6 +74,7 @@ const nextConfig: NextConfig = {
     '@renkei/blob-store',
     '@renkei/uploads',
     '@renkei/voice',
+    '@renkei/briefing',
   ],
   // The cleaner-script sandbox: left external so its .wasm file resolves
   // from node_modules at runtime instead of being lost in the bundle.

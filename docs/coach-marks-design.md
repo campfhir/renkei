@@ -130,7 +130,7 @@ as a silently untargeted step.
 | `nav-chat`            | the Chat group in the menu column      |
 | `nav-account`         | the avatar button                      |
 | `account-tutorials`   | the Tutorials item in the account menu |
-| `home-feed`           | the actionable-items heading block     |
+| `home-feed`           | Home's greeting, over the briefing    |
 | `agents-new`          | the New agent button                   |
 | `agents-import`       | the Import button                      |
 | `agents-list`         | the list of agents                     |

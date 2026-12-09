@@ -452,6 +452,51 @@ export interface OrgSettings {
    * run on such a model needs room under both — and 0 sets none.
    */
   modelTokenLimits: Record<string, ModelTokenLimit>;
+  /**
+   * Whether anyone gets a Home briefing. Off, none is written for anybody
+   * and Home is the chat box, whatever a person's own preference says.
+   */
+  briefingEnabled: boolean;
+  /**
+   * What the organization decided about a connector's part in briefings,
+   * by connector key: whether it is read at all, and what to look for in
+   * it instead of the built-in words. A connector with no entry is read,
+   * with the built-in words.
+   */
+  briefingConnectors: Record<string, BriefingConnectorRule>;
+}
+
+/** The organization's say over one connector in briefings. */
+export interface BriefingConnectorRule {
+  /** False: nobody's briefing reads this connector. */
+  allowed: boolean;
+  /** What to look for in it, in the organization's words; null for the built-in ones. */
+  lookFor: string | null;
+}
+
+/** The longest "what to look for" an organization may write for a connector. */
+export const BRIEFING_LOOK_FOR_MAX_CHARS = 2000;
+
+/**
+ * A stored map of connector rules. An entry that is not an object is
+ * dropped, and one that says nothing (read it, with the built-in words)
+ * is the same as no entry.
+ */
+export function coerceBriefingConnectors(
+  current: unknown,
+  fallback: Record<string, BriefingConnectorRule>
+): Record<string, BriefingConnectorRule> {
+  if (typeof current !== 'object' || current === null || Array.isArray(current)) return fallback;
+  const out: Record<string, BriefingConnectorRule> = {};
+  for (const [connector, value] of Object.entries(current)) {
+    if (typeof value !== 'object' || value === null) continue;
+    const allowed = !('allowed' in value) || value.allowed !== false;
+    const written = 'lookFor' in value && typeof value.lookFor === 'string' ? value.lookFor : '';
+    const lookFor = written.trim().slice(0, BRIEFING_LOOK_FOR_MAX_CHARS) || null;
+    if (allowed && lookFor === null) continue;
+    out[connector] = { allowed, lookFor };
+  }
+  return out;
 }
 
 /** A model's own weekly and monthly limit per person; 0 sets none. */
@@ -546,6 +591,8 @@ export const DEFAULT_ORG_SETTINGS: OrgSettings = {
   tokenLimitWeekResetMinute: 0,
   tokenLimitTimeZone: 'UTC',
   modelTokenLimits: {},
+  briefingEnabled: true,
+  briefingConnectors: {},
 };
 
 /** How long a read of the org's settings is served from memory. */
@@ -766,6 +813,11 @@ export async function getOrgSettings(): Promise<Result<OrgSettings, 'DB_ERROR'>>
       ? String(stored.get('token_limit_time_zone'))
       : d.tokenLimitTimeZone,
     modelTokenLimits: coerceModelTokenLimits(stored.get('model_token_limits'), d.modelTokenLimits),
+    briefingEnabled: Boolean(coerce(stored.get('briefing_enabled'), d.briefingEnabled)),
+    briefingConnectors: coerceBriefingConnectors(
+      stored.get('briefing_connectors'),
+      d.briefingConnectors
+    ),
   };
 
   orgCache = { value: settings, expiresAt: Date.now() + settingsCacheTtlMs() };
@@ -812,6 +864,7 @@ export async function setOrgSettings(
         | string[]
         | Record<string, string[]>
         | Record<string, ModelTokenLimit>
+        | Record<string, BriefingConnectorRule>
         | undefined
       ),
     ]
@@ -877,6 +930,8 @@ export async function setOrgSettings(
     ['token_limit_week_reset_minute', updates.tokenLimitWeekResetMinute],
     ['token_limit_time_zone', updates.tokenLimitTimeZone],
     ['model_token_limits', updates.modelTokenLimits],
+    ['briefing_enabled', updates.briefingEnabled],
+    ['briefing_connectors', updates.briefingConnectors],
   ];
 
   for (const [key, value] of pairs) {

@@ -48,6 +48,10 @@ import {
   DEFAULT_CODE_WATCH_PREFS,
   parseCodeWatchPrefs,
   type CodeWatchPrefs,
+  BRIEFING_KEY,
+  DEFAULT_BRIEFING_PREFS,
+  parseBriefingPrefs,
+  type BriefingPrefs,
   parseCoachMarkPrefs,
   type CoachMarkPrefs,
   parseConnectorPrefs,
@@ -500,6 +504,41 @@ export async function patchChatArchivePrefs(
   patch: Partial<ChatArchivePrefs>
 ): Promise<Result<void, 'DB_ERROR'>> {
   return mergePrefs(subject, CHAT_ARCHIVE_KEY, patch, chatArchiveCache);
+}
+
+const briefingCache = new Map<string, { value: BriefingPrefs; expiresAt: number }>();
+
+/**
+ * Whether this person gets a Home briefing, at which two times of day, and
+ * which connectors they left out of it. Same cache and `fresh` discipline
+ * as the others. Never fails loudly: a database problem reads as the
+ * defaults.
+ */
+export async function getBriefingPrefs(
+  subject: string,
+  options: { fresh?: boolean } = {}
+): Promise<BriefingPrefs> {
+  const key = cacheKey(subject);
+  const cached = briefingCache.get(key);
+  if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const rowResult = await wrapAsync(
+    () => getDataStore().userPreferences.get(subject, BRIEFING_KEY),
+    'DB_ERROR' as const
+  );
+  if (!rowResult.ok) return DEFAULT_BRIEFING_PREFS;
+
+  const value = parseBriefingPrefs(rowResult.val);
+  briefingCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+/** Change some of this person's briefing preference: the fields given, nothing else (see mergePrefs). */
+export async function patchBriefingPrefs(
+  subject: string,
+  patch: Partial<BriefingPrefs>
+): Promise<Result<void, 'DB_ERROR'>> {
+  return mergePrefs(subject, BRIEFING_KEY, patch, briefingCache);
 }
 
 const codeWatchCache = new Map<string, { value: CodeWatchPrefs; expiresAt: number }>();

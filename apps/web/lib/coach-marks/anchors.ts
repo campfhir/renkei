@@ -24,7 +24,7 @@ export const COACH_ANCHORS = [
   'nav-account',
   /** The Tutorials item inside the account menu. */
   'account-tutorials',
-  /** The actionable-items heading block on the home page. */
+  /** Home's greeting, over the briefing and the chat box. */
   'home-feed',
   /** The New agent button on the Agents page. */
   'agents-new',

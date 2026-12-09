@@ -101,6 +101,7 @@ export type * from './domains/first-run';
 export type * from './domains/oauth-consents';
 export type * from './domains/device-key-requests';
 export type * from './domains/cli-sign-ins';
+export type * from './domains/briefings';
 export type * from './domains/code-machines';
 export type * from './domains/personal-account';
 export type * from './domains/activity-logs';

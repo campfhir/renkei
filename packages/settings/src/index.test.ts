@@ -17,6 +17,7 @@ import {
   setOrgSettings,
   getPublicBaseUrl,
   invalidateSettingsCache,
+  coerceBriefingConnectors,
   coerceStringListRecord,
   DEFAULT_ORG_SETTINGS,
   DEFAULT_SETTINGS_CACHE_TTL_MS,
@@ -252,6 +253,32 @@ describe('connector audiences', () => {
     expect(coerceStringListRecord({ zoom: 'svc', jira: ['a', 3, ''], onbase: [] }, {})).toEqual({
       jira: ['a'],
       onbase: [],
+    });
+  });
+});
+
+describe('the organization’s say over connectors in briefings', () => {
+  it('keeps what was decided, and drops an entry that decides nothing', () => {
+    expect(
+      coerceBriefingConnectors(
+        {
+          jira: { allowed: false },
+          zoom: { allowed: true, lookFor: '  Only decisions.  ' },
+          microsoft: { allowed: true, lookFor: '   ' },
+          webex: 'off',
+        },
+        {}
+      )
+    ).toEqual({
+      jira: { allowed: false, lookFor: null },
+      zoom: { allowed: true, lookFor: 'Only decisions.' },
+    });
+  });
+
+  it('is the fallback when what is stored is not a map', () => {
+    expect(coerceBriefingConnectors(['jira'], {})).toEqual({});
+    expect(coerceBriefingConnectors(null, { jira: { allowed: false, lookFor: null } })).toEqual({
+      jira: { allowed: false, lookFor: null },
     });
   });
 });

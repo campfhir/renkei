@@ -8,7 +8,7 @@
  *     instructions and tools; then the edit page at phone width.
  *  2. A run that staged a batch of changes, produced for real by the
  *     in-process engine driving the stand-in model (e2e/llm-stub.mjs): the
- *     run page shows the batch waiting; the home feed's card lists the
+ *     run page shows the batch waiting; the card under "Needs you" lists the
  *     proposed actions — Accept claims it through the real decision route,
  *     and the executor carries the batch out.
  *  3. A question card raised the same way through ask_person: it renders
@@ -193,7 +193,7 @@ test('a staged batch: the run page and the card, accepted', async ({
     await expect(page.getByText('Waiting for your go-ahead.').first()).toBeVisible();
     await shot(page, testInfo, '05-run-waiting');
 
-    await page.goto(`/`);
+    await page.goto(`/notifications`);
     const card = page.getByRole('article', { name: title });
     const proposed = card.getByRole('list', { name: 'Proposed actions' });
     await expect(proposed.getByRole('listitem')).toHaveCount(2);
@@ -256,7 +256,7 @@ test('a question card asks a batch: each question with its evidence, answered', 
 
     const title = `${agentName} — has a question`;
     await cardRaised(page, title);
-    await page.goto('/');
+    await page.goto('/notifications');
     const card = page.getByRole('article', { name: title });
     // The form the run built renders: each question with its own evidence beside it.
     await expect(card.getByText('837 lab orders on 10/19.', { exact: false })).toBeVisible();

@@ -48,7 +48,9 @@ describe('Preferences’ sections', () => {
       permissions: { allowed: 0, blocked: 0 },
       agentsAllowing: 0,
       codeChanges: 0,
+      briefing: 'Weekdays at 07:30 and 13:00',
     });
+    expect(fresh.briefing).toBe('Weekdays at 07:30 and 13:00');
     expect(fresh.appearance).toBe('Matches your system');
     expect(fresh.chats).toBe('Never archived automatically');
     expect(fresh.permissions).toBe('Everything that acts asks first');
@@ -62,6 +64,7 @@ describe('Preferences’ sections', () => {
       permissions: { allowed: 2, blocked: 1 },
       agentsAllowing: 3,
       codeChanges: 1,
+      briefing: 'Off: Home shows the chat box alone',
     });
     expect(set.appearance).toBe('Dark · line numbers on');
     expect(set.chats).toBe('Archived after 1 day unused');
@@ -74,6 +77,7 @@ describe('Preferences’ sections', () => {
         permissions: { allowed: 0, blocked: 0 },
         agentsAllowing: 1,
         codeChanges: 0,
+        briefing: '',
       }).agents
     ).toBe('1 agent runs some actions without asking');
     expect(set.code).toBe('Auto mode: 1 tool changed from the default');

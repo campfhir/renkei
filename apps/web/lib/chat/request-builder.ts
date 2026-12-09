@@ -139,6 +139,12 @@ export interface SystemPromptInput {
    * in the person's day, not UTC's, and passes it to resolve_date.
    */
   timeZone?: string | null;
+  /**
+   * The person's working day, as minutes after midnight in their zone
+   * (their briefing preferences; 8:00 to 20:00 until they say otherwise).
+   * Said only beside a known zone: hours with no zone place nothing.
+   */
+  workday?: { from: number; to: number } | null;
   now: Date;
 }
 
@@ -360,6 +366,12 @@ export function hourStamp(now: Date): string {
   return `${now.toISOString().slice(0, 13)}:00Z`;
 }
 
+/** Minutes after midnight as a clock reads them: 480 is "08:00". */
+function clockOf(minutes: number): string {
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
 function fileLine(file: { id: string; filename: string; contentType: string; sizeBytes: number }) {
   return `- ${file.filename} (${file.contentType}, ${Math.round(file.sizeBytes / 1024)} KB, attachment id ${file.id})`;
 }
@@ -388,6 +400,11 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     who.push(
       `The person's timezone is ${input.timeZone} (from their browser): for them it is ${local.value.local}, also rounded down to the hour. Read "today", "tomorrow", "this morning" and the like in that zone unless they name another.`
     );
+    if (input.workday) {
+      who.push(
+        `Their working day runs ${clockOf(input.workday.from)} to ${clockOf(input.workday.to)} in that zone: a time you propose for a meeting, a call or a reminder falls inside it unless they ask for another.`
+      );
+    }
   } else {
     who.push(
       "The person's timezone is not known; do not guess it from an address or a name — use UTC, and ask only if the answer depends on their local time."
