@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-09',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Re-run a Bitbucket pipeline or a GitHub Actions run from chat',
+        detail:
+          "Agents and chats can now repeat an earlier run: a Bitbucket pipeline on the same commit (or the branch's newest), or a GitHub Actions run, either whole or only its failed jobs.",
+      },
+    ],
+  },
+  {
     date: '2026-12-08',
     entries: [
       {
