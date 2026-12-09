@@ -5,7 +5,8 @@
  * a link that names a tab opens on it, the arrow keys move between tabs
  * and the focus follows, the description saved on Settings is still
  * there after a reload, and at phone width the tabs and each screen fit
- * without spilling sideways.
+ * without spilling sideways. Each tab is photographed, in the light and
+ * the dark project, for looking over.
  *
  * Which tabs a project has, what the address says and where a key goes
  * are project-page.model.test.ts's; what each Save sends is
@@ -14,7 +15,7 @@
 
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
 
@@ -26,6 +27,20 @@ async function fitsSideways(page: Page): Promise<void> {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(spill).toBeLessThanOrEqual(0);
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  await page.screenshot({
+    path: path.join(
+      import.meta.dirname,
+      '..',
+      'test-results',
+      'screens',
+      testInfo.project.name,
+      name
+    ),
+    fullPage: true,
+  });
 }
 
 test('a project’s tabs: the address follows, Back returns, Settings saves', async ({
@@ -48,6 +63,7 @@ test('a project’s tabs: the address follows, Back returns, Settings saves', as
   await expect(tab('Chats')).toHaveAttribute('aria-selected', 'true');
   await expect(main.getByRole('heading', { name: 'Chats in this project' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Memory' })).toHaveCount(0);
+  await shot(page, testInfo, 'project-chats-tab.png');
 
   // Knowledge: instructions, files, memory; the address names the tab.
   await tab('Knowledge').click();
@@ -56,6 +72,7 @@ test('a project’s tabs: the address follows, Back returns, Settings saves', as
   await expect(main.getByLabel(/^Instructions/)).toHaveValue('be brief');
   await expect(main.getByRole('heading', { name: 'Memory' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Chats in this project' })).toHaveCount(0);
+  await shot(page, testInfo, 'project-knowledge-tab.png');
 
   // The arrow keys move along the tabs, and the focus goes with them.
   await page.keyboard.press('ArrowRight');
@@ -80,17 +97,8 @@ test('a project’s tabs: the address follows, Back returns, Settings saves', as
   await page.reload();
   await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
   await expect(main.getByLabel('Description')).toHaveValue(`For ${tag}`);
-  await page.screenshot({
-    path: path.join(
-      import.meta.dirname,
-      '..',
-      'test-results',
-      'screens',
-      testInfo.project.name,
-      'project-settings-tab.png'
-    ),
-    fullPage: true,
-  });
+  await expect(main.getByRole('button', { name: 'Add an agent' })).toBeVisible();
+  await shot(page, testInfo, 'project-settings-tab.png');
 
   // Back goes to the tab before; Chats is the address with no tab in it.
   await hydrated(page);
@@ -111,5 +119,6 @@ test('a project’s tabs: the address follows, Back returns, Settings saves', as
     await tab(name).click();
     await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
     await fitsSideways(page);
+    await shot(page, testInfo, `project-${name.toLowerCase()}-tab-phone.png`);
   }
 });

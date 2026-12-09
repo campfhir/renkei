@@ -3,7 +3,7 @@
 /**
  * A project page's Settings tab: what is set once and seldom looked at
  * again. The description (a chat project's; a code project's repository
- * describes itself) and the model new chats start on, the team of agents
+ * describes itself), the model new chats start on, the team of agents
  * a chat project's chats offer first, the tool permissions, and for the
  * owner, deleting the project. The description's rules are
  * project-about.model.ts's.
@@ -60,59 +60,49 @@ export default function ProjectSettings({
 
   return (
     <>
-      {canEdit ? (
+      {variant === 'code' ? null : canEdit ? (
         <section className={className}>
           <h2 className="mb-2 text-sm font-semibold">Details</h2>
-          <div className="space-y-3">
-            {variant === 'code' ? null : (
-              <div>
-                <label
-                  htmlFor={descriptionId}
-                  className="mb-1 block text-xs font-medium text-gray-500"
-                >
-                  Description
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id={descriptionId}
-                    value={about.fields.description}
-                    onChange={(event) =>
-                      dispatchAbout({
-                        type: 'fieldTyped',
-                        field: 'description',
-                        value: event.target.value,
-                      })
-                    }
-                    placeholder="What this project is for (optional)"
-                    maxLength={2000}
-                    className={fieldClass('sm')}
-                  />
-                  <button
-                    type="button"
-                    disabled={!canSave(about, 'description')}
-                    onClick={onSave}
-                    className={buttonClass()}
-                  >
-                    {about.saving ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
-                {about.saveError ? (
-                  <p className="mt-1 text-sm text-red-600">{about.saveError}</p>
-                ) : null}
-                {showsSaved(about, 'description') ? (
-                  <p className="mt-1 text-xs text-gray-500">Saved.</p>
-                ) : null}
-              </div>
-            )}
-            <ProjectModel project={project} />
+          <label htmlFor={descriptionId} className="mb-1 block text-xs font-medium text-gray-500">
+            Description
+          </label>
+          <div className="flex gap-2">
+            <input
+              id={descriptionId}
+              value={about.fields.description}
+              onChange={(event) =>
+                dispatchAbout({
+                  type: 'fieldTyped',
+                  field: 'description',
+                  value: event.target.value,
+                })
+              }
+              placeholder="What this project is for (optional)"
+              maxLength={2000}
+              className={fieldClass('sm')}
+            />
+            <button
+              type="button"
+              disabled={!canSave(about, 'description')}
+              onClick={onSave}
+              className={buttonClass()}
+            >
+              {about.saving ? 'Saving…' : 'Save'}
+            </button>
           </div>
+          {about.saveError ? <p className="mt-1 text-sm text-red-600">{about.saveError}</p> : null}
+          {showsSaved(about, 'description') ? (
+            <p className="mt-1 text-xs text-gray-500">Saved.</p>
+          ) : null}
         </section>
-      ) : project.description && variant !== 'code' ? (
+      ) : project.description ? (
         <section className={className}>
           <h2 className="mb-2 text-sm font-semibold">Details</h2>
           <p className="break-words text-sm">{project.description}</p>
         </section>
       ) : null}
+
+      {canEdit ? <ProjectModel project={project} className={className} /> : null}
 
       {variant === 'code' ? null : (
         <ProjectTeamCard className={className} projectId={project.id} canEdit={canEdit} />

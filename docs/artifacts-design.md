@@ -26,7 +26,7 @@ be found again.
   screen the details stand beside the list; on a phone the rows are cards
   and a tap opens the details over the list, with a back button — the
   way the code pane opens a file on a phone.
-- **An Artifacts card** on every project page, chat and code projects
+- **An Artifacts card** on every project page's Knowledge tab, chat and code projects
   alike (the Files section it replaces was hidden on code projects). What
   the project holds, with an **Always / On demand** switch per file,
   Attach from library…, Upload, and a drop zone. The card also shows the

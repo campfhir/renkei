@@ -61,6 +61,8 @@ const DARK_SPECS = [
   'code-file-management.spec.ts',
   'code-notebook.spec.ts',
   'project-pulls-commits.spec.ts',
+  // Each tab of a project's page, photographed in both themes.
+  'project-tabs.spec.ts',
 ];
 
 // The tour walk (every tour, every step, a screenshot each) is a standalone

@@ -8,7 +8,7 @@
  * into a project and back out, the header following, at desktop and at
  * phone width.
  *
- * The rules are the model tests': the About form, Refine's states and
+ * The rules are the model tests': the instructions' Save, Refine's states and
  * what it sends (project-about.model.test.ts), the move dialog's choices
  * and a refused move (move-chat-dialog.model.test.ts). The server's are
  * the routes' tests (instructions/refine/route.test.ts, and the move

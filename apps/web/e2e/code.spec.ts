@@ -252,6 +252,7 @@ test.describe('code projects', () => {
     await expect(readme.getByRole('heading', { name: 'Billing service' })).toBeVisible();
     await expect(readme.getByRole('heading', { name: 'Running it' })).toBeVisible();
     await expect(sectionOf('Environment')).toBeVisible();
+    await shot('code-project-repository.png');
     const onRepository = await level2();
     expect(at(onRepository, 'Chats in this project')).toBe(-1);
     expect(at(onRepository, 'Environment')).toBeGreaterThan(at(onRepository, 'Pull requests'));
@@ -344,6 +345,7 @@ test.describe('code projects', () => {
     await openTab('Knowledge');
     const about = sectionOf('Instructions');
     await expect(about.getByLabel(/^Instructions/)).toHaveValue(/test-first/);
+    await shot('code-project-knowledge.png');
     await expect(about.getByText(/not saved yet/)).toBeVisible();
     // A save re-renders the whole project page: room for a busy dev server.
     await about.getByRole('button', { name: 'Save' }).click();
@@ -555,6 +557,7 @@ test.describe('code projects', () => {
 
     // ── Delete: the confirm names what goes, and the index no longer lists it ──
     await openTab('Settings');
+    await shot('code-project-settings.png');
     await page.getByRole('button', { name: 'Delete project' }).click();
     await expect(
       page.getByText(/checkout on the sandbox, its environment variables/)
