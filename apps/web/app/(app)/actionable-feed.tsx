@@ -8,8 +8,9 @@ import { Spinner, SkeletonCards } from '@/components/skeleton';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The "Show archived"/"Hide archived" toggle, the pager beneath the feed,
- * and the region both of them control.
+ * "Needs you" at the top of Notifications: the cards waiting on the
+ * person's decision, with the "Show archived"/"Hide archived" toggle, the
+ * pager beneath them, and the region both of them control.
  *
  * Either one can widen or shift the query behind the feed — archived
  * brings in a tenant's whole history, a page turn moves the window through
@@ -44,7 +45,7 @@ export default function ActionableFeed({
     if (archived) params.set('archived', '1');
     if (targetPage > 1) params.set('page', String(targetPage));
     const query = params.toString();
-    return query ? `/?${query}` : `/`;
+    return query ? `/notifications?${query}` : `/notifications`;
   }
 
   function navigate(href: string): void {
@@ -70,7 +71,9 @@ export default function ActionableFeed({
   return (
     <>
       <div className="mb-1 flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-bold">Actionable items</h2>
+        <h2 id="needs-you" className="text-lg font-semibold">
+          {showArchived ? 'Everything that needed you' : 'Needs you'}
+        </h2>
         <Link
           href={toggleHref}
           onClick={handleClick(toggleHref)}
@@ -81,10 +84,10 @@ export default function ActionableFeed({
           {showArchived ? 'Hide archived' : 'Show archived'}
         </Link>
       </div>
-      <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+      <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
         {showArchived
           ? 'The full history, archived cards included.'
-          : 'Suggestions from your connected tools. Approving executes the action as you.'}
+          : 'Waiting on your decision. Approving carries the action out as you.'}
       </p>
       <div aria-busy={pending}>
         {pending ? <SkeletonCards count={3} lines={2} chips={2} /> : children}

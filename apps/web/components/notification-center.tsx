@@ -89,6 +89,8 @@ export interface AppNotification {
 interface NotificationState {
   /** Unread count for the nav badge. */
   unread: number;
+  /** How many cards are waiting on the person's OK: the badge counts them too. */
+  needsYou: number;
   /** Arrivals since this tab started watching — what the toasts show. */
   arrivals: AppNotification[];
   dismiss: (id: string) => void;
@@ -100,6 +102,7 @@ interface NotificationState {
 
 const Context = createContext<NotificationState>({
   unread: 0,
+  needsYou: 0,
   arrivals: [],
   dismiss: () => undefined,
   markRead: () => undefined,
@@ -112,6 +115,7 @@ export function useNotifications(): NotificationState {
 
 export function NotificationCenter({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
+  const [needsYou, setNeedsYou] = useState(0);
   const [arrivals, setArrivals] = useState<AppNotification[]>([]);
   // The cursor, always a server timestamp. In a ref because the polling
   // effect must not restart every time it moves.
@@ -134,10 +138,15 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
       if (!response.ok) return;
       const body: unknown = await response.json();
       if (typeof body !== 'object' || body === null) return;
-      const parsed: { notifications?: AppNotification[]; unread?: number; serverTime?: string } =
-        body;
+      const parsed: {
+        notifications?: AppNotification[];
+        unread?: number;
+        needsYou?: number;
+        serverTime?: string;
+      } = body;
 
       setUnread(typeof parsed.unread === 'number' ? parsed.unread : 0);
+      setNeedsYou(typeof parsed.needsYou === 'number' ? parsed.needsYou : 0);
 
       const fresh = Array.isArray(parsed.notifications) ? parsed.notifications : [];
       // First pass only establishes where "now" is. Anything already there
@@ -213,7 +222,7 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Context.Provider value={{ unread, arrivals, dismiss, markRead, refresh }}>
+    <Context.Provider value={{ unread, needsYou, arrivals, dismiss, markRead, refresh }}>
       {children}
     </Context.Provider>
   );

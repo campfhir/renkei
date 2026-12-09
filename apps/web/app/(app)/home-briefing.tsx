@@ -6,7 +6,8 @@
  * The briefing is what the agents worker last wrote for them (GET
  * /api/briefing), drawn by what matters: the one thing to do first, what
  * is waiting on them, what they are waiting on, their day, a figure or
- * two, and the rest. Nothing on it says where anything came from.
+ * two, and the rest. Nothing on it says where anything came from. What
+ * waits on their OK is said in a line, with a way to it in Notifications.
  *
  * The chat box starts a chat. Sending pushes the briefing away, makes a
  * chat, sends the message with the briefing for the model to read, and
@@ -22,12 +23,13 @@
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, IconButton, Notice, cardClass, chipClass } from '@renkei/ui';
+import { Button, IconButton, Notice, buttonClass, cardClass, chipClass } from '@renkei/ui';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { signInUrl } from '@/lib/sign-in-url';
+import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
   canRefresh,
@@ -44,6 +46,7 @@ import {
   sendRequest,
   shouldPoll,
   updatedLine,
+  waitingOnHome,
   zoneToSave,
   type HomeBriefing,
   type HomeDocument,
@@ -98,12 +101,55 @@ function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
   );
 }
 
+/** Where the cards waiting on the person's OK live. */
+const NEEDS_YOU_HREF = '/notifications#needs-you';
+
+/**
+ * What is waiting on the person's OK, on the briefing: the first few by
+ * name and a way to them. The cards themselves, with what each would do
+ * and the buttons that decide it, are in Notifications.
+ */
+function ReadyForOk({ count, ready }: { count: number; ready: { shown: string[]; more: number } }) {
+  return (
+    <section
+      aria-labelledby="home-ready"
+      className="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/60 dark:bg-amber-950/30"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="home-ready" className="font-semibold text-amber-950 dark:text-amber-100">
+          {readyLine(count)}
+        </h2>
+        <Link href={NEEDS_YOU_HREF} className={buttonClass('secondary', 'sm')}>
+          Review
+        </Link>
+      </div>
+      <ul className="mt-3 space-y-1.5 text-sm text-amber-950 dark:text-amber-100">
+        {ready.shown.map((title, index) => (
+          <li key={`${index}|${title}`} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+            />
+            <span className="min-w-0 break-words">{title}</span>
+          </li>
+        ))}
+        {ready.more > 0 ? (
+          <li className="pl-3.5 text-amber-800 dark:text-amber-300">and {ready.more} more</li>
+        ) : null}
+      </ul>
+    </section>
+  );
+}
+
 function Briefing({
   briefing,
+  ready,
   activeHours,
   timeZone,
 }: {
   briefing: HomeDocument;
+  /** What is waiting on the person's OK, drawn under the lead. */
+  ready: React.ReactNode;
   activeHours: { from: number; to: number };
   timeZone: string;
 }) {
@@ -138,6 +184,7 @@ function Briefing({
             ) : null}
           </section>
         ) : null}
+        {ready}
         <ItemList heading="Waiting on you" items={briefing.waitingOnYou} />
         <ItemList heading="You are waiting on" items={briefing.waitingOnOthers} />
       </div>
@@ -176,12 +223,12 @@ function Briefing({
 
 export default function HomeBriefing({
   name,
-  children,
+  waiting,
 }: {
   /** How the person is named, for the greeting. */
   name: string | null;
-  /** What sits under the briefing, above the chat box. */
-  children?: React.ReactNode;
+  /** The cards waiting on the person's OK, by title, newest first: Home says so and links to them. */
+  waiting: string[];
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(homeReducer, initHome);
@@ -243,7 +290,8 @@ export default function HomeBriefing({
   const shownZone = state.briefing?.timeZone ?? zone.current ?? 'UTC';
   const said = notice(state);
   const written = state.briefing?.document ?? null;
-  const centred = composerPlace(state, Boolean(children)) === 'centre';
+  const centred = composerPlace(state) === 'centre';
+  const ready = waitingOnHome(waiting);
   const line = centredLine(state);
 
   const warning = said ? (
@@ -296,6 +344,14 @@ export default function HomeBriefing({
               </p>
             ) : null}
             {warning}
+            {ready ? (
+              <p>
+                <Link href={NEEDS_YOU_HREF} className={chipClass()}>
+                  {readyLine(waiting.length)}
+                  <Icon path={ICONS.chevron} className="ml-1 inline h-3.5 w-3.5" />
+                </Link>
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -328,14 +384,13 @@ export default function HomeBriefing({
             {face === 'briefing' && written ? (
               <Briefing
                 briefing={written}
+                ready={ready ? <ReadyForOk count={waiting.length} ready={ready} /> : null}
                 activeHours={state.briefing?.activeHours ?? { from: 480, to: 1200 }}
                 timeZone={shownZone}
               />
             ) : null}
           </div>
         ) : null}
-
-        {children ? <div className="mx-auto mt-10 max-w-3xl">{children}</div> : null}
       </div>
 
       {/*

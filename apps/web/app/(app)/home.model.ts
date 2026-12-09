@@ -140,15 +140,31 @@ export function homeFace(state: HomeState): HomeFace {
 }
 
 /**
- * Where the chat box sits. With a briefing over it, or cards under it, it
- * is docked at the bottom of the window and the page scrolls behind it.
- * With neither there is nothing to scroll: the box is the page, and sits
- * in the middle of it. (A send takes it to the bottom on its way to the
- * chat: that is `leaving`, which the component draws.)
+ * Where the chat box sits. Under a briefing it is docked at the bottom of
+ * the window and the page scrolls behind it. With no briefing there is
+ * nothing to scroll: the box is the page, and sits in the middle of it.
+ * (A send takes it to the bottom on its way to the chat: that is
+ * `leaving`, which the component draws.)
  */
-export function composerPlace(state: HomeState, cardsUnder: boolean): 'centre' | 'bottom' {
+export function composerPlace(state: HomeState): 'centre' | 'bottom' {
   const face = homeFace(state);
-  return face === 'briefing' || face === 'loading' || cardsUnder ? 'bottom' : 'centre';
+  return face === 'briefing' || face === 'loading' ? 'bottom' : 'centre';
+}
+
+/** How many of the waiting cards Home names before it says "and more". */
+export const WAITING_SHOWN = 3;
+
+/**
+ * What Home says of the cards waiting on the person's OK (they live in
+ * Notifications): the first few by name and how many more there are, or
+ * null when nothing waits.
+ */
+export function waitingOnHome(titles: readonly string[]): { shown: string[]; more: number } | null {
+  if (titles.length === 0) return null;
+  return {
+    shown: titles.slice(0, WAITING_SHOWN),
+    more: Math.max(0, titles.length - WAITING_SHOWN),
+  };
 }
 
 /** The one line a Home without a briefing says over the chat box, or null for none. */

@@ -1,5 +1,5 @@
 /**
- * What the home feed's cards (cards.tsx) say: a proposed batch's actions
+ * What the cards under "Needs you" (cards.tsx) say: a proposed batch's actions
  * and each action's arguments, laid out for its tool family — a Jira/JSM
  * issue as a project/type header, summary, description and field rows; an
  * Outlook mail as To/Cc/Bcc, subject and body; anything else as a plain

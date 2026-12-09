@@ -18,6 +18,7 @@ import {
   type HomeDocument,
   centredLine,
   composerPlace,
+  waitingOnHome,
 } from './home.model';
 
 const EMPTY: HomeDocument = {
@@ -288,23 +289,18 @@ describe('refusalWords', () => {
 
 describe('where the chat box sits', () => {
   it('is docked at the bottom under a briefing, and while one is being read', () => {
-    expect(composerPlace(initHome, false)).toBe('bottom');
-    expect(composerPlace(after({ type: 'read', briefing: briefing() }), false)).toBe('bottom');
+    expect(composerPlace(initHome)).toBe('bottom');
+    expect(composerPlace(after({ type: 'read', briefing: briefing() }))).toBe('bottom');
   });
 
   it('is in the middle of the page when there is no briefing over it', () => {
     const off = after({ type: 'read', briefing: briefing({ enabled: false, document: null }) });
     const first = after({ type: 'read', briefing: briefing({ document: null }) });
     const quiet = after({ type: 'read', briefing: briefing({ document: EMPTY }) });
-    expect(composerPlace(off, false)).toBe('centre');
-    expect(composerPlace(first, false)).toBe('centre');
-    expect(composerPlace(quiet, false)).toBe('centre');
-    expect(composerPlace(after({ type: 'readFailed' }), false)).toBe('centre');
-  });
-
-  it('is docked when cards sit under it, briefing or not', () => {
-    const off = after({ type: 'read', briefing: briefing({ enabled: false, document: null }) });
-    expect(composerPlace(off, true)).toBe('bottom');
+    expect(composerPlace(off)).toBe('centre');
+    expect(composerPlace(first)).toBe('centre');
+    expect(composerPlace(quiet)).toBe('centre');
+    expect(composerPlace(after({ type: 'readFailed' }))).toBe('centre');
   });
 
   it('says one line over the box, and none when the briefing is off', () => {
@@ -321,5 +317,16 @@ describe('where the chat box sits', () => {
     expect(
       centredLine(after({ type: 'read', briefing: briefing({ enabled: false, document: null }) }))
     ).toBeNull();
+  });
+});
+
+describe('what waits on the person’s OK', () => {
+  it('is not mentioned when nothing waits', () => {
+    expect(waitingOnHome([])).toBeNull();
+  });
+
+  it('names the first three and counts the rest', () => {
+    expect(waitingOnHome(['A', 'B'])).toEqual({ shown: ['A', 'B'], more: 0 });
+    expect(waitingOnHome(['A', 'B', 'C', 'D', 'E'])).toEqual({ shown: ['A', 'B', 'C'], more: 2 });
   });
 });

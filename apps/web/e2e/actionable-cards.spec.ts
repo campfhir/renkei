@@ -1,5 +1,5 @@
 /**
- * The home feed's proposed-batch block (cards.tsx's ProposedBatch), one
+ * The proposed-batch block of a card under "Needs you" (cards.tsx's ProposedBatch), one
  * card end to end: an agent run on the in-process engine, its model (the
  * stand-in, e2e/llm-stub.mjs) scripted to stage one action, the batch
  * waiting on the person, and the server-rendered feed drawing it — with an
@@ -20,6 +20,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
+import { hydrated } from './support/settle';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -80,7 +81,14 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
         timeout: 45_000,
       })
       .toContain(title);
+    // Home says only that something waits, and leads to it: the card is in Notifications.
     await page.goto('/');
+    await hydrated(page);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('article')).toHaveCount(0);
+    await main.getByRole('link', { name: '1 thing is ready for your OK' }).click();
+    await expect(page).toHaveURL(/\/notifications#needs-you$/);
+    await expect(page.getByRole('heading', { name: 'Needs you' })).toBeVisible();
     const card = page.getByRole('article', { name: title });
     await expect(card).toBeVisible();
 

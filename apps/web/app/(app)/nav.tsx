@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import RenkeiMark from '@/components/renkei-mark';
 import { Icon, ICONS } from '@/components/icons';
 import { useNotifications } from '@/components/notification-center';
+import { badgeCount, badgeLabel, badgeText } from '@/lib/notifications/needs-you';
 import { useMediaQuery } from '@/lib/use-media-query';
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 import { useCoachAnchor, type CoachAnchorProps } from '@/components/coach-marks/anchor';
@@ -98,7 +99,8 @@ export default function AppNav({
   const [pinned, setPinned] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   // Reads the layout's poller for the badge on the avatar.
-  const { unread } = useNotifications();
+  const { unread, needsYou } = useNotifications();
+  const badge = badgeCount(unread, needsYou);
   // The Tutorials door only exists while the org has the tours switched on;
   // the target is what a tour is pointing at right now, for the menu to
   // come out for.
@@ -465,14 +467,15 @@ export default function AppNav({
             {/*
                 Blue, not red. Red means an error everywhere else in this app
                 — the issue counts on every builder node — and an unread
-                notification is not one. Capped at 9+ so the dot stays a dot.
+                notification is not one. It counts what is waiting on the
+                person's OK beside what is unread: both are in Notifications.
               */}
-            {unread > 0 ? (
+            {badge > 0 ? (
               <span
-                aria-label={`${unread} unread notification${unread === 1 ? '' : 's'}`}
+                aria-label={badgeLabel(unread, needsYou)}
                 className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-semibold text-white ring-2 ring-white dark:ring-gray-950"
               >
-                {unread > 9 ? '9+' : unread}
+                {badgeText(badge)}
               </span>
             ) : null}
 
@@ -508,9 +511,9 @@ export default function AppNav({
                           className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400"
                         />
                         <span className="flex-1 truncate">{item.label}</span>
-                        {item.label === 'Notifications' && unread > 0 ? (
+                        {item.label === 'Notifications' && badge > 0 ? (
                           <span className="rounded-full bg-blue-100 px-1.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                            {unread > 9 ? '9+' : unread}
+                            {badgeText(badge)}
                           </span>
                         ) : null}
                       </Link>
