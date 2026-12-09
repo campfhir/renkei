@@ -33,6 +33,7 @@ import {
 } from './chat-sweep';
 import { createOptimizationSweep, OPTIMIZATION_SWEEP_INTERVAL_MS } from './optimization-sweep';
 import { createScheduleSweep } from './schedule-sweep';
+import { createBriefingSweep, BRIEFING_SWEEP_MS } from './briefing-sweep';
 import { createApprovalSweep, APPROVAL_SWEEP_MS } from './approval-sweep';
 import { createDeadRunSweep, DEAD_RUN_SWEEP_MS } from './dead-run-sweep';
 import {
@@ -93,6 +94,14 @@ async function main(): Promise<void> {
       'worker-agents/schedule',
       SCHEDULE_SWEEP_MS,
       createScheduleSweep(queue.producer)
+    ),
+    // Home briefings come due the same way: the advance is the lock.
+    schedulePeriodicSweep(
+      logger,
+      'home briefings',
+      'worker-agents/briefing-sweep',
+      BRIEFING_SWEEP_MS,
+      createBriefingSweep(queue.producer)
     ),
     // Approval timeouts + heals: card claims are optimistically locked and
     // duplicate resume enqueues replay harmlessly.

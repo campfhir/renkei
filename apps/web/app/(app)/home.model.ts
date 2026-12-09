@@ -1,0 +1,293 @@
+/**
+ * Home (home-briefing.tsx): the person's briefing with the chat box
+ * docked under it. What the screen decides is here — which of its faces
+ * it shows (the briefing, a quiet day, the first one on its way, or the
+ * chat box alone), what the lines around the briefing say, when the box
+ * may send, what a send asks the server for, and that sending pushes the
+ * briefing away while the chat opens — and tested in home.model.test.ts.
+ *
+ * Nothing here names a connector or a tool: Home says what needs the
+ * person, not where it was found.
+ */
+
+import { recordOrNull } from '@renkei/guards';
+
+export interface HomeItem {
+  title: string;
+  detail: string | null;
+  url: string | null;
+}
+
+/** The briefing document, as GET /api/briefing sends it (@renkei/briefing's BriefingDocument). */
+export interface HomeDocument {
+  lead: { title: string; why: string; url: string | null } | null;
+  waitingOnYou: HomeItem[];
+  waitingOnOthers: HomeItem[];
+  day: { start: string; title: string; minutes: number | null; allDay: boolean }[];
+  figures: { label: string; total: number; part: number | null; partLabel: string | null }[];
+  goodToKnow: HomeItem[];
+  prompts: string[];
+}
+
+/** GET /api/briefing's answer (lib/briefing/read.ts's BriefingView). */
+export interface HomeBriefing {
+  enabled: boolean;
+  document: HomeDocument | null;
+  generatedAt: string | null;
+  nextAt: string | null;
+  timeZone: string | null;
+  /** The person's working day, as minutes after midnight: the hours "Your day" is drawn over. */
+  activeHours: { from: number; to: number };
+  updating: boolean;
+  problem: 'needs-sign-in' | 'failed' | null;
+}
+
+export interface HomeState {
+  /** Null until the briefing has been read. */
+  briefing: HomeBriefing | null;
+  /** The read failed: Home is the chat box, and says nothing of it. */
+  unread: boolean;
+  /** What the chat box holds. */
+  draft: string;
+  /** A message is on its way into a new chat: the briefing leaves. */
+  leaving: boolean;
+  /** Why the last send or refresh did nothing. */
+  problem: string | null;
+  /** The person asked for a fresh briefing and it has not shown as being written yet. */
+  asked: boolean;
+}
+
+export type HomeAction =
+  | { type: 'read'; briefing: HomeBriefing }
+  | { type: 'readFailed' }
+  | { type: 'typed'; text: string }
+  /** One of the briefing's suggestions pressed: it goes into the box, not off to the chat. */
+  | { type: 'suggested'; text: string }
+  | { type: 'sendStarted' }
+  | { type: 'sendFailed'; problem: string }
+  | { type: 'refreshAsked' }
+  | { type: 'refreshFailed'; problem: string };
+
+export const initHome: HomeState = {
+  briefing: null,
+  unread: false,
+  draft: '',
+  leaving: false,
+  problem: null,
+  asked: false,
+};
+
+export function homeReducer(state: HomeState, action: HomeAction): HomeState {
+  switch (action.type) {
+    case 'read':
+      return {
+        ...state,
+        briefing: action.briefing,
+        unread: false,
+        // Once the server says one is being written, or a newer one is in, the ask is answered.
+        asked:
+          state.asked &&
+          !action.briefing.updating &&
+          action.briefing.generatedAt === (state.briefing?.generatedAt ?? null) &&
+          action.briefing.problem === (state.briefing?.problem ?? null),
+      };
+    case 'readFailed':
+      // A briefing already on screen stays; with none, Home is the chat box.
+      return state.briefing ? state : { ...state, unread: true };
+    case 'typed':
+      return { ...state, draft: action.text, problem: null };
+    case 'suggested':
+      return { ...state, draft: action.text, problem: null };
+    case 'sendStarted':
+      return { ...state, leaving: true, problem: null };
+    case 'sendFailed':
+      // The briefing comes back and the words are still in the box.
+      return { ...state, leaving: false, problem: action.problem };
+    case 'refreshAsked':
+      return { ...state, asked: true, problem: null };
+    case 'refreshFailed':
+      return { ...state, asked: false, problem: action.problem };
+  }
+}
+
+function isQuiet(written: HomeDocument): boolean {
+  return (
+    written.lead === null &&
+    written.waitingOnYou.length === 0 &&
+    written.waitingOnOthers.length === 0 &&
+    written.day.length === 0 &&
+    written.figures.length === 0 &&
+    written.goodToKnow.length === 0
+  );
+}
+
+/**
+ * Which face Home shows:
+ *  - 'loading': the briefing has not been read yet;
+ *  - 'chat': the chat box alone (briefing turned off, or it could not be read);
+ *  - 'first': on, and none written yet;
+ *  - 'quiet': the latest one has nothing in it;
+ *  - 'briefing': the latest one.
+ */
+export type HomeFace = 'loading' | 'chat' | 'first' | 'quiet' | 'briefing';
+
+export function homeFace(state: HomeState): HomeFace {
+  if (state.unread) return 'chat';
+  if (!state.briefing) return 'loading';
+  if (!state.briefing.enabled) return 'chat';
+  if (!state.briefing.document) return 'first';
+  return isQuiet(state.briefing.document) ? 'quiet' : 'briefing';
+}
+
+/**
+ * Where the chat box sits. Under a briefing it is docked at the bottom of
+ * the window and the page scrolls behind it. With no briefing there is
+ * nothing to scroll: the box is the page, and sits in the middle of it.
+ * (A send takes it to the bottom on its way to the chat: that is
+ * `leaving`, which the component draws.)
+ */
+export function composerPlace(state: HomeState): 'centre' | 'bottom' {
+  const face = homeFace(state);
+  return face === 'briefing' || face === 'loading' ? 'bottom' : 'centre';
+}
+
+/** How many of the waiting cards Home names before it says "and more". */
+export const WAITING_SHOWN = 3;
+
+/**
+ * What Home says of the cards waiting on the person's OK (they live in
+ * Notifications): the first few by name and how many more there are, or
+ * null when nothing waits.
+ */
+export function waitingOnHome(titles: readonly string[]): { shown: string[]; more: number } | null {
+  if (titles.length === 0) return null;
+  return {
+    shown: titles.slice(0, WAITING_SHOWN),
+    more: Math.max(0, titles.length - WAITING_SHOWN),
+  };
+}
+
+/** The one line a Home without a briefing says over the chat box, or null for none. */
+export function centredLine(state: HomeState): string | null {
+  const face = homeFace(state);
+  if (face === 'first') {
+    return isUpdating(state)
+      ? 'Your first briefing is being written.'
+      : 'Your first briefing is on its way.';
+  }
+  if (face === 'quiet') return 'Nothing needs you right now.';
+  return null;
+}
+
+/** One is being written, as far as the page knows: the server says so, or the person just asked. */
+export function isUpdating(state: HomeState): boolean {
+  return state.asked || state.briefing?.updating === true;
+}
+
+/** While one is being written the page reads again every few seconds. */
+export function shouldPoll(state: HomeState): boolean {
+  return isUpdating(state) && !state.leaving;
+}
+
+export function canSend(state: HomeState): boolean {
+  return state.draft.trim().length > 0 && !state.leaving;
+}
+
+/** A fresh one may be asked for when the briefing is on and none is being written. */
+export function canRefresh(state: HomeState): boolean {
+  return state.briefing?.enabled === true && !isUpdating(state) && !state.leaving;
+}
+
+/** What a send asks POST …/turns for: the words, and the briefing to go with them. */
+export function sendRequest(
+  state: HomeState,
+  timeZone: string | null
+): { text: string; briefing: boolean; timeZone?: string } {
+  const face = homeFace(state);
+  return {
+    text: state.draft.trim(),
+    // Only a briefing with something in it is worth the model's reading.
+    briefing: face === 'briefing',
+    ...(timeZone ? { timeZone } : {}),
+  };
+}
+
+/**
+ * The zone to save for the person, when their briefing has none yet and
+ * the browser knows one: their two times then mean their own clock.
+ */
+export function zoneToSave(state: HomeState, browserZone: string | null): string | null {
+  if (!state.briefing || !state.briefing.enabled) return null;
+  return state.briefing.timeZone === null && browserZone ? browserZone : null;
+}
+
+/** "Your Wednesday, Ada": the day in the person's zone, and their first name when known. */
+export function greeting(now: Date, timeZone: string, name: string | null): string {
+  const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone }).format(now);
+  const first = name?.trim().split(/\s+/)[0] ?? '';
+  // An email address or a subject id is no way to greet anyone.
+  return first && !/[@|:]/.test(first) ? `Your ${day}, ${first}` : `Your ${day}`;
+}
+
+function clock(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone }).format(
+    new Date(iso)
+  );
+}
+
+/** "Updated 7:30 AM. Next at 1:00 PM." — with a day when it was not written today. */
+export function updatedLine(state: HomeState, now: Date, timeZone: string): string {
+  const briefing = state.briefing;
+  if (!briefing) return '';
+  if (isUpdating(state)) return 'Updating…';
+  const parts: string[] = [];
+  if (briefing.generatedAt) {
+    const dayOf = (date: Date) =>
+      new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone }).format(date);
+    const written = new Date(briefing.generatedAt);
+    const sameDay = dayOf(written) === dayOf(now);
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone }).format(written);
+    parts.push(
+      `Updated ${sameDay ? '' : `${weekday} at `}${clock(briefing.generatedAt, timeZone)}.`
+    );
+  }
+  if (briefing.nextAt && new Date(briefing.nextAt).getTime() > now.getTime()) {
+    parts.push(`Next at ${clock(briefing.nextAt, timeZone)}.`);
+  }
+  return parts.join(' ');
+}
+
+/** What stands above the briefing when the last attempt wrote none; null when all is well. */
+export function notice(state: HomeState): { words: string; signIn: boolean } | null {
+  switch (state.briefing?.problem ?? null) {
+    case 'needs-sign-in':
+      return {
+        words: state.briefing?.document
+          ? 'This is your last briefing. Sign in again to bring it up to date.'
+          : 'Sign in again and your first briefing will be written.',
+        signIn: true,
+      };
+    case 'failed':
+      return {
+        words: state.briefing?.document
+          ? 'Your briefing could not be brought up to date. This is the last one.'
+          : 'Your briefing could not be written just now.',
+        signIn: false,
+      };
+    default:
+      return null;
+  }
+}
+
+/** How much of a figure's bar is filled: the part that needs the person, of the whole. */
+export function figureShare(figure: { total: number; part: number | null }): number {
+  if (figure.part === null || figure.total <= 0) return 0;
+  return Math.max(0, Math.min(1, figure.part / figure.total));
+}
+
+/** The server's refusal words, or the plain ones given. */
+export function refusalWords(body: unknown, otherwise: string): string {
+  const record = recordOrNull(body);
+  const message = record?.message ?? record?.error;
+  return typeof message === 'string' ? message : otherwise;
+}

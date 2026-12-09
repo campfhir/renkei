@@ -1,0 +1,178 @@
+/**
+ * Home: the briefing with the chat box docked under it.
+ *
+ * What only a browser shows: that the page draws a briefing the server
+ * sent, that a message typed on Home ends up as the first message of a
+ * real chat with its reply on the chat's own page (the one path end to
+ * end: a press in, the right request out, the answer drawn), that Home is
+ * the chat box alone for someone who turned their briefing off, and that
+ * it fits a phone, and that the day's blocks open the day in full. Which face Home shows and what its lines say are
+ * home.model.test.ts's.
+ *
+ * A briefing is written by a background job from the person's connectors,
+ * so on real data Home shows its first-briefing state; the drawn one is
+ * answered at the browser edge.
+ */
+
+import { randomUUID } from 'node:crypto';
+import { test, expect } from './fixtures';
+import { LLM_STUB_REPLY } from './constants';
+import { hydrated } from './support/settle';
+import { addStubModel, removeModel } from './support/stub-model';
+
+// Adding a model to the roster is an operator's.
+test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+const BRIEFING = {
+  enabled: true,
+  document: {
+    lead: {
+      title: 'Reply to Grace about the budget',
+      why: 'She asked twice and needs it before noon.',
+      url: null,
+    },
+    waitingOnYou: [{ title: 'Review the release notes', detail: 'Asked yesterday', url: null }],
+    waitingOnOthers: [{ title: 'Signed contract from Legal', detail: '3 days now', url: null }],
+    day: [
+      { start: '00:00', title: 'Company offsite', minutes: null, allDay: true },
+      { start: '09:00', title: 'Stand-up', minutes: 15, allDay: false },
+      { start: '11:00', title: 'Budget call', minutes: 30, allDay: false },
+      {
+        start: '11:00',
+        title: 'Quarterly planning review with the whole regional leadership group',
+        minutes: 90,
+        allDay: false,
+      },
+      { start: '11:15', title: 'Interview: platform engineer', minutes: 45, allDay: false },
+      { start: '11:30', title: 'Vendor check-in', minutes: 30, allDay: false },
+      { start: '15:00', title: 'One to one with Grace', minutes: 60, allDay: false },
+    ],
+    figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
+    goodToKnow: [{ title: 'Two work items moved to done', detail: null, url: null }],
+    prompts: ['Draft my reply to Grace'],
+  },
+  generatedAt: new Date().toISOString(),
+  nextAt: null,
+  timeZone: 'UTC',
+  activeHours: { from: 480, to: 1200 },
+  updating: false,
+  problem: null,
+};
+
+test('a message from Home opens a chat with the briefing behind it @smoke', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  try {
+    // The person's own chat model, so the new chat does not lean on the organization's default.
+    const chosen = await page.request.patch('/api/preferences', {
+      data: { chatModel: { modelId } },
+    });
+    expect(chosen.status()).toBe(200);
+    await page.route('**/api/briefing', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+    );
+
+    await page.goto('/');
+    await hydrated(page);
+    const main = page.getByRole('main');
+    await expect(
+      main.getByRole('heading', { name: 'Reply to Grace about the budget' })
+    ).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
+    // The day is blocks: one pressed opens the day in full, long names and all.
+    await main.getByRole('button', { name: /^Quarterly planning review/ }).click();
+    const day = page.getByRole('dialog', { name: 'Your day' });
+    await expect(
+      day.getByText('Quarterly planning review with the whole regional leadership group')
+    ).toBeVisible();
+    await expect(day.getByText('11:00 AM to 12:30 PM')).toBeVisible();
+    await expect(day.getByText('Vendor check-in')).toBeVisible();
+    await expect(day.getByText('Company offsite')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(day).toHaveCount(0);
+    await expect(main.getByText('3 want a reply')).toBeVisible();
+
+    // A suggestion goes into the box; the person sends it.
+    await main.getByRole('button', { name: 'Draft my reply to Grace' }).click();
+    const box = main.getByRole('textbox', { name: 'Message' });
+    await expect(box).toHaveValue('Draft my reply to Grace');
+    const turn = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && /\/api\/chat\/chats\/[^/]+\/turns$/.test(request.url())
+    );
+    await box.press('Enter');
+    expect((await turn).postDataJSON()).toMatchObject({
+      text: 'Draft my reply to Grace',
+      briefing: true,
+    });
+
+    // From here on it is an ordinary chat: its own page, the message, the reply.
+    await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('main').getByText('Draft my reply to Grace').first()).toBeVisible();
+    await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible({ timeout: 30_000 });
+    // What the model was handed with the message is not the person's words.
+    await expect(page.getByText('She asked twice and needs it before noon.')).toHaveCount(0);
+  } finally {
+    await page.request.patch('/api/preferences', { data: { chatModel: { modelId: null } } });
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('before a first briefing Home says one is on its way, and fits a phone', async ({
+  page,
+  person: _person,
+}) => {
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(main.getByText('Your first briefing is on its way.')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Write it now' })).toBeVisible();
+  // Nothing is suggested, so nothing is said about it.
+  await expect(main.getByText('Nothing suggested yet.')).toHaveCount(0);
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Send' })).toBeDisabled();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('with the briefing turned off Home is the chat box', async ({ page, person: _person }) => {
+  const off = await page.request.patch('/api/preferences', {
+    data: { briefing: { enabled: false } },
+  });
+  expect(off.status()).toBe(200);
+
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'What can I help with?' })).toBeVisible();
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await expect(main.getByText('Your first briefing')).toHaveCount(0);
+});
+
+test('Preferences › Briefing saves the times and what it reads', async ({
+  page,
+  person: _person,
+}) => {
+  await page.goto('/preferences/briefing');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByLabel('First').fill('06:15');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' && response.url().endsWith('/api/preferences')
+  );
+  await main.getByRole('button', { name: 'Save' }).click();
+  expect((await saved).request().postDataJSON()).toMatchObject({
+    briefing: { enabled: true, morningAt: 375, afternoonAt: 780, weekdaysOnly: true },
+  });
+  await expect(main.getByText('Saved.')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('main').getByLabel('First')).toHaveValue('06:15');
+});

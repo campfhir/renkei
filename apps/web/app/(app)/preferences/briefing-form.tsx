@@ -1,0 +1,223 @@
+'use client';
+
+/**
+ * Preferences › Briefing: whether Home opens with a briefing, when it is
+ * written, and which of the person's connectors it reads. Off, Home is
+ * the chat box alone and nothing is read in the background. What the form
+ * decides is briefing-form.model.ts.
+ */
+
+import { useReducer } from 'react';
+import type { BriefingPrefs } from '@renkei/user-prefs/prefs';
+import { reportFetchFailure } from '@/lib/fetch-json';
+import {
+  briefingFormReducer,
+  briefingRequest,
+  canSave,
+  detailsEnabled,
+  initBriefingForm,
+  refusalWords,
+  saveLabel,
+} from './briefing-form.model';
+import { Notice, buttonClass, cardClass, fieldClass } from '@renkei/ui';
+
+/** A connector the briefing can read: its key, its name, and what it holds. */
+export interface BriefingSourceOption {
+  key: string;
+  label: string;
+  holds: string;
+}
+
+export default function BriefingForm({
+  initial,
+  sources,
+  offForEveryone = false,
+}: {
+  initial: BriefingPrefs;
+  /** The person's connectors that offer a summary. */
+  sources: BriefingSourceOption[];
+  /** The organization has turned briefings off: what is chosen here waits until it turns them on. */
+  offForEveryone?: boolean;
+}) {
+  const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);
+  const { fields } = state;
+  const on = detailsEnabled(state);
+
+  async function save() {
+    const request = briefingRequest(fields);
+    if ('error' in request) {
+      dispatch({ type: 'failed', problem: request.error });
+      return;
+    }
+    dispatch({ type: 'sent' });
+    try {
+      const response = await fetch(`/api/preferences`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      });
+      if (response.ok) {
+        dispatch({ type: 'stored' });
+      } else {
+        const problem = refusalWords(await response.json().catch(() => null));
+        reportFetchFailure('PATCH', '/api/preferences', response.status, problem);
+        dispatch({ type: 'failed', problem });
+      }
+    } catch (error) {
+      reportFetchFailure('PATCH', '/api/preferences', 0, 'Could not reach the server', error);
+      dispatch({ type: 'failed', problem: 'Could not save.' });
+    }
+  }
+
+  return (
+    <section aria-labelledby="briefing-heading" className={cardClass()}>
+      <h3 id="briefing-heading" className="font-semibold">
+        Your briefing
+      </h3>
+      <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+        Twice a day, what is new for you is read and put together for your home page. It is read as
+        you, from what you have connected, and does not count against your usage limits.
+      </p>
+      {offForEveryone ? (
+        <Notice tone="warning" className="mt-3">
+          Your organization has turned briefings off, so none is written for now. What you choose
+          here is kept for when they are back on.
+        </Notice>
+      ) : null}
+
+      <label className="mt-3 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={fields.enabled}
+          onChange={(event) => dispatch({ type: 'enabledSet', on: event.target.checked })}
+        />
+        <span>
+          Show a briefing on Home
+          <span className="block text-xs text-gray-500 dark:text-gray-400">
+            Off, Home is the chat box alone and nothing is read in the background.
+          </span>
+        </span>
+      </label>
+
+      <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
+        <legend className="text-sm font-medium">When</legend>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <label className="block text-sm" htmlFor="briefing-morning">
+            First
+            <input
+              id="briefing-morning"
+              type="time"
+              value={fields.morning}
+              onChange={(event) =>
+                dispatch({ type: 'timeTyped', which: 'morning', value: event.target.value })
+              }
+              className={`${fieldClass('sm')} mt-1 block`}
+            />
+          </label>
+          <label className="block text-sm" htmlFor="briefing-afternoon">
+            Second
+            <input
+              id="briefing-afternoon"
+              type="time"
+              value={fields.afternoon}
+              onChange={(event) =>
+                dispatch({ type: 'timeTyped', which: 'afternoon', value: event.target.value })
+              }
+              className={`${fieldClass('sm')} mt-1 block`}
+            />
+          </label>
+        </div>
+        <label className="mt-3 flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={fields.weekdaysOnly}
+            onChange={(event) => dispatch({ type: 'weekdaysOnlySet', on: event.target.checked })}
+          />
+          <span>Weekdays only</span>
+        </label>
+
+        <p className="mt-5 text-sm font-medium">Your day</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          The hours Home draws your meetings over, and what counts as today when it is written.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <label className="block text-sm" htmlFor="briefing-day-from">
+            Starts
+            <input
+              id="briefing-day-from"
+              type="time"
+              value={fields.dayFrom}
+              onChange={(event) =>
+                dispatch({ type: 'timeTyped', which: 'dayFrom', value: event.target.value })
+              }
+              className={`${fieldClass('sm')} mt-1 block`}
+            />
+          </label>
+          <label className="block text-sm" htmlFor="briefing-day-to">
+            Ends
+            <input
+              id="briefing-day-to"
+              type="time"
+              value={fields.dayTo}
+              onChange={(event) =>
+                dispatch({ type: 'timeTyped', which: 'dayTo', value: event.target.value })
+              }
+              className={`${fieldClass('sm')} mt-1 block`}
+            />
+          </label>
+        </div>
+      </fieldset>
+
+      {sources.length > 0 ? (
+        <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
+          <legend className="text-sm font-medium">What it reads</legend>
+          <ul className="mt-2 space-y-2">
+            {sources.map((source) => (
+              <li key={source.key}>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={!fields.excluded.includes(source.key)}
+                    onChange={(event) =>
+                      dispatch({
+                        type: 'connectorSet',
+                        key: source.key,
+                        included: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    {source.label}
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      Your {source.holds}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={!canSave(state)}
+          className={buttonClass()}
+        >
+          {saveLabel(state)}
+        </button>
+        {state.status === 'saved' ? <span className="text-sm text-green-700">Saved.</span> : null}
+        {state.status === 'failed' ? (
+          <span className="text-sm text-red-600 dark:text-red-400">
+            {state.problem ?? 'Could not save.'}
+          </span>
+        ) : null}
+      </div>
+    </section>
+  );
+}

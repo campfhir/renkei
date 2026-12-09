@@ -1,6 +1,6 @@
 /**
- * The agent_jobs consumer: the run engine, the action executor, drafting
- * and optimization, behind one claim loop. index.ts runs it as this
+ * The agent_jobs consumer: the run engine, the action executor, drafting,
+ * optimization and Home briefings, behind one claim loop. index.ts runs it as this
  * process's whole job, beside the sweeps; embedded.ts runs it inside the
  * web server on the in-memory data store.
  */
@@ -12,6 +12,8 @@ import { createActionsHandler } from './actions';
 import { createDraftHandler } from './draft';
 import { createOptimizeHandler } from './optimize';
 import { createFinalizeHook } from './finalize';
+import { createBriefingHandler } from './briefing';
+import { BRIEFING_JOB_TYPE } from '@renkei/briefing';
 import { logger } from './logger';
 
 /** Lease renewal cadence: several renewals inside agent_jobs' 30-minute lease. */
@@ -42,6 +44,7 @@ export function createAgentJobsConsumer(options: {
   const { webBaseUrl } = options;
   const handleDraft = createDraftHandler({ webBaseUrl });
   const handleOptimize = createOptimizeHandler({ webBaseUrl });
+  const handleBriefing = createBriefingHandler({ webBaseUrl });
   // Set by stop() and read by the engine at every checkpoint: a run in
   // flight is handed back to the queue at the next one (step, model call,
   // tool call) rather than run to its end — or killed mid-call by the
@@ -94,6 +97,8 @@ export function createAgentJobsConsumer(options: {
       if (event.type === 'draft') return handleDraft;
       // Failure analysis + revision brief: durable for the same reason.
       if (event.type === 'optimize') return handleOptimize;
+      // A person's Home briefing, read and written as them.
+      if (event.type === BRIEFING_JOB_TYPE) return handleBriefing;
       return undefined;
     },
     logger,

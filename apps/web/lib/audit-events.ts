@@ -64,6 +64,7 @@ export type AuditAction =
   | 'oidc.provider_replaced'
   /** An operator changed the token limits: the weekly or monthly limit, the weekly reset, a model's limit (details: changed). */
   | 'token_limits.updated'
+  | 'briefing_settings.updated'
   /** An operator exempted a person from the token limits, or put them back under them (details: subject, exempt). */
   | 'token_limits.exemption_changed'
   /** An operator granted a person extra tokens for the week or month in progress (details: subject, period, tokens, expiresAt). */

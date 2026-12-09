@@ -62,6 +62,7 @@ import { firstRun } from './first-run';
 import { oauthConsents } from './oauth-consents';
 import { deviceKeyRequests } from './device-key-requests';
 import { cliSignIns } from './cli-sign-ins';
+import { briefings } from './briefings';
 import { codeMachines } from './code-machines';
 import { personalAccount } from './personal-account';
 import { activityLogs } from './activity-logs';
@@ -166,6 +167,7 @@ export const DOMAINS = {
   oauthConsents,
   deviceKeyRequests,
   cliSignIns,
+  briefings,
   codeMachines,
   personalAccount,
   activityLogs,

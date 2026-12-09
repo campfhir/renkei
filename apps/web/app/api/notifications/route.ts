@@ -24,6 +24,7 @@ import { wrapAsync } from '@campfhir/safe-functions/helpers';
 import { getSessionFromRequest } from '@/lib/session';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
+import { waitingTitles } from '@/lib/notifications/waiting';
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -85,6 +86,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           unreadOnly: search.get('unreadOnly') === 'true',
         }),
         store.countUnread(session.subject),
+        // What is waiting on their OK: the bell counts it beside what is unread.
+        waitingTitles(session.subject),
       ]),
     'DB_ERROR' as const
   );
@@ -100,7 +103,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
     return NextResponse.json({ error: 'Database unavailable' }, { status: 500 });
   }
-  const [rows, unread] = read.val;
+  const [rows, unread, waiting] = read.val;
 
   const notifications: NotificationView[] = rows.map((row) => ({
     id: row.id,
@@ -122,6 +125,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({
     notifications,
     unread,
+    needsYou: waiting.length,
     serverTime: new Date().toISOString(),
   });
 }

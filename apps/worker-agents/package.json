@@ -16,6 +16,7 @@
     "@renkei/agent-llm": "workspace:*",
     "@renkei/agents": "workspace:*",
     "@renkei/blob-store": "workspace:*",
+    "@renkei/briefing": "workspace:*",
     "@renkei/crypto": "workspace:*",
     "@renkei/db": "workspace:*",
     "@renkei/delegate-client": "workspace:*",

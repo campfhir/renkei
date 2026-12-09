@@ -1,6 +1,11 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import type { DB, TokenLimitBoosts, TokenLimitExemptions } from '../../../db.types';
-import type { TokenLimitBoostRecord, TokenLimitExemptionRecord, TokenLimitStore } from './types';
+import {
+  UNMETERED_PURPOSES,
+  type TokenLimitBoostRecord,
+  type TokenLimitExemptionRecord,
+  type TokenLimitStore,
+} from './types';
 
 export function exemptionFromRow(row: Selectable<TokenLimitExemptions>): TokenLimitExemptionRecord {
   return { subject: row.subject, setBy: row.set_by, createdAt: new Date(row.created_at) };
@@ -27,6 +32,7 @@ export function postgresTokenLimits(db: () => Kysely<DB>): TokenLimitStore {
         .select(['llm_model_id', sql<string>`SUM(input_tokens + output_tokens)`.as('tokens')])
         .where('subject', '=', subject)
         .where('created_at', '>=', since)
+        .where('purpose', 'not in', UNMETERED_PURPOSES)
         .groupBy('llm_model_id')
         .orderBy(sql`llm_model_id ASC NULLS LAST`)
         .execute();
@@ -37,6 +43,7 @@ export function postgresTokenLimits(db: () => Kysely<DB>): TokenLimitStore {
         .selectFrom('llm_calls')
         .select(['subject', sql<string>`SUM(input_tokens + output_tokens)`.as('tokens')])
         .where('created_at', '>=', since)
+        .where('purpose', 'not in', UNMETERED_PURPOSES)
         .groupBy('subject')
         .orderBy('subject')
         .execute();

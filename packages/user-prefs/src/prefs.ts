@@ -897,6 +897,145 @@ export function effectiveArchiveDays(
   return orgRetentionDays > 0 ? Math.min(prefs.afterDays, orgRetentionDays) : prefs.afterDays;
 }
 
+/**
+ * A person's Home briefing: what changed in their tools, written for them
+ * in the background twice a day. On by default; a person turns it off
+ * here, moves its two times, and leaves out connectors they would rather
+ * it did not read.
+ */
+export const BRIEFING_KEY = 'briefing';
+
+/** The last minute of a day, counted from midnight. */
+const LAST_MINUTE_OF_DAY = 24 * 60 - 1;
+
+export interface BriefingPrefs {
+  enabled: boolean;
+  /** When the morning one is written: minutes after midnight, in `timeZone`. */
+  morningAt: number;
+  /** When the afternoon one is written, likewise. */
+  afternoonAt: number;
+  /** Monday to Friday only. */
+  weekdaysOnly: boolean;
+  /**
+   * The hours the person is at work, as minutes after midnight in
+   * `timeZone`: the stretch of the day Home draws their meetings in, and
+   * what a briefing is told their day is.
+   */
+  activeFrom: number;
+  activeTo: number;
+  /**
+   * The zone the times are read in. Null until a browser of theirs
+   * has said where they are; the organization's zone stands in until then.
+   */
+  timeZone: string | null;
+  /**
+   * Connectors left out, by capability key. The ones left out rather than
+   * the ones included, so a connector added later is in without asking.
+   */
+  excludedConnectors: string[];
+}
+
+export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
+  enabled: true,
+  morningAt: 7 * 60 + 30,
+  afternoonAt: 13 * 60,
+  weekdaysOnly: true,
+  activeFrom: 8 * 60,
+  activeTo: 20 * 60,
+  timeZone: null,
+  excludedConnectors: [],
+};
+
+/** A time of day a person can choose: a whole minute, midnight to 23:59. */
+export function isMinuteOfDay(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= LAST_MINUTE_OF_DAY
+  );
+}
+
+/** Whether `Intl` knows this zone name. */
+function isZoneName(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
+export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return DEFAULT_BRIEFING_PREFS;
+  }
+  const raw: Record<string, unknown> = { ...stored };
+  const excluded = Array.isArray(raw.excludedConnectors)
+    ? raw.excludedConnectors.filter(
+        (key): key is string => typeof key === 'string' && key.length > 0
+      )
+    : [];
+  return {
+    enabled: boolOr(raw.enabled, DEFAULT_BRIEFING_PREFS.enabled),
+    morningAt: isMinuteOfDay(raw.morningAt) ? raw.morningAt : DEFAULT_BRIEFING_PREFS.morningAt,
+    afternoonAt: isMinuteOfDay(raw.afternoonAt)
+      ? raw.afternoonAt
+      : DEFAULT_BRIEFING_PREFS.afternoonAt,
+    weekdaysOnly: boolOr(raw.weekdaysOnly, DEFAULT_BRIEFING_PREFS.weekdaysOnly),
+    // Hours that do not make a day (the end at or before the start) are the default ones.
+    ...(isMinuteOfDay(raw.activeFrom) &&
+    isMinuteOfDay(raw.activeTo) &&
+    raw.activeFrom < raw.activeTo
+      ? { activeFrom: raw.activeFrom, activeTo: raw.activeTo }
+      : {
+          activeFrom: DEFAULT_BRIEFING_PREFS.activeFrom,
+          activeTo: DEFAULT_BRIEFING_PREFS.activeTo,
+        }),
+    timeZone: isZoneName(raw.timeZone) ? raw.timeZone : null,
+    excludedConnectors: [...new Set(excluded)].sort(),
+  };
+}
+
+/**
+ * Some briefing preferences (see parsePrefsPatch). A time that is not a
+ * minute of the day, or a zone nobody knows, is refused rather than parsed
+ * down to the default: the person would be told it saved and be briefed
+ * at some other hour.
+ */
+export function parseBriefingPatch(raw: unknown): PrefsPatch<BriefingPrefs> {
+  const parsed = parsePrefsPatch(
+    raw,
+    DEFAULT_BRIEFING_PREFS,
+    parseBriefingPrefs,
+    'briefing preference'
+  );
+  if (!parsed.ok) return parsed;
+  const sent = (key: string): unknown =>
+    typeof raw === 'object' && raw !== null ? Reflect.get(raw, key) : undefined;
+  for (const key of ['morningAt', 'afternoonAt', 'activeFrom', 'activeTo']) {
+    if (key in parsed.patch && !isMinuteOfDay(sent(key))) {
+      return { ok: false, error: `briefing.${key} must be minutes after midnight, 0 to 1439` };
+    }
+  }
+  // The two ends of the day are saved together or not at all: one alone
+  // could land on the wrong side of the one already stored.
+  const from = sent('activeFrom');
+  const to = sent('activeTo');
+  if ('activeFrom' in parsed.patch !== 'activeTo' in parsed.patch) {
+    return { ok: false, error: 'briefing.activeFrom and briefing.activeTo are changed together' };
+  }
+  if (isMinuteOfDay(from) && isMinuteOfDay(to) && from >= to) {
+    return { ok: false, error: 'Your day must end after it starts' };
+  }
+  if ('timeZone' in parsed.patch && sent('timeZone') !== null && !isZoneName(sent('timeZone'))) {
+    return { ok: false, error: 'briefing.timeZone must be a time zone name, or null' };
+  }
+  return parsed;
+}
+
 /** Some theme preferences (see parsePrefsPatch). */
 export function parseThemePatch(raw: unknown): PrefsPatch<ThemePrefs> {
   return parsePrefsPatch(raw, DEFAULT_THEME_PREFS, parseThemePrefs, 'theme preference');
