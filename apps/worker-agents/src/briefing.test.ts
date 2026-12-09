@@ -182,6 +182,17 @@ describe('sourcesOf', () => {
     ]);
   });
 
+  it('leaves out a connector the organization keeps out of briefings', () => {
+    const rules = { jira: { allowed: false, lookFor: null } };
+    expect(sourcesOf(listed, [], rules).map((source) => source.connector)).toEqual(['microsoft']);
+  });
+
+  it('looks for what the organization wrote for a connector', () => {
+    const rules = { jira: { allowed: true, lookFor: 'Only what is blocked.' } };
+    const jira = sourcesOf(listed, [], rules).find((source) => source.connector === 'jira');
+    expect(jira?.summary.lookFor).toBe('Only what is blocked.');
+  });
+
   it('leaves out a connector the person left out', () => {
     expect(sourcesOf(listed, ['jira']).map((source) => source.connector)).toEqual(['microsoft']);
   });

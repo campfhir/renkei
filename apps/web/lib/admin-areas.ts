@@ -26,7 +26,8 @@ export type AdminAreaIcon =
   | 'lock'
   | 'history'
   | 'book'
-  | 'activity';
+  | 'activity'
+  | 'home';
 
 export interface AdminArea {
   href: string;
@@ -174,6 +175,13 @@ export function adminSections(): AdminSection[] {
     {
       label: 'Data and policy',
       areas: [
+        {
+          href: `${admin}/briefing`,
+          icon: 'home',
+          label: 'Briefings',
+          detail:
+            'Whether people get a briefing on Home, which connectors one may read, and what each is read for.',
+        },
         {
           href: `${admin}/redaction`,
           icon: 'shield',

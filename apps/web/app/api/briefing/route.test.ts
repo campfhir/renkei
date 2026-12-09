@@ -35,7 +35,7 @@ jest.mock('@renkei/queue', () => ({
 
 import { NextRequest } from 'next/server';
 import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
-import { invalidateSettingsCache } from '@renkei/settings';
+import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { GET } from './route';
 import { POST } from './refresh/route';
 import { PATCH } from '../preferences/route';
@@ -146,6 +146,17 @@ describe('GET /api/briefing', () => {
       updating: false,
       problem: null,
     });
+  });
+
+  it('is off for everyone once the organization turns briefings off, whatever they chose', async () => {
+    await setOrgSettings({ briefingEnabled: false });
+    try {
+      expect((await read()).enabled).toBe(false);
+      expect((await refresh()).status).toBe(409);
+      expect(enqueued).toEqual([]);
+    } finally {
+      await setOrgSettings({ briefingEnabled: true });
+    }
   });
 
   it('refuses someone not signed in', async () => {

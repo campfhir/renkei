@@ -61,7 +61,7 @@ export function createBriefingSweep(producer: QueueProducer, clock: () => number
         due.nextRunAt,
         nextBriefingAt(prefs, now, zone)
       );
-      if (!moved || !prefs.enabled) continue;
+      if (!moved || !prefs.enabled || !settings.val.briefingEnabled) continue;
       if (!(await aroundSince(due.subject, since))) continue;
 
       const enqueued = await producer.enqueue(briefingJob(due.subject));

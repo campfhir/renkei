@@ -19,7 +19,7 @@ import {
   refusalWords,
   saveLabel,
 } from './briefing-form.model';
-import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
+import { Notice, buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /** A connector the briefing can read: its key, its name, and what it holds. */
 export interface BriefingSourceOption {
@@ -31,10 +31,13 @@ export interface BriefingSourceOption {
 export default function BriefingForm({
   initial,
   sources,
+  offForEveryone = false,
 }: {
   initial: BriefingPrefs;
   /** The person's connectors that offer a summary. */
   sources: BriefingSourceOption[];
+  /** The organization has turned briefings off: what is chosen here waits until it turns them on. */
+  offForEveryone?: boolean;
 }) {
   const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);
   const { fields } = state;
@@ -75,6 +78,12 @@ export default function BriefingForm({
         Twice a day, what is new for you is read and put together for your home page. It is read as
         you, from what you have connected, and does not count against your usage limits.
       </p>
+      {offForEveryone ? (
+        <Notice tone="warning" className="mt-3">
+          Your organization has turned briefings off, so none is written for now. What you choose
+          here is kept for when they are back on.
+        </Notice>
+      ) : null}
 
       <label className="mt-3 flex items-start gap-2 text-sm">
         <input

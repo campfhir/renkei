@@ -18,6 +18,7 @@ import {
 } from '@renkei/briefing';
 import { delegateClient } from '@renkei/delegate-client';
 import { agentJobsQueue } from '@renkei/queue';
+import { getOrgSettings } from '@renkei/settings';
 import { getBriefingPrefs } from '@renkei/user-prefs';
 
 /** How long a briefing "being written" is believed: past it the writer is taken for dead. */
@@ -55,9 +56,20 @@ function parsed(text: string): unknown {
   }
 }
 
+/**
+ * Whether the organization lets anyone have a briefing. Settings that
+ * cannot be read say yes: the person's own preference then decides, and
+ * the worker asks again before it reads anything.
+ */
+export async function briefingsAllowed(): Promise<boolean> {
+  const settings = await getOrgSettings();
+  return !settings.ok || settings.val.briefingEnabled;
+}
+
 export async function readBriefing(subject: string, now: Date = new Date()): Promise<BriefingView> {
   const prefs = await getBriefingPrefs(subject, { fresh: true });
-  if (!prefs.enabled) {
+  // Off for them, or for everyone: Home is the chat box either way.
+  if (!prefs.enabled || !(await briefingsAllowed())) {
     return {
       enabled: false,
       document: null,
@@ -102,7 +114,7 @@ export type RefreshOutcome = 'queued' | 'off' | 'unavailable';
  */
 export async function refreshBriefing(subject: string): Promise<RefreshOutcome> {
   const prefs = await getBriefingPrefs(subject, { fresh: true });
-  if (!prefs.enabled) return 'off';
+  if (!prefs.enabled || !(await briefingsAllowed())) return 'off';
   const enqueued = await agentJobsQueue().producer.enqueue(briefingJob(subject));
   return enqueued.ok ? 'queued' : 'unavailable';
 }

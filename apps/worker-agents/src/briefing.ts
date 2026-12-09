@@ -46,7 +46,7 @@ import {
 import { untrustedBlock } from '@renkei/agents/run-prompts';
 import { recordLlmCall } from '@renkei/agents/runs';
 import {
-  CONNECTOR_SUMMARIES,
+  summaryFor,
   DIGEST_CHARS,
   DIGEST_TOOL_CALLS,
   DIGEST_TASK,
@@ -65,7 +65,7 @@ import {
 import { briefingSince, nextBriefingAt } from '@renkei/briefing/schedule';
 import { delegateClient } from '@renkei/delegate-client';
 import { isRecord } from '@renkei/guards';
-import { getOrgSettings } from '@renkei/settings';
+import { getOrgSettings, type BriefingConnectorRule } from '@renkei/settings';
 import { connectorKeyForTool } from '@renkei/tool-outcomes';
 import { getBriefingPrefs, getChatModelPrefs } from '@renkei/user-prefs';
 import { AgentMcpClient, type McpClient, type McpToolInfo, type McpToolResult } from './mcp-client';
@@ -156,23 +156,31 @@ async function inTurns<Item, Answer>(
 }
 
 /**
- * The connectors to read for a person: those with a summary, whose read
- * tools their token lists (so: enabled for them and connected), less the
- * ones they left out. By connector key, so the order is the same each time.
+ * The connectors to read for a person: those with a summary the
+ * organization allows in briefings (in its own words where it wrote some:
+ * `rules`), whose read tools their token lists (so: enabled for them and
+ * connected), less the ones they left out. By connector key, so the order
+ * is the same each time.
  */
-export function sourcesOf(listed: readonly McpToolInfo[], excluded: readonly string[]): Source[] {
-  const tools = new Map<string, McpToolInfo[]>();
+export function sourcesOf(
+  listed: readonly McpToolInfo[],
+  excluded: readonly string[],
+  rules: Readonly<Record<string, BriefingConnectorRule>> = {}
+): Source[] {
+  const found = new Map<string, { summary: ConnectorSummary; tools: McpToolInfo[] }>();
   for (const tool of listed) {
     if (tool.kind !== 'read') continue;
     const connector = connectorKeyForTool(tool.name);
-    if (!connector || !CONNECTOR_SUMMARIES[connector] || excluded.includes(connector)) continue;
-    tools.set(connector, [...(tools.get(connector) ?? []), tool]);
+    if (!connector || excluded.includes(connector)) continue;
+    const summary = summaryFor(connector, rules);
+    if (!summary) continue;
+    const source = found.get(connector) ?? { summary, tools: [] };
+    source.tools.push(tool);
+    found.set(connector, source);
   }
-  return [...tools.keys()].sort().map((connector) => ({
-    connector,
-    summary: CONNECTOR_SUMMARIES[connector],
-    tools: tools.get(connector) ?? [],
-  }));
+  return [...found.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([connector, source]) => ({ connector, ...source }));
 }
 
 export function createBriefingHandler(deps: BriefingDeps) {
@@ -485,7 +493,11 @@ export function createBriefingHandler(deps: BriefingDeps) {
       // each one's tools only read. No model ever holds it.
       const probe = createClient(await mintFor(), deps.webBaseUrl);
       await probe.initialize();
-      const sources = sourcesOf(await probe.listTools(), prefs.excludedConnectors).filter(
+      const sources = sourcesOf(
+        await probe.listTools(),
+        prefs.excludedConnectors,
+        settings.val.briefingConnectors
+      ).filter(
         (source) =>
           // A connector that wants a covered model sits out on one that is not.
           !phiCoveredModelRefusal(
@@ -588,8 +600,10 @@ export function createBriefingHandler(deps: BriefingDeps) {
       });
       return 'skipped';
     }
-    // Turned off between the sweep and now: nothing is read.
+    // Turned off between the sweep and now, by them or for everyone: nothing is read.
     if (!(await getBriefingPrefs(subject, { fresh: true })).enabled) return 'skipped';
+    const org = await getOrgSettings();
+    if (org.ok && !org.val.briefingEnabled) return 'skipped';
 
     let outcome: BriefingFailure | 'written';
     try {

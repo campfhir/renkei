@@ -12,6 +12,8 @@
  * or product: Home says what needs them, not where it was found.
  */
 
+import type { BriefingConnectorRule } from '@renkei/settings';
+
 /** One connector's summary: what the person would call what it holds, and what its digest looks for. */
 export interface ConnectorSummary {
   /** "mail and calendar", "work items": never a product's name, so none reaches Home. */
@@ -19,6 +21,24 @@ export interface ConnectorSummary {
   lookFor: string;
   /** The most tool calls its digest may make, where the usual DIGEST_TOOL_CALLS is too few. */
   toolCalls?: number;
+}
+
+/**
+ * A connector's summary as the organization has it: none when there is no
+ * built-in one or the organization keeps the connector out of briefings,
+ * and the organization's own words for what to look for where it wrote
+ * some. What the person would call it stays the built-in label.
+ */
+export function summaryFor(
+  connector: string,
+  rules: Readonly<Record<string, BriefingConnectorRule>>
+): ConnectorSummary | null {
+  const shipped = CONNECTOR_SUMMARIES[connector];
+  if (!shipped) return null;
+  const rule = rules[connector];
+  if (!rule) return shipped;
+  if (!rule.allowed) return null;
+  return rule.lookFor ? { ...shipped, lookFor: rule.lookFor } : shipped;
 }
 
 /** Tool calls one digest may make, unless its connector's summary says otherwise. */
