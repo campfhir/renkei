@@ -764,6 +764,82 @@ describe('pipelines', () => {
     });
   });
 
+  it('re-runs an earlier run on its own commit and custom pipeline', async () => {
+    routes = [
+      {
+        match: '/pipelines/',
+        body: {
+          build_number: 12,
+          target: {
+            type: 'pipeline_ref_target',
+            ref_type: 'branch',
+            ref_name: 'main',
+            commit: { hash: 'abc123def456' },
+            selector: { type: 'custom', pattern: 'deploy-staging' },
+          },
+        },
+      },
+      { match: '/pipelines', method: 'POST', body: { build_number: 14, uuid: '{p-3}' } },
+    ];
+    const tools = await toolsOf();
+    const result = await tools.get('bitbucket_rerun_pipeline')!({
+      workspace: 'acme',
+      repoSlug: 'api',
+      pipelineUuid: 'p-1',
+    });
+
+    expect(result.isError).not.toBe(true);
+    const post = requests.find((request) => request.method === 'POST');
+    expect(post?.json).toEqual({
+      target: {
+        type: 'pipeline_commit_target',
+        commit: { type: 'commit', hash: 'abc123def456' },
+        ref_type: 'branch',
+        ref_name: 'main',
+        selector: { type: 'custom', pattern: 'deploy-staging' },
+      },
+    });
+    expect(result.content[0]?.text).toContain('#14');
+  });
+
+  it('re-runs on the ref’s newest commit when asked for the latest', async () => {
+    routes = [
+      {
+        match: '/pipelines/',
+        body: {
+          build_number: 12,
+          target: { ref_type: 'tag', ref_name: 'v1', commit: { hash: 'abc' } },
+        },
+      },
+      { match: '/pipelines', method: 'POST', body: { build_number: 15, uuid: '{p-4}' } },
+    ];
+    const tools = await toolsOf();
+    await tools.get('bitbucket_rerun_pipeline')!({
+      workspace: 'acme',
+      repoSlug: 'api',
+      pipelineUuid: 'p-1',
+      latest: true,
+    });
+
+    const post = requests.find((request) => request.method === 'POST');
+    expect(post?.json).toEqual({
+      target: { type: 'pipeline_ref_target', ref_type: 'tag', ref_name: 'v1' },
+    });
+  });
+
+  it('refuses to re-run a pull request run, and starts nothing', async () => {
+    routes = [{ match: '/pipelines/', body: { target: { type: 'pipeline_pullrequest_target' } } }];
+    const tools = await toolsOf();
+    const result = await tools.get('bitbucket_rerun_pipeline')!({
+      workspace: 'acme',
+      repoSlug: 'api',
+      pipelineUuid: 'p-1',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(requests.some((request) => request.method === 'POST')).toBe(false);
+  });
+
   it('normalizes bare uuids into brace form for pipeline paths', async () => {
     routes = [
       { match: '/steps', body: { values: [] } },

@@ -324,6 +324,28 @@ describe('actions', () => {
     expect(post?.json).toMatchObject({ ref: 'main' });
   });
 
+  it('re-runs a whole run, or only its failed jobs', async () => {
+    routes.push({ match: '/rerun', method: 'POST', status: 201, body: {} });
+    const tools = await toolsOf();
+    const all = await tools.get('github_rerun_workflow_run')!({
+      owner: 'acme',
+      repo: 'api',
+      runId: '77',
+    });
+    const failed = await tools.get('github_rerun_workflow_run')!({
+      owner: 'acme',
+      repo: 'api',
+      runId: '77',
+      failedOnly: true,
+    });
+
+    expect(all.isError).not.toBe(true);
+    expect(failed.isError).not.toBe(true);
+    const paths = requests.filter((r) => r.method === 'POST').map((r) => r.path);
+    expect(paths[0]).toMatch(/\/actions\/runs\/77\/rerun$/);
+    expect(paths[1]).toMatch(/\/actions\/runs\/77\/rerun-failed-jobs$/);
+  });
+
   it('the trigger preview never triggers — the card does', async () => {
     const tools = await toolsOf();
     const result = await tools.get('github_trigger_workflow_preview')!({

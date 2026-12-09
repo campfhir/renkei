@@ -55,6 +55,7 @@ export function githubScopeFor(toolName: string): string[] {
     case 'github_trigger_workflow':
     case 'github_trigger_workflow_preview':
     case 'github_trigger_workflow_confirm':
+    case 'github_rerun_workflow_run':
     case 'github_cancel_workflow_run':
       return ['actions:write'];
 
