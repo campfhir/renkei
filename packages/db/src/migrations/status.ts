@@ -245,6 +245,7 @@ export const EXPECTED_MIGRATIONS = [
   '219-local-code-projects',
   '220-code-machines',
   '221-cli-sign-ins',
+  '222-briefings',
 ];
 
 export interface MigrationStatus {

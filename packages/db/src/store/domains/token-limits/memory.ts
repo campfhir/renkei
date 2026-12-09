@@ -1,17 +1,19 @@
 import { groupBy, orderBy } from '../../memory/order';
 import type { MemoryTables } from '../../memory/tables';
 import { boostFromRow, exemptionFromRow } from './postgres';
-import type { TokenLimitStore } from './types';
+import { UNMETERED_PURPOSES, type TokenLimitStore } from './types';
 
 export function memoryTokenLimits(tables: MemoryTables): TokenLimitStore {
   const spent = (rows: readonly { input_tokens: number; output_tokens: number }[]) =>
     rows.reduce((total, row) => total + Number(row.input_tokens) + Number(row.output_tokens), 0);
 
+  const metered = (row: { purpose: string }) => !UNMETERED_PURPOSES.includes(row.purpose);
+
   return {
     async spentSince(subject, since) {
       const calls = tables.select(
         'llm_calls',
-        (r) => r.subject === subject && r.created_at.getTime() >= since.getTime()
+        (r) => r.subject === subject && r.created_at.getTime() >= since.getTime() && metered(r)
       );
       const rows = [...groupBy(calls, (r) => r.llm_model_id)].map(([llmModelId, group]) => ({
         llmModelId,
@@ -20,7 +22,10 @@ export function memoryTokenLimits(tables: MemoryTables): TokenLimitStore {
       return orderBy(rows, [(r) => r.llmModelId === null], [(r) => r.llmModelId]);
     },
     async spentBySubjectSince(since) {
-      const calls = tables.select('llm_calls', (r) => r.created_at.getTime() >= since.getTime());
+      const calls = tables.select(
+        'llm_calls',
+        (r) => r.created_at.getTime() >= since.getTime() && metered(r)
+      );
       const rows = [...groupBy(calls, (r) => r.subject)].map(([subject, group]) => ({
         subject,
         tokens: spent(group),

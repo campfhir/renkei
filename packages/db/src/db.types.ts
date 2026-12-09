@@ -422,6 +422,23 @@ export interface BatchProcessedFiles {
   size: number;
 }
 
+export interface BriefingDigests {
+  connector: string;
+  content: string;
+  generated_at: Timestamp;
+  subject: string;
+}
+
+export interface Briefings {
+  content: string | null;
+  created_at: Generated<Timestamp>;
+  generated_at: Timestamp | null;
+  last_error: string | null;
+  next_run_at: Timestamp | null;
+  running_since: Timestamp | null;
+  subject: string;
+}
+
 export interface ArtifactBulkJobs {
   action: string;
   artifact_ids: Json;
@@ -2052,6 +2069,8 @@ export interface DB {
   batch_job_schedules: BatchJobSchedules;
   batch_jobs: BatchJobs;
   batch_processed_files: BatchProcessedFiles;
+  briefing_digests: BriefingDigests;
+  briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;
