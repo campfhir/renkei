@@ -17,7 +17,12 @@ export interface ConnectorSummary {
   /** "mail and calendar", "work items": never a product's name, so none reaches Home. */
   label: string;
   lookFor: string;
+  /** The most tool calls its digest may make, where the usual DIGEST_TOOL_CALLS is too few. */
+  toolCalls?: number;
 }
+
+/** Tool calls one digest may make, unless its connector's summary says otherwise. */
+export const DIGEST_TOOL_CALLS = 8;
 
 /** The connectors that offer a summary, by capability key. */
 export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
@@ -63,6 +68,8 @@ export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
       'by when, and what others agreed to do for them. Read the notes or the summary first, ' +
       'and a transcript only where a meeting has neither. Leave out a meeting that settled ' +
       'nothing and asked nothing of them.',
+    // A note or a transcript is one call each: a day of meetings needs more than a handful.
+    toolCalls: 24,
   },
   knowledge: {
     label: 'notes and shared knowledge',

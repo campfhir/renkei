@@ -187,6 +187,8 @@ describe('sourcesOf', () => {
   });
 });
 
+const ZOOM_TOOLS = ['zoom_list_recordings', 'zoom_get_transcript'];
+
 describe('briefing job', () => {
   beforeEach(() => {
     delegated = true;
@@ -333,9 +335,27 @@ describe('briefing job', () => {
     });
     await handle({ payload: { subject } });
 
-    expect(toolCalls.length).toBeLessThanOrEqual(8);
+    expect(toolCalls).toHaveLength(8);
     expect(requests.some((request) => (request.tools ?? []).length === 0)).toBe(true);
     const digests = await getDataStore().briefings.listDigests(subject);
     expect(fakeOpen(digests[0].content)).toBe('What I found so far.');
+  });
+
+  it('lets the meetings digest read up to 24 notes and transcripts', async () => {
+    const subject = await person();
+    TOOLS.push(...ZOOM_TOOLS.map((name) => ({ name, kind: 'read' as const })));
+    await patchBriefingPrefs(subject, { excludedConnectors: ['jira', 'microsoft'] });
+    const { handle, toolCalls } = harness((request) => {
+      const tools = (request.tools ?? []).map((tool) => tool.name);
+      if (tools.includes(WRITE_BRIEFING_TOOL)) return calls(WRITE_BRIEFING_TOOL, DOCUMENT);
+      if (tools.length === 0) return says('What the meetings decided.');
+      return calls('zoom_get_transcript');
+    });
+    try {
+      await handle({ payload: { subject } });
+    } finally {
+      TOOLS.splice(-ZOOM_TOOLS.length);
+    }
+    expect(toolCalls).toHaveLength(24);
   });
 });

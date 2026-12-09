@@ -48,6 +48,7 @@ import { recordLlmCall } from '@renkei/agents/runs';
 import {
   CONNECTOR_SUMMARIES,
   DIGEST_CHARS,
+  DIGEST_TOOL_CALLS,
   DIGEST_TASK,
   EMPTY_BRIEFING,
   NOTHING_NEW,
@@ -71,9 +72,8 @@ import { AgentMcpClient, type McpClient, type McpToolInfo, type McpToolResult } 
 import { mintRunToken, revokeRunToken } from './token';
 import { logger } from './logger';
 
-/** Tool calls one digest may make, and the model turns it gets to make them in. */
-const DIGEST_TOOL_CALLS = 8;
-const DIGEST_TURNS = 6;
+/** Model turns a digest gets beyond its tool calls: one to start on, one to report in. */
+const DIGEST_SPARE_TURNS = 2;
 /** Digests read at once. */
 const DIGESTS_AT_ONCE = 3;
 /** What one tool result may add to a digest's conversation. */
@@ -236,6 +236,9 @@ export function createBriefingHandler(deps: BriefingDeps) {
       inputSchema: tool.inputSchema,
     }));
     const allowed = new Set(source.tools.map((tool) => tool.name));
+    const toolCalls = source.summary.toolCalls ?? DIGEST_TOOL_CALLS;
+    // A model that makes one call a turn still gets to spend them all.
+    const turns = toolCalls + DIGEST_SPARE_TURNS;
     const system = digestSystemPrompt({
       person: input.person,
       label: source.summary.label,
@@ -243,7 +246,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
       since: input.since.toISOString(),
       now: new Date(now()).toISOString(),
       timeZone: input.timeZone,
-      toolCalls: DIGEST_TOOL_CALLS,
+      toolCalls,
     });
     const messages: LlmMessage[] = [
       { role: 'user', content: [{ type: 'text', text: DIGEST_TASK }] },
@@ -251,7 +254,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
     let calls = 0;
     let wrapUp = false;
 
-    for (let turn = 1; turn <= DIGEST_TURNS; turn += 1) {
+    for (let turn = 1; turn <= turns; turn += 1) {
       const startedAt = now();
       const completion = await llm.provider.complete({
         system,
@@ -308,12 +311,12 @@ export function createBriefingHandler(deps: BriefingDeps) {
           });
           continue;
         }
-        if (calls >= DIGEST_TOOL_CALLS) {
+        if (calls >= toolCalls) {
           spent = true;
           results.push({
             type: 'tool_result',
             toolUseId: use.id,
-            content: `Not made: your ${DIGEST_TOOL_CALLS} tool calls are spent.`,
+            content: `Not made: your ${toolCalls} tool calls are spent.`,
             isError: true,
           });
           continue;
@@ -322,7 +325,7 @@ export function createBriefingHandler(deps: BriefingDeps) {
         results.push(await callTool(mcp, use));
       }
       const blocks: LlmContentBlock[] = [...results];
-      if (spent || turn === DIGEST_TURNS - 1) {
+      if (spent || turn === turns - 1) {
         wrapUp = true;
         blocks.push({
           type: 'text',
