@@ -83,6 +83,22 @@ export function registerBitbucketPreviewLookups(
   const merge = async (...parts: Promise<Names>[]): Promise<Names> =>
     Object.assign({}, ...(await Promise.all(parts)));
 
+  const pipelineName = async (args: Args): Promise<Names> => {
+    const raw = text(args.pipelineUuid);
+    if (!raw) return {};
+    const found = await get(
+      'bitbucket_get_pipeline',
+      `${repoPath(args)}/pipelines/${uuidSegment(raw)}`
+    );
+    if (!found) return {};
+    const number = text(found.build_number);
+    const target = text(record(found.target).ref_name);
+    const label = [number ? `Pipeline #${number}` : '', target ? `on ${target}` : '']
+      .filter(Boolean)
+      .join(' ');
+    return label ? { [nameKey('pipeline', raw)]: label } : {};
+  };
+
   registerPreviewLookups(context, {
     bitbucket_add_pr_comment: async (args) =>
       merge(pullRequest(args), comment(args, args.parentId)),
@@ -100,20 +116,7 @@ export function registerBitbucketPreviewLookups(
     bitbucket_update_project: project,
     bitbucket_delete_project: project,
 
-    bitbucket_stop_pipeline: async (args) => {
-      const raw = text(args.pipelineUuid);
-      if (!raw) return {};
-      const found = await get(
-        'bitbucket_get_pipeline',
-        `${repoPath(args)}/pipelines/${uuidSegment(raw)}`
-      );
-      if (!found) return {};
-      const number = text(found.build_number);
-      const target = text(record(found.target).ref_name);
-      const label = [number ? `Pipeline #${number}` : '', target ? `on ${target}` : '']
-        .filter(Boolean)
-        .join(' ');
-      return label ? { [nameKey('pipeline', raw)]: label } : {};
-    },
+    bitbucket_rerun_pipeline: pipelineName,
+    bitbucket_stop_pipeline: pipelineName,
   });
 }

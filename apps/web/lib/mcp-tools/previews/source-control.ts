@@ -402,6 +402,21 @@ const stop = (args: Args, names: Names): PreviewSpec => {
   };
 };
 
+const rerun = (args: Args, names: Names): PreviewSpec => {
+  const host = hostOf(args);
+  const run = nameOr(names, 'pipeline', args.pipelineUuid, 'a pipeline');
+  const known = named(names, 'pipeline', args.pipelineUuid);
+  return {
+    verb: 'Re-run',
+    tone: 'caution',
+    icon: 'stop',
+    title: known ? `Re-run ${known}` : `Re-run ${run}`,
+    subtitle: `${host.name} · ${host.repo}`,
+    confirmLabel: 'Re-run pipeline',
+    body: { kind: 'pipeline', mode: 'rerun', repo: host.repo, run },
+  };
+};
+
 const task = (args: Args, names: Names): PreviewSpec => {
   const host = hostOf(args);
   return {
@@ -450,6 +465,7 @@ export const SOURCE_CONTROL_PREVIEWS: Record<string, PreviewBuilder> = {
   bitbucket_create_project: project('create'),
   bitbucket_update_project: project('update'),
   bitbucket_delete_project: project('delete'),
+  bitbucket_rerun_pipeline: rerun,
   bitbucket_stop_pipeline: stop,
   github_cancel_workflow_run: stop,
 };
