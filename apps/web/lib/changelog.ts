@@ -46,6 +46,29 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-09',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Briefings in the admin console',
+        detail:
+          "Under Admin › Briefings an operator decides whether people get a Home briefing, which connectors one may read, and what each is read for, in the organization's own words where the built-in ones do not fit.",
+      },
+      {
+        kind: 'changed',
+        title: 'What needs your OK is in Notifications',
+        detail:
+          'The cards waiting on your decision moved from Home to the top of Notifications, under Needs you, with their archive. The bell counts them beside what is unread, and Home says when some are waiting.',
+      },
+      {
+        kind: 'added',
+        title: 'Home opens with your briefing',
+        detail:
+          'Twice a day, what is new for you is read from what you have connected and put together on Home: the one thing to do first, what is waiting on you, what you are waiting on, your day as blocks over your working hours, and what is good to know, with a chat box under it that starts a chat about any of it. It is on by default; Preferences › Briefing sets its times, your working day and what it reads, or turns it off, which leaves Home as the chat box.',
+      },
+    ],
+  },
+  {
     date: '2026-12-08',
     entries: [
       {
