@@ -14,6 +14,9 @@
  * document as it was.
  */
 
+import { wrapAsync } from '@campfhir/safe-functions/helpers';
+import { nextBriefingAt } from '@renkei/briefing/schedule';
+import { getDataStore } from '@renkei/db';
 import { getOrgSettings } from '@renkei/settings';
 import {
   getBriefingPrefs,
@@ -46,6 +49,7 @@ import {
   patchNotificationPrefs,
   patchThemePrefs,
   patchVoicePrefs,
+  type BriefingPrefs,
   type PrefsPatch,
 } from '@renkei/user-prefs';
 import { isRecord } from '@renkei/guards';
@@ -183,5 +187,26 @@ export async function patchPreferences(
       };
     }
   }
-  return { ok: true, changed: names, preferences: await readAllPreferences(subject) };
+  const preferences = await readAllPreferences(subject);
+  if (names.includes('briefing')) await rescheduleBriefing(subject, preferences.briefing);
+  return { ok: true, changed: names, preferences };
+}
+
+/**
+ * A person's briefing times, days, zone or on/off changed: their next one
+ * is due by the new answer from now, not by the old one the sweep last
+ * worked out. Best effort: the preference is saved either way, and the
+ * sweep works the time out afresh after the next briefing.
+ */
+async function rescheduleBriefing(subject: string, prefs: BriefingPrefs): Promise<void> {
+  const org = await getOrgSettings();
+  if (!org.ok) return;
+  await wrapAsync(
+    () =>
+      getDataStore().briefings.schedule(
+        subject,
+        nextBriefingAt(prefs, new Date(), org.val.tokenLimitTimeZone)
+      ),
+    'DB_ERROR' as const
+  );
 }

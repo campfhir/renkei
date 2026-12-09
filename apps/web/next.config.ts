@@ -57,6 +57,7 @@ const nextConfig: NextConfig = {
     '@renkei/blob-store',
     '@renkei/uploads',
     '@renkei/voice',
+    '@renkei/briefing',
   ],
   // The cleaner-script sandbox: left external so its .wasm file resolves
   // from node_modules at runtime instead of being lost in the bundle.
