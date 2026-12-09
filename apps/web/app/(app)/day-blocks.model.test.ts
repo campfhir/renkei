@@ -5,6 +5,13 @@ const event = (start: string, minutes: number | null, title = start): DayEvent =
   start,
   minutes,
   title,
+  allDay: false,
+});
+const wholeDay = (title: string): DayEvent => ({
+  start: '00:00',
+  minutes: null,
+  title,
+  allDay: true,
 });
 
 describe('the strip', () => {
@@ -133,5 +140,29 @@ describe('a block’s words', () => {
     expect(linesThatFit(40)).toBe(2);
     expect(linesThatFit(90)).toBe(5);
     expect(linesThatFit(6)).toBe(1);
+  });
+});
+
+describe('what takes the whole day', () => {
+  it('is a row over the strip, not a block on it, and does not stretch the strip', () => {
+    const day = layoutDay([wholeDay('Company holiday'), event('11:00', 30, 'Budget call')], ACTIVE);
+    expect(day.wholeDays).toEqual(['Company holiday']);
+    expect(day.blocks.map((block) => block.title)).toEqual(['Budget call']);
+    expect([day.from, day.to]).toEqual([480, 1200]);
+  });
+
+  it('is shown three rows at most, the rest counted', () => {
+    const day = layoutDay(['A', 'B', 'C', 'D', 'E'].map(wholeDay), ACTIVE);
+    expect(day.wholeDays).toEqual(['A', 'B', 'C']);
+    expect(day.moreWholeDays).toBe(2);
+  });
+
+  it('leads the list behind the popup, and the words for a reader that cannot see it', () => {
+    const day = layoutDay([event('11:00', 30, 'Budget call'), wholeDay('Out of office')], ACTIVE);
+    expect(day.all).toEqual([
+      { title: 'Out of office', when: 'All day' },
+      { title: 'Budget call', when: '11:00 AM to 11:30 AM' },
+    ]);
+    expect(dayInWords(day)).toBe('1 all day, 1 meeting between 8:00 AM and 8:00 PM');
   });
 });

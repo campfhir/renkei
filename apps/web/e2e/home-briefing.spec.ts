@@ -34,16 +34,18 @@ const BRIEFING = {
     waitingOnYou: [{ title: 'Review the release notes', detail: 'Asked yesterday', url: null }],
     waitingOnOthers: [{ title: 'Signed contract from Legal', detail: '3 days now', url: null }],
     day: [
-      { start: '09:00', title: 'Stand-up', minutes: 15 },
-      { start: '11:00', title: 'Budget call', minutes: 30 },
+      { start: '00:00', title: 'Company offsite', minutes: null, allDay: true },
+      { start: '09:00', title: 'Stand-up', minutes: 15, allDay: false },
+      { start: '11:00', title: 'Budget call', minutes: 30, allDay: false },
       {
         start: '11:00',
         title: 'Quarterly planning review with the whole regional leadership group',
         minutes: 90,
+        allDay: false,
       },
-      { start: '11:15', title: 'Interview: platform engineer', minutes: 45 },
-      { start: '11:30', title: 'Vendor check-in', minutes: 30 },
-      { start: '15:00', title: 'One to one with Grace', minutes: 60 },
+      { start: '11:15', title: 'Interview: platform engineer', minutes: 45, allDay: false },
+      { start: '11:30', title: 'Vendor check-in', minutes: 30, allDay: false },
+      { start: '15:00', title: 'One to one with Grace', minutes: 60, allDay: false },
     ],
     figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
     goodToKnow: [{ title: 'Two work items moved to done', detail: null, url: null }],
@@ -88,6 +90,7 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
     ).toBeVisible();
     await expect(day.getByText('11:00 AM to 12:30 PM')).toBeVisible();
     await expect(day.getByText('Vendor check-in')).toBeVisible();
+    await expect(day.getByText('Company offsite')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(day).toHaveCount(0);
     await expect(main.getByText('3 want a reply')).toBeVisible();

@@ -33,7 +33,8 @@ export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
       'when, what is new from people they write to often, and how many new messages there are ' +
       'and how many of those want a reply. Group newsletters and automatic notifications as ' +
       'things that can wait, by count. Quote at most one line of any message. From the ' +
-      "calendar: list today's meetings in order, each with its start time and length.",
+      "calendar: list today's meetings in order, each with its start time and length, and say " +
+      'which take the whole day.',
   },
   jira: {
     label: 'work items',

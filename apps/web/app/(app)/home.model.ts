@@ -23,7 +23,7 @@ export interface HomeDocument {
   lead: { title: string; why: string; url: string | null } | null;
   waitingOnYou: HomeItem[];
   waitingOnOthers: HomeItem[];
-  day: { start: string; title: string; minutes: number | null }[];
+  day: { start: string; title: string; minutes: number | null; allDay: boolean }[];
   figures: { label: string; total: number; part: number | null; partLabel: string | null }[];
   goodToKnow: HomeItem[];
   prompts: string[];
@@ -261,11 +261,6 @@ export function notice(state: HomeState): { words: string; signIn: boolean } | n
     default:
       return null;
   }
-}
-
-/** A meeting's time as the day list shows it: "11:00 · 30 min". */
-export function eventTime(event: { start: string; minutes: number | null }): string {
-  return event.minutes ? `${event.start} · ${event.minutes} min` : event.start;
 }
 
 /** How much of a figure's bar is filled: the part that needs the person, of the whole. */

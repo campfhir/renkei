@@ -29,7 +29,7 @@ describe('parseBriefingDocument', () => {
       },
       waitingOnYou: [{ title: 'Confirm the renewal terms', detail: 'Before noon', url: null }],
       waitingOnOthers: [{ title: 'QA to unblock the export fix', detail: '3 days now', url: null }],
-      day: [{ start: '09:30', title: 'Stand-up', minutes: 15 }],
+      day: [{ start: '09:30', title: 'Stand-up', minutes: 15, allDay: false }],
       figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
       goodToKnow: [{ title: 'The budget template arrived', detail: null, url: null }],
       prompts: ['Draft a reply to Priya'],
@@ -86,8 +86,23 @@ describe('parseBriefingDocument', () => {
       ],
     });
     expect(briefing?.day).toEqual([
-      { start: '09:30', title: 'Stand-up', minutes: null },
-      { start: '14:00', title: 'Design review', minutes: 60 },
+      { start: '09:30', title: 'Stand-up', minutes: null, allDay: false },
+      { start: '14:00', title: 'Design review', minutes: 60, allDay: false },
+    ]);
+  });
+
+  it('puts what takes the whole day first, with no hours of its own', () => {
+    const briefing = parseBriefingDocument({
+      day: [
+        { start: '09:30', title: 'Stand-up', minutes: 15 },
+        { title: 'Company holiday', allDay: true },
+        { start: '13:00', title: 'Out of office', minutes: 60, allDay: true },
+      ],
+    });
+    expect(briefing?.day).toEqual([
+      { start: '00:00', title: 'Company holiday', minutes: null, allDay: true },
+      { start: '00:00', title: 'Out of office', minutes: null, allDay: true },
+      { start: '09:30', title: 'Stand-up', minutes: 15, allDay: false },
     ]);
   });
 

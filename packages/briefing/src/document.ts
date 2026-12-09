@@ -30,11 +30,13 @@ export interface BriefingLead {
 
 /** One meeting of the day, in the person's own time. */
 export interface BriefingEvent {
-  /** When it starts: `HH:MM`, 24-hour, in the person's time zone. */
+  /** When it starts: `HH:MM`, 24-hour, in the person's time zone. `00:00` for one that takes the whole day. */
   start: string;
   title: string;
-  /** How long it runs, when known. */
+  /** How long it runs, when known. Never set on one that takes the whole day. */
   minutes: number | null;
+  /** It takes the whole day (a holiday, a day out of office): it has no hours of its own. */
+  allDay: boolean;
 }
 
 /** A count worth showing as a figure: "12 new emails, 3 want a reply". */
@@ -122,10 +124,13 @@ const START = /^([01]\d|2[0-3]):[0-5]\d$/;
 function event(value: unknown): BriefingEvent | null {
   if (!isRecord(value)) return null;
   const title = text(value.title, BRIEFING_LIMITS.titleChars);
-  if (!title || !isString(value.start) || !START.test(value.start)) return null;
+  if (!title) return null;
+  // A whole day needs no start, and whatever start or length came with it means nothing.
+  if (value.allDay === true) return { start: '00:00', title, minutes: null, allDay: true };
+  if (!isString(value.start) || !START.test(value.start)) return null;
   const minutes = value.minutes;
   const known = typeof minutes === 'number' && Number.isInteger(minutes) && minutes > 0;
-  return { start: value.start, title, minutes: known ? minutes : null };
+  return { start: value.start, title, minutes: known ? minutes : null, allDay: false };
 }
 
 function count(value: unknown): number | null {
@@ -156,7 +161,10 @@ export function parseBriefingDocument(value: unknown): BriefingDocument | null {
     lead: lead(value.lead),
     waitingOnYou: listOf(value.waitingOnYou, limits.listItems, item),
     waitingOnOthers: listOf(value.waitingOnOthers, limits.listItems, item),
-    day: listOf(value.day, limits.events, event).sort((a, b) => a.start.localeCompare(b.start)),
+    // Whole days first, then the day in the order it happens.
+    day: listOf(value.day, limits.events, event).sort(
+      (a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start)
+    ),
     figures: listOf(value.figures, limits.figures, figure),
     goodToKnow: listOf(value.goodToKnow, limits.goodToKnow, item),
     prompts: listOf(value.prompts, limits.prompts, (entry) => text(entry, limits.promptChars)),
@@ -221,11 +229,18 @@ export const WRITE_BRIEFING_DEF = {
         items: {
           type: 'object',
           properties: {
-            start: { type: 'string', description: 'Start time as HH:MM, 24-hour, their time.' },
+            start: {
+              type: 'string',
+              description: 'Start time as HH:MM, 24-hour, their time. Not needed for a whole day.',
+            },
             title: { type: 'string' },
             minutes: { type: 'integer', description: 'Length in minutes, if known.' },
+            allDay: {
+              type: 'boolean',
+              description: 'True for one that takes the whole day: a holiday, a day out of office.',
+            },
           },
-          required: ['start', 'title'],
+          required: ['title'],
         },
       },
       figures: {

@@ -25,9 +25,10 @@ export function briefingAsText(briefing: BriefingDocument): string {
     ...section('They are waiting on others for', briefing.waitingOnOthers.map(itemLine)),
     ...section(
       'Their day',
-      briefing.day.map(
-        (event) =>
-          `- ${event.start} ${event.title}${event.minutes ? ` (${event.minutes} min)` : ''}`
+      briefing.day.map((event) =>
+        event.allDay
+          ? `- All day: ${event.title}`
+          : `- ${event.start} ${event.title}${event.minutes ? ` (${event.minutes} min)` : ''}`
       )
     ),
     ...section(

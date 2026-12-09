@@ -1,7 +1,6 @@
 import {
   canRefresh,
   canSend,
-  eventTime,
   figureShare,
   greeting,
   homeFace,
@@ -252,11 +251,6 @@ describe('the lines around the briefing', () => {
       signIn: false,
     });
     expect(notice(after({ type: 'read', briefing: briefing() }))).toBeNull();
-  });
-
-  it('shows a meeting with its length when known', () => {
-    expect(eventTime({ start: '11:00', minutes: 30 })).toBe('11:00 · 30 min');
-    expect(eventTime({ start: '11:00', minutes: null })).toBe('11:00');
   });
 
   it('fills a figure’s bar by the part that needs the person', () => {

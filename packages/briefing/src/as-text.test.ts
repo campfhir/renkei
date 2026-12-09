@@ -17,14 +17,17 @@ describe('briefingAsText', () => {
           url: 'https://example.com/n',
         },
       ],
-      day: [{ start: '11:00', title: 'Budget call', minutes: 30 }],
+      day: [
+        { start: '00:00', title: 'Company holiday', minutes: null, allDay: true },
+        { start: '11:00', title: 'Budget call', minutes: 30, allDay: false },
+      ],
       figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
     });
     expect(text).toBe(
       [
         'The one thing to do first: Reply to Grace about the budget. She needs it before noon.',
         'Waiting on them:\n- Review the release notes (Asked yesterday) https://example.com/n',
-        'Their day:\n- 11:00 Budget call (30 min)',
+        'Their day:\n- All day: Company holiday\n- 11:00 Budget call (30 min)',
         'Counts:\n- New email: 12, 3 want a reply',
       ].join('\n\n')
     );

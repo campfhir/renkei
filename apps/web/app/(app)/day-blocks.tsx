@@ -4,7 +4,8 @@
  * "Your day" on Home: the day's meetings as blocks on a strip of the
  * person's working hours. A block is as tall as its meeting is long and
  * meetings that overlap stand side by side, so a full morning and a free
- * afternoon show without a time being read. A block's words wrap and end
+ * afternoon show without a time being read. What takes the whole day is
+ * a row of its own over the strip, one under another. A block's words wrap and end
  * in an ellipsis where the block runs out; resting on it says the whole
  * line, and pressing it opens the day in full.
  *
@@ -58,6 +59,35 @@ export default function DayBlocks({
         Your day
       </h2>
       <p className="sr-only">{dayInWords(day)}</p>
+      {day.wholeDays.length > 0 ? (
+        <ul className="mt-3 space-y-1" aria-label="All day">
+          {day.wholeDays.map((title) => (
+            <li key={title}>
+              <button
+                type="button"
+                onClick={() => setOpen(`All day|${title}`)}
+                className="block w-full truncate rounded-md border-l-[3px] border-teal-600 bg-teal-100 px-1.5 py-0.5 text-left text-xs leading-4 font-medium text-teal-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-600 dark:border-teal-400 dark:bg-teal-900/50 dark:text-teal-50 dark:hover:bg-teal-900/80"
+              >
+                <span title={`${title} · All day`}>
+                  {title}
+                  <span className="sr-only">, all day</span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {day.moreWholeDays > 0 ? (
+            <li>
+              <button
+                type="button"
+                onClick={() => setOpen('all')}
+                className="text-xs font-medium text-gray-600 hover:underline dark:text-gray-400"
+              >
+                +{day.moreWholeDays} more all day
+              </button>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
       <div className="relative mt-3" style={{ height }}>
         {day.hours.map((hour) => (
           <div

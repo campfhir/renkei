@@ -9,7 +9,10 @@
  *  - a block's top and height are its start and length (a meeting of
  *    unknown length is taken as half an hour);
  *  - meetings that overlap stand side by side, at most MAX_SIDE_BY_SIDE
- *    across: any beyond that are counted on the group, not drawn.
+ *    across: any beyond that are counted on the group, not drawn;
+ *  - what takes the whole day (a holiday, a day out of office) is not on
+ *    the strip: each is a row of its own over it, one under another, at
+ *    most MAX_WHOLE_DAYS of them, the rest counted.
  *
  * Positions are fractions of the strip (0 to 1), so the component is free
  * to draw it at any height.
@@ -20,10 +23,14 @@ export interface DayEvent {
   start: string;
   title: string;
   minutes: number | null;
+  /** It takes the whole day: it has no place on the strip. */
+  allDay: boolean;
 }
 
 /** The most meetings drawn beside one another. */
 export const MAX_SIDE_BY_SIDE = 3;
+/** The most whole days given a row over the strip. */
+export const MAX_WHOLE_DAYS = 3;
 /** How long a meeting of unknown length is drawn. */
 const UNKNOWN_MINUTES = 30;
 /**
@@ -51,6 +58,9 @@ export interface DayLayout {
   to: number;
   /** The hour lines to draw: each hour's label and where it sits. */
   hours: { label: string; top: number }[];
+  /** What takes the whole day, a row each over the strip, and how many more were left out. */
+  wholeDays: string[];
+  moreWholeDays: number;
   blocks: DayBlock[];
   /**
    * Meetings not drawn because their group was already MAX_SIDE_BY_SIDE
@@ -90,7 +100,9 @@ export function layoutDay(
   events: readonly DayEvent[],
   active: { from: number; to: number }
 ): DayLayout {
+  const wholeDays = events.filter((event) => event.allDay).map((event) => event.title);
   const placed: Placed[] = events
+    .filter((event) => !event.allDay)
     .flatMap((event) => {
       const start = minutesOf(event.start);
       if (start === null) return [];
@@ -161,7 +173,19 @@ export function layoutDay(
     if (left > 0) more.push({ count: left, top: at(group[0].start) });
   }
 
-  return { from, to, hours, blocks, more, all: placed.map(({ title, when }) => ({ title, when })) };
+  return {
+    from,
+    to,
+    hours,
+    wholeDays: wholeDays.slice(0, MAX_WHOLE_DAYS),
+    moreWholeDays: Math.max(0, wholeDays.length - MAX_WHOLE_DAYS),
+    blocks,
+    more,
+    all: [
+      ...wholeDays.map((title) => ({ title, when: 'All day' })),
+      ...placed.map(({ title, when }) => ({ title, when })),
+    ],
+  };
 }
 
 /** Where "now" sits on the strip, or null when it is outside it. */
@@ -172,8 +196,10 @@ export function nowOnStrip(layout: DayLayout, nowMinutes: number): number | null
 
 /** What the strip says to a reader that cannot see it. */
 export function dayInWords(layout: DayLayout): string {
-  const count = layout.all.length;
-  return `${count} meeting${count === 1 ? '' : 's'} between ${clock(layout.from)} and ${clock(layout.to)}`;
+  const whole = layout.wholeDays.length + layout.moreWholeDays;
+  const count = layout.all.length - whole;
+  const timed = `${count} meeting${count === 1 ? '' : 's'} between ${clock(layout.from)} and ${clock(layout.to)}`;
+  return whole === 0 ? timed : `${whole} all day, ${timed}`;
 }
 
 /** A line of a block's words is this tall, and a block keeps this much clear of its edges. */
