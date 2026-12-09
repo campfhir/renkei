@@ -1,6 +1,8 @@
 /**
  * Send. Creates the turn and answers 202 with the ids the page streams
  * from; the model work runs after the response (start-turn.ts).
+ * `briefing: true` (Home's chat box) sends the person's briefing with the
+ * message, for the model to read (lib/briefing/read.ts).
  */
 
 import type { NextRequest } from 'next/server';
@@ -9,6 +11,7 @@ import { isUuid } from '@/lib/uuid';
 import { timeZoneOf } from '@/lib/chat/time-zone';
 import { getOrigin } from '@/lib/get-origin';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
+import { briefingPromptBlocks } from '@/lib/briefing/read';
 import { startChatTurn, USER_MESSAGE_MAX_CHARS } from '@/lib/chat/start-turn';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -39,10 +42,14 @@ export async function POST(
   const llmModelId =
     typeof body.llmModelId === 'string' && isUuid(body.llmModelId) ? body.llmModelId : null;
 
+  // Sent from Home: the briefing the person was looking at goes with it.
+  const extraBlocks = body.briefing === true ? await briefingPromptBlocks(session.subject) : [];
+
   const started = await startChatTurn({
     session: { subject: session.subject, roles: session.roles },
     chatId,
     text,
+    extraBlocks,
     attachmentIds,
     llmModelId,
     voice: body.voice === true,

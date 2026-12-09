@@ -8,6 +8,7 @@
  * The runs themselves are the agents worker's (apps/worker-agents/src/briefing.ts).
  */
 
+export * from './as-text';
 export * from './document';
 export * from './job';
 export * from './prompts';

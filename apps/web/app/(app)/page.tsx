@@ -7,6 +7,8 @@ import { signInUrl } from '@/lib/sign-in-url';
 import ActionableCards, { type ActionableItemRow } from './cards';
 import ActionableFeed from './actionable-feed';
 import AutoRefresh from '@/components/auto-refresh';
+import { getIdentityDisplay } from '@/lib/identity';
+import HomeBriefing from './home-briefing';
 
 /** How many cards a page of the feed shows — a tenant's full history can
  * run into the hundreds, and rendering all of it (evidence blocks, action
@@ -33,11 +35,10 @@ function toCardRow(item: ActionableItemRecord): ActionableItemRow {
 }
 
 /**
- * Where a signed-in user lands: the actionable-item feed, which is the point
- * of the product. Everything else — connectors, logs, admin — hangs off the
- * nav in the layout, surfaced there by role. `?archived=1` widens the feed
- * to the full history, archived cards included; `?page=` pages through it,
- * PAGE_SIZE at a time.
+ * Where a signed-in user lands: their briefing, with the chat box docked
+ * under it (home-briefing.tsx). The actionable-item feed sits under the
+ * briefing: `?archived=1` widens it to the full history, archived cards
+ * included; `?page=` pages through it, PAGE_SIZE at a time.
  */
 export default async function HomePage({
   searchParams,
@@ -68,9 +69,10 @@ export default async function HomePage({
   const fetched: ActionableItemRow[] = read.ok ? read.val.map(toCardRow) : [];
   const hasMore = fetched.length > PAGE_SIZE;
   const items = hasMore ? fetched.slice(0, PAGE_SIZE) : fetched;
+  const identity = await getIdentityDisplay(session.subject);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <HomeBriefing name={identity?.displayName ?? null}>
       {/*
         The feed changes from OUTSIDE this page — a connector sweep, an
         agent finishing, a colleague's approval — so a view opened five
@@ -88,6 +90,6 @@ export default async function HomePage({
           </p>
         )}
       </ActionableFeed>
-    </div>
+    </HomeBriefing>
   );
 }

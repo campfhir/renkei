@@ -90,6 +90,8 @@ describe('GET /api/briefing', () => {
       enabled: true,
       document: null,
       generatedAt: null,
+      nextAt: null,
+      timeZone: null,
       updating: false,
       problem: null,
     });
@@ -137,6 +139,8 @@ describe('GET /api/briefing', () => {
       enabled: false,
       document: null,
       generatedAt: null,
+      nextAt: null,
+      timeZone: null,
       updating: false,
       problem: null,
     });
