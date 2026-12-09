@@ -172,7 +172,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # No Turbopack build cache (next.config.ts): this runner never keeps
+      # .next/cache for a later build, and the pack below leaves it out.
+      # The type check stays on: it is the one full `next build` check of
+      # the route types before the images are built.
       - name: Build the web app for the suite
+        env:
+          RENKEI_BUILD_CACHE: 'off'
         run: pnpm --filter renkei e2e:build
 
       # A tarball, so the links .next/node_modules holds into the pnpm store
@@ -568,8 +574,15 @@ jobs:
             GIT_SHA=${{ github.sha }}
             APP_VERSION=${{ steps.meta.outputs.version }}
             DISTRO_REFRESH=${{ steps.meta.outputs.distro_refresh }}
+            RENKEI_BUILD_TYPECHECK=off
           cache-from: type=gha,scope=${{ matrix.target }}
-          cache-to: type=gha,scope=${{ matrix.target }},mode=max
+          # Only main writes the layer cache. A pull request's cache can be
+          # read only by later runs of that same pull request, and its new
+          # layers are mostly this commit's build output, which no later
+          # run reuses. Writing them took minutes per image, and every pull
+          # request's entries counted against the repository's cache quota,
+          # where they pushed out main's, which every run reads.
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope={0},mode=max', matrix.target) || '' }}
 
       # The schema for the smoke start, applied from the checkout: the
       # migrate image is validated by its own job (the script runs it to a
@@ -630,6 +643,7 @@ jobs:
             GIT_SHA=${{ github.sha }}
             APP_VERSION=${{ steps.meta.outputs.version }}
             DISTRO_REFRESH=${{ steps.meta.outputs.distro_refresh }}
+            RENKEI_BUILD_TYPECHECK=off
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

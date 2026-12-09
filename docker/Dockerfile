@@ -98,8 +98,22 @@ RUN rm -rf apps/web/.next
 # Compile the migrate CLI and migration files for the migrate stage
 RUN node packages/db/scripts/build-migrations.js
 
-# Build the web application
-RUN pnpm --filter renkei build
+# Build the web application.
+#
+# No Turbopack build cache: nothing carries .next/cache from one image build
+# to the next, so writing it only cost time and put it in the builder layer
+# and the GitHub Actions layer cache (next.config.ts, RENKEI_BUILD_CACHE).
+# Whatever else lands in .next/cache is removed in the same step, because
+# the runtime stage copies .next whole and starts with an empty cache.
+#
+# RENKEI_BUILD_TYPECHECK=off skips `next build`'s own type check. CI passes
+# it because the commit has already passed `pnpm typecheck` and a full
+# `next build` (the e2e build) before the docker job starts. The default,
+# on, is what a local scripts/docker-build.sh gets.
+ARG RENKEI_BUILD_TYPECHECK=on
+RUN RENKEI_BUILD_CACHE=off RENKEI_BUILD_TYPECHECK=${RENKEI_BUILD_TYPECHECK} \
+      pnpm --filter renkei build && \
+    rm -rf apps/web/.next/cache
 
 # The renkei command (apps/cli, Go), built for every platform it is offered
 # for. The web image hands these out from its Connectors page
