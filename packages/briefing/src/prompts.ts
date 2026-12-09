@@ -55,6 +55,23 @@ export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
       'Messages that mention them or ask them something they have not answered since the last ' +
       'briefing, and meetings held since then that have notes or a transcript worth reading.',
   },
+  zoom: {
+    label: 'meetings',
+    lookFor:
+      'Meetings held since the last briefing that left notes, a summary or a transcript. For ' +
+      'each one worth their time: what was decided, what they agreed or were asked to do and ' +
+      'by when, and what others agreed to do for them. Read the notes or the summary first, ' +
+      'and a transcript only where a meeting has neither. Leave out a meeting that settled ' +
+      'nothing and asked nothing of them.',
+  },
+  knowledge: {
+    label: 'notes and shared knowledge',
+    lookFor:
+      'What is new in what the organization knows that bears on their work. Read their own ' +
+      'recent notes first to learn what they are working on, then search for those subjects ' +
+      'and report what was added or changed since the last briefing, each with one line on ' +
+      'why it matters to them. Leave out anything older, and anything they wrote themselves.',
+  },
   github: {
     label: 'pull requests and issues',
     lookFor:

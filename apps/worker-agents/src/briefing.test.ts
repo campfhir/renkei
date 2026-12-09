@@ -170,6 +170,18 @@ describe('sourcesOf', () => {
     ]);
   });
 
+  it('reads meetings and shared knowledge too', () => {
+    const more = ['zoom_list_recordings', 'zoom_get_transcript', 'search_knowledge'].map(
+      (name) => ({ name, kind: 'read' as const, description: '', inputSchema: { type: 'object' } })
+    );
+    expect(
+      sourcesOf(more, []).map((source) => [source.connector, source.tools.map((t) => t.name)])
+    ).toEqual([
+      ['knowledge', ['search_knowledge']],
+      ['zoom', ['zoom_list_recordings', 'zoom_get_transcript']],
+    ]);
+  });
+
   it('leaves out a connector the person left out', () => {
     expect(sourcesOf(listed, ['jira']).map((source) => source.connector)).toEqual(['microsoft']);
   });
