@@ -3,7 +3,6 @@
 import React, { useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import CoachTarget from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
 import { Spinner, SkeletonCards } from '@/components/skeleton';
 import { buttonClass } from '@renkei/ui';
@@ -70,8 +69,8 @@ export default function ActionableFeed({
 
   return (
     <>
-      <CoachTarget name="home-feed" className="mb-1 flex items-baseline justify-between gap-4">
-        <h1 className="text-xl font-bold">Actionable items</h1>
+      <div className="mb-1 flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-bold">Actionable items</h2>
         <Link
           href={toggleHref}
           onClick={handleClick(toggleHref)}
@@ -81,7 +80,7 @@ export default function ActionableFeed({
           {pending && <Spinner size={3} />}
           {showArchived ? 'Hide archived' : 'Show archived'}
         </Link>
-      </CoachTarget>
+      </div>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         {showArchived
           ? 'The full history, archived cards included.'

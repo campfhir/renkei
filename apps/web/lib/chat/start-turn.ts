@@ -89,7 +89,12 @@ import { NO_CHAT_TOOL_ANSWERS } from './chat-permissions';
 import { NO_PROJECT_TOOL_SETTINGS } from './project-permissions';
 import { sessionKindOf } from './session-kind';
 import { decideTool } from './tool-decision';
-import { DEFAULT_HIGH_RISK_PREFS, getHighRiskPrefs, highRiskTest } from '@renkei/user-prefs';
+import {
+  DEFAULT_HIGH_RISK_PREFS,
+  getBriefingPrefs,
+  getHighRiskPrefs,
+  highRiskTest,
+} from '@renkei/user-prefs';
 import { resolveChatToolSurface, type DiscoverableTool } from './tool-surface';
 import { createLocalToolSet, type LocalTool } from './local-tools';
 import { findToolsTool, recallDiscoveredTools } from './tool-discovery';
@@ -1032,6 +1037,9 @@ async function executeTurnBody(
       toolConfig.connectors.includes('sandbox') &&
       sandboxConfig() !== null &&
       (await sandboxScriptsServed().catch(() => false));
+    // The hours the person's day runs (Preferences › Briefing), for a
+    // time the model proposes: the defaults when they cannot be read.
+    const briefingPrefs = await getBriefingPrefs(input.session.subject);
     const systemWith = (summary: string | null) =>
       buildSystemPrompt({
         personName: person?.displayName ?? person?.email ?? null,
@@ -1065,6 +1073,7 @@ async function executeTurnBody(
         autoMode: auto,
         agentsBrief,
         timeZone: input.timeZone ?? null,
+        workday: { from: briefingPrefs.activeFrom, to: briefingPrefs.activeTo },
         now: new Date(),
       });
     const system = systemWith(chatSummary?.content ?? null);

@@ -17,6 +17,8 @@ import {
   type HomeAction,
   type HomeBriefing,
   type HomeDocument,
+  centredLine,
+  composerPlace,
 } from './home.model';
 
 const EMPTY: HomeDocument = {
@@ -39,6 +41,7 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   generatedAt: '2026-12-09T12:30:00.000Z',
   nextAt: '2026-12-09T18:00:00.000Z',
   timeZone: 'America/New_York',
+  activeHours: { from: 480, to: 1200 },
   updating: false,
   problem: null,
   ...over,
@@ -286,5 +289,43 @@ describe('refusalWords', () => {
     );
     expect(refusalWords({ error: 'Not signed in' }, 'No')).toBe('Not signed in');
     expect(refusalWords(null, 'Could not start the chat.')).toBe('Could not start the chat.');
+  });
+});
+
+describe('where the chat box sits', () => {
+  it('is docked at the bottom under a briefing, and while one is being read', () => {
+    expect(composerPlace(initHome, false)).toBe('bottom');
+    expect(composerPlace(after({ type: 'read', briefing: briefing() }), false)).toBe('bottom');
+  });
+
+  it('is in the middle of the page when there is no briefing over it', () => {
+    const off = after({ type: 'read', briefing: briefing({ enabled: false, document: null }) });
+    const first = after({ type: 'read', briefing: briefing({ document: null }) });
+    const quiet = after({ type: 'read', briefing: briefing({ document: EMPTY }) });
+    expect(composerPlace(off, false)).toBe('centre');
+    expect(composerPlace(first, false)).toBe('centre');
+    expect(composerPlace(quiet, false)).toBe('centre');
+    expect(composerPlace(after({ type: 'readFailed' }), false)).toBe('centre');
+  });
+
+  it('is docked when cards sit under it, briefing or not', () => {
+    const off = after({ type: 'read', briefing: briefing({ enabled: false, document: null }) });
+    expect(composerPlace(off, true)).toBe('bottom');
+  });
+
+  it('says one line over the box, and none when the briefing is off', () => {
+    const first = after({ type: 'read', briefing: briefing({ document: null }) });
+    expect(centredLine(first)).toBe('Your first briefing is on its way.');
+    expect(
+      centredLine(
+        after({ type: 'read', briefing: briefing({ document: null }) }, { type: 'refreshAsked' })
+      )
+    ).toBe('Your first briefing is being written.');
+    expect(centredLine(after({ type: 'read', briefing: briefing({ document: EMPTY }) }))).toBe(
+      'Nothing needs you right now.'
+    );
+    expect(
+      centredLine(after({ type: 'read', briefing: briefing({ enabled: false, document: null }) }))
+    ).toBeNull();
   });
 });

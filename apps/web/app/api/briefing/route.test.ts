@@ -92,6 +92,7 @@ describe('GET /api/briefing', () => {
       generatedAt: null,
       nextAt: null,
       timeZone: null,
+      activeHours: { from: 480, to: 1200 },
       updating: false,
       problem: null,
     });
@@ -141,6 +142,7 @@ describe('GET /api/briefing', () => {
       generatedAt: null,
       nextAt: null,
       timeZone: null,
+      activeHours: { from: 480, to: 1200 },
       updating: false,
       problem: null,
     });

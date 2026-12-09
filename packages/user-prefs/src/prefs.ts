@@ -917,7 +917,14 @@ export interface BriefingPrefs {
   /** Monday to Friday only. */
   weekdaysOnly: boolean;
   /**
-   * The zone the two times are read in. Null until a browser of theirs
+   * The hours the person is at work, as minutes after midnight in
+   * `timeZone`: the stretch of the day Home draws their meetings in, and
+   * what a briefing is told their day is.
+   */
+  activeFrom: number;
+  activeTo: number;
+  /**
+   * The zone the times are read in. Null until a browser of theirs
    * has said where they are; the organization's zone stands in until then.
    */
   timeZone: string | null;
@@ -933,6 +940,8 @@ export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
   morningAt: 7 * 60 + 30,
   afternoonAt: 13 * 60,
   weekdaysOnly: true,
+  activeFrom: 8 * 60,
+  activeTo: 20 * 60,
   timeZone: null,
   excludedConnectors: [],
 };
@@ -976,6 +985,15 @@ export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
       ? raw.afternoonAt
       : DEFAULT_BRIEFING_PREFS.afternoonAt,
     weekdaysOnly: boolOr(raw.weekdaysOnly, DEFAULT_BRIEFING_PREFS.weekdaysOnly),
+    // Hours that do not make a day (the end at or before the start) are the default ones.
+    ...(isMinuteOfDay(raw.activeFrom) &&
+    isMinuteOfDay(raw.activeTo) &&
+    raw.activeFrom < raw.activeTo
+      ? { activeFrom: raw.activeFrom, activeTo: raw.activeTo }
+      : {
+          activeFrom: DEFAULT_BRIEFING_PREFS.activeFrom,
+          activeTo: DEFAULT_BRIEFING_PREFS.activeTo,
+        }),
     timeZone: isZoneName(raw.timeZone) ? raw.timeZone : null,
     excludedConnectors: [...new Set(excluded)].sort(),
   };
@@ -997,10 +1015,20 @@ export function parseBriefingPatch(raw: unknown): PrefsPatch<BriefingPrefs> {
   if (!parsed.ok) return parsed;
   const sent = (key: string): unknown =>
     typeof raw === 'object' && raw !== null ? Reflect.get(raw, key) : undefined;
-  for (const key of ['morningAt', 'afternoonAt']) {
+  for (const key of ['morningAt', 'afternoonAt', 'activeFrom', 'activeTo']) {
     if (key in parsed.patch && !isMinuteOfDay(sent(key))) {
       return { ok: false, error: `briefing.${key} must be minutes after midnight, 0 to 1439` };
     }
+  }
+  // The two ends of the day are saved together or not at all: one alone
+  // could land on the wrong side of the one already stored.
+  const from = sent('activeFrom');
+  const to = sent('activeTo');
+  if ('activeFrom' in parsed.patch !== 'activeTo' in parsed.patch) {
+    return { ok: false, error: 'briefing.activeFrom and briefing.activeTo are changed together' };
+  }
+  if (isMinuteOfDay(from) && isMinuteOfDay(to) && from >= to) {
+    return { ok: false, error: 'Your day must end after it starts' };
   }
   if ('timeZone' in parsed.patch && sent('timeZone') !== null && !isZoneName(sent('timeZone'))) {
     return { ok: false, error: 'briefing.timeZone must be a time zone name, or null' };

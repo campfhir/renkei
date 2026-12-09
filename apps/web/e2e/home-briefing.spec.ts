@@ -6,7 +6,7 @@
  * real chat with its reply on the chat's own page (the one path end to
  * end: a press in, the right request out, the answer drawn), that Home is
  * the chat box alone for someone who turned their briefing off, and that
- * it fits a phone. Which face Home shows and what its lines say are
+ * it fits a phone, and that the day's blocks open the day in full. Which face Home shows and what its lines say are
  * home.model.test.ts's.
  *
  * A briefing is written by a background job from the person's connectors,
@@ -33,7 +33,18 @@ const BRIEFING = {
     },
     waitingOnYou: [{ title: 'Review the release notes', detail: 'Asked yesterday', url: null }],
     waitingOnOthers: [{ title: 'Signed contract from Legal', detail: '3 days now', url: null }],
-    day: [{ start: '11:00', title: 'Budget call', minutes: 30 }],
+    day: [
+      { start: '09:00', title: 'Stand-up', minutes: 15 },
+      { start: '11:00', title: 'Budget call', minutes: 30 },
+      {
+        start: '11:00',
+        title: 'Quarterly planning review with the whole regional leadership group',
+        minutes: 90,
+      },
+      { start: '11:15', title: 'Interview: platform engineer', minutes: 45 },
+      { start: '11:30', title: 'Vendor check-in', minutes: 30 },
+      { start: '15:00', title: 'One to one with Grace', minutes: 60 },
+    ],
     figures: [{ label: 'New email', total: 12, part: 3, partLabel: 'want a reply' }],
     goodToKnow: [{ title: 'Two work items moved to done', detail: null, url: null }],
     prompts: ['Draft my reply to Grace'],
@@ -41,6 +52,7 @@ const BRIEFING = {
   generatedAt: new Date().toISOString(),
   nextAt: null,
   timeZone: 'UTC',
+  activeHours: { from: 480, to: 1200 },
   updating: false,
   problem: null,
 };
@@ -68,7 +80,16 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
       main.getByRole('heading', { name: 'Reply to Grace about the budget' })
     ).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
-    await expect(main.getByText('Budget call')).toBeVisible();
+    // The day is blocks: one pressed opens the day in full, long names and all.
+    await main.getByRole('button', { name: /^Quarterly planning review/ }).click();
+    const day = page.getByRole('dialog', { name: 'Your day' });
+    await expect(
+      day.getByText('Quarterly planning review with the whole regional leadership group')
+    ).toBeVisible();
+    await expect(day.getByText('11:00 AM to 12:30 PM')).toBeVisible();
+    await expect(day.getByText('Vendor check-in')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(day).toHaveCount(0);
     await expect(main.getByText('3 want a reply')).toBeVisible();
 
     // A suggestion goes into the box; the person sends it.
@@ -103,9 +124,10 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
 }) => {
   await page.goto('/');
   const main = page.getByRole('main');
-  await expect(
-    main.getByRole('heading', { name: 'Your first briefing is on its way' })
-  ).toBeVisible();
+  await expect(main.getByText('Your first briefing is on its way.')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Write it now' })).toBeVisible();
+  // Nothing is suggested, so nothing is said about it.
+  await expect(main.getByText('Nothing suggested yet.')).toHaveCount(0);
   await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Send' })).toBeDisabled();
 

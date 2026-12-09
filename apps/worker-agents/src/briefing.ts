@@ -117,6 +117,12 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}… [truncated]` : text;
 }
 
+/** Minutes after midnight as a clock says them: 480 is "08:00". */
+function clockOf(minutes: number): string {
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
 function textOf(result: McpToolResult): string {
   return result.content
     .flatMap((block) => (typeof block.text === 'string' ? [block.text] : []))
@@ -228,6 +234,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
     llm: ResolvedLlm;
     since: Date;
     timeZone: string;
+    /** The person's working day, as minutes after midnight in their zone. */
+    workday: { from: number; to: number };
   }): Promise<string | null> {
     const { source, llm, mcp } = input;
     const defs: LlmToolDef[] = source.tools.map((tool) => ({
@@ -246,6 +254,8 @@ export function createBriefingHandler(deps: BriefingDeps) {
       since: input.since.toISOString(),
       now: new Date(now()).toISOString(),
       timeZone: input.timeZone,
+      workdayFrom: clockOf(input.workday.from),
+      workdayTo: clockOf(input.workday.to),
       toolCalls,
     });
     const messages: LlmMessage[] = [
@@ -492,7 +502,16 @@ export function createBriefingHandler(deps: BriefingDeps) {
           deps.webBaseUrl
         );
         await mcp.initialize();
-        return digest({ subject, person, source, mcp, llm, since, timeZone });
+        return digest({
+          subject,
+          person,
+          source,
+          mcp,
+          llm,
+          since,
+          timeZone,
+          workday: { from: prefs.activeFrom, to: prefs.activeTo },
+        });
       });
 
       const failed = sources.flatMap((source, index) =>

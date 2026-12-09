@@ -128,6 +128,37 @@ export default function BriefingForm({
           />
           <span>Weekdays only</span>
         </label>
+
+        <p className="mt-5 text-sm font-medium">Your day</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          The hours Home draws your meetings over, and what counts as today when it is written.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <label className="block text-sm" htmlFor="briefing-day-from">
+            Starts
+            <input
+              id="briefing-day-from"
+              type="time"
+              value={fields.dayFrom}
+              onChange={(event) =>
+                dispatch({ type: 'timeTyped', which: 'dayFrom', value: event.target.value })
+              }
+              className={`${fieldClass('sm')} mt-1 block`}
+            />
+          </label>
+          <label className="block text-sm" htmlFor="briefing-day-to">
+            Ends
+            <input
+              id="briefing-day-to"
+              type="time"
+              value={fields.dayTo}
+              onChange={(event) =>
+                dispatch({ type: 'timeTyped', which: 'dayTo', value: event.target.value })
+              }
+              className={`${fieldClass('sm')} mt-1 block`}
+            />
+          </label>
+        </div>
       </fieldset>
 
       {sources.length > 0 ? (

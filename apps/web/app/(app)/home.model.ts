@@ -36,6 +36,8 @@ export interface HomeBriefing {
   generatedAt: string | null;
   nextAt: string | null;
   timeZone: string | null;
+  /** The person's working day, as minutes after midnight: the hours "Your day" is drawn over. */
+  activeHours: { from: number; to: number };
   updating: boolean;
   problem: 'needs-sign-in' | 'failed' | null;
 }
@@ -135,6 +137,30 @@ export function homeFace(state: HomeState): HomeFace {
   if (!state.briefing.enabled) return 'chat';
   if (!state.briefing.document) return 'first';
   return isQuiet(state.briefing.document) ? 'quiet' : 'briefing';
+}
+
+/**
+ * Where the chat box sits. With a briefing over it, or cards under it, it
+ * is docked at the bottom of the window and the page scrolls behind it.
+ * With neither there is nothing to scroll: the box is the page, and sits
+ * in the middle of it. (A send takes it to the bottom on its way to the
+ * chat: that is `leaving`, which the component draws.)
+ */
+export function composerPlace(state: HomeState, cardsUnder: boolean): 'centre' | 'bottom' {
+  const face = homeFace(state);
+  return face === 'briefing' || face === 'loading' || cardsUnder ? 'bottom' : 'centre';
+}
+
+/** The one line a Home without a briefing says over the chat box, or null for none. */
+export function centredLine(state: HomeState): string | null {
+  const face = homeFace(state);
+  if (face === 'first') {
+    return isUpdating(state)
+      ? 'Your first briefing is being written.'
+      : 'Your first briefing is on its way.';
+  }
+  if (face === 'quiet') return 'Nothing needs you right now.';
+  return null;
 }
 
 /** One is being written, as far as the page knows: the server says so, or the person just asked. */

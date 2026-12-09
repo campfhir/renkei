@@ -17,6 +17,8 @@ const PREFS = {
   morningAt: 450,
   afternoonAt: 780,
   weekdaysOnly: true,
+  activeFrom: 480,
+  activeTo: 1200,
   excludedConnectors: [],
 };
 
@@ -56,8 +58,33 @@ describe('the briefing preferences form', () => {
         morningAt: 450,
         afternoonAt: 975,
         weekdaysOnly: false,
+        activeFrom: 480,
+        activeTo: 1200,
         excludedConnectors: [],
       },
+    });
+  });
+
+  it('shows the working day as 08:00 to 20:00 until the person says otherwise, and sends what they say', () => {
+    expect(after().fields).toMatchObject({ dayFrom: '08:00', dayTo: '20:00' });
+    const state = after(
+      { type: 'timeTyped', which: 'dayFrom', value: '09:00' },
+      { type: 'timeTyped', which: 'dayTo', value: '17:30' }
+    );
+    expect(canSave(state)).toBe(true);
+    expect(briefingRequest(state.fields)).toMatchObject({
+      briefing: { activeFrom: 540, activeTo: 1050 },
+    });
+  });
+
+  it('refuses a day that ends before it starts, or has an end left blank', () => {
+    const backwards = after({ type: 'timeTyped', which: 'dayTo', value: '07:00' });
+    expect(briefingRequest(backwards.fields)).toEqual({
+      error: 'Your day must end after it starts.',
+    });
+    const blank = after({ type: 'timeTyped', which: 'dayTo', value: '' });
+    expect(briefingRequest(blank.fields)).toEqual({
+      error: 'Enter when your day starts and ends, like 08:00 and 20:00.',
     });
   });
 

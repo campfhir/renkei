@@ -118,6 +118,9 @@ export interface DigestFrame {
   /** Now, as an ISO instant, and the zone the person reads times in. */
   now: string;
   timeZone: string;
+  /** The hours they are at work, as `HH:MM` in their zone: what "today" and "by end of day" mean. */
+  workdayFrom: string;
+  workdayTo: string;
   /** The most tool calls this run may make. */
   toolCalls: number;
 }
@@ -131,7 +134,7 @@ export const NOTHING_NEW = 'Nothing new.';
 export function digestSystemPrompt(frame: DigestFrame): string {
   return [
     `You are preparing one part of a briefing for ${frame.person}: what their ${frame.label} has for them. Another step puts the parts together; yours is to read and report.`,
-    `It is ${frame.now} (their time zone is ${frame.timeZone}). Their last briefing covered everything up to ${frame.since}, so "new" means since then.`,
+    `It is ${frame.now} (their time zone is ${frame.timeZone}; their working day runs ${frame.workdayFrom} to ${frame.workdayTo}). Their last briefing covered everything up to ${frame.since}, so "new" means since then.`,
     `What to look for: ${frame.lookFor}`,
     `You have read-only tools and at most ${frame.toolCalls} calls. Ask for what you need narrowly (a date range, unread only, assigned to them) instead of listing everything.`,
     [

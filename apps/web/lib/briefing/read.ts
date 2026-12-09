@@ -36,6 +36,8 @@ export interface BriefingView {
    * said where they are (Home saves it on a first visit).
    */
   timeZone: string | null;
+  /** The hours they are at work, as minutes after midnight: the stretch Home draws their day in. */
+  activeHours: { from: number; to: number };
   /** One is being written now. */
   updating: boolean;
   /**
@@ -62,6 +64,7 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       generatedAt: null,
       nextAt: null,
       timeZone: prefs.timeZone,
+      activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
       updating: false,
       problem: null,
     };
@@ -80,6 +83,7 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
     generatedAt: document && row?.generatedAt ? row.generatedAt.toISOString() : null,
     nextAt: row?.nextRunAt ? row.nextRunAt.toISOString() : null,
     timeZone: prefs.timeZone,
+    activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
     updating: writingSince !== null && now.getTime() - writingSince < WRITING_MINUTES * 60_000,
     problem: !row?.lastError
       ? null

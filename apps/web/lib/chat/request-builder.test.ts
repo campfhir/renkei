@@ -375,6 +375,16 @@ describe('buildSystemPrompt', () => {
       })
     ).toBe(local);
 
+    // The working day is said beside the zone it is in, and not without one.
+    const workday = { from: 480, to: 1200 };
+    expect(buildSystemPrompt({ ...base, timeZone: 'America/Los_Angeles', workday, now })).toContain(
+      'Their working day runs 08:00 to 20:00 in that zone'
+    );
+    expect(local).not.toContain('working day');
+    expect(buildSystemPrompt({ ...base, timeZone: null, workday, now })).not.toContain(
+      'working day'
+    );
+
     const unknown = buildSystemPrompt({ ...base, timeZone: null, now });
     expect(unknown).toContain("The person's timezone is not known");
     expect(unknown).toContain('call resolve_date with timezone "UTC"');

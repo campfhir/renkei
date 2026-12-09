@@ -11,8 +11,10 @@
  * The chat box starts a chat. Sending pushes the briefing away, makes a
  * chat, sends the message with the briefing for the model to read, and
  * opens the chat's own page, where the reply is already on its way: from
- * there on it is an ordinary chat. With the briefing turned off, the chat
- * box is all of Home.
+ * there on it is an ordinary chat. With no briefing to show (turned off,
+ * none written yet, or nothing in the latest), the chat box is all of
+ * Home and sits in the middle of the page; a send takes it to the bottom
+ * on its way to the chat.
  *
  * What the screen decides is home.model.ts.
  */
@@ -21,14 +23,17 @@ import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, IconButton, Notice, cardClass, chipClass } from '@renkei/ui';
+import CoachTarget from '@/components/coach-marks/anchor';
 import { Icon, ICONS } from '@/components/icons';
 import { Skeleton, SkeletonText } from '@/components/skeleton';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { signInUrl } from '@/lib/sign-in-url';
+import DayBlocks from './day-blocks';
 import {
   canRefresh,
   canSend,
-  eventTime,
+  centredLine,
+  composerPlace,
   figureShare,
   greeting,
   homeFace,
@@ -93,7 +98,15 @@ function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
   );
 }
 
-function Briefing({ briefing }: { briefing: HomeDocument }) {
+function Briefing({
+  briefing,
+  activeHours,
+  timeZone,
+}: {
+  briefing: HomeDocument;
+  activeHours: { from: number; to: number };
+  timeZone: string;
+}) {
   const { lead } = briefing;
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -131,21 +144,7 @@ function Briefing({ briefing }: { briefing: HomeDocument }) {
 
       <div className="min-w-0 space-y-5">
         {briefing.day.length > 0 ? (
-          <section aria-labelledby="home-day" className={cardClass()}>
-            <h2 id="home-day" className="text-sm font-semibold text-gray-600 dark:text-gray-400">
-              Your day
-            </h2>
-            <ol className="mt-3 space-y-3">
-              {briefing.day.map((event) => (
-                <li key={`${event.start}|${event.title}`} className="flex gap-3">
-                  <span className="w-24 shrink-0 text-sm text-gray-600 tabular-nums dark:text-gray-400">
-                    {eventTime(event)}
-                  </span>
-                  <span className="min-w-0 font-medium">{event.title}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <DayBlocks events={briefing.day} activeHours={activeHours} timeZone={timeZone} />
         ) : null}
         {briefing.figures.map((figure) => (
           <section key={figure.label} aria-label={figure.label} className={cardClass()}>
@@ -244,14 +243,27 @@ export default function HomeBriefing({
   const shownZone = state.briefing?.timeZone ?? zone.current ?? 'UTC';
   const said = notice(state);
   const written = state.briefing?.document ?? null;
+  const centred = composerPlace(state, Boolean(children)) === 'centre';
+  const line = centredLine(state);
+
+  const warning = said ? (
+    <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2 text-left">
+      <span>{said.words}</span>
+      {said.signIn ? (
+        <Link href={signInUrl('/')} className="font-medium underline">
+          Sign in again
+        </Link>
+      ) : null}
+    </Notice>
+  ) : null;
 
   return (
     <div className="-mb-6 flex min-h-[calc(100dvh-5rem)] flex-col">
       <div
         aria-hidden={state.leaving}
         className={`flex-1 motion-safe:transition motion-safe:duration-200 motion-safe:ease-in ${
-          state.leaving ? 'pointer-events-none -translate-y-6 opacity-0' : ''
-        }`}
+          centred ? 'flex flex-col justify-end' : ''
+        } ${state.leaving ? 'pointer-events-none -translate-y-6 opacity-0' : ''}`}
       >
         {face === 'loading' ? (
           <div className="space-y-5" role="status" aria-label="Loading your briefing">
@@ -261,85 +273,82 @@ export default function HomeBriefing({
           </div>
         ) : null}
 
-        {face === 'chat' ? (
-          <div className="flex h-full min-h-[40dvh] flex-col items-center justify-center text-center">
-            <h1 className="text-3xl font-bold tracking-tight">What can I help with?</h1>
+        {face !== 'loading' && centred ? (
+          <div className="mx-auto w-full max-w-3xl space-y-3 text-center">
+            <CoachTarget name="home-feed">
+              <h1 className="text-3xl font-bold tracking-tight">
+                {face === 'chat' ? 'What can I help with?' : greeting(now, shownZone, name)}
+              </h1>
+            </CoachTarget>
+            {line ? (
+              <p className="flex flex-wrap items-center justify-center gap-x-2 text-gray-600 dark:text-gray-400">
+                <span aria-live="polite">{line}</span>
+                {face === 'first' && !isUpdating(state) ? (
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    disabled={!canRefresh(state)}
+                    onClick={() => void refresh()}
+                  >
+                    Write it now
+                  </Button>
+                ) : null}
+              </p>
+            ) : null}
+            {warning}
           </div>
         ) : null}
 
-        {face === 'first' || face === 'quiet' || face === 'briefing' ? (
+        {face !== 'loading' && !centred ? (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <h1 className="text-3xl font-bold tracking-tight">
-                {greeting(now, shownZone, name)}
-              </h1>
-              <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-                <span aria-live="polite">{updatedLine(state, now, shownZone)}</span>
-                <IconButton
-                  label="Update my briefing now"
-                  size="sm"
-                  disabled={!canRefresh(state)}
-                  onClick={() => void refresh()}
-                >
-                  <Icon
-                    path={ICONS.loop}
-                    className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
-                  />
-                </IconButton>
-              </div>
+              <CoachTarget name="home-feed">
+                <h1 className="text-3xl font-bold tracking-tight">
+                  {face === 'chat' ? 'What can I help with?' : greeting(now, shownZone, name)}
+                </h1>
+              </CoachTarget>
+              {face === 'chat' ? null : (
+                <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+                  <span aria-live="polite">{line ?? updatedLine(state, now, shownZone)}</span>
+                  <IconButton
+                    label="Update my briefing now"
+                    size="sm"
+                    disabled={!canRefresh(state)}
+                    onClick={() => void refresh()}
+                  >
+                    <Icon
+                      path={ICONS.loop}
+                      className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
+                    />
+                  </IconButton>
+                </div>
+              )}
             </div>
-
-            {said ? (
-              <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2">
-                <span>{said.words}</span>
-                {said.signIn ? (
-                  <Link href={signInUrl('/')} className="font-medium underline">
-                    Sign in again
-                  </Link>
-                ) : null}
-              </Notice>
+            {warning}
+            {face === 'briefing' && written ? (
+              <Briefing
+                briefing={written}
+                activeHours={state.briefing?.activeHours ?? { from: 480, to: 1200 }}
+                timeZone={shownZone}
+              />
             ) : null}
-
-            {face === 'first' ? (
-              <section className={`${cardClass()} text-center`}>
-                <h2 className="text-lg font-semibold">
-                  {isUpdating(state)
-                    ? 'Your first briefing is being written'
-                    : 'Your first briefing is on its way'}
-                </h2>
-                <p className="mx-auto mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-400">
-                  Twice a day, what needs you is read and put together here. You can ask for one
-                  now, or just start with a question below.
-                </p>
-                <Button
-                  className="mt-4"
-                  disabled={!canRefresh(state)}
-                  onClick={() => void refresh()}
-                >
-                  {isUpdating(state) ? 'Writing…' : 'Write it now'}
-                </Button>
-              </section>
-            ) : null}
-
-            {face === 'quiet' ? (
-              <section className={`${cardClass()} text-center`}>
-                <h2 className="text-lg font-semibold">Nothing needs you right now</h2>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                  Nothing new has come in since your last briefing.
-                </p>
-              </section>
-            ) : null}
-
-            {face === 'briefing' && written ? <Briefing briefing={written} /> : null}
           </div>
         ) : null}
 
         {children ? <div className="mx-auto mt-10 max-w-3xl">{children}</div> : null}
       </div>
 
-      {/* Docked: the page's own colour behind it, so what scrolls under does not show through. */}
+      {/*
+        Docked, the box and the suggestions over it stand on the page's own
+        colour, solid, with a line over them: what scrolls behind does not
+        show through. In the middle of the page there is nothing behind it.
+      */}
       <form
-        className="sticky bottom-0 z-10 -mx-4 mt-6 bg-gradient-to-t from-gray-50 from-70% to-transparent px-4 pt-6 pb-4 sm:-mx-6 sm:px-6 dark:from-black"
+        className={
+          centred
+            ? 'mt-6 pb-4'
+            : 'sticky bottom-0 z-10 -mx-4 mt-6 border-t border-gray-200 bg-gray-50 px-4 pt-3 pb-4 sm:-mx-6 sm:px-6 dark:border-gray-800 dark:bg-black'
+        }
         onSubmit={(event) => {
           event.preventDefault();
           void send();
@@ -392,6 +401,12 @@ export default function HomeBriefing({
           </div>
         </div>
       </form>
+      {/* What holds the box in the middle; a send lets it go, and the box settles at the bottom. */}
+      <div
+        aria-hidden="true"
+        className="motion-safe:transition-[flex-grow] motion-safe:duration-300 motion-safe:ease-in-out"
+        style={{ flexGrow: centred && !state.leaving ? 1 : 0 }}
+      />
     </div>
   );
 }

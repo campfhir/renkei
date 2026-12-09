@@ -172,7 +172,7 @@ test('the welcome tour greets a newcomer on the home page and records a completi
   // Finished means finished: the next home-page tour (the keyboard
   // shortcuts) takes its place. Skip it, as the report below counts it.
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Actionable items' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
   await expect(card).toHaveAttribute('data-coach-tour', 'shortcuts');
   await card.getByRole('button', { name: 'Skip tour' }).click();
   await expect(card).toHaveCount(0);

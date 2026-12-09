@@ -19,6 +19,8 @@ describe('parseBriefingPrefs', () => {
         morningAt: 360,
         afternoonAt: 900,
         weekdaysOnly: false,
+        activeFrom: 420,
+        activeTo: 960,
         timeZone: 'America/New_York',
         excludedConnectors: ['jira'],
       })
@@ -27,6 +29,8 @@ describe('parseBriefingPrefs', () => {
       morningAt: 360,
       afternoonAt: 900,
       weekdaysOnly: false,
+      activeFrom: 420,
+      activeTo: 960,
       timeZone: 'America/New_York',
       excludedConnectors: ['jira'],
     });
@@ -43,6 +47,36 @@ describe('parseBriefingPrefs', () => {
       parseBriefingPrefs({ excludedConnectors: ['teams', 'jira', 'teams', '', 7] })
         .excludedConnectors
     ).toEqual(['jira', 'teams']);
+  });
+});
+
+describe('the hours a person is at work', () => {
+  it('are 8 to 8 for someone who never chose', () => {
+    expect(DEFAULT_BRIEFING_PREFS).toMatchObject({ activeFrom: 480, activeTo: 1200 });
+  });
+
+  it('fall back together when stored hours do not make a day', () => {
+    expect(parseBriefingPrefs({ activeFrom: 1200, activeTo: 480 })).toMatchObject({
+      activeFrom: 480,
+      activeTo: 1200,
+    });
+    expect(parseBriefingPrefs({ activeFrom: 540 })).toMatchObject({
+      activeFrom: 480,
+      activeTo: 1200,
+    });
+  });
+
+  it('are changed together, and the day must end after it starts', () => {
+    expect(parseBriefingPatch({ activeFrom: 540, activeTo: 1020 })).toEqual({
+      ok: true,
+      patch: { activeFrom: 540, activeTo: 1020 },
+    });
+    expect(parseBriefingPatch({ activeFrom: 540 }).ok).toBe(false);
+    expect(parseBriefingPatch({ activeFrom: 1020, activeTo: 540 })).toEqual({
+      ok: false,
+      error: 'Your day must end after it starts',
+    });
+    expect(parseBriefingPatch({ activeFrom: 540, activeTo: 2000 }).ok).toBe(false);
   });
 });
 

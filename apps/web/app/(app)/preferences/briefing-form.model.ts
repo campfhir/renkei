@@ -1,7 +1,7 @@
 /**
  * Preferences › Briefing (briefing-form.tsx): whether Home shows a
- * briefing, its two times of day, whether weekends get one, and which of
- * the person's connectors it reads. What the form decides — what a time
+ * briefing, its two times of day, whether weekends get one, the hours
+ * the person's day runs, and which of the person's connectors it reads. What the form decides — what a time
  * field means, when Save is allowed, what it sends, and what a refusal
  * leaves on screen — is here, and tested in briefing-form.model.test.ts.
  * The server reads the same patch again on save (@renkei/user-prefs).
@@ -15,6 +15,9 @@ export interface BriefingFields {
   morning: string;
   afternoon: string;
   weekdaysOnly: boolean;
+  /** The working day, start and end: the hours "Your day" is drawn over on Home. */
+  dayFrom: string;
+  dayTo: string;
   /** Connectors the briefing leaves out, by key. */
   excluded: string[];
 }
@@ -31,7 +34,7 @@ export interface BriefingFormState {
 
 export type BriefingFormAction =
   | { type: 'enabledSet'; on: boolean }
-  | { type: 'timeTyped'; which: 'morning' | 'afternoon'; value: string }
+  | { type: 'timeTyped'; which: 'morning' | 'afternoon' | 'dayFrom' | 'dayTo'; value: string }
   | { type: 'weekdaysOnlySet'; on: boolean }
   /** A connector's box ticked (read it) or cleared (leave it out). */
   | { type: 'connectorSet'; key: string; included: boolean }
@@ -57,6 +60,8 @@ export function initBriefingForm(prefs: {
   morningAt: number;
   afternoonAt: number;
   weekdaysOnly: boolean;
+  activeFrom: number;
+  activeTo: number;
   excludedConnectors: string[];
 }): BriefingFormState {
   const fields: BriefingFields = {
@@ -64,6 +69,8 @@ export function initBriefingForm(prefs: {
     morning: timeOf(prefs.morningAt),
     afternoon: timeOf(prefs.afternoonAt),
     weekdaysOnly: prefs.weekdaysOnly,
+    dayFrom: timeOf(prefs.activeFrom),
+    dayTo: timeOf(prefs.activeTo),
     excluded: [...prefs.excludedConnectors].sort(),
   };
   return { fields, saved: fields, status: 'idle', problem: null };
@@ -105,6 +112,8 @@ function same(a: BriefingFields, b: BriefingFields): boolean {
     a.morning === b.morning &&
     a.afternoon === b.afternoon &&
     a.weekdaysOnly === b.weekdaysOnly &&
+    a.dayFrom === b.dayFrom &&
+    a.dayTo === b.dayTo &&
     a.excluded.join('\n') === b.excluded.join('\n')
   );
 }
@@ -128,6 +137,8 @@ export interface BriefingRequest {
     morningAt: number;
     afternoonAt: number;
     weekdaysOnly: boolean;
+    activeFrom: number;
+    activeTo: number;
     excludedConnectors: string[];
   };
 }
@@ -139,12 +150,20 @@ export function briefingRequest(fields: BriefingFields): BriefingRequest | { err
   if (morningAt === null || afternoonAt === null) {
     return { error: 'Enter both times as hours and minutes, like 07:30.' };
   }
+  const activeFrom = minutesOf(fields.dayFrom);
+  const activeTo = minutesOf(fields.dayTo);
+  if (activeFrom === null || activeTo === null) {
+    return { error: 'Enter when your day starts and ends, like 08:00 and 20:00.' };
+  }
+  if (activeTo <= activeFrom) return { error: 'Your day must end after it starts.' };
   return {
     briefing: {
       enabled: fields.enabled,
       morningAt,
       afternoonAt,
       weekdaysOnly: fields.weekdaysOnly,
+      activeFrom,
+      activeTo,
       excludedConnectors: fields.excluded,
     },
   };

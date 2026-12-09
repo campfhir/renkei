@@ -37,7 +37,7 @@ function toCardRow(item: ActionableItemRecord): ActionableItemRow {
 /**
  * Where a signed-in user lands: their briefing, with the chat box docked
  * under it (home-briefing.tsx). The actionable-item feed sits under the
- * briefing: `?archived=1` widens it to the full history, archived cards
+ * briefing while it has a card to show: `?archived=1` widens it to the full history, archived cards
  * included; `?page=` pages through it, PAGE_SIZE at a time.
  */
 export default async function HomePage({
@@ -70,6 +70,11 @@ export default async function HomePage({
   const hasMore = fetched.length > PAGE_SIZE;
   const items = hasMore ? fetched.slice(0, PAGE_SIZE) : fetched;
   const identity = await getIdentityDisplay(session.subject);
+
+  // With nothing suggested there is nothing to say about it: Home is the
+  // briefing and the chat box. The history stays a link away (?archived=1).
+  const nothingSuggested = read.ok && items.length === 0 && !showArchived && page === 1;
+  if (nothingSuggested) return <HomeBriefing name={identity?.displayName ?? null} />;
 
   return (
     <HomeBriefing name={identity?.displayName ?? null}>
