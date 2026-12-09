@@ -62,3 +62,16 @@ updates:
       time: '06:00'
     commit-message:
       prefix: docker
+
+  # The renkei command (apps/cli): the libraries its full screen is drawn with.
+  - package-ecosystem: gomod
+    directory: /apps/cli
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+    groups:
+      cli:
+        patterns: ['*']
+    commit-message:
+      prefix: deps

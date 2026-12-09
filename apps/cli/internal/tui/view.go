@@ -1,0 +1,368 @@
+package tui
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/campfhir/renkei/apps/cli/internal/chat"
+	"github.com/campfhir/renkei/apps/cli/internal/thread"
+	"github.com/campfhir/renkei/apps/cli/internal/transcript"
+)
+
+// The looks, in the terminal's own sixteen colours so they follow its
+// theme, light or dark.
+var (
+	accent  = lipgloss.NewStyle().Foreground(lipgloss.Magenta)
+	strong  = lipgloss.NewStyle().Bold(true)
+	faint   = lipgloss.NewStyle().Faint(true)
+	failing = lipgloss.NewStyle().Foreground(lipgloss.Red)
+	good    = lipgloss.NewStyle().Foreground(lipgloss.Green)
+	boxed   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Magenta).Padding(0, 1)
+	asking  = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Yellow).Padding(0, 1)
+)
+
+// banner is what opens the screen: nobody should take it for their shell.
+const banner = `██████╗ ███████╗███╗   ██╗██╗  ██╗███████╗██╗
+██╔══██╗██╔════╝████╗  ██║██║ ██╔╝██╔════╝██║
+██████╔╝█████╗  ██╔██╗ ██║█████╔╝ █████╗  ██║
+██╔══██╗██╔══╝  ██║╚██╗██║██╔═██╗ ██╔══╝  ██║
+██║  ██║███████╗██║ ╚████║██║  ██╗███████╗██║
+╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝╚══════╝╚═╝`
+
+const bannerWidth = 46
+
+func (m *model) opening() string {
+	art := accent.Render(banner)
+	if m.width < bannerWidth+2 {
+		art = accent.Bold(true).Render("R E N K E I")
+	}
+	lines := []string{
+		art,
+		"",
+		strong.Render("Renkei") + faint.Render(" "+m.options.Version+" · working in ") + m.options.Root,
+		faint.Render(m.options.Server + " · this chat: renkei resume " + Code(m.options.Chat.ChatID)),
+		faint.Render("Enter sends · Shift+Enter for a new line · / for commands · @ for files · Ctrl+D leaves"),
+		"",
+	}
+	return strings.Join(lines, "\n")
+}
+
+// wrapped is text folded to the screen's width, each line indented.
+func wrapped(text string, width, indent int) string {
+	return lipgloss.NewStyle().Width(max(width-indent, 10)).MarginLeft(indent).Render(strings.TrimRight(text, "\n"))
+}
+
+const thinkingLines = 4
+
+// tail is the last lines of a text: the model's thinking is shown as it
+// goes, not kept on screen.
+func tail(text string, lines int) string {
+	all := strings.Split(strings.TrimSpace(text), "\n")
+	if len(all) > lines {
+		all = all[len(all)-lines:]
+	}
+	return strings.Join(all, "\n")
+}
+
+func firstLine(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	return line
+}
+
+func (m *model) drawMessage(message thread.Message) string {
+	var parts []string
+	add := func(part string) {
+		if strings.TrimSpace(part) != "" {
+			parts = append(parts, part)
+		}
+	}
+	switch message.Kind {
+	case "prompt":
+		text := accent.Render("› ") + strings.TrimPrefix(wrapped(message.Text(), m.width, 2), "  ")
+		for _, attachment := range message.Attachments {
+			text += "\n" + faint.Render("  + "+attachment.Filename)
+		}
+		return "\n" + strong.Render(text) + "\n"
+	case "assistant", "tool_results":
+		for _, block := range message.Blocks {
+			switch block.Type {
+			case "text":
+				add(wrapped(block.Text, m.width, 2))
+			case "thinking":
+				// Thinking shows while it is being thought, and gives way to the answer.
+				if message.Status == "streaming" {
+					add(faint.Italic(true).Render(wrapped(tail(block.Thinking, thinkingLines), m.width, 2)))
+				}
+			case "tool_use":
+				mark := faint.Render("●")
+				if m.thread.Calling[block.ID] && !m.thread.Answered(block.ID) {
+					mark = accent.Render(m.spin.View())
+				}
+				line := "  " + mark + " " + block.Name
+				if about := transcript.ToolSummary(block.Input); about != "" {
+					line += faint.Render("  " + about)
+				}
+				add(line)
+			case "tool_result":
+				mark, look := "↳", faint
+				if block.IsError {
+					mark, look = "✗", failing
+				}
+				add(look.Render(fmt.Sprintf("    %s %s", mark, transcript.OneLine(block.Content))))
+			}
+		}
+		if message.Error != "" {
+			add(failing.Render(wrapped(message.Error, m.width, 2)))
+		}
+	default:
+		// The app's own rows: a nudge, a note, a recorded decision.
+		add(faint.Render(wrapped(firstLine(message.Text()), m.width, 2)))
+	}
+	return strings.Join(parts, "\n")
+}
+
+// drawThread is the thread as text. A row that will not change again is
+// drawn once and kept.
+func (m *model) drawThread() string {
+	parts := []string{m.opening()}
+	for _, message := range m.thread.Messages {
+		settled := message.TurnID != m.turn && message.Status != "streaming"
+		drawn, kept := m.drawn[message.ID]
+		if !settled || !kept {
+			drawn = m.drawMessage(message)
+			if settled {
+				m.drawn[message.ID] = drawn
+			}
+		}
+		if drawn != "" {
+			parts = append(parts, drawn)
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func (m *model) modelLabel() string {
+	for _, each := range m.models {
+		if each.ID == m.chat.ModelID || (m.chat.ModelID == "" && each.IsDefault) {
+			return each.Label
+		}
+	}
+	return "default model"
+}
+
+// working is the line that says a reply is on its way, and what it is
+// doing; empty when none is.
+func (m *model) working() string {
+	if !m.busy() {
+		return ""
+	}
+	doing := "Working"
+	switch {
+	case m.stopping:
+		doing = "Stopping"
+	case m.thread.Ask != nil:
+		doing = "Waiting for your answer"
+	case m.sending:
+		doing = "Sending"
+	default:
+		for id := range m.thread.Calling {
+			if !m.thread.Answered(id) {
+				doing = "Running a tool"
+			}
+		}
+	}
+	elapsed := ""
+	if m.turn != "" {
+		elapsed = fmt.Sprintf(" %s", time.Since(m.since).Round(time.Second))
+	}
+	return accent.Render(m.spin.View()+" "+doing+"…") + faint.Render(elapsed+" · Esc stops")
+}
+
+const queueShown = 3
+
+func queuedLine(at int, queued chat.Queued) string {
+	what := "compact the chat"
+	if queued.Input != nil {
+		what = transcript.OneLine(queued.Input.Text)
+		if count := len(queued.Input.Attachments); count > 0 {
+			what += fmt.Sprintf("  (+%d file%s)", count, plural(count))
+		}
+	}
+	return fmt.Sprintf("  %d  %s", at+1, what)
+}
+
+func plural(count int) string {
+	if count == 1 {
+		return ""
+	}
+	return "s"
+}
+
+// waiting is what sits between the thread and the box: the reply in
+// progress, the queue, the files attached, the news, Tab's offers.
+func (m *model) waiting() []string {
+	var lines []string
+	if line := m.working(); line != "" {
+		lines = append(lines, line)
+	}
+	if len(m.queue) > 0 {
+		lines = append(lines, faint.Render(fmt.Sprintf("Queued behind the reply (%d) · /queue to change", len(m.queue))))
+		for at, queued := range m.queue {
+			if at == queueShown {
+				lines = append(lines, faint.Render(fmt.Sprintf("  … and %d more", len(m.queue)-queueShown)))
+				break
+			}
+			lines = append(lines, faint.Render(queuedLine(at, queued)))
+		}
+	}
+	if len(m.attached) > 0 {
+		names := make([]string, 0, len(m.attached))
+		for _, attachment := range m.attached {
+			names = append(names, attachment.Filename)
+		}
+		lines = append(lines, good.Render("+ "+strings.Join(names, ", "))+faint.Render(" · /detach drops"))
+	}
+	if m.offLine != "" {
+		lines = append(lines, failing.Render("Off the line: "+m.offLine+"; trying again. Tools cannot run here until it is back."))
+	}
+	if m.notice != "" {
+		look := faint
+		if m.bad {
+			look = failing
+		}
+		lines = append(lines, look.Render(lipgloss.NewStyle().Width(m.width).Render(m.notice)))
+	}
+	if len(m.offers) > 0 {
+		lines = append(lines, faint.Render(lipgloss.NewStyle().Width(m.width).Render(strings.Join(m.offers, "  "))))
+	}
+	return lines
+}
+
+func (m *model) askBox() string {
+	ask := m.thread.Ask
+	if ask == nil || m.turn == "" {
+		return ""
+	}
+	choices := "[y] once   [c] for this chat   [a] always   [n] no"
+	if ask.Locked {
+		choices = "[y] once   [n] no    (your organization asks every time for this tool)"
+	}
+	return asking.Width(m.width).Render("Renkei wants to run " + strong.Render(ask.Name) + ".\n" + choices)
+}
+
+// bar is the last line: what the next message will be sent with.
+func (m *model) bar() string {
+	parts := []string{m.modelLabel(), "thinking " + onWord(m.chat.Thinking)}
+	if m.chat.Auto {
+		parts = append(parts, "auto mode")
+	}
+	if tokens := m.chat.ContextTokens; tokens != nil {
+		parts = append(parts, fmt.Sprintf("%dk tokens", (*tokens+500)/1000))
+	}
+	parts = append(parts, filepath.Base(m.options.Root), "/help")
+	line := strings.Join(parts, " · ")
+	if m.editing != "" {
+		line = "correcting your last message · " + line
+	}
+	return faint.Render(lipgloss.NewStyle().MaxWidth(m.width).Render(line))
+}
+
+func (m *model) footer() string {
+	parts := m.waiting()
+	if box := m.askBox(); box != "" {
+		parts = append(parts, box)
+	}
+	parts = append(parts, boxed.Width(m.width).Render(m.input.View()), m.bar())
+	return strings.Join(parts, "\n")
+}
+
+func (m *model) helpText() string {
+	lines := []string{strong.Render("Commands"), ""}
+	for _, each := range commands {
+		name := "/" + each.name
+		if each.args != "" {
+			name += " " + each.args
+		}
+		line := fmt.Sprintf("  %-34s %s", name, each.does)
+		if each.key != "" {
+			line += faint.Render("  (" + each.key + ")")
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(append(lines,
+		"",
+		strong.Render("Keys"),
+		"",
+		"  Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line.",
+		"  While a reply runs, what you send is queued behind it.",
+		"  Tab completes a /command or an @file of this folder.",
+		"  PgUp and PgDn, or Shift+Up and Shift+Down, scroll the thread.",
+		"  Drag an image into the terminal, or /paste one, to attach it.",
+		"",
+		faint.Render("Esc closes this."),
+	), "\n")
+}
+
+func (m *model) modelsText() string {
+	lines := []string{strong.Render("Models"), ""}
+	for at, each := range m.models {
+		mark := "  "
+		if at == m.pick {
+			mark = accent.Render("› ")
+		}
+		line := each.Label
+		if each.ID == m.chat.ModelID || (m.chat.ModelID == "" && each.IsDefault) {
+			line += good.Render("  in use")
+		}
+		if each.IsDefault {
+			line += faint.Render("  default")
+		}
+		if each.LimitReached != "" {
+			line = faint.Render(each.Label + "  " + each.LimitReached)
+		}
+		lines = append(lines, mark+line)
+	}
+	return strings.Join(append(lines, "", faint.Render("Up and Down choose · Enter uses it · Esc closes")), "\n")
+}
+
+func (m *model) queueText() string {
+	lines := []string{strong.Render("Queued behind the reply"), ""}
+	if len(m.queue) == 0 {
+		lines = append(lines, faint.Render("  Nothing is queued. What you send while a reply runs waits here."))
+	}
+	for at, queued := range m.queue {
+		lines = append(lines, queuedLine(at, queued))
+	}
+	return strings.Join(append(lines, "",
+		faint.Render("/queue drop <n> · /queue edit <n> · /queue clear · Esc closes")), "\n")
+}
+
+// layout sizes the box and the thread to the screen, and fills the
+// thread's window with what it shows now.
+func (m *model) layout() {
+	m.input.SetWidth(max(m.width-4, 10))
+	m.scroll.SetWidth(m.width)
+	m.scroll.SetHeight(max(m.height-lipgloss.Height(m.footer()), 3))
+	switch m.overlay {
+	case "help":
+		m.scroll.SetContent(m.helpText())
+	case "models":
+		m.scroll.SetContent(m.modelsText())
+	case "queue":
+		m.scroll.SetContent(m.queueText())
+	default:
+		m.scroll.SetContent(m.drawThread())
+	}
+}
+
+func (m *model) View() tea.View {
+	view := tea.NewView(m.scroll.View() + "\n" + m.footer())
+	view.AltScreen = true
+	view.WindowTitle = "Renkei · " + filepath.Base(m.options.Root)
+	return view
+}

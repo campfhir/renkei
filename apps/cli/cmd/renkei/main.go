@@ -6,6 +6,10 @@
 //	renkei -p "run the tests"   one message, then exit (also with resume)
 //	renkei logout
 //
+// In a terminal the chat takes the whole screen (package tui). With -p,
+// --plain, or input or output that is not a terminal, it is lines printed
+// one after another, for a script to read.
+//
 // The folder becomes a local code project on the first run. While the
 // command runs, this machine is on the line (package machine): the turn
 // itself runs on the server with the person's connectors and permissions,
@@ -27,13 +31,18 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+
+	"github.com/charmbracelet/x/term"
 
 	"github.com/campfhir/renkei/apps/cli/internal/api"
+	"github.com/campfhir/renkei/apps/cli/internal/chat"
 	"github.com/campfhir/renkei/apps/cli/internal/machine"
 	"github.com/campfhir/renkei/apps/cli/internal/signin"
 	"github.com/campfhir/renkei/apps/cli/internal/store"
 	"github.com/campfhir/renkei/apps/cli/internal/tools"
 	"github.com/campfhir/renkei/apps/cli/internal/transcript"
+	"github.com/campfhir/renkei/apps/cli/internal/tui"
 	"github.com/campfhir/renkei/apps/cli/internal/turn"
 )
 
@@ -52,6 +61,7 @@ const notice = `Renkei will work in this folder on your machine, as you.
 const help = `renkei                      a new chat in this folder
 renkei resume <code>        carry on the chat with that resume code
 renkei -p "<message>"       send one message and exit (also after resume <code>)
+renkei --plain              the chat as plain lines instead of the full screen
 renkei login --server <url> sign this machine in: accept it in your browser
 renkei login --code         the same on a remote machine: type the code the page shows
 renkei logout               forget the sign-in
@@ -248,26 +258,24 @@ func (s *session) projectFor(client *api.Client, root string) (string, error) {
 	return projectID, nil
 }
 
-func (s *session) chatFor(client *api.Client, projectID string) (string, error) {
-	if code := s.args.code; code != "" {
-		found, err := client.Request(s.ctx, "GET",
-			"/api/code/local/projects/"+projectID+"/chats/"+url.PathEscape(code), nil)
-		switch {
-		case err != nil:
-			return "", quitf("The server could not be reached: %s", err)
-		case found.Status == 404:
-			return "", quitf("No chat of yours in this project has the code %s.", code)
-		case !found.OK() || found.Text("chatId") == "":
-			return "", quit(found.Why())
-		}
-		title := "the chat"
-		if found.Text("title") != "" {
-			title = fmt.Sprintf("%q", found.Text("title"))
-		}
-		say(dim(fmt.Sprintf("Resuming %s (%s).", title, code)))
-		return found.Text("chatId"), nil
+// resumed is the project's chat with that resume code, and its title.
+func resumed(ctx context.Context, client *api.Client, projectID, code string) (chatID, title string, err error) {
+	found, err := client.Request(ctx, "GET",
+		"/api/code/local/projects/"+projectID+"/chats/"+url.PathEscape(code), nil)
+	switch {
+	case err != nil:
+		return "", "", quitf("The server could not be reached: %s", err)
+	case found.Status == 404:
+		return "", "", quitf("No chat of yours in this project has the code %s.", code)
+	case !found.OK() || found.Text("chatId") == "":
+		return "", "", quit(found.Why())
 	}
-	made, err := client.Request(s.ctx, "POST", "/api/chat/chats", map[string]string{"projectId": projectID})
+	return found.Text("chatId"), found.Text("title"), nil
+}
+
+// newChat starts a chat in the project.
+func newChat(ctx context.Context, client *api.Client, projectID string) (string, error) {
+	made, err := client.Request(ctx, "POST", "/api/chat/chats", map[string]string{"projectId": projectID})
 	if err != nil {
 		return "", quitf("The server could not be reached: %s", err)
 	}
@@ -275,9 +283,36 @@ func (s *session) chatFor(client *api.Client, projectID string) (string, error) 
 	if !made.OK() || chatID == "" {
 		return "", quitf("A chat could not be started: %s", made.Why())
 	}
-	code := strings.ReplaceAll(chatID, "-", "")
-	say(dim("New chat. Resume it later with: renkei resume " + code[:min(8, len(code))]))
 	return chatID, nil
+}
+
+func (s *session) chatFor(client *api.Client, projectID string) (string, error) {
+	if code := s.args.code; code != "" {
+		chatID, title, err := resumed(s.ctx, client, projectID, code)
+		if err != nil {
+			return "", err
+		}
+		if title == "" {
+			title = "the chat"
+		} else {
+			title = fmt.Sprintf("%q", title)
+		}
+		say(dim(fmt.Sprintf("Resuming %s (%s).", title, code)))
+		return chatID, nil
+	}
+	chatID, err := newChat(s.ctx, client, projectID)
+	if err != nil {
+		return "", err
+	}
+	say(dim("New chat. Resume it later with: renkei resume " + tui.Code(chatID)))
+	return chatID, nil
+}
+
+// fullScreen says whether the chat takes the whole screen: a person at a
+// terminal, who did not ask for plain lines.
+func (s *session) fullScreen() bool {
+	return s.args.prompt == nil && !s.args.plain &&
+		term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 }
 
 // printer draws a turn's items, keeping track of whether the model's
@@ -378,10 +413,20 @@ func (s *session) chat() error {
 	}
 	onLine, hangUp := context.WithCancel(s.ctx)
 	defer hangUp()
+	// Once the full screen is up it is told of the line itself; until
+	// then, and in plain lines, a drop is printed.
+	var screen atomic.Bool
+	lines := make(chan machine.Line, 8)
 	first := machine.Hold(onLine, client, machine.Options{
 		ProjectID: projectID, Root: root, Run: tools.Run,
 		OnLine: func(line machine.Line) {
-			if !line.Connected && !line.Refused {
+			switch {
+			case screen.Load():
+				select {
+				case lines <- line:
+				default:
+				}
+			case !line.Connected && !line.Refused:
 				say(dim("[off the line: " + line.Why + "; trying again]"))
 			}
 		},
@@ -415,6 +460,20 @@ func (s *session) chat() error {
 			return quit("")
 		}
 		return nil
+	}
+	if s.fullScreen() {
+		screen.Store(true)
+		// The screen reads Ctrl-C as a key and restores the terminal itself.
+		defer s.onInterrupt(func() {})()
+		return tui.Run(s.ctx, tui.Options{
+			Chat: chat.Client{API: client, ChatID: chatID},
+			Root: root, Server: client.Server, Version: version,
+			NewChat: func(ctx context.Context) (string, error) { return newChat(ctx, client, projectID) },
+			Resume: func(ctx context.Context, code string) (string, error) {
+				chatID, _, err := resumed(ctx, client, projectID, code)
+				return chatID, err
+			},
+		}, lines)
 	}
 	for {
 		typed, more := s.input.ask("\n> ")

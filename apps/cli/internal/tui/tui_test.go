@@ -1,0 +1,369 @@
+package tui
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/campfhir/renkei/apps/cli/internal/api"
+	"github.com/campfhir/renkei/apps/cli/internal/chat"
+	"github.com/campfhir/renkei/apps/cli/internal/thread"
+)
+
+// The screen's rules, without a terminal or a server: messages in, the
+// state after. What a command would go and do is not run; the answer it
+// would bring back is given as the next message.
+
+const chatID = "11111111-2222-3333-4444-555555555555"
+
+func opened(t *testing.T) *model {
+	t.Helper()
+	m := newModel(context.Background(), Options{
+		Chat: chat.Client{API: api.New("http://renkei.test", "session"), ChatID: chatID},
+		Root: t.TempDir(), Server: "http://renkei.test", Version: "test",
+	})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}})
+	m.Update(modelsMsg{models: []chat.Model{
+		{ID: "m-1", Label: "Sonnet", Model: "sonnet-5", IsDefault: true},
+		{ID: "m-2", Label: "Opus", Model: "opus-5"},
+		{ID: "m-3", Label: "Haiku", Model: "haiku-5", LimitReached: "Weekly limit reached"},
+	}})
+	return m
+}
+
+func press(m *model, keys ...string) {
+	for _, name := range keys {
+		var key tea.KeyPressMsg
+		switch name {
+		case "enter":
+			key = tea.KeyPressMsg{Code: tea.KeyEnter}
+		case "esc":
+			key = tea.KeyPressMsg{Code: tea.KeyEscape}
+		case "tab":
+			key = tea.KeyPressMsg{Code: tea.KeyTab}
+		case "down":
+			key = tea.KeyPressMsg{Code: tea.KeyDown}
+		case "ctrl+c":
+			key = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+		default:
+			key = tea.KeyPressMsg{Code: []rune(name)[0], Text: name}
+		}
+		m.Update(key)
+	}
+}
+
+func write(m *model, text string) {
+	m.input.SetValue(text)
+}
+
+func event(t *testing.T, line string) thread.Event {
+	t.Helper()
+	var parsed thread.Event
+	if err := json.Unmarshal([]byte(line), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	return parsed
+}
+
+func screen(m *model) string {
+	return m.View().Content
+}
+
+func TestItOpensOnABannerThatIsNotAShellPrompt(t *testing.T) {
+	m := opened(t)
+	drawn := screen(m)
+	for _, want := range []string{"██████╗", "working in", "renkei resume 11111111", "Sonnet", "/help"} {
+		if !strings.Contains(drawn, want) {
+			t.Errorf("the screen lacks %q:\n%s", want, drawn)
+		}
+	}
+}
+
+func TestAMessageSentWhileNothingRunsStartsATurnAndShowsItWorking(t *testing.T) {
+	m := opened(t)
+	write(m, "run the tests")
+	press(m, "enter")
+	if !m.sending || m.input.Value() != "" {
+		t.Fatalf("sending %v, the box %q", m.sending, m.input.Value())
+	}
+	if !strings.Contains(screen(m), "Sending…") {
+		t.Errorf("no sign of the message leaving:\n%s", screen(m))
+	}
+	m.Update(sentMsg{turnID: "turn-1"})
+	if m.turn != "turn-1" || m.sending {
+		t.Fatalf("the turn %q, sending %v", m.turn, m.sending)
+	}
+	if !strings.Contains(screen(m), "Working…") || !strings.Contains(screen(m), "Esc stops") {
+		t.Errorf("no loading line:\n%s", screen(m))
+	}
+}
+
+func TestAMessageSentWhileAReplyRunsIsQueuedAndGoesOutWhenItEnds(t *testing.T) {
+	m := opened(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	write(m, "then lint")
+	press(m, "enter")
+	if len(m.queue) != 1 || m.queue[0].Input.Text != "then lint" || m.sending {
+		t.Fatalf("the queue: %+v", m.queue)
+	}
+	if !strings.Contains(screen(m), "Queued behind the reply (1)") || !strings.Contains(screen(m), "then lint") {
+		t.Errorf("the queue is not shown:\n%s", screen(m))
+	}
+	// The reply ends: the queued message is the next thing sent.
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	m.Update(eventMsg{turnID: "turn-1", event: event(t, `{"type":"turn_end","status":"completed"}`)})
+	if m.turn != "" || !m.sending || len(m.queue) != 0 {
+		t.Fatalf("after the end: turn %q, sending %v, queue %+v", m.turn, m.sending, m.queue)
+	}
+}
+
+func TestATurnStartedElsewhereIsFollowedAndItsPromptShown(t *testing.T) {
+	m := opened(t)
+	turn := "turn-from-the-page"
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Turn: &turn}})
+	if m.turn != turn {
+		t.Fatalf("the turn followed: %q", m.turn)
+	}
+	// The chat as it stands brings the prompt typed on the page; the
+	// stream brings the reply.
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: turn, messages: []thread.Message{
+		{ID: "p", TurnID: turn, Seq: 1, Kind: "prompt", Blocks: []thread.Block{{Type: "text", Text: "sent from the page"}}},
+	}})
+	for _, line := range []string{
+		`{"type":"message_start","messageId":"a","turnId":"turn-from-the-page","seq":2,"kind":"assistant"}`,
+		`{"type":"block_start","messageId":"a","index":0,"block":{"type":"text","text":""}}`,
+		`{"type":"text_delta","messageId":"a","index":0,"text":"answered in the terminal"}`,
+	} {
+		m.Update(eventMsg{turnID: turn, event: event(t, line)})
+	}
+	drawn := screen(m)
+	if !strings.Contains(drawn, "sent from the page") || !strings.Contains(drawn, "answered in the terminal") {
+		t.Errorf("the turn from elsewhere is not on screen:\n%s", drawn)
+	}
+	// The watch saying so again, or another turn's events, change nothing.
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Turn: &turn}})
+	m.Update(eventMsg{turnID: "another", event: event(t, `{"type":"turn_end","status":"failed"}`)})
+	if m.turn != turn {
+		t.Fatalf("the turn followed: %q", m.turn)
+	}
+}
+
+func TestAThreadThatGrewUnseenIsReadAgainOnlyWhenNothingRuns(t *testing.T) {
+	m := opened(t)
+	if _, command := m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Thread: true}}); command == nil {
+		t.Error("a quiet screen should read the chat again")
+	}
+	m.Update(sentMsg{turnID: "turn-1"})
+	if _, command := m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Thread: true}}); command != nil {
+		t.Error("a reply being followed is read at its end, not in the middle")
+	}
+}
+
+func TestTheQueueTheServerHoldsIsTheOneShown(t *testing.T) {
+	m := opened(t)
+	queue := []chat.Queued{{ID: 7, Kind: "message", Input: &chat.QueuedInput{Text: "queued on the page"}}, {ID: 8, Kind: "compact"}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	drawn := screen(m)
+	if !strings.Contains(drawn, "queued on the page") || !strings.Contains(drawn, "compact the chat") {
+		t.Errorf("the queue:\n%s", drawn)
+	}
+	write(m, "/queue drop 1")
+	press(m, "enter")
+	if len(m.queue) != 1 || m.queue[0].Kind != "compact" {
+		t.Fatalf("after the drop: %+v", m.queue)
+	}
+	write(m, "/queue drop 9")
+	press(m, "enter")
+	if !m.bad || len(m.queue) != 1 {
+		t.Fatalf("a number that is not in the queue: %q %+v", m.notice, m.queue)
+	}
+}
+
+func TestAMessageRefusedBecauseAReplyBeganElsewhereIsQueuedNotLost(t *testing.T) {
+	m := opened(t)
+	write(m, "one more thing")
+	press(m, "enter")
+	m.Update(sentMsg{
+		was: sending{text: "one more thing"},
+		err: &api.Refused{Status: 409, Code: "turn-running", Why: "A reply is already in progress."},
+	})
+	if len(m.queue) != 1 || m.queue[0].Input.Text != "one more thing" {
+		t.Fatalf("the queue: %+v", m.queue)
+	}
+	// Any other refusal puts the words back in the box and says why.
+	m = opened(t)
+	write(m, "too much")
+	press(m, "enter")
+	m.Update(sentMsg{was: sending{text: "too much"}, err: &api.Refused{Status: 413, Why: "The message is too long."}})
+	if m.input.Value() != "too much" || !m.bad || !strings.Contains(m.notice, "too long") {
+		t.Fatalf("the box %q, the notice %q", m.input.Value(), m.notice)
+	}
+}
+
+func TestAToolsAskIsAnsweredByAKeyAndALockedToolCannotBeRemembered(t *testing.T) {
+	m := opened(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	ask := `{"type":"tool_permission_request","turnId":"turn-1","permission":{"toolUseId":"call-1","name":"code_run","locked":true}}`
+	m.Update(eventMsg{turnID: "turn-1", event: event(t, ask)})
+	drawn := screen(m)
+	if !strings.Contains(drawn, "Renkei wants to run") || !strings.Contains(drawn, "code_run") || strings.Contains(drawn, "[a] always") {
+		t.Errorf("the ask:\n%s", drawn)
+	}
+	press(m, "a")
+	if m.thread.Ask == nil {
+		t.Fatal("a locked tool was remembered")
+	}
+	press(m, "y")
+	if m.thread.Ask != nil {
+		t.Fatal("y did not answer the ask")
+	}
+	if decisionOf("c", false) != "chat" || decisionOf("a", false) != "always" || decisionOf("n", true) != "deny" || decisionOf("x", false) != "" {
+		t.Error("the keys of an ask")
+	}
+}
+
+func TestEscStopsTheReplyAndCtrlCLeavesOnlyWhenNothingRuns(t *testing.T) {
+	m := opened(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	press(m, "esc")
+	if !m.stopping || !strings.Contains(screen(m), "Stopping…") {
+		t.Fatalf("stopping %v:\n%s", m.stopping, screen(m))
+	}
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	m.Update(eventMsg{turnID: "turn-1", event: event(t, `{"type":"turn_end","status":"canceled"}`)})
+	if m.turn != "" || m.notice != "Stopped." {
+		t.Fatalf("after the stop: turn %q, notice %q", m.turn, m.notice)
+	}
+	write(m, "half a thought")
+	press(m, "ctrl+c")
+	if m.input.Value() != "" {
+		t.Fatal("ctrl+c should clear the box first")
+	}
+}
+
+func TestTheModelIsPickedFromAListOrByName(t *testing.T) {
+	m := opened(t)
+	write(m, "/model")
+	press(m, "enter")
+	drawn := screen(m)
+	if m.overlay != "models" || !strings.Contains(drawn, "Opus") || !strings.Contains(drawn, "Weekly limit reached") {
+		t.Fatalf("the list:\n%s", drawn)
+	}
+	press(m, "down", "enter")
+	if m.chat.ModelID != "m-2" || m.overlay != "" {
+		t.Fatalf("picked %q, overlay %q", m.chat.ModelID, m.overlay)
+	}
+	// A model whose limit is reached is not switched to.
+	write(m, "/model haiku")
+	press(m, "enter")
+	if m.chat.ModelID != "m-2" || !m.bad {
+		t.Fatalf("picked %q, notice %q", m.chat.ModelID, m.notice)
+	}
+	write(m, "/model sonnet")
+	press(m, "enter")
+	if m.chat.ModelID != "m-1" {
+		t.Fatalf("by name: %q", m.chat.ModelID)
+	}
+	write(m, "/models")
+	press(m, "enter")
+	if m.overlay != "models" {
+		t.Fatal("/models lists them too")
+	}
+}
+
+func TestThinkingAndAutoModeAreSwitches(t *testing.T) {
+	m := opened(t)
+	write(m, "/thinking")
+	press(m, "enter")
+	if !m.chat.Thinking || !strings.Contains(screen(m), "thinking on") {
+		t.Fatalf("thinking %v:\n%s", m.chat.Thinking, screen(m))
+	}
+	write(m, "/thinking off")
+	press(m, "enter")
+	write(m, "/auto on")
+	press(m, "enter")
+	if m.chat.Thinking || !m.chat.Auto || !strings.Contains(screen(m), "auto mode") {
+		t.Fatalf("thinking %v, auto %v", m.chat.Thinking, m.chat.Auto)
+	}
+}
+
+func TestRetryResendsTheLastMessageAndEditPutsItBackInTheBox(t *testing.T) {
+	m := opened(t)
+	write(m, "/retry")
+	press(m, "enter")
+	if !m.bad {
+		t.Fatal("there is nothing to retry in an empty chat")
+	}
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: []thread.Message{
+		{ID: "p", Seq: 1, Kind: "prompt", Blocks: []thread.Block{{Type: "text", Text: "fix the tset"}}},
+		{ID: "a", Seq: 2, Kind: "assistant", Status: "complete", Blocks: []thread.Block{{Type: "text", Text: "done"}}},
+	}})
+	write(m, "/edit")
+	press(m, "enter")
+	if m.editing != "p" || m.input.Value() != "fix the tset" {
+		t.Fatalf("editing %q, the box %q", m.editing, m.input.Value())
+	}
+	press(m, "esc")
+	if m.editing != "" || m.input.Value() != "" {
+		t.Fatal("esc should leave the message as it was")
+	}
+	write(m, "/retry")
+	press(m, "enter")
+	if !m.sending {
+		t.Fatal("retry should resend")
+	}
+}
+
+func TestAFileAttachedGoesWithTheNextMessage(t *testing.T) {
+	m := opened(t)
+	m.Update(attachedMsg{file: "/tmp/shot.png", attachment: thread.Attachment{ID: "f-1", Filename: "shot.png"}})
+	if !strings.Contains(screen(m), "shot.png") {
+		t.Errorf("the attachment is not shown:\n%s", screen(m))
+	}
+	// A file alone is a message.
+	press(m, "enter")
+	if !m.sending || len(m.attached) != 0 {
+		t.Fatalf("sending %v, attached %+v", m.sending, m.attached)
+	}
+	m = opened(t)
+	m.Update(attachedMsg{file: "/tmp/shot.png", attachment: thread.Attachment{ID: "f-1", Filename: "shot.png"}})
+	write(m, "/detach")
+	press(m, "enter")
+	if len(m.attached) != 0 {
+		t.Fatal("/detach should drop it")
+	}
+}
+
+func TestHelpListsEveryCommandAndAnUnknownOneSaysSo(t *testing.T) {
+	m := opened(t)
+	write(m, "/help")
+	press(m, "enter")
+	drawn := screen(m)
+	for _, each := range commands {
+		if !strings.Contains(drawn, "/"+each.name) {
+			t.Errorf("/help lacks /%s", each.name)
+		}
+	}
+	press(m, "esc")
+	write(m, "/nonsense")
+	press(m, "enter")
+	if !m.bad || !strings.Contains(m.notice, "/nonsense") {
+		t.Fatalf("the notice: %q", m.notice)
+	}
+}
+
+func TestTheMachineOffTheLineIsSaidUntilItIsBack(t *testing.T) {
+	m := opened(t)
+	m.Update(lineMsg{Why: "connection refused"})
+	if !strings.Contains(screen(m), "Off the line: connection refused") {
+		t.Errorf("off the line:\n%s", screen(m))
+	}
+	m.Update(lineMsg{Connected: true})
+	if strings.Contains(screen(m), "Off the line") {
+		t.Error("back on the line, and still said to be off")
+	}
+}

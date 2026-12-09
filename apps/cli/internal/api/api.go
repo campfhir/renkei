@@ -50,10 +50,12 @@ func (a Answer) Why() string {
 	return fmt.Sprintf("the server answered %d", a.Status)
 }
 
-// Refused is a stream the server would not open (not signed in, no such
-// project).
+// Refused is a stream the server would not open, or a request it would
+// not carry out (not signed in, no such project, a reply already
+// running). Code is the server's own word for which, when it gave one.
 type Refused struct {
 	Status int
+	Code   string
 	Why    string
 }
 
@@ -68,12 +70,24 @@ func (c *Client) send(ctx context.Context, method, path string, body any, header
 		}
 		payload = bytes.NewReader(encoded)
 	}
+	if body != nil {
+		headers = with(headers, "Content-Type", "application/json")
+	}
+	return c.sendBytes(ctx, method, path, payload, headers)
+}
+
+func with(headers map[string]string, name, value string) map[string]string {
+	all := map[string]string{name: value}
+	for name, value := range headers {
+		all[name] = value
+	}
+	return all
+}
+
+func (c *Client) sendBytes(ctx context.Context, method, path string, payload io.Reader, headers map[string]string) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, method, c.Server+path, payload)
 	if err != nil {
 		return nil, err
-	}
-	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
 	}
 	if c.Session != "" {
 		request.Header.Set("Cookie", "renkei_session="+c.Session)
@@ -119,8 +133,45 @@ func (c *Client) Stream(ctx context.Context, method, path string, body any, last
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		answer := answerOf(response)
-		return &Refused{Status: answer.Status, Why: answer.Why()}
+		return &Refused{Status: answer.Status, Code: answer.Text("code"), Why: answer.Why()}
 	}
 	defer response.Body.Close()
 	return sse.Read(response.Body, each)
+}
+
+// decode reads a response into out (nil: the body is not wanted). An
+// answer outside 2xx is a *Refused.
+func decode(response *http.Response, out any) error {
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		answer := answerOf(response)
+		return &Refused{Status: answer.Status, Code: answer.Text("code"), Why: answer.Why()}
+	}
+	defer response.Body.Close()
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(response.Body).Decode(out)
+}
+
+// JSON sends one JSON request and reads its answer into out; body and
+// out may be nil. A request the server would not carry out is a *Refused;
+// any other error is the network's.
+func (c *Client) JSON(ctx context.Context, method, path string, body, out any) error {
+	response, err := c.send(ctx, method, path, body, nil)
+	if err != nil {
+		return err
+	}
+	return decode(response, out)
+}
+
+// Upload sends a file's bytes as the body of a PUT, as the web app's
+// upload route takes them, and reads the answer into out.
+func (c *Client) Upload(ctx context.Context, path string, file []byte, out any) error {
+	response, err := c.sendBytes(ctx, "PUT", path, bytes.NewReader(file), map[string]string{
+		"Content-Type": "application/octet-stream",
+	})
+	if err != nil {
+		return err
+	}
+	return decode(response, out)
 }

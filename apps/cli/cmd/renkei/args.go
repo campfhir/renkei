@@ -14,6 +14,9 @@ type args struct {
 	// typedCode is "login --code": the answer is typed, for a machine the
 	// browser cannot reach.
 	typedCode bool
+	// plain asks for lines printed one after another instead of the full
+	// screen, as a terminal that is not one gets anyway.
+	plain bool
 }
 
 func parseArgs(words []string) (args, error) {
@@ -38,6 +41,8 @@ func parseArgs(words []string) (args, error) {
 			parsed.noBrowser = true
 		case "--code":
 			parsed.typedCode = true
+		case "--plain":
+			parsed.plain = true
 		case "-h", "--help", "help":
 			parsed.command = "help"
 		case "-v", "--version", "version":
