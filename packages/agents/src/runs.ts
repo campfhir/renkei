@@ -428,6 +428,9 @@ export interface RecordLlmCallInput {
    * `pipeline_assistant`: the pipeline builder's assistant reading a
    * repository and proposing (apps/web/lib/ci/assistant-jobs.ts), one row
    * per model call, attributed to the person who asked.
+   * `briefing`: a person's Home briefing written in the background
+   * (apps/worker-agents/src/briefing.ts), one row per model call. Never
+   * counted against their token limits (the store's UNMETERED_PURPOSES).
    */
   purpose:
     | 'run'
@@ -437,7 +440,8 @@ export interface RecordLlmCallInput {
     | 'artifact_digest'
     | 'instructions_refine'
     | 'prompt_refine'
-    | 'pipeline_assistant';
+    | 'pipeline_assistant'
+    | 'briefing';
   /** Every prompt token the model read, cache-served or not. */
   inputTokens: number;
   outputTokens: number;

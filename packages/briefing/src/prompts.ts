@@ -4,57 +4,89 @@
  * A DIGEST run reads one connector with that connector's read tools and
  * reports, in plain text, what changed for the person. What it looks for
  * is the connector's summary prompt: the default shipped here, or the
- * organization's own wording for that connector. A connector with no
- * default and no wording from the organization offers no summary.
+ * organization's own wording for that connector. A connector with
+ * neither offers no summary.
  *
  * The MERGE run reads every digest and writes the briefing
  * (document.ts), sorted by what matters to the person. It names no tool
  * or product: Home says what needs them, not where it was found.
  */
 
-/** What each connector's digest looks for, by capability key. */
-export const DEFAULT_SUMMARY_PROMPTS: Readonly<Record<string, string>> = {
-  microsoft:
-    'Mail and calendar. From mail received since the last briefing: who is waiting on a reply ' +
-    'from them and by when, what is new from people they write to often, and how many new ' +
-    'messages there are and how many of those want a reply. Group newsletters and automatic ' +
-    'notifications as things that can wait, by count. Quote at most one line of any message. ' +
-    "From the calendar: list today's meetings in order, each with its start time and length.",
-  jira:
-    'Work items. What is assigned to them and due soon or overdue, what changed status or was ' +
-    'newly assigned to them since the last briefing, what is blocked and on whom, and comments ' +
-    'that ask them something.',
-  jsm:
-    'Service requests. Requests waiting on their approval or reply, anything close to or past ' +
-    'its deadline, and alerts or incidents they are on call for.',
-  teams:
-    'Chats and channels. Messages that mention them or ask them something they have not ' +
-    'answered since the last briefing, and decisions made in conversations they take part in.',
-  webex:
-    'Spaces and meetings. Messages that mention them or ask them something they have not ' +
-    'answered since the last briefing, and meetings held since then that have notes or a ' +
-    'transcript worth reading.',
-  github:
-    'Pull requests and issues. Reviews requested of them, their own pull requests that are ' +
-    'waiting on someone or failing their checks, and issues assigned to them that changed ' +
-    'since the last briefing.',
-  'atlassian-bitbucket':
-    'Pull requests. Reviews requested of them, and their own pull requests that are waiting ' +
-    'on someone or failing their builds.',
-  sharepoint:
-    'Documents. Files they work on that somebody else changed since the last briefing, and ' +
-    'files newly shared with them.',
-  'atlassian-confluence':
-    'Pages. Pages they wrote or watch that changed since the last briefing, and comments that ' +
-    'mention them.',
+/** One connector's summary: what the person would call what it holds, and what its digest looks for. */
+export interface ConnectorSummary {
+  /** "mail and calendar", "work items": never a product's name, so none reaches Home. */
+  label: string;
+  lookFor: string;
+}
+
+/** The connectors that offer a summary, by capability key. */
+export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
+  microsoft: {
+    label: 'mail and calendar',
+    lookFor:
+      'From mail received since the last briefing: who is waiting on a reply from them and by ' +
+      'when, what is new from people they write to often, and how many new messages there are ' +
+      'and how many of those want a reply. Group newsletters and automatic notifications as ' +
+      'things that can wait, by count. Quote at most one line of any message. From the ' +
+      "calendar: list today's meetings in order, each with its start time and length.",
+  },
+  jira: {
+    label: 'work items',
+    lookFor:
+      'What is assigned to them and due soon or overdue, what changed status or was newly ' +
+      'assigned to them since the last briefing, what is blocked and on whom, and comments ' +
+      'that ask them something.',
+  },
+  jsm: {
+    label: 'service requests',
+    lookFor:
+      'Requests waiting on their approval or reply, anything close to or past its deadline, ' +
+      'and alerts or incidents they are on call for.',
+  },
+  teams: {
+    label: 'chats and channels',
+    lookFor:
+      'Messages that mention them or ask them something they have not answered since the last ' +
+      'briefing, and decisions made in conversations they take part in.',
+  },
+  webex: {
+    label: 'spaces and meetings',
+    lookFor:
+      'Messages that mention them or ask them something they have not answered since the last ' +
+      'briefing, and meetings held since then that have notes or a transcript worth reading.',
+  },
+  github: {
+    label: 'pull requests and issues',
+    lookFor:
+      'Reviews requested of them, their own pull requests that are waiting on someone or ' +
+      'failing their checks, and issues assigned to them that changed since the last briefing.',
+  },
+  'atlassian-bitbucket': {
+    label: 'pull requests',
+    lookFor:
+      'Reviews requested of them, and their own pull requests that are waiting on someone or ' +
+      'failing their builds.',
+  },
+  sharepoint: {
+    label: 'shared documents',
+    lookFor:
+      'Files they work on that somebody else changed since the last briefing, and files newly ' +
+      'shared with them.',
+  },
+  'atlassian-confluence': {
+    label: 'pages',
+    lookFor:
+      'Pages they wrote or watch that changed since the last briefing, and comments that ' +
+      'mention them.',
+  },
 };
 
 /** What a digest run needs to know about the person and the moment. */
 export interface DigestFrame {
   /** How the person is named: "Ada Lovelace". */
   person: string;
-  /** The connector as a person calls it: "Outlook", "Jira". */
-  connectorLabel: string;
+  /** What the connector holds, as its summary names it: "mail and calendar". */
+  label: string;
   /** The connector's summary prompt: the organization's wording, or the default. */
   lookFor: string;
   /** The last briefing's time, as an ISO instant: what "since" means. */
@@ -74,7 +106,7 @@ export const NOTHING_NEW = 'Nothing new.';
 
 export function digestSystemPrompt(frame: DigestFrame): string {
   return [
-    `You are preparing one part of a briefing for ${frame.person}: what their ${frame.connectorLabel} has for them. Another step puts the parts together; yours is to read and report.`,
+    `You are preparing one part of a briefing for ${frame.person}: what their ${frame.label} has for them. Another step puts the parts together; yours is to read and report.`,
     `It is ${frame.now} (their time zone is ${frame.timeZone}). Their last briefing covered everything up to ${frame.since}, so "new" means since then.`,
     `What to look for: ${frame.lookFor}`,
     `You have read-only tools and at most ${frame.toolCalls} calls. Ask for what you need narrowly (a date range, unread only, assigned to them) instead of listing everything.`,
@@ -94,7 +126,7 @@ export const DIGEST_TASK = 'Read what is new and write your report.';
 
 /** One connector's report, as the merge run reads it. */
 export interface DigestNote {
-  connectorLabel: string;
+  label: string;
   report: string;
   /** When it was read, as an ISO instant: an older one is from an earlier run. */
   generatedAt: string;
@@ -122,12 +154,16 @@ export function mergeSystemPrompt(frame: {
   ].join('\n\n');
 }
 
-/** The notes, as the merge run's one message. */
+/**
+ * The notes, as the merge run's one message. A report is a model's words
+ * about what tools returned, so it cannot be trusted to hold no closing
+ * tag of its own: one is defused, and the note still ends where it ends.
+ */
 export function mergeTask(notes: readonly DigestNote[]): string {
   return notes
     .map(
       (note) =>
-        `<note source="${note.connectorLabel}" read="${note.generatedAt}">\n${note.report}\n</note>`
+        `<note about="${note.label}" read="${note.generatedAt}">\n${note.report.replace(/<\/(\s*note)/gi, '<\\/$1')}\n</note>`
     )
     .join('\n\n');
 }
