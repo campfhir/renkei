@@ -111,8 +111,8 @@ test.describe('Code project pipelines', () => {
     const main = page.getByRole('main');
     const runsPath = `/code/${ids.projectId}/environments?env=production&branch=main&tab=runs`;
 
-    // ── The project page: no pipeline card in the rail, only a link to the
-    //    project's Environments page in the repository strip ──
+    // ── The project page: no pipeline card on its Repository tab, only a
+    //    link to the project's Environments page in the repository strip ──
     await page.goto(`/code/${ids.projectId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
@@ -120,7 +120,9 @@ test.describe('Code project pipelines', () => {
     const strip = main.getByTestId('code-repo-strip');
     const link = strip.getByRole('link', { name: 'Pipelines', exact: true });
     await expect(link).toHaveAttribute('href', `/code/${ids.projectId}/environments`);
-    // The rail is drawn once its Environment card is: no runs, setup or variables beside it.
+    // The Repository tab is drawn once its Environment card is: no runs,
+    // setup or variables beside it.
+    await main.getByRole('tab', { name: 'Repository' }).click();
     await expect(main.getByRole('heading', { level: 2, name: 'Environment' }).first()).toBeVisible({
       timeout: 30_000,
     });
@@ -129,6 +131,7 @@ test.describe('Code project pipelines', () => {
     }
     await expectNoHorizontalOverflow(page);
     await shot('code-pipelines-card.png');
+    await main.getByRole('tab', { name: /^Chats/ }).click();
 
     // ── Its Environments page, production's branch, the Runs tab: that
     //    branch's runs and the setup ──

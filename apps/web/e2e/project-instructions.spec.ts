@@ -65,7 +65,8 @@ test.describe('project instructions', () => {
         });
       });
 
-      await page.goto(`/chat/projects/${projectId}`);
+      // The instructions are on the project's Knowledge tab.
+      await page.goto(`/chat/projects/${projectId}?tab=knowledge`);
       const field = page.getByLabel(/^Instructions/).filter({ visible: true });
       await expect(field).toHaveValue('be nice');
       // An unsaved draft: what Refine works on is the field, not the stored text.

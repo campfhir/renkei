@@ -160,10 +160,16 @@ export function createRequest(state: NewProjectState): {
   };
 }
 
-/** Where a created project opens: its page, carrying any `.env` lines the server could not read. */
+/**
+ * Where a created project opens: its page, or, when the server could not
+ * read some `.env` lines, its Repository tab, where the Environment card
+ * shows them.
+ */
 export function createdUrl(projectId: string, envProblems: string[]): string {
   return `/code/${projectId}${
-    envProblems.length ? `?envProblems=${encodeURIComponent(envProblems.join('\n'))}` : ''
+    envProblems.length
+      ? `?tab=repository&envProblems=${encodeURIComponent(envProblems.join('\n'))}`
+      : ''
   }`;
 }
 

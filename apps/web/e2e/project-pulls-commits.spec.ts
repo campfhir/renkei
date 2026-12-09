@@ -180,7 +180,7 @@ test.describe('project pulls and commits', () => {
     const main = page.getByRole('main');
 
     // ── The project screen: Pulls and Commits cards ──
-    await page.goto(`/code/${ids.projectId}`);
+    await page.goto(`/code/${ids.projectId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.projectName })).toBeVisible();
 
     const pulls = main.locator('section', {
@@ -235,7 +235,7 @@ test.describe('project pulls and commits', () => {
     if (!mobile) return;
 
     // ── Mobile: the cards still render at phone width ──
-    await page.goto(`/code/${ids.projectId}`);
+    await page.goto(`/code/${ids.projectId}?tab=repository`);
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(page.getByRole('heading', { level: 1, name: ids.projectName })).toBeVisible();
     await expect(page.getByText('#42 Fix the timeout')).toBeVisible();
@@ -261,7 +261,7 @@ test.describe('project pulls and commits', () => {
     const viewerPage = await context.newPage();
     try {
       const main = viewerPage.getByRole('main');
-      await viewerPage.goto(`/code/${ids.projectId}`);
+      await viewerPage.goto(`/code/${ids.projectId}?tab=repository`);
       await expect(
         viewerPage.getByRole('heading', { level: 1, name: ids.projectName })
       ).toBeVisible();

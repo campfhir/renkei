@@ -66,7 +66,7 @@ test('a phone: Download, Add files, the indicator, the tree menu and @ completio
 
   try {
     // ── The project page and its Download dialog ──
-    await page.goto(`/code/${projectId}`);
+    await page.goto(`/code/${projectId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible({
       timeout: 30_000,
     });
