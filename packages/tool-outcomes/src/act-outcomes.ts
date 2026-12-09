@@ -1011,6 +1011,12 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     label: 'Started a Bitbucket pipeline',
     short: 'Started a pipeline',
   },
+  bitbucket_rerun_pipeline: {
+    category: 'other',
+    entity: 'pipeline run',
+    label: 'Re-ran a Bitbucket pipeline',
+    short: 'Re-ran a pipeline',
+  },
   bitbucket_stop_pipeline: {
     category: 'other',
     entity: 'pipeline run',

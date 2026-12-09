@@ -66,6 +66,12 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           'Twice a day, what is new for you is read from what you have connected and put together on Home: the one thing to do first, what is waiting on you, what you are waiting on, your day as blocks over your working hours, and what is good to know, with a chat box under it that starts a chat about any of it. It is on by default; Preferences › Briefing sets its times, your working day and what it reads, or turns it off, which leaves Home as the chat box.',
       },
+      {
+        kind: 'added',
+        title: 'Re-run a Bitbucket pipeline or a GitHub Actions run from chat',
+        detail:
+          "Agents and chats can now repeat an earlier run: a Bitbucket pipeline on the same commit (or the branch's newest), or a GitHub Actions run, either whole or only its failed jobs.",
+      },
     ],
   },
   {

@@ -57,6 +57,20 @@ export function registerGitHubPreviewLookups(context: MCPToolContext, auth: GitH
   const merge = async (...parts: Promise<Names>[]): Promise<Names> =>
     Object.assign({}, ...(await Promise.all(parts)));
 
+  const runName = async (args: Args): Promise<Names> => {
+    const id = text(args.runId);
+    if (!id) return {};
+    const found = await get(
+      'github_get_workflow_run',
+      `${repoPath(args)}/actions/runs/${encodeURIComponent(id)}`
+    );
+    if (!found) return {};
+    const name = text(found.display_title) || text(found.name);
+    const branch = text(found.head_branch);
+    const label = [name, branch ? `on ${branch}` : ''].filter(Boolean).join(' ');
+    return label ? { [nameKey('run', id)]: label } : {};
+  };
+
   registerPreviewLookups(context, {
     github_add_pr_comment: pullRequest,
     github_update_pull_request: pullRequest,
@@ -65,18 +79,7 @@ export function registerGitHubPreviewLookups(context: MCPToolContext, auth: GitH
     github_close_pull_request: pullRequest,
     github_resolve_pr_comment: async (args) => merge(pullRequest(args), reviewComment(args)),
 
-    github_cancel_workflow_run: async (args) => {
-      const id = text(args.runId);
-      if (!id) return {};
-      const found = await get(
-        'github_get_workflow_run',
-        `${repoPath(args)}/actions/runs/${encodeURIComponent(id)}`
-      );
-      if (!found) return {};
-      const name = text(found.display_title) || text(found.name);
-      const branch = text(found.head_branch);
-      const label = [name, branch ? `on ${branch}` : ''].filter(Boolean).join(' ');
-      return label ? { [nameKey('run', id)]: label } : {};
-    },
+    github_rerun_workflow_run: runName,
+    github_cancel_workflow_run: runName,
   });
 }

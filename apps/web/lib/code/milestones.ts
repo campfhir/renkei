@@ -125,6 +125,11 @@ const SENTENCES: Record<string, Sentences> = {
     done: 'Started a pipeline',
     failed: 'The pipeline could not be started',
   },
+  bitbucket_rerun_pipeline: {
+    pending: 'Re-running a pipeline',
+    done: 'Re-ran a pipeline',
+    failed: 'The pipeline could not be re-run',
+  },
   bitbucket_stop_pipeline: {
     pending: 'Stopping a pipeline',
     done: 'Stopped a pipeline',
@@ -259,6 +264,11 @@ const SENTENCES: Record<string, Sentences> = {
     pending: 'Starting a workflow run',
     done: 'Started a workflow run',
     failed: 'The workflow run could not be started',
+  },
+  github_rerun_workflow_run: {
+    pending: 'Re-running a workflow run',
+    done: 'Re-ran a workflow run',
+    failed: 'The workflow run could not be re-run',
   },
   github_cancel_workflow_run: {
     pending: 'Cancelling a workflow run',

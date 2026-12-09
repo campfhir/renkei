@@ -752,6 +752,10 @@ function renderPipeline(body: PipelineBody): HTMLElement {
   flow.append(icon('stop'), el('span', 'a-ref-label', body.run));
   if (body.ref) flow.append(pill(body.ref, 'is-muted'));
   root.append(flow);
+  if (body.mode === 'rerun') {
+    root.append(note('A new run starts; it spends build minutes and can deploy.', 'warn', 'stop'));
+    return root;
+  }
   root.append(
     note(
       body.mode === 'stop'

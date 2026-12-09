@@ -243,7 +243,7 @@ export type BranchBody = {
 
 export type PipelineBody = {
   kind: 'pipeline';
-  mode: 'stop' | 'cancel';
+  mode: 'stop' | 'cancel' | 'rerun';
   repo: string;
   run: string;
   ref?: string;

@@ -84,10 +84,11 @@ export function bitbucketScopeFor(toolName: string): string[] {
       return ['pipeline'];
 
     // Trigger needs only `pipeline` at Bitbucket; ours stands on :write
-    // (see header). Stop genuinely requires it.
+    // (see header). Re-run is a trigger. Stop genuinely requires it.
     case 'bitbucket_trigger_pipeline':
     case 'bitbucket_trigger_pipeline_preview':
     case 'bitbucket_trigger_pipeline_confirm':
+    case 'bitbucket_rerun_pipeline':
     case 'bitbucket_stop_pipeline':
       return ['pipeline:write'];
 
