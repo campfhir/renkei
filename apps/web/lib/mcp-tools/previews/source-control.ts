@@ -404,15 +404,21 @@ const stop = (args: Args, names: Names): PreviewSpec => {
 
 const rerun = (args: Args, names: Names): PreviewSpec => {
   const host = hostOf(args);
-  const run = nameOr(names, 'pipeline', args.pipelineUuid, 'a pipeline');
-  const known = named(names, 'pipeline', args.pipelineUuid);
+  const github = host.name === 'GitHub';
+  const run = github
+    ? nameOr(names, 'run', args.runId, 'a workflow run')
+    : nameOr(names, 'pipeline', args.pipelineUuid, 'a pipeline');
+  const known = github
+    ? named(names, 'run', args.runId)
+    : named(names, 'pipeline', args.pipelineUuid);
+  const failedOnly = github && args.failedOnly === true;
   return {
     verb: 'Re-run',
     tone: 'caution',
     icon: 'stop',
-    title: known ? `Re-run ${known}` : `Re-run ${run}`,
+    title: `Re-run ${known ? (github ? `“${known}”` : known) : run}${failedOnly ? ' (failed jobs)' : ''}`,
     subtitle: `${host.name} · ${host.repo}`,
-    confirmLabel: 'Re-run pipeline',
+    confirmLabel: github ? 'Re-run workflow' : 'Re-run pipeline',
     body: { kind: 'pipeline', mode: 'rerun', repo: host.repo, run },
   };
 };
@@ -467,5 +473,6 @@ export const SOURCE_CONTROL_PREVIEWS: Record<string, PreviewBuilder> = {
   bitbucket_delete_project: project('delete'),
   bitbucket_rerun_pipeline: rerun,
   bitbucket_stop_pipeline: stop,
+  github_rerun_workflow_run: rerun,
   github_cancel_workflow_run: stop,
 };

@@ -265,6 +265,11 @@ const SENTENCES: Record<string, Sentences> = {
     done: 'Started a workflow run',
     failed: 'The workflow run could not be started',
   },
+  github_rerun_workflow_run: {
+    pending: 'Re-running a workflow run',
+    done: 'Re-ran a workflow run',
+    failed: 'The workflow run could not be re-run',
+  },
   github_cancel_workflow_run: {
     pending: 'Cancelling a workflow run',
     done: 'Cancelled a workflow run',

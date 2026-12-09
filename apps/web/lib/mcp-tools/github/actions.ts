@@ -284,6 +284,49 @@ export async function registerActionsTools(
   );
 
   server.registerTool(
+    'github_rerun_workflow_run',
+    {
+      title: 'GitHub · Act — Re-run a workflow run',
+      description:
+        'Re-run an Actions run that has finished — every job, or only the jobs that failed ' +
+        '(and the ones that depend on them) with failedOnly. A run still in progress cannot ' +
+        'be re-run. A run spends Actions minutes and can deploy.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        owner: ownerArg,
+        repo: repoArg,
+        runId: z.string().min(1).describe('From github_list_workflow_runs'),
+        failedOnly: z.boolean().describe('Re-run only the failed jobs (default false)').optional(),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const owner = str(args.owner);
+      const repo = str(args.repo);
+      const runId = str(args.runId);
+      const response = await auth.fetch(
+        githubScopeFor('github_rerun_workflow_run'),
+        `${repoPath(owner, repo)}/actions/runs/${encodeURIComponent(runId)}/` +
+          (args.failedOnly === true ? 'rerun-failed-jobs' : 'rerun'),
+        { method: 'POST' }
+      );
+      if (!response.ok) return errText(await describeGitHubFailure(response));
+      const url = runUrl(owner, repo, runId);
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text:
+              `Re-run of workflow run ${runId} requested` +
+              `${args.failedOnly === true ? ' (failed jobs only)' : ''}. It keeps its run id ` +
+              `and gains an attempt.\n\n[Open in GitHub](${url})`,
+          },
+        ],
+        _meta: actMeta({ id: runId, url }),
+      };
+    }
+  );
+
+  server.registerTool(
     'github_cancel_workflow_run',
     {
       title: 'GitHub · Act — Cancel a running workflow',
