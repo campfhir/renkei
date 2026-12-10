@@ -3584,6 +3584,48 @@ async function handleMistralOcr(request, response) {
 }
 
 /**
+ * The web-search connector's Responses API, stood in for (the org's
+ * web-search base URL points at /openai/v1): one search call and a cited
+ * answer, in the shape Azure returns, echoing the query so a spec can see
+ * its own words came back. A key of "bad-key" is refused as Azure refuses
+ * one, so the failure path is drawn too.
+ */
+async function handleWebSearchResponses(request, response) {
+  if (request.method !== 'POST') return error(response, 405, 'method_not_allowed');
+  if (request.headers['api-key'] === 'bad-key') {
+    return json(response, 401, {
+      error: { code: '401', message: 'Access denied due to invalid subscription key.' },
+    });
+  }
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  const query = typeof body.input === 'string' ? body.input : '';
+  return json(response, 200, {
+    status: 'completed',
+    output: [
+      { type: 'web_search_call', status: 'completed', action: { type: 'search', query } },
+      {
+        type: 'message',
+        content: [
+          {
+            type: 'output_text',
+            text: `Stub search result for: ${query}`,
+            annotations: [
+              {
+                type: 'url_citation',
+                url: 'https://example.org/stub-source',
+                title: 'Stub source',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+}
+
+/**
  * Microsoft Fabric, stood in for (the app is pointed at /fabric with
  * FABRIC_API_BASE_URL; the connect flow is the in-memory app's own fake
  * OAuth). Stateless and the same for everyone: one workspace holding a
@@ -3938,6 +3980,8 @@ const server = createServer((request, response) => {
     });
   // Mistral OCR, stood in for: the org's OCR connector points its base URL here.
   if (url.pathname === '/mistral/v1/ocr') return handleMistralOcr(request, response);
+  // The web-search connector's Responses API, stood in for.
+  if (url.pathname === '/openai/v1/responses') return handleWebSearchResponses(request, response);
   // Bitbucket, stood in for: the app is pointed here with
   // BITBUCKET_API_BASE_URL, so the picker's browsing and a project page's
   // README are exercised without the network.
