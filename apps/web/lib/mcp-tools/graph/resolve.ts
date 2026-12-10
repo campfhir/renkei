@@ -26,6 +26,10 @@ export interface DriveItemRef {
   itemId: string;
   name: string;
   webUrl: string;
+  /** A folder (or a drive's root), not a file. */
+  isFolder: boolean;
+  /** The folder holding it; empty for a drive's root. */
+  parentItemId: string;
 }
 
 export interface ItemSelector {
@@ -61,7 +65,15 @@ function itemFrom(body: Record<string, unknown>, fallbackDriveId?: string): Driv
   const parent = rec(body.parentReference);
   const driveId = str(parent.driveId) || fallbackDriveId || '';
   if (!driveId) return null;
-  return { driveId, itemId, name: str(body.name), webUrl: str(body.webUrl) };
+  return {
+    driveId,
+    itemId,
+    name: str(body.name),
+    webUrl: str(body.webUrl),
+    // Every file carries the `file` facet; a drive's root may lack `folder`.
+    isFolder: body.file === undefined,
+    parentItemId: str(parent.id),
+  };
 }
 
 /**

@@ -98,8 +98,9 @@ export async function POST(
 
   const store = getDataStore();
 
-  // Atomic single-use claim; the flip to 'completed' doubles as the busy
-  // marker (the executor's outcome overwrites result/status detail below).
+  // Atomic claim; the flip to 'completed' doubles as the busy marker (the
+  // executor's outcome overwrites result/status detail below, or gives the
+  // slot back for another send when the destination refused for now).
   const record = isUuid(slotId)
     ? await store.uploadSlots.claim(slotId, { tokenHash: hashUploadToken(token) })
     : null;
@@ -162,7 +163,9 @@ export async function POST(
       bytes: total,
       status: outcome.ok
         ? 'delivered to its destination'
-        : 'not delivered; the slot is marked failed',
+        : outcome.retryable
+          ? 'not delivered; the link takes it again until it expires'
+          : 'not delivered; the slot is marked failed',
       detail: outcome.detail,
     }
   );

@@ -70,6 +70,17 @@ export function memoryUploadSlots(tables: MemoryTables): UploadSlotStore {
       );
       return row ? uploadSlotFromRow(row) : null;
     },
+    async release(id, detail) {
+      const wanted = id;
+      const now = Date.now();
+      return (
+        tables.update(
+          'upload_slots',
+          (r) => r.id === wanted && r.status === 'completed' && r.expires_at.getTime() > now,
+          { status: 'pending', result: detail, completed_at: null }
+        ).length > 0
+      );
+    },
     async finish(id, outcome) {
       const wanted = id;
       tables.update('upload_slots', (r) => r.id === wanted, {

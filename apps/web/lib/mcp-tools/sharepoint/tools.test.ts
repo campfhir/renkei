@@ -55,6 +55,7 @@ import { registerOneDriveTools } from '../onedrive';
 import { sharepointScopeFor } from './scopes';
 import { onedriveScopeFor } from '../onedrive/scopes';
 import { oauthGraphAuth, type GraphAuth } from '../graph/graph-auth';
+import { uploadPlanFor } from '../graph/documents';
 import type { MCPToolContext } from '../common';
 
 const { grantFetch: mockGrantFetch } = jest.requireMock<{ grantFetch: jest.Mock }>(
@@ -628,6 +629,60 @@ describe('onedrive tools', () => {
 
     expect(result.isError).toBe(true);
     expect(textOf(result)).not.toContain('/api/upload/');
+  });
+});
+
+describe('where a request-upload sends its bytes', () => {
+  const folder = {
+    driveId: 'd1',
+    itemId: 'folder-1',
+    name: 'Scoring',
+    webUrl: '',
+    isFolder: true,
+    parentItemId: 'root-1',
+  };
+  const file = {
+    ...folder,
+    itemId: 'file-1',
+    name: 'Scores.xlsx',
+    isFolder: false,
+    parentItemId: 'folder-1',
+  };
+
+  it('uploads into a folder it is pointed at', () => {
+    const plan = uploadPlanFor(folder, 'new.xlsx', 'rename');
+    expect(plan.ok && plan.destination).toEqual({
+      driveId: 'd1',
+      parentItemId: 'folder-1',
+      ifNameTaken: 'rename',
+    });
+  });
+
+  it('replaces a file it is pointed at in place, asked to replace it under its own name', () => {
+    const plan = uploadPlanFor(file, 'scores.xlsx', 'replace');
+    expect(plan.ok && plan.destination).toEqual({ driveId: 'd1', replaceItemId: 'file-1' });
+  });
+
+  it('puts a file under another name beside the file it is pointed at', () => {
+    const plan = uploadPlanFor(file, 'Scores (scored).xlsx', 'replace');
+    expect(plan.ok && plan.destination).toEqual({
+      driveId: 'd1',
+      parentItemId: 'folder-1',
+      ifNameTaken: 'replace',
+    });
+  });
+
+  it('keeps the original and uploads a renamed copy when not asked to replace', () => {
+    const plan = uploadPlanFor(file, 'Scores.xlsx', 'rename');
+    expect(plan.ok && plan.destination).toEqual({
+      driveId: 'd1',
+      parentItemId: 'folder-1',
+      ifNameTaken: 'rename',
+    });
+  });
+
+  it('refuses at request time when the name is taken and ifNameTaken is fail', () => {
+    expect(uploadPlanFor(file, 'Scores.xlsx', 'fail').ok).toBe(false);
   });
 });
 
