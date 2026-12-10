@@ -19,13 +19,13 @@ import LocalStrip from '../_components/local-strip';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
 
 /**
- * One code project, laid out by how often each part is touched: the
- * repository's checkout as a strip under the header, the chats first
- * (what the page is opened for), a rail of pulls, commits, CI, services
- * and the environment beside them on a wide screen and below them on a
- * narrow one, then everything a chat project's page has — README,
- * instructions, memory, sharing. Editors change it; viewers read it and
- * start their own chats in it.
+ * One code project, a tab at a time (project-view.tsx): the chats first
+ * (what the page is opened for) under the repository's checkout as a
+ * strip; a Repository tab of pulls, commits, services, the environment
+ * and the README; then the Knowledge and Settings tabs a chat project's
+ * page has — instructions, files, memory; model, tool permissions,
+ * delete. Editors change it; viewers read it and start their own chats
+ * in it.
  *
  * The page paints as soon as the database has answered — the project,
  * its chats, its spend — and streams in the three parts that cross the

@@ -61,6 +61,8 @@ const DARK_SPECS = [
   'code-file-management.spec.ts',
   'code-notebook.spec.ts',
   'project-pulls-commits.spec.ts',
+  // Each tab of a project's page, photographed in both themes.
+  'project-tabs.spec.ts',
 ];
 
 // The tour walk (every tour, every step, a screenshot each) is a standalone
@@ -165,11 +167,14 @@ export default defineConfig({
       // A built server keeps idle connections well past Node's 5 seconds:
       // otherwise one it closes just as a spec's request reuses it fails
       // that request with ECONNRESET, which four busy workers hit now and then.
+      // The dev server starts on an emptied .next/dev (e2e/dev-server.sh):
+      // one left by an earlier run reloads every page in a loop once the
+      // source has changed under it.
       command: process.env.E2E_PREBUILT
         ? START
         : process.env.CI
           ? `pnpm build && ${START}`
-          : `pnpm dev -p ${MEMORY_PORT}`,
+          : `bash e2e/dev-server.sh ${MEMORY_PORT}`,
       url: `${MEMORY_BASE_URL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 300_000,

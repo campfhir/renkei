@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Refine, a dialog over a project's About section: the draft on the left,
+ * Refine, a dialog over a project's instructions (its Knowledge tab): the draft on the left,
  * the model's rewrite on the right (asked for the moment the dialog
  * opens), and a prompt at the bottom whose own Try again button sits
  * inside the field, so it is never taken for Accept, which closes the

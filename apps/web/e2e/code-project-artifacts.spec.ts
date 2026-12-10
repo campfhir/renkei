@@ -50,9 +50,9 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
  * aborts a navigation sent in the middle of it; the second one lands.
  */
 async function openProject(page: Page, projectId: string): Promise<void> {
-  await page.goto(`/code/${projectId}`).catch(async (error: unknown) => {
+  await page.goto(`/code/${projectId}?tab=knowledge`).catch(async (error: unknown) => {
     if (!String(error).includes('ERR_ABORTED')) throw error;
-    await page.goto(`/code/${projectId}`);
+    await page.goto(`/code/${projectId}?tab=knowledge`);
   });
 }
 

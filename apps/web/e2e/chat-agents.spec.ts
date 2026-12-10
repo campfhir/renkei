@@ -132,7 +132,7 @@ test('a project’s Team panel adds one of your agents and takes it off again', 
     });
     expect(project.status(), await project.text()).toBe(201);
     const { projectId } = await project.json();
-    await page.goto(`/chat/projects/${projectId}`);
+    await page.goto(`/chat/projects/${projectId}?tab=settings`);
 
     const team = page.getByRole('main').locator('[data-project-team]');
     await expect(team.getByText('Add the agents that work on this project')).toBeVisible();

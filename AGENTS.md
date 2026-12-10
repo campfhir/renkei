@@ -171,7 +171,11 @@ screenshot, a phone-width pass); its form's rules are
   whose pages reload in a loop (`page.goto` waiting on navigation after
   navigation, `✓ Compiled` over and over in its log) is running on a
   stale `.next/dev` — typically after files moved or dependencies changed
-  under it: stop it, delete `apps/web/.next/dev`, start again. `next dev`
+  under it. The suite's own server starts on an emptied one
+  (`e2e/dev-server.sh`), so this is a server still up from before the
+  change, reused: stop it and run again. Two runs at once share one
+  server and its stubs, and the first to finish takes them down under
+  the other: run one at a time. `next dev`
   also reloads every page when its environment changes, so a value the
   server needs is named in `playwright.config.ts`, never set at boot.
 - **The tour walk is standalone.** `coach-marks-walk.spec.ts` walks every

@@ -3,9 +3,9 @@
 /**
  * The sections that make a project a code project, in two pieces the
  * page places by how often they are touched (project-view.tsx lays them
- * out): `CodeRepoStrip`, a one-line strip under the header, and
- * `CodeRail`, the column of cards beside the chats on a wide screen and
- * below them on a narrow one.
+ * out): `CodeRepoStrip`, a one-line strip over the chats on the Chats
+ * tab, and `CodeRail`, the cards of the Repository tab, two abreast on a
+ * wide screen and one stack on a narrow one.
  *
  * The strip is the repository (fixed when the project was made — this page is
  * about the repository as a whole, so it carries no branch picker, or

@@ -85,8 +85,8 @@ test.describe('Code project services', () => {
     const main = page.getByRole('main');
     const pagePath = `/code/${ids.projectId}/services`;
 
-    // ── The project page: a card in the rail after the chats, before the environment ──
-    await page.goto(`/code/${ids.projectId}`);
+    // ── The project page's Repository tab: a card before the environment ──
+    await page.goto(`/code/${ids.projectId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });
@@ -95,7 +95,7 @@ test.describe('Code project services', () => {
     });
     const headings = await main.getByRole('heading', { level: 2 }).allTextContents();
     const at = (name: string) => headings.findIndex((text) => text.startsWith(name));
-    expect(at('Services')).toBeGreaterThan(at('Chats in this project'));
+    expect(at('Services')).toBeGreaterThan(at('Commits'));
     expect(at('Environment')).toBeGreaterThan(at('Services'));
     await expect(card.getByText(/^None yet · \d+ allowed images/)).toBeVisible();
     await expect(card.getByText('None running')).toBeVisible();

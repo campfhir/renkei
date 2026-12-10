@@ -13,6 +13,7 @@ import {
   refinedUnsaved,
   saveBody,
   shouldAskNow,
+  showsSaved,
   type AboutAction,
   type AboutState,
 } from './project-about.model';
@@ -39,23 +40,24 @@ const PROPOSAL = {
   instructions: '# Hiring\n\nYou help run interview loops. Be warm and direct.',
 };
 
-describe('the About form', () => {
-  it('has nothing to save until something changes, and never an empty name', () => {
+describe('the project page’s two Saves', () => {
+  it('each part has nothing to save until it changes, and one changing leaves the other alone', () => {
     const state = start();
-    expect(canSave(state)).toBe(false);
-    expect(canSave(fold(state, { type: 'fieldTyped', field: 'description', value: 'Loops' }))).toBe(
-      true
-    );
-    expect(canSave(fold(state, { type: 'fieldTyped', field: 'name', value: '  ' }))).toBe(false);
+    expect(canSave(state, 'description')).toBe(false);
+    expect(canSave(state, 'instructions')).toBe(false);
+    const typed = fold(state, { type: 'fieldTyped', field: 'description', value: 'Loops' });
+    expect(canSave(typed, 'description')).toBe(true);
+    expect(canSave(typed, 'instructions')).toBe(false);
   });
 
-  it('sends the fields trimmed, with an emptied description or instructions as none', () => {
+  it('a Save sends its own part alone, trimmed, an emptied one as none', () => {
     const state = fold(
       start(),
-      { type: 'fieldTyped', field: 'name', value: ' Hiring 2027 ' },
+      { type: 'fieldTyped', field: 'description', value: ' Loops ' },
       { type: 'fieldTyped', field: 'instructions', value: '   ' }
     );
-    expect(saveBody(state)).toEqual({ name: 'Hiring 2027', description: null, instructions: null });
+    expect(saveBody(state, 'description')).toEqual({ description: 'Loops' });
+    expect(saveBody(state, 'instructions')).toEqual({ instructions: null });
   });
 
   it('a code project starts with its standing brief in the field, unsaved', () => {
@@ -64,31 +66,56 @@ describe('the About form', () => {
       defaultInstructions: 'You are a developer.',
     });
     expect(state.fields.instructions).toBe('You are a developer.');
-    expect(isDirty(state)).toBe(true);
+    expect(isDirty(state, 'instructions')).toBe(true);
   });
 
-  it('once saved, is clean again with what the server stored', () => {
+  it('once saved, a part is clean with what the server stored and says Saved', () => {
     const state = fold(
       start(),
       { type: 'fieldTyped', field: 'description', value: ' Loops ' },
       { type: 'saveStarted' },
-      { type: 'saved', at: 5 }
+      { type: 'saved', part: 'description', at: 5 }
     );
-    expect(isDirty(state)).toBe(false);
+    expect(isDirty(state, 'description')).toBe(false);
     expect(state.saved.description).toBe('Loops');
     expect(state.savedAt).toBe(5);
+    expect(showsSaved(state, 'description')).toBe(true);
+    expect(showsSaved(state, 'instructions')).toBe(false);
+  });
+
+  it('saving the description keeps instructions typed on the other tab, still unsaved', () => {
+    const state = fold(
+      start(),
+      { type: 'fieldTyped', field: 'instructions', value: 'a draft' },
+      { type: 'fieldTyped', field: 'description', value: 'Loops' },
+      { type: 'saveStarted' },
+      { type: 'saved', part: 'description', at: 5 }
+    );
+    expect(state.fields.instructions).toBe('a draft');
+    expect(canSave(state, 'instructions')).toBe(true);
+  });
+
+  it('typing after a save stops saying Saved', () => {
+    const state = fold(
+      start(),
+      { type: 'fieldTyped', field: 'instructions', value: 'new' },
+      { type: 'saveStarted' },
+      { type: 'saved', part: 'instructions', at: 5 },
+      { type: 'fieldTyped', field: 'instructions', value: 'newer' }
+    );
+    expect(showsSaved(state, 'instructions')).toBe(false);
   });
 
   it('a refused save keeps the edits and says why', () => {
     const state = fold(
       start(),
-      { type: 'fieldTyped', field: 'name', value: 'X' },
+      { type: 'fieldTyped', field: 'instructions', value: 'X' },
       { type: 'saveStarted' },
       { type: 'saveFailed', error: 'Only editors can change this project.' }
     );
-    expect(state.fields.name).toBe('X');
+    expect(state.fields.instructions).toBe('X');
     expect(state.saveError).toBe('Only editors can change this project.');
-    expect(canSave(state)).toBe(true);
+    expect(canSave(state, 'instructions')).toBe(true);
   });
 
   it('the header rename saves the name alone, and a refused one puts the old name back', () => {
@@ -100,9 +127,12 @@ describe('the About form', () => {
     const renamed = fold(typed, { type: 'renameSaved', name: 'Hiring 2027', at: 1 });
     expect(renamed.saved.name).toBe('Hiring 2027');
     expect(renamed.fields.description).toBe('Loops');
-    expect(isDirty(renamed)).toBe(true);
+    expect(isDirty(renamed, 'description')).toBe(true);
     const refused = fold(typed, { type: 'renameFailed', error: 'No' });
     expect(refused.fields.name).toBe('Hiring');
+    expect(refused.renameError).toBe('No');
+    expect(refused.saveError).toBeNull();
+    expect(fold(refused, { type: 'renameCancelled' }).renameError).toBeNull();
   });
 });
 
@@ -208,9 +238,13 @@ describe('Refine', () => {
     expect(state.saved.instructions).toBe('help w/ hiring. be nice');
     expect(state.refine.open).toBe(false);
     expect(refinedUnsaved(state)).toBe(true);
-    expect(canSave(state)).toBe(true);
-    expect(saveBody(state).instructions).toBe(PROPOSAL.instructions);
-    const saved = fold(state, { type: 'saveStarted' }, { type: 'saved', at: 9 });
+    expect(canSave(state, 'instructions')).toBe(true);
+    expect(saveBody(state, 'instructions')).toEqual({ instructions: PROPOSAL.instructions });
+    const saved = fold(
+      state,
+      { type: 'saveStarted' },
+      { type: 'saved', part: 'instructions', at: 9 }
+    );
     expect(refinedUnsaved(saved)).toBe(false);
   });
 
@@ -236,7 +270,7 @@ describe('Refine', () => {
     );
     expect(state.fields.instructions).toBe('help w/ hiring. be nice');
     expect(state.refine.proposal).toBeNull();
-    expect(isDirty(state)).toBe(false);
+    expect(isDirty(state, 'instructions')).toBe(false);
   });
 
   it('an answer that lands after Cancel is dropped', () => {

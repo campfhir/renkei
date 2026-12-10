@@ -56,6 +56,12 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: 'changed',
+        title: 'Project pages show one tab at a time',
+        detail:
+          'A project, in chat or in code, now opens on its chats, with Repository, Knowledge and Settings each on a tab of its own. Instructions, files and memory are under Knowledge; the description, team, model and tools are under Settings.',
+      },
+      {
+        kind: 'changed',
         title: 'A fresh briefing can be asked for once an hour',
         detail:
           "Home's button for updating your briefing now has a refresh arrow, and is not shown for an hour after a briefing is written. The briefings due at your set times are written as before.",
