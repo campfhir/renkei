@@ -42,9 +42,10 @@ import {
 } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import ExternalLink from '@/components/external-link';
+import LocalTime from '@/components/local-time';
 import type { CompactionProgress, SubagentProgress } from '@/lib/chat/stream-events';
 import { segment, type Segment, type ToolResult, type WorkStep } from '@/lib/chat/segment';
-import { promptText } from '@/lib/chat/copy-text';
+import { briefingCarried, promptText } from '@/lib/chat/copy-text';
 import { imageArtifactFor } from '@/lib/chat/image-artifact';
 import type {
   AttachmentView,
@@ -421,6 +422,35 @@ function CompactionCard({ progress }: { progress: CompactionProgress }) {
   );
 }
 
+/**
+ * Over a message sent from Home: its briefing went to the assistant with
+ * it. The person did not type that and it is not shown as their words, so
+ * it is said, the way a tool call is, and opens to what was sent.
+ */
+function BriefingCarried({ briefing }: { briefing: { written: string | null; text: string } }) {
+  return (
+    <details className="chat-fold max-w-[85%]">
+      <summary title="The briefing on your Home page was given to the assistant with this message.">
+        <Icon path={ICONS.home} className="h-3.5 w-3.5" />
+        Your Home briefing was included
+        <Icon path={ICONS.chevron} className="chat-fold-chevron h-3.5 w-3.5 text-gray-400" />
+      </summary>
+      <div className="text-gray-600 dark:text-gray-400">
+        <p className="text-xs">
+          What the assistant was given beside your words
+          {briefing.written ? (
+            <>
+              , as it was written <LocalTime at={briefing.written} />
+            </>
+          ) : null}
+          .
+        </p>
+        <p className="mt-2 whitespace-pre-wrap break-words">{briefing.text}</p>
+      </div>
+    </details>
+  );
+}
+
 function UserMessage({
   message,
   actions,
@@ -431,8 +461,10 @@ function UserMessage({
   // The attachment excerpts ride inside the prompt for the model; the
   // person sees the chips instead.
   const text = promptText(message);
+  const briefing = briefingCarried(message);
   return (
     <div className="group flex flex-col items-end">
+      {briefing ? <BriefingCarried briefing={briefing} /> : null}
       <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-blue-600 px-4 py-2.5 text-sm text-white">
         <Markdown text={text} variant="user" />
         {message.attachments.length > 0 ? (

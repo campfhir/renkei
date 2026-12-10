@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-10',
     entries: [
       {
+        kind: 'added',
+        title: 'A chat can read your briefing, and says when it was given one',
+        detail:
+          'In a regular chat the assistant can now read your Home briefing when you ask what is on your plate or what your day holds. A message sent from Home shows a small line over it, Your Home briefing was included, which opens to what the assistant was given beside your words.',
+      },
+      {
         kind: 'changed',
         title: 'A fresh briefing can be asked for once an hour',
         detail:

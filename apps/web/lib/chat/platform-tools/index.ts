@@ -8,9 +8,9 @@
  * Two tiers, the way connector tools have (tool-surface.ts):
  *
  * - **Offered on every turn**: a link to anywhere in the app
- *   (navigation.ts), the person's own usage (usage.ts), and reading and
- *   changing their preferences (preferences.ts). Small, and the ones a
- *   person asks for in passing.
+ *   (navigation.ts), the person's own usage (usage.ts), reading and
+ *   changing their preferences (preferences.ts), and their Home briefing
+ *   (briefing.ts). Small, and the ones a person asks for in passing.
  * - **Behind find_tools** (`deferred`): the organization's usage, for
  *   operators; listing the person's projects and making a chat project or
  *   a code project (projects.ts); and
@@ -20,13 +20,16 @@
  *
  * A tool that could only fail is not built: organization usage without
  * the operator role, a code project without code workspaces and a git
- * host connection that can clone, push and open pull requests.
+ * host connection that can clone, push and open pull requests, the
+ * briefing outside a regular chat or for someone who has none.
  */
 
 import { sandboxWorkspacesEnabled } from '@renkei/sandbox-client';
 import { codeProjectProviderAccess } from '@/lib/code/access';
 import { CODE_HOSTS } from '@/lib/code/create-project';
+import { briefingOn } from '@/lib/briefing/read';
 import type { LocalTool, LocalToolContext } from '../local-tools';
+import { myBriefingTool } from './briefing';
 import { navigationTools } from './navigation';
 import { preferenceTools } from './preferences';
 import { chatProjectTool, codeProjectTool, listProjectsTool, type CodeHost } from './projects';
@@ -41,6 +44,8 @@ export interface PlatformToolOptions {
   operator: boolean;
   /** The git hosts this person can make a code project on; empty withholds the tool. */
   codeHosts: readonly CodeHost[];
+  /** A regular chat of someone who has a Home briefing. */
+  briefing: boolean;
 }
 
 /** The tools for these options — pure, for the turn and for the catalog of names alike. */
@@ -49,6 +54,7 @@ export function platformToolsFor(options: PlatformToolOptions): LocalTool[] {
     ...navigationTools(),
     myUsageTool(),
     ...preferenceTools(),
+    ...(options.briefing ? [myBriefingTool()] : []),
     ...(options.operator ? [orgUsageTool()] : []),
     listProjectsTool(),
     chatProjectTool(),
@@ -71,11 +77,28 @@ export async function codeHostsFor(subject: string): Promise<CodeHost[]> {
   }
 }
 
+/**
+ * Whether this turn may read the person's briefing: a regular chat (no
+ * project, not temporary) of someone whose briefing is on. A read that
+ * fails withholds the tool for the turn rather than failing the turn.
+ */
+export async function briefingFor(
+  context: Pick<LocalToolContext, 'subject' | 'projectId' | 'temporary'>
+): Promise<boolean> {
+  if (context.projectId || context.temporary) return false;
+  try {
+    return await briefingOn(context.subject);
+  } catch {
+    return false;
+  }
+}
+
 export async function platformTools(
-  context: Pick<LocalToolContext, 'subject' | 'roles'>
+  context: Pick<LocalToolContext, 'subject' | 'roles' | 'projectId' | 'temporary'>
 ): Promise<LocalTool[]> {
   return platformToolsFor({
     operator: isOperator(context),
     codeHosts: await codeHostsFor(context.subject),
+    briefing: await briefingFor(context),
   });
 }

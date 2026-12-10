@@ -166,6 +166,9 @@ export async function briefingPromptBlocks(subject: string): Promise<LlmContentB
   return [
     {
       type: 'text',
+      // The opening tag is what the thread knows a briefing by
+      // (lib/chat/copy-text.ts's `carriesBriefing`): it shows the person
+      // a mark that their message took this with it.
       text:
         `<attachment name="Home briefing" kind="briefing" written="${view.generatedAt ?? ''}">\n` +
         'The briefing on the person\u2019s home page when they wrote this message, put together ' +
@@ -174,4 +177,34 @@ export async function briefingPromptBlocks(subject: string): Promise<LlmContentB
         `${text}\n</attachment>`,
     },
   ];
+}
+
+/** What a chat's model is told when it asks for the person's briefing (renkei_my_briefing). */
+export type BriefingForChat =
+  | { state: 'off' }
+  | { state: 'none-yet' }
+  | { state: 'quiet'; generatedAt: string | null }
+  | { state: 'written'; generatedAt: string | null; text: string };
+
+/**
+ * The person's latest briefing for a chat that asks for it: the same words
+ * a message sent from Home carries. It reads what is there and never asks
+ * for a new one to be written.
+ */
+export async function briefingForChat(subject: string): Promise<BriefingForChat> {
+  const view = await readBriefing(subject);
+  if (!view.enabled) return { state: 'off' };
+  if (!view.document) return { state: 'none-yet' };
+  if (isQuietBriefing(view.document)) return { state: 'quiet', generatedAt: view.generatedAt };
+  return {
+    state: 'written',
+    generatedAt: view.generatedAt,
+    text: briefingAsText(view.document),
+  };
+}
+
+/** Whether this person has a briefing at all: on for them, and for the organization. */
+export async function briefingOn(subject: string): Promise<boolean> {
+  const prefs = await getBriefingPrefs(subject);
+  return prefs.enabled && (await briefingsAllowed());
 }
