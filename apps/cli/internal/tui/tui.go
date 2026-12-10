@@ -41,6 +41,11 @@ type Options struct {
 	// its id; Resume finds one by its resume code.
 	NewChat func(ctx context.Context) (string, error)
 	Resume  func(ctx context.Context, code string) (string, error)
+	// Latest is the version the server hands out (asked at most once a
+	// day); Update replaces this command with it and answers the version
+	// now on disk. Either may be nil.
+	Latest func(ctx context.Context) string
+	Update func(ctx context.Context) (string, error)
 }
 
 // Code is a chat's resume code: the head of its id.
@@ -81,12 +86,20 @@ type model struct {
 	bad    bool
 	// offLine says why the machine is off the line, when it is.
 	offLine string
+	// newer is the version the server hands out, when it is not this one;
+	// updated is the version /update put on disk.
+	newer, updated string
 
 	// overlay is what covers the thread: "", "help", "models" or "queue".
 	overlay string
 	pick    int
 	// offers are Tab's completions, shown until the next key.
 	offers []string
+	// suggested is the command picked in the list over the box while a
+	// /command is typed.
+	suggested int
+	// sent is what Up and Down recall.
+	sent history
 
 	input  textarea.Model
 	scroll viewport.Model
@@ -123,7 +136,7 @@ func newModel(ctx context.Context, options Options) *model {
 }
 
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.load(""), m.loadModels(), m.watch(), m.spin.Tick)
+	return tea.Batch(m.load(""), m.loadModels(), m.watch(), m.latest(), m.spin.Tick)
 }
 
 // busy: a reply is running, or about to; a message sent now waits its turn.
@@ -205,6 +218,23 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 		}
 	case chatMsg:
 		return m.onChat(message)
+	case latestMsg:
+		m.newer = ""
+		if latest := string(message); latest != "" && latest != m.options.Version && m.options.Version != "dev" {
+			m.newer = latest
+		}
+	case updatedMsg:
+		if message.err != nil {
+			m.fail("Not updated: %s.", message.err)
+			return nil
+		}
+		m.newer = ""
+		if message.version == m.options.Version {
+			m.say("renkei %s is already the version the server hands out.", m.options.Version)
+			return nil
+		}
+		m.updated = message.version
+		m.say("Updated to renkei %s. It starts the next time you run renkei: /exit, then renkei resume %s.", message.version, Code(m.options.Chat.ChatID))
 	case lineMsg:
 		m.offLine = ""
 		if !message.Connected {
@@ -238,6 +268,13 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 		return nil
 	}
 	m.thread.Load(message.messages, message.following)
+	var earlier []string
+	for _, each := range m.thread.Messages {
+		if text := each.Text(); each.Kind == "prompt" && text != "" {
+			earlier = append(earlier, text)
+		}
+	}
+	m.sent.seed(earlier)
 	m.drawn = map[string]string{}
 	// A reply was already running when the chat was opened.
 	if active := message.chat.ActiveTurn; active != nil && m.turn == "" && message.following == "" {
@@ -392,21 +429,45 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	case "enter":
+		if picked := m.suggestion(); picked != nil && "/"+picked.name != strings.TrimSpace(m.input.Value()) {
+			// The list's pick, not the letters typed so far.
+			if picked.args != "" {
+				m.input.SetValue("/" + picked.name + " ")
+				m.input.MoveToEnd()
+				return nil
+			}
+			m.input.SetValue("/" + picked.name)
+		}
 		return m.submit()
 	case "tab":
+		if picked := m.suggestion(); picked != nil {
+			m.input.SetValue("/" + picked.name + " ")
+			m.input.MoveToEnd()
+			return nil
+		}
 		m.complete()
 		return nil
 	case "up":
-		// A trackpad or wheel over the full screen arrives as arrow keys
-		// (macOS's Terminal and iTerm2 do this when nothing asks for the
-		// mouse): past the box's first line, Up scrolls the thread.
+		if listed := suggestions(m.input.Value()); len(listed) > 0 {
+			m.suggested = (m.suggested - 1 + len(listed)) % len(listed)
+			return nil
+		}
+		// On the box's first line, Up is the shell's: the message before.
 		if m.input.Line() == 0 {
-			m.scroll.ScrollUp(1)
+			if entry, ok := m.sent.up(m.input.Value()); ok {
+				m.recall(entry)
+			}
 			return nil
 		}
 	case "down":
-		if m.input.Line() >= m.input.LineCount()-1 {
-			m.scroll.ScrollDown(1)
+		if listed := suggestions(m.input.Value()); len(listed) > 0 {
+			m.suggested = (m.suggested + 1) % len(listed)
+			return nil
+		}
+		if m.sent.walking() && m.input.Line() >= m.input.LineCount()-1 {
+			if entry, ok := m.sent.down(); ok {
+				m.recall(entry)
+			}
 			return nil
 		}
 	case "ctrl+o":
@@ -418,7 +479,30 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+v":
 		return m.run("paste", "")
 	}
-	return m.typeInto(press)
+	before := m.input.Value()
+	command := m.typeInto(press)
+	if m.input.Value() != before {
+		// What was recalled is now being changed: it is the person's own.
+		m.sent.leave()
+		m.suggested = 0
+	}
+	return command
+}
+
+// recall puts an earlier message in the box, the cursor at its end.
+func (m *model) recall(entry string) {
+	m.input.SetValue(entry)
+	m.input.MoveToEnd()
+}
+
+// suggestion is the command picked in the list over the box, or nil
+// when no list is shown.
+func (m *model) suggestion() *command {
+	listed := suggestions(m.input.Value())
+	if len(listed) == 0 {
+		return nil
+	}
+	return &listed[min(m.suggested, len(listed)-1)]
 }
 
 // decisionOf is the answer a key gives a tool's ask, empty for a key
@@ -517,6 +601,10 @@ func (m *model) complete() {
 
 func (m *model) submit() tea.Cmd {
 	text := strings.TrimSpace(m.input.Value())
+	m.suggested = 0
+	if text != "" && m.editing == "" {
+		m.sent.add(text)
+	}
 	if name, rest, ok := typed(text); ok {
 		m.input.Reset()
 		return m.run(name, rest)
@@ -604,6 +692,8 @@ func (m *model) run(name, rest string) tea.Cmd {
 		}
 		m.sending = true
 		return m.send(sending{compact: true})
+	case "update":
+		return m.update()
 	case "stop":
 		if m.turn == "" {
 			m.say("Nothing is running.")

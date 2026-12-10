@@ -411,7 +411,7 @@ func TestPageUpFromTheNewestLineScrollsTheThreadAndItStaysThere(t *testing.T) {
 	}
 }
 
-func TestAMacsShiftPageKeysAndTheTrackpadScrollTheThread(t *testing.T) {
+func TestAMacsShiftPageKeysScrollTheThread(t *testing.T) {
 	m := longThread(t)
 	press(m, "shift+pgup")
 	if m.scroll.AtBottom() {
@@ -421,22 +421,104 @@ func TestAMacsShiftPageKeysAndTheTrackpadScrollTheThread(t *testing.T) {
 	if !m.scroll.AtBottom() {
 		t.Fatal("Shift+PgDn did not come back down")
 	}
-	// The Terminal and iTerm2 send a trackpad's scroll as Up and Down.
-	press(m, "up", "up")
-	if m.scroll.AtBottom() {
-		t.Fatal("the trackpad's Up did not scroll the thread")
-	}
 	press(m, "shift+home")
 	if !m.scroll.AtTop() {
 		t.Fatal("Shift+Home did not go to the top")
 	}
 }
 
-func TestUpMovesWithinAMessageOfSeveralLinesBeforeItScrolls(t *testing.T) {
+func TestUpBringsBackEarlierMessagesAndDownTheDraft(t *testing.T) {
+	m := longThread(t)
+	press(m, "up")
+	if got := m.input.Value(); got != "message 39" {
+		t.Fatalf("Up in an empty box: %q, not the chat's last message", got)
+	}
+	press(m, "up")
+	if got := m.input.Value(); got != "message 38" {
+		t.Fatalf("Up again: %q", got)
+	}
+	press(m, "down", "down")
+	if got := m.input.Value(); got != "" {
+		t.Fatalf("Down past the newest gives back the empty box, not %q", got)
+	}
+	// What was being typed is kept while walking back.
+	write(m, "half typed")
+	press(m, "up", "down")
+	if got := m.input.Value(); got != "half typed" {
+		t.Fatalf("the draft came back as %q", got)
+	}
+	if !m.scroll.AtBottom() {
+		t.Fatal("the arrows moved the thread")
+	}
+}
+
+func TestWhatIsSentHereIsRecalledFirst(t *testing.T) {
+	m := longThread(t)
+	write(m, "/thinking on")
+	press(m, "enter")
+	press(m, "up")
+	if got := m.input.Value(); got != "/thinking on" {
+		t.Fatalf("Up after a command: %q", got)
+	}
+}
+
+func TestUpMovesWithinAMessageOfSeveralLinesBeforeRecalling(t *testing.T) {
 	m := longThread(t)
 	write(m, "first line\nsecond line")
 	press(m, "up")
-	if !m.scroll.AtBottom() || m.input.Line() != 0 {
-		t.Fatalf("Up should have moved to the box's first line (line %d)", m.input.Line())
+	if got := m.input.Value(); got != "first line\nsecond line" || m.input.Line() != 0 {
+		t.Fatalf("Up should have moved to the box's first line (line %d, %q)", m.input.Line(), got)
+	}
+	press(m, "up")
+	if got := m.input.Value(); got != "message 39" {
+		t.Fatalf("Up on the first line: %q", got)
+	}
+}
+
+func TestTypingASlashListsTheCommandsToPickFrom(t *testing.T) {
+	m := opened(t)
+	write(m, "/co")
+	if drawn := m.View().Content; !strings.Contains(drawn, "/compact") || strings.Contains(drawn, "/model") {
+		t.Fatalf("/co should list /compact alone:\n%s", drawn)
+	}
+	write(m, "/")
+	press(m, "down", "down")
+	if picked := m.suggestion(); picked == nil || picked.name != commands[2].name {
+		t.Fatalf("Down twice picked %v", picked)
+	}
+	// Enter on a command that takes words puts it in the box for them.
+	write(m, "/at")
+	press(m, "enter")
+	if got := m.input.Value(); got != "/attach " {
+		t.Fatalf("Enter on /attach: %q", got)
+	}
+	// One that takes none runs.
+	write(m, "/he")
+	press(m, "enter")
+	if m.overlay != "help" {
+		t.Fatal("Enter on /help did not open it")
+	}
+}
+
+func TestANewerVersionIsOfferedAndUpdateSaysWhenItStarts(t *testing.T) {
+	m := opened(t)
+	m.Update(latestMsg("2.0.0"))
+	if drawn := m.View().Content; !strings.Contains(drawn, "renkei 2.0.0 is available") || !strings.Contains(drawn, "/update") {
+		t.Fatalf("the newer version is not offered:\n%s", drawn)
+	}
+	write(m, "/upd")
+	press(m, "enter")
+	m.Update(updatedMsg{version: "2.0.0"})
+	drawn := m.View().Content
+	if strings.Contains(drawn, "is available") || !strings.Contains(drawn, "Updated to renkei 2.0.0") {
+		t.Fatalf("after /update:\n%s", drawn)
+	}
+}
+
+func TestTheSameVersionIsNotOffered(t *testing.T) {
+	m := opened(t)
+	m.Update(latestMsg("test"))
+	if strings.Contains(m.View().Content, "is available") {
+		t.Fatal("this very version was offered")
 	}
 }

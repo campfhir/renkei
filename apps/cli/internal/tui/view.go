@@ -203,6 +203,8 @@ func plural(count int) string {
 	return "s"
 }
 
+const suggestionsShown = 8
+
 // waiting is what sits between the thread and the box: the reply in
 // progress, the queue, the files attached, the news, Tab's offers.
 func (m *model) waiting() []string {
@@ -227,6 +229,9 @@ func (m *model) waiting() []string {
 		}
 		lines = append(lines, good.Render("+ "+strings.Join(names, ", "))+faint.Render(" · /detach drops"))
 	}
+	if m.newer != "" {
+		lines = append(lines, good.Render("renkei "+m.newer+" is available")+faint.Render(" (this is "+m.options.Version+") · /update installs it"))
+	}
 	if m.offLine != "" {
 		lines = append(lines, failing.Render("Off the line: "+m.offLine+"; trying again. Tools cannot run here until it is back."))
 	}
@@ -236,6 +241,26 @@ func (m *model) waiting() []string {
 			look = failing
 		}
 		lines = append(lines, look.Render(lipgloss.NewStyle().Width(m.width).Render(m.notice)))
+	}
+	if listed := suggestions(m.input.Value()); len(listed) > 0 {
+		picked := min(m.suggested, len(listed)-1)
+		// No more than suggestionsShown rows, moving with the pick.
+		first := min(max(picked-suggestionsShown+1, 0), max(len(listed)-suggestionsShown, 0))
+		for at, each := range listed {
+			if at < first || at >= first+suggestionsShown {
+				continue
+			}
+			name := "/" + each.name
+			if each.args != "" {
+				name += " " + each.args
+			}
+			line := fmt.Sprintf("  %-28s %s", name, each.does)
+			if at == picked {
+				lines = append(lines, strong.Render(lipgloss.NewStyle().MaxWidth(m.width).Render("›"+line[1:])))
+				continue
+			}
+			lines = append(lines, faint.Render(lipgloss.NewStyle().MaxWidth(m.width).Render(line)))
+		}
 	}
 	if len(m.offers) > 0 {
 		lines = append(lines, faint.Render(lipgloss.NewStyle().Width(m.width).Render(strings.Join(m.offers, "  "))))
@@ -300,10 +325,12 @@ func (m *model) helpText() string {
 		"",
 		"  Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line.",
 		"  While a reply runs, what you send is queued behind it.",
-		"  Tab completes a /command or an @file of this folder.",
-		"  PgUp and PgDn (on a Mac, Shift+Fn+Up and Shift+Fn+Down), Shift+Up and",
-		"  Shift+Down, or the trackpad scroll the thread; Shift+Home and Shift+End",
-		"  go to its top and bottom.",
+		"  Up and Down bring back what you sent before, as a shell's do.",
+		"  Typing / lists the commands: Up and Down pick one, Tab or Enter takes it.",
+		"  Tab completes an @file of this folder.",
+		"  PgUp and PgDn (on a Mac, Shift+Fn+Up and Shift+Fn+Down), or Shift+Up",
+		"  and Shift+Down, scroll the thread; Shift+Home and Shift+End go to its",
+		"  top and bottom.",
 		"  Drag an image into the terminal, or /paste one, to attach it.",
 		"",
 		faint.Render("Esc closes this."),

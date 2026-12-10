@@ -10,7 +10,7 @@
  * into a terminal has no session to show.
  */
 
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface CliDownload {
@@ -52,4 +52,34 @@ export async function availableCliDownloads(): Promise<CliDownload[]> {
     })
   );
   return found.filter((download) => download !== null);
+}
+
+/** What a running command is told about the builds here (`GET /api/cli/version`). */
+export interface CliRelease {
+  /** The version the builds are, as build.sh was given it; null with no builds here. */
+  version: string | null;
+  /** Each build's SHA-256, hex, by its file name: `renkei update` checks it before replacing itself. */
+  sha256: Record<string, string>;
+}
+
+/**
+ * Reads `version` and `SHA256SUMS`, which build.sh writes beside the
+ * builds. Lines naming a file that is not one of the downloads are left
+ * out.
+ */
+export function parseCliRelease(version: string | null, sums: string | null): CliRelease {
+  const sha256: Record<string, string> = {};
+  for (const line of (sums ?? '').split('\n')) {
+    const match = /^([0-9a-f]{64}) [ *]?(\S+)$/.exec(line.trim());
+    if (match && CLI_DOWNLOADS.some((download) => download.file === match[2])) {
+      sha256[match[2]] = match[1];
+    }
+  }
+  return { version: version?.trim() || null, sha256 };
+}
+
+export async function cliRelease(): Promise<CliRelease> {
+  const read = (name: string) => readFile(path.join(cliDistDir(), name), 'utf8').catch(() => null);
+  const [version, sums] = await Promise.all([read('version'), read('SHA256SUMS')]);
+  return parseCliRelease(version, sums);
 }

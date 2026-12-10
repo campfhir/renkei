@@ -133,6 +133,9 @@ const PUBLIC: Record<string, string> = {
   'api/cli/downloads/[file]/route.ts':
     'the renkei command’s builds: the same files for everybody, holding nothing of this ' +
     'organization, fetched by an install line that has no session (lib/cli/downloads.ts)',
+  'api/cli/version/route.ts':
+    'which version the renkei command’s builds here are, and their checksums: the same for ' +
+    'everybody, asked by the command before it is signed in too (lib/cli/downloads.ts)',
   // Protocol discovery documents. Public by specification.
   'api/mcp/.well-known/oauth-authorization-server/route.ts': 'RFC 8414 metadata, public by spec',
   'api/mcp/.well-known/oauth-protected-resource/route.ts': 'RFC 9728 metadata, public by spec',

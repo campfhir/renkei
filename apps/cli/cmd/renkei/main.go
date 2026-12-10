@@ -32,6 +32,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/charmbracelet/x/term"
 
@@ -44,6 +45,7 @@ import (
 	"github.com/campfhir/renkei/apps/cli/internal/transcript"
 	"github.com/campfhir/renkei/apps/cli/internal/tui"
 	"github.com/campfhir/renkei/apps/cli/internal/turn"
+	"github.com/campfhir/renkei/apps/cli/internal/update"
 )
 
 // version is set when a release is built (-ldflags -X main.version=…).
@@ -65,6 +67,7 @@ renkei --plain              the chat as plain lines instead of the full screen
 renkei login --server <url> sign this machine in: accept it in your browser
 renkei login --code         the same on a remote machine: type the code the page shows
 renkei logout               forget the sign-in
+renkei update               replace this command with the version the server hands out
 renkei version`
 
 // quit ends the command with a message for the person and a failing exit.
@@ -451,6 +454,9 @@ func (s *session) chat() error {
 		return quitf("The server refused this machine: %s", line.Why)
 	}
 	say(dim("On the line: " + root))
+	if latest := latestVersion(s.ctx, client.Server, false); update.Offered(version, latest) && !s.fullScreen() {
+		say(dim("renkei " + latest + " is available (this is " + version + "). Run: renkei update"))
+	}
 	chatID, err := s.chatFor(client, projectID)
 	if err != nil {
 		return err
@@ -468,6 +474,8 @@ func (s *session) chat() error {
 		return tui.Run(s.ctx, tui.Options{
 			Chat: chat.Client{API: client, ChatID: chatID},
 			Root: root, Server: client.Server, Version: version,
+			Latest:  func(ctx context.Context) string { return latestVersion(ctx, client.Server, false) },
+			Update:  func(ctx context.Context) (string, error) { return applyUpdate(ctx, client.Server) },
 			NewChat: func(ctx context.Context) (string, error) { return newChat(ctx, client, projectID) },
 			Resume: func(ctx context.Context, code string) (string, error) {
 				chatID, _, err := resumed(ctx, client, projectID, code)
@@ -493,6 +501,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if exe, err := update.Executable(); err == nil {
+		update.Tidy(exe)
+	}
 	ctx, end := context.WithCancel(context.Background())
 	defer end()
 	s := &session{args: parsed, input: readLines(os.Stdin), ctx: ctx}
@@ -512,6 +523,13 @@ func run() error {
 		say(help)
 	case "version":
 		say("renkei " + version)
+		if server := store.Read().Server; server != "" {
+			if latest := latestVersion(ctx, server, true); update.Offered(version, latest) {
+				say(server + " hands out " + latest + ". Run: renkei update")
+			}
+		}
+	case "update":
+		return selfUpdate(ctx)
 	case "login":
 		return s.login()
 	case "logout":
@@ -529,4 +547,69 @@ func main() {
 		}
 		os.Exit(1)
 	}
+}
+
+// latestVersion is the version the server hands out: what it said last,
+// asked again once a day, or now when fresh. A server that cannot be
+// reached in a moment is asked another time; nothing waits on it.
+func latestVersion(ctx context.Context, server string, fresh bool) string {
+	stored := store.Read()
+	if !fresh && !update.Due(stored.UpdateCheckedAt, time.Now()) && stored.Server == server {
+		return stored.UpdateSeen
+	}
+	ctx, done := context.WithTimeout(ctx, 3*time.Second)
+	defer done()
+	release, err := update.Check(ctx, server)
+	if err != nil {
+		return stored.UpdateSeen
+	}
+	stored = store.Read()
+	stored.UpdateCheckedAt, stored.UpdateSeen = time.Now(), release.Version
+	_ = store.Write(stored)
+	return release.Version
+}
+
+// applyUpdate replaces this command with the server's build, and says
+// which version it now is.
+func applyUpdate(ctx context.Context, server string) (string, error) {
+	release, err := update.Check(ctx, server)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("the server could not be asked: %w", err)
+	case release.Version == "":
+		return "", errors.New("the server has no builds to hand out")
+	case release.Version == version:
+		return version, nil
+	}
+	exe, err := update.Executable()
+	if err != nil {
+		return "", err
+	}
+	if err := update.Apply(ctx, server, release, exe); err != nil {
+		return "", err
+	}
+	stored := store.Read()
+	stored.UpdateCheckedAt, stored.UpdateSeen = time.Now(), release.Version
+	_ = store.Write(stored)
+	return release.Version, nil
+}
+
+func selfUpdate(ctx context.Context) error {
+	server := store.Read().Server
+	if server == "" {
+		return quit("Sign in first, so renkei knows which server to update from: renkei login")
+	}
+	if version == update.Dev {
+		say("This renkei was built from a checkout (dev); it will be replaced with " + server + "’s build.")
+	}
+	now, err := applyUpdate(ctx, server)
+	switch {
+	case err != nil:
+		return quitf("Not updated: %s.", err)
+	case now == version:
+		say("renkei " + version + " is already the version " + server + " hands out.")
+	default:
+		say("Updated renkei " + version + " → " + now + ".")
+	}
+	return nil
 }

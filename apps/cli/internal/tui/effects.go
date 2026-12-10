@@ -61,6 +61,13 @@ type (
 		err    error
 	}
 	lineMsg machine.Line
+	// latestMsg is the version the server hands out; updatedMsg how
+	// /update went: the version now on disk, or why it is not.
+	latestMsg  string
+	updatedMsg struct {
+		version string
+		err     error
+	}
 )
 
 // sending is one thing to start a turn with: a message, the resending of
@@ -231,5 +238,28 @@ func (m *model) another(code, what string) tea.Cmd {
 			chatID, err = options.Resume(ctx, code)
 		}
 		return chatMsg{chatID: chatID, what: what, err: err}
+	}
+}
+
+// latest asks which version the server hands out, when it can be asked.
+func (m *model) latest() tea.Cmd {
+	options, ctx := m.options, m.ctx
+	if options.Latest == nil {
+		return nil
+	}
+	return func() tea.Msg { return latestMsg(options.Latest(ctx)) }
+}
+
+// update replaces the command on disk with the server's build.
+func (m *model) update() tea.Cmd {
+	options, ctx := m.options, m.ctx
+	if options.Update == nil {
+		m.fail("This renkei cannot update itself.")
+		return nil
+	}
+	m.say("Updating renkei…")
+	return func() tea.Msg {
+		version, err := options.Update(ctx)
+		return updatedMsg{version: version, err: err}
 	}
 }

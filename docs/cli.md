@@ -15,6 +15,7 @@ renkei resume 1a2b3c4d      carry on the chat with that resume code
 renkei -p "run the tests"   one message, then exit (also after resume <code>)
 renkei --plain              the chat as plain lines instead of the full screen
 renkei logout
+renkei update               replace the command with the server's build
 renkei version
 ```
 
@@ -57,15 +58,21 @@ The message box does what the page's does, less voice:
 | `/compact`                           |        | fold the older part of the chat into a summary             |
 | `/stop`                              | Esc    | stop the reply                                             |
 | `/new`, `/resume <code>`             |        | another chat of this folder                                |
+| `/update`                            |        | replace the command with the server's build                |
 | `/help`, `/exit`                     | Ctrl+D |                                                            |
 
-Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. PgUp
-and PgDn scroll the thread, and stay where they leave it while a reply
-streams in below; a Mac's terminals keep plain Fn+Up and Fn+Down for
-their own scrollback, so the Shift, Ctrl and Alt forms scroll too, as do
-Shift+Up and Shift+Down, Shift+Home and Shift+End (top and bottom), and
-a trackpad (which those terminals send as Up and Down: past the box's
-first or last line they scroll the thread). A
+Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. Up
+and Down are a shell's: on the box's first line Up brings back the
+message before (the chat's earlier prompts, then what was sent here,
+commands included), keeping what was being typed to come back to with
+Down (`internal/tui/history.go`). Typing `/` lists the commands that
+begin with what is typed, with what each does; Up and Down pick one, Tab
+takes it, and Enter takes it too — running it, or leaving it in the box
+for a command that takes words. PgUp and PgDn scroll the thread, and
+stay where they leave it while a reply streams in below; a Mac's
+terminals keep plain Fn+Up and Fn+Down for their own scrollback, so the
+Shift, Ctrl and Alt forms scroll too, as do Shift+Up and Shift+Down, and
+Shift+Home and Shift+End (top and bottom). A
 message sent while a reply runs is queued behind it, on the server,
 where the page shows it too; whichever of the two is open sends it when
 the reply ends. Tab completes a `/command` or an `@file` of the folder —
@@ -99,6 +106,26 @@ Windows, each for x86-64 and ARM64 — and the web image's build runs it
 A server with no builds beside it (a dev server) says so on the card.
 CI builds the six on every run and keeps them as the run's `renkei-cli`
 artifact (`.github/workflows/ci.yml`, job `cli`).
+
+## Staying up to date
+
+The command knows its version (`renkei version`; `build.sh` stamps it
+with the version it is given, the image build with the app's), and the
+server says which version its builds are: `build.sh` writes `version`
+and `SHA256SUMS` beside them, and `GET /api/cli/version` answers both,
+without a sign-in, like the downloads (`apps/web/lib/cli/downloads.ts`).
+The command asks at most once a day (remembered in `cli.json`, three
+seconds at most, never holding up the start) and, when the server hands
+out any other version — newer or older, since the command speaks that
+server's API — says so: a line under the thread with `/update`, or a
+line at the start with `--plain`. `renkei update` and `/update` download
+the build for the machine from the signed-in server, check it against
+the server's SHA-256, and rename it over the running file
+(`internal/update`); the new one starts at the next run. Windows will
+not overwrite a running program, so the old file is moved aside and
+removed at the next start. A command built from a checkout says `dev`
+and is never offered an update, though `renkei update` still replaces
+it on request.
 
 ## Signing in
 
