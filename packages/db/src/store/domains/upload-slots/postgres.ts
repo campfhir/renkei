@@ -67,6 +67,16 @@ export function postgresUploadSlots(db: () => Kysely<DB>): UploadSlotStore {
         .executeTakeFirst();
       return row ? uploadSlotFromRow(row) : null;
     },
+    async release(slotId, detail) {
+      const result = await db()
+        .updateTable('upload_slots')
+        .set({ status: 'pending', result: detail, completed_at: null })
+        .where('id', '=', slotId)
+        .where('status', '=', 'completed')
+        .where('expires_at', '>', sql<Date>`NOW()`)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0) > 0;
+    },
     async finish(slotId, outcome) {
       await db()
         .updateTable('upload_slots')

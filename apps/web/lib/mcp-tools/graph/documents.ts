@@ -758,10 +758,11 @@ export function registerDocumentTools(
         `folder; selectors naming a FILE (a pasted link to it) mean its folder, and ` +
         `with ifNameTaken "replace" and that file's own name the bytes replace that ` +
         `file in place as a new version (same link, sharing and history). ` +
-        `Returns a short-lived single-use endpoint; send the raw bytes there ` +
+        `Returns a short-lived endpoint; send the raw bytes there ` +
         `(curl with the Authorization header, or the returned browser link). Handles ` +
-        `large files via Graph upload sessions. Never generate file content as a tool ` +
-        `argument.`,
+        `large files via Graph upload sessions. If the file is locked or Microsoft is busy, ` +
+        `send the same bytes again until the endpoint expires. Never generate file content ` +
+        `as a tool argument.`,
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         ...selector,

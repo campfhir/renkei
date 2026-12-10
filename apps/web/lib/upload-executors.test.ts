@@ -74,6 +74,7 @@ import {
   executeUpload,
   finalizeUploadSlot,
   completeUploadSlot,
+  retryableDriveError,
   type UploadSlotRow,
 } from './upload-executors';
 
@@ -328,7 +329,8 @@ describe('replacing a drive file in place', () => {
 
     expect(outcome.ok).toBe(false);
     expect(outcome.detail).toContain('Nothing was saved');
-    expect(outcome.detail).toContain('request a new upload');
+    expect(outcome.detail).toContain('send the file again');
+    expect(outcome.retryable).toBe(true);
   });
 });
 
@@ -674,7 +676,7 @@ describe('fileshare-file', () => {
 const SLOT_ID = '00000000-0000-4000-8000-000000000001';
 
 /** A memory data store holding one claimed slot, as the route leaves it before finishing. */
-async function storeWithClaimedSlot() {
+async function storeWithClaimedSlot(expiresAt = new Date(Date.now() + 60_000)) {
   const store = createMemoryDataStore();
   await store.seed({
     upload_slots: [
@@ -689,7 +691,7 @@ async function storeWithClaimedSlot() {
         content_type: 'application/pdf',
         max_bytes: '1024',
         status: 'completed',
-        expires_at: new Date(Date.now() + 60_000),
+        expires_at: expiresAt,
       },
     ],
   });
@@ -723,6 +725,54 @@ describe('finalizeUploadSlot', () => {
       status: 'failed',
       result: 'no good',
     });
+  });
+});
+
+describe('a drive refusal for now gives the slot back', () => {
+  it('takes the same endpoint again after a lock, a rate limit or an outage', async () => {
+    const store = await storeWithClaimedSlot();
+
+    const outcome = await finalizeUploadSlot(
+      { id: SLOT_ID },
+      { ok: false, retryable: true, detail: 'Locked (423).' }
+    );
+
+    expect(outcome.retryable).toBe(true);
+    expect(outcome.detail).toContain('takes the file again until it expires');
+    expect(await store.uploadSlots.get(SLOT_ID)).toMatchObject({
+      status: 'pending',
+      result: 'Locked (423).',
+      completedAt: null,
+    });
+    // Its bearer claims it once more.
+    expect(await store.uploadSlots.claim(SLOT_ID, { tokenHash: 'hash' })).not.toBeNull();
+  });
+
+  it('is spent after all when it expired while the file was being sent', async () => {
+    const store = await storeWithClaimedSlot(new Date(Date.now() - 1000));
+
+    const outcome = await finalizeUploadSlot(
+      { id: SLOT_ID },
+      { ok: false, retryable: true, detail: 'Locked (423).' }
+    );
+
+    expect(outcome).toEqual({ ok: false, retryable: false, detail: 'Locked (423).' });
+    expect(await store.uploadSlots.get(SLOT_ID)).toMatchObject({ status: 'failed' });
+  });
+
+  it.each([
+    ['The file is checked out or locked by someone else (423).', true],
+    ['Graph is rate limiting (429); try again shortly.', true],
+    ['Graph is temporarily unavailable (503); try again shortly.', true],
+    ['Microsoft Graph answered 409', true],
+    ['Microsoft Graph answered 502', true],
+    ['graph.microsoft.com timed out after 120000ms', true],
+    ['Could not reach graph.microsoft.com', true],
+    ['Not found (404) — it may have been moved, renamed or deleted.', false],
+    ['Graph refused (403) — the grant likely lacks the needed scope.', false],
+    ['The drive is out of storage (507).', false],
+  ])('%s → retryable %s', (error, expected) => {
+    expect(retryableDriveError(error)).toBe(expected);
   });
 });
 

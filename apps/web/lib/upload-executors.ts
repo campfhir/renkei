@@ -62,6 +62,12 @@ export interface UploadSlotRow {
 export interface UploadOutcome {
   ok: boolean;
   detail: string;
+  /**
+   * The destination refused for now (a locked file, a rate limit, an
+   * outage), not for good: the slot is given back for another send until
+   * it expires, instead of being spent.
+   */
+  retryable?: boolean;
 }
 
 function destinationOf(slot: UploadSlotRow): Record<string, unknown> {
@@ -202,12 +208,32 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
  * or Word, or a check-out), not a fault here, and a fresh request is needed
  * because the slot is spent.
  */
-function driveRefusal(error: string): string {
-  if (!error.includes('(423)')) return `${error} Nothing was saved.`;
-  return (
-    `${error} Nothing was saved: the file is open in a desktop Office app or checked ` +
-    'out. Once it is closed or checked in, request a new upload; or upload under another name.'
-  );
+function driveRefusal(error: string): UploadOutcome {
+  const retryable = retryableDriveError(error);
+  if (!error.includes('(423)')) {
+    return { ok: false, retryable, detail: `${error} Nothing was saved.` };
+  }
+  return {
+    ok: false,
+    retryable,
+    detail:
+      `${error} Nothing was saved: the file is open in a desktop Office app or checked ` +
+      'out. Once it is closed or checked in, send the file again; or upload under another name.',
+  };
+}
+
+/**
+ * Whether a drive's refusal may pass on a later send of the same bytes: a
+ * lock (423), an edit that crossed this one (409), a rate limit (429), the
+ * service failing (5xx) or no answer at all. A 404, 403 or a taken name
+ * will say the same again, so the slot is spent on those.
+ */
+export function retryableDriveError(error: string): boolean {
+  // A full drive (507) stays full for longer than a slot lives.
+  if (/\b507\b/.test(error)) return false;
+  if (/\((409|423|429|5\d\d)\)/.test(error)) return true;
+  if (/Graph answered (409|5\d\d)\b/.test(error)) return true;
+  return /timed out|Could not reach|try again/i.test(error);
 }
 
 async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
@@ -238,7 +264,7 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
       payload,
       slot.content_type || 'application/octet-stream'
     );
-    if (!uploaded.ok) return { ok: false, detail: driveRefusal(uploaded.error) };
+    if (!uploaded.ok) return driveRefusal(uploaded.error);
     return {
       ok: true,
       detail: `Uploaded "${str(uploaded.body.name) || slot.filename}" — itemId: ${str(uploaded.body.id)}.`,
@@ -255,10 +281,7 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
     { lane: 'interactive' }
   );
   if (!uploaded.ok) {
-    return {
-      ok: false,
-      detail: driveRefusal(str(rec(uploaded.err).message) || 'Graph upload session failed.'),
-    };
+    return driveRefusal(str(rec(uploaded.err).message) || 'Graph upload session failed.');
   }
   return {
     ok: true,
@@ -540,8 +563,20 @@ export async function finalizeUploadSlot(
   slot: { id: string },
   outcome: UploadOutcome
 ): Promise<UploadOutcome> {
-  await getDataStore().uploadSlots.finish(slot.id, outcome);
-  return outcome;
+  const store = getDataStore();
+  if (
+    !outcome.ok &&
+    outcome.retryable &&
+    (await store.uploadSlots.release(slot.id, outcome.detail))
+  ) {
+    return {
+      ...outcome,
+      detail: `${outcome.detail} The same upload endpoint takes the file again until it expires.`,
+    };
+  }
+  await store.uploadSlots.finish(slot.id, { ok: outcome.ok, detail: outcome.detail });
+  // Expired while it was being sent: spent after all.
+  return outcome.retryable ? { ...outcome, retryable: false } : outcome;
 }
 
 /** executeUpload, then finalizeUploadSlot — the common case for both callers. */
@@ -555,17 +590,17 @@ export async function completeUploadSlot(
 export async function executeUpload(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const outcome = await dispatchUpload(slot, bytes);
   if (!outcome.ok) {
-    logger.warn(
-      '{actor}\'s upload of "{filename}" to {kind} failed; the slot is finished as failed: {detail}',
-      {
-        component: 'upload-executors',
-        ...(await whoIs(slot.subject)),
-        slotId: slot.id,
-        filename: slot.filename,
-        kind: slot.kind,
-        detail: outcome.detail,
-      }
-    );
+    logger.warn('{actor}\'s upload of "{filename}" to {kind} failed; {next}: {detail}', {
+      component: 'upload-executors',
+      ...(await whoIs(slot.subject)),
+      slotId: slot.id,
+      filename: slot.filename,
+      kind: slot.kind,
+      next: outcome.retryable
+        ? 'the slot takes the file again until it expires'
+        : 'the slot is finished as failed',
+      detail: outcome.detail,
+    });
   }
   return outcome;
 }

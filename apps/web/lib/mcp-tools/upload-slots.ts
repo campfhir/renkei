@@ -12,7 +12,8 @@
  * it never appears in server logs).
  *
  * The slot id in the URL is non-secret; only the sha256 of the bearer is
- * stored. The POST's conditional claim makes each slot single-use.
+ * stored. The POST's conditional claim makes each slot single-use, except
+ * that a drive's refusal for now gives it back until it expires.
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -39,6 +40,15 @@ export type UploadSlotKind =
   | 'fileshare-file'
   | 'onbase-document'
   | 'webex-attachment';
+
+/**
+ * The kinds whose executor tells a refusal for now from one for good
+ * (upload-executors.ts): their slot is given back on the first, so the
+ * same endpoint takes the file again until it expires.
+ */
+export function retriesRefusals(kind: UploadSlotKind): boolean {
+  return kind === 'sharepoint-document' || kind === 'onedrive-document';
+}
 
 export function hashUploadToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -105,7 +115,7 @@ export async function createUploadSlot(
   const url = `${base.replace(/\/$/, '')}/api/upload/${uploadId}`;
   const minutes = Math.round(UPLOAD_SLOT_TTL_MS / 60_000);
   const instructions = [
-    `Upload endpoint ready for "${file.filename}" (id ${uploadId}); single-use, expires in ${minutes} minutes, up to ${readableByteSize(maxBytes)}.`,
+    `Upload endpoint ready for "${file.filename}" (id ${uploadId}); ${retriesRefusals(kind) ? `expires in ${minutes} minutes. It takes the file once; if the destination refuses for now (a locked file, a rate limit), send the same bytes the same way again before it expires` : `single-use, expires in ${minutes} minutes`}, up to ${readableByteSize(maxBytes)}.`,
     'Send the RAW file bytes (not base64) one of these ways:',
     `- From a shell: curl -sS -X POST --data-binary @'${file.filename}' -H 'Authorization: Bearer ${token}' '${url}'` +
       (maxBytes > direct ? ` (a file up to ${readableByteSize(direct)})` : ''),
@@ -216,7 +226,11 @@ export function registerUploadStatusTool(server: McpServer, context: MCPToolCont
         ...(slot.result ? [slot.result] : []),
         ...(slot.status === 'receiving' ? ['The file is arriving in parts.'] : []),
         ...(slot.status === 'pending' && !expired
-          ? ['Waiting for the bytes — POST them to the endpoint from the request step.']
+          ? [
+              slot.result
+                ? `The last send did not go through; send the bytes again the same way before ${slot.expiresAt.toISOString()}.`
+                : 'Waiting for the bytes — POST them to the endpoint from the request step.',
+            ]
           : []),
       ];
       return { content: [{ type: 'text' as const, text: lines.join('\n') }] };

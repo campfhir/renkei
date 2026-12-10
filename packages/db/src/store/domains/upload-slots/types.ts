@@ -58,6 +58,14 @@ export interface UploadSlotStore {
   receive(slotId: string, tokenHash: string): Promise<UploadSlotRecord | null>;
   /** The slot, if it is `receiving` and this is its bearer's hash: what each part proves. */
   receiving(slotId: string, tokenHash: string): Promise<UploadSlotRecord | null>;
+  /**
+   * Gives a claimed slot back after its destination refused for a while
+   * (a locked file, a rate limit): `pending` again with the refusal as its
+   * result, so its bearer may send the file again until the same expiry.
+   * Only a claimed (`completed`), unexpired slot; true when it was given
+   * back, false when it had expired meanwhile or is not claimed.
+   */
+  release(slotId: string, detail: string): Promise<boolean>;
   /** Records the outcome: `completed` or `failed`, with its detail, finished now. */
   finish(slotId: string, outcome: { ok: boolean; detail: string }): Promise<void>;
   /** Replaces the destination (OnBase's staging reference rides it). */
