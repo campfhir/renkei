@@ -21,6 +21,7 @@ import {
   type ChatMessageInsert,
   type ChatTurnInsert,
   type DataStore,
+  type SentTurn,
 } from '@renkei/db';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
@@ -256,12 +257,53 @@ export interface StartTurnInput {
    */
   kind?: 'prompt' | 'note' | 'decision';
   /**
+   * The id the client gave this send, the same on every retry of it: a
+   * send whose id already opened a turn is answered with that turn, and
+   * nothing is posted again (chat_turns.send_id).
+   */
+  sendId?: string | null;
+  /**
    * The agent the person addressed this message to (@-mention in the
    * composer, agent-asks.ts): the chat hands it the task without asking
    * again. Ignored unless the person may ask that agent.
    */
   addressedAgentId?: string | null;
   defer?: (task: () => Promise<void>) => void;
+}
+
+/** A send's id as a client gives it: a UUID, else none. */
+export function sendIdOf(value: unknown): string | null {
+  return typeof value === 'string' && isUuid(value) ? value.toLowerCase() : null;
+}
+
+/** The turn as its send was first answered: the person's last prompt row and the reply's. */
+function startedOf(sent: SentTurn): StartedTurn | null {
+  const replyAt = sent.messages.findIndex((message) => message.role === 'assistant');
+  const prompts = sent.messages.slice(0, replyAt < 0 ? sent.messages.length : replyAt);
+  const user = prompts.findLast((message) => message.role === 'user');
+  const reply = replyAt < 0 ? undefined : sent.messages[replyAt];
+  if (!user || !reply) return null;
+  return {
+    turnId: sent.turnId,
+    userMessageId: user.id,
+    userMessageSeq: user.seq,
+    userMessageCreatedAt: user.createdAt.toISOString(),
+    assistantMessageId: reply.id,
+  };
+}
+
+/**
+ * What a send already started, when its id opened a turn of the chat: a
+ * retry after its answer was lost (a dropped connection, a server
+ * restarting) gets the same answer, and the client follows that reply.
+ */
+export async function startedForSend(
+  chatId: string,
+  sendId: string | null | undefined
+): Promise<StartedTurn | null> {
+  if (!sendId) return null;
+  const sent = await getDataStore().chatThreads.turnForSend(chatId, sendId);
+  return sent ? startedOf(sent) : null;
 }
 
 /**
@@ -278,15 +320,18 @@ async function openSendTurn(input: {
   attachmentIds: string[];
 }): Promise<
   Result<
-    {
-      turnId: string;
-      userMessageId: string;
-      userMessageSeq: number;
-      userMessageCreatedAt: string;
-      assistantMessageId: string;
-      assistantSeq: number;
-      assistantCreatedAt: Date;
-    },
+    | {
+        turnId: string;
+        userMessageId: string;
+        userMessageSeq: number;
+        userMessageCreatedAt: string;
+        assistantMessageId: string;
+        assistantSeq: number;
+        assistantCreatedAt: Date;
+        replay?: undefined;
+      }
+    /** Another try of the same send opened the turn first: its answer. */
+    | { replay: StartedTurn },
     'ALREADY_RUNNING' | 'CONTENT_KEY'
   >
 > {
@@ -316,6 +361,13 @@ async function openSendTurn(input: {
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
+      // Two tries of one send at once: the other opened it.
+      const sendId = input.turn.sendId;
+      const sent = sendId
+        ? await getDataStore().chatThreads.turnForSend(input.turn.chatId, sendId)
+        : null;
+      const replay = sent ? startedOf(sent) : null;
+      if (replay) return ok({ replay });
       return err('ALREADY_RUNNING' as const, { message: 'A reply is already in progress.' });
     }
     throw error;
@@ -346,6 +398,22 @@ export async function startChatTurn(
   const access = await resolveChatAccess(input.session.subject, input.chatId);
   if (!access) return err('NOT_FOUND' as const);
   if (access.role !== 'owner') return err('FORBIDDEN' as const);
+  // Asked before anything that could refuse it: the retry of a send that
+  // did start gets its reply back, not "a reply is already in progress".
+  const replay = await startedForSend(access.chat.id, input.sendId);
+  if (replay) {
+    logger.info(
+      '{actor} sent a message again that had already started a reply in the chat "{chat}"; they were answered with that reply and nothing was posted twice',
+      {
+        component: 'chat/start-turn',
+        ...(await whoIs(input.session.subject)),
+        chatId: access.chat.id,
+        chat: access.chat.title || 'New chat',
+        turnId: replay.turnId,
+      }
+    );
+    return ok(replay);
+  }
   if (
     (await getDataStore().chatThreads.countRunningForOwner(input.session.subject)) >=
     MAX_RUNNING_TURNS_PER_SUBJECT
@@ -451,6 +519,7 @@ export async function startChatTurn(
         chatId: chat.id,
         llmModelId: llm.modelConfigId,
         thinkingBudget,
+        sendId: input.sendId ?? null,
         // For a process that resumes this turn after this one is gone
         // (turn-recovery.ts): the session's roles, the voice flag and the zone.
         runner: {
@@ -486,6 +555,7 @@ export async function startChatTurn(
       attachmentIds: (input.attachmentIds ?? []).filter(isUuid),
     });
     if (!opened.ok) return err(opened.err.type);
+    if (opened.val.replay) return ok(opened.val.replay);
     await touchChat(chat.id, {
       titleIfMissing: deriveTitle(text || 'Attachment'),
       // The switch is sticky: the chat remembers the model it last used.

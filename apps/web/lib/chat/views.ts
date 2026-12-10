@@ -294,6 +294,12 @@ export type QueuedSend = (
    * the machine wins a tie.
    */
   from?: 'machine';
+  /**
+   * The id it goes out with (chat_turns.send_id), drawn when it was
+   * queued: whoever sends it — this page, another, the CLI — names the
+   * same id, so it starts one turn however many try.
+   */
+  sendId?: string;
 };
 
 export interface ChatListItem {

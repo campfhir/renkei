@@ -9,8 +9,9 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { chatRequestContext, jsonError } from '@/lib/chat/route-support';
+import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { startCompactionTurn } from '@/lib/chat/compaction';
+import { sendIdOf } from '@/lib/chat/start-turn';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
@@ -23,9 +24,12 @@ export async function POST(
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
 
+  // `sendId`: the client's id for this /compact, the same on a retry.
+  const body = await readJsonBody(request);
   const started = await startCompactionTurn({
     session: { subject: session.subject, roles: session.roles },
     chatId,
+    sendId: sendIdOf(body.sendId),
   });
   if (!started.ok) {
     switch (started.err.type) {

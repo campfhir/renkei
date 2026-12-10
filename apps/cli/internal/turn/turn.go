@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/campfhir/renkei/apps/cli/internal/api"
+	"github.com/campfhir/renkei/apps/cli/internal/sendid"
 	"github.com/campfhir/renkei/apps/cli/internal/sse"
 	"github.com/campfhir/renkei/apps/cli/internal/transcript"
 )
@@ -32,12 +33,38 @@ type End struct {
 	Error   string
 }
 
-const reconnect = time.Second
+const (
+	reconnect = time.Second
+	// sendTries is how many times a send is posted while the server
+	// cannot be reached, a growing pause apart, before it is given up.
+	sendTries = 4
+)
+
+// start posts the message, again while the server cannot be reached
+// (no answer, or a 5xx): every try names the same id, so one that did
+// reach the server and lost its answer starts one turn, not two.
+func start(ctx context.Context, client *api.Client, chatID, text string) (api.Answer, error) {
+	body := map[string]string{"text": text, "sendId": sendid.New()}
+	var sent api.Answer
+	var err error
+	for try := 1; ; try++ {
+		sent, err = client.Request(ctx, "POST", "/api/chat/chats/"+chatID+"/turns", body)
+		down := err != nil || sent.Status >= 500
+		if !down || try == sendTries || ctx.Err() != nil {
+			return sent, err
+		}
+		select {
+		case <-time.After(reconnect * time.Duration(try)):
+		case <-ctx.Done():
+			return sent, ctx.Err()
+		}
+	}
+}
 
 // Run sends the message and follows its turn to the end. stop is done
 // when the person stops the turn (Ctrl-C).
 func Run(ctx context.Context, stop <-chan struct{}, client *api.Client, chatID, text string, io IO) End {
-	sent, err := client.Request(ctx, "POST", "/api/chat/chats/"+chatID+"/turns", map[string]string{"text": text})
+	sent, err := start(ctx, client, chatID, text)
 	if err != nil {
 		return End{Error: err.Error()}
 	}

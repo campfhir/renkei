@@ -728,6 +728,7 @@ export interface ChatTurns {
   output_tokens: Generated<number>;
   resume_count: Generated<number>;
   runner: Json | null;
+  send_id: string | null;
   stage: string | null;
   stage_at: Timestamp | null;
   started_at: Generated<Timestamp>;

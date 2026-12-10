@@ -199,6 +199,8 @@ export const chatClient = {
       voice?: boolean;
       /** The agent the message is addressed to (the composer's @-mention). */
       agentId?: string | null;
+      /** The send's id, the same on every try of it (chat_turns.send_id). */
+      sendId?: string;
     }
   ) =>
     sendJsonFull<StartedTurn & { code?: string }>(`${base()}/chats/${chatId}/turns`, 'POST', {
@@ -223,6 +225,7 @@ export const chatClient = {
       attachmentIds: string[];
       llmModelId?: string | null;
       voice?: boolean;
+      sendId?: string;
     }
   ) =>
     sendJsonFull<StartedTurn & { fromSeq: number; removedArtifactIds: string[]; code?: string }>(
@@ -305,8 +308,13 @@ export const chatClient = {
     ),
 
   /** Force a compaction pass now — /compact, or "compact this chat" picked from the prompt picker. */
-  compact: (chatId: string) =>
-    sendJsonFull<{ turnId: string; code?: string }>(`${base()}/chats/${chatId}/compact`, 'POST'),
+  /** Start a compaction pass; `sendId` is the same on every try of it. */
+  compact: (chatId: string, sendId?: string) =>
+    sendJsonFull<{ turnId: string; code?: string }>(
+      `${base()}/chats/${chatId}/compact`,
+      'POST',
+      sendId ? { sendId } : undefined
+    ),
 
   streamUrl: (chatId: string, turnId: string) => `${base()}/chats/${chatId}/turns/${turnId}/stream`,
   /** The chat's watch (`…/watch`, lib/chat/watch.ts): a local chat hears of its machine there. */

@@ -21,6 +21,7 @@ async function insertTurn(db: Kysely<DB>, turn: ChatTurnInsert): Promise<string>
       thinking_budget: turn.thinkingBudget,
       runner:
         turn.runner === null || turn.runner === undefined ? null : JSON.stringify(turn.runner),
+      send_id: turn.sendId ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -53,6 +54,32 @@ async function insertMessage(
 export function postgresChatTurnEngine(db: () => Kysely<DB>): ChatTurnEngineStore {
   return {
     createTurn: (turn) => insertTurn(db(), turn),
+    async turnForSend(chatId, sendId) {
+      const turn = await db()
+        .selectFrom('chat_turns')
+        .select(['id', 'status'])
+        .where('chat_id', '=', chatId)
+        .where('send_id', '=', sendId)
+        .executeTakeFirst();
+      if (!turn) return null;
+      const rows = await db()
+        .selectFrom('chat_messages')
+        .select(['id', 'seq', 'role', 'kind', 'created_at'])
+        .where('turn_id', '=', turn.id)
+        .orderBy('seq')
+        .execute();
+      return {
+        turnId: turn.id,
+        status: turn.status,
+        messages: rows.map((row) => ({
+          id: row.id,
+          seq: row.seq,
+          role: row.role,
+          kind: row.kind,
+          createdAt: date(row.created_at),
+        })),
+      };
+    },
     async openTurn(input) {
       return db()
         .transaction()

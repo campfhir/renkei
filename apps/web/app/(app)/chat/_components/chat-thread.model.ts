@@ -49,14 +49,14 @@ export function lastQueueId(queue: QueuedSend[]): number {
 
 export type ThreadSendAction =
   /** A message held behind the running turn; `id` is drawn by the component. */
-  | { type: 'messageQueued'; id: number; input: ComposerSubmit }
-  | { type: 'compactQueued'; id: number }
+  | { type: 'messageQueued'; id: number; sendId: string; input: ComposerSubmit }
+  | { type: 'compactQueued'; id: number; sendId: string }
   /**
    * A Send the server refused because a turn was already running — one the
    * page had not heard of: the message waits first in line, under the id it
    * had if it came out of the queue.
    */
-  | { type: 'sendHeld'; id: number; input: ComposerSubmit }
+  | { type: 'sendHeld'; id: number; sendId: string; input: ComposerSubmit }
   | { type: 'queuedRemoved'; id: number }
   | { type: 'queueCleared' }
   /** The oldest held send went out. */
@@ -86,15 +86,23 @@ export function threadSendReducer(
     case 'messageQueued':
       return {
         ...state,
-        queue: [...state.queue, { id: action.id, kind: 'message', input: action.input }],
+        queue: [
+          ...state.queue,
+          { id: action.id, kind: 'message', input: action.input, sendId: action.sendId },
+        ],
       };
     case 'compactQueued':
-      return { ...state, queue: [...state.queue, { id: action.id, kind: 'compact' }] };
+      return {
+        ...state,
+        queue: [...state.queue, { id: action.id, kind: 'compact', sendId: action.sendId }],
+      };
     case 'sendHeld':
+      // The id it was sent with stays: if that send did start a turn, the
+      // next try is answered with it rather than posting it again.
       return {
         ...state,
         queue: [
-          { id: action.id, kind: 'message', input: action.input },
+          { id: action.id, kind: 'message', input: action.input, sendId: action.sendId },
           ...state.queue.filter((item) => item.id !== action.id),
         ],
       };
@@ -288,6 +296,30 @@ export function queueView(queue: QueuedSend[]): QueuedComposerItem[] {
 }
 
 /** What a Send asks the server for (the client adds the browser's time zone). */
+/**
+ * A send that may have reached the server without its answer coming
+ * back — no answer at all, or a server down or restarting — rather than
+ * one the server refused.
+ */
+export function answerLost(status: number): boolean {
+  return status === 0 || status >= 500;
+}
+
+/** A send whose answer was lost: what it asked (`request`, serialized), and its id. */
+export interface LostSend {
+  request: string;
+  sendId: string;
+}
+
+/**
+ * The id a send goes out with: the same as a lost try of the same request
+ * (the person pressing Send again on what is still in the box), so a try
+ * that did reach the server is not posted twice; else `fresh`.
+ */
+export function sendIdFor(lost: LostSend | null, request: string, fresh: string): string {
+  return lost?.request === request ? lost.sendId : fresh;
+}
+
 export function turnRequest(
   input: ComposerSubmit,
   modelId: string | null

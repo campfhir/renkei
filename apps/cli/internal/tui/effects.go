@@ -81,6 +81,8 @@ type (
 // sending is one thing to start a turn with: a message, the resending of
 // a prompt (with new words when text is set), or a compaction pass.
 type sending struct {
+	// id is what the server knows this send by, the same on every try.
+	id          string
 	text        string
 	attachments []thread.Attachment
 	resend      string
@@ -162,11 +164,11 @@ func (m *model) send(what sending) tea.Cmd {
 		var err error
 		switch {
 		case what.compact:
-			turnID, err = client.Compact(ctx)
+			turnID, err = client.Compact(ctx, what.id)
 		case what.resend != "":
-			turnID, err = client.Resend(ctx, what.resend, what.text)
+			turnID, err = client.Resend(ctx, what.id, what.resend, what.text)
 		default:
-			turnID, err = client.Send(ctx, what.text, what.attachments)
+			turnID, err = client.Send(ctx, what.id, what.text, what.attachments)
 		}
 		if err == nil && turnID == "" {
 			err = errors.New("the server started no reply")

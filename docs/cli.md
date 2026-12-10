@@ -221,8 +221,15 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   or the line is back), the chat is read again and what the server has
   replaces what was on screen, whatever happened here meanwhile. The
   held messages join the server's queue after what it holds, and the
-  machine's go out first. A message held while the CLI is closed is
-  lost; the queue on the server is not.
+  machine's go out first, held or queued, each under the id it was
+  first sent with (`sendId`, drawn once per message: `internal/sendid`).
+  A send that reached the server but whose answer was lost is therefore
+  answered with the turn it already started, never posted twice; plain
+  mode (`-p` and the prompt) posts a message up to four times while the
+  server cannot be reached, under one id. When the watch drops, the
+  queue it last said is not trusted: what is held waits for the reopened
+  watch to say again what the server holds. A message held while the CLI
+  is closed is lost; the queue on the server is not.
 - **The page's Files tab** (`internal/tools/page.go`, `internal/watch`).
   The project page lists, reads and saves the folder through the same
   line, with calls of its own that belong to no chat: `fs_list` (a

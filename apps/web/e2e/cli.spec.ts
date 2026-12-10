@@ -525,24 +525,49 @@ async function cuttableLink(): Promise<{
   url: string;
   down(): Promise<void>;
   up(): Promise<void>;
+  /** The next request whose first line has `marker` reaches the server; its answer never comes back. */
+  loseAnswerTo(marker: string): void;
+  /** The first lines of the requests carried so far, and which had their answers lost. */
+  carried: { line: string; lost: boolean }[];
 }> {
   const target = new URL(MEMORY_BASE_URL);
   const sockets = new Set<Socket>();
   let server: Server | null = null;
   let port = 0;
+  let losing: string | null = null;
+  const carried: { line: string; lost: boolean }[] = [];
   const up = () =>
     new Promise<void>((done) => {
       server = createServer((incoming) => {
         const outgoing = connect(Number(target.port), target.hostname);
+        const cut = () => {
+          incoming.destroy();
+          outgoing.destroy();
+        };
         for (const socket of [incoming, outgoing]) {
           sockets.add(socket);
           socket.on('close', () => sockets.delete(socket));
-          socket.on('error', () => {
-            incoming.destroy();
-            outgoing.destroy();
-          });
+          socket.on('error', cut);
         }
-        incoming.pipe(outgoing).pipe(incoming);
+        // This connection's answer is to be lost once its request is in.
+        let swallow = false;
+        incoming.on('data', (chunk: Buffer) => {
+          const firstLine = chunk.toString('latin1').split('\r\n', 1)[0] ?? '';
+          const isRequest = /^[A-Z]+ \/\S* HTTP\/1\.1$/.test(firstLine);
+          const lose = isRequest && losing !== null && firstLine.includes(losing);
+          if (lose) {
+            losing = null;
+            swallow = true;
+          }
+          if (isRequest) carried.push({ line: firstLine, lost: lose });
+          outgoing.write(chunk);
+        });
+        outgoing.on('data', (chunk: Buffer) => {
+          if (swallow) cut();
+          else incoming.write(chunk);
+        });
+        incoming.on('end', () => outgoing.end());
+        outgoing.on('end', () => incoming.end());
       });
       server.listen(port, '127.0.0.1', () => {
         const address = server?.address();
@@ -557,7 +582,15 @@ async function cuttableLink(): Promise<{
       else done();
     });
   await up();
-  return { url: `http://127.0.0.1:${port}`, down, up };
+  return {
+    url: `http://127.0.0.1:${port}`,
+    down,
+    up,
+    loseAnswerTo: (marker) => {
+      losing = marker;
+    },
+    carried,
+  };
 }
 
 test('the full screen rides out the server being unreachable and takes up its chat when it is back', async ({
@@ -648,6 +681,32 @@ test('the full screen rides out the server being unreachable and takes up its ch
       await expect(main.getByText(fromPage)).toBeVisible();
       const order = await main.getByText(/^(held|queued-on-the-page)-/).allInnerTexts();
       expect(order).toEqual([held, fromPage]);
+
+      // A send that reaches the server and loses its answer on the way
+      // back: the screen holds it and tries again under the same id, and
+      // the server answers with the turn it already started. The message
+      // is in the chat once, and so is its reply.
+      const once = `answered-once-${tag}`;
+      const turnsMarker = `POST /api/chat/chats/${chatId}/turns `;
+      const sentBefore = link.carried.length;
+      link.loseAnswerTo(turnsMarker);
+      full.type(`Did this go through? ${stubScript([{ text: once }])}\r`);
+      await expect.poll(full.drawn, { timeout: 60_000 }).toContain(once);
+      await expect(async () => {
+        const read = await page.request.get(`/api/chat/chats/${chatId}`);
+        const body = JSON.stringify(await read.json());
+        // In the thread once, and no longer waiting in the queue to go again.
+        expect(body.split('Did this go through?').length - 1).toBe(1);
+      }).toPass({ timeout: 30_000 });
+      // It was lost, and posted again: the same send, twice, and one turn.
+      const sends = link.carried
+        .slice(sentBefore)
+        .filter((request) => request.line.includes(turnsMarker));
+      expect(sends.filter((request) => request.lost)).toHaveLength(1);
+      expect(sends.length).toBeGreaterThanOrEqual(2);
+      await page.reload();
+      await expect(main.getByText('Did this go through?')).toHaveCount(1);
+      await expect(main.getByText(once)).toHaveCount(1);
 
       full.type('/exit\r');
       expect(await full.ended).toBe(0);

@@ -90,6 +90,9 @@ import {
   threadSendReducer,
   turnRequest,
   wakeFound,
+  answerLost,
+  sendIdFor,
+  type LostSend,
 } from './chat-thread.model';
 import MessageList from './message-list';
 import type { JumpOffer } from './message-list.model';
@@ -770,22 +773,42 @@ export default function ChatThread({
    * optimistic compaction_progress event stands in for begin()'s
    * optimistic prompt row — there is no message of its own to show yet).
    */
-  const forceCompact = useCallback(async (): Promise<boolean> => {
-    setError(null);
-    const started = await chatClient.compact(chat.id);
-    if (started.error || !started.data) {
-      setError(started.error ?? 'Compaction could not be started.');
-      return false;
-    }
-    dispatch({
-      type: 'compaction_progress',
-      turnId: started.data.turnId,
-      foldedSoFar: 0,
-      totalToFold: 0,
-    });
-    setActiveTurnId(started.data.turnId);
-    return true;
-  }, [chat.id]);
+  // The last send whose answer was lost (a dropped connection, a server
+  // restarting): pressing Send again on the same thing names its id, so a
+  // try that did reach the server is not posted twice.
+  const lostSend = useRef<LostSend | null>(null);
+  /** The id for a send of `request`, and what to note of how it went. */
+  const sendIdOfRequest = useCallback((request: string, given?: string) => {
+    const sendId = given ?? sendIdFor(lostSend.current, request, crypto.randomUUID());
+    return {
+      sendId,
+      answered: (status: number) => {
+        lostSend.current = answerLost(status) ? { request, sendId } : null;
+      },
+    };
+  }, []);
+
+  const forceCompact = useCallback(
+    async (given?: string): Promise<boolean> => {
+      setError(null);
+      const { sendId, answered } = sendIdOfRequest('/compact', given);
+      const started = await chatClient.compact(chat.id, sendId);
+      answered(started.status);
+      if (started.error || !started.data) {
+        setError(started.error ?? 'Compaction could not be started.');
+        return false;
+      }
+      dispatch({
+        type: 'compaction_progress',
+        turnId: started.data.turnId,
+        foldedSoFar: 0,
+        totalToFold: 0,
+      });
+      setActiveTurnId(started.data.turnId);
+      return true;
+    },
+    [chat.id, sendIdOfRequest]
+  );
 
   // The last queue id drawn (the queue itself is further down).
   const nextQueueId = useRef(lastQueueId(initialChat.queue));
@@ -799,7 +822,7 @@ export default function ChatThread({
   const send = useCallback(
     async (
       input: ComposerSubmit,
-      queuedAs?: number
+      queued?: { id: number; sendId?: string }
     ): Promise<{ userMessageId: string } | { queued: number } | null> => {
       // A slash command, not a message — /compact runs the same fold a
       // person could ask the model for in plain language, directly rather
@@ -809,13 +832,16 @@ export default function ChatThread({
       }
       setError(null);
       setSending(true);
-      const started = await chatClient.sendTurn(chat.id, turnRequest(input, modelId));
+      const request = turnRequest(input, modelId);
+      const { sendId, answered } = sendIdOfRequest(JSON.stringify(request), queued?.sendId);
+      const started = await chatClient.sendTurn(chat.id, { ...request, sendId });
+      answered(started.status);
       setSending(false);
       if (refusedForMachineOffline(started)) {
         // The machine went away before the page heard: held until it is back.
         setMachine(null);
-        const id = queuedAs ?? (nextQueueId.current += 1);
-        sendDispatch({ type: 'sendHeld', id, input });
+        const id = queued?.id ?? (nextQueueId.current += 1);
+        sendDispatch({ type: 'sendHeld', id, sendId, input });
         return { queued: id };
       }
       if (refusedForRunningTurn(started)) {
@@ -823,8 +849,8 @@ export default function ChatThread({
         if (fresh.data) {
           // Followed and held in one go, so the queue never sees a free model between the two.
           takeUp(fresh.data);
-          const id = queuedAs ?? (nextQueueId.current += 1);
-          sendDispatch({ type: 'sendHeld', id, input });
+          const id = queued?.id ?? (nextQueueId.current += 1);
+          sendDispatch({ type: 'sendHeld', id, sendId, input });
           return { queued: id };
         }
       }
@@ -837,7 +863,7 @@ export default function ChatThread({
       begin(started.data, input, (state.messages[state.messages.length - 1]?.seq ?? 0) + 1);
       return { userMessageId: started.data.userMessageId };
     },
-    [forceCompact, modelId, state.messages, chat.id, begin, takeUp]
+    [forceCompact, modelId, state.messages, chat.id, begin, takeUp, sendIdOfRequest]
   );
   const submit = useCallback(
     async (input: ComposerSubmit): Promise<boolean> => (await send(input)) !== null,
@@ -876,7 +902,12 @@ export default function ChatThread({
     (input: ComposerSubmit): Promise<boolean> => {
       if (!sendWaits({ running, machine })) return submit(input);
       nextQueueId.current += 1;
-      sendDispatch({ type: 'messageQueued', id: nextQueueId.current, input });
+      sendDispatch({
+        type: 'messageQueued',
+        id: nextQueueId.current,
+        sendId: crypto.randomUUID(),
+        input,
+      });
       return Promise.resolve(true);
     },
     [running, machine, submit]
@@ -884,7 +915,7 @@ export default function ChatThread({
   const queueOrCompact = useCallback((): Promise<boolean> => {
     if (!sendWaits({ running, machine })) return forceCompact();
     nextQueueId.current += 1;
-    sendDispatch({ type: 'compactQueued', id: nextQueueId.current });
+    sendDispatch({ type: 'compactQueued', id: nextQueueId.current, sendId: crypto.randomUUID() });
     return Promise.resolve(true);
   }, [running, machine, forceCompact]);
   const removeQueued = useCallback((id: number) => {
@@ -912,9 +943,9 @@ export default function ChatThread({
     });
     if (!next) return;
     sendDispatch({ type: 'queuedSent', id: next.id });
-    if (next.kind === 'compact') void forceCompact();
+    if (next.kind === 'compact') void forceCompact(next.sendId);
     else {
-      void send(next.input, next.id).then((started) => {
+      void send(next.input, { id: next.id, sendId: next.sendId }).then((started) => {
         if (started && 'userMessageId' in started) {
           queuedSent.current.set(next.id, started.userMessageId);
         }
@@ -932,7 +963,12 @@ export default function ChatThread({
     async (message: ChatMessageView, input: ComposerSubmit | null): Promise<boolean> => {
       setError(null);
       setSending(true);
-      const resent = await chatClient.resend(chat.id, message.id, resendRequest(input, modelId));
+      const request = resendRequest(input, modelId);
+      const { sendId, answered } = sendIdOfRequest(
+        JSON.stringify({ resend: message.id, ...request })
+      );
+      const resent = await chatClient.resend(chat.id, message.id, { ...request, sendId });
+      answered(resent.status);
       setSending(false);
       if (resent.error || !resent.data) {
         setError(resent.error ?? 'The message could not be resent.');
@@ -949,7 +985,7 @@ export default function ChatThread({
       begin(resent.data, prompt, resent.data.fromSeq);
       return true;
     },
-    [chat.id, modelId, begin]
+    [chat.id, modelId, begin, sendIdOfRequest]
   );
 
   const onComposerSubmit = useCallback(
@@ -1057,7 +1093,7 @@ export default function ChatThread({
       if (running) {
         nextQueueId.current += 1;
         const id = nextQueueId.current;
-        sendDispatch({ type: 'messageQueued', id, input });
+        sendDispatch({ type: 'messageQueued', id, sendId: crypto.randomUUID(), input });
         return { queued: id };
       }
       const started = await send(input);

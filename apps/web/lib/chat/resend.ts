@@ -25,7 +25,7 @@ import { resolveChatAccess } from './access';
 import { openBlocks, type ContentCipher } from './content-crypto';
 import { getActiveTurn } from './turns';
 import { checkTokenLimit, tokenLimitMessage } from '@renkei/settings';
-import { startChatTurn, type StartTurnError, type StartedTurn } from './start-turn';
+import { startChatTurn, startedForSend, type StartTurnError, type StartedTurn } from './start-turn';
 
 export type ResendError = StartTurnError | 'NOT_PROMPT';
 
@@ -44,6 +44,8 @@ export interface ResendInput {
   timeZone?: string | null;
   /** See StartTurnInput.origin. */
   origin?: string | null;
+  /** See StartTurnInput.sendId. */
+  sendId?: string | null;
   defer?: (task: () => Promise<void>) => void;
 }
 
@@ -97,6 +99,10 @@ export async function resendFromMessage(input: ResendInput): Promise<Result<Rese
   const access = await resolveChatAccess(input.session.subject, input.chatId);
   if (!access) return err('NOT_FOUND' as const);
   if (access.role !== 'owner') return err('FORBIDDEN' as const);
+  // A resend retried after it went through: the prompt it named is gone
+  // (cut with the replies after it), and the turn it opened is the answer.
+  const replay = await startedForSend(access.chat.id, input.sendId);
+  if (replay) return ok({ ...replay, fromSeq: replay.userMessageSeq, removedArtifactIds: [] });
   if (await getActiveTurn(access.chat.id)) return err('ALREADY_RUNNING' as const);
 
   const store = getDataStore();
@@ -158,6 +164,7 @@ export async function resendFromMessage(input: ResendInput): Promise<Result<Rese
     voice: input.voice === true,
     timeZone: input.timeZone ?? null,
     origin: input.origin ?? null,
+    sendId: input.sendId ?? null,
     defer: input.defer,
   });
   if (!started.ok) return started;

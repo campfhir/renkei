@@ -28,6 +28,7 @@ import (
 	"github.com/campfhir/renkei/apps/cli/internal/api"
 	"github.com/campfhir/renkei/apps/cli/internal/chat"
 	"github.com/campfhir/renkei/apps/cli/internal/machine"
+	"github.com/campfhir/renkei/apps/cli/internal/sendid"
 	"github.com/campfhir/renkei/apps/cli/internal/thread"
 )
 
@@ -78,8 +79,10 @@ type model struct {
 	queue []chat.Queued
 	// attached are the files to go with the next message.
 	attached []thread.Attachment
-	// editing is the prompt being corrected: Enter resends it.
-	editing string
+	// editing is the prompt being corrected: Enter resends it. editingID
+	// is the id of a resend of it whose answer was lost, for the next try.
+	editing   string
+	editingID string
 
 	// notice is the one line of news under the thread; bad when it is a
 	// failure.
@@ -210,6 +213,14 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 			m.models = message.models
 		}
 	case watchedMsg:
+		if message.Dropped {
+			// The queue as last heard may have changed meanwhile: what is
+			// held waits for the watch to say again what it holds.
+			if message.chatID == m.options.Chat.ChatID {
+				m.queueHeard = false
+			}
+			return nil
+		}
 		// The watch is open again: the server is there.
 		return tea.Batch(m.reached(), m.onWatched(message))
 	case eventMsg:
@@ -341,21 +352,23 @@ func (m *model) onWatched(message watchedMsg) tea.Cmd {
 		for _, queued := range m.queue {
 			m.known[queued.ID] = true
 		}
-		if len(m.held) > 0 {
-			// What was sent while the server was away joins its queue,
-			// after what it holds; the machine's go out first all the same.
-			m.queue = append(m.queue, m.held...)
-			m.held = nil
-			m.owed = true
-			// A drain saves the queue it leaves; otherwise it is saved here.
-			if command := m.settleOwed(); command != nil {
-				return command
-			}
-			return m.saveQueue()
+		// What is held joins it before anything goes, so the machine's
+		// own still go first.
+		if handed := m.handHeld(); handed != nil {
+			return handed
 		}
 		if command := m.settleOwed(); command != nil {
 			return command
 		}
+	}
+	// Whatever the watch says, the server is there to hand what is held
+	// to: behind a turn it names, which is followed first.
+	if len(m.held) > 0 && m.queueHeard {
+		var following tea.Cmd
+		if message.Turn != nil && *message.Turn != "" && *message.Turn != m.turn {
+			following = m.follow(*message.Turn)
+		}
+		return tea.Batch(following, m.handHeld())
 	}
 	// A turn this screen did not start: sent from the page, or from the queue there.
 	if message.Turn != nil && *message.Turn != "" && *message.Turn != m.turn {
@@ -407,9 +420,9 @@ func (m *model) drain() tea.Cmd {
 	m.queue = append(append([]chat.Queued{}, m.queue[:at]...), m.queue[at+1:]...)
 	m.sending = true
 	if next.Kind == "compact" {
-		return m.send(sending{queue: m.queue, compact: true, drained: true})
+		return m.send(sending{id: idOf(next), queue: m.queue, compact: true, drained: true})
 	}
-	return m.send(sending{queue: m.queue, text: next.Input.Text, attachments: next.Input.Attachments, drained: true})
+	return m.send(sending{id: idOf(next), queue: m.queue, text: next.Input.Text, attachments: next.Input.Attachments, drained: true})
 }
 
 func (m *model) onSent(message sentMsg) tea.Cmd {
@@ -429,29 +442,29 @@ func (m *model) onSent(message sentMsg) tea.Cmd {
 			m.fail("Not resent: the server cannot be reached.")
 			if m.input.Value() == "" {
 				m.input.SetValue(was.text)
-				m.editing = was.resend
+				m.editing, m.editingID = was.resend, was.id
 			}
 		case was.compact:
-			m.hold(chat.Queued{Kind: "compact"})
+			m.hold(chat.Queued{Kind: "compact", SendID: was.id})
 		default:
-			m.hold(chat.Queued{Kind: "message", Input: &chat.QueuedInput{Text: was.text, Attachments: was.attachments}})
+			m.hold(chat.Queued{Kind: "message", SendID: was.id, Input: &chat.QueuedInput{Text: was.text, Attachments: was.attachments}})
 		}
 	case chat.MachineOffline(message.err):
 		// The server lost this machine before it knew: the message waits.
 		m.owed = true
 		if message.was.compact {
-			m.queue = append([]chat.Queued{{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine"}}, m.queue...)
+			m.queue = append([]chat.Queued{{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine", SendID: message.was.id}}, m.queue...)
 			return m.saveQueue()
 		}
 		if message.was.resend == "" {
-			return m.enqueue(message.was.text, message.was.attachments)
+			return m.enqueue(message.was.id, message.was.text, message.was.attachments)
 		}
 		m.fail("Not resent: %s", message.err)
 	case chat.Running(message.err) && message.was.drained:
 		// The page had the queue too and sent it first.
 	case chat.Running(message.err) && !message.was.compact && message.was.resend == "":
 		// A reply started elsewhere in the meantime: the message waits behind it.
-		return m.enqueue(message.was.text, message.was.attachments)
+		return m.enqueue(message.was.id, message.was.text, message.was.attachments)
 	default:
 		m.fail("Not sent: %s", message.err)
 		if m.input.Value() == "" && message.was.text != "" {
@@ -484,12 +497,12 @@ func (m *model) onChat(message chatMsg) tea.Cmd {
 
 // enqueue holds a message behind the running reply, on the server, where
 // the page sees it too.
-func (m *model) enqueue(text string, attachments []thread.Attachment) tea.Cmd {
+func (m *model) enqueue(id, text string, attachments []thread.Attachment) tea.Cmd {
 	if attachments == nil {
 		attachments = []thread.Attachment{}
 	}
 	queued := chat.Queued{
-		ID: time.Now().UnixMilli(), Kind: "message", From: "machine",
+		ID: time.Now().UnixMilli(), Kind: "message", From: "machine", SendID: id,
 		Input: &chat.QueuedInput{Text: text, Attachments: attachments},
 	}
 	if m.unreachable {
@@ -498,6 +511,15 @@ func (m *model) enqueue(text string, attachments []thread.Attachment) tea.Cmd {
 	}
 	m.queue = append(m.queue, queued)
 	return m.saveQueue()
+}
+
+// idOf is the id a queued item goes out with: its own, or for one queued
+// by an older client without one, a fresh one.
+func idOf(queued chat.Queued) string {
+	if queued.SendID != "" {
+		return queued.SendID
+	}
+	return sendid.New()
 }
 
 // hold keeps what was sent while the server cannot be reached, here,
@@ -510,7 +532,28 @@ func (m *model) hold(queued chat.Queued) {
 		queued.Input.Attachments = []thread.Attachment{}
 	}
 	queued.From = "machine"
+	if queued.SendID == "" {
+		queued.SendID = sendid.New()
+	}
 	m.held = append(m.held, queued)
+}
+
+// handHeld adds what was sent while the server could not be reached to
+// its queue as last heard, after what it holds; the machine's go out
+// first all the same. Each keeps its id, so one that did start a turn
+// before its answer was lost is answered with that turn, not sent twice.
+func (m *model) handHeld() tea.Cmd {
+	if len(m.held) == 0 || !m.queueHeard {
+		return nil
+	}
+	m.queue = append(m.queue, m.held...)
+	m.held = nil
+	m.owed = true
+	// A drain saves the queue it leaves; otherwise it is saved here.
+	if command := m.settleOwed(); command != nil {
+		return command
+	}
+	return m.saveQueue()
 }
 
 // lost says whether err is the server not being there, and remembers so.
@@ -614,7 +657,7 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 		case m.turn != "":
 			return m.stop()
 		case m.editing != "":
-			m.editing = ""
+			m.editing, m.editingID = "", ""
 			m.input.Reset()
 			m.say("Left your message as it was.")
 		}
@@ -812,22 +855,26 @@ func (m *model) submit() tea.Cmd {
 	m.attached = nil
 	m.notice = ""
 	if editing := m.editing; editing != "" {
-		m.editing = ""
 		if m.busy() {
 			m.fail("Wait for the reply to end, or stop it, before resending.")
 			m.input.SetValue(text)
-			m.editing = editing
 			return nil
 		}
+		// A resend whose answer was lost goes again under its own id.
+		id := m.editingID
+		if id == "" {
+			id = sendid.New()
+		}
+		m.editing, m.editingID = "", ""
 		m.sending = true
-		return m.send(sending{resend: editing, text: text})
+		return m.send(sending{id: id, resend: editing, text: text})
 	}
 	if m.busy() || m.offLine != "" || m.unreachable {
 		// Behind the reply, or until the line or the server is back.
-		return m.enqueue(text, attachments)
+		return m.enqueue(sendid.New(), text, attachments)
 	}
 	m.sending = true
-	return m.send(sending{text: text, attachments: attachments})
+	return m.send(sending{id: sendid.New(), text: text, attachments: attachments})
 }
 
 // run carries out a slash command.
@@ -879,11 +926,11 @@ func (m *model) run(name, rest string) tea.Cmd {
 		return m.queued(rest)
 	case "compact":
 		if m.busy() || m.offLine != "" {
-			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine"})
+			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine", SendID: sendid.New()})
 			return m.saveQueue()
 		}
 		m.sending = true
-		return m.send(sending{compact: true})
+		return m.send(sending{id: sendid.New(), compact: true})
 	case "update":
 		return m.update()
 	case "stop":
@@ -959,7 +1006,7 @@ func (m *model) again(edit bool) tea.Cmd {
 		m.say("Correct your message and press Enter to resend it; Esc leaves it.")
 	default:
 		m.sending = true
-		return m.send(sending{resend: last.ID})
+		return m.send(sending{id: sendid.New(), resend: last.ID})
 	}
 	return nil
 }

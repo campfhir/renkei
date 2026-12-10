@@ -43,6 +43,10 @@ type Queued struct {
 	// From is "machine" for what was queued here: sent before the page's
 	// when both wait, so the person at the machine wins a tie.
 	From string `json:"from,omitempty"`
+	// SendID is the id it goes out with, drawn when it was queued: whoever
+	// sends it — this machine or a page — names the same id, so it starts
+	// one turn however many try.
+	SendID string `json:"sendId,omitempty"`
 }
 
 type QueuedInput struct {
@@ -115,13 +119,15 @@ type started struct {
 	TurnID string `json:"turnId"`
 }
 
-// Send starts a turn with the message and answers its id.
-func (c Client) Send(ctx context.Context, text string, attachments []thread.Attachment) (string, error) {
+// Send starts a turn with the message and answers its id. sendID is the
+// message's own, the same on every try: a try whose answer was lost and
+// that did start a turn is answered with that turn.
+func (c Client) Send(ctx context.Context, sendID, text string, attachments []thread.Attachment) (string, error) {
 	ids := make([]string, 0, len(attachments))
 	for _, attachment := range attachments {
 		ids = append(ids, attachment.ID)
 	}
-	body := map[string]any{"text": text, "attachmentIds": ids}
+	body := map[string]any{"text": text, "attachmentIds": ids, "sendId": sendID}
 	// The machine's time zone, when Go knows its name: "Local" is not one.
 	if zone := time.Local.String(); zone != "Local" {
 		body["timeZone"] = zone
@@ -133,8 +139,8 @@ func (c Client) Send(ctx context.Context, text string, attachments []thread.Atta
 
 // Resend sends a prompt again, with new words when text is not empty,
 // removing every reply after it; it answers the new turn's id.
-func (c Client) Resend(ctx context.Context, messageID, text string) (string, error) {
-	body := map[string]any{}
+func (c Client) Resend(ctx context.Context, sendID, messageID, text string) (string, error) {
+	body := map[string]any{"sendId": sendID}
 	if text != "" {
 		body["text"] = text
 	}
@@ -144,9 +150,9 @@ func (c Client) Resend(ctx context.Context, messageID, text string) (string, err
 }
 
 // Compact starts a compaction pass and answers its turn's id.
-func (c Client) Compact(ctx context.Context) (string, error) {
+func (c Client) Compact(ctx context.Context, sendID string) (string, error) {
 	var turn started
-	err := c.API.JSON(ctx, "POST", c.path("/compact"), nil, &turn)
+	err := c.API.JSON(ctx, "POST", c.path("/compact"), map[string]any{"sendId": sendID}, &turn)
 	return turn.TurnID, err
 }
 
@@ -193,7 +199,9 @@ const reconnect = time.Second
 // held reads a stream until ctx is done, opening it again after a pause
 // whenever it drops. each answers true when there is nothing more to
 // wait for. A stream the server refuses ends it with that refusal.
-func (c Client) held(ctx context.Context, path string, resume bool, each func(sse.Event) bool) error {
+// dropped, when given, hears each time the stream drops before it is
+// opened again.
+func (c Client) held(ctx context.Context, path string, resume bool, each func(sse.Event) bool, dropped func()) error {
 	lastEventID := ""
 	done := false
 	for ctx.Err() == nil {
@@ -212,6 +220,9 @@ func (c Client) held(ctx context.Context, path string, resume bool, each func(ss
 		}
 		if errors.As(err, &refused) {
 			return refused
+		}
+		if dropped != nil && ctx.Err() == nil {
+			dropped()
 		}
 		select {
 		case <-time.After(reconnect):
@@ -232,16 +243,20 @@ func (c Client) Follow(ctx context.Context, turnID string, each func(thread.Even
 		each(event)
 		// The server closes the stream after the turn's end; nothing follows it.
 		return event.Type == "turn_end"
-	})
+	}, nil)
 }
 
 // Watched is what the chat's watch says: the turn now running ("" for
 // none), the queue as it now is, or that the thread has grown — a reply
-// came and went between two of the server's looks. Exactly one is set.
+// came and went between two of the server's looks. Or Dropped: the watch
+// lost the server, so what it said last may no longer hold; it opens
+// again on its own, and says the turn and the queue first. Exactly one
+// is set.
 type Watched struct {
-	Turn   *string
-	Queue  *[]Queued
-	Thread bool
+	Turn    *string
+	Queue   *[]Queued
+	Thread  bool
+	Dropped bool
 }
 
 // Watch holds the chat's watch open (…/watch) until ctx is done: which
@@ -265,5 +280,5 @@ func (c Client) Watch(ctx context.Context, each func(Watched)) error {
 			each(Watched{Thread: true})
 		}
 		return false
-	})
+	}, func() { each(Watched{Dropped: true}) })
 }

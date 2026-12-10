@@ -36,6 +36,8 @@ import {
   wakeFound,
   type ThreadSendAction,
   type ThreadSendState,
+  answerLost,
+  sendIdFor,
 } from './chat-thread.model';
 
 const file = (id: string): AttachmentView => ({
@@ -120,11 +122,16 @@ describe('the queue behind a running reply', () => {
 
   it('lists each queued send in order, by what it will do', () => {
     const queued = run([
-      { type: 'messageQueued', id: 1, input: message('  Left this for later  ') },
-      { type: 'compactQueued', id: 2 },
-      { type: 'messageQueued', id: 3, input: message('', [file('a'), file('b')]) },
-      { type: 'messageQueued', id: 4, input: message('', [file('c')]) },
-      { type: 'messageQueued', id: 5, input: message('  ') },
+      { type: 'messageQueued', id: 1, sendId: 'send-1', input: message('  Left this for later  ') },
+      { type: 'compactQueued', id: 2, sendId: 'send-2' },
+      {
+        type: 'messageQueued',
+        id: 3,
+        sendId: 'send-3',
+        input: message('', [file('a'), file('b')]),
+      },
+      { type: 'messageQueued', id: 4, sendId: 'send-4', input: message('', [file('c')]) },
+      { type: 'messageQueued', id: 5, sendId: 'send-5', input: message('  ') },
     ]);
     expect(queueView(queued.queue)).toEqual([
       { id: 1, isCompact: false, label: 'Left this for later' },
@@ -137,9 +144,9 @@ describe('the queue behind a running reply', () => {
 
   it('one can be removed and the rest keep their order; Clear all removes every one', () => {
     const queued = run([
-      { type: 'messageQueued', id: 1, input: message('first') },
-      { type: 'compactQueued', id: 2 },
-      { type: 'messageQueued', id: 3, input: message('third') },
+      { type: 'messageQueued', id: 1, sendId: 'send-1', input: message('first') },
+      { type: 'compactQueued', id: 2, sendId: 'send-2' },
+      { type: 'messageQueued', id: 3, sendId: 'send-3', input: message('third') },
     ]);
     expect(run([{ type: 'queuedRemoved', id: 1 }], queued).queue.map((q) => q.id)).toEqual([2, 3]);
     expect(run([{ type: 'queueCleared' }], queued).queue).toEqual([]);
@@ -147,8 +154,8 @@ describe('the queue behind a running reply', () => {
 
   it('drains oldest first, one at a time, only once the model is free', () => {
     const queued = run([
-      { type: 'messageQueued', id: 1, input: message('first') },
-      { type: 'compactQueued', id: 2 },
+      { type: 'messageQueued', id: 1, sendId: 'send-1', input: message('first') },
+      { type: 'compactQueued', id: 2, sendId: 'send-2' },
     ]);
     expect(nextToSend(queued.queue, { running: true, readingReply: false })).toBeNull();
     expect(nextToSend(queued.queue, { running: false, readingReply: false })?.id).toBe(1);
@@ -200,14 +207,21 @@ describe('the queue behind a running reply', () => {
   });
 
   it('waits while the reply is still being read aloud', () => {
-    const queued = run([{ type: 'messageQueued', id: 1, input: message('later') }]);
+    const queued = run([
+      { type: 'messageQueued', id: 1, sendId: 'send-1', input: message('later') },
+    ]);
     expect(nextToSend(queued.queue, { running: false, readingReply: true })).toBeNull();
   });
 
   it('a queued spoken message heard again in another language changes only its words', () => {
     const queued = run([
-      { type: 'messageQueued', id: 1, input: { ...message('hola'), voice: true } },
-      { type: 'compactQueued', id: 2 },
+      {
+        type: 'messageQueued',
+        id: 1,
+        sendId: 'send-1',
+        input: { ...message('hola'), voice: true },
+      },
+      { type: 'compactQueued', id: 2, sendId: 'send-2' },
     ]);
     const corrected = run(
       [
@@ -217,8 +231,13 @@ describe('the queue behind a running reply', () => {
       queued
     );
     expect(corrected.queue).toEqual([
-      { id: 1, kind: 'message', input: { text: 'hello', attachments: [], voice: true } },
-      { id: 2, kind: 'compact' },
+      {
+        id: 1,
+        kind: 'message',
+        input: { text: 'hello', attachments: [], voice: true },
+        sendId: 'send-1',
+      },
+      { id: 2, kind: 'compact', sendId: 'send-2' },
     ]);
   });
 
@@ -227,25 +246,46 @@ describe('the queue behind a running reply', () => {
     expect(refusedForRunningTurn({ status: 409, data: { code: 'locked' } })).toBe(false);
     expect(refusedForRunningTurn({ status: 500, data: null })).toBe(false);
     const held = run(
-      [{ type: 'sendHeld', id: 3, input: message('why would they differ?') }],
-      run([{ type: 'messageQueued', id: 2, input: message('later') }])
+      [{ type: 'sendHeld', id: 3, sendId: 'send-3', input: message('why would they differ?') }],
+      run([{ type: 'messageQueued', id: 2, sendId: 'send-2', input: message('later') }])
     );
     expect(held.queue.map((item) => item.id)).toEqual([3, 2]);
   });
 
   it('a queued send refused on its way out goes back to the front under its own id', () => {
     const queued = run([
-      { type: 'messageQueued', id: 1, input: message('first') },
-      { type: 'messageQueued', id: 2, input: message('second') },
+      { type: 'messageQueued', id: 1, sendId: 'send-1', input: message('first') },
+      { type: 'messageQueued', id: 2, sendId: 'send-2', input: message('second') },
     ]);
     const refused = run(
       [
         { type: 'queuedSent', id: 1 },
-        { type: 'sendHeld', id: 1, input: message('first') },
+        { type: 'sendHeld', id: 1, sendId: 'send-1', input: message('first') },
       ],
       queued
     );
     expect(refused.queue).toEqual(queued.queue);
+  });
+
+  it('a queued message keeps the id it was queued with, held again or not', () => {
+    const queued = run([{ type: 'messageQueued', id: 1, sendId: 'send-1', input: message('a') }]);
+    expect(queued.queue[0]?.sendId).toBe('send-1');
+    const compact = run([{ type: 'compactQueued', id: 2, sendId: 'send-2' }]);
+    expect(compact.queue[0]?.sendId).toBe('send-2');
+  });
+
+  it('Send pressed again on a message whose answer was lost names the same id; one refused does not', () => {
+    const request = JSON.stringify({ text: 'hello' });
+    // No answer, or a server down or restarting: it may have gone through.
+    expect(answerLost(0)).toBe(true);
+    expect(answerLost(502)).toBe(true);
+    expect(answerLost(409)).toBe(false);
+    expect(answerLost(202)).toBe(false);
+    const lost = { request, sendId: 'send-lost' };
+    expect(sendIdFor(lost, request, 'fresh')).toBe('send-lost');
+    // Another message, or nothing lost: a fresh id.
+    expect(sendIdFor(lost, JSON.stringify({ text: 'other' }), 'fresh')).toBe('fresh');
+    expect(sendIdFor(null, request, 'fresh')).toBe('fresh');
   });
 
   it('a reloaded page keeps what was waiting and draws new ids after it', () => {
