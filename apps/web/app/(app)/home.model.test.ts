@@ -18,6 +18,7 @@ import {
   type HomeDocument,
   centredLine,
   composerPlace,
+  suggestionsShown,
   waitingOnHome,
 } from './home.model';
 
@@ -284,6 +285,45 @@ describe('refusalWords', () => {
     );
     expect(refusalWords({ error: 'Not signed in' }, 'No')).toBe('Not signed in');
     expect(refusalWords(null, 'Could not start the chat.')).toBe('Could not start the chat.');
+  });
+});
+
+describe('the suggestions over the chat box', () => {
+  const SUGGESTING: HomeDocument = { ...FULL, prompts: ['Draft my reply to Grace'] };
+  const read: HomeAction = { type: 'read', briefing: briefing({ document: SUGGESTING }) };
+
+  it('on a phone wait until the person is in the box; a wide window always has them', () => {
+    expect(suggestionsShown(after(read))).toBe('composing');
+    expect(suggestionsShown(after(read, { type: 'boxEntered' }))).toBe('always');
+  });
+
+  it('wait again once the person leaves the box with nothing written', () => {
+    expect(suggestionsShown(after(read, { type: 'boxEntered' }, { type: 'boxLeft' }))).toBe(
+      'composing'
+    );
+  });
+
+  it('go once something is in the box, typed or suggested', () => {
+    expect(
+      suggestionsShown(after(read, { type: 'boxEntered' }, { type: 'typed', text: 'Dr' }))
+    ).toBe('never');
+    expect(
+      suggestionsShown(
+        after(read, { type: 'boxEntered' }, { type: 'suggested', text: 'Draft my reply to Grace' })
+      )
+    ).toBe('never');
+  });
+
+  it('are not there when the briefing suggests nothing, or there is no briefing', () => {
+    expect(
+      suggestionsShown(after({ type: 'read', briefing: briefing() }, { type: 'boxEntered' }))
+    ).toBe('never');
+    expect(
+      suggestionsShown(
+        after({ type: 'read', briefing: briefing({ document: null }) }, { type: 'boxEntered' })
+      )
+    ).toBe('never');
+    expect(suggestionsShown(after({ type: 'boxEntered' }))).toBe('never');
   });
 });
 

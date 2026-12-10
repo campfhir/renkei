@@ -121,6 +121,35 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
   }
 });
 
+test('on a phone the suggestions wait until the person is in the chat box', async ({
+  page,
+  person: _person,
+}) => {
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: BRIEFING }) : route.fallback()
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: 'Reply to Grace about the budget' })
+  ).toBeVisible();
+
+  // Until the box is pressed into, the screen is the briefing's.
+  const suggestion = main.getByRole('button', { name: 'Draft my reply to Grace' });
+  await expect(suggestion).toBeHidden();
+  const box = main.getByRole('textbox', { name: 'Message' });
+  await box.click();
+  await expect(suggestion).toBeVisible();
+
+  // Pressed, it goes into the box, and the box is still where the person writes.
+  await suggestion.click();
+  await expect(box).toHaveValue('Draft my reply to Grace');
+  await expect(box).toBeFocused();
+  await expect(suggestion).toHaveCount(0);
+});
+
 test('before a first briefing Home says one is on its way, and fits a phone', async ({
   page,
   person: _person,
