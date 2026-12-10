@@ -22,6 +22,7 @@
 
 import { getDataStore, type CodeMachineRecord } from '@renkei/db';
 import type { McpToolResult } from '@renkei/mcp-client';
+import { resolveChatAccess, resolveProjectAccess } from '@/lib/chat/access';
 import type { ContentCipher } from '@/lib/chat/content-crypto';
 import { errorResult } from '@/lib/chat/local-tools';
 
@@ -32,7 +33,8 @@ export const MACHINE_SEEN_WITHIN_MS = 45_000;
 
 export interface MachineCallEvent {
   id: string;
-  chatId: string;
+  /** Null for a call the project page made itself (files.ts). */
+  chatId: string | null;
   tool: string;
   input: Record<string, unknown>;
 }
@@ -77,6 +79,19 @@ function woken(key: string, ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The machine as a page shows it: what it is called, its folder, and whether its CLI sends the queue. */
+export interface MachineView {
+  label: string;
+  root: string;
+  sendsQueue: boolean;
+}
+
+export function machineView(machine: CodeMachineRecord | null): MachineView | null {
+  return machine
+    ? { label: machine.label, root: machine.root, sendsQueue: machine.sendsQueue }
+    : null;
+}
+
 /** The person's machine for this project, when its CLI is connected now. */
 export async function connectedMachine(
   projectId: string,
@@ -99,7 +114,8 @@ const GONE =
  */
 export async function callMachine(input: {
   machine: CodeMachineRecord;
-  chatId: string;
+  /** Null for the project page's own call, sealed under the project's key. */
+  chatId: string | null;
   cipher: ContentCipher;
   tool: string;
   input: Record<string, unknown>;
@@ -143,6 +159,25 @@ export async function callMachine(input: {
     }
     await woken(call.id, Math.min(MACHINE_POLL_MS, deadline - Date.now()), input.signal);
   }
+}
+
+/**
+ * The key a call travels under, for the person whose machine it is: its
+ * chat's, which only the chat's owner may open; the project's, for a
+ * call the page made (no chat). Null when they may not, or it is not
+ * available.
+ */
+export async function callCipher(
+  subject: string,
+  machine: CodeMachineRecord,
+  call: { chatId: string | null }
+): Promise<ContentCipher | null> {
+  if (call.chatId) {
+    const chat = await resolveChatAccess(subject, call.chatId);
+    return chat?.role === 'owner' && !chat.cipher.unavailable ? chat.cipher : null;
+  }
+  const project = await resolveProjectAccess(subject, machine.projectId);
+  return project && !project.cipher.unavailable ? project.cipher : null;
 }
 
 /** The machine's answer to a call. False when the call is not open any more (stopped, or timed out). */

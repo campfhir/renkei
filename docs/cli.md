@@ -15,6 +15,7 @@ renkei resume 1a2b3c4d      carry on the chat with that resume code
 renkei -p "run the tests"   one message, then exit (also after resume <code>)
 renkei --plain              the chat as plain lines instead of the full screen
 renkei logout
+renkei update               replace the command with the server's build
 renkei version
 ```
 
@@ -57,9 +58,21 @@ The message box does what the page's does, less voice:
 | `/compact`                           |        | fold the older part of the chat into a summary             |
 | `/stop`                              | Esc    | stop the reply                                             |
 | `/new`, `/resume <code>`             |        | another chat of this folder                                |
+| `/update`                            |        | replace the command with the server's build                |
 | `/help`, `/exit`                     | Ctrl+D |                                                            |
 
-Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. A
+Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. Up
+and Down are a shell's: on the box's first line Up brings back the
+message before (the chat's earlier prompts, then what was sent here,
+commands included), keeping what was being typed to come back to with
+Down (`internal/tui/history.go`). Typing `/` lists the commands that
+begin with what is typed, with what each does; Up and Down pick one, Tab
+takes it, and Enter takes it too — running it, or leaving it in the box
+for a command that takes words. PgUp and PgDn scroll the thread, and
+stay where they leave it while a reply streams in below; a Mac's
+terminals keep plain Fn+Up and Fn+Down for their own scrollback, so the
+Shift, Ctrl and Alt forms scroll too, as do Shift+Up and Shift+Down, and
+Shift+Home and Shift+End (top and bottom). A
 message sent while a reply runs is queued behind it, on the server,
 where the page shows it too; whichever of the two is open sends it when
 the reply ends. Tab completes a `/command` or an `@file` of the folder —
@@ -93,6 +106,26 @@ Windows, each for x86-64 and ARM64 — and the web image's build runs it
 A server with no builds beside it (a dev server) says so on the card.
 CI builds the six on every run and keeps them as the run's `renkei-cli`
 artifact (`.github/workflows/ci.yml`, job `cli`).
+
+## Staying up to date
+
+The command knows its version (`renkei version`; `build.sh` stamps it
+with the version it is given, the image build with the app's), and the
+server says which version its builds are: `build.sh` writes `version`
+and `SHA256SUMS` beside them, and `GET /api/cli/version` answers both,
+without a sign-in, like the downloads (`apps/web/lib/cli/downloads.ts`).
+The command asks at most once a day (remembered in `cli.json`, three
+seconds at most, never holding up the start) and, when the server hands
+out any other version — newer or older, since the command speaks that
+server's API — says so: a line under the thread with `/update`, or a
+line at the start with `--plain`. `renkei update` and `/update` download
+the build for the machine from the signed-in server, check it against
+the server's SHA-256, and rename it over the running file
+(`internal/update`); the new one starts at the next run. Windows will
+not overwrite a running program, so the old file is moved aside and
+removed at the next start. A command built from a checkout says `dev`
+and is never offered an update, though `renkei update` still replaces
+it on request.
 
 ## Signing in
 
@@ -169,6 +202,47 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   (`git.go`), each taking the input the server's tool of that name
   declares (`apps/web/lib/code/local/tools.ts`) and answering the text the
   model reads. A tool this build does not know answers so.
+- **The queue, and the line going down.** The full screen tells the
+  server it sends the chat's queue (`sendsQueue` on the line), so a page
+  open on the same chat holds back and sends nothing twice. What is
+  typed while the machine is off the line, or refused because the server
+  lost it (`machine-offline`), waits in the queue, marked as the
+  machine's (`from: "machine"`); when the line is back — or at the start,
+  once the chat is read and its queue heard — the machine's messages go
+  out first, then the page's.
+- **The server going away.** A request that finds no server, times out,
+  or gets a 5xx from one restarting counts as the server being
+  unreachable (`api.Unreachable`); a 4xx is its answer. The line, the
+  chat's watch and a reply being followed all keep trying. Meanwhile
+  the full screen says it cannot reach the server, and what is typed,
+  or what a failed send or queue save was carrying, is held on the
+  machine ("Waiting for the server"), never handed to a server that
+  might not have it. When the server answers again (the watch reopens
+  or the line is back), the chat is read again and what the server has
+  replaces what was on screen, whatever happened here meanwhile. The
+  held messages join the server's queue after what it holds, and the
+  machine's go out first, held or queued, each under the id it was
+  first sent with (`sendId`, drawn once per message: `internal/sendid`).
+  A send that reached the server but whose answer was lost is therefore
+  answered with the turn it already started, never posted twice; plain
+  mode (`-p` and the prompt) posts a message up to four times while the
+  server cannot be reached, under one id. When the watch drops, the
+  queue it last said is not trusted: what is held waits for the reopened
+  watch to say again what the server holds. A message held while the CLI
+  is closed is lost; the queue on the server is not.
+- **The page's Files tab** (`internal/tools/page.go`, `internal/watch`).
+  The project page lists, reads and saves the folder through the same
+  line, with calls of its own that belong to no chat: `fs_list` (a
+  folder's entries, folders first, no `.git`), `fs_read` (a file's text
+  and its SHA-256, up to 1 MiB) and `fs_write` (the text and the checksum
+  it was read with; a file changed since is refused as a conflict rather
+  than overwritten, and the write lands whole, keeping the file's mode).
+  All three stay inside the project folder. While the line is up the
+  command watches the folder (fsnotify; dependency and build folders such
+  as `node_modules`, `.git` and `dist` are left out, up to 4000 folders)
+  and tells the server once a burst of changes settles
+  (`POST …/machines/:machineId/changes`), so the page reads again what it
+  shows.
 - **Resuming.** A chat's resume code is the head of its id; the server
   holds the history, so `renkei resume <code>` needs nothing kept here.
 

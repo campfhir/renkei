@@ -11,17 +11,27 @@ export interface CodeMachineRecord {
   connection: string;
   connectedAt: Date;
   seenAt: Date;
+  /**
+   * The CLI's full screen sends its chats' queue when a reply ends; while
+   * it is connected the page holds back (migration 223).
+   */
+  sendsQueue: boolean;
+  /** When its CLI went; null while connected (migration 224). The row stays, so the folder is still known. */
+  disconnectedAt: Date | null;
+  /** When the CLI last said the folder changed; null before it ever did. */
+  filesChangedAt: Date | null;
 }
 
 /** One tool call a chat turn handed to a machine. */
 export interface CodeMachineCallRecord {
   id: string;
   machineId: string;
-  chatId: string;
+  /** Null for a call the project page made itself: then sealed under the project's key. */
+  chatId: string | null;
   tool: string;
-  /** Ciphertext under the chat's key. */
+  /** Ciphertext under the chat's key (the project's, for a page's call). */
   input: string;
-  /** The machine's answer, ciphertext under the chat's key; null until it answers. */
+  /** The machine's answer, sealed as its input is; null until it answers. */
   result: string | null;
   isError: boolean;
   createdAt: Date;
@@ -47,19 +57,27 @@ export interface CodeMachineStore {
     label: string;
     root: string;
     connection: string;
+    sendsQueue: boolean;
     now: Date;
   }): Promise<CodeMachineRecord>;
-  /** The stream is still there at `now`; false when another holds the machine, or none. */
+  /** The stream is still there at `now`; false when another holds the machine, it went, or none. */
   touch(id: string, connection: string, now: Date): Promise<boolean>;
-  /** The stream closed: drop the machine and its calls, unless another stream holds it. */
-  disconnect(id: string, connection: string): Promise<void>;
-  /** This person's machine for the project, when its stream was seen at or after `since`. */
+  /**
+   * The stream closed at `now`: the machine is marked gone and its calls
+   * dropped, unless another stream holds it. The row stays, for the folder.
+   */
+  disconnect(id: string, connection: string, now: Date): Promise<void>;
+  /** This person's machine for the project, when connected and its stream seen at or after `since`. */
   getForProject(projectId: string, subject: string, since: Date): Promise<CodeMachineRecord | null>;
+  /** This person's machine for the project as it was last connected, gone or not. */
+  getLastForProject(projectId: string, subject: string): Promise<CodeMachineRecord | null>;
+  /** Its CLI said the folder changed at `now`; false when the machine is gone, or none. */
+  markFilesChanged(id: string, now: Date): Promise<boolean>;
   get(id: string): Promise<CodeMachineRecord | null>;
 
   createCall(input: {
     machineId: string;
-    chatId: string;
+    chatId: string | null;
     tool: string;
     input: string;
   }): Promise<CodeMachineCallRecord>;

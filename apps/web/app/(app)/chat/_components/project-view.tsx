@@ -64,6 +64,7 @@ export default function ProjectView({
   usage = null,
   download = null,
   local = false,
+  files = null,
 }: {
   initial: ProjectViewData;
   /**
@@ -106,6 +107,8 @@ export default function ProjectView({
    * badges, issue cards).
    */
   local?: boolean;
+  /** A local code project's Files tab (code/_components/local-files.tsx). */
+  files?: ReactNode;
 }) {
   const router = useRouter();
   const { project, role, chats } = initial;
@@ -425,6 +428,12 @@ export default function ProjectView({
               usage={usage}
               className={sectionClass}
             />
+          </>
+        ) : null}
+        {tab === 'files' ? (
+          <>
+            <div className="min-w-0">{strip}</div>
+            {files}
           </>
         ) : null}
         {tab === 'repository' ? (

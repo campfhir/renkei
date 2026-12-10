@@ -21,6 +21,11 @@ export function memoryChatTurnEngine(tables: MemoryTables): ChatTurnEngineStore 
       // The duplicate-turn tripwire the chat's start-turn flow answers.
       throw uniqueViolation('chat_turns', 'chat_turns_one_running');
     }
+    const sendId = turn.sendId ?? null;
+    if (sendId && tables.first('chat_turns', (r) => r.chat_id === chatId && r.send_id === sendId)) {
+      // A send retried: start-turn answers it with the turn it opened.
+      throw uniqueViolation('chat_turns', 'chat_turns_send_id');
+    }
     const now = new Date();
     return tables.insert('chat_turns', {
       id: globalThis.crypto.randomUUID(),
@@ -30,6 +35,7 @@ export function memoryChatTurnEngine(tables: MemoryTables): ChatTurnEngineStore 
       llm_model_id: turn.llmModelId,
       thinking_budget: turn.thinkingBudget,
       runner: turn.runner === null || turn.runner === undefined ? null : toJson(turn.runner),
+      send_id: sendId,
       error: null,
       stage: null,
       stage_at: null,
@@ -91,6 +97,27 @@ export function memoryChatTurnEngine(tables: MemoryTables): ChatTurnEngineStore 
   return {
     async createTurn(turn) {
       return insertTurn(turn);
+    },
+    async turnForSend(chatId, sendId) {
+      const chat = chatId;
+      const id = sendId;
+      const turn = tables.first('chat_turns', (r) => r.chat_id === chat && r.send_id === id);
+      if (!turn) return null;
+      const rows = orderBy(
+        tables.select('chat_messages', (r) => r.turn_id === turn.id),
+        [(r) => r.seq]
+      );
+      return {
+        turnId: turn.id,
+        status: turn.status,
+        messages: rows.map((row) => ({
+          id: row.id,
+          seq: row.seq,
+          role: row.role,
+          kind: row.kind,
+          createdAt: row.created_at,
+        })),
+      };
     },
     async openTurn(input) {
       const turnId = insertTurn(input.turn);

@@ -11,6 +11,7 @@
  * chat-thread.model.test.ts.
  */
 
+import { isRecord, isString, recordOrNull } from '@renkei/guards';
 import type { ChatMessageView, ChatView, ModelOption, QueuedSend } from '@/lib/chat/views';
 import type { ComposerSubmit, QueuedComposerItem } from './composer.model';
 
@@ -48,14 +49,14 @@ export function lastQueueId(queue: QueuedSend[]): number {
 
 export type ThreadSendAction =
   /** A message held behind the running turn; `id` is drawn by the component. */
-  | { type: 'messageQueued'; id: number; input: ComposerSubmit }
-  | { type: 'compactQueued'; id: number }
+  | { type: 'messageQueued'; id: number; sendId: string; input: ComposerSubmit }
+  | { type: 'compactQueued'; id: number; sendId: string }
   /**
    * A Send the server refused because a turn was already running — one the
    * page had not heard of: the message waits first in line, under the id it
    * had if it came out of the queue.
    */
-  | { type: 'sendHeld'; id: number; input: ComposerSubmit }
+  | { type: 'sendHeld'; id: number; sendId: string; input: ComposerSubmit }
   | { type: 'queuedRemoved'; id: number }
   | { type: 'queueCleared' }
   /** The oldest held send went out. */
@@ -85,15 +86,23 @@ export function threadSendReducer(
     case 'messageQueued':
       return {
         ...state,
-        queue: [...state.queue, { id: action.id, kind: 'message', input: action.input }],
+        queue: [
+          ...state.queue,
+          { id: action.id, kind: 'message', input: action.input, sendId: action.sendId },
+        ],
       };
     case 'compactQueued':
-      return { ...state, queue: [...state.queue, { id: action.id, kind: 'compact' }] };
+      return {
+        ...state,
+        queue: [...state.queue, { id: action.id, kind: 'compact', sendId: action.sendId }],
+      };
     case 'sendHeld':
+      // The id it was sent with stays: if that send did start a turn, the
+      // next try is answered with it rather than posting it again.
       return {
         ...state,
         queue: [
-          { id: action.id, kind: 'message', input: action.input },
+          { id: action.id, kind: 'message', input: action.input, sendId: action.sendId },
           ...state.queue.filter((item) => item.id !== action.id),
         ],
       };
@@ -160,6 +169,14 @@ export function submitRoute(
  * watched pull request or a finished task woke the chat) or another tab
  * did: the message is held behind it, not lost to an error.
  */
+/** Refused because the chat is a local code project's and its machine is not connected. */
+export function refusedForMachineOffline(answer: {
+  status: number;
+  data: { code?: string } | null;
+}): boolean {
+  return answer.status === 409 && answer.data?.code === 'machine-offline';
+}
+
 export function refusedForRunningTurn(answer: {
   status: number;
   data: { code?: string } | null;
@@ -214,10 +231,53 @@ export function isCompactCommand(text: string): boolean {
  */
 export function nextToSend(
   queue: QueuedSend[],
-  context: { running: boolean; readingReply: boolean }
+  context: { running: boolean; readingReply: boolean; machine?: LocalMachine }
 ): QueuedSend | null {
   if (context.running || context.readingReply) return null;
-  return queue[0] ?? null;
+  // A local code project's chat: nothing goes while the machine is away,
+  // and the machine's own screen sends the queue while it is there.
+  if (context.machine !== undefined && !pageSendsQueue(context.machine)) return null;
+  return queue.find((item) => item.from === 'machine') ?? queue[0] ?? null;
+}
+
+/**
+ * The person's machine, for a chat in a local code project: connected
+ * (what it is called, the folder, whether its CLI sends the queue) or
+ * null while it is not. Undefined for any other chat.
+ */
+export type LocalMachine = { label: string; root: string; sendsQueue: boolean } | null;
+
+/** The machine a watch's `machine` event names; null for none, or anything else. */
+export function machineOf(data: unknown): LocalMachine {
+  const machine = isRecord(data) ? recordOrNull(data.machine) : null;
+  if (!machine || !isString(machine.label) || !isString(machine.root)) return null;
+  return { label: machine.label, root: machine.root, sendsQueue: machine.sendsQueue === true };
+}
+
+/** The running turn a watch's `turn` event names; null for none. */
+export function watchedTurnOf(data: unknown): string | null {
+  const turnId = isRecord(data) ? data.turnId : null;
+  return isString(turnId) && turnId !== '' ? turnId : null;
+}
+
+/** Whether this page sends the queue: any chat, but a local one only while its machine is there and does not. */
+export function pageSendsQueue(machine: LocalMachine | undefined): boolean {
+  return machine === undefined || (machine !== null && !machine.sendsQueue);
+}
+
+/**
+ * Whether a Send waits in the queue instead of going out: a reply is
+ * running, or the chat's machine is away (a turn could not start; the
+ * message goes when the machine is back).
+ */
+export function sendWaits(context: { running: boolean; machine?: LocalMachine }): boolean {
+  return context.running || context.machine === null;
+}
+
+/** What the box says over the message box while a local chat's machine is away; null otherwise. */
+export function machineAwayNotice(machine: LocalMachine | undefined): string | null {
+  if (machine !== null) return null;
+  return 'Your machine is not connected. Start the Renkei CLI in the project’s folder; what you send here waits in the queue until it is back.';
 }
 
 /** The queue as the composer lists it: what each item will do, in a line. */
@@ -236,6 +296,30 @@ export function queueView(queue: QueuedSend[]): QueuedComposerItem[] {
 }
 
 /** What a Send asks the server for (the client adds the browser's time zone). */
+/**
+ * A send that may have reached the server without its answer coming
+ * back — no answer at all, or a server down or restarting — rather than
+ * one the server refused.
+ */
+export function answerLost(status: number): boolean {
+  return status === 0 || status >= 500;
+}
+
+/** A send whose answer was lost: what it asked (`request`, serialized), and its id. */
+export interface LostSend {
+  request: string;
+  sendId: string;
+}
+
+/**
+ * The id a send goes out with: the same as a lost try of the same request
+ * (the person pressing Send again on what is still in the box), so a try
+ * that did reach the server is not posted twice; else `fresh`.
+ */
+export function sendIdFor(lost: LostSend | null, request: string, fresh: string): string {
+  return lost?.request === request ? lost.sendId : fresh;
+}
+
 export function turnRequest(
   input: ComposerSubmit,
   modelId: string | null

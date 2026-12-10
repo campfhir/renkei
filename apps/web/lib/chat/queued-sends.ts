@@ -8,6 +8,7 @@
 import { getDataStore } from '@renkei/db';
 import type { AttachmentView, QueuedSend } from './views';
 import { recordOrNull } from '@renkei/guards';
+import { isUuid } from '@/lib/uuid';
 
 const MAX_ITEMS = 50;
 const MAX_TEXT_CHARS = 200_000;
@@ -42,8 +43,12 @@ export function parseQueue(value: unknown): QueuedSend[] | null {
     const item = recordOrNull(raw);
     if (!item) return null;
     if (typeof item.id !== 'number' || !Number.isSafeInteger(item.id)) return null;
+    const from = {
+      ...(item.from === 'machine' ? { from: 'machine' as const } : {}),
+      ...(typeof item.sendId === 'string' && isUuid(item.sendId) ? { sendId: item.sendId } : {}),
+    };
     if (item.kind === 'compact') {
-      queue.push({ id: item.id, kind: 'compact' });
+      queue.push({ id: item.id, kind: 'compact', ...from });
       continue;
     }
     const input = recordOrNull(item.input);
@@ -62,6 +67,7 @@ export function parseQueue(value: unknown): QueuedSend[] | null {
       id: item.id,
       kind: 'message',
       input: { text: input.text, attachments, ...(input.voice === true ? { voice: true } : {}) },
+      ...from,
     });
   }
   return queue;

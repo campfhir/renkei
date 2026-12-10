@@ -14,9 +14,10 @@ describe('a project page’s tabs', () => {
     expect(ids(code)).toEqual(['chats', 'repository', 'knowledge', 'settings']);
   });
 
-  it('a local code project has no Repository tab', () => {
+  it('a local code project has its Files where the Repository would be', () => {
     expect(ids(projectTabs({ variant: 'code', local: true }))).toEqual([
       'chats',
+      'files',
       'knowledge',
       'settings',
     ]);

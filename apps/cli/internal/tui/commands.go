@@ -32,6 +32,7 @@ var commands = []command{
 	{"stop", "", "stop the reply", "esc"},
 	{"new", "", "start a new chat in this folder", ""},
 	{"resume", "<code>", "carry on another chat of this folder", ""},
+	{"update", "", "replace renkei with the version the server hands out", ""},
 	{"help", "", "this list", ""},
 	{"exit", "", "leave Renkei", "ctrl+d"},
 }
@@ -70,6 +71,22 @@ func named(name string) *command {
 		return named("exit")
 	case "models":
 		return named("model")
+	}
+	return found
+}
+
+// suggestions are the commands listed over the box while one is being
+// typed: the box holds a slash and the start of a name, nothing else.
+func suggestions(text string) []command {
+	if !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \n") {
+		return nil
+	}
+	begins := strings.ToLower(text[1:])
+	var found []command
+	for _, each := range commands {
+		if strings.HasPrefix(each.name, begins) {
+			found = append(found, each)
+		}
 	}
 	return found
 }

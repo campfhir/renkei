@@ -2,8 +2,8 @@ package main
 
 // args is the command line, read: which command, and what it was given.
 type args struct {
-	// command is "chat" (the default), "resume", "login", "logout", "help"
-	// or "version".
+	// command is "chat" (the default), "resume", "login", "logout",
+	// "update", "help" or "version".
 	command string
 	// code is the resume code, for "resume".
 	code string
@@ -47,7 +47,7 @@ func parseArgs(words []string) (args, error) {
 			parsed.command = "help"
 		case "-v", "--version", "version":
 			parsed.command = "version"
-		case "login", "logout":
+		case "login", "logout", "update":
 			parsed.command = word
 		case "resume":
 			parsed.command = "resume"

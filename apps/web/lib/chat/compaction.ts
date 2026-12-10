@@ -478,6 +478,8 @@ export interface StartedCompactionTurn {
 export async function startCompactionTurn(input: {
   session: { subject: string; roles: string[] };
   chatId: string;
+  /** See StartTurnInput.sendId: a retried /compact gets the pass it started. */
+  sendId?: string | null;
   defer?: (task: () => Promise<void>) => void;
 }): Promise<Result<StartedCompactionTurn, StartCompactionError>> {
   const defer = input.defer ?? ((task) => after(task));
@@ -485,6 +487,10 @@ export async function startCompactionTurn(input: {
   if (!access) return err('NOT_FOUND' as const);
   if (access.role !== 'owner') return err('FORBIDDEN' as const);
   const chat = access.chat;
+  const sent = async () =>
+    input.sendId ? await getDataStore().chatThreads.turnForSend(chat.id, input.sendId) : null;
+  const already = await sent();
+  if (already) return ok({ turnId: already.turnId });
 
   const llmResult = await resolveAgentLlm(chat.llmModelId ?? null);
   if (!llmResult.ok) {
@@ -515,8 +521,12 @@ export async function startCompactionTurn(input: {
     llmModelId: llm.modelConfigId,
     thinkingBudget: null,
     kind: 'compaction',
+    sendId: input.sendId ?? null,
   });
   if (!turn.ok) {
+    // Two tries of one /compact at once: the other started it.
+    const raced = turn.err.type === 'ALREADY_RUNNING' ? await sent() : null;
+    if (raced) return ok({ turnId: raced.turnId });
     return err(
       turn.err.type === 'ALREADY_RUNNING' ? ('ALREADY_RUNNING' as const) : ('DB_ERROR' as const),
       {

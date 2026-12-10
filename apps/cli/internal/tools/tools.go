@@ -38,6 +38,12 @@ func Run(ctx context.Context, root, tool string, in Input) (answer Answer) {
 		return move(root, in)
 	case "code_run":
 		return runCommand(ctx, root, in)
+	case "fs_list":
+		return pageList(root, in)
+	case "fs_read":
+		return pageRead(root, in)
+	case "fs_write":
+		return pageWrite(root, in)
 	}
 	if strings.HasPrefix(tool, "code_git_") {
 		return runGit(ctx, root, tool, in)

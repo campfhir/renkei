@@ -10,9 +10,8 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { asRecord, isString } from '@renkei/guards';
-import { resolveChatAccess } from '@/lib/chat/access';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { answerMachineCall } from '@/lib/code/local/machine';
+import { answerMachineCall, callCipher } from '@/lib/code/local/machine';
 import { isUuid } from '@/lib/uuid';
 
 /** A tool's answer is bounded by the tool on the machine; this is the wall behind it. */
@@ -39,12 +38,12 @@ export async function POST(
 
   const call = await store.getCall(callId);
   if (!call || call.machineId !== machine.id) return notFound();
-  const chat = await resolveChatAccess(session.subject, call.chatId);
-  if (chat?.role !== 'owner') return notFound();
+  const cipher = await callCipher(session.subject, machine, call);
+  if (!cipher) return notFound();
   const answered = await answerMachineCall({
     machine,
     callId,
-    cipher: chat.cipher,
+    cipher,
     text: body.text,
     isError: body.isError === true,
   });

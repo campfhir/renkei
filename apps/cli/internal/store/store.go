@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/campfhir/renkei/apps/cli/internal/keychain"
 )
@@ -48,6 +49,10 @@ type Stored struct {
 	// Accepted are the folders whose "this runs on your machine" notice
 	// was accepted.
 	Accepted []string `json:"accepted"`
+	// UpdateCheckedAt is when the server was last asked which version it
+	// hands out, and UpdateSeen what it said (package update).
+	UpdateCheckedAt time.Time `json:"updateCheckedAt,omitzero"`
+	UpdateSeen      string    `json:"updateSeen,omitempty"`
 }
 
 // SignedIn is the sign-in for the remembered server: the keychain's,

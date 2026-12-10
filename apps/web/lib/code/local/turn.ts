@@ -11,7 +11,7 @@
  * machine of theirs, connected by their CLI, never on the owner's.
  */
 
-import type { ProjectRow } from '@/lib/chat/projects';
+import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
 import type { CodeTurnContext } from '@/lib/code/turn';
 import { connectedMachine } from './machine';
 import { machineTools } from './tools';
@@ -24,6 +24,17 @@ const NOT_CONNECTED =
 export function machineToolsRefusal(): Pick<ReadonlyMap<string, string>, 'has' | 'get'> {
   const isCodeTool = (name: string) => name.startsWith('code_');
   return { has: isCodeTool, get: (name) => (isCodeTool(name) ? NOT_CONNECTED : undefined) };
+}
+
+/**
+ * Whether a turn may start in a chat of this project: any project but a
+ * local code project, and a local one only while the person's own
+ * machine is connected (start-turn.ts refuses it otherwise).
+ */
+export async function localMachineReady(projectId: string, subject: string): Promise<boolean> {
+  const project = await getProjectRow(projectId);
+  if (!project?.local) return true;
+  return (await connectedMachine(project.id, subject)) !== null;
 }
 
 export async function localCodeContext(

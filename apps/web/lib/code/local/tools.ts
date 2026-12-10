@@ -69,7 +69,9 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('Directory relative to the project folder, or absolute (default: the folder itself).'),
+          path: path(
+            'Directory relative to the project folder, or absolute (default: the folder itself).'
+          ),
         },
       },
     },
@@ -182,7 +184,9 @@ const SPECS: MachineToolSpec[] = [
         'work retires, and nothing you have not looked at. Nothing under .git.',
       inputSchema: {
         type: 'object',
-        properties: { path: path('File or folder path relative to the project folder, or absolute.') },
+        properties: {
+          path: path('File or folder path relative to the project folder, or absolute.'),
+        },
         required: ['path'],
       },
     },

@@ -223,7 +223,8 @@ export async function recordWidgetModelContext(input: {
     case 'TOO_MANY_RUNNING':
     case 'NO_MODEL':
     case 'MODEL_ERROR':
-    case 'TOKEN_LIMIT': {
+    case 'TOKEN_LIMIT':
+    case 'MACHINE_OFFLINE': {
       const appended = await appendWidgetModelContext({
         chatId: input.chatId,
         text,

@@ -39,10 +39,18 @@ type (
 		event  thread.Event
 	}
 	// sentMsg is a send's answer: the turn it started, or why none did.
+	// saved: what came off the queue was taken off the server's copy
+	// before the send, so the server no longer holds it.
 	sentMsg struct {
 		was    sending
 		turnID string
+		saved  bool
 		err    error
+	}
+	// savedMsg is how saving the queue went, with the queue that was sent.
+	savedMsg struct {
+		queue []chat.Queued
+		err   error
 	}
 	attachedMsg struct {
 		file       string
@@ -61,11 +69,20 @@ type (
 		err    error
 	}
 	lineMsg machine.Line
+	// latestMsg is the version the server hands out; updatedMsg how
+	// /update went: the version now on disk, or why it is not.
+	latestMsg  string
+	updatedMsg struct {
+		version string
+		err     error
+	}
 )
 
 // sending is one thing to start a turn with: a message, the resending of
 // a prompt (with new words when text is set), or a compaction pass.
 type sending struct {
+	// id is what the server knows this send by, the same on every try.
+	id          string
 	text        string
 	attachments []thread.Attachment
 	resend      string
@@ -135,33 +152,35 @@ func (m *model) follow(turnID string) tea.Cmd {
 func (m *model) send(what sending) tea.Cmd {
 	client, ctx := m.options.Chat, m.ctx
 	return func() tea.Msg {
+		saved := false
 		if what.drained {
 			// Off the queue before it is sent, so nobody sends it twice.
 			if err := client.SaveQueue(ctx, what.queue); err != nil {
 				return sentMsg{was: what, err: err}
 			}
+			saved = true
 		}
 		var turnID string
 		var err error
 		switch {
 		case what.compact:
-			turnID, err = client.Compact(ctx)
+			turnID, err = client.Compact(ctx, what.id)
 		case what.resend != "":
-			turnID, err = client.Resend(ctx, what.resend, what.text)
+			turnID, err = client.Resend(ctx, what.id, what.resend, what.text)
 		default:
-			turnID, err = client.Send(ctx, what.text, what.attachments)
+			turnID, err = client.Send(ctx, what.id, what.text, what.attachments)
 		}
 		if err == nil && turnID == "" {
 			err = errors.New("the server started no reply")
 		}
-		return sentMsg{was: what, turnID: turnID, err: err}
+		return sentMsg{was: what, turnID: turnID, saved: saved, err: err}
 	}
 }
 
 func (m *model) saveQueue() tea.Cmd {
 	client, ctx, queue := m.options.Chat, m.ctx, append([]chat.Queued{}, m.queue...)
 	return func() tea.Msg {
-		return doneMsg{what: "The queue was not saved", err: client.SaveQueue(ctx, queue)}
+		return savedMsg{queue: queue, err: client.SaveQueue(ctx, queue)}
 	}
 }
 
@@ -231,5 +250,28 @@ func (m *model) another(code, what string) tea.Cmd {
 			chatID, err = options.Resume(ctx, code)
 		}
 		return chatMsg{chatID: chatID, what: what, err: err}
+	}
+}
+
+// latest asks which version the server hands out, when it can be asked.
+func (m *model) latest() tea.Cmd {
+	options, ctx := m.options, m.ctx
+	if options.Latest == nil {
+		return nil
+	}
+	return func() tea.Msg { return latestMsg(options.Latest(ctx)) }
+}
+
+// update replaces the command on disk with the server's build.
+func (m *model) update() tea.Cmd {
+	options, ctx := m.options, m.ctx
+	if options.Update == nil {
+		m.fail("This renkei cannot update itself.")
+		return nil
+	}
+	m.say("Updating renkei…")
+	return func() tea.Msg {
+		version, err := options.Update(ctx)
+		return updatedMsg{version: version, err: err}
 	}
 }

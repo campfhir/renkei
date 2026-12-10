@@ -728,6 +728,7 @@ export interface ChatTurns {
   output_tokens: Generated<number>;
   resume_count: Generated<number>;
   runner: Json | null;
+  send_id: string | null;
   stage: string | null;
   stage_at: Timestamp | null;
   started_at: Generated<Timestamp>;
@@ -908,18 +909,21 @@ export interface CliSignIns {
 export interface CodeMachines {
   connected_at: Timestamp;
   connection: string;
+  disconnected_at: Timestamp | null;
+  files_changed_at: Timestamp | null;
   id: Generated<string>;
   label: string;
   project_id: string;
   root: string;
   seen_at: Timestamp;
+  sends_queue: Generated<boolean>;
   subject: string;
 }
 
 export interface CodeMachineCalls {
   answered_at: Timestamp | null;
   canceled_at: Timestamp | null;
-  chat_id: string;
+  chat_id: string | null;
   created_at: Generated<Timestamp>;
   delivered_at: Timestamp | null;
   id: Generated<string>;

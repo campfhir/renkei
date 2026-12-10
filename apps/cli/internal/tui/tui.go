@@ -25,8 +25,10 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/campfhir/renkei/apps/cli/internal/api"
 	"github.com/campfhir/renkei/apps/cli/internal/chat"
 	"github.com/campfhir/renkei/apps/cli/internal/machine"
+	"github.com/campfhir/renkei/apps/cli/internal/sendid"
 	"github.com/campfhir/renkei/apps/cli/internal/thread"
 )
 
@@ -41,6 +43,11 @@ type Options struct {
 	// its id; Resume finds one by its resume code.
 	NewChat func(ctx context.Context) (string, error)
 	Resume  func(ctx context.Context, code string) (string, error)
+	// Latest is the version the server hands out (asked at most once a
+	// day); Update replaces this command with it and answers the version
+	// now on disk. Either may be nil.
+	Latest func(ctx context.Context) string
+	Update func(ctx context.Context) (string, error)
 }
 
 // Code is a chat's resume code: the head of its id.
@@ -72,8 +79,10 @@ type model struct {
 	queue []chat.Queued
 	// attached are the files to go with the next message.
 	attached []thread.Attachment
-	// editing is the prompt being corrected: Enter resends it.
-	editing string
+	// editing is the prompt being corrected: Enter resends it. editingID
+	// is the id of a resend of it whose answer was lost, for the next try.
+	editing   string
+	editingID string
 
 	// notice is the one line of news under the thread; bad when it is a
 	// failure.
@@ -81,12 +90,31 @@ type model struct {
 	bad    bool
 	// offLine says why the machine is off the line, when it is.
 	offLine string
+	// owed: the line is (back) on and the queue has not been looked at
+	// since; what waited while it was off goes out at the next look.
+	owed bool
+	// queueHeard: the watch has said what the queue holds.
+	queueHeard bool
+	// unreachable: the server could not be reached at the last try. What
+	// is sent meanwhile is held here (held), since the queue lives on the
+	// server; known are the queued ids the server last said it holds.
+	unreachable bool
+	held        []chat.Queued
+	known       map[int64]bool
+	// newer is the version the server hands out, when it is not this one;
+	// updated is the version /update put on disk.
+	newer, updated string
 
 	// overlay is what covers the thread: "", "help", "models" or "queue".
 	overlay string
 	pick    int
 	// offers are Tab's completions, shown until the next key.
 	offers []string
+	// suggested is the command picked in the list over the box while a
+	// /command is typed.
+	suggested int
+	// sent is what Up and Down recall.
+	sent history
 
 	input  textarea.Model
 	scroll viewport.Model
@@ -123,7 +151,10 @@ func newModel(ctx context.Context, options Options) *model {
 }
 
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.load(""), m.loadModels(), m.watch(), m.spin.Tick)
+	// What the page queued while no machine was here goes out once the
+	// queue is first heard.
+	m.owed = true
+	return tea.Batch(m.load(""), m.loadModels(), m.watch(), m.latest(), m.spin.Tick)
 }
 
 // busy: a reply is running, or about to; a message sent now waits its turn.
@@ -140,14 +171,17 @@ func (m *model) fail(format string, args ...any) {
 }
 
 func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
-	atBottom, covered := m.scroll.AtBottom(), m.overlay
+	atBottom, covered, offset := m.scroll.AtBottom(), m.overlay, m.scroll.YOffset()
 	command := m.take(message)
+	// A key that scrolled the thread is the person scrolling away: it
+	// must not be undone by keeping to the newest line below.
+	scrolled := m.scroll.YOffset() != offset
 	m.layout()
 	switch {
 	case m.overlay != "" && m.overlay != covered:
 		// What covers the thread is read from its top.
 		m.scroll.GotoTop()
-	case m.overlay == "" && (atBottom || covered != ""):
+	case m.overlay == "" && !scrolled && (atBottom || covered != ""):
 		// The thread stays on its newest line unless the person scrolled away.
 		m.scroll.GotoBottom()
 	}
@@ -179,7 +213,16 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 			m.models = message.models
 		}
 	case watchedMsg:
-		return m.onWatched(message)
+		if message.Dropped {
+			// The queue as last heard may have changed meanwhile: what is
+			// held waits for the watch to say again what it holds.
+			if message.chatID == m.options.Chat.ChatID {
+				m.queueHeard = false
+			}
+			return nil
+		}
+		// The watch is open again: the server is there.
+		return tea.Batch(m.reached(), m.onWatched(message))
 	case eventMsg:
 		if message.turnID != m.turn {
 			return nil
@@ -198,15 +241,45 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 		m.say("Attached %s. It goes with your next message.", message.attachment.Filename)
 	case doneMsg:
 		if message.err != nil {
+			m.lost(message.err)
 			m.fail("%s: %s", message.what, message.err)
 		}
+	case savedMsg:
+		return m.onSaved(message)
 	case chatMsg:
 		return m.onChat(message)
+	case latestMsg:
+		m.newer = ""
+		if latest := string(message); latest != "" && latest != m.options.Version && m.options.Version != "dev" {
+			m.newer = latest
+		}
+	case updatedMsg:
+		if message.err != nil {
+			m.fail("Not updated: %s.", message.err)
+			return nil
+		}
+		m.newer = ""
+		if message.version == m.options.Version {
+			m.say("renkei %s is already the version the server hands out.", m.options.Version)
+			return nil
+		}
+		m.updated = message.version
+		m.say("Updated to renkei %s. It starts the next time you run renkei: /exit, then renkei resume %s.", message.version, Code(m.options.Chat.ChatID))
 	case lineMsg:
+		wasOff := m.offLine != ""
 		m.offLine = ""
 		if !message.Connected {
 			m.offLine = message.Why
+			if message.Unreachable {
+				m.unreachable = true
+			}
+			return nil
 		}
+		// Back on the line: what waited goes out, the machine's first.
+		if wasOff {
+			m.owed = true
+		}
+		return tea.Batch(m.reached(), m.settleOwed())
 	default:
 		return m.typeInto(message)
 	}
@@ -225,9 +298,18 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 		return nil
 	}
 	if message.err != nil {
-		m.fail("The chat could not be read: %s", message.err)
+		// A server that is not there is said under the thread, and the
+		// chat is read again when it is back.
+		if !m.lost(message.err) {
+			m.fail("The chat could not be read: %s", message.err)
+		}
 		return nil
 	}
+	var models tea.Cmd
+	if m.unreachable && len(m.models) == 0 {
+		models = m.loadModels()
+	}
+	m.unreachable = false
 	m.chat, m.loaded = message.chat, true
 	// A reading asked for before a reply began would undo what its
 	// stream has brought since: the reply's end asks again.
@@ -235,12 +317,29 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 		return nil
 	}
 	m.thread.Load(message.messages, message.following)
+	var earlier []string
+	for _, each := range m.thread.Messages {
+		if text := each.Text(); each.Kind == "prompt" && text != "" {
+			earlier = append(earlier, text)
+		}
+	}
+	m.sent.seed(earlier)
 	m.drawn = map[string]string{}
 	// A reply was already running when the chat was opened.
 	if active := message.chat.ActiveTurn; active != nil && m.turn == "" && message.following == "" {
-		return m.follow(active.ID)
+		return tea.Batch(models, m.follow(active.ID))
 	}
-	return nil
+	return tea.Batch(models, m.settleOwed())
+}
+
+// settleOwed sends what waited for the machine, once the chat is read,
+// its queue heard, and nothing runs: whichever of those comes last.
+func (m *model) settleOwed() tea.Cmd {
+	if !m.owed || !m.loaded || !m.queueHeard || m.busy() || m.offLine != "" {
+		return nil
+	}
+	m.owed = false
+	return m.drain()
 }
 
 func (m *model) onWatched(message watchedMsg) tea.Cmd {
@@ -248,7 +347,28 @@ func (m *model) onWatched(message watchedMsg) tea.Cmd {
 		return nil
 	}
 	if message.Queue != nil {
-		m.queue = *message.Queue
+		m.queue, m.queueHeard = *message.Queue, true
+		m.known = map[int64]bool{}
+		for _, queued := range m.queue {
+			m.known[queued.ID] = true
+		}
+		// What is held joins it before anything goes, so the machine's
+		// own still go first.
+		if handed := m.handHeld(); handed != nil {
+			return handed
+		}
+		if command := m.settleOwed(); command != nil {
+			return command
+		}
+	}
+	// Whatever the watch says, the server is there to hand what is held
+	// to: behind a turn it names, which is followed first.
+	if len(m.held) > 0 && m.queueHeard {
+		var following tea.Cmd
+		if message.Turn != nil && *message.Turn != "" && *message.Turn != m.turn {
+			following = m.follow(*message.Turn)
+		}
+		return tea.Batch(following, m.handHeld())
 	}
 	// A turn this screen did not start: sent from the page, or from the queue there.
 	if message.Turn != nil && *message.Turn != "" && *message.Turn != m.turn {
@@ -278,18 +398,31 @@ func (m *model) onEnd(end thread.End) tea.Cmd {
 	return tea.Batch(m.load(""), m.drain())
 }
 
-// drain sends the first of the queue, now that the reply before it is done.
+// drain sends the next of the queue, now that the reply before it is
+// done: what was queued on this machine first, then the oldest. Nothing
+// goes while the machine is off the line; it is owed for when it is back.
 func (m *model) drain() tea.Cmd {
 	if len(m.queue) == 0 {
 		return nil
 	}
-	next := m.queue[0]
-	m.queue = append([]chat.Queued{}, m.queue[1:]...)
+	if m.offLine != "" {
+		m.owed = true
+		return nil
+	}
+	at := 0
+	for index, queued := range m.queue {
+		if queued.From == "machine" {
+			at = index
+			break
+		}
+	}
+	next := m.queue[at]
+	m.queue = append(append([]chat.Queued{}, m.queue[:at]...), m.queue[at+1:]...)
 	m.sending = true
 	if next.Kind == "compact" {
-		return m.send(sending{queue: m.queue, compact: true, drained: true})
+		return m.send(sending{id: idOf(next), queue: m.queue, compact: true, drained: true})
 	}
-	return m.send(sending{queue: m.queue, text: next.Input.Text, attachments: next.Input.Attachments, drained: true})
+	return m.send(sending{id: idOf(next), queue: m.queue, text: next.Input.Text, attachments: next.Input.Attachments, drained: true})
 }
 
 func (m *model) onSent(message sentMsg) tea.Cmd {
@@ -299,11 +432,39 @@ func (m *model) onSent(message sentMsg) tea.Cmd {
 		if message.turnID != m.turn {
 			return m.follow(message.turnID)
 		}
+	case m.lost(message.err):
+		was := message.was
+		switch {
+		case was.drained && !message.saved:
+			// The server still holds it in its queue, and says so when it is back.
+			m.owed = true
+		case was.resend != "":
+			m.fail("Not resent: the server cannot be reached.")
+			if m.input.Value() == "" {
+				m.input.SetValue(was.text)
+				m.editing, m.editingID = was.resend, was.id
+			}
+		case was.compact:
+			m.hold(chat.Queued{Kind: "compact", SendID: was.id})
+		default:
+			m.hold(chat.Queued{Kind: "message", SendID: was.id, Input: &chat.QueuedInput{Text: was.text, Attachments: was.attachments}})
+		}
+	case chat.MachineOffline(message.err):
+		// The server lost this machine before it knew: the message waits.
+		m.owed = true
+		if message.was.compact {
+			m.queue = append([]chat.Queued{{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine", SendID: message.was.id}}, m.queue...)
+			return m.saveQueue()
+		}
+		if message.was.resend == "" {
+			return m.enqueue(message.was.id, message.was.text, message.was.attachments)
+		}
+		m.fail("Not resent: %s", message.err)
 	case chat.Running(message.err) && message.was.drained:
 		// The page had the queue too and sent it first.
 	case chat.Running(message.err) && !message.was.compact && message.was.resend == "":
 		// A reply started elsewhere in the meantime: the message waits behind it.
-		return m.enqueue(message.was.text, message.was.attachments)
+		return m.enqueue(message.was.id, message.was.text, message.was.attachments)
 	default:
 		m.fail("Not sent: %s", message.err)
 		if m.input.Value() == "" && message.was.text != "" {
@@ -322,23 +483,136 @@ func (m *model) onChat(message chatMsg) tea.Cmd {
 	m.options.Chat.ChatID = message.chatID
 	m.chat, m.loaded = chat.Chat{}, false
 	m.thread = thread.New()
-	m.turn, m.sending, m.queue, m.attached, m.editing = "", false, nil, nil, ""
+	if len(m.held) > 0 {
+		m.fail("%d message(s) waiting for the server were dropped with the chat before.", len(m.held))
+	}
+	m.turn, m.sending, m.queue, m.attached, m.editing, m.queueHeard = "", false, nil, nil, "", false
+	m.held, m.known = nil, nil
 	m.drawn = map[string]string{}
-	m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
+	if !m.bad {
+		m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
+	}
 	return tea.Batch(m.load(""), m.watch())
 }
 
 // enqueue holds a message behind the running reply, on the server, where
 // the page sees it too.
-func (m *model) enqueue(text string, attachments []thread.Attachment) tea.Cmd {
+func (m *model) enqueue(id, text string, attachments []thread.Attachment) tea.Cmd {
 	if attachments == nil {
 		attachments = []thread.Attachment{}
 	}
-	m.queue = append(m.queue, chat.Queued{
-		ID: time.Now().UnixMilli(), Kind: "message",
+	queued := chat.Queued{
+		ID: time.Now().UnixMilli(), Kind: "message", From: "machine", SendID: id,
 		Input: &chat.QueuedInput{Text: text, Attachments: attachments},
-	})
+	}
+	if m.unreachable {
+		m.hold(queued)
+		return nil
+	}
+	m.queue = append(m.queue, queued)
 	return m.saveQueue()
+}
+
+// idOf is the id a queued item goes out with: its own, or for one queued
+// by an older client without one, a fresh one.
+func idOf(queued chat.Queued) string {
+	if queued.SendID != "" {
+		return queued.SendID
+	}
+	return sendid.New()
+}
+
+// hold keeps what was sent while the server cannot be reached, here,
+// until the watch is back with the server's queue to add it to.
+func (m *model) hold(queued chat.Queued) {
+	if queued.ID == 0 {
+		queued.ID = time.Now().UnixMilli()
+	}
+	if queued.Input != nil && queued.Input.Attachments == nil {
+		queued.Input.Attachments = []thread.Attachment{}
+	}
+	queued.From = "machine"
+	if queued.SendID == "" {
+		queued.SendID = sendid.New()
+	}
+	m.held = append(m.held, queued)
+}
+
+// handHeld adds what was sent while the server could not be reached to
+// its queue as last heard, after what it holds; the machine's go out
+// first all the same. Each keeps its id, so one that did start a turn
+// before its answer was lost is answered with that turn, not sent twice.
+func (m *model) handHeld() tea.Cmd {
+	if len(m.held) == 0 || !m.queueHeard {
+		return nil
+	}
+	m.queue = append(m.queue, m.held...)
+	m.held = nil
+	m.owed = true
+	// A drain saves the queue it leaves; otherwise it is saved here.
+	if command := m.settleOwed(); command != nil {
+		return command
+	}
+	return m.saveQueue()
+}
+
+// lost says whether err is the server not being there, and remembers so.
+func (m *model) lost(err error) bool {
+	if !api.Unreachable(err) {
+		return false
+	}
+	m.unreachable = true
+	return true
+}
+
+// reached is the server answering again after it could not be reached:
+// the chat is read again, and what the server has replaces what is on
+// screen, whatever happened here meanwhile. A reply being followed is
+// read again at its end.
+func (m *model) reached() tea.Cmd {
+	if !m.unreachable {
+		return nil
+	}
+	m.unreachable = false
+	if !m.bad {
+		m.notice = ""
+	}
+	var commands []tea.Cmd
+	if !m.busy() {
+		commands = append(commands, m.load(""))
+	}
+	if len(m.models) == 0 {
+		commands = append(commands, m.loadModels())
+	}
+	return tea.Batch(commands...)
+}
+
+// onSaved: a queue the server could not be reached to save keeps what it
+// does not hold yet here, rather than losing it when the watch is back.
+func (m *model) onSaved(message savedMsg) tea.Cmd {
+	if message.err == nil {
+		for _, queued := range message.queue {
+			if m.known == nil {
+				m.known = map[int64]bool{}
+			}
+			m.known[queued.ID] = true
+		}
+		return nil
+	}
+	if !m.lost(message.err) {
+		m.fail("The queue was not saved: %s", message.err)
+		return nil
+	}
+	kept := m.queue[:0:0]
+	for _, queued := range m.queue {
+		if queued.From == "machine" && !m.known[queued.ID] {
+			m.held = append(m.held, queued)
+			continue
+		}
+		kept = append(kept, queued)
+	}
+	m.queue = kept
+	return nil
 }
 
 func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
@@ -373,6 +647,9 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	}
+	if scrollKey(&m.scroll, name) {
+		return nil
+	}
 	switch name {
 	case "esc":
 		switch {
@@ -380,28 +657,53 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 		case m.turn != "":
 			return m.stop()
 		case m.editing != "":
-			m.editing = ""
+			m.editing, m.editingID = "", ""
 			m.input.Reset()
 			m.say("Left your message as it was.")
 		}
 		return nil
 	case "enter":
+		if picked := m.suggestion(); picked != nil && "/"+picked.name != strings.TrimSpace(m.input.Value()) {
+			// The list's pick, not the letters typed so far.
+			if picked.args != "" {
+				m.input.SetValue("/" + picked.name + " ")
+				m.input.MoveToEnd()
+				return nil
+			}
+			m.input.SetValue("/" + picked.name)
+		}
 		return m.submit()
 	case "tab":
+		if picked := m.suggestion(); picked != nil {
+			m.input.SetValue("/" + picked.name + " ")
+			m.input.MoveToEnd()
+			return nil
+		}
 		m.complete()
 		return nil
-	case "pgup":
-		m.scroll.PageUp()
-		return nil
-	case "pgdown":
-		m.scroll.PageDown()
-		return nil
-	case "shift+up":
-		m.scroll.ScrollUp(3)
-		return nil
-	case "shift+down":
-		m.scroll.ScrollDown(3)
-		return nil
+	case "up":
+		if listed := suggestions(m.input.Value()); len(listed) > 0 {
+			m.suggested = (m.suggested - 1 + len(listed)) % len(listed)
+			return nil
+		}
+		// On the box's first line, Up is the shell's: the message before.
+		if m.input.Line() == 0 {
+			if entry, ok := m.sent.up(m.input.Value()); ok {
+				m.recall(entry)
+			}
+			return nil
+		}
+	case "down":
+		if listed := suggestions(m.input.Value()); len(listed) > 0 {
+			m.suggested = (m.suggested + 1) % len(listed)
+			return nil
+		}
+		if m.sent.walking() && m.input.Line() >= m.input.LineCount()-1 {
+			if entry, ok := m.sent.down(); ok {
+				m.recall(entry)
+			}
+			return nil
+		}
 	case "ctrl+o":
 		return m.run("model", "")
 	case "ctrl+t":
@@ -411,7 +713,30 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+v":
 		return m.run("paste", "")
 	}
-	return m.typeInto(press)
+	before := m.input.Value()
+	command := m.typeInto(press)
+	if m.input.Value() != before {
+		// What was recalled is now being changed: it is the person's own.
+		m.sent.leave()
+		m.suggested = 0
+	}
+	return command
+}
+
+// recall puts an earlier message in the box, the cursor at its end.
+func (m *model) recall(entry string) {
+	m.input.SetValue(entry)
+	m.input.MoveToEnd()
+}
+
+// suggestion is the command picked in the list over the box, or nil
+// when no list is shown.
+func (m *model) suggestion() *command {
+	listed := suggestions(m.input.Value())
+	if len(listed) == 0 {
+		return nil
+	}
+	return &listed[min(m.suggested, len(listed)-1)]
 }
 
 // decisionOf is the answer a key gives a tool's ask, empty for a key
@@ -430,14 +755,38 @@ func decisionOf(name string, locked bool) string {
 	return ""
 }
 
+// scrollKey moves the thread for the keys that scroll it, and says
+// whether the key was one. A Mac has no Page Up key: Fn+Up is one, but
+// the Terminal and iTerm2 keep it (and Fn+Down, Home, End) for their own
+// scrollback, which the full screen has none of, and pass only the
+// Shift form on — so each is taken with Shift, Ctrl or Alt as well.
+func scrollKey(scroll *viewport.Model, name string) bool {
+	switch name {
+	case "pgup", "shift+pgup", "ctrl+pgup", "alt+pgup":
+		scroll.PageUp()
+	case "pgdown", "shift+pgdown", "ctrl+pgdown", "alt+pgdown":
+		scroll.PageDown()
+	case "shift+up", "alt+up":
+		scroll.ScrollUp(3)
+	case "shift+down", "alt+down":
+		scroll.ScrollDown(3)
+	case "shift+home", "ctrl+home":
+		scroll.GotoTop()
+	case "shift+end", "ctrl+end":
+		scroll.GotoBottom()
+	default:
+		return false
+	}
+	return true
+}
+
 func (m *model) overlayKey(name string) tea.Cmd {
+	if scrollKey(&m.scroll, name) {
+		return nil
+	}
 	switch name {
 	case "esc", "q":
 		m.overlay = ""
-	case "pgup":
-		m.scroll.PageUp()
-	case "pgdown":
-		m.scroll.PageDown()
 	case "up", "k":
 		m.pick = max(m.pick-1, 0)
 	case "down", "j":
@@ -486,6 +835,10 @@ func (m *model) complete() {
 
 func (m *model) submit() tea.Cmd {
 	text := strings.TrimSpace(m.input.Value())
+	m.suggested = 0
+	if text != "" && m.editing == "" {
+		m.sent.add(text)
+	}
 	if name, rest, ok := typed(text); ok {
 		m.input.Reset()
 		return m.run(name, rest)
@@ -493,7 +846,7 @@ func (m *model) submit() tea.Cmd {
 	if text == "" && len(m.attached) == 0 {
 		return nil
 	}
-	if !m.loaded {
+	if !m.loaded && !m.unreachable {
 		m.fail("The chat is not open yet.")
 		return nil
 	}
@@ -502,21 +855,26 @@ func (m *model) submit() tea.Cmd {
 	m.attached = nil
 	m.notice = ""
 	if editing := m.editing; editing != "" {
-		m.editing = ""
 		if m.busy() {
 			m.fail("Wait for the reply to end, or stop it, before resending.")
 			m.input.SetValue(text)
-			m.editing = editing
 			return nil
 		}
+		// A resend whose answer was lost goes again under its own id.
+		id := m.editingID
+		if id == "" {
+			id = sendid.New()
+		}
+		m.editing, m.editingID = "", ""
 		m.sending = true
-		return m.send(sending{resend: editing, text: text})
+		return m.send(sending{id: id, resend: editing, text: text})
 	}
-	if m.busy() {
-		return m.enqueue(text, attachments)
+	if m.busy() || m.offLine != "" || m.unreachable {
+		// Behind the reply, or until the line or the server is back.
+		return m.enqueue(sendid.New(), text, attachments)
 	}
 	m.sending = true
-	return m.send(sending{text: text, attachments: attachments})
+	return m.send(sending{id: sendid.New(), text: text, attachments: attachments})
 }
 
 // run carries out a slash command.
@@ -567,12 +925,14 @@ func (m *model) run(name, rest string) tea.Cmd {
 	case "queue":
 		return m.queued(rest)
 	case "compact":
-		if m.busy() {
-			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact"})
+		if m.busy() || m.offLine != "" {
+			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine", SendID: sendid.New()})
 			return m.saveQueue()
 		}
 		m.sending = true
-		return m.send(sending{compact: true})
+		return m.send(sending{id: sendid.New(), compact: true})
+	case "update":
+		return m.update()
 	case "stop":
 		if m.turn == "" {
 			m.say("Nothing is running.")
@@ -646,7 +1006,7 @@ func (m *model) again(edit bool) tea.Cmd {
 		m.say("Correct your message and press Enter to resend it; Esc leaves it.")
 	default:
 		m.sending = true
-		return m.send(sending{resend: last.ID})
+		return m.send(sending{id: sendid.New(), resend: last.ID})
 	}
 	return nil
 }
@@ -659,7 +1019,7 @@ func (m *model) queued(rest string) tea.Cmd {
 		m.overlay = "queue"
 		return nil
 	case "clear":
-		m.queue = nil
+		m.queue, m.held = nil, nil
 		return m.saveQueue()
 	case "drop", "edit":
 		at, err := strconv.Atoi(strings.TrimSpace(number))

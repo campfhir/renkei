@@ -43,6 +43,7 @@ async function world() {
     label: 'laptop',
     root: '/home/ada/site',
     connection,
+    sendsQueue: true,
     now: new Date(),
   });
   return { projectId, chatId, machine, connection };
@@ -169,7 +170,7 @@ describe('a local code project’s machine', () => {
       waitMs: 60_000,
     });
     await nextCall(machine.id);
-    await getDataStore().codeMachines.disconnect(machine.id, connection);
+    await getDataStore().codeMachines.disconnect(machine.id, connection, new Date());
     const result = await asked;
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('no longer connected');
@@ -193,6 +194,7 @@ describe('a local code project’s machine', () => {
       label: 'laptop',
       root: '/home/ada/site',
       connection: randomUUID(),
+      sendsQueue: true,
       now: new Date(),
     });
     expect(again.id).toBe(machine.id);

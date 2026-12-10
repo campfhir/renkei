@@ -246,6 +246,9 @@ export const EXPECTED_MIGRATIONS = [
   '220-code-machines',
   '221-cli-sign-ins',
   '222-briefings',
+  '223-code-machine-sends-queue',
+  '224-code-machine-files',
+  '225-chat-turn-send-id',
 ];
 
 export interface MigrationStatus {

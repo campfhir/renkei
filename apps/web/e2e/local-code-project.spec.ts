@@ -47,7 +47,7 @@ test('a chat in a local code project works in the files of the connected machine
       root: '/home/ada/site',
     });
     await page.reload();
-    await expect(main.getByTestId('code-local-machine')).toContainText(`laptop-${tag}`);
+    await expect(main.getByTestId('code-local-machine')).toContainText(`Connected: laptop-${tag}`);
     await expect(main.getByTestId('code-local-machine')).toContainText('/home/ada/site');
     // The chat's row carries its resume code, and the code names the chat to the CLI.
     const code = await main.getByTestId('chat-resume-code').first().innerText();
@@ -97,14 +97,13 @@ test('a chat in a local code project works in the files of the connected machine
     await expect(main.getByText(answer)).toBeVisible();
     await expect(page.getByLabel('Message').filter({ visible: true })).toBeVisible();
 
-    // The CLI exits: the project page says the machine is gone.
+    // The CLI exits: the project page, still open, says the machine is
+    // gone, and still says which folder on which machine the files are in.
+    await page.goto(`/code/${projectId}`);
+    await expect(main.getByTestId('code-local-machine')).toContainText('Connected:');
     machine.disconnect();
-    await expect(async () => {
-      await page.goto(`/code/${projectId}`);
-      await expect(main.getByTestId('code-local-machine')).toContainText('No machine connected', {
-        timeout: 1_000,
-      });
-    }).toPass();
+    await expect(main.getByTestId('code-local-machine')).toContainText('Not connected:');
+    await expect(main.getByTestId('code-local-root')).toHaveText('/home/ada/site');
   } finally {
     await removeModel(page.request, modelId);
   }
