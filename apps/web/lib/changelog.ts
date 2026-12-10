@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-10',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Replacing a shared SharePoint or OneDrive file works',
+        detail:
+          'Asked to write back to a file it was given a link to, Claude now saves the new copy over that file as a new version, keeping its link, sharing and history, instead of failing with “Not found”. When the file is open in a desktop Office app or checked out, the message says so and that nothing was saved.',
+      },
+      {
         kind: 'added',
         title: 'Try a web search from the connector page',
         detail:
