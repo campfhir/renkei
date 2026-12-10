@@ -9,7 +9,13 @@
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
-import type { LlmContentBlock, LlmProvider, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
+import type {
+  LlmContentBlock,
+  LlmMessage,
+  LlmProvider,
+  LlmResponse,
+  ResolvedLlm,
+} from '@renkei/agent-llm';
 import type { McpClient } from '@renkei/mcp-client';
 import { createLocalToolSet, END_TURN_META, textResult, type LocalTool } from './local-tools';
 import { openTurnChannel, resetTurnChannels, type TurnChannel } from './turn-events';
@@ -191,13 +197,14 @@ function provider(replies: LlmResponse[]): LlmProvider {
   };
 }
 
-function llmOf(p: LlmProvider): ResolvedLlm {
+function llmOf(p: LlmProvider, extra: Partial<ResolvedLlm> = {}): ResolvedLlm {
   return {
     provider: p,
     modelConfigId: 'model-1',
     providerName: 'anthropic',
     model: 'claude-x',
     maxOutputTokens: 4096,
+    ...extra,
   };
 }
 
@@ -531,6 +538,69 @@ describe('runChatTurn', () => {
     expect(requests[0]).toEqual(['find_tools']);
     expect(requests[1].sort()).toEqual(['find_tools', 'jira_search_issues']);
     expect(requests[2].sort()).toEqual(['find_tools', 'jira_search_issues']);
+    expect(calls).toEqual(['jira_search_issues:{"jql":"a"}']);
+  });
+
+  it('sends the same tool list on every request when the model takes deferred tools, surfacing a find by reference', async () => {
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-2e');
+    const seen: { tools: { name: string; deferred?: boolean }[]; messages: LlmMessage[] }[] = [];
+    const captureProvider: LlmProvider = {
+      async complete(request) {
+        seen.push({
+          tools: request.tools.map((tool) => ({ name: tool.name, deferred: tool.deferred })),
+          messages: request.messages,
+        });
+        if (seen.length === 1) return ok(toolCall('find_tools', { query: 'jira' }));
+        if (seen.length === 2) return ok(toolCall('jira_search_issues', { jql: 'a' }));
+        return ok(text('Done'));
+      },
+    };
+    const jira = {
+      name: 'jira_search_issues',
+      description: 'search',
+      inputSchema: { type: 'object' },
+    };
+    const discover: LocalTool = {
+      def: { name: 'find_tools', description: 'find tools', inputSchema: { type: 'object' } },
+      readOnly: true,
+      async execute() {
+        return textResult('Found 1 tool(s), now callable:\n- jira_search_issues: search', {
+          discoveredTools: [jira],
+        });
+      },
+    };
+    const calls: string[] = [];
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(captureProvider, { deferTools: true }),
+        tools: [{ name: 'find_tools', description: 'find tools', inputSchema: {} }],
+        discoverableTools: [jira],
+        mcp: fakeMcp(calls),
+        localTools: createLocalToolSet([discover]),
+        localContext,
+        readOnlyTools: new Set(['find_tools', 'jira_search_issues']),
+        channel,
+        store: fake.store,
+        limits: { flushMs: 5 },
+      },
+      inputFor('turn-2e')
+    );
+    expect(outcome.status).toBe('completed');
+    // The list is the same before and after the find: a thinking block is
+    // signed against it, and a list that grew fails the check on Fable 5.2.
+    expect(seen[0].tools).toEqual([
+      { name: 'find_tools', deferred: undefined },
+      { name: 'jira_search_issues', deferred: true },
+    ]);
+    expect(seen[1].tools).toEqual(seen[0].tools);
+    expect(seen[2].tools).toEqual(seen[0].tools);
+    // The find's result names what it made callable; that is what surfaces it.
+    const results = seen[1].messages.flatMap((message) =>
+      message.content.filter((block) => block.type === 'tool_result')
+    );
+    expect(results[0]).toMatchObject({ toolReferences: ['jira_search_issues'] });
+    // And it still runs: the discovery widened what may be called.
     expect(calls).toEqual(['jira_search_issues:{"jql":"a"}']);
   });
 

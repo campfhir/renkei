@@ -336,6 +336,7 @@ describe('opening the form', () => {
         temperature: 0.2,
         apiVersion: 'preview',
         reasoningEffort: 'xhigh',
+        toolSearch: 'on',
         apiSurface: 'responses',
         dataResidency: 'Azure East US, DataZone',
         providerRetention: 'none',
@@ -358,6 +359,7 @@ describe('opening the form', () => {
       temperature: '0.2',
       apiVersion: 'preview',
       reasoningEffort: 'xhigh',
+      toolSearch: 'on',
       apiSurface: 'responses',
       dataResidency: 'Azure East US, DataZone',
       providerRetention: 'none',
@@ -938,5 +940,40 @@ describe('Save', () => {
     expect(refused.editingId).toBe('new');
     expect(refused.formError).toBe('A model with this label already exists.');
     expect(refused.draft.label).toBe('Prod Claude');
+  });
+});
+
+describe('tool search', () => {
+  it('is a choice on a Claude row only', () => {
+    expect(formView(filled()).showsToolSearch).toBe(true);
+    expect(formView(filled([edit({ field: 'provider', value: 'openai' })])).showsToolSearch).toBe(
+      false
+    );
+  });
+
+  it('is left unsaid while automatic, so the model id decides', () => {
+    expect(bodyOf(filled())).not.toHaveProperty('toolSearch');
+  });
+
+  it('is saved when switched on or off — a Foundry deployment can be named anything', () => {
+    expect(bodyOf(filled([edit({ field: 'toolSearch', value: 'on' })]))).toMatchObject({
+      toolSearch: 'on',
+    });
+    expect(bodyOf(filled([edit({ field: 'toolSearch', value: 'off' })]))).toMatchObject({
+      toolSearch: 'off',
+    });
+  });
+
+  it('is not carried to a row switched over to the OpenAI dialect', () => {
+    const state = filled([
+      edit({ field: 'toolSearch', value: 'on' }),
+      edit({ field: 'provider', value: 'openai' }),
+    ]);
+    expect(bodyOf(state)).not.toHaveProperty('toolSearch');
+  });
+
+  it('opens a stored row as it was saved', () => {
+    expect(draftOf(row('a', { settings: { toolSearch: 'off' } })).toolSearch).toBe('off');
+    expect(draftOf(row('a')).toolSearch).toBe('');
   });
 });

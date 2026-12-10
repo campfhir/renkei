@@ -44,6 +44,12 @@ const PROVIDER_RETENTION_OPTIONS: { value: string; label: string }[] = [
   { value: 'stored', label: 'Stored — the provider keeps requests' },
 ];
 
+const TOOL_SEARCH_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Automatic — by model id' },
+  { value: 'on', label: 'On — declare found tools deferred' },
+  { value: 'off', label: 'Off — add found tools to the request' },
+];
+
 const PROVIDER_HINTS: Record<string, { model: string; baseUrl: string }> = {
   anthropic: {
     model: "Anthropic's model identifier — or, on Azure AI Foundry, your Claude DEPLOYMENT name.",
@@ -683,6 +689,36 @@ export default function ModelForms() {
                 </p>
               )}
             </div>
+
+            {view.showsToolSearch ? (
+              <div>
+                <label className={labelClass} htmlFor="model-tool-search">
+                  Tool search
+                </label>
+                <select
+                  id="model-tool-search"
+                  className={inputClass}
+                  value={draft.toolSearch}
+                  onChange={(event) =>
+                    dispatch({ type: 'edited', field: 'toolSearch', value: event.target.value })
+                  }
+                >
+                  {TOOL_SEARCH_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <p className={hintClass}>
+                  How a chat offers the tools it finds with find_tools. On declares them all up
+                  front, deferred, and the model is shown the ones it finds — the tool list never
+                  changes mid-chat, which Claude Fable and Mythos 5.2 require (a changed list fails
+                  their thinking-block check with a 400). Automatic is on for a Claude model id that
+                  supports it, on Anthropic&apos;s API and Azure. Foundry lets you name a deployment
+                  anything, so set On there when the name does not look like a Claude model.
+                </p>
+              </div>
+            ) : null}
 
             <div className="rounded-md border border-gray-200 p-3 dark:border-gray-800">
               {/*

@@ -41,6 +41,8 @@ export interface ModelPayload {
     temperature?: number;
     apiVersion?: string;
     reasoningEffort?: string;
+    /** Claude only: declare discoverable tools deferred ('on') or not ('off'); absent = by model id. */
+    toolSearch?: 'on' | 'off';
     apiSurface?: string;
     /**
      * Data handling (@renkei/agent-llm's LlmDataHandling): operator-entered,
@@ -76,6 +78,7 @@ export function parseModelPayload(body: unknown): ModelPayload | { error: string
     temperature?: unknown;
     apiVersion?: unknown;
     reasoningEffort?: unknown;
+    toolSearch?: unknown;
     apiSurface?: unknown;
     dataResidency?: unknown;
     providerRetention?: unknown;
@@ -131,6 +134,12 @@ export function parseModelPayload(body: unknown): ModelPayload | { error: string
       // apiVersion do.
       ...(typeof payload.reasoningEffort === 'string' && payload.reasoningEffort.trim()
         ? { reasoningEffort: payload.reasoningEffort.trim() }
+        : {}),
+      // A closed list: it picks between OUR two ways of offering tools. Only
+      // the Anthropic adapter reads it.
+      ...(payload.provider === 'anthropic' &&
+      (payload.toolSearch === 'on' || payload.toolSearch === 'off')
+        ? { toolSearch: payload.toolSearch }
         : {}),
       ...(typeof payload.apiSurface === 'string' &&
       API_SURFACES.some((surface) => surface === payload.apiSurface)

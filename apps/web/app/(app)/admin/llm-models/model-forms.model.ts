@@ -37,6 +37,7 @@ export interface ModelRow {
     temperature?: number;
     apiVersion?: string;
     reasoningEffort?: string;
+    toolSearch?: string;
     apiSurface?: string;
     dataResidency?: string;
     providerRetention?: string;
@@ -58,6 +59,13 @@ export interface ModelDraft {
   temperature: string;
   apiVersion: string;
   reasoningEffort: string;
+  /**
+   * Claude only. '' = automatic (on for a model id that takes deferred tools,
+   * on Anthropic's API or Azure); 'on' / 'off' say it outright, which a
+   * Foundry deployment with its own name needs. See deferToolsOf in
+   * @renkei/agent-llm.
+   */
+  toolSearch: string;
   /**
    * '' = chat-completions (the default); 'responses' = the Responses API;
    * 'images' = the OpenAI Images API and 'flux' = Black Forest Labs FLUX on
@@ -187,6 +195,7 @@ export const emptyDraft: ModelDraft = {
   temperature: '',
   apiVersion: '',
   reasoningEffort: '',
+  toolSearch: '',
   apiSurface: '',
   dataResidency: '',
   providerRetention: '',
@@ -235,6 +244,7 @@ export function draftOf(row: ModelRow): ModelDraft {
     temperature: count(settings?.temperature),
     apiVersion: text(settings?.apiVersion),
     reasoningEffort: text(settings?.reasoningEffort),
+    toolSearch: text(settings?.toolSearch),
     apiSurface: text(settings?.apiSurface),
     dataResidency: text(settings?.dataResidency),
     providerRetention: text(settings?.providerRetention),
@@ -448,6 +458,8 @@ export interface FormView {
   /** Which reasoning-effort hint: Claude's output_config.effort, or the GPT reasoning models'. */
   reasoningHint: 'anthropic' | 'openai';
   reasoningSuggestions: string[];
+  /** The Tool search choice: a Claude model row only. */
+  showsToolSearch: boolean;
   /** The model id's suggestions: the provider's live answer once fetched, else the usual ids. */
   modelSuggestions: string[];
   /** The key field shows unless a stored key is being reused; a new model must have one. */
@@ -469,6 +481,7 @@ export function formView(state: ModelFormsState): FormView {
     imageSurface: openai && image ? (draft.apiSurface === 'flux' ? 'flux' : 'images') : null,
     showsResponsesHint: openai && !image,
     reasoningHint: anthropic ? 'anthropic' : 'openai',
+    showsToolSearch: anthropic,
     // Claude takes output_config.effort, which has no "none" or "minimal".
     reasoningSuggestions: [
       ...(anthropic ? [] : ['none', 'minimal']),
@@ -554,6 +567,10 @@ export function saveRequest(state: ModelFormsState): SaveRequest {
     ...(draft.temperature ? { temperature: Number(draft.temperature) } : {}),
     ...(draft.apiVersion.trim() ? { apiVersion: draft.apiVersion.trim() } : {}),
     ...(draft.reasoningEffort ? { reasoningEffort: draft.reasoningEffort } : {}),
+    // Left out for the OpenAI dialect, so a row switched over does not carry it.
+    ...(draft.provider === 'anthropic' && (draft.toolSearch === 'on' || draft.toolSearch === 'off')
+      ? { toolSearch: draft.toolSearch }
+      : {}),
     ...(draft.apiSurface ? { apiSurface: draft.apiSurface } : {}),
     ...(draft.dataResidency.trim() ? { dataResidency: draft.dataResidency.trim() } : {}),
     ...(draft.providerRetention ? { providerRetention: draft.providerRetention } : {}),

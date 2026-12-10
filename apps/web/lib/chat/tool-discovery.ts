@@ -11,6 +11,13 @@
  * tool the model found while planning is still callable, schema and all,
  * when the person answers its follow-up question a turn later.
  *
+ * On a model that takes deferred tools (ResolvedLlm.deferTools) the tool
+ * list is never grown: every discoverable tool is declared up front,
+ * deferred, and a find_tools result surfaces its matches as
+ * `tool_reference` blocks (referenceDiscoveries) — a thinking block is
+ * signed against the tool list it was made under, so a list that grew
+ * between two requests of a chat fails the check on the models that run it.
+ *
  * Deliberately not an MCP tool and not backed by embeddings: the catalog is
  * small enough (per chat, at most a few hundred entries) that a plain
  * substring score is fast and legible, and it costs nothing to keep in the
@@ -227,6 +234,44 @@ export function findToolsTool(
       );
     },
   };
+}
+
+/**
+ * The messages with each find_tools result marked with the tools it listed
+ * (`toolReferences`), for a request to a model that takes deferred tools.
+ * Derived from the result's text each time a request is built, so a chat
+ * stored before references existed replays the same way as one made today,
+ * and nothing about it is stored. Only names in `discoverable` count — the
+ * text is never taken on trust. Messages without a find_tools result come
+ * back as they are.
+ */
+export function referenceDiscoveries(
+  messages: readonly LlmMessage[],
+  discoverable: readonly LlmToolDef[]
+): LlmMessage[] {
+  const known = new Set(discoverable.map((tool) => tool.name));
+  const searches = new Set<string>();
+  return messages.map((message) => {
+    let changed = false;
+    const content = message.content.map((block) => {
+      if (block.type === 'tool_use' && block.name === FIND_TOOLS_NAME) {
+        searches.add(block.id);
+        return block;
+      }
+      if (block.type !== 'tool_result' || !searches.has(block.toolUseId)) return block;
+      const names = [
+        ...new Set(
+          [...block.content.matchAll(MATCH_LINE)]
+            .map((match) => match[1])
+            .filter((name) => known.has(name))
+        ),
+      ];
+      if (names.length === 0) return block;
+      changed = true;
+      return { ...block, toolReferences: names };
+    });
+    return changed ? { ...message, content } : message;
+  });
 }
 
 /**

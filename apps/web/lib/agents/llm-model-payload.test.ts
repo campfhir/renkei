@@ -55,3 +55,23 @@ describe('parseModelPayload — context window', () => {
     }
   });
 });
+
+describe('parseModelPayload — tool search', () => {
+  const settingsOf = (body: Record<string, unknown>) => {
+    const parsed = parseModelPayload({ ...base, ...body });
+    if ('error' in parsed) throw new Error(parsed.error);
+    return parsed.settings;
+  };
+
+  it('keeps on and off for a Claude model, and nothing else', () => {
+    expect(settingsOf({ toolSearch: 'on' }).toolSearch).toBe('on');
+    expect(settingsOf({ toolSearch: 'off' }).toolSearch).toBe('off');
+    expect(settingsOf({ toolSearch: 'auto' })).not.toHaveProperty('toolSearch');
+    expect(settingsOf({ toolSearch: true })).not.toHaveProperty('toolSearch');
+    expect(settingsOf({})).not.toHaveProperty('toolSearch');
+  });
+
+  it('is dropped for the OpenAI dialect, which has no deferred tools', () => {
+    expect(settingsOf({ provider: 'openai', toolSearch: 'on' })).not.toHaveProperty('toolSearch');
+  });
+});
