@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-10',
     entries: [
       {
+        kind: 'fixed',
+        title: 'A message sent twice over a bad connection appears once',
+        detail:
+          'When the server cannot be reached, the web page and the command line tool retry a send without repeating it, and on reconnect they catch up with the chat as the server has it.',
+      },
+      {
+        kind: 'added',
+        title: 'Local projects show their folder and files',
+        detail:
+          "A chat on your own machine shows the project directory and a Files tab that reads and saves files on that machine, with a spinner while a save is written. While the machine is away, messages wait in a queue and go when it is back, the machine's own messages first.",
+      },
+      {
+        kind: 'added',
+        title: 'The command line tool keeps itself up to date',
+        detail:
+          'renkei now knows its version, tells you when a newer one is out, and /update installs it. Typing / shows the commands you can run, the up arrow walks back through what you sent, and Page Up and Page Down scroll on macOS.',
+      },
+      {
         kind: 'added',
         title: 'A chat can read your briefing, and says when it was given one',
         detail:
