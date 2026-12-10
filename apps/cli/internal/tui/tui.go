@@ -140,14 +140,17 @@ func (m *model) fail(format string, args ...any) {
 }
 
 func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
-	atBottom, covered := m.scroll.AtBottom(), m.overlay
+	atBottom, covered, offset := m.scroll.AtBottom(), m.overlay, m.scroll.YOffset()
 	command := m.take(message)
+	// A key that scrolled the thread is the person scrolling away: it
+	// must not be undone by keeping to the newest line below.
+	scrolled := m.scroll.YOffset() != offset
 	m.layout()
 	switch {
 	case m.overlay != "" && m.overlay != covered:
 		// What covers the thread is read from its top.
 		m.scroll.GotoTop()
-	case m.overlay == "" && (atBottom || covered != ""):
+	case m.overlay == "" && !scrolled && (atBottom || covered != ""):
 		// The thread stays on its newest line unless the person scrolled away.
 		m.scroll.GotoBottom()
 	}
@@ -373,6 +376,9 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	}
+	if scrollKey(&m.scroll, name) {
+		return nil
+	}
 	switch name {
 	case "esc":
 		switch {
@@ -390,18 +396,19 @@ func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
 	case "tab":
 		m.complete()
 		return nil
-	case "pgup":
-		m.scroll.PageUp()
-		return nil
-	case "pgdown":
-		m.scroll.PageDown()
-		return nil
-	case "shift+up":
-		m.scroll.ScrollUp(3)
-		return nil
-	case "shift+down":
-		m.scroll.ScrollDown(3)
-		return nil
+	case "up":
+		// A trackpad or wheel over the full screen arrives as arrow keys
+		// (macOS's Terminal and iTerm2 do this when nothing asks for the
+		// mouse): past the box's first line, Up scrolls the thread.
+		if m.input.Line() == 0 {
+			m.scroll.ScrollUp(1)
+			return nil
+		}
+	case "down":
+		if m.input.Line() >= m.input.LineCount()-1 {
+			m.scroll.ScrollDown(1)
+			return nil
+		}
 	case "ctrl+o":
 		return m.run("model", "")
 	case "ctrl+t":
@@ -430,14 +437,38 @@ func decisionOf(name string, locked bool) string {
 	return ""
 }
 
+// scrollKey moves the thread for the keys that scroll it, and says
+// whether the key was one. A Mac has no Page Up key: Fn+Up is one, but
+// the Terminal and iTerm2 keep it (and Fn+Down, Home, End) for their own
+// scrollback, which the full screen has none of, and pass only the
+// Shift form on — so each is taken with Shift, Ctrl or Alt as well.
+func scrollKey(scroll *viewport.Model, name string) bool {
+	switch name {
+	case "pgup", "shift+pgup", "ctrl+pgup", "alt+pgup":
+		scroll.PageUp()
+	case "pgdown", "shift+pgdown", "ctrl+pgdown", "alt+pgdown":
+		scroll.PageDown()
+	case "shift+up", "alt+up":
+		scroll.ScrollUp(3)
+	case "shift+down", "alt+down":
+		scroll.ScrollDown(3)
+	case "shift+home", "ctrl+home":
+		scroll.GotoTop()
+	case "shift+end", "ctrl+end":
+		scroll.GotoBottom()
+	default:
+		return false
+	}
+	return true
+}
+
 func (m *model) overlayKey(name string) tea.Cmd {
+	if scrollKey(&m.scroll, name) {
+		return nil
+	}
 	switch name {
 	case "esc", "q":
 		m.overlay = ""
-	case "pgup":
-		m.scroll.PageUp()
-	case "pgdown":
-		m.scroll.PageDown()
 	case "up", "k":
 		m.pick = max(m.pick-1, 0)
 	case "down", "j":

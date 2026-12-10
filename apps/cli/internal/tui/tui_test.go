@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -46,6 +47,16 @@ func press(m *model, keys ...string) {
 			key = tea.KeyPressMsg{Code: tea.KeyTab}
 		case "down":
 			key = tea.KeyPressMsg{Code: tea.KeyDown}
+		case "up":
+			key = tea.KeyPressMsg{Code: tea.KeyUp}
+		case "pgup":
+			key = tea.KeyPressMsg{Code: tea.KeyPgUp}
+		case "shift+pgup":
+			key = tea.KeyPressMsg{Code: tea.KeyPgUp, Mod: tea.ModShift}
+		case "shift+pgdown":
+			key = tea.KeyPressMsg{Code: tea.KeyPgDown, Mod: tea.ModShift}
+		case "shift+home":
+			key = tea.KeyPressMsg{Code: tea.KeyHome, Mod: tea.ModShift}
 		case "ctrl+c":
 			key = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 		default:
@@ -365,5 +376,67 @@ func TestTheMachineOffTheLineIsSaidUntilItIsBack(t *testing.T) {
 	m.Update(lineMsg{Connected: true})
 	if strings.Contains(screen(m), "Off the line") {
 		t.Error("back on the line, and still said to be off")
+	}
+}
+
+// longThread is a chat taller than its 20-line screen, opened at its newest line.
+func longThread(t *testing.T) *model {
+	t.Helper()
+	m := opened(t)
+	var messages []thread.Message
+	for i := range 40 {
+		messages = append(messages, thread.Message{
+			ID: fmt.Sprintf("m%d", i), TurnID: fmt.Sprintf("t%d", i), Seq: i, Kind: "prompt",
+			Blocks: []thread.Block{{Type: "text", Text: fmt.Sprintf("message %d", i)}},
+		})
+	}
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: messages})
+	if !m.scroll.AtBottom() {
+		t.Fatal("a chat opens on its newest line")
+	}
+	return m
+}
+
+func TestPageUpFromTheNewestLineScrollsTheThreadAndItStaysThere(t *testing.T) {
+	m := longThread(t)
+	press(m, "pgup")
+	if m.scroll.AtBottom() {
+		t.Fatal("PgUp left the thread on its newest line")
+	}
+	// A line arriving while the person reads further up does not pull them down.
+	m.Update(lineMsg{Connected: true})
+	if m.scroll.AtBottom() {
+		t.Fatal("the thread jumped back to its newest line")
+	}
+}
+
+func TestAMacsShiftPageKeysAndTheTrackpadScrollTheThread(t *testing.T) {
+	m := longThread(t)
+	press(m, "shift+pgup")
+	if m.scroll.AtBottom() {
+		t.Fatal("Shift+PgUp (Shift+Fn+Up on a Mac) did not scroll")
+	}
+	press(m, "shift+pgdown", "shift+pgdown", "shift+pgdown")
+	if !m.scroll.AtBottom() {
+		t.Fatal("Shift+PgDn did not come back down")
+	}
+	// The Terminal and iTerm2 send a trackpad's scroll as Up and Down.
+	press(m, "up", "up")
+	if m.scroll.AtBottom() {
+		t.Fatal("the trackpad's Up did not scroll the thread")
+	}
+	press(m, "shift+home")
+	if !m.scroll.AtTop() {
+		t.Fatal("Shift+Home did not go to the top")
+	}
+}
+
+func TestUpMovesWithinAMessageOfSeveralLinesBeforeItScrolls(t *testing.T) {
+	m := longThread(t)
+	write(m, "first line\nsecond line")
+	press(m, "up")
+	if !m.scroll.AtBottom() || m.input.Line() != 0 {
+		t.Fatalf("Up should have moved to the box's first line (line %d)", m.input.Line())
 	}
 }

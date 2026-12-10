@@ -59,7 +59,13 @@ The message box does what the page's does, less voice:
 | `/new`, `/resume <code>`             |        | another chat of this folder                                |
 | `/help`, `/exit`                     | Ctrl+D |                                                            |
 
-Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. A
+Enter sends; Shift+Enter, Alt+Enter or Ctrl+J starts a new line. PgUp
+and PgDn scroll the thread, and stay where they leave it while a reply
+streams in below; a Mac's terminals keep plain Fn+Up and Fn+Down for
+their own scrollback, so the Shift, Ctrl and Alt forms scroll too, as do
+Shift+Up and Shift+Down, Shift+Home and Shift+End (top and bottom), and
+a trackpad (which those terminals send as Up and Down: past the box's
+first or last line they scroll the thread). A
 message sent while a reply runs is queued behind it, on the server,
 where the page shows it too; whichever of the two is open sends it when
 the reply ends. Tab completes a `/command` or an `@file` of the folder —
