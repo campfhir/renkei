@@ -47,8 +47,9 @@ export interface ActionableItemRow {
  * MCP) appears only on that owner's feed. Informational cards render with
  * dismiss as their one control: there is nothing to approve.
  *
- * A component on the home page, not a page of its own: the cards are the
- * home page's content, everything else there is chrome around them.
+ * A component, not a page of its own: the cards lead the Notifications
+ * page as "Needs you" (notifications/page.tsx); Home says only that some
+ * are waiting.
  *
  * Pure rendering, one page's worth of already-fetched rows — the query
  * (paged, PAGE_SIZE at a time — see page.tsx) lives in the server page

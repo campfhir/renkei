@@ -3,6 +3,8 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -46,6 +48,16 @@ func press(m *model, keys ...string) {
 			key = tea.KeyPressMsg{Code: tea.KeyTab}
 		case "down":
 			key = tea.KeyPressMsg{Code: tea.KeyDown}
+		case "up":
+			key = tea.KeyPressMsg{Code: tea.KeyUp}
+		case "pgup":
+			key = tea.KeyPressMsg{Code: tea.KeyPgUp}
+		case "shift+pgup":
+			key = tea.KeyPressMsg{Code: tea.KeyPgUp, Mod: tea.ModShift}
+		case "shift+pgdown":
+			key = tea.KeyPressMsg{Code: tea.KeyPgDown, Mod: tea.ModShift}
+		case "shift+home":
+			key = tea.KeyPressMsg{Code: tea.KeyHome, Mod: tea.ModShift}
 		case "ctrl+c":
 			key = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 		default:
@@ -365,5 +377,415 @@ func TestTheMachineOffTheLineIsSaidUntilItIsBack(t *testing.T) {
 	m.Update(lineMsg{Connected: true})
 	if strings.Contains(screen(m), "Off the line") {
 		t.Error("back on the line, and still said to be off")
+	}
+}
+
+// longThread is a chat taller than its 20-line screen, opened at its newest line.
+func longThread(t *testing.T) *model {
+	t.Helper()
+	m := opened(t)
+	var messages []thread.Message
+	for i := range 40 {
+		messages = append(messages, thread.Message{
+			ID: fmt.Sprintf("m%d", i), TurnID: fmt.Sprintf("t%d", i), Seq: i, Kind: "prompt",
+			Blocks: []thread.Block{{Type: "text", Text: fmt.Sprintf("message %d", i)}},
+		})
+	}
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: messages})
+	if !m.scroll.AtBottom() {
+		t.Fatal("a chat opens on its newest line")
+	}
+	return m
+}
+
+func TestPageUpFromTheNewestLineScrollsTheThreadAndItStaysThere(t *testing.T) {
+	m := longThread(t)
+	press(m, "pgup")
+	if m.scroll.AtBottom() {
+		t.Fatal("PgUp left the thread on its newest line")
+	}
+	// A line arriving while the person reads further up does not pull them down.
+	m.Update(lineMsg{Connected: true})
+	if m.scroll.AtBottom() {
+		t.Fatal("the thread jumped back to its newest line")
+	}
+}
+
+func TestAMacsShiftPageKeysScrollTheThread(t *testing.T) {
+	m := longThread(t)
+	press(m, "shift+pgup")
+	if m.scroll.AtBottom() {
+		t.Fatal("Shift+PgUp (Shift+Fn+Up on a Mac) did not scroll")
+	}
+	press(m, "shift+pgdown", "shift+pgdown", "shift+pgdown")
+	if !m.scroll.AtBottom() {
+		t.Fatal("Shift+PgDn did not come back down")
+	}
+	press(m, "shift+home")
+	if !m.scroll.AtTop() {
+		t.Fatal("Shift+Home did not go to the top")
+	}
+}
+
+func TestUpBringsBackEarlierMessagesAndDownTheDraft(t *testing.T) {
+	m := longThread(t)
+	press(m, "up")
+	if got := m.input.Value(); got != "message 39" {
+		t.Fatalf("Up in an empty box: %q, not the chat's last message", got)
+	}
+	press(m, "up")
+	if got := m.input.Value(); got != "message 38" {
+		t.Fatalf("Up again: %q", got)
+	}
+	press(m, "down", "down")
+	if got := m.input.Value(); got != "" {
+		t.Fatalf("Down past the newest gives back the empty box, not %q", got)
+	}
+	// What was being typed is kept while walking back.
+	write(m, "half typed")
+	press(m, "up", "down")
+	if got := m.input.Value(); got != "half typed" {
+		t.Fatalf("the draft came back as %q", got)
+	}
+	if !m.scroll.AtBottom() {
+		t.Fatal("the arrows moved the thread")
+	}
+}
+
+func TestWhatIsSentHereIsRecalledFirst(t *testing.T) {
+	m := longThread(t)
+	write(m, "/thinking on")
+	press(m, "enter")
+	press(m, "up")
+	if got := m.input.Value(); got != "/thinking on" {
+		t.Fatalf("Up after a command: %q", got)
+	}
+}
+
+func TestUpMovesWithinAMessageOfSeveralLinesBeforeRecalling(t *testing.T) {
+	m := longThread(t)
+	write(m, "first line\nsecond line")
+	press(m, "up")
+	if got := m.input.Value(); got != "first line\nsecond line" || m.input.Line() != 0 {
+		t.Fatalf("Up should have moved to the box's first line (line %d, %q)", m.input.Line(), got)
+	}
+	press(m, "up")
+	if got := m.input.Value(); got != "message 39" {
+		t.Fatalf("Up on the first line: %q", got)
+	}
+}
+
+func TestTypingASlashListsTheCommandsToPickFrom(t *testing.T) {
+	m := opened(t)
+	write(m, "/co")
+	if drawn := m.View().Content; !strings.Contains(drawn, "/compact") || strings.Contains(drawn, "/model") {
+		t.Fatalf("/co should list /compact alone:\n%s", drawn)
+	}
+	write(m, "/")
+	press(m, "down", "down")
+	if picked := m.suggestion(); picked == nil || picked.name != commands[2].name {
+		t.Fatalf("Down twice picked %v", picked)
+	}
+	// Enter on a command that takes words puts it in the box for them.
+	write(m, "/at")
+	press(m, "enter")
+	if got := m.input.Value(); got != "/attach " {
+		t.Fatalf("Enter on /attach: %q", got)
+	}
+	// One that takes none runs.
+	write(m, "/he")
+	press(m, "enter")
+	if m.overlay != "help" {
+		t.Fatal("Enter on /help did not open it")
+	}
+}
+
+func TestANewerVersionIsOfferedAndUpdateSaysWhenItStarts(t *testing.T) {
+	m := opened(t)
+	m.Update(latestMsg("2.0.0"))
+	if drawn := m.View().Content; !strings.Contains(drawn, "renkei 2.0.0 is available") || !strings.Contains(drawn, "/update") {
+		t.Fatalf("the newer version is not offered:\n%s", drawn)
+	}
+	write(m, "/upd")
+	press(m, "enter")
+	m.Update(updatedMsg{version: "2.0.0"})
+	drawn := m.View().Content
+	if strings.Contains(drawn, "is available") || !strings.Contains(drawn, "Updated to renkei 2.0.0") {
+		t.Fatalf("after /update:\n%s", drawn)
+	}
+}
+
+func TestTheSameVersionIsNotOffered(t *testing.T) {
+	m := opened(t)
+	m.Update(latestMsg("test"))
+	if strings.Contains(m.View().Content, "is available") {
+		t.Fatal("this very version was offered")
+	}
+}
+
+func TestAMessageSentOffTheLineWaitsAndGoesOutFirstWhenItIsBack(t *testing.T) {
+	m := opened(t)
+	m.Update(lineMsg{Why: "connection refused"})
+	write(m, "fix the build")
+	press(m, "enter")
+	if m.sending || len(m.queue) != 1 || m.queue[0].From != "machine" {
+		t.Fatalf("sent off the line, or not queued as the machine's: %+v", m.queue)
+	}
+	// Meanwhile the page queued one of its own, ahead of it.
+	queue := []chat.Queued{
+		{ID: 1, Kind: "message", Input: &chat.QueuedInput{Text: "from the page"}},
+		m.queue[0],
+	}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	if m.sending {
+		t.Fatal("the queue went out while the machine was off the line")
+	}
+	m.Update(lineMsg{Connected: true})
+	if !m.sending || len(m.queue) != 1 || m.queue[0].Input.Text != "from the page" {
+		t.Fatalf("back on the line, the machine's message should go first: %+v", m.queue)
+	}
+}
+
+func TestATurnRefusedBecauseTheServerLostTheMachineWaitsInTheQueue(t *testing.T) {
+	m := opened(t)
+	write(m, "run the tests")
+	press(m, "enter")
+	m.Update(sentMsg{
+		was: sending{text: "run the tests"},
+		err: &api.Refused{Status: 409, Code: "machine-offline", Why: "Your machine is not connected."},
+	})
+	if m.bad || len(m.queue) != 1 || m.queue[0].Input.Text != "run the tests" {
+		t.Fatalf("the message was lost: %q %+v", m.notice, m.queue)
+	}
+}
+
+// down is the error of a request that found no server.
+var down = errors.New("dial tcp 127.0.0.1:3000: connect: connection refused")
+
+func TestAMessageTypedWhileTheServerIsAwayIsHeldAndJoinsItsQueueWhenItIsBack(t *testing.T) {
+	m := opened(t)
+	m.Update(lineMsg{Why: down.Error(), Unreachable: true})
+	if !strings.Contains(screen(m), "Cannot reach http://renkei.test") {
+		t.Fatalf("the server's absence is not said:\n%s", screen(m))
+	}
+	write(m, "fix the build")
+	press(m, "enter")
+	if m.sending || len(m.queue) != 0 || len(m.held) != 1 {
+		t.Fatalf("sent, or saved to a server that is not there: queue %+v held %+v", m.queue, m.held)
+	}
+	if !strings.Contains(screen(m), "Waiting for the server (1)") {
+		t.Fatalf("the held message is not shown:\n%s", screen(m))
+	}
+	// The watch is back first, with what the page queued meanwhile: the
+	// held message joins it, and is saved since the line is not back yet.
+	queue := []chat.Queued{{ID: 1, Kind: "message", Input: &chat.QueuedInput{Text: "from the page"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	if len(m.held) != 0 || len(m.queue) != 2 || m.queue[1].Input.Text != "fix the build" || m.queue[1].From != "machine" {
+		t.Fatalf("the held message did not join the server's queue: %+v", m.queue)
+	}
+	// The line is back: the machine's message goes out first.
+	m.Update(lineMsg{Connected: true})
+	if !m.sending || len(m.queue) != 1 || m.queue[0].Input.Text != "from the page" {
+		t.Fatalf("the machine's message should go first: %+v", m.queue)
+	}
+}
+
+func TestASendWhoseAnswerAloneWasLostIsHandedToTheQueueOnTheWatchsNextWord(t *testing.T) {
+	m := opened(t)
+	queue := []chat.Queued{}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	m.Update(sentMsg{was: sending{id: "lost-id", text: "did it go?"}, err: down})
+	// The watch never dropped: it says the turn that send started is running.
+	turn := "t-started"
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Turn: &turn}})
+	if len(m.held) != 0 || len(m.queue) != 1 || m.queue[0].SendID != "lost-id" {
+		t.Fatalf("held, not handed to the queue under its id: held %+v queue %+v", m.held, m.queue)
+	}
+	if m.turn != turn {
+		t.Fatalf("the started turn is not followed: %q", m.turn)
+	}
+}
+
+func TestASendThatFindsNoServerIsHeldRatherThanLost(t *testing.T) {
+	m := opened(t)
+	write(m, "run the tests")
+	press(m, "enter")
+	m.Update(sentMsg{was: sending{text: "run the tests"}, err: down})
+	if m.bad || len(m.held) != 1 || m.held[0].Input.Text != "run the tests" || !m.unreachable {
+		t.Fatalf("the message was lost: %q %+v", m.notice, m.held)
+	}
+	// A server restarting answers 502: that is not there either.
+	m2 := opened(t)
+	m2.Update(sentMsg{was: sending{compact: true}, err: &api.Refused{Status: 502, Why: "bad gateway"}})
+	if len(m2.held) != 1 || m2.held[0].Kind != "compact" {
+		t.Fatalf("the compaction was lost: %+v", m2.held)
+	}
+}
+
+func TestAQueuedMessageTheServerNeverSavedIsHeldAndTheOnesItHasStay(t *testing.T) {
+	m := opened(t)
+	queue := []chat.Queued{{ID: 1, Kind: "message", From: "machine", Input: &chat.QueuedInput{Text: "saved before"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	m.turn = "t-running"
+	write(m, "and this")
+	press(m, "enter")
+	m.Update(savedMsg{queue: append([]chat.Queued{}, m.queue...), err: down})
+	if len(m.queue) != 1 || m.queue[0].Input.Text != "saved before" {
+		t.Fatalf("what the server holds should stay queued: %+v", m.queue)
+	}
+	if len(m.held) != 1 || m.held[0].Input.Text != "and this" {
+		t.Fatalf("what it never saved should be held: %+v", m.held)
+	}
+}
+
+func TestADrainedMessageTheServerStillQueuesIsNotHeldTwice(t *testing.T) {
+	m := opened(t)
+	m.Update(sentMsg{was: sending{text: "queued", drained: true}, err: down})
+	if len(m.held) != 0 || !m.owed {
+		t.Fatalf("still in the server's queue, so not held here as well: %+v", m.held)
+	}
+	m.Update(sentMsg{was: sending{text: "queued", drained: true}, saved: true, err: down})
+	if len(m.held) != 1 {
+		t.Fatalf("taken off the server's queue and not sent: it must be held: %+v", m.held)
+	}
+}
+
+func TestBackInTouchTheChatIsReadAgainAndTheServersThreadWins(t *testing.T) {
+	m := opened(t)
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: []thread.Message{
+		{ID: "a", TurnID: "t1", Kind: "prompt", Blocks: []thread.Block{{Type: "text", Text: "only here"}}},
+	}})
+	m.Update(lineMsg{Why: down.Error(), Unreachable: true})
+	command := m.take(watchedMsg{chatID: chatID, Watched: chat.Watched{Thread: true}})
+	if m.unreachable || command == nil {
+		t.Fatal("the watch being back should end the absence and read the chat again")
+	}
+	// What the server has replaces what was on screen, even where they differ.
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: []thread.Message{
+		{ID: "b", TurnID: "t2", Kind: "prompt", Blocks: []thread.Block{{Type: "text", Text: "the server's"}}},
+	}})
+	content := m.View().Content
+	if strings.Contains(content, "only here") || !strings.Contains(content, "the server's") {
+		t.Fatalf("the server's thread should replace the screen's:\n%s", content)
+	}
+}
+
+func TestAChatThatCouldNotBeReadAtTheStartIsReadWhenTheServerIsBack(t *testing.T) {
+	m := newModel(context.Background(), Options{
+		Chat: chat.Client{API: api.New("http://renkei.test", "session"), ChatID: chatID},
+		Root: t.TempDir(), Server: "http://renkei.test", Version: "test",
+	})
+	m.Update(loadedMsg{chatID: chatID, err: down})
+	if m.bad || !m.unreachable || m.loaded {
+		t.Fatalf("a server not there is not the chat failing: %q", m.notice)
+	}
+	// What is typed meanwhile is held, not refused for the chat not being open.
+	write(m, "hello")
+	press(m, "enter")
+	if len(m.held) != 1 {
+		t.Fatalf("not held: %q", m.notice)
+	}
+	if m.take(lineMsg{Connected: true}) == nil || m.unreachable {
+		t.Fatal("the line being back should read the chat")
+	}
+}
+
+func TestEverySendHasAnIdAndKeepsItThroughTheQueueAndTheServerBeingAway(t *testing.T) {
+	m := opened(t)
+	write(m, "first")
+	press(m, "enter")
+	// The send goes out under an id of its own…
+	m.Update(sentMsg{was: sending{id: "id-1", text: "first"}, err: down})
+	// …and held, it keeps that id for the next try.
+	if len(m.held) != 1 || m.held[0].SendID != "id-1" {
+		t.Fatalf("the held message lost its id: %+v", m.held)
+	}
+	// Refused because the server lost the machine: queued under the same id.
+	m2 := opened(t)
+	m2.Update(sentMsg{
+		was: sending{id: "id-2", text: "second"},
+		err: &api.Refused{Status: 409, Code: "machine-offline", Why: "Your machine is not connected."},
+	})
+	if len(m2.queue) != 1 || m2.queue[0].SendID != "id-2" {
+		t.Fatalf("the queued message lost its id: %+v", m2.queue)
+	}
+	// What is typed behind a running reply is queued with an id drawn now.
+	m3 := opened(t)
+	m3.turn = "t-running"
+	write(m3, "third")
+	press(m3, "enter")
+	if len(m3.queue) != 1 || m3.queue[0].SendID == "" {
+		t.Fatalf("queued without an id: %+v", m3.queue)
+	}
+}
+
+func TestADrainedMessageGoesOutUnderTheIdItWasQueuedWith(t *testing.T) {
+	m := opened(t)
+	queue := []chat.Queued{{ID: 1, Kind: "message", SendID: "queued-id", Input: &chat.QueuedInput{Text: "later"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	m.owed = false
+	command := m.drain()
+	if command == nil || !m.sending {
+		t.Fatal("the queue did not drain")
+	}
+	if got := idOf(queue[0]); got != "queued-id" {
+		t.Fatalf("drained under %q", got)
+	}
+	if idOf(chat.Queued{ID: 2, Kind: "compact"}) == "" {
+		t.Fatal("an item queued by an older client without an id should go out under a fresh one")
+	}
+}
+
+func TestAResendWhoseAnswerWasLostIsTriedAgainUnderItsOwnId(t *testing.T) {
+	m := opened(t)
+	m.Update(sentMsg{was: sending{id: "resend-id", resend: "msg-1", text: "fixed words"}, err: down})
+	if m.editing != "msg-1" || m.editingID != "resend-id" || m.input.Value() != "fixed words" {
+		t.Fatalf("the resend was not put back to try again: %q %q %q", m.editing, m.editingID, m.input.Value())
+	}
+	m.unreachable = false
+	press(m, "enter")
+	if !m.sending || m.editingID != "" {
+		t.Fatalf("not resent: %q", m.notice)
+	}
+}
+
+func TestAfterTheWatchDropsHeldMessagesWaitForTheQueueAsTheServerNowHasIt(t *testing.T) {
+	m := opened(t)
+	before := []chat.Queued{}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &before}})
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Dropped: true}})
+	m.Update(lineMsg{Why: down.Error(), Unreachable: true})
+	write(m, "typed while away")
+	press(m, "enter")
+	// Reopened, the watch first says no turn runs: the queue known from
+	// before the drop is not the server's any more, so nothing is handed yet.
+	none := ""
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Turn: &none}})
+	if len(m.held) != 1 {
+		t.Fatalf("handed to a queue that may be stale: held %+v queue %+v", m.held, m.queue)
+	}
+	// Then the queue as it is now, with what the page queued meanwhile.
+	now := []chat.Queued{{ID: 1, Kind: "message", Input: &chat.QueuedInput{Text: "from the page"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &now}})
+	if len(m.held) != 0 || len(m.queue) != 2 || m.queue[0].Input.Text != "from the page" {
+		t.Fatalf("not added after what the server holds: %+v", m.queue)
+	}
+}
+
+func TestWhenTheQueueComesBackWithTheLineAlreadyUpTheHeldMessageStillGoesFirst(t *testing.T) {
+	m := opened(t)
+	before := []chat.Queued{}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &before}})
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Dropped: true}})
+	m.Update(lineMsg{Why: down.Error(), Unreachable: true})
+	write(m, "typed while away")
+	press(m, "enter")
+	// The line is back before the watch says what is queued.
+	m.Update(lineMsg{Connected: true})
+	now := []chat.Queued{{ID: 1, Kind: "message", Input: &chat.QueuedInput{Text: "from the page"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &now}})
+	if !m.sending || len(m.queue) != 1 || m.queue[0].Input.Text != "from the page" {
+		t.Fatalf("the held message should have gone first, the page's left queued: %+v", m.queue)
 	}
 }

@@ -13,8 +13,11 @@ function machine(id: string, subject: string, connection: string, seen: number) 
     label: `${subject}-laptop`,
     root: `/home/${subject}/work`,
     connection,
+    sends_queue: subject === ANN,
     connected_at: at(1),
     seen_at: at(seen),
+    disconnected_at: null,
+    files_changed_at: subject === ANN ? at(9) : null,
   };
 }
 
@@ -72,6 +75,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         label: 'desk',
         root: '/srv/app',
         connection: STREAM.next,
+        sendsQueue: false,
         now: at(20),
       });
       const again = await store.codeMachines.connect({
@@ -80,6 +84,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         label: 'ann-desktop',
         root: '/work',
         connection: STREAM.next,
+        sendsQueue: true,
         now: at(21),
       });
       const { id: _id, ...rest } = fresh;
@@ -105,16 +110,59 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'codeMachines.disconnect',
-    name: 'the holder drops the machine and its calls',
+    name: 'the holder marks the machine gone and drops its calls; the row stays',
     fixture: fixture(),
     run: async (store) => {
-      await store.codeMachines.disconnect(MACHINE.ann, STREAM.bob);
+      await store.codeMachines.disconnect(MACHINE.ann, STREAM.bob, at(30));
       const kept = await store.codeMachines.get(MACHINE.ann);
-      await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann);
+      await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(31));
+      // Again, later: it stays gone as it went.
+      await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(32));
       return {
-        kept: kept?.id,
+        kept,
         gone: await store.codeMachines.get(MACHINE.ann),
+        connected: await store.codeMachines.getForProject(PROJECT.annCode, ANN, at(0)),
+        touched: await store.codeMachines.touch(MACHINE.ann, STREAM.ann, at(33)),
         calls: await calls(store, [1, 8]),
+      };
+    },
+  },
+  {
+    method: 'codeMachines.getLastForProject',
+    name: 'the folder is known after the machine went, and back when it returns',
+    fixture: fixture(),
+    run: async (store) => {
+      await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(30));
+      const went = await store.codeMachines.getLastForProject(PROJECT.annCode, ANN);
+      await store.codeMachines.connect({
+        projectId: PROJECT.annCode,
+        subject: ANN,
+        label: 'ann-laptop',
+        root: '/home/ann/work',
+        connection: STREAM.next,
+        sendsQueue: true,
+        now: at(40),
+      });
+      return {
+        went,
+        back: await store.codeMachines.getLastForProject(PROJECT.annCode, ANN),
+        nobody: await store.codeMachines.getLastForProject(PROJECT.annCode, 'cy'),
+      };
+    },
+  },
+  {
+    method: 'codeMachines.markFilesChanged',
+    name: 'a connected machine only',
+    fixture: fixture(),
+    run: async (store) => {
+      const marked = await store.codeMachines.markFilesChanged(MACHINE.bob, at(35));
+      await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(36));
+      return {
+        marked,
+        afterGone: await store.codeMachines.markFilesChanged(MACHINE.ann, at(37)),
+        nobody: await store.codeMachines.markFilesChanged(uid(999), at(37)),
+        bob: (await store.codeMachines.get(MACHINE.bob))?.filesChangedAt,
+        ann: (await store.codeMachines.get(MACHINE.ann))?.filesChangedAt,
       };
     },
   },
@@ -149,8 +197,15 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         tool: 'code_ls',
         input: 'sealed',
       });
+      const fromPage = await store.codeMachines.createCall({
+        machineId: MACHINE.bob,
+        chatId: null,
+        tool: 'fs_list',
+        input: 'sealed-under-the-project',
+      });
       const { id: _id, createdAt: _createdAt, ...rest } = created;
-      return { rest, same: (await store.codeMachines.getCall(created.id))?.input };
+      const { id: _pageId, createdAt: _pageAt, ...page } = fromPage;
+      return { rest, page, same: (await store.codeMachines.getCall(created.id))?.input };
     },
   },
   {

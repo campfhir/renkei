@@ -14,6 +14,7 @@
 export const PREFERENCES_PATH = '/preferences';
 
 export type PreferencesSectionId =
+  | 'briefing'
   | 'appearance'
   | 'voice'
   | 'models'
@@ -27,6 +28,7 @@ export type PreferencesSectionId =
 
 /** The icon each section shows: names in components/icons.tsx's ICONS. */
 export type PreferencesIcon =
+  | 'home'
   | 'sun'
   | 'microphone'
   | 'sparkles'
@@ -55,6 +57,7 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
   {
     label: 'General',
     sections: [
+      { id: 'briefing', label: 'Briefing', icon: 'home', blurb: 'What Home opens with' },
       { id: 'appearance', label: 'Appearance', icon: 'sun', blurb: 'Theme and code blocks' },
       { id: 'voice', label: 'Voice', icon: 'microphone', blurb: 'The voice that reads replies' },
       { id: 'models', label: 'Models', icon: 'sparkles', blurb: 'Chat and image models' },
@@ -155,6 +158,8 @@ export interface SectionState {
   agentsAllowing: number;
   /** Tools the person moved on or off the code projects' default list. */
   codeChanges: number;
+  /** The briefing's line, as briefing-form.model.ts words it. */
+  briefing: string;
 }
 
 /** One line per section for the overview; a section with no state to say gets its blurb. */
@@ -165,6 +170,7 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
   const theme = { auto: 'Matches your system', light: 'Light', dark: 'Dark' }[state.theme.mode];
   const { allowed, blocked } = state.permissions;
   return {
+    briefing: state.briefing,
     voice: blurb('voice'),
     models: blurb('models'),
     notifications: blurb('notifications'),

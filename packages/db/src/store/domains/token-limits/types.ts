@@ -2,12 +2,19 @@
  * What an operator decides about one person's token limits (migration 175):
  * who is exempt, and the boosts granted for the week or month in progress.
  * and what a person has spent of the token ledger (`llm_calls`: their chats,
- * their agents' runs and every other model call made as them) since an
- * instant. The limits are organization settings; putting the three together
+ * their agents' runs and every other model call made as them, the
+ * unmetered purposes aside) since an instant. The limits are organization settings; putting the three together
  * is @renkei/settings'.
  */
 
 export type TokenLimitPeriod = 'week' | 'month';
+
+/**
+ * Ledger purposes that count against nobody's limit. A Home briefing is
+ * written for a person without their asking, so it is recorded (the usage
+ * pages show it under its own purpose) and left out of what they spent.
+ */
+export const UNMETERED_PURPOSES: readonly string[] = ['briefing'];
 
 /** A person no token limit applies to. */
 export interface TokenLimitExemptionRecord {

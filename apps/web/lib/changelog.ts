@@ -46,8 +46,73 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-10',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'A message sent twice over a bad connection appears once',
+        detail:
+          'When the server cannot be reached, the web page and the command line tool retry a send without repeating it, and on reconnect they catch up with the chat as the server has it.',
+      },
+      {
+        kind: 'added',
+        title: 'Local projects show their folder and files',
+        detail:
+          "A chat on your own machine shows the project directory and a Files tab that reads and saves files on that machine, with a spinner while a save is written. While the machine is away, messages wait in a queue and go when it is back, the machine's own messages first.",
+      },
+      {
+        kind: 'added',
+        title: 'The command line tool keeps itself up to date',
+        detail:
+          'renkei now knows its version, tells you when a newer one is out, and /update installs it. Typing / shows the commands you can run, the up arrow walks back through what you sent, and Page Up and Page Down scroll on macOS.',
+      },
+      {
+        kind: 'added',
+        title: 'A chat can read your briefing, and says when it was given one',
+        detail:
+          'In a regular chat the assistant can now read your Home briefing when you ask what is on your plate or what your day holds. A message sent from Home shows a small line over it, Your Home briefing was included, which opens to what the assistant was given beside your words.',
+      },
+      {
+        kind: 'changed',
+        title: 'Project pages show one tab at a time',
+        detail:
+          'A project, in chat or in code, now opens on its chats, with Repository, Knowledge and Settings each on a tab of its own. Instructions, files and memory are under Knowledge; the description, team, model and tools are under Settings.',
+      },
+      {
+        kind: 'changed',
+        title: 'A fresh briefing can be asked for once an hour',
+        detail:
+          "Home's button for updating your briefing now has a refresh arrow, and is not shown for an hour after a briefing is written. The briefings due at your set times are written as before.",
+      },
+      {
+        kind: 'changed',
+        title: "Home's suggestions stay out of the way on a phone",
+        detail:
+          "On a phone the things to ask over Home's chat box now show once you tap into the box, leaving the screen to your briefing until then. In Preferences › Briefing the two times in each pair sit apart in their own columns.",
+      },
+    ],
+  },
+  {
     date: '2026-12-09',
     entries: [
+      {
+        kind: 'added',
+        title: 'Briefings in the admin console',
+        detail:
+          "Under Admin › Briefings an operator decides whether people get a Home briefing, which connectors one may read, and what each is read for, in the organization's own words where the built-in ones do not fit.",
+      },
+      {
+        kind: 'changed',
+        title: 'What needs your OK is in Notifications',
+        detail:
+          'The cards waiting on your decision moved from Home to the top of Notifications, under Needs you, with their archive. The bell counts them beside what is unread, and Home says when some are waiting.',
+      },
+      {
+        kind: 'added',
+        title: 'Home opens with your briefing',
+        detail:
+          'Twice a day, what is new for you is read from what you have connected and put together on Home: the one thing to do first, what is waiting on you, what you are waiting on, your day as blocks over your working hours, and what is good to know, with a chat box under it that starts a chat about any of it. It is on by default; Preferences › Briefing sets its times, your working day and what it reads, or turns it off, which leaves Home as the chat box.',
+      },
       {
         kind: 'added',
         title: 'Re-run a Bitbucket pipeline or a GitHub Actions run from chat',

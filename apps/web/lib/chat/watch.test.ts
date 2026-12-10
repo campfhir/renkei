@@ -62,4 +62,25 @@ describe('watching a chat', () => {
       { type: 'thread' },
     ]);
   });
+
+  it('tells a local chat’s watcher when its machine comes and goes, and no other chat at all', () => {
+    const mac = { label: 'mac', root: '/work', sendsQueue: true };
+    const first = watchEvents(NOTHING_WATCHED, {
+      turnId: null,
+      queue: [],
+      threadAt: null,
+      machine: null,
+    });
+    expect(first.events).toContainEqual({ type: 'machine', machine: null });
+    const back = watchEvents(first.told, { turnId: null, queue: [], threadAt: null, machine: mac });
+    expect(back.events).toEqual([{ type: 'machine', machine: mac }]);
+    expect(
+      watchEvents(back.told, { turnId: null, queue: [], threadAt: null, machine: mac }).events
+    ).toEqual([]);
+    expect(
+      watchEvents(NOTHING_WATCHED, { turnId: null, queue: [], threadAt: null }).events.map(
+        (event) => event.type
+      )
+    ).not.toContain('machine');
+  });
 });

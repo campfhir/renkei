@@ -18,15 +18,17 @@ repository on it, kept apart from ordinary chats:
   repositories (a picker fed by your own grant; a branch, optional), the
   text of a `.env` — pasted as it is — and instructions. Creating it
   starts the clone; the project page follows it until it reads _Ready_.
-- **The project page** shows the repository and its checkout (clone
-  again, change repository), the environment as names (replace by
-  pasting a `.env` again, remove one), a link to the project's
-  Environments page (its pipelines, runs and variables, by branch; below),
-  and everything
-  a chat project's page has: instructions, files, memory, toolset, the
-  chats inside it, sharing. Values are never shown again, to anyone.
+- **The project page** is tabs, like a chat project's. **Chats**, what
+  it opens on, has the repository and its checkout in a strip, with a
+  link to the project's Environments page (its pipelines, runs and
+  variables, by branch; below), over the chats. **Repository** has the
+  pull requests, commits and services cards, the environment as names
+  (replace by pasting a `.env` again, remove one) and the README.
+  **Knowledge** and **Settings** are what a chat project's page has:
+  instructions, files, memory; the model, tool permissions, Delete.
+  Values are never shown again, to anyone.
 - **New chat** starts a chat in the project. Its chats are listed on the
-  project's page, right under its environment, and among the person's
+  project's page, the first thing it shows, and among the person's
   chats in the app menu — marked with the Code glyph and naming the
   project beneath the title, so they are told apart from ordinary chats
   and from chats in chat projects at a glance.
@@ -534,7 +536,7 @@ after its last line, filtered to one service when wanted), a Stop, and
 a form to start one — name, image, the
 container's variables and the exports as text, `KEY=value` a line — with
 the organization's allowed images listed beside it so the image field is
-not a guess. The project page carries only a card (`services-summary.tsx`,
+not a guess. The project page's Repository tab carries only a card (`services-summary.tsx`,
 the route's `?view=summary`: how many running, their names, how many
 images are allowed) that opens the page, the Pipelines arrangement, so
 the project page stays a summary; a start or stop from the page is an

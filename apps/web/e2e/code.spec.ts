@@ -167,6 +167,11 @@ test.describe('code projects', () => {
     };
     const sectionOf = (name: string) =>
       main.locator('section', { has: page.getByRole('heading', { level: 2, name }) });
+    // The project page shows one tab at a time (project-view.tsx).
+    const openTab = async (name: string) => {
+      await main.getByRole('tab', { name }).click();
+      await expect(main.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+    };
 
     // ── The index: the seeded project under Mine, its repository beside it ──
     await page.goto(`/code`);
@@ -226,46 +231,46 @@ test.describe('code projects', () => {
       main.getByRole('heading', { level: 2, name: 'Chats in this project' })
     ).toBeVisible();
     await expect(main.getByRole('link', { name: ids.seededChatTitle })).toBeVisible();
+    // One tab at a time, by how often each part is touched: Chats (the
+    // repository strip, then the chats — what the page is opened for),
+    // Repository (pulls, commits, services, environment last, then the
+    // README), Knowledge (instructions, memory) and Settings.
+    await expect(main.getByRole('tab')).toHaveText([
+      /^Chats/,
+      'Repository',
+      'Knowledge',
+      'Settings',
+    ]);
+    const level2 = () => main.getByRole('heading', { level: 2 }).allTextContents();
+    const at = (headings: string[], name: string) =>
+      headings.findIndex((text) => text.startsWith(name));
+    const onChats = await level2();
+    expect(at(onChats, 'Chats in this project')).toBeGreaterThan(at(onChats, 'Repository'));
+    expect(at(onChats, 'Pull requests')).toBe(-1);
+    await openTab('Repository');
     const readme = sectionOf('README');
     await expect(readme.getByRole('heading', { name: 'Billing service' })).toBeVisible();
     await expect(readme.getByRole('heading', { name: 'Running it' })).toBeVisible();
-    // Laid out by how often each part is touched: the repository strip
-    // first, then the chats — what the page is opened for — then the rail
-    // (pulls, commits, CI, services, environment last), then the README,
-    // About, Memory. On a wide screen the rail sits beside the chats; on
-    // a phone it follows them in one stack.
-    const headings = await main.getByRole('heading', { level: 2 }).allTextContents();
-    const at = (name: string) => headings.findIndex((text) => text.startsWith(name));
-    expect(at('Chats in this project')).toBeGreaterThan(at('Repository'));
-    expect(at('Pull requests')).toBeGreaterThan(at('Chats in this project'));
-    expect(at('Environment')).toBeGreaterThan(at('Pull requests'));
-    expect(at('README')).toBeGreaterThan(at('Environment'));
-    expect(at('About')).toBeGreaterThan(at('README'));
-    const rail = main.getByRole('complementary', { name: 'Repository activity' });
-    const chatsBox = (await main
-      .locator('section', {
-        has: page.getByRole('heading', { level: 2, name: 'Chats in this project' }),
-      })
-      .boundingBox())!;
-    const railBox = (await rail.boundingBox())!;
+    await expect(sectionOf('Environment')).toBeVisible();
+    await shot('code-project-repository.png');
+    const onRepository = await level2();
+    expect(at(onRepository, 'Chats in this project')).toBe(-1);
+    expect(at(onRepository, 'Environment')).toBeGreaterThan(at(onRepository, 'Pull requests'));
+    expect(at(onRepository, 'README')).toBeGreaterThan(at(onRepository, 'Environment'));
+    // On a wide screen the cards sit two abreast; on a phone, one stack.
+    const pullsBox = async () => (await sectionOf('Pull requests').boundingBox())!;
+    const commitsBox = async () => (await sectionOf('Commits').boundingBox())!;
     if (!mobile) {
-      expect(railBox.x).toBeGreaterThan(chatsBox.x + chatsBox.width - 1);
-      expect(Math.abs(railBox.y - chatsBox.y)).toBeLessThan(2);
-      // At phone width the same page is one stack, rail after the chats.
+      expect((await commitsBox()).x).toBeGreaterThan((await pullsBox()).x + 100);
+      expect(Math.abs((await commitsBox()).y - (await pullsBox()).y)).toBeLessThan(2);
       const wide = page.viewportSize()!;
       await page.setViewportSize({ width: 390, height: 844 });
-      const narrowChats = (await main
-        .locator('section', {
-          has: page.getByRole('heading', { level: 2, name: 'Chats in this project' }),
-        })
-        .boundingBox())!;
-      const narrowRail = (await rail.boundingBox())!;
-      expect(narrowRail.y).toBeGreaterThan(narrowChats.y + narrowChats.height - 1);
+      expect((await commitsBox()).y).toBeGreaterThan((await pullsBox()).y + 10);
       await expectNoHorizontalOverflow(page);
       await shot('code-project-phone.png');
       await page.setViewportSize(wide);
     } else {
-      expect(railBox.y).toBeGreaterThan(chatsBox.y + chatsBox.height - 1);
+      expect((await commitsBox()).y).toBeGreaterThan((await pullsBox()).y + 10);
     }
     // The README opens as a preview and reads in full on request.
     const readmeBody = readme.getByTestId('project-readme-body');
@@ -280,11 +285,13 @@ test.describe('code projects', () => {
     await readme.getByRole('heading', { level: 2, name: 'README' }).click();
     await expect(readme.getByRole('heading', { name: 'Running it' })).toBeVisible();
     // A subheading sits under its title, not beside it.
+    await openTab('Knowledge');
     const memoryTitle = main.getByRole('heading', { level: 2, name: 'Memory' });
     const memoryNote = main.getByText("Notes the assistant keeps across this project's chats.");
     expect((await memoryNote.boundingBox())!.y).toBeGreaterThan(
       (await memoryTitle.boundingBox())!.y + 10
     );
+    await openTab('Chats');
     const repository = sectionOf('Repository');
     // Ready (waited for above); a project with no chat yet reads "Not
     // cloned yet" (the new-project walks below).
@@ -335,18 +342,21 @@ test.describe('code projects', () => {
 
     // ── Instructions: a project made without any shows the developer's
     //    brief, unsaved until Save; then it is the project's own ──
-    const about = sectionOf('About');
+    await openTab('Knowledge');
+    const about = sectionOf('Instructions');
     await expect(about.getByLabel(/^Instructions/)).toHaveValue(/test-first/);
+    await shot('code-project-knowledge.png');
     await expect(about.getByText(/not saved yet/)).toBeVisible();
     // A save re-renders the whole project page: room for a busy dev server.
     await about.getByRole('button', { name: 'Save' }).click();
     await expect(about.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
     await page.reload();
-    await expect(sectionOf('About').getByLabel(/^Instructions/)).toHaveValue(/test-first/);
-    await expect(sectionOf('About').getByText(/not saved yet/)).toHaveCount(0);
+    await expect(about.getByLabel(/^Instructions/)).toHaveValue(/test-first/);
+    await expect(about.getByText(/not saved yet/)).toHaveCount(0);
 
     // ── Environment: none yet; paste a .env with one bad line; names appear,
     //    the bad line is reported, a value is never rendered ──
+    await openTab('Repository');
     const environment = sectionOf('Environment');
     await expect(environment.getByText('No environment variables.')).toBeVisible();
     await environment.getByRole('button', { name: 'Add .env' }).click();
@@ -538,12 +548,16 @@ test.describe('code projects', () => {
     const newRepo = sectionOf('Repository');
     await expect(newRepo.getByText('acme/notifications-gateway')).toBeVisible();
     await expect(newRepo.getByText('Not cloned yet')).toBeVisible();
+    await openTab('Repository');
     const newEnv = sectionOf('Environment');
     await expect(newEnv.getByText('SENDGRID_KEY')).toBeVisible();
     await expect(page.getByText('sg_live_abc')).toHaveCount(0);
+    await openTab('Knowledge');
     await expect(page.getByText('Run pnpm test before every commit.')).toBeVisible();
 
     // ── Delete: the confirm names what goes, and the index no longer lists it ──
+    await openTab('Settings');
+    await shot('code-project-settings.png');
     await page.getByRole('button', { name: 'Delete project' }).click();
     await expect(
       page.getByText(/checkout on the sandbox, its environment variables/)

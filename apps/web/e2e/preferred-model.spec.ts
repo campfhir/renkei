@@ -163,7 +163,7 @@ test('chat: a new chat starts on the preferred model, and on its project’s own
   await expect(modelButton(page)).toContainText(preferred.label);
 
   // Give the project its own model: its next chat starts on that one.
-  await page.goto(`/chat/projects/${projectId}`);
+  await page.goto(`/chat/projects/${projectId}?tab=settings`);
   const picker = page.getByLabel('Model — what new chats in this project start on');
   const patched = page.waitForResponse(
     (response) =>

@@ -19,7 +19,7 @@ const STATUS_LABELS: Record<string, string> = {
   // success or a declared skip), or a failure the owner marked benign.
   // Deliberately not a failure and not a plain success.
   stopped: 'Skipped',
-  // Parked behind an approval card on the home page — the run continues
+  // Parked behind an approval card in Notifications — the run continues
   // when the owner acts (or its wait ceiling routes the timeout path).
   waiting: 'Waiting for you',
   // An attempt an owner's resume set aside: it failed, the run was picked

@@ -10,12 +10,13 @@ function call(
   when: Date,
   input: number,
   output: number,
-  model: number | null
+  model: number | null,
+  purpose = 'chat'
 ) {
   return {
     id: id(n),
     subject,
-    purpose: 'chat',
+    purpose,
     created_at: when,
     input_tokens: input,
     output_tokens: output,
@@ -54,6 +55,9 @@ const fixture = {
     call(5, 'ann', at(2), 999, 999, 1),
     call(6, 'bob', at(5), 7, 1, 2),
     call(7, 'cat', at(3), 500, 50, 1),
+    // Briefings are on the ledger and count against nobody.
+    call(8, 'ann', at(6), 5000, 500, 1, 'briefing'),
+    call(9, 'dan', at(6), 800, 80, 2, 'briefing'),
   ],
   token_limit_exemptions: [
     { subject: 'cat', set_by: 'olive', created_at: at(1) },

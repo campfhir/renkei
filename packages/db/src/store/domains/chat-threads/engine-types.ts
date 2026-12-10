@@ -16,6 +16,18 @@ export interface ChatTurnInsert {
   llmModelId: string | null;
   thinkingBudget: number | null;
   runner: unknown;
+  /**
+   * The id the client gave the send that opens this turn; unique within
+   * the chat (a retry is answered with the turn, not a second one).
+   */
+  sendId?: string | null;
+}
+
+/** The turn a send opened, with its rows so far in seq order. */
+export interface SentTurn {
+  turnId: string;
+  status: string;
+  messages: { id: string; seq: number; role: string; kind: string; createdAt: Date }[];
 }
 
 /** A new message row, appended at the chat's next seq; `content` already sealed. */
@@ -135,6 +147,8 @@ export interface ChatTurnEngineStore {
    * of the chat pointed at the message at `messageIndex`. Rejects with
    * 23505 while another turn runs.
    */
+  /** The turn of the chat a send with this id opened; null when none did. */
+  turnForSend(chatId: string, sendId: string): Promise<SentTurn | null>;
   openTurn(input: {
     turn: ChatTurnInsert;
     messages: Omit<ChatMessageInsert, 'chatId' | 'turnId'>[];

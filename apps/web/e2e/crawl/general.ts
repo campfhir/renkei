@@ -7,7 +7,7 @@ import { field, send, type CrawlPage } from './types';
  */
 
 export const generalPages: CrawlPage[] = [
-  { path: '/', expectText: 'Nothing suggested yet.' },
+  { path: '/', expectText: 'Your first briefing is on its way.' },
   // The old address redirects to the feed, query string and all.
   { path: '/home?archived=1', expectText: 'The full history, archived cards included.' },
   { path: '/knowledge', expectText: 'Semantic search over what Renkei has indexed' },
@@ -16,6 +16,7 @@ export const generalPages: CrawlPage[] = [
   { path: '/logs', expectText: 'Every account in this tenant' },
   // Preferences' sections no spec opens on its own.
   { path: '/preferences/appearance', expectText: 'Show line numbers in code blocks' },
+  { path: '/preferences/briefing', expectText: 'Show a briefing on Home' },
   {
     // A desktop client registers itself (RFC 7591) and sends the person to
     // authorize it; the authorize route parks the request and redirects

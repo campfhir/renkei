@@ -64,7 +64,7 @@ test('with the org switch off, no tour runs and the Tutorials door is closed', a
     // by the time the account menu answers a press the engine has had its
     // say, and the switch said no.
     await page.goto(`/?tour=welcome`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Actionable items' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
     await page.getByRole('button', { name: 'Account menu' }).click();
     const menu = page.getByRole('menu');
     await expect(menu.getByRole('menuitem', { name: 'Preferences' })).toBeVisible();

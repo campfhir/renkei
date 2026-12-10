@@ -66,21 +66,12 @@ WORKDIR /app
 ARG DISTRO_REFRESH
 RUN apk upgrade --no-cache && npm install -g pnpm@${PNPM_VERSION}
 
-# Manifests first, so the dependency install caches independently of source edits.
-# Globbed rather than listed one by one: the explicit list went stale every time
-# a workspace package was added, and a missing manifest fails the install with a
-# module-not-found much further along, in the Next build.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The workspace whole: manifests, lockfile, patches and source. The install
+# runs in the same step as the build below, not in a layer of its own.
 # pnpm-workspace.yaml declares patchedDependencies; without the patch files
-# themselves every install below fails against the frozen lockfile. Each
-# stage that runs pnpm install copies patches/ alongside the manifests.
+# themselves the install fails against the frozen lockfile.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
-COPY --parents apps/*/package.json packages/*/package.json ./
-
-# Install dependencies
-RUN pnpm install --frozen-lockfile
-
-# Copy workspace source
 COPY apps ./apps
 COPY packages ./packages
 
@@ -95,11 +86,34 @@ COPY packages ./packages
 # that file costs a slow build instead of a broken image.
 RUN rm -rf apps/web/.next
 
-# Compile the migrate CLI and migration files for the migrate stage
-RUN node packages/db/scripts/build-migrations.js
-
-# Build the web application
-RUN pnpm --filter renkei build
+# Install, compile the migrations, build the web app, then drop
+# node_modules, all in one step, so the builder's dependencies (every dev
+# dependency of the workspace, ~280MB compressed) are never a layer. As a
+# layer they were cached in CI, and pulling that layer back from the GitHub
+# Actions cache took about twice as long as a fresh install (42s against
+# 20s). The runtime and migrate stages take only build output from here:
+# .next, public, a few config files and packages/db/dist. .next's links into
+# node_modules resolve against the runtime stage's own install, at the same
+# paths. A local build keeps pnpm's store in a cache mount (never exported),
+# so it reinstalls without downloading; in CI that mount starts empty.
+#
+# No Turbopack build cache: nothing carries .next/cache from one image build
+# to the next, so writing it only cost time and put it in the builder layer
+# and the GitHub Actions layer cache (next.config.ts, RENKEI_BUILD_CACHE).
+# Whatever else lands in .next/cache is removed in the same step, because
+# the runtime stage copies .next whole and starts with an empty cache.
+#
+# RENKEI_BUILD_TYPECHECK=off skips `next build`'s own type check. CI passes
+# it because the commit has already passed `pnpm typecheck` and a full
+# `next build` (the e2e build) before the docker job starts. The default,
+# on, is what a local scripts/docker-build.sh gets.
+ARG RENKEI_BUILD_TYPECHECK=on
+RUN --mount=type=cache,id=renkei-pnpm-store,target=/pnpm-store,sharing=locked \
+    pnpm install --frozen-lockfile --store-dir /pnpm-store && \
+    node packages/db/scripts/build-migrations.js && \
+    RENKEI_BUILD_CACHE=off RENKEI_BUILD_TYPECHECK=${RENKEI_BUILD_TYPECHECK} \
+      pnpm --filter renkei build && \
+    rm -rf apps/web/.next/cache node_modules apps/*/node_modules packages/*/node_modules
 
 # The renkei command (apps/cli, Go), built for every platform it is offered
 # for. The web image hands these out from its Connectors page

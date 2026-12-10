@@ -5,7 +5,8 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { resolveProjectAccess } from '@/lib/chat/access';
 import { loadCodeProjectCore } from '@/lib/code/project-view';
 import { loadLocalCodeProjectCore } from '@/lib/code/local/project-view';
-import { connectedMachine } from '@/lib/code/local/machine';
+import { MACHINE_SEEN_WITHIN_MS } from '@/lib/code/local/machine';
+import { lastWatchedMachine } from '@/lib/code/local/files-watch';
 import ProjectView from '../../chat/_components/project-view';
 import { CodeRail, EnvironmentCardSkeleton } from '../_components/code-sections';
 import {
@@ -16,16 +17,17 @@ import {
 } from '../_components/code-islands';
 import ReadmeSection from '../_components/readme-section';
 import LocalStrip from '../_components/local-strip';
+import LocalFiles from '../_components/local-files';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
 
 /**
- * One code project, laid out by how often each part is touched: the
- * repository's checkout as a strip under the header, the chats first
- * (what the page is opened for), a rail of pulls, commits, CI, services
- * and the environment beside them on a wide screen and below them on a
- * narrow one, then everything a chat project's page has — README,
- * instructions, memory, sharing. Editors change it; viewers read it and
- * start their own chats in it.
+ * One code project, a tab at a time (project-view.tsx): the chats first
+ * (what the page is opened for) under the repository's checkout as a
+ * strip; a Repository tab of pulls, commits, services, the environment
+ * and the README; then the Knowledge and Settings tabs a chat project's
+ * page has — instructions, files, memory; model, tool permissions,
+ * delete. Editors change it; viewers read it and start their own chats
+ * in it.
  *
  * The page paints as soon as the database has answered — the project,
  * its chats, its spend — and streams in the three parts that cross the
@@ -37,8 +39,9 @@ import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
  *
  * A local code project (its files on the person's own machine) is the
  * same page without the parts a checkout or a git host answers for: a
- * strip saying where the files are, its chats, instructions, memory and
- * sharing.
+ * strip saying where the files are and whether that machine is connected,
+ * its chats, a Files tab reading and saving the folder there through the
+ * CLI, instructions, memory and sharing.
  */
 export default async function CodeProjectPage({
   params,
@@ -55,6 +58,11 @@ export default async function CodeProjectPage({
   if (!access) notFound();
   const local = await loadLocalCodeProjectCore(session.subject, projectId, access);
   if (local) {
+    const machine = await lastWatchedMachine(
+      projectId,
+      session.subject,
+      new Date(Date.now() - MACHINE_SEEN_WITHIN_MS)
+    );
     return (
       <ProjectView
         key={projectId}
@@ -62,14 +70,8 @@ export default async function CodeProjectPage({
         variant="code"
         local
         usage={local.usage}
-        strip={
-          <LocalStrip
-            key="strip"
-            machine={await connectedMachine(projectId, session.subject).then((machine) =>
-              machine ? { label: machine.label, root: machine.root } : null
-            )}
-          />
-        }
+        strip={<LocalStrip key="strip" projectId={projectId} machine={machine} />}
+        files={<LocalFiles key="files" projectId={projectId} machine={machine} />}
       />
     );
   }

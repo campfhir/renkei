@@ -422,6 +422,23 @@ export interface BatchProcessedFiles {
   size: number;
 }
 
+export interface BriefingDigests {
+  connector: string;
+  content: string;
+  generated_at: Timestamp;
+  subject: string;
+}
+
+export interface Briefings {
+  content: string | null;
+  created_at: Generated<Timestamp>;
+  generated_at: Timestamp | null;
+  last_error: string | null;
+  next_run_at: Timestamp | null;
+  running_since: Timestamp | null;
+  subject: string;
+}
+
 export interface ArtifactBulkJobs {
   action: string;
   artifact_ids: Json;
@@ -711,6 +728,7 @@ export interface ChatTurns {
   output_tokens: Generated<number>;
   resume_count: Generated<number>;
   runner: Json | null;
+  send_id: string | null;
   stage: string | null;
   stage_at: Timestamp | null;
   started_at: Generated<Timestamp>;
@@ -891,18 +909,21 @@ export interface CliSignIns {
 export interface CodeMachines {
   connected_at: Timestamp;
   connection: string;
+  disconnected_at: Timestamp | null;
+  files_changed_at: Timestamp | null;
   id: Generated<string>;
   label: string;
   project_id: string;
   root: string;
   seen_at: Timestamp;
+  sends_queue: Generated<boolean>;
   subject: string;
 }
 
 export interface CodeMachineCalls {
   answered_at: Timestamp | null;
   canceled_at: Timestamp | null;
-  chat_id: string;
+  chat_id: string | null;
   created_at: Generated<Timestamp>;
   delivered_at: Timestamp | null;
   id: Generated<string>;
@@ -2052,6 +2073,8 @@ export interface DB {
   batch_job_schedules: BatchJobSchedules;
   batch_jobs: BatchJobs;
   batch_processed_files: BatchProcessedFiles;
+  briefing_digests: BriefingDigests;
+  briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;

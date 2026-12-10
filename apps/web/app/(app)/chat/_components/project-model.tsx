@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * The model a project's new chats start on, in its About section: a chat
- * project and a code project alike. Saved as it is picked. What it decides
+ * The model a project's new chats start on, a card on its Settings tab: a
+ * chat project and a code project alike, and no card at all while there
+ * is nothing to pick. Saved as it is picked. What it decides
  * is project-model.model.ts; this loads the org's models, sends the pick
  * and draws.
  */
@@ -22,8 +23,10 @@ import { fieldClass } from '@renkei/ui';
 
 export default function ProjectModel({
   project,
+  className,
 }: {
   project: { id: string; llmModelId: string | null };
+  className: string;
 }) {
   const [state, dispatch] = useReducer(projectModelReducer, project, initProjectModel);
   const selectId = useId();
@@ -52,7 +55,8 @@ export default function ProjectModel({
   };
 
   return (
-    <div>
+    <section className={className}>
+      <h2 className="mb-2 text-sm font-semibold">Model</h2>
       <label htmlFor={selectId} className="mb-1 block text-xs font-medium text-gray-500">
         Model — what new chats in this project start on
       </label>
@@ -74,6 +78,6 @@ export default function ProjectModel({
           {state.error}
         </p>
       ) : null}
-    </div>
+    </section>
   );
 }

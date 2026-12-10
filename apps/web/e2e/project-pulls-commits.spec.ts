@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createPerson, signIn } from './support/person';
+import { hydrated } from './support/settle';
 import {
   connectCodeHost,
   createChat,
@@ -180,7 +181,7 @@ test.describe('project pulls and commits', () => {
     const main = page.getByRole('main');
 
     // ── The project screen: Pulls and Commits cards ──
-    await page.goto(`/code/${ids.projectId}`);
+    await page.goto(`/code/${ids.projectId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.projectName })).toBeVisible();
 
     const pulls = main.locator('section', {
@@ -194,20 +195,25 @@ test.describe('project pulls and commits', () => {
     });
     await expect(commits.getByText('aaaaaaaaaaaa')).toBeVisible();
 
-    // Pipelines, runs and variables live on its Environments page: a link, no card.
-    await expect(
-      main.getByTestId('code-repo-strip').getByRole('link', { name: 'Actions', exact: true })
-    ).toHaveAttribute('href', `/code/${ids.projectId}/environments`);
     await expect(main.getByRole('heading', { level: 2, name: 'Actions', exact: true })).toHaveCount(
       0
     );
     await shot(page, testInfo, 'project-pulls-commits-cards.png');
 
+    // Pipelines, runs and variables live on its Environments page: a link
+    // in the strip over the chats, no card.
+    await hydrated(page);
+    await main.getByRole('tab', { name: /^Chats/ }).click();
+    await expect(
+      main.getByTestId('code-repo-strip').getByRole('link', { name: 'Actions', exact: true })
+    ).toHaveAttribute('href', `/code/${ids.projectId}/environments`);
+
     // ── The active chat row: its most recent PR, as a badge ──
     const chatRow = main.getByRole('link', { name: ids.chatTitle });
     await expect(chatRow.getByTestId('chat-pr-badge')).toHaveText('#42');
 
-    // ── The full Pulls page ──
+    // ── The full Pulls page, from the Repository tab's card ──
+    await main.getByRole('tab', { name: 'Repository' }).click();
     await pulls.getByRole('link', { name: 'See all' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Pull requests' })).toBeVisible();
     // Both the mobile-card list and the desktop table render every row;
@@ -235,7 +241,7 @@ test.describe('project pulls and commits', () => {
     if (!mobile) return;
 
     // ── Mobile: the cards still render at phone width ──
-    await page.goto(`/code/${ids.projectId}`);
+    await page.goto(`/code/${ids.projectId}?tab=repository`);
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(page.getByRole('heading', { level: 1, name: ids.projectName })).toBeVisible();
     await expect(page.getByText('#42 Fix the timeout')).toBeVisible();
@@ -261,7 +267,7 @@ test.describe('project pulls and commits', () => {
     const viewerPage = await context.newPage();
     try {
       const main = viewerPage.getByRole('main');
-      await viewerPage.goto(`/code/${ids.projectId}`);
+      await viewerPage.goto(`/code/${ids.projectId}?tab=repository`);
       await expect(
         viewerPage.getByRole('heading', { level: 1, name: ids.projectName })
       ).toBeVisible();

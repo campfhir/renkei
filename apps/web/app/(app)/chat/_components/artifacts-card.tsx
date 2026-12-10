@@ -18,7 +18,6 @@ import { Icon, ICONS } from '@/components/icons';
 import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
 import type { ProjectArtifactView } from '@/lib/chat/views';
-import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import AttachArtifactsModal from './attach-artifacts-modal';
 import { ModeToggle, sizeOf, statusLabel, tokensLabel, TypeBadge } from './artifact-bits';
 import {
@@ -56,7 +55,6 @@ export default function ArtifactsCard({
   className: string;
 }) {
   const router = useRouter();
-  const anchor = useCoachAnchor('project-files');
   const fileInput = useRef<HTMLInputElement>(null);
   const [state, dispatch] = useReducer(cardReducer, initialCard);
   // Files taken off the list before the server has said so: a second click
@@ -112,7 +110,6 @@ export default function ArtifactsCard({
       }}
       onDragLeave={() => dispatch({ type: 'dragLeft' })}
       onDrop={onDrop}
-      {...anchor}
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold">Artifacts</h2>

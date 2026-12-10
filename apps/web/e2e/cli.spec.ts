@@ -17,6 +17,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer, connect, type Server, type Socket } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -145,7 +146,8 @@ function hasScript(): boolean {
  */
 async function startLogin(
   configDir: string,
-  how: '--no-browser' | '--code' = '--no-browser'
+  how: '--no-browser' | '--code' = '--no-browser',
+  server = MEMORY_BASE_URL
 ): Promise<{
   url: string;
   code: string;
@@ -153,7 +155,7 @@ async function startLogin(
   type: (line: string) => void;
   ended: Promise<{ code: number; stdout: string }>;
 }> {
-  const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, how], {
+  const child = spawn(RENKEI, ['login', '--server', server, how], {
     env: cliEnv(configDir),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -280,6 +282,8 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     expect(resumed.stdout).toContain(second);
     await page.reload();
     await expect(main.getByText(second)).toBeVisible();
+    // No machine is connected now: the chat says so, and what is sent waits.
+    await expect(main.getByTestId('chat-machine-away')).toContainText('not connected');
 
     // A session at the prompt: messages typed one after the other, then /exit.
     const third = `Typed at the prompt, ${tag}.`;
@@ -296,11 +300,27 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     // streamed word by word never appears in what was written as one piece.
     if (hasScript()) {
       const chatId = page.url().split('/').pop() ?? '';
+      // Sent from the page while no machine is connected: it waits in the
+      // queue rather than starting a turn with nowhere to work.
+      const waited = `waited-for-the-machine-${tag}`;
+      await page.reload();
+      await hydrated(page);
+      await expect(main.getByTestId('chat-machine-away')).toBeVisible();
+      const box = main.getByRole('textbox', { name: 'Message' }).filter({ visible: true });
+      await box.fill(scripted('Pick this up when you are back.', [{ text: waited }]));
+      await box.press('Enter');
+      await expect(main.getByText('Pick this up when you are back.').first()).toBeVisible();
+      await expect(main.getByText(waited)).toHaveCount(0);
+
       const full = screen(['resume', code ?? ''], { cwd: folder, configDir });
       try {
         // It opens on its banner, with the thread so far under it.
         await expect.poll(full.drawn).toContain('working in');
         await expect.poll(full.drawn).toContain(third);
+        // The machine is back: it sends what waited, and the page hears of it.
+        await expect.poll(full.drawn, { timeout: 30_000 }).toContain(waited);
+        await expect(main.getByTestId('chat-machine-away')).toHaveCount(0);
+        await expect(main.getByText(waited)).toBeVisible({ timeout: 30_000 });
 
         // A message sent from the page: its prompt and its reply come up here.
         const asked = `from-the-page-${tag}`;
@@ -319,6 +339,48 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await page.reload();
         await expect(main.getByText(typedReply)).toBeVisible();
         await expect(main.getByText(heard)).toBeVisible();
+
+        // The project's Files tab reads the folder on this machine, through
+        // the command on the line, and saves back to it.
+        await page.goto(`/code/${projectId}?tab=files`);
+        await hydrated(page);
+        await expect(main.getByTestId('code-local-root')).toHaveText(folder);
+        await expect(main.getByTestId('code-local-machine')).toContainText('Connected');
+        const tree = main.getByRole('navigation', { name: 'Project files' });
+        await expect(tree.getByRole('button', { name: 'notes', exact: true })).toBeVisible();
+        await tree.getByRole('button', { name: 'README.md', exact: true }).click();
+        const editor = main.locator('.monaco-editor');
+        await expect(editor).toBeVisible({ timeout: 20_000 });
+        await expect(editor.getByText(tag).first()).toBeVisible();
+        const save = main.getByRole('button', { name: 'Save', exact: true });
+        await expect(save).toBeDisabled();
+        await editor.locator('.view-lines').click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('edited from the page');
+        // The save is held at the browser's edge while the test looks: the
+        // spinner says it is being written there.
+        let letGo = () => {};
+        const held = new Promise<void>((done) => (letGo = done));
+        await page.route('**/files/content', async (route) => {
+          if (route.request().method() === 'PUT') await held;
+          await route.continue();
+        });
+        await save.click();
+        const status = main.getByTestId('local-files-status');
+        await expect(status).toContainText('Writing to README.md on');
+        await expect(status.locator('.animate-spin')).toBeVisible();
+        await expect(save).toBeDisabled();
+        letGo();
+        await expect(status).toContainText('Saved on');
+        await page.unroute('**/files/content');
+        expect(await readFile(join(folder, 'README.md'), 'utf8')).toBe(
+          `# ${tag}\nedited from the page`
+        );
+        // A file made on the machine shows up without a reload.
+        await writeFile(join(folder, 'made-on-disk.txt'), 'hello\n');
+        await expect(
+          tree.getByRole('button', { name: 'made-on-disk.txt', exact: true })
+        ).toBeVisible({ timeout: 15_000 });
 
         // The box's controls are commands: the models to pick from, and the one picked.
         full.type('/model\r');
@@ -448,6 +510,213 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
     expect(ended.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
     expect(ended.code).toBe(0);
   } finally {
+    await rm(configDir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A stand-in for the network between the command and the server: a port
+ * that passes every connection through to the server, and can be taken
+ * down — every connection cut, new ones refused — and put back on the
+ * same port, as a server restarting or a laptop losing its Wi-Fi looks
+ * to the command.
+ */
+async function cuttableLink(): Promise<{
+  url: string;
+  down(): Promise<void>;
+  up(): Promise<void>;
+  /** The next request whose first line has `marker` reaches the server; its answer never comes back. */
+  loseAnswerTo(marker: string): void;
+  /** The first lines of the requests carried so far, and which had their answers lost. */
+  carried: { line: string; lost: boolean }[];
+}> {
+  const target = new URL(MEMORY_BASE_URL);
+  const sockets = new Set<Socket>();
+  let server: Server | null = null;
+  let port = 0;
+  let losing: string | null = null;
+  const carried: { line: string; lost: boolean }[] = [];
+  const up = () =>
+    new Promise<void>((done) => {
+      server = createServer((incoming) => {
+        const outgoing = connect(Number(target.port), target.hostname);
+        const cut = () => {
+          incoming.destroy();
+          outgoing.destroy();
+        };
+        for (const socket of [incoming, outgoing]) {
+          sockets.add(socket);
+          socket.on('close', () => sockets.delete(socket));
+          socket.on('error', cut);
+        }
+        // This connection's answer is to be lost once its request is in.
+        let swallow = false;
+        incoming.on('data', (chunk: Buffer) => {
+          const firstLine = chunk.toString('latin1').split('\r\n', 1)[0] ?? '';
+          const isRequest = /^[A-Z]+ \/\S* HTTP\/1\.1$/.test(firstLine);
+          const lose = isRequest && losing !== null && firstLine.includes(losing);
+          if (lose) {
+            losing = null;
+            swallow = true;
+          }
+          if (isRequest) carried.push({ line: firstLine, lost: lose });
+          outgoing.write(chunk);
+        });
+        outgoing.on('data', (chunk: Buffer) => {
+          if (swallow) cut();
+          else incoming.write(chunk);
+        });
+        incoming.on('end', () => outgoing.end());
+        outgoing.on('end', () => incoming.end());
+      });
+      server.listen(port, '127.0.0.1', () => {
+        const address = server?.address();
+        if (address && typeof address === 'object') port = address.port;
+        done();
+      });
+    });
+  const down = () =>
+    new Promise<void>((done) => {
+      for (const socket of sockets) socket.destroy();
+      if (server) server.close(() => done());
+      else done();
+    });
+  await up();
+  return {
+    url: `http://127.0.0.1:${port}`,
+    down,
+    up,
+    loseAnswerTo: (marker) => {
+      losing = marker;
+    },
+    carried,
+  };
+}
+
+test('the full screen rides out the server being unreachable and takes up its chat when it is back', async ({
+  page,
+  person,
+}, testInfo) => {
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  test.skip(!hasScript(), 'the full screen needs a terminal of its own');
+  test.setTimeout(180_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'renkei-e2e-folder-')));
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  const link = await cuttableLink();
+  try {
+    // Signed in to the server by way of the link: everything the command
+    // does from here goes through it.
+    const login = await startLogin(configDir, '--code', link.url);
+    const signInId = login.url.split('/').pop() ?? '';
+    const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
+    if (!person.userKey) throw new Error('the person was not enrolled');
+    const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
+      data: {
+        sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
+      },
+    });
+    login.type((await accepted.json()).code);
+    expect((await login.ended).code).toBe(0);
+
+    const made = await page.request.post('/api/code/local/projects', {
+      data: { name: `Link ${tag}` },
+    });
+    const { projectId } = await made.json();
+    await page.request.patch(`/api/chat/projects/${projectId}`, {
+      data: { llmModelId: modelId },
+    });
+    const storeFile = join(configDir, 'cli.json');
+    const stored = JSON.parse(await readFile(storeFile, 'utf8'));
+    await writeFile(
+      storeFile,
+      JSON.stringify({ ...stored, projects: { [folder]: projectId }, accepted: [folder] })
+    );
+    const opened = await renkei(['-p', scripted('Hello.', [{ text: `first-${tag}` }])], {
+      cwd: folder,
+      configDir,
+    });
+    expect(opened.code, opened.stdout + opened.stderr).toBe(0);
+    const code = /renkei resume ([0-9a-f]{8})/.exec(opened.stdout)?.[1] ?? '';
+    const { chatId } = await (
+      await page.request.get(`/api/code/local/projects/${projectId}/chats/${code}`)
+    ).json();
+
+    const full = screen(['resume', code], { cwd: folder, configDir });
+    try {
+      await expect.poll(full.drawn).toContain(`first-${tag}`);
+
+      // The server goes away: the screen says so, and what is typed waits here.
+      await link.down();
+      await expect.poll(full.drawn, { timeout: 30_000 }).toContain('Cannot reach');
+      const held = `held-${tag}`;
+      full.type(`Typed while it was away. ${stubScript([{ text: held }])}\r`);
+      await expect.poll(full.drawn).toContain('Waiting for the server (1)');
+
+      // Meanwhile the page queues a message of its own on the server.
+      const fromPage = `queued-on-the-page-${tag}`;
+      const queued = await page.request.put(`/api/chat/chats/${chatId}/queue`, {
+        data: {
+          queue: [
+            {
+              id: 1,
+              kind: 'message',
+              input: { text: scripted('From the page.', [{ text: fromPage }]), attachments: [] },
+            },
+          ],
+        },
+      });
+      expect(queued.ok(), await queued.text()).toBe(true);
+
+      // Back: the screen takes up the server's queue with its own message
+      // in it, sends its own first, then the page's, and the page's thread
+      // has both replies.
+      await link.up();
+      await expect.poll(full.drawn, { timeout: 60_000 }).toContain(held);
+      await expect.poll(full.drawn, { timeout: 60_000 }).toContain(fromPage);
+      await page.goto(`/chat/${chatId}`);
+      const main = page.getByRole('main');
+      await expect(main.getByText(held)).toBeVisible();
+      await expect(main.getByText(fromPage)).toBeVisible();
+      const order = await main.getByText(/^(held|queued-on-the-page)-/).allInnerTexts();
+      expect(order).toEqual([held, fromPage]);
+
+      // A send that reaches the server and loses its answer on the way
+      // back: the screen holds it and tries again under the same id, and
+      // the server answers with the turn it already started. The message
+      // is in the chat once, and so is its reply.
+      const once = `answered-once-${tag}`;
+      const turnsMarker = `POST /api/chat/chats/${chatId}/turns `;
+      const sentBefore = link.carried.length;
+      link.loseAnswerTo(turnsMarker);
+      full.type(`Did this go through? ${stubScript([{ text: once }])}\r`);
+      await expect.poll(full.drawn, { timeout: 60_000 }).toContain(once);
+      await expect(async () => {
+        const read = await page.request.get(`/api/chat/chats/${chatId}`);
+        const body = JSON.stringify(await read.json());
+        // In the thread once, and no longer waiting in the queue to go again.
+        expect(body.split('Did this go through?').length - 1).toBe(1);
+      }).toPass({ timeout: 30_000 });
+      // It was lost, and posted again: the same send, twice, and one turn.
+      const sends = link.carried
+        .slice(sentBefore)
+        .filter((request) => request.line.includes(turnsMarker));
+      expect(sends.filter((request) => request.lost)).toHaveLength(1);
+      expect(sends.length).toBeGreaterThanOrEqual(2);
+      await page.reload();
+      await expect(main.getByText('Did this go through?')).toHaveCount(1);
+      await expect(main.getByText(once)).toHaveCount(1);
+
+      full.type('/exit\r');
+      expect(await full.ended).toBe(0);
+    } finally {
+      full.kill();
+    }
+  } finally {
+    await link.down();
+    await removeModel(page.request, modelId);
+    await rm(folder, { recursive: true, force: true });
     await rm(configDir, { recursive: true, force: true });
   }
 });

@@ -48,7 +48,8 @@ function contextFor(
   };
 }
 
-const everything = () => createLocalToolSet(platformToolsFor({ operator: true, codeHosts: HOSTS }));
+const everything = () =>
+  createLocalToolSet(platformToolsFor({ operator: true, codeHosts: HOSTS, briefing: true }));
 
 async function call(
   name: string,
@@ -75,12 +76,13 @@ describe('which platform tools a turn has', () => {
     platformToolsFor(options).map((tool) => tool.def.name);
 
   it('offers links, the person’s usage and their preferences up front; the rest waits behind find_tools', () => {
-    const tools = platformToolsFor({ operator: true, codeHosts: HOSTS });
+    const tools = platformToolsFor({ operator: true, codeHosts: HOSTS, briefing: true });
     expect(tools.filter((tool) => tool.deferred !== true).map((tool) => tool.def.name)).toEqual([
       'renkei_link',
       'renkei_my_usage',
       'renkei_get_preferences',
       'renkei_set_preferences',
+      'renkei_my_briefing',
     ]);
     expect(
       tools
@@ -104,13 +106,17 @@ describe('which platform tools a turn has', () => {
   });
 
   it('has organization usage only for an operator', () => {
-    expect(names({ operator: false, codeHosts: [] })).not.toContain('renkei_org_usage');
-    expect(names({ operator: true, codeHosts: [] })).toContain('renkei_org_usage');
+    expect(names({ operator: false, codeHosts: [], briefing: false })).not.toContain(
+      'renkei_org_usage'
+    );
+    expect(names({ operator: true, codeHosts: [], briefing: false })).toContain('renkei_org_usage');
   });
 
   it('has the code project tool only with a git host that can clone, push and open pull requests', () => {
-    expect(names({ operator: false, codeHosts: [] })).not.toContain('renkei_create_code_project');
-    const tool = platformToolsFor({ operator: false, codeHosts: HOSTS }).find(
+    expect(names({ operator: false, codeHosts: [], briefing: false })).not.toContain(
+      'renkei_create_code_project'
+    );
+    const tool = platformToolsFor({ operator: false, codeHosts: HOSTS, briefing: false }).find(
       (entry) => entry.def.name === 'renkei_create_code_project'
     );
     expect(tool?.def.inputSchema).toMatchObject({
@@ -119,7 +125,7 @@ describe('which platform tools a turn has', () => {
   });
 
   it('only reads without asking: everything that changes something is an act', () => {
-    const reads = platformToolsFor({ operator: true, codeHosts: HOSTS })
+    const reads = platformToolsFor({ operator: true, codeHosts: HOSTS, briefing: true })
       .filter((tool) => tool.readOnly === true)
       .map((tool) => tool.def.name)
       .sort();
@@ -128,6 +134,7 @@ describe('which platform tools a turn has', () => {
       'renkei_link',
       'renkei_list_projects',
       'renkei_list_prompt_libraries',
+      'renkei_my_briefing',
       'renkei_my_usage',
       'renkei_org_usage',
     ]);
@@ -136,7 +143,7 @@ describe('which platform tools a turn has', () => {
 
 describe('finding the deferred tools', () => {
   const discoverable = () =>
-    platformToolsFor({ operator: false, codeHosts: [] })
+    platformToolsFor({ operator: false, codeHosts: [], briefing: false })
       .filter((tool) => tool.deferred === true)
       .map((tool) => ({ connector: PLATFORM_CONNECTOR, label: PLATFORM_LABEL, def: tool.def }));
 

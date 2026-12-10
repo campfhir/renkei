@@ -77,6 +77,12 @@ import {
   promptTextOf,
   queueView as queueViewOf,
   refusedForRunningTurn,
+  refusedForMachineOffline,
+  machineAwayNotice,
+  sendWaits,
+  type LocalMachine,
+  machineOf,
+  watchedTurnOf,
   renameRequest,
   resendRequest,
   resentPrompt,
@@ -84,6 +90,9 @@ import {
   threadSendReducer,
   turnRequest,
   wakeFound,
+  answerLost,
+  sendIdFor,
+  type LostSend,
 } from './chat-thread.model';
 import MessageList from './message-list';
 import type { JumpOffer } from './message-list.model';
@@ -119,7 +128,7 @@ import type { FileLink } from '@/lib/chat/file-links';
 import UploadIndicator from '@/components/uploads/upload-indicator';
 import { clientLogger } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
-import { buttonClass, countClass, fieldClass, iconButtonClass } from '@renkei/ui';
+import { buttonClass, countClass, fieldClass, iconButtonClass, Notice } from '@renkei/ui';
 
 interface ThreadProps {
   subject: string;
@@ -258,6 +267,12 @@ export default function ChatThread({
     initialChat.toolConfig?.connectors ?? null
   );
   const isOwner = chat.role === 'owner';
+  // A local code project's chat: the viewer's machine, null while it is
+  // not connected (undefined for any other chat). The chat's watch keeps
+  // it current; while it is away a Send waits in the queue.
+  const [machine, setMachine] = useState<LocalMachine | undefined>(
+    initialChat.local ? (initialChat.machine ?? null) : undefined
+  );
   // Agents in chat (lib/chat/agent-asks.ts): the owner of an ordinary chat
   // or chat project's chat may hand one of their agents a task — `@` in the
   // composer, a name in the empty chat, Reply on an agent's card. A code
@@ -597,6 +612,34 @@ export default function ChatThread({
     return false;
   }, []);
 
+  // A local chat's watch: whether the machine is connected, and the turns
+  // its CLI starts (it sends the queue), followed here like one of ours.
+  const followingRef = useRef(activeTurnId);
+  followingRef.current = activeTurnId;
+  useEffect(() => {
+    if (!initialChat.local) return;
+    const source = new EventSource(chatClient.watchUrl(chat.id));
+    const readAgain = async () => {
+      const fresh = await chatClient.getChat(chat.id);
+      if (fresh.data) takeUp(fresh.data);
+    };
+    const dataOf = (event: Event): unknown =>
+      event instanceof MessageEvent && typeof event.data === 'string'
+        ? JSON.parse(event.data)
+        : null;
+    source.addEventListener('machine', (event) => {
+      setMachine(machineOf(dataOf(event)));
+    });
+    source.addEventListener('turn', (event) => {
+      const turnId = watchedTurnOf(dataOf(event));
+      if (turnId && turnId !== followingRef.current) void readAgain();
+    });
+    source.addEventListener('thread', () => {
+      if (!followingRef.current) void readAgain();
+    });
+    return () => source.close();
+  }, [initialChat.local, chat.id, takeUp]);
+
   // A chat suspended on its tasks is woken by the server (tasks/wake.ts):
   // a background sub-agent finished, a task was completed, the wait timed
   // out. So is one watching a pull request, by what arrives on it
@@ -730,22 +773,42 @@ export default function ChatThread({
    * optimistic compaction_progress event stands in for begin()'s
    * optimistic prompt row — there is no message of its own to show yet).
    */
-  const forceCompact = useCallback(async (): Promise<boolean> => {
-    setError(null);
-    const started = await chatClient.compact(chat.id);
-    if (started.error || !started.data) {
-      setError(started.error ?? 'Compaction could not be started.');
-      return false;
-    }
-    dispatch({
-      type: 'compaction_progress',
-      turnId: started.data.turnId,
-      foldedSoFar: 0,
-      totalToFold: 0,
-    });
-    setActiveTurnId(started.data.turnId);
-    return true;
-  }, [chat.id]);
+  // The last send whose answer was lost (a dropped connection, a server
+  // restarting): pressing Send again on the same thing names its id, so a
+  // try that did reach the server is not posted twice.
+  const lostSend = useRef<LostSend | null>(null);
+  /** The id for a send of `request`, and what to note of how it went. */
+  const sendIdOfRequest = useCallback((request: string, given?: string) => {
+    const sendId = given ?? sendIdFor(lostSend.current, request, crypto.randomUUID());
+    return {
+      sendId,
+      answered: (status: number) => {
+        lostSend.current = answerLost(status) ? { request, sendId } : null;
+      },
+    };
+  }, []);
+
+  const forceCompact = useCallback(
+    async (given?: string): Promise<boolean> => {
+      setError(null);
+      const { sendId, answered } = sendIdOfRequest('/compact', given);
+      const started = await chatClient.compact(chat.id, sendId);
+      answered(started.status);
+      if (started.error || !started.data) {
+        setError(started.error ?? 'Compaction could not be started.');
+        return false;
+      }
+      dispatch({
+        type: 'compaction_progress',
+        turnId: started.data.turnId,
+        foldedSoFar: 0,
+        totalToFold: 0,
+      });
+      setActiveTurnId(started.data.turnId);
+      return true;
+    },
+    [chat.id, sendIdOfRequest]
+  );
 
   // The last queue id drawn (the queue itself is further down).
   const nextQueueId = useRef(lastQueueId(initialChat.queue));
@@ -759,7 +822,7 @@ export default function ChatThread({
   const send = useCallback(
     async (
       input: ComposerSubmit,
-      queuedAs?: number
+      queued?: { id: number; sendId?: string }
     ): Promise<{ userMessageId: string } | { queued: number } | null> => {
       // A slash command, not a message — /compact runs the same fold a
       // person could ask the model for in plain language, directly rather
@@ -769,15 +832,25 @@ export default function ChatThread({
       }
       setError(null);
       setSending(true);
-      const started = await chatClient.sendTurn(chat.id, turnRequest(input, modelId));
+      const request = turnRequest(input, modelId);
+      const { sendId, answered } = sendIdOfRequest(JSON.stringify(request), queued?.sendId);
+      const started = await chatClient.sendTurn(chat.id, { ...request, sendId });
+      answered(started.status);
       setSending(false);
+      if (refusedForMachineOffline(started)) {
+        // The machine went away before the page heard: held until it is back.
+        setMachine(null);
+        const id = queued?.id ?? (nextQueueId.current += 1);
+        sendDispatch({ type: 'sendHeld', id, sendId, input });
+        return { queued: id };
+      }
       if (refusedForRunningTurn(started)) {
         const fresh = await chatClient.getChat(chat.id);
         if (fresh.data) {
           // Followed and held in one go, so the queue never sees a free model between the two.
           takeUp(fresh.data);
-          const id = queuedAs ?? (nextQueueId.current += 1);
-          sendDispatch({ type: 'sendHeld', id, input });
+          const id = queued?.id ?? (nextQueueId.current += 1);
+          sendDispatch({ type: 'sendHeld', id, sendId, input });
           return { queued: id };
         }
       }
@@ -790,7 +863,7 @@ export default function ChatThread({
       begin(started.data, input, (state.messages[state.messages.length - 1]?.seq ?? 0) + 1);
       return { userMessageId: started.data.userMessageId };
     },
-    [forceCompact, modelId, state.messages, chat.id, begin, takeUp]
+    [forceCompact, modelId, state.messages, chat.id, begin, takeUp, sendIdOfRequest]
   );
   const submit = useCallback(
     async (input: ComposerSubmit): Promise<boolean> => (await send(input)) !== null,
@@ -827,19 +900,24 @@ export default function ChatThread({
   const queuedSent = useRef(new Map<number, string>());
   const queueOrSend = useCallback(
     (input: ComposerSubmit): Promise<boolean> => {
-      if (!running) return submit(input);
+      if (!sendWaits({ running, machine })) return submit(input);
       nextQueueId.current += 1;
-      sendDispatch({ type: 'messageQueued', id: nextQueueId.current, input });
+      sendDispatch({
+        type: 'messageQueued',
+        id: nextQueueId.current,
+        sendId: crypto.randomUUID(),
+        input,
+      });
       return Promise.resolve(true);
     },
-    [running, submit]
+    [running, machine, submit]
   );
   const queueOrCompact = useCallback((): Promise<boolean> => {
-    if (!running) return forceCompact();
+    if (!sendWaits({ running, machine })) return forceCompact();
     nextQueueId.current += 1;
-    sendDispatch({ type: 'compactQueued', id: nextQueueId.current });
+    sendDispatch({ type: 'compactQueued', id: nextQueueId.current, sendId: crypto.randomUUID() });
     return Promise.resolve(true);
-  }, [running, forceCompact]);
+  }, [running, machine, forceCompact]);
   const removeQueued = useCallback((id: number) => {
     sendDispatch({ type: 'queuedRemoved', id });
   }, []);
@@ -861,18 +939,19 @@ export default function ChatThread({
       readingReply: Boolean(
         speechQueue && speechQueue.owner === LIVE_REPLY_OWNER && speechQueue.state !== 'idle'
       ),
+      machine,
     });
     if (!next) return;
     sendDispatch({ type: 'queuedSent', id: next.id });
-    if (next.kind === 'compact') void forceCompact();
+    if (next.kind === 'compact') void forceCompact(next.sendId);
     else {
-      void send(next.input, next.id).then((started) => {
+      void send(next.input, { id: next.id, sendId: next.sendId }).then((started) => {
         if (started && 'userMessageId' in started) {
           queuedSent.current.set(next.id, started.userMessageId);
         }
       });
     }
-  }, [running, readingReply, speechQueue, queue, send, forceCompact]);
+  }, [running, readingReply, speechQueue, queue, send, forceCompact, machine]);
   const queueView = queueViewOf(queue);
 
   /**
@@ -884,7 +963,12 @@ export default function ChatThread({
     async (message: ChatMessageView, input: ComposerSubmit | null): Promise<boolean> => {
       setError(null);
       setSending(true);
-      const resent = await chatClient.resend(chat.id, message.id, resendRequest(input, modelId));
+      const request = resendRequest(input, modelId);
+      const { sendId, answered } = sendIdOfRequest(
+        JSON.stringify({ resend: message.id, ...request })
+      );
+      const resent = await chatClient.resend(chat.id, message.id, { ...request, sendId });
+      answered(resent.status);
       setSending(false);
       if (resent.error || !resent.data) {
         setError(resent.error ?? 'The message could not be resent.');
@@ -901,7 +985,7 @@ export default function ChatThread({
       begin(resent.data, prompt, resent.data.fromSeq);
       return true;
     },
-    [chat.id, modelId, begin]
+    [chat.id, modelId, begin, sendIdOfRequest]
   );
 
   const onComposerSubmit = useCallback(
@@ -1009,7 +1093,7 @@ export default function ChatThread({
       if (running) {
         nextQueueId.current += 1;
         const id = nextQueueId.current;
-        sendDispatch({ type: 'messageQueued', id, input });
+        sendDispatch({ type: 'messageQueued', id, sendId: crypto.randomUUID(), input });
         return { queued: id };
       }
       const started = await send(input);
@@ -1614,6 +1698,11 @@ export default function ChatThread({
                 />
               </div>
 
+              {isOwner && machineAwayNotice(machine) ? (
+                <div className="mb-2" data-testid="chat-machine-away">
+                  <Notice tone="warning">{machineAwayNotice(machine)}</Notice>
+                </div>
+              ) : null}
               {isOwner ? (
                 <Composer
                   chatId={chat.id}

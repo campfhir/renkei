@@ -527,7 +527,7 @@ test('a project page: the Artifacts card, and attaching from the library', async
 }, testInfo) => {
   const f = await stage(page, request, person, testInfo);
 
-  await page.goto(`/chat/projects/${f.projectId}`);
+  await page.goto(`/chat/projects/${f.projectId}?tab=knowledge`);
   const card = page.getByRole('region', { name: 'Artifacts' });
   await expect(card.getByText('schema-guide.md')).toBeVisible();
   await expect(card.getByText('1 attached')).toBeVisible();
@@ -590,7 +590,7 @@ test('phone: the library and the project card fit the viewport', async ({
   await shot(page, testInfo, 'artifacts-13-phone-delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  await page.goto(`/chat/projects/${f.projectId}`);
+  await page.goto(`/chat/projects/${f.projectId}?tab=knowledge`);
   const card = page.getByRole('region', { name: 'Artifacts' });
   await expect(card.getByText('schema-guide.md')).toBeVisible();
   await expect(card.getByRole('radio', { name: 'On demand' })).toBeVisible();

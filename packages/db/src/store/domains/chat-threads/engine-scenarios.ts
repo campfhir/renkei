@@ -294,6 +294,62 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'chatThreads.turnForSend',
+    name: 'a send’s id names the turn it opened, once per chat',
+    fixture,
+    run: async (store) => {
+      const SEND = '7a1d0c2e-0000-4000-8000-000000000001';
+      const OTHER = '7a1d0c2e-0000-4000-8000-000000000002';
+      const turn = (sendId: string) => ({
+        chatId: CHAT.annCode,
+        kind: 'reply',
+        llmModelId: null,
+        thinkingBudget: null,
+        runner: null,
+        sendId,
+      });
+      const none = await store.chatThreads.turnForSend(CHAT.annCode, SEND);
+      const opened = await store.chatThreads.openTurn({
+        turn: turn(SEND),
+        messages: [
+          { role: 'user', kind: 'prompt', status: 'complete', content: 'p' },
+          { role: 'assistant', kind: 'assistant', status: 'streaming', content: 'a' },
+        ],
+      });
+      const found = await store.chatThreads.turnForSend(CHAT.annCode, SEND);
+      await store.chatThreads.finishTurn(opened.turnId, {
+        status: 'completed',
+        error: null,
+        iterations: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+      });
+      // The same id again, with nothing running: refused all the same.
+      const again = await store.chatThreads
+        .openTurn({ turn: turn(SEND), messages: [] })
+        .then(() => 'accepted', code);
+      const another = await store.chatThreads
+        .openTurn({ turn: turn(OTHER), messages: [] })
+        .then(() => 'accepted', code);
+      return [
+        none,
+        found && {
+          isOpened: found.turnId === opened.turnId,
+          status: found.status,
+          messages: found.messages.map((m) => [
+            m.id === opened.messages[m.seq - (opened.messages[0]?.seq ?? 0)]?.id,
+            m.role,
+            m.kind,
+          ]),
+        },
+        (await store.chatThreads.turnForSend(CHAT.annCode, SEND))?.status,
+        again,
+        another,
+        await store.chatThreads.turnForSend(CHAT.annA, SEND),
+      ];
+    },
+  },
+  {
     method: 'chatThreads.insertMessage',
     name: 'at the next seq; first in an empty chat',
     fixture,

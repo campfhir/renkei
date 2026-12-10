@@ -10,7 +10,7 @@ import { isUuid } from '@/lib/uuid';
 import { timeZoneOf } from '@/lib/chat/time-zone';
 import { getOrigin } from '@/lib/get-origin';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { USER_MESSAGE_MAX_CHARS } from '@/lib/chat/start-turn';
+import { sendIdOf, USER_MESSAGE_MAX_CHARS } from '@/lib/chat/start-turn';
 import { resendFromMessage } from '@/lib/chat/resend';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -51,6 +51,7 @@ export async function POST(
     voice: body.voice === true,
     timeZone: timeZoneOf(body.timeZone),
     origin: origin.ok ? origin.val : null,
+    sendId: sendIdOf(body.sendId),
   });
   if (!resent.ok) {
     switch (resent.err.type) {
@@ -71,6 +72,12 @@ export async function POST(
           429,
           'too-many-running',
           resent.err.message ?? 'Too many replies running.'
+        );
+      case 'MACHINE_OFFLINE':
+        return jsonError(
+          409,
+          'machine-offline',
+          resent.err.message ?? 'Your machine is not connected.'
         );
       case 'NO_MODEL':
         return jsonError(

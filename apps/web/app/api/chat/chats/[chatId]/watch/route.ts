@@ -7,7 +7,10 @@
  * Down it come `turn` (`{ turnId }`, null when none is running) and, for
  * the owner, `queue` (`{ queue }`): each once at the start and then when
  * it changes; and `thread`, when the thread has grown since the last
- * look, for a reply that began and ended between two of them. The turn
+ * look, for a reply that began and ended between two of them; and, for a
+ * local code project's chat, `machine` (`{ machine }`, null while the
+ * watcher's machine is not connected), at the start and when it changes,
+ * which the page uses to send or hold its messages. The turn
  * itself is followed on its own stream (`…/turns/[turnId]/stream`).
  *
  * The chat's rows are read every second, as the turn stream's snapshot
@@ -22,7 +25,9 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { resolveChatAccess } from '@/lib/chat/access';
 import { loadQueuedSends } from '@/lib/chat/queued-sends';
+import { getProjectRow } from '@/lib/chat/projects';
 import { getChatRow } from '@/lib/chat/store';
+import { connectedMachine, machineView } from '@/lib/code/local/machine';
 import { chatRequestContext } from '@/lib/chat/route-support';
 import { getActiveTurn } from '@/lib/chat/turns';
 import { NOTHING_WATCHED, watchEvents } from '@/lib/chat/watch';
@@ -46,6 +51,10 @@ export async function GET(
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   // Only the owner sends, so only the owner has a queue to hear of.
   const owner = access.role === 'owner';
+  const subject = ready.context.session.subject;
+  // A local code project's chat also says whether the watcher's machine is connected.
+  const project = access.chat.projectId ? await getProjectRow(access.chat.projectId) : null;
+  const localProjectId = project?.local ? project.id : null;
 
   const encoder = new TextEncoder();
   let closed = false;
@@ -68,10 +77,13 @@ export async function GET(
         if (closed || looking) return;
         looking = true;
         try {
-          const [turn, queue, chat] = await Promise.all([
+          const [turn, queue, chat, machine] = await Promise.all([
             getActiveTurn(chatId),
             owner ? loadQueuedSends(chatId) : Promise.resolve([]),
             getChatRow(chatId),
+            localProjectId
+              ? connectedMachine(localProjectId, subject).then(machineView)
+              : Promise.resolve(undefined),
           ]);
           // The chat was deleted while it was watched.
           if (!chat) return close();
@@ -79,6 +91,7 @@ export async function GET(
             turnId: turn?.id ?? null,
             queue,
             threadAt: chat.lastMessageAt?.toISOString() ?? null,
+            machine,
           });
           told = next.told;
           for (const event of next.events) {

@@ -1,6 +1,11 @@
 /**
  * Send. Creates the turn and answers 202 with the ids the page streams
  * from; the model work runs after the response (start-turn.ts).
+ * `briefing: true` (Home's chat box) sends the person's briefing with the
+ * message, for the model to read (lib/briefing/read.ts). `sendId` is the
+ * client's id for the message, the same on every retry of it: a send
+ * whose id already opened a turn is answered 202 with that turn, and
+ * nothing is posted twice.
  */
 
 import type { NextRequest } from 'next/server';
@@ -9,7 +14,8 @@ import { isUuid } from '@/lib/uuid';
 import { timeZoneOf } from '@/lib/chat/time-zone';
 import { getOrigin } from '@/lib/get-origin';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { startChatTurn, USER_MESSAGE_MAX_CHARS } from '@/lib/chat/start-turn';
+import { briefingPromptBlocks } from '@/lib/briefing/read';
+import { sendIdOf, startChatTurn, USER_MESSAGE_MAX_CHARS } from '@/lib/chat/start-turn';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
@@ -39,15 +45,20 @@ export async function POST(
   const llmModelId =
     typeof body.llmModelId === 'string' && isUuid(body.llmModelId) ? body.llmModelId : null;
 
+  // Sent from Home: the briefing the person was looking at goes with it.
+  const extraBlocks = body.briefing === true ? await briefingPromptBlocks(session.subject) : [];
+
   const started = await startChatTurn({
     session: { subject: session.subject, roles: session.roles },
     chatId,
     text,
+    extraBlocks,
     attachmentIds,
     llmModelId,
     voice: body.voice === true,
     timeZone: timeZoneOf(body.timeZone),
     origin: origin.ok ? origin.val : null,
+    sendId: sendIdOf(body.sendId),
     // Addressed to an agent (the composer's @-mention): start-turn checks
     // the person may ask it before anything is allowed unasked.
     addressedAgentId:
@@ -70,6 +81,12 @@ export async function POST(
           429,
           'too-many-running',
           started.err.message ?? 'Too many replies running.'
+        );
+      case 'MACHINE_OFFLINE':
+        return jsonError(
+          409,
+          'machine-offline',
+          started.err.message ?? 'Your machine is not connected.'
         );
       case 'NO_MODEL':
         return jsonError(

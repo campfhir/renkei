@@ -213,6 +213,8 @@ export function turnInsertOf(input: {
   thinkingBudget: number | null;
   kind?: TurnKind;
   runner?: TurnRunnerContext;
+  /** The client's id for the send that opens the turn (chat_turns.send_id). */
+  sendId?: string | null;
 }): ChatTurnInsert {
   return {
     chatId: input.chatId,
@@ -220,6 +222,7 @@ export function turnInsertOf(input: {
     llmModelId: input.llmModelId,
     thinkingBudget: input.thinkingBudget,
     runner: input.runner ?? null,
+    sendId: input.sendId ?? null,
   };
 }
 
@@ -230,6 +233,7 @@ export async function createTurn(input: {
   kind?: TurnKind;
   /** Kept for a resume (turn-recovery.ts); a compaction turn has none. */
   runner?: TurnRunnerContext;
+  sendId?: string | null;
 }): Promise<Result<string, 'ALREADY_RUNNING' | 'DB_ERROR'>> {
   try {
     return ok(await getDataStore().chatThreads.createTurn(turnInsertOf(input)));

@@ -209,10 +209,10 @@ describe('what Create project sends', () => {
     expect(canCreate(failed, bitbucketOnly)).toBe(true);
   });
 
-  it('opens the new project, carrying any .env lines the server could not read', () => {
+  it('opens the new project, on its Repository tab with any .env lines the server could not read', () => {
     expect(createdUrl('p1', [])).toBe('/code/p1');
     expect(createdUrl('p1', ['line 2: no "="', 'line 5: empty name'])).toBe(
-      '/code/p1?envProblems=line%202%3A%20no%20%22%3D%22%0Aline%205%3A%20empty%20name'
+      '/code/p1?tab=repository&envProblems=line%202%3A%20no%20%22%3D%22%0Aline%205%3A%20empty%20name'
     );
   });
 });

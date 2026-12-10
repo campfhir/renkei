@@ -1,7 +1,8 @@
 /**
- * A project page's About section (project-view.tsx): the name,
- * description and instructions being edited, what Save sends and when it
- * may, the header's quick rename, and Refine — a dialog (refine-modal.tsx)
+ * What a project's page edits about the project itself: the instructions
+ * on its Knowledge tab and the description on its Settings tab, each
+ * with a Save of its own that sends that part alone; the header's
+ * rename, which saves the name; and Refine — a dialog (refine-modal.tsx)
  * with the draft on the left and a model's rewrite on the right, asked
  * for the moment it opens; a prompt under them steers Try again, and
  * Accept takes the rewrite into the field (still unsaved until Save).
@@ -34,14 +35,21 @@ export interface RefineState {
   error: string | null;
 }
 
+/** The two parts a Save keeps: each sits on its own tab and is saved on its own. */
+export type AboutPart = 'description' | 'instructions';
+
 export interface AboutState {
   /** What the server holds, as the field shows it ('' for none). */
   saved: AboutFields;
   fields: AboutFields;
   saving: boolean;
   saveError: string | null;
+  /** Why the header's rename was refused; shown under the header until the next try. */
+  renameError: string | null;
   /** When the last save landed (the component's clock); null before one. */
   savedAt: number | null;
+  /** Which part the last Save kept; null before one, and after a rename. */
+  savedPart: AboutPart | null;
   /** The text last taken from a proposal, while it is still what the field says. */
   accepted: string | null;
   refine: RefineState;
@@ -80,7 +88,9 @@ export function initialAbout(input: {
     fields: { ...saved, instructions: project.instructions ?? input.defaultInstructions ?? '' },
     saving: false,
     saveError: null,
+    renameError: null,
     savedAt: null,
+    savedPart: null,
     accepted: null,
     refine: closedRefine,
   };
@@ -90,7 +100,7 @@ export type AboutAction =
   | { type: 'fieldTyped'; field: keyof AboutFields; value: string }
   | { type: 'saveStarted' }
   | { type: 'saveFailed'; error: string }
-  | { type: 'saved'; at: number }
+  | { type: 'saved'; part: AboutPart; at: number }
   /** The header's own rename, which saves the name alone. */
   | { type: 'renameSaved'; name: string; at: number }
   | { type: 'renameFailed'; error: string }
@@ -121,15 +131,17 @@ export function aboutReducer(state: AboutState, action: AboutAction): AboutState
     case 'saveFailed':
       return { ...state, saving: false, saveError: action.error };
     case 'saved': {
-      // What the server stored: the fields trimmed, as the route trims them.
-      const stored = trimmed(state.fields);
+      // What the server stored: the part trimmed, as the route trims it.
+      // The other part keeps whatever is typed in it, saved or not.
+      const stored = trimmed(state.fields)[action.part];
       return {
         ...state,
-        saved: stored,
-        fields: stored,
+        saved: { ...state.saved, [action.part]: stored },
+        fields: { ...state.fields, [action.part]: stored },
         saving: false,
         savedAt: action.at,
-        accepted: null,
+        savedPart: action.part,
+        accepted: action.part === 'instructions' ? null : state.accepted,
       };
     }
     case 'renameSaved':
@@ -139,17 +151,18 @@ export function aboutReducer(state: AboutState, action: AboutAction): AboutState
         fields: { ...state.fields, name: action.name },
         saving: false,
         savedAt: action.at,
-        saveError: null,
+        savedPart: null,
+        renameError: null,
       };
     case 'renameFailed':
       return {
         ...state,
         fields: { ...state.fields, name: state.saved.name },
         saving: false,
-        saveError: action.error,
+        renameError: action.error,
       };
     case 'renameCancelled':
-      return { ...state, fields: { ...state.fields, name: state.saved.name } };
+      return { ...state, fields: { ...state.fields, name: state.saved.name }, renameError: null };
     case 'refineOpened':
       if (state.refine.open || !canRefine(state)) return state;
       return {
@@ -211,32 +224,27 @@ export function aboutReducer(state: AboutState, action: AboutAction): AboutState
   }
 }
 
-/** Something in the form differs from what the server holds. */
-export function isDirty(state: AboutState): boolean {
-  const { fields, saved } = state;
-  return (
-    fields.name !== saved.name ||
-    fields.description !== saved.description ||
-    fields.instructions !== saved.instructions
-  );
+/** The part differs from what the server holds. */
+export function isDirty(state: AboutState, part: AboutPart): boolean {
+  return state.fields[part] !== state.saved[part];
 }
 
-export function canSave(state: AboutState): boolean {
-  return isDirty(state) && !state.saving && state.fields.name.trim() !== '';
+export function canSave(state: AboutState, part: AboutPart): boolean {
+  return isDirty(state, part) && !state.saving;
 }
 
-/** What Save sends: the fields trimmed, an empty description or instructions as none. */
-export function saveBody(state: AboutState): {
-  name: string;
-  description: string | null;
-  instructions: string | null;
-} {
-  const fields = trimmed(state.fields);
-  return {
-    name: fields.name,
-    description: fields.description || null,
-    instructions: fields.instructions || null,
-  };
+/** What a part's Save sends: that part alone, trimmed, an empty one as none. */
+export function saveBody(
+  state: AboutState,
+  part: AboutPart
+): { description: string | null } | { instructions: string | null } {
+  const value = trimmed(state.fields)[part] || null;
+  return part === 'description' ? { description: value } : { instructions: value };
+}
+
+/** "Saved." under a part: its Save was the last to land and nothing has been typed since. */
+export function showsSaved(state: AboutState, part: AboutPart): boolean {
+  return state.savedPart === part && !isDirty(state, part);
 }
 
 /** Refine has something to work on and is not already asking. */

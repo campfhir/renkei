@@ -7,8 +7,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
     area: 'Getting started',
     version: 1,
     title: 'Welcome to Renkei',
-    description:
-      'A first look around: the home feed, the menu, chat, and where your settings live.',
+    description: 'A first look around: your home, the menu, chat, and where your settings live.',
     startPath: '/',
     autoStart: true,
     requires: ['home-feed'],
@@ -21,10 +20,10 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
       },
       {
         id: 'feed',
-        title: 'Your home feed',
+        title: 'Your home',
         target: 'home-feed',
         placement: 'bottom',
-        body: 'Suggestions from your connected tools land here as cards. Approving a card carries out the action under your own account; archive what you do not need.',
+        body: 'Twice a day, what needs you is read and put together here: the one thing to do first, what is waiting on you, and your day. The box under it starts a chat about any of it.',
       },
       {
         id: 'workspace',

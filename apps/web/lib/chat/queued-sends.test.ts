@@ -34,4 +34,17 @@ describe('parseQueue', () => {
       parseQueue([{ id: 1, kind: 'message', input: { text: 'x', attachments: [{ id: 'a' }] } }])
     ).toBeNull();
   });
+
+  it('keeps the id each item goes out with, and drops one that is not a UUID', () => {
+    const sendId = '5d0c1a9e-2222-4b3c-8d4e-000000000001';
+    expect(
+      parseQueue([
+        { id: 1, kind: 'compact', sendId },
+        { id: 2, kind: 'message', input: { text: 'x', attachments: [] }, sendId: 'nope' },
+      ])
+    ).toEqual([
+      { id: 1, kind: 'compact', sendId },
+      { id: 2, kind: 'message', input: { text: 'x', attachments: [] } },
+    ]);
+  });
 });

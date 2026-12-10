@@ -24,7 +24,7 @@ export const COACH_ANCHORS = [
   'nav-account',
   /** The Tutorials item inside the account menu. */
   'account-tutorials',
-  /** The actionable-items heading block on the home page. */
+  /** Home's greeting, over the briefing and the chat box. */
   'home-feed',
   /** The New agent button on the Agents page. */
   'agents-new',
@@ -100,12 +100,10 @@ export const COACH_ANCHORS = [
   'projects-new',
   /** A project's chats section. */
   'project-chats',
-  /** A project's About section: name, description, instructions. */
-  'project-about',
-  /** A project's files section. */
-  'project-files',
-  /** A project's memory section. */
-  'project-memory',
+  /** A project's Knowledge tab: instructions, files, memory. */
+  'project-knowledge-tab',
+  /** A project's Settings tab: description, model, team, tool permissions. */
+  'project-settings-tab',
   /** New library, on the prompt libraries index. */
   'prompts-new',
   /** A library's Share button (the owner's). */
