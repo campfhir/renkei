@@ -6,7 +6,7 @@
  * project-page.model.test.ts.
  */
 
-export type ProjectTab = 'chats' | 'repository' | 'knowledge' | 'settings';
+export type ProjectTab = 'chats' | 'repository' | 'files' | 'knowledge' | 'settings';
 
 export interface ProjectTabItem {
   id: ProjectTab;
@@ -16,6 +16,7 @@ export interface ProjectTabItem {
 const LABELS: Record<ProjectTab, string> = {
   chats: 'Chats',
   repository: 'Repository',
+  files: 'Files',
   knowledge: 'Knowledge',
   settings: 'Settings',
 };
@@ -23,16 +24,19 @@ const LABELS: Record<ProjectTab, string> = {
 /**
  * Every project has its chats, what they know and its settings. A code
  * project whose repository is on a git host has a Repository tab too; a
- * local one, its files on the person's own machine, has nothing to put
- * there.
+ * local one, its files on the person's own machine, has a Files tab
+ * instead: the folder, read and saved there while the machine is on the
+ * line (code/_components/local-files.tsx).
  */
 export function projectTabs(project: {
   variant: 'chat' | 'code';
   local: boolean;
 }): ProjectTabItem[] {
   const ids: ProjectTab[] =
-    project.variant === 'code' && !project.local
-      ? ['chats', 'repository', 'knowledge', 'settings']
+    project.variant === 'code'
+      ? project.local
+        ? ['chats', 'files', 'knowledge', 'settings']
+        : ['chats', 'repository', 'knowledge', 'settings']
       : ['chats', 'knowledge', 'settings'];
   return ids.map((id) => ({ id, label: LABELS[id] }));
 }

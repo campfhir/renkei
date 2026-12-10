@@ -210,6 +210,19 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   machine's (`from: "machine"`); when the line is back — or at the start,
   once the chat is read and its queue heard — the machine's messages go
   out first, then the page's.
+- **The page's Files tab** (`internal/tools/page.go`, `internal/watch`).
+  The project page lists, reads and saves the folder through the same
+  line, with calls of its own that belong to no chat: `fs_list` (a
+  folder's entries, folders first, no `.git`), `fs_read` (a file's text
+  and its SHA-256, up to 1 MiB) and `fs_write` (the text and the checksum
+  it was read with; a file changed since is refused as a conflict rather
+  than overwritten, and the write lands whole, keeping the file's mode).
+  All three stay inside the project folder. While the line is up the
+  command watches the folder (fsnotify; dependency and build folders such
+  as `node_modules`, `.git` and `dist` are left out, up to 4000 folders)
+  and tells the server once a burst of changes settles
+  (`POST …/machines/:machineId/changes`), so the page reads again what it
+  shows.
 - **Resuming.** A chat's resume code is the head of its id; the server
   holds the history, so `renkei resume <code>` needs nothing kept here.
 

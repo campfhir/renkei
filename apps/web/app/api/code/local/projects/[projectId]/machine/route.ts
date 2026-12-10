@@ -29,10 +29,15 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { asRecord, isString } from '@renkei/guards';
-import { resolveChatAccess, resolveProjectAccess } from '@/lib/chat/access';
+import { resolveProjectAccess } from '@/lib/chat/access';
 import { getProjectRow } from '@/lib/chat/projects';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { MACHINE_POLL_MS, onWake, type MachineCallEvent } from '@/lib/code/local/machine';
+import {
+  MACHINE_POLL_MS,
+  callCipher,
+  onWake,
+  type MachineCallEvent,
+} from '@/lib/code/local/machine';
 import { who } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 import { onShutdown } from '@/lib/shutdown';
@@ -117,13 +122,14 @@ export async function POST(
             if (!(await store.touch(machine.id, connection, new Date()))) return close();
             for (const id of await store.takeCanceled(machine.id)) send('cancel', { id });
             for (const call of await store.claimCalls(machine.id, new Date())) {
-              // The chat's own content: opened for its owner, who is on this line.
-              const chat = await resolveChatAccess(session.subject, call.chatId);
-              if (chat?.role !== 'owner' || chat.cipher.unavailable) {
+              // The chat's own content, opened for its owner, who is on
+              // this line; or the project's, for a call its page made.
+              const cipher = await callCipher(session.subject, machine, call);
+              if (!cipher) {
                 await store.cancelCall(call.id, new Date());
                 continue;
               }
-              const opened: unknown = JSON.parse(chat.cipher.open(call.input));
+              const opened: unknown = JSON.parse(cipher.open(call.input));
               send('call', {
                 id: call.id,
                 chatId: call.chatId,
@@ -155,7 +161,7 @@ export async function POST(
         unsubscribeWake();
         unsubscribeShutdown();
         request.signal.removeEventListener('abort', close);
-        void store.disconnect(machine.id, connection).catch(() => {});
+        void store.disconnect(machine.id, connection, new Date()).catch(() => {});
         logger.info('the machine "{machine}" of {actor} disconnected', attrs);
         try {
           controller.close();

@@ -170,7 +170,7 @@ describe('a local code project’s machine', () => {
       waitMs: 60_000,
     });
     await nextCall(machine.id);
-    await getDataStore().codeMachines.disconnect(machine.id, connection);
+    await getDataStore().codeMachines.disconnect(machine.id, connection, new Date());
     const result = await asked;
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('no longer connected');

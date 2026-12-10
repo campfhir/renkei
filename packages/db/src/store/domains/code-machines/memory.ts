@@ -16,6 +16,7 @@ export function memoryCodeMachines(tables: MemoryTables): CodeMachineStore {
         sends_queue: input.sendsQueue,
         connected_at: input.now,
         seen_at: input.now,
+        disconnected_at: null,
       };
       const row = tables.upsert(
         MACHINES,
@@ -23,6 +24,7 @@ export function memoryCodeMachines(tables: MemoryTables): CodeMachineStore {
           id: globalThis.crypto.randomUUID(),
           project_id: input.projectId,
           subject: input.subject,
+          files_changed_at: null,
           ...held,
         },
         ['project_id', 'subject'],
@@ -36,13 +38,19 @@ export function memoryCodeMachines(tables: MemoryTables): CodeMachineStore {
     },
     async touch(id, connection, now) {
       return (
-        tables.update(MACHINES, (r) => r.id === id && r.connection === connection, {
-          seen_at: now,
-        }).length > 0
+        tables.update(
+          MACHINES,
+          (r) => r.id === id && r.connection === connection && r.disconnected_at === null,
+          { seen_at: now }
+        ).length > 0
       );
     },
-    async disconnect(id, connection) {
-      const gone = tables.delete(MACHINES, (r) => r.id === id && r.connection === connection);
+    async disconnect(id, connection, now) {
+      const gone = tables.update(
+        MACHINES,
+        (r) => r.id === id && r.connection === connection && r.disconnected_at === null,
+        { disconnected_at: now }
+      );
       if (gone.length > 0) tables.delete(CALLS, (r) => r.machine_id === id);
     },
     async getForProject(projectId, subject, since) {
@@ -51,9 +59,24 @@ export function memoryCodeMachines(tables: MemoryTables): CodeMachineStore {
         (r) =>
           r.project_id === projectId &&
           r.subject === subject &&
-          r.seen_at.getTime() >= since.getTime()
+          r.seen_at.getTime() >= since.getTime() &&
+          r.disconnected_at === null
       );
       return row ? codeMachineFromRow(row) : null;
+    },
+    async getLastForProject(projectId, subject) {
+      const row = tables.first(
+        MACHINES,
+        (r) => r.project_id === projectId && r.subject === subject
+      );
+      return row ? codeMachineFromRow(row) : null;
+    },
+    async markFilesChanged(id, now) {
+      return (
+        tables.update(MACHINES, (r) => r.id === id && r.disconnected_at === null, {
+          files_changed_at: now,
+        }).length > 0
+      );
     },
     async get(id) {
       const row = tables.first(MACHINES, (r) => r.id === id);

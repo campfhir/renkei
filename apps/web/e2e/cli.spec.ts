@@ -338,6 +338,48 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect(main.getByText(typedReply)).toBeVisible();
         await expect(main.getByText(heard)).toBeVisible();
 
+        // The project's Files tab reads the folder on this machine, through
+        // the command on the line, and saves back to it.
+        await page.goto(`/code/${projectId}?tab=files`);
+        await hydrated(page);
+        await expect(main.getByTestId('code-local-root')).toHaveText(folder);
+        await expect(main.getByTestId('code-local-machine')).toContainText('Connected');
+        const tree = main.getByRole('navigation', { name: 'Project files' });
+        await expect(tree.getByRole('button', { name: 'notes', exact: true })).toBeVisible();
+        await tree.getByRole('button', { name: 'README.md', exact: true }).click();
+        const editor = main.locator('.monaco-editor');
+        await expect(editor).toBeVisible({ timeout: 20_000 });
+        await expect(editor.getByText(tag).first()).toBeVisible();
+        const save = main.getByRole('button', { name: 'Save', exact: true });
+        await expect(save).toBeDisabled();
+        await editor.locator('.view-lines').click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('edited from the page');
+        // The save is held at the browser's edge while the test looks: the
+        // spinner says it is being written there.
+        let letGo = () => {};
+        const held = new Promise<void>((done) => (letGo = done));
+        await page.route('**/files/content', async (route) => {
+          if (route.request().method() === 'PUT') await held;
+          await route.continue();
+        });
+        await save.click();
+        const status = main.getByTestId('local-files-status');
+        await expect(status).toContainText('Writing to README.md on');
+        await expect(status.locator('.animate-spin')).toBeVisible();
+        await expect(save).toBeDisabled();
+        letGo();
+        await expect(status).toContainText('Saved on');
+        await page.unroute('**/files/content');
+        expect(await readFile(join(folder, 'README.md'), 'utf8')).toBe(
+          `# ${tag}\nedited from the page`
+        );
+        // A file made on the machine shows up without a reload.
+        await writeFile(join(folder, 'made-on-disk.txt'), 'hello\n');
+        await expect(
+          tree.getByRole('button', { name: 'made-on-disk.txt', exact: true })
+        ).toBeVisible({ timeout: 15_000 });
+
         // The box's controls are commands: the models to pick from, and the one picked.
         full.type('/model\r');
         await expect.poll(full.drawn).toContain('Up and Down choose');

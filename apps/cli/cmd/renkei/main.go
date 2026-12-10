@@ -422,6 +422,7 @@ func (s *session) chat() error {
 	lines := make(chan machine.Line, 8)
 	first := machine.Hold(onLine, client, machine.Options{
 		SendsQueue: s.args.prompt == nil && s.fullScreen(),
+		Watch:      true,
 		ProjectID:  projectID, Root: root, Run: tools.Run,
 		OnLine: func(line machine.Line) {
 			switch {

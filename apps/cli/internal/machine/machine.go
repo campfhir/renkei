@@ -26,6 +26,7 @@ import (
 	"github.com/campfhir/renkei/apps/cli/internal/api"
 	"github.com/campfhir/renkei/apps/cli/internal/sse"
 	"github.com/campfhir/renkei/apps/cli/internal/tools"
+	"github.com/campfhir/renkei/apps/cli/internal/watch"
 )
 
 const (
@@ -61,6 +62,9 @@ type Options struct {
 	// SendsQueue tells the server this machine sends its chats' queue
 	// when a reply ends (the full screen does), so the page holds back.
 	SendsQueue bool
+	// Watch tells the server when the folder changes, for a project page
+	// open on its files (package watch).
+	Watch bool
 }
 
 type held struct {
@@ -101,6 +105,21 @@ func (h *held) deliver(callID string, answer tools.Answer) {
 		}
 		pause(h.ctx, retryFirst*time.Duration(attempt))
 	}
+}
+
+// changed tells the server the folder changed, once a burst settles. A
+// change while off the line is not told: the page reads the folder
+// again when the machine is back.
+func (h *held) changed() {
+	h.mu.Lock()
+	machineID := h.machineID
+	h.mu.Unlock()
+	if machineID == "" {
+		return
+	}
+	ctx, done := context.WithTimeout(h.ctx, 10*time.Second)
+	defer done()
+	_, _ = h.client.Request(ctx, "POST", fmt.Sprintf("/api/code/local/machines/%s/changes", machineID), nil)
 }
 
 // take is a call the server handed out. It is run unless it is already
@@ -191,6 +210,9 @@ func Hold(ctx context.Context, client *api.Client, options Options) <-chan Line 
 			default:
 			}
 		}
+	}
+	if options.Watch {
+		_ = watch.Folder(ctx, options.Root, h.changed)
 	}
 	label, _ := os.Hostname()
 	hello := map[string]any{"label": label, "root": options.Root, "sendsQueue": options.SendsQueue}
