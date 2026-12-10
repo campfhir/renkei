@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-10',
     entries: [
       {
+        kind: 'added',
+        title: 'Try a web search from the connector page',
+        detail:
+          'Under Web search in Connector setup, an operator can run a search with the saved settings and see the answer, its sources and how long it took, or why it failed and which address it tried. It works before the connector is switched on.',
+      },
+      {
         kind: 'fixed',
         title: 'A message sent twice over a bad connection appears once',
         detail:

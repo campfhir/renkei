@@ -12,6 +12,7 @@ import {
   SaveRow,
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
+import { WebSearchTest } from './web-search-test';
 
 /* ----------------------------------------------------------------------- */
 
@@ -302,6 +303,7 @@ export function WebSearchForm() {
         </label>
         <SaveRow busy={busy} notice={notice} error={error} />
       </form>
+      <WebSearchTest configured={config?.configured ?? false} />
     </Card>
   );
 }
