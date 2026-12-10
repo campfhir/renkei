@@ -375,7 +375,7 @@ export default function HomeBriefing({
                     onClick={() => void refresh()}
                   >
                     <Icon
-                      path={ICONS.loop}
+                      path={ICONS.refresh}
                       className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
                     />
                   </IconButton>
