@@ -7,6 +7,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { grantsFor } from '@/lib/connectors/user-catalog';
 import KnowledgeTabs from '../tabs';
+import LibraryTabs from '@/components/library-tabs';
 import { indexableSources } from '../sources.model';
 import SourcesList from './sources-list';
 
@@ -31,6 +32,7 @@ export default async function KnowledgeSourcesPage(): Promise<React.ReactNode> {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <LibraryTabs current="/knowledge" />
       <h1 className="mb-1 text-xl font-bold">Knowledge</h1>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
         What Renkei keeps searchable from your tools. Every result is checked against the source for

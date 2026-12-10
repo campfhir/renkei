@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-10',
     entries: [
       {
+        kind: 'changed',
+        title: 'A shorter menu, with Knowledge, Artifacts and Files together as Library',
+        detail:
+          'The menu is now one short list: New chat, Home, Chats, Agents, Library, Projects and Code, over your recent chats. Library is Knowledge, Artifacts and Files in one place, a press apart. Prompt libraries, Memory and Fabric moved behind your avatar, and an operator sees Changes in the menu only while something waits for approval.',
+      },
+      {
         kind: 'fixed',
         title: 'Claude Fable 5.2 chats keep working after Claude looks up a tool',
         detail:

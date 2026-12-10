@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import RenkeiMark from '@/components/renkei-mark';
@@ -16,6 +16,15 @@ import { ChatList } from './chat/_components/chat-nav';
 import { shouldRefreshOnReturn, type ReturnEvent } from './chat/_components/chat-nav.model';
 import { OmniSearch, type OmniPage } from './omni-search';
 import { GlobalShortcuts } from './global-shortcuts';
+import {
+  NEW_CHAT,
+  accountPlaces,
+  columnPlaces,
+  countText,
+  isHere,
+  searchPlaces,
+  type NavFacts,
+} from './nav.model';
 import { scrollToHash } from '@/lib/hash-scroll';
 import { buttonClass, countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
@@ -47,36 +56,11 @@ function initialsOf(name: string): string {
   return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
 }
 
-interface NavItem {
-  href: string;
-  label: string;
-  /** The row's glyph (components/icons.tsx), so a place is known at a glance. */
-  icon: string;
-  /** Paths under `href` that belong to a sibling item, not this one. */
-  except?: string[];
-  /** Only the exact path counts — Home, whose prefix is every page. */
-  exact?: boolean;
-  /** A small "+" link at the row's right edge — New chat, beside Chat. */
-  plus?: { href: string; label: string };
-  /** The coach-mark anchor a tour may spotlight this row by. */
-  coach?: CoachAnchor;
-  /** A count at the row's right edge — changes waiting for review. */
-  badge?: { count: number; label: string };
-}
-
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-  /** Rendered under the items — the Chat section's recent chats. */
-  extra?: ReactNode;
-  /** The coach-mark anchor a tour may spotlight this group by. */
-  coach?: CoachAnchor;
-}
-
 /**
  * The app-wide navigation and the frame around every page: a top bar with
- * the hamburger, org name and the user; the menu itself,
- * with the sections stacked. On a wide screen the menu is a column that
+ * the hamburger, org name and the user; the menu itself, one list of the
+ * places a person works over their recent chats (which rows, and which
+ * one a path is on, is nav.model.ts's). On a wide screen the menu is a column that
  * stays open beside the page (the hamburger tucks it away, and the choice
  * is remembered in this browser); below `lg` it is the drawer that slides
  * in from the left edge. The account menu behind the avatar holds the
@@ -191,66 +175,11 @@ export default function AppNav({
   // The column carries the places a person works; what they configure
   // for themselves is behind their avatar, and what they run for the
   // organization is the Organization page.
-  const groups: NavGroup[] = [
-    {
-      label: 'Workspace',
-      coach: 'nav-workspace',
-      items: [
-        { href: `/`, label: 'Home', icon: ICONS.home, exact: true },
-        { href: `/agents`, label: 'Agents', icon: ICONS.agent },
-        { href: `/knowledge`, label: 'Knowledge', icon: ICONS.book },
-        // Artifacts — the files a person uploads and the files chats generate,
-        // held by projects and chats by reference (docs/artifacts-design.md).
-        // Under Knowledge: they are what the person brings to read, not a
-        // kind of chat; the page keeps its address under /chat.
-        { href: `/chat/artifacts`, label: 'Artifacts', icon: ICONS.layers },
-        { href: `/files`, label: 'Files', icon: ICONS.folder },
-        // Microsoft Fabric's workspaces, for someone who connected it — the
-        // connector with a page of its own (app/(app)/fabric/).
-        ...(fabricConnected ? [{ href: `/fabric`, label: 'Fabric', icon: ICONS.dataTable }] : []),
-        // Every admin connector's change requests, for the people who
-        // approve them; the count is what waits on them.
-        ...(isOperator
-          ? [
-              {
-                href: `/changes`,
-                label: 'Changes',
-                icon: ICONS.changeRequest,
-                badge:
-                  pendingChanges && pendingChanges > 0
-                    ? {
-                        count: pendingChanges,
-                        label: `${pendingChanges} waiting for approval`,
-                      }
-                    : undefined,
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      label: 'Chat',
-      coach: 'nav-chat',
-      items: [
-        {
-          href: `/chat`,
-          label: 'Chat',
-          icon: ICONS.chat,
-          except: [`/chat/projects`, `/chat/prompts`, `/chat/memory`, `/chat/artifacts`],
-          plus: { href: `/chat/new`, label: 'New chat' },
-        },
-        { href: `/chat/projects`, label: 'Projects', icon: ICONS.pages },
-        // Code projects — a repository to work in. The menu only opens the
-        // door: the projects are listed on the Code page and made there; the
-        // chats inside each sit among the person's chats below, marked with
-        // the same glyph and naming their project.
-        { href: `/code`, label: 'Code', icon: ICONS.code },
-        { href: `/chat/prompts`, label: 'Prompt libraries', icon: ICONS.promptLibrary },
-        { href: `/chat/memory`, label: 'Memory', icon: ICONS.brain },
-      ],
-      extra: chats ? <ChatList data={chats} /> : null,
-    },
-  ];
+  const facts: NavFacts = useMemo(
+    () => ({ isOperator, pendingChanges, fabricConnected, toursEnabled }),
+    [isOperator, pendingChanges, fabricConnected, toursEnabled]
+  );
+  const places = columnPlaces(facts, pathname);
 
   // A step that spotlights something in the menu needs the menu on screen.
   // On a phone the drawer opens for it; on a wide screen a column the
@@ -258,10 +187,11 @@ export default function AppNav({
   // moves on — the drawer only if the tour opened it, the column without
   // touching the remembered choice. The overlay finds the anchor once it
   // is in view; nothing here tells it to.
-  const menuAnchors: (CoachAnchor | undefined)[] = groups.flatMap((group) => [
-    group.coach,
-    ...group.items.map((item) => item.coach),
-  ]);
+  const menuAnchors: (CoachAnchor | undefined)[] = [
+    'nav-workspace',
+    'nav-chat',
+    ...places.map((place) => place.coach),
+  ];
   const wanted = activeTarget !== null && menuAnchors.includes(activeTarget);
   const [revealed, setRevealed] = useState(false);
   const openRef = useRef(open);
@@ -281,38 +211,8 @@ export default function AppNav({
   }, [wanted, isNarrow]);
 
   // The account menu: the person's own settings and records, then the
-  // organization console for operators. Groups are separated by rules.
-  const accountGroups: NavItem[][] = [
-    [
-      { href: `/notifications`, label: 'Notifications', icon: ICONS.bell },
-      { href: `/preferences`, label: 'Preferences', icon: ICONS.sliders },
-      { href: `/connectors`, label: 'Connectors', icon: ICONS.plug },
-      // The tours: replay one, or turn off the ones that start unasked.
-      ...(toursEnabled
-        ? [
-            {
-              href: `/tutorials`,
-              label: 'Tutorials',
-              icon: ICONS.bulb,
-              coach: 'account-tutorials' as const,
-            },
-          ]
-        : []),
-    ],
-    [
-      { href: `/batch-jobs`, label: 'Batch jobs', icon: ICONS.layers },
-      { href: `/usage`, label: 'Tools', icon: ICONS.tool },
-      { href: `/utilization`, label: 'My usage', icon: ICONS.chart },
-      // Mail review is deliberately unlinked: it existed to correct how a
-      // person's own mail was classified on its way into the knowledge
-      // index, and mail is no longer indexed at all (it is personal — read
-      // live through the person's own grant). The route still answers
-      // pending its removal; nothing should lead a person there.
-      { href: `/logs`, label: 'Activity', icon: ICONS.activity },
-    ],
-    ...(isOperator ? [[{ href: `/admin`, label: 'Organization', icon: ICONS.building }]] : []),
-    [{ href: `/about`, label: 'About', icon: ICONS.info }],
-  ];
+  // organization's doors for operators. Groups are separated by rules.
+  const accountGroups = accountPlaces(facts);
 
   async function signOut() {
     setSigningOut(true);
@@ -329,82 +229,70 @@ export default function AppNav({
   }
 
   // Every place in the menu, for the top bar's search to find by name.
-  const pages: OmniPage[] = [
-    ...groups.flatMap((group) => group.items),
-    { href: `/chat/new`, label: 'New chat', icon: ICONS.plus },
-    ...accountGroups.flat(),
-  ].map(({ href, label, icon }) => ({ href, label, icon }));
+  const pages: OmniPage[] = searchPlaces(facts).map(({ href, label, icon }) => ({
+    href,
+    label,
+    icon: ICONS[icon],
+  }));
 
   const initials = initialsOf(userName);
 
   const menu = (
     <>
-      {groups.map((group) => (
-        <div
-          key={group.label}
-          // The chat section keeps room for its links and four chats: rows sit 2px
-          // apart so that, with every Workspace row an operator has, the column
-          // still fits a 1366×768 laptop without scrolling (nav-chat-scroll.spec.ts).
-          className={group.extra ? 'mb-3 flex min-h-[23.75rem] flex-1 flex-col' : 'mb-3'}
-          {...(group.coach ? anchors[group.coach] : {})}
-        >
-          <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            {group.label}
-          </p>
-          <ul className="space-y-0.5">
-            {group.items.map((item) => {
-              const under =
-                pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
-              const here = under && !(item.except ?? []).some((path) => pathname.startsWith(path));
-              return (
-                <li key={item.href} className="flex items-center gap-1">
-                  <Link
-                    href={item.href}
-                    aria-current={here ? 'page' : undefined}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm ${
-                      here
-                        ? 'bg-blue-50 font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                        : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-900'
-                    }`}
+      <Link
+        href={NEW_CHAT.href}
+        // Opening it creates a chat; only a click may do that.
+        prefetch={false}
+        className={`${buttonClass('secondary')} mb-2 flex shrink-0 items-center justify-center gap-1.5`}
+      >
+        <Icon path={ICONS[NEW_CHAT.icon]} className="h-4 w-4" strokeWidth={2.2} />
+        {NEW_CHAT.label}
+      </Link>
+      <ul className="mb-3 shrink-0 space-y-0.5" {...anchors['nav-workspace']}>
+        {places.map((place) => {
+          const here = isHere(place, pathname);
+          return (
+            <li key={place.href}>
+              <Link
+                href={place.href}
+                aria-current={here ? 'page' : undefined}
+                className={`flex min-w-0 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm ${
+                  here
+                    ? 'bg-blue-50 font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                    : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-900'
+                }`}
+              >
+                <Icon
+                  path={ICONS[place.icon]}
+                  className={`h-4 w-4 shrink-0 ${here ? '' : 'text-gray-500 dark:text-gray-400'}`}
+                />
+                <span className="truncate">{place.label}</span>
+                {place.badge ? (
+                  <span
+                    data-testid="nav-badge"
+                    aria-label={place.badge.label}
+                    title={place.badge.label}
+                    className={`${countClass()} ml-auto shrink-0`}
                   >
-                    <Icon
-                      path={item.icon}
-                      className={`h-4 w-4 shrink-0 ${here ? '' : 'text-gray-500 dark:text-gray-400'}`}
-                    />
-                    <span className="truncate">{item.label}</span>
-                    {item.badge ? (
-                      <span
-                        data-testid="nav-badge"
-                        aria-label={item.badge.label}
-                        title={item.badge.label}
-                        className={`${countClass()} ml-auto shrink-0`}
-                      >
-                        {item.badge.count > 99 ? '99+' : item.badge.count}
-                      </span>
-                    ) : null}
-                  </Link>
-                  {item.plus ? (
-                    <Link
-                      href={item.plus.href}
-                      // Opening "+ New" creates a chat; only a click may do that.
-                      prefetch={false}
-                      aria-label={item.plus.label}
-                      title={item.plus.label}
-                      className={`${buttonClass('secondary', 'sm')} flex items-center gap-0.5`}
-                    >
-                      <Icon path={ICONS.plus} className="h-3.5 w-3.5" strokeWidth={2.4} />
-                      New
-                    </Link>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          {group.extra ? (
-            <div className="mt-2 flex min-h-0 flex-1 flex-col">{group.extra}</div>
-          ) : null}
+                    {countText(place.badge.count)}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {/*
+          The person's chats, under their own day headings, keep room for
+          four of them below the rows above and take what is left of the
+          column; the list scrolls, the rows and the version under it do
+          not (nav-chat-scroll.spec.ts).
+      */}
+      {chats ? (
+        <div className="mb-3 flex min-h-[13rem] flex-1 flex-col" {...anchors['nav-chat']}>
+          <ChatList data={chats} />
         </div>
-      ))}
+      ) : null}
 
       {/* Pinned to the foot of the menu: the chat list above scrolls, this does not. */}
       <p
@@ -507,7 +395,7 @@ export default function AppNav({
                         {...(item.coach ? anchors[item.coach] : {})}
                       >
                         <Icon
-                          path={item.icon}
+                          path={ICONS[item.icon]}
                           className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400"
                         />
                         <span className="flex-1 truncate">{item.label}</span>

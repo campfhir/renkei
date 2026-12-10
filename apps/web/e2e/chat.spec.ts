@@ -153,7 +153,7 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
     // of a chat in a chat project (a code project's chats get another).
     await expect(row.getByText('Sprint hygiene')).toBeVisible();
     await expect(row.locator('[data-kind="project"]')).toHaveCount(1);
-    await expect(page.getByRole('link', { name: 'Prompt libraries' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
 
     // The row's "⋯" menu opens dialogs from inside the menu's sticky
     // column. Each dialog must still cover the whole viewport and take

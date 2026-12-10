@@ -4,6 +4,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import FilesBrowser from './files-browser';
 import CoachTarget from '@/components/coach-marks/anchor';
+import LibraryTabs from '@/components/library-tabs';
 
 /**
  * The files browser: the human face of the same seam the fileshare_* tools
@@ -19,6 +20,7 @@ export default async function FilesPage(): Promise<React.ReactNode> {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <LibraryTabs current="/files" />
       <h1 className="mb-1 text-xl font-bold">Files</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         Org network shares, browsed with your own credentials — connect a share on the Connectors

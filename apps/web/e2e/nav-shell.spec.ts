@@ -34,10 +34,10 @@ test('app menu column: open by default, toggles and is remembered', async ({
   if (mobile) {
     // The drawer is parked off-screen by a transform, so it is "visible"
     // in the DOM sense; where it sits is the test.
-    const libraries = column.getByRole('link', { name: 'Prompt libraries' });
-    await expect(libraries).not.toBeInViewport();
+    const library = column.getByRole('link', { name: 'Library', exact: true });
+    await expect(library).not.toBeInViewport();
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await expect(libraries).toBeInViewport();
+    await expect(library).toBeInViewport();
     // Let the slide-in finish before the picture.
     await expect.poll(async () => (await column.boundingBox())?.x).toBe(0);
     await shot('nav-drawer.png');
@@ -47,20 +47,23 @@ test('app menu column: open by default, toggles and is remembered', async ({
   await expect(column).toBeVisible();
   await expect(column.getByRole('link', { name: 'Projects' })).toBeVisible();
   // Every door in the column carries its own glyph.
-  for (const name of [
-    'Home',
-    'Agents',
-    'Knowledge',
-    'Artifacts',
-    'Files',
-    'Chat',
-    'Projects',
-    'Code',
-    'Prompt libraries',
-    'Memory',
-  ]) {
+  // Which doors, and which one a page lights, is nav.model.test.ts's.
+  for (const name of ['Home', 'Chats', 'Agents', 'Library', 'Projects', 'Code']) {
     await expect(column.getByRole('link', { name, exact: true }).locator('svg')).toHaveCount(1);
   }
+  // What a person keeps is one door: it opens on Knowledge, stays lit across
+  // the Library's three pages, and the strip on each moves between them.
+  const library = column.getByRole('link', { name: 'Library', exact: true });
+  await library.click();
+  await expect(page).toHaveURL(/\/knowledge$/);
+  await expect(library).toHaveAttribute('aria-current', 'page');
+  const strip = page.getByRole('main').getByRole('navigation', { name: 'Library' });
+  await strip.getByRole('link', { name: 'Files' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Files' })).toBeVisible();
+  await expect(library).toHaveAttribute('aria-current', 'page');
+  await strip.getByRole('link', { name: 'Artifacts' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Artifacts' })).toBeVisible();
+  await expect(library).toHaveAttribute('aria-current', 'page');
   // The chat list lives in the menu on every page; search is in the top bar.
   await expect(page.getByRole('searchbox', { name: 'Search Renkei' })).toBeVisible();
   await expect(column.getByRole('link', { name: 'Connectors' })).toHaveCount(0);
@@ -73,6 +76,9 @@ test('app menu column: open by default, toggles and is remembered', async ({
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('menuitem', { name: 'Connectors' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'My usage' })).toBeVisible();
+  // What the assistant keeps for the person moved here from the column.
+  await expect(menu.getByRole('menuitem', { name: 'Prompt libraries' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Memory' })).toBeVisible();
   // Its rows carry glyphs too, Sign out included.
   for (const name of ['Notifications', 'Preferences', 'Connectors', 'Organization', 'Sign out']) {
     await expect(menu.getByRole('menuitem', { name }).locator('svg')).toHaveCount(1);

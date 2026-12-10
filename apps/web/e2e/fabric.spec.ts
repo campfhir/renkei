@@ -89,13 +89,14 @@ test('fabric: connect, browse a workspace, and watch a notebook definition arriv
   expect(scopes).toContain('https://api.fabric.microsoft.com/Notebook.ReadWrite.All');
   expect(scopes).not.toContain('User.Read');
 
-  // --- Connected from its card; the menu now carries the Fabric page. ---
+  // --- Connected from its card; the account menu now carries the Fabric page. ---
   await connectThrough(page, '/api/fabric/authorize');
   const card = page.locator('[data-coach="card-fabric"]').filter({ visible: true });
   await withDetails(page, card);
   await expect(card.getByText('Connected as')).toBeVisible();
   await expect(card.getByRole('link', { name: 'Open Fabric' })).toHaveAttribute('href', '/fabric');
-  await page.getByRole('link', { name: 'Fabric', exact: true }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Fabric', exact: true }).click();
   await page.waitForURL(/\/fabric$/);
 
   // --- A workspace, its items, a lakehouse's tables. ---

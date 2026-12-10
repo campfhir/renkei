@@ -11,8 +11,9 @@ be found again.
 
 ## What a person sees
 
-- **Artifacts** in the app menu (Workspace group, under Knowledge;
-  `/chat/artifacts`): every file they own — uploads and what their chats
+- **Artifacts** under the app menu's Library row, beside Knowledge and
+  Files (`/chat/artifacts`; `components/library-tabs.tsx` moves between
+  the three): every file they own — uploads and what their chats
   generated — and every file shared with them, each with where it is
   used. Beside the count of their files stands how much they store of
   what one person may ("12.5 GB of 100 GB"). The whole page is a drop target. The list is one page of the
