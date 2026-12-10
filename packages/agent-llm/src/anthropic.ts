@@ -82,13 +82,12 @@ function toWire(block: LlmContentBlock): Record<string, unknown> | null {
       return {
         type: 'tool_result',
         tool_use_id: block.toolUseId,
-        // A result that surfaces deferred tools carries `tool_reference`
-        // blocks, which the API expands into the tools' schemas in place.
+        // A result that surfaces deferred tools is `tool_reference` blocks
+        // alone, which the API expands into the tools' schemas in place; it
+        // refuses them beside text ("Tool definitions ... cannot be mixed
+        // with other content").
         content: block.toolReferences?.length
-          ? [
-              ...(block.content ? [{ type: 'text', text: block.content }] : []),
-              ...block.toolReferences.map((name) => ({ type: 'tool_reference', tool_name: name })),
-            ]
+          ? block.toolReferences.map((name) => ({ type: 'tool_reference', tool_name: name }))
           : block.content,
         ...(block.isError ? { is_error: true } : {}),
       };

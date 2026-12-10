@@ -544,7 +544,7 @@ describe('AnthropicProvider deferred tools', () => {
     expect('cache_control' in tools[1]).toBe(true);
   });
 
-  it('sends the tools a result surfaces as tool_reference blocks beside its text', async () => {
+  it('sends the tools a result surfaces as tool_reference blocks alone', async () => {
     fetchSpy.mockResolvedValue(empty());
     await provider.complete({
       ...request,
@@ -566,7 +566,6 @@ describe('AnthropicProvider deferred tools', () => {
       type: 'tool_result',
       tool_use_id: 'tu_1',
       content: [
-        { type: 'text', text: 'Found 1 tool(s), now callable:\n- jira_search: Search.' },
         { type: 'tool_reference', tool_name: 'jira_search' },
       ],
     });
