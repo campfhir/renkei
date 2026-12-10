@@ -23,6 +23,8 @@ export const ICONS = {
   step: 'M5 5h14v14H5z',
   branch: 'M12 2v6M12 8c0 3-6 2-6 6v6M12 8c0 3 6 2 6 6v6',
   loop: 'M17 4l3 3-3 3M20 7H9a5 5 0 0 0 0 10h2M7 20l-3-3 3-3M4 17h11',
+  /** One arrow most of the way round a circle — read this again, now. */
+  refresh: 'M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5',
   group: 'M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3',
   terminal: 'M6 21V4M6 4h12l-2.5 4L18 12H6',
   /** Two opposing arrows — a change moving from one state to another (admin change requests). */

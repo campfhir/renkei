@@ -33,9 +33,11 @@ import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
   canRefresh,
+  refreshOffered,
   canSend,
   centredLine,
   composerPlace,
+  suggestionsShown,
   figureShare,
   greeting,
   homeFace,
@@ -291,6 +293,7 @@ export default function HomeBriefing({
   const said = notice(state);
   const written = state.briefing?.document ?? null;
   const centred = composerPlace(state) === 'centre';
+  const suggestions = suggestionsShown(state);
   const ready = waitingOnHome(waiting);
   const line = centredLine(state);
 
@@ -335,7 +338,7 @@ export default function HomeBriefing({
                   <Button
                     variant="quiet"
                     size="sm"
-                    disabled={!canRefresh(state)}
+                    disabled={!canRefresh(state, now)}
                     onClick={() => void refresh()}
                   >
                     Write it now
@@ -366,17 +369,20 @@ export default function HomeBriefing({
               {face === 'chat' ? null : (
                 <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                   <span aria-live="polite">{line ?? updatedLine(state, now, shownZone)}</span>
-                  <IconButton
-                    label="Update my briefing now"
-                    size="sm"
-                    disabled={!canRefresh(state)}
-                    onClick={() => void refresh()}
-                  >
-                    <Icon
-                      path={ICONS.loop}
-                      className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
-                    />
-                  </IconButton>
+                  {/* Not there within the hour of the last one written: `refreshOffered`. */}
+                  {refreshOffered(state, now) ? (
+                    <IconButton
+                      label="Update my briefing now"
+                      size="sm"
+                      disabled={!canRefresh(state, now)}
+                      onClick={() => void refresh()}
+                    >
+                      <Icon
+                        path={ICONS.refresh}
+                        className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
+                      />
+                    </IconButton>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -408,6 +414,11 @@ export default function HomeBriefing({
           event.preventDefault();
           void send();
         }}
+        onFocus={() => dispatch({ type: 'boxEntered' })}
+        onBlur={(event) => {
+          // Moving between the box, a suggestion and Send is not leaving.
+          if (!event.currentTarget.contains(event.relatedTarget)) dispatch({ type: 'boxLeft' });
+        }}
       >
         <div className="mx-auto w-full max-w-3xl">
           {state.problem ? (
@@ -415,12 +426,21 @@ export default function HomeBriefing({
               {state.problem}
             </Notice>
           ) : null}
-          {face === 'briefing' && written && written.prompts.length > 0 && !state.draft ? (
-            <div className="mb-2 flex flex-wrap gap-2" aria-label="Things to ask">
+          {/*
+            On a phone the suggestions wait until the person is in the box
+            (`suggestionsShown`). A press on one keeps the box's focus, so
+            the keyboard stays up and the words land where the caret is.
+          */}
+          {written && suggestions !== 'never' ? (
+            <div
+              className={`mb-2 flex-wrap gap-2 ${suggestions === 'always' ? 'flex' : 'hidden sm:flex'}`}
+              aria-label="Things to ask"
+            >
               {written.prompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => dispatch({ type: 'suggested', text: prompt })}
                   className={chipClass()}
                 >

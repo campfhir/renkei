@@ -110,7 +110,8 @@ model's.
 
 - **Branch protection** must require `checks` and `e2e (memory store)`
   (now the smoke tier) and not the `e2e shard i/3` jobs, or the full
-  suite is still a gate.
+  suite is still a gate. `checks` gathers `lint and typecheck` and `unit
+  tests`, which run side by side, so requiring it requires both.
 - **Component tests with a DOM** (jsdom and Testing Library) are not
   adopted: a model test covers the rules without one, and what a model
   cannot show is mostly what jsdom cannot either (layout, real focus,

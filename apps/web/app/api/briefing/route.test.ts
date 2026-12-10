@@ -93,6 +93,7 @@ describe('GET /api/briefing', () => {
       nextAt: null,
       timeZone: null,
       activeHours: { from: 480, to: 1200 },
+      refreshAt: null,
       updating: false,
       problem: null,
     });
@@ -143,6 +144,7 @@ describe('GET /api/briefing', () => {
       nextAt: null,
       timeZone: null,
       activeHours: { from: 480, to: 1200 },
+      refreshAt: null,
       updating: false,
       problem: null,
     });
@@ -179,6 +181,31 @@ describe('POST /api/briefing/refresh', () => {
         coalesce: true,
       },
     ]);
+  });
+
+  it('queues nothing within the hour of the last briefing written, and says when it may', async () => {
+    const briefings = getDataStore().briefings;
+    await briefings.schedule(subject, null);
+    const written = new Date(Date.now() - 20 * 60_000);
+    await briefings.save(subject, { content: seal(DOCUMENT), generatedAt: written });
+
+    expect((await read()).refreshAt).toBe(new Date(written.getTime() + 60 * 60_000).toISOString());
+    const response = await refresh();
+    expect(response.status).toBe(429);
+    expect(enqueued).toEqual([]);
+  });
+
+  it('queues one again once the hour is up', async () => {
+    const briefings = getDataStore().briefings;
+    await briefings.schedule(subject, null);
+    await briefings.save(subject, {
+      content: seal(DOCUMENT),
+      generatedAt: new Date(Date.now() - 61 * 60_000),
+    });
+
+    expect((await read()).refreshAt).toBeNull();
+    expect((await refresh()).status).toBe(202);
+    expect(enqueued).toHaveLength(1);
   });
 
   it('queues nothing for someone who turned it off', async () => {
