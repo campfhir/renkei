@@ -136,20 +136,32 @@ export async function resolveWebSearchConfig(): Promise<WebSearchConfig | null> 
   if (!configResult.ok) return null;
   const config = configResult.val;
   if (!config || !config.enabled) return null;
+  return webSearchConfigFrom(config);
+}
 
-  const baseUrl = trimmedString(config.settings.baseUrl);
-  const model = trimmedString(config.settings.model);
-  const apiKey = config.secrets.apiKey;
+/**
+ * A stored connector_configs row's settings and secrets → the config a
+ * search runs with, or null when a required field is missing. Whether the
+ * connector is enabled is the caller's question: the admin form's test
+ * search runs on a saved but disabled configuration too.
+ */
+export function webSearchConfigFrom(stored: {
+  settings: Record<string, unknown>;
+  secrets: Record<string, string | undefined>;
+}): WebSearchConfig | null {
+  const baseUrl = trimmedString(stored.settings.baseUrl);
+  const model = trimmedString(stored.settings.model);
+  const apiKey = stored.secrets.apiKey;
   if (!baseUrl || !model || !apiKey) return null;
 
   return {
     baseUrl,
     apiKey,
     model,
-    apiVersion: trimmedString(config.settings.apiVersion),
-    reasoningEffort: parseReasoningEffort(config.settings.reasoningEffort),
-    userLocation: parseLocation(config.settings.userLocation),
-    allowedDomains: parseDomainList(config.settings.allowedDomains),
-    blockedDomains: parseDomainList(config.settings.blockedDomains),
+    apiVersion: trimmedString(stored.settings.apiVersion),
+    reasoningEffort: parseReasoningEffort(stored.settings.reasoningEffort),
+    userLocation: parseLocation(stored.settings.userLocation),
+    allowedDomains: parseDomainList(stored.settings.allowedDomains),
+    blockedDomains: parseDomainList(stored.settings.blockedDomains),
   };
 }
