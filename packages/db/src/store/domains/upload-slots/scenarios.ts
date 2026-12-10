@@ -138,6 +138,35 @@ export const uploadSlotScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'uploadSlots.release',
+    name: 'a claimed slot is pending again with the refusal and claims once more; expired and unclaimed stay',
+    fixture: {
+      upload_slots: [
+        slot(SLOT.open, 'ann'),
+        slot(SLOT.expired, 'ann', { status: 'completed', completed_at: CREATED, expires_at: PAST }),
+        slot(SLOT.bobs, 'bob'),
+      ],
+    },
+    run: async (store) => {
+      await store.uploadSlots.claim(SLOT.open, { subject: 'ann' });
+      const released = await store.uploadSlots.release(SLOT.open, 'Locked (423).');
+      const afterRelease = settled(await store.uploadSlots.get(SLOT.open));
+      const claimedAgain = settled(
+        await store.uploadSlots.claim(SLOT.open, { tokenHash: `hash-${SLOT.open}` })
+      );
+      return [
+        released,
+        afterRelease,
+        claimedAgain,
+        await store.uploadSlots.release(SLOT.expired, 'Locked (423).'),
+        await store.uploadSlots.release(SLOT.bobs, 'Locked (423).'),
+        await store.uploadSlots.release(uid(99), 'Locked (423).'),
+        settled(await store.uploadSlots.get(SLOT.expired)),
+        settled(await store.uploadSlots.get(SLOT.bobs)),
+      ];
+    },
+  },
+  {
     method: 'uploadSlots.setDestination',
     name: 'replaced as JSON; others untouched',
     fixture,
