@@ -82,7 +82,14 @@ function toWire(block: LlmContentBlock): Record<string, unknown> | null {
       return {
         type: 'tool_result',
         tool_use_id: block.toolUseId,
-        content: block.content,
+        // A result that surfaces deferred tools carries `tool_reference`
+        // blocks, which the API expands into the tools' schemas in place.
+        content: block.toolReferences?.length
+          ? [
+              ...(block.content ? [{ type: 'text', text: block.content }] : []),
+              ...block.toolReferences.map((name) => ({ type: 'tool_reference', tool_name: name })),
+            ]
+          : block.content,
         ...(block.isError ? { is_error: true } : {}),
       };
     // The platform page-renders documents (image + text layer per page), so
@@ -193,6 +200,48 @@ export function anthropicGeneration(model: string): AnthropicGeneration {
     return { thinking: 'adaptive', thinkingDisplay: false, sampling: true };
   }
   return LEGACY_GENERATION;
+}
+
+/**
+ * Whether a model id names a model that takes `defer_loading` tools and
+ * `tool_reference` results (the tool search feature): the Fable and Mythos
+ * lines, Opus and Sonnet 4.5 and later, Haiku 4.5 and later. Opus 4.1 and
+ * earlier, and ids that name no known family, do not — a custom gateway
+ * deployment name has to be switched on explicitly (settings.toolSearch).
+ */
+export function anthropicSupportsToolSearch(model: string): boolean {
+  const match = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d)(?!\d))?/i.exec(model);
+  if (!match) return false;
+  const family = match[1].toLowerCase();
+  if (family === 'fable' || family === 'mythos') return true;
+  const major = Number(match[2]);
+  const minor = match[3] === undefined ? 0 : Number(match[3]);
+  return major >= 5 || (major === 4 && minor >= 5);
+}
+
+/**
+ * Whether this model's chats declare discoverable tools up front, deferred.
+ * `settings.toolSearch` says it outright ('on' / 'off') — a Foundry
+ * deployment can carry any name, so the model id proves nothing there.
+ * Left unset, it follows the model id, and only for Anthropic's own API and
+ * Azure: another gateway in front of Claude may not pass `defer_loading`
+ * through, and keeps today's behaviour until an admin turns it on.
+ */
+export function deferToolsOf(row: {
+  provider: string;
+  model: string;
+  base_url: string | null;
+  settings: unknown;
+}): boolean {
+  if (row.provider !== 'anthropic') return false;
+  const settings: { toolSearch?: unknown } =
+    typeof row.settings === 'object' && row.settings !== null && !Array.isArray(row.settings)
+      ? row.settings
+      : {};
+  if (settings.toolSearch === 'on') return true;
+  if (settings.toolSearch === 'off') return false;
+  if (row.base_url && !isAzureHost(row.base_url)) return false;
+  return anthropicSupportsToolSearch(row.model);
 }
 
 /**
@@ -358,14 +407,24 @@ export class AnthropicProvider implements LlmProvider {
   private body(request: LlmRequest, stream: boolean): Record<string, unknown> {
     const generation = anthropicGeneration(this.config.model);
     const thinking = thinkingOf(request, generation);
+    // The API refuses a request whose tools are ALL deferred, and a deferred
+    // tool cannot carry a cache marker — so the marker goes on the last tool
+    // that is shown up front, and a request with none shows its tools.
+    const anyShown = request.tools.some((tool) => !tool.deferred);
+    const deferred = (tool: LlmRequest['tools'][number]) => anyShown && tool.deferred === true;
+    let lastShown = -1;
+    request.tools.forEach((tool, index) => {
+      if (!deferred(tool)) lastShown = index;
+    });
     const tools = request.tools.map((tool, index) => ({
       name: tool.name,
       description: tool.description,
       input_schema: tool.inputSchema,
-      // A breakpoint on the LAST tool: everything up to and including it
-      // (tools, then system below) is the stable prefix every call of a
+      ...(deferred(tool) ? { defer_loading: true } : {}),
+      // A breakpoint on the last shown tool: everything up to and including
+      // it (tools, then system below) is the stable prefix every call of a
       // run or a chat re-sends. The moving one is on the last message.
-      ...(request.promptCache && index === request.tools.length - 1
+      ...(request.promptCache && index === lastShown
         ? { cache_control: { type: 'ephemeral' } }
         : {}),
     }));

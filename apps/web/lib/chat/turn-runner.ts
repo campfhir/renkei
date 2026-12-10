@@ -83,6 +83,7 @@ import {
   type ToolPermissionDecision,
 } from './views';
 import { toChatBlock } from './views';
+import { referenceDiscoveries } from './tool-discovery';
 import type { MessageStatus, MessageTiming, TurnStatus } from './views';
 
 export interface TurnStore {
@@ -798,6 +799,20 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     activeToolNames.add(tool.name);
     activeTools.push(tool);
   };
+  // A model that takes deferred tools is sent the same tool list on every
+  // request of the chat: what is offered up front, then every discoverable
+  // tool deferred (find_tools surfaces them with tool_reference blocks).
+  // Growing the list as tools are found would change what a thinking block
+  // was signed against, and the models that check it refuse the request.
+  // `activeTools` stays what may RUN; this is only what is SENT.
+  const deferredTools = deps.llm.deferTools
+    ? [...(deps.discoverableTools ?? [])]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((tool) => ({ ...tool, deferred: true }))
+    : null;
+  const requestTools: LlmToolDef[] = deferredTools
+    ? [...deps.tools.filter((tool) => !discoverableByName.has(tool.name)), ...deferredTools]
+    : activeTools;
   const totals = { inputTokens: seed?.inputTokens ?? 0, outputTokens: seed?.outputTokens ?? 0 };
   const attachmentBudget = { blocks: 0, base64Chars: 0 };
   let cancelRequested = false;
@@ -1303,7 +1318,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       // recovery swaps the history in); what is kept is untouched.
       const fitted = () =>
         fitMessages(
-          messages,
+          deferredTools ? referenceDiscoveries(messages, deferredTools) : messages,
           transcriptBudgetChars({
             contextWindowTokens: contextWindowOfLlm(llm),
             maxOutputTokens: llm.maxOutputTokens + (input.thinkingBudget ?? 0),
@@ -1325,8 +1340,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           {
             system,
             messages: fitted(),
-            tools: activeTools,
-            ...(activeTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
+            tools: requestTools,
+            ...(requestTools.length > 0 ? { toolChoice: 'auto' as const } : {}),
             maxTokens: llm.maxOutputTokens,
             ...(llm.temperature !== undefined ? { temperature: llm.temperature } : {}),
             ...(input.thinkingBudget ? { thinking: { budgetTokens: input.thinkingBudget } } : {}),

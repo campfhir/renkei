@@ -54,6 +54,14 @@ export type LlmContentBlock =
       content: string;
       isError?: boolean;
       /**
+       * Tools this result makes callable, by name: the Anthropic adapter
+       * sends them as `tool_reference` blocks beside the text, which
+       * surfaces tools declared up front with `deferred` without touching
+       * the request's tool list (see LlmToolDef.deferred). Derived when a
+       * request is built (chat/tool-discovery.ts), never stored.
+       */
+      toolReferences?: string[];
+      /**
        * MCP Apps (SEP-1865): the `ui://` widget resource this result
        * renders as, and its data payload — stamped on by the chat's turn
        * runner when the call's tool declared `_meta.ui.resourceUri` (see
@@ -94,6 +102,16 @@ export interface LlmToolDef {
   description: string;
   /** JSON Schema for the tool's input, as the provider expects it. */
   inputSchema: Record<string, unknown>;
+  /**
+   * Declared in the request but not shown to the model until a tool result
+   * references it (`toolReferences`). Lets a chat's tool list stay byte-
+   * identical while tools are discovered — a thinking block is signed
+   * against the tool list it was produced under, and a list that grew
+   * between turns fails the check on the models that enforce it. Only the
+   * Anthropic adapter honours it; a caller sets it only for a model that
+   * does (ResolvedLlm.deferTools).
+   */
+  deferred?: boolean;
 }
 
 export interface LlmRequest {

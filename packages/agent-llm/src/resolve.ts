@@ -19,7 +19,7 @@ import type { Result } from '@campfhir/safe-functions/types';
 import type { LlmProvider } from './contract';
 import { contextWindowOf } from './context-budget';
 import { IMAGE_SURFACES, type ImageModelConfig, type ImageSurface } from './images';
-import { AnthropicProvider } from './anthropic';
+import { AnthropicProvider, deferToolsOf } from './anthropic';
 import { OpenAiProvider } from './openai';
 import { OpenAiResponsesProvider } from './openai-responses';
 import { dataHandlingOf, type LlmDataHandling } from './data-handling';
@@ -36,6 +36,12 @@ export interface ResolvedLlm {
   contextWindow?: number;
   /** The operator's statement of where this model's data goes (settings jsonb); absent = unknown. */
   dataHandling?: LlmDataHandling;
+  /**
+   * Send the chat's discoverable tools as `defer_loading` tools declared up
+   * front, and surface them with `tool_reference` results, so the tool list
+   * never changes mid-chat (see LlmToolDef.deferred). Absent = false.
+   */
+  deferTools?: boolean;
 }
 
 export type ResolveLlmError = 'NO_MODEL' | 'UNSUPPORTED_PROVIDER' | 'CONFIG_ERROR' | 'DB_ERROR';
@@ -227,6 +233,7 @@ export async function resolveAgentLlm(
     model: row.model,
     ...settingsOf(row),
     dataHandling: dataHandlingOf(row.settings),
+    ...(deferToolsOf(row) ? { deferTools: true } : {}),
   };
   cache.set(cacheKey, {
     value: resolved,

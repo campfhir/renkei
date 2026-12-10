@@ -1,5 +1,10 @@
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
-import { findToolsTool, FIND_TOOLS_NAME, recallDiscoveredTools } from './tool-discovery';
+import {
+  findToolsTool,
+  FIND_TOOLS_NAME,
+  recallDiscoveredTools,
+  referenceDiscoveries,
+} from './tool-discovery';
 import type { LlmMessage } from '@renkei/agent-llm';
 import type { DiscoverableTool } from './tool-surface';
 import { resourceCipher } from './content-crypto';
@@ -299,5 +304,65 @@ describe('recallDiscoveredTools', () => {
     const history: LlmMessage[] = [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }];
     expect(recallDiscoveredTools(history, catalog)).toEqual([]);
     expect(recallDiscoveredTools(history, [])).toEqual([]);
+  });
+});
+
+describe('referenceDiscoveries', () => {
+  const catalog = [jiraSearch.def, jiraCreate.def];
+  const found = (...names: string[]): LlmMessage[] => [
+    {
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'tu1', name: FIND_TOOLS_NAME, input: { query: 'jira' } }],
+    },
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          toolUseId: 'tu1',
+          content:
+            `Found ${names.length} tool(s), now callable:\n` +
+            names.map((name) => `- ${name}: described`).join('\n'),
+        },
+      ],
+    },
+  ];
+
+  it('marks a find_tools result with the tools it listed', () => {
+    const marked = referenceDiscoveries(found('jira_search_issues', 'jira_create_issue'), catalog);
+    expect(marked[1].content[0]).toMatchObject({
+      toolReferences: ['jira_search_issues', 'jira_create_issue'],
+    });
+  });
+
+  it('takes only names the chat can discover, never the text on trust', () => {
+    const marked = referenceDiscoveries(
+      found('jira_search_issues', 'jira_delete_everything'),
+      catalog
+    );
+    expect(marked[1].content[0]).toMatchObject({ toolReferences: ['jira_search_issues'] });
+  });
+
+  it('leaves other results, and a result naming nothing known, as they are', () => {
+    const history: LlmMessage[] = [
+      {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id: 'tu2', name: 'search_knowledge', input: {} }],
+      },
+      {
+        role: 'user',
+        content: [{ type: 'tool_result', toolUseId: 'tu2', content: '- jira_search_issues: hi' }],
+      },
+      ...found('jira_delete_everything'),
+    ];
+    const marked = referenceDiscoveries(history, catalog);
+    expect(marked).toEqual(history);
+    expect(marked[1]).toBe(history[1]);
+  });
+
+  it('does not modify the messages it was given', () => {
+    const history = found('jira_search_issues');
+    referenceDiscoveries(history, catalog);
+    expect(history[1].content[0]).not.toHaveProperty('toolReferences');
   });
 });

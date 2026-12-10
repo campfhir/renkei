@@ -7,7 +7,7 @@
  * something backoff should have absorbed.
  */
 
-import { AnthropicProvider, anthropicGeneration } from './anthropic';
+import { AnthropicProvider, anthropicGeneration, anthropicSupportsToolSearch } from './anthropic';
 import type { LlmRequest } from './contract';
 
 const fetchSpy = jest.fn();
@@ -342,7 +342,10 @@ describe('AnthropicProvider.complete', () => {
   it('maps a prompt-too-long 400 to context_length, not a malformed request', async () => {
     fetchSpy.mockResolvedValue(
       jsonResponse(400, {
-        error: { type: 'invalid_request_error', message: 'prompt is too long: 210000 tokens > 200000 maximum' },
+        error: {
+          type: 'invalid_request_error',
+          message: 'prompt is too long: 210000 tokens > 200000 maximum',
+        },
       })
     );
     const result = await provider.complete(request);
@@ -478,5 +481,94 @@ describe('AnthropicProvider.complete', () => {
     expect((fetchSpy.mock.calls[0] as [string])[0]).toBe(
       'https://llm-gateway.example.com/v1/messages'
     );
+  });
+});
+
+describe('anthropicSupportsToolSearch', () => {
+  it.each([
+    ['claude-fable-5-2', true],
+    ['claude-mythos-5-1', true],
+    ['claude-opus-5-5', true],
+    ['claude-opus-4-5@20251101', true],
+    ['claude-opus-4-8', true],
+    ['claude-sonnet-5', true],
+    ['claude-sonnet-4-5-20250929', true],
+    ['claude-haiku-5-5', true],
+    ['claude-haiku-4-5', true],
+    // Opus 4.1 and earlier take no deferred tools; a date suffix is not a minor.
+    ['claude-opus-4-1-20250805', false],
+    ['claude-sonnet-4-20250514', false],
+    ['claude-3-5-sonnet-20241022', false],
+    // A deployment name that names no family is switched on in settings, not guessed.
+    ['my-foundry-deployment', false],
+  ])('%s → %s', (model, expected) => {
+    expect(anthropicSupportsToolSearch(model)).toBe(expected);
+  });
+});
+
+describe('AnthropicProvider deferred tools', () => {
+  const bodyOf = () =>
+    JSON.parse(String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body));
+  const empty = () => jsonResponse(200, { content: [], stop_reason: 'end_turn', usage: {} });
+  const tool = (name: string, deferred = false) => ({
+    name,
+    description: name,
+    inputSchema: { type: 'object' },
+    ...(deferred ? { deferred: true } : {}),
+  });
+
+  it('sends a deferred tool with defer_loading and keeps the cache marker on the last tool shown', async () => {
+    fetchSpy.mockResolvedValue(empty());
+    await provider.complete({
+      ...request,
+      toolChoice: 'auto',
+      promptCache: true,
+      tools: [tool('find_tools'), tool('jira_search', true), tool('jira_create', true)],
+    });
+    const tools: Record<string, unknown>[] = bodyOf().tools;
+    expect(tools.map((t) => t.defer_loading)).toEqual([undefined, true, true]);
+    // A deferred tool cannot carry a cache marker; the API answers 400.
+    expect(tools.map((t) => 'cache_control' in t)).toEqual([true, false, false]);
+  });
+
+  it('shows the tools when every one is deferred — the API refuses a request with none shown', async () => {
+    fetchSpy.mockResolvedValue(empty());
+    await provider.complete({
+      ...request,
+      toolChoice: 'auto',
+      promptCache: true,
+      tools: [tool('a', true), tool('b', true)],
+    });
+    const tools: Record<string, unknown>[] = bodyOf().tools;
+    expect(tools.some((t) => 'defer_loading' in t)).toBe(false);
+    expect('cache_control' in tools[1]).toBe(true);
+  });
+
+  it('sends the tools a result surfaces as tool_reference blocks beside its text', async () => {
+    fetchSpy.mockResolvedValue(empty());
+    await provider.complete({
+      ...request,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              toolUseId: 'tu_1',
+              content: 'Found 1 tool(s), now callable:\n- jira_search: Search.',
+              toolReferences: ['jira_search'],
+            },
+          ],
+        },
+      ],
+    });
+    expect(bodyOf().messages[0].content[0]).toEqual({
+      type: 'tool_result',
+      tool_use_id: 'tu_1',
+      content: [
+        { type: 'text', text: 'Found 1 tool(s), now callable:\n- jira_search: Search.' },
+        { type: 'tool_reference', tool_name: 'jira_search' },
+      ],
+    });
   });
 });

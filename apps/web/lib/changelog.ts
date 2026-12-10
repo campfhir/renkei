@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-10',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Claude Fable 5.2 chats keep working after Claude looks up a tool',
+        detail:
+          'On Claude Fable and Mythos 5.2, the first reply after Claude searched for one of your connected tools failed with “The model rejected the request.” Chats now keep the same tool list from start to finish, so it goes through. An operator can set Tool search to On, Off or Automatic on a Claude model; a Foundry deployment with its own name needs it On.',
+      },
+      {
         kind: 'changed',
         title:
           'A file Claude uploads to SharePoint or OneDrive can be sent again while its link lasts',
