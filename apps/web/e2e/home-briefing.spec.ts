@@ -143,6 +143,13 @@ test('on a phone the suggestions wait until the person is in the chat box', asyn
   await box.click();
   await expect(suggestion).toBeVisible();
 
+  // Leaving the box for the page takes them away again; back in, they are back.
+  await main.getByRole('heading', { name: 'Waiting on you' }).click();
+  await expect(box).not.toBeFocused();
+  await expect(suggestion).toBeHidden();
+  await box.click();
+  await expect(suggestion).toBeVisible();
+
   // Pressed, it goes into the box, and the box is still where the person writes.
   await suggestion.click();
   await expect(box).toHaveValue('Draft my reply to Grace');
