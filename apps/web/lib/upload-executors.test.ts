@@ -287,6 +287,51 @@ describe('onedrive/sharepoint documents', () => {
   });
 });
 
+describe('replacing a drive file in place', () => {
+  const destination = { driveId: 'd1', replaceItemId: 'file-1' };
+
+  it('writes the bytes to the file itself, as a new version', async () => {
+    graphPutContent.mockResolvedValue({ ok: true, body: { id: 'file-1', name: 'scores.xlsx' } });
+
+    const outcome = await executeUpload(
+      slotOf('sharepoint-document', destination),
+      Buffer.from('bytes')
+    );
+
+    expect(outcome.ok).toBe(true);
+    expect(String(graphPutContent.mock.calls[0]![2])).toBe('/drives/d1/items/file-1/content');
+  });
+
+  it('opens the large-file session on the file itself', async () => {
+    graphUploadViaSession.mockResolvedValue({ ok: true, val: { id: 'file-1', name: 'big.xlsx' } });
+
+    await executeUpload(
+      slotOf('sharepoint-document', destination),
+      Buffer.alloc(4 * 1024 * 1024 + 1)
+    );
+
+    expect(String(graphUploadViaSession.mock.calls[0]![1])).toBe(
+      '/drives/d1/items/file-1/createUploadSession'
+    );
+  });
+
+  it('says a locked file is held open elsewhere and nothing was saved', async () => {
+    graphPutContent.mockResolvedValue({
+      ok: false,
+      error: 'The file is checked out or locked by someone else (423).',
+    });
+
+    const outcome = await executeUpload(
+      slotOf('sharepoint-document', destination),
+      Buffer.from('bytes')
+    );
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.detail).toContain('Nothing was saved');
+    expect(outcome.detail).toContain('request a new upload');
+  });
+});
+
 describe('outlook-draft-attachment', () => {
   it('posts a small file inline as a fileAttachment', async () => {
     graphPost.mockResolvedValue({ ok: true, body: {} });

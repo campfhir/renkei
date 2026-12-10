@@ -32,7 +32,12 @@ import {
 import { graphDownload } from '@renkei/connector-microsoft';
 import { extractText } from '@renkei/document-text';
 import { logger } from '@/lib/logger';
-import { resolveDriveItem, resolveMyDriveId, type ItemSelector } from './resolve';
+import {
+  resolveDriveItem,
+  resolveMyDriveId,
+  type DriveItemRef,
+  type ItemSelector,
+} from './resolve';
 import { createUploadSlot, type UploadSlotKind } from '../upload-slots';
 
 export interface NamespaceOptions {
@@ -44,6 +49,53 @@ export interface NamespaceOptions {
   usesMyDrive: boolean;
   /** The upload-slot kind this namespace's request-upload tool mints. */
   slotKind: UploadSlotKind;
+}
+
+type UploadPlan =
+  | { ok: true; destination: Record<string, unknown>; summary: string }
+  | { ok: false; error: string };
+
+/**
+ * Where a request-upload's bytes go. The selectors usually name a folder, but
+ * a model given a link to a file passes that link: uploading "into" a file
+ * is a path under a file, which Graph answers 404. So a file means its
+ * folder — and, asked to replace it under its own name, the file itself,
+ * written as a new version so its link, sharing and history stay.
+ */
+export function uploadPlanFor(
+  target: DriveItemRef,
+  filename: string,
+  ifNameTaken: string
+): UploadPlan {
+  if (target.isFolder) {
+    return {
+      ok: true,
+      destination: { driveId: target.driveId, parentItemId: target.itemId, ifNameTaken },
+      summary: `Destination: ${target.name || 'the drive root'}.`,
+    };
+  }
+  const sameName = target.name.toLowerCase() === filename.toLowerCase();
+  if (sameName && ifNameTaken === 'replace') {
+    return {
+      ok: true,
+      destination: { driveId: target.driveId, replaceItemId: target.itemId },
+      summary: `Destination: replaces "${target.name}" in place, as a new version.`,
+    };
+  }
+  if (sameName && ifNameTaken === 'fail') {
+    return {
+      ok: false,
+      error: `"${target.name}" already exists there and ifNameTaken is "fail"; nothing was set up.`,
+    };
+  }
+  if (!target.parentItemId) {
+    return { ok: false, error: `Could not find the folder holding "${target.name}".` };
+  }
+  return {
+    ok: true,
+    destination: { driveId: target.driveId, parentItemId: target.parentItemId, ifNameTaken },
+    summary: `Destination: the folder holding "${target.name}".`,
+  };
 }
 
 /** The selector fields every document tool accepts. See resolve.ts for why. */
@@ -702,8 +754,11 @@ export function registerDocumentTools(
     {
       title: `${title} · Act — Request an upload endpoint for a new document`,
       description:
-        `Upload a NEW file into a folder — without base64. Selectors name the PARENT ` +
-        `folder. Returns a short-lived single-use endpoint; send the raw bytes there ` +
+        `Upload a file into a folder — without base64. Selectors name the PARENT ` +
+        `folder; selectors naming a FILE (a pasted link to it) mean its folder, and ` +
+        `with ifNameTaken "replace" and that file's own name the bytes replace that ` +
+        `file in place as a new version (same link, sharing and history). ` +
+        `Returns a short-lived single-use endpoint; send the raw bytes there ` +
         `(curl with the Authorization header, or the returned browser link). Handles ` +
         `large files via Graph upload sessions. Never generate file content as a tool ` +
         `argument.`,
@@ -728,26 +783,20 @@ export function registerDocumentTools(
 
       // Resolve the parent NOW so a bad folder fails at request time, not
       // after the user has already pushed the bytes.
-      const parent = await resolveDriveItem(context, access.auth, selectorOf(args), fallback);
-      if (!parent.ok) return errText(parent.error);
+      const target = await resolveDriveItem(context, access.auth, selectorOf(args), fallback);
+      if (!target.ok) return errText(target.error);
 
-      const slot = await createUploadSlot(
-        context,
-        options.slotKind,
-        {
-          driveId: parent.item.driveId,
-          parentItemId: parent.item.itemId,
-          ifNameTaken: str(args.ifNameTaken) || 'rename',
-        },
-        {
-          filename: String(args.filename),
-          contentType: str(args.contentType) || undefined,
-        }
-      );
+      const filename = String(args.filename);
+      const ifNameTaken = str(args.ifNameTaken) || 'rename';
+      const plan = uploadPlanFor(target.item, filename, ifNameTaken);
+      if (!plan.ok) return errText(plan.error);
+
+      const slot = await createUploadSlot(context, options.slotKind, plan.destination, {
+        filename,
+        contentType: str(args.contentType) || undefined,
+      });
       if (!slot.ok) return errText(slot.error);
-      return textResult(
-        `Destination: ${parent.item.name || 'the drive root'}.\n${slot.instructions}`
-      );
+      return textResult(`${plan.summary}\n${slot.instructions}`);
     }
   );
 

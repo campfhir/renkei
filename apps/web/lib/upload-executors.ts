@@ -196,11 +196,27 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
   return { ok: true, detail: `Uploaded "${slot.filename}" to ${contentId}.` };
 }
 
+/**
+ * A drive's refusal, said so the model can tell the person what to do. A
+ * 423 on an Office file is usually someone holding it open (desktop Excel
+ * or Word, or a check-out), not a fault here, and a fresh request is needed
+ * because the slot is spent.
+ */
+function driveRefusal(error: string): string {
+  if (!error.includes('(423)')) return `${error} Nothing was saved.`;
+  return (
+    `${error} Nothing was saved: the file is open in a desktop Office app or checked ` +
+    'out. Once it is closed or checked in, request a new upload; or upload under another name.'
+  );
+}
+
 async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const destination = destinationOf(slot);
   const driveId = str(destination.driveId);
   const parentItemId = str(destination.parentItemId);
-  if (!driveId || !parentItemId) {
+  // Set when the request named an existing file to overwrite in place.
+  const replaceItemId = str(destination.replaceItemId);
+  if (!driveId || (!parentItemId && !replaceItemId)) {
     return { ok: false, detail: 'The upload slot carries no drive destination.' };
   }
   const access = await resolveGraphAccess(graphContextOf(slot));
@@ -208,17 +224,21 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
 
   const conflict = str(destination.ifNameTaken) || 'rename';
   const name = encodeURIComponent(slot.filename);
+  const item = replaceItemId
+    ? `/drives/${driveId}/items/${encodeURIComponent(replaceItemId)}`
+    : `/drives/${driveId}/items/${parentItemId}:/${name}:`;
   const payload = new Uint8Array(bytes);
   if (payload.byteLength <= DRIVE_SIMPLE_UPLOAD_MAX) {
     const uploaded = await graphPutContent(
       graphContextOf(slot),
       access.auth,
-      `/drives/${driveId}/items/${parentItemId}:/${name}:/content` +
-        `?@microsoft.graph.conflictBehavior=${conflict}`,
+      replaceItemId
+        ? `${item}/content`
+        : `${item}/content?@microsoft.graph.conflictBehavior=${conflict}`,
       payload,
       slot.content_type || 'application/octet-stream'
     );
-    if (!uploaded.ok) return { ok: false, detail: uploaded.error };
+    if (!uploaded.ok) return { ok: false, detail: driveRefusal(uploaded.error) };
     return {
       ok: true,
       detail: `Uploaded "${str(uploaded.body.name) || slot.filename}" — itemId: ${str(uploaded.body.id)}.`,
@@ -227,13 +247,18 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   // Past the simple-PUT ceiling Graph requires an upload session.
   const uploaded = await graphUploadViaSession(
     access.auth,
-    `/drives/${driveId}/items/${parentItemId}:/${name}:/createUploadSession`,
-    { item: { '@microsoft.graph.conflictBehavior': conflict, name: slot.filename } },
+    `${item}/createUploadSession`,
+    replaceItemId
+      ? { item: { '@microsoft.graph.conflictBehavior': 'replace' } }
+      : { item: { '@microsoft.graph.conflictBehavior': conflict, name: slot.filename } },
     payload,
     { lane: 'interactive' }
   );
   if (!uploaded.ok) {
-    return { ok: false, detail: str(rec(uploaded.err).message) || 'Graph upload session failed.' };
+    return {
+      ok: false,
+      detail: driveRefusal(str(rec(uploaded.err).message) || 'Graph upload session failed.'),
+    };
   }
   return {
     ok: true,
