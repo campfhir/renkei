@@ -232,7 +232,20 @@ func (m *model) waiting() []string {
 	if m.newer != "" {
 		lines = append(lines, good.Render("renkei "+m.newer+" is available")+faint.Render(" (this is "+m.options.Version+") · /update installs it"))
 	}
-	if m.offLine != "" {
+	if len(m.held) > 0 {
+		lines = append(lines, faint.Render(fmt.Sprintf("Waiting for the server (%d) · sent when it is back", len(m.held))))
+		for at, held := range m.held {
+			if at == queueShown {
+				lines = append(lines, faint.Render(fmt.Sprintf("  … and %d more", len(m.held)-queueShown)))
+				break
+			}
+			lines = append(lines, faint.Render(queuedLine(at, held)))
+		}
+	}
+	switch {
+	case m.unreachable:
+		lines = append(lines, failing.Render("Cannot reach "+m.options.Server+"; trying again. What you send waits here, and the chat is read again when it is back."))
+	case m.offLine != "":
 		lines = append(lines, failing.Render("Off the line: "+m.offLine+"; trying again. What you send waits in the queue until it is back."))
 	}
 	if m.notice != "" {

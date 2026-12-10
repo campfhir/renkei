@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -556,5 +557,120 @@ func TestATurnRefusedBecauseTheServerLostTheMachineWaitsInTheQueue(t *testing.T)
 	})
 	if m.bad || len(m.queue) != 1 || m.queue[0].Input.Text != "run the tests" {
 		t.Fatalf("the message was lost: %q %+v", m.notice, m.queue)
+	}
+}
+
+// down is the error of a request that found no server.
+var down = errors.New("dial tcp 127.0.0.1:3000: connect: connection refused")
+
+func TestAMessageTypedWhileTheServerIsAwayIsHeldAndJoinsItsQueueWhenItIsBack(t *testing.T) {
+	m := opened(t)
+	m.Update(lineMsg{Why: down.Error(), Unreachable: true})
+	if !strings.Contains(screen(m), "Cannot reach http://renkei.test") {
+		t.Fatalf("the server's absence is not said:\n%s", screen(m))
+	}
+	write(m, "fix the build")
+	press(m, "enter")
+	if m.sending || len(m.queue) != 0 || len(m.held) != 1 {
+		t.Fatalf("sent, or saved to a server that is not there: queue %+v held %+v", m.queue, m.held)
+	}
+	if !strings.Contains(screen(m), "Waiting for the server (1)") {
+		t.Fatalf("the held message is not shown:\n%s", screen(m))
+	}
+	// The watch is back first, with what the page queued meanwhile: the
+	// held message joins it, and is saved since the line is not back yet.
+	queue := []chat.Queued{{ID: 1, Kind: "message", Input: &chat.QueuedInput{Text: "from the page"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	if len(m.held) != 0 || len(m.queue) != 2 || m.queue[1].Input.Text != "fix the build" || m.queue[1].From != "machine" {
+		t.Fatalf("the held message did not join the server's queue: %+v", m.queue)
+	}
+	// The line is back: the machine's message goes out first.
+	m.Update(lineMsg{Connected: true})
+	if !m.sending || len(m.queue) != 1 || m.queue[0].Input.Text != "from the page" {
+		t.Fatalf("the machine's message should go first: %+v", m.queue)
+	}
+}
+
+func TestASendThatFindsNoServerIsHeldRatherThanLost(t *testing.T) {
+	m := opened(t)
+	write(m, "run the tests")
+	press(m, "enter")
+	m.Update(sentMsg{was: sending{text: "run the tests"}, err: down})
+	if m.bad || len(m.held) != 1 || m.held[0].Input.Text != "run the tests" || !m.unreachable {
+		t.Fatalf("the message was lost: %q %+v", m.notice, m.held)
+	}
+	// A server restarting answers 502: that is not there either.
+	m2 := opened(t)
+	m2.Update(sentMsg{was: sending{compact: true}, err: &api.Refused{Status: 502, Why: "bad gateway"}})
+	if len(m2.held) != 1 || m2.held[0].Kind != "compact" {
+		t.Fatalf("the compaction was lost: %+v", m2.held)
+	}
+}
+
+func TestAQueuedMessageTheServerNeverSavedIsHeldAndTheOnesItHasStay(t *testing.T) {
+	m := opened(t)
+	queue := []chat.Queued{{ID: 1, Kind: "message", From: "machine", Input: &chat.QueuedInput{Text: "saved before"}}}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	m.turn = "t-running"
+	write(m, "and this")
+	press(m, "enter")
+	m.Update(savedMsg{queue: append([]chat.Queued{}, m.queue...), err: down})
+	if len(m.queue) != 1 || m.queue[0].Input.Text != "saved before" {
+		t.Fatalf("what the server holds should stay queued: %+v", m.queue)
+	}
+	if len(m.held) != 1 || m.held[0].Input.Text != "and this" {
+		t.Fatalf("what it never saved should be held: %+v", m.held)
+	}
+}
+
+func TestADrainedMessageTheServerStillQueuesIsNotHeldTwice(t *testing.T) {
+	m := opened(t)
+	m.Update(sentMsg{was: sending{text: "queued", drained: true}, err: down})
+	if len(m.held) != 0 || !m.owed {
+		t.Fatalf("still in the server's queue, so not held here as well: %+v", m.held)
+	}
+	m.Update(sentMsg{was: sending{text: "queued", drained: true}, saved: true, err: down})
+	if len(m.held) != 1 {
+		t.Fatalf("taken off the server's queue and not sent: it must be held: %+v", m.held)
+	}
+}
+
+func TestBackInTouchTheChatIsReadAgainAndTheServersThreadWins(t *testing.T) {
+	m := opened(t)
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: []thread.Message{
+		{ID: "a", TurnID: "t1", Kind: "prompt", Blocks: []thread.Block{{Type: "text", Text: "only here"}}},
+	}})
+	m.Update(lineMsg{Why: down.Error(), Unreachable: true})
+	command := m.take(watchedMsg{chatID: chatID, Watched: chat.Watched{Thread: true}})
+	if m.unreachable || command == nil {
+		t.Fatal("the watch being back should end the absence and read the chat again")
+	}
+	// What the server has replaces what was on screen, even where they differ.
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, messages: []thread.Message{
+		{ID: "b", TurnID: "t2", Kind: "prompt", Blocks: []thread.Block{{Type: "text", Text: "the server's"}}},
+	}})
+	content := m.View().Content
+	if strings.Contains(content, "only here") || !strings.Contains(content, "the server's") {
+		t.Fatalf("the server's thread should replace the screen's:\n%s", content)
+	}
+}
+
+func TestAChatThatCouldNotBeReadAtTheStartIsReadWhenTheServerIsBack(t *testing.T) {
+	m := newModel(context.Background(), Options{
+		Chat: chat.Client{API: api.New("http://renkei.test", "session"), ChatID: chatID},
+		Root: t.TempDir(), Server: "http://renkei.test", Version: "test",
+	})
+	m.Update(loadedMsg{chatID: chatID, err: down})
+	if m.bad || !m.unreachable || m.loaded {
+		t.Fatalf("a server not there is not the chat failing: %q", m.notice)
+	}
+	// What is typed meanwhile is held, not refused for the chat not being open.
+	write(m, "hello")
+	press(m, "enter")
+	if len(m.held) != 1 {
+		t.Fatalf("not held: %q", m.notice)
+	}
+	if m.take(lineMsg{Connected: true}) == nil || m.unreachable {
+		t.Fatal("the line being back should read the chat")
 	}
 }

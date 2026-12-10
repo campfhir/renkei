@@ -39,10 +39,18 @@ type (
 		event  thread.Event
 	}
 	// sentMsg is a send's answer: the turn it started, or why none did.
+	// saved: what came off the queue was taken off the server's copy
+	// before the send, so the server no longer holds it.
 	sentMsg struct {
 		was    sending
 		turnID string
+		saved  bool
 		err    error
+	}
+	// savedMsg is how saving the queue went, with the queue that was sent.
+	savedMsg struct {
+		queue []chat.Queued
+		err   error
 	}
 	attachedMsg struct {
 		file       string
@@ -142,11 +150,13 @@ func (m *model) follow(turnID string) tea.Cmd {
 func (m *model) send(what sending) tea.Cmd {
 	client, ctx := m.options.Chat, m.ctx
 	return func() tea.Msg {
+		saved := false
 		if what.drained {
 			// Off the queue before it is sent, so nobody sends it twice.
 			if err := client.SaveQueue(ctx, what.queue); err != nil {
 				return sentMsg{was: what, err: err}
 			}
+			saved = true
 		}
 		var turnID string
 		var err error
@@ -161,14 +171,14 @@ func (m *model) send(what sending) tea.Cmd {
 		if err == nil && turnID == "" {
 			err = errors.New("the server started no reply")
 		}
-		return sentMsg{was: what, turnID: turnID, err: err}
+		return sentMsg{was: what, turnID: turnID, saved: saved, err: err}
 	}
 }
 
 func (m *model) saveQueue() tea.Cmd {
 	client, ctx, queue := m.options.Chat, m.ctx, append([]chat.Queued{}, m.queue...)
 	return func() tea.Msg {
-		return doneMsg{what: "The queue was not saved", err: client.SaveQueue(ctx, queue)}
+		return savedMsg{queue: queue, err: client.SaveQueue(ctx, queue)}
 	}
 }
 

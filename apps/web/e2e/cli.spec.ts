@@ -17,6 +17,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer, connect, type Server, type Socket } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -145,7 +146,8 @@ function hasScript(): boolean {
  */
 async function startLogin(
   configDir: string,
-  how: '--no-browser' | '--code' = '--no-browser'
+  how: '--no-browser' | '--code' = '--no-browser',
+  server = MEMORY_BASE_URL
 ): Promise<{
   url: string;
   code: string;
@@ -153,7 +155,7 @@ async function startLogin(
   type: (line: string) => void;
   ended: Promise<{ code: number; stdout: string }>;
 }> {
-  const child = spawn(RENKEI, ['login', '--server', MEMORY_BASE_URL, how], {
+  const child = spawn(RENKEI, ['login', '--server', server, how], {
     env: cliEnv(configDir),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -508,6 +510,154 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
     expect(ended.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
     expect(ended.code).toBe(0);
   } finally {
+    await rm(configDir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A stand-in for the network between the command and the server: a port
+ * that passes every connection through to the server, and can be taken
+ * down — every connection cut, new ones refused — and put back on the
+ * same port, as a server restarting or a laptop losing its Wi-Fi looks
+ * to the command.
+ */
+async function cuttableLink(): Promise<{
+  url: string;
+  down(): Promise<void>;
+  up(): Promise<void>;
+}> {
+  const target = new URL(MEMORY_BASE_URL);
+  const sockets = new Set<Socket>();
+  let server: Server | null = null;
+  let port = 0;
+  const up = () =>
+    new Promise<void>((done) => {
+      server = createServer((incoming) => {
+        const outgoing = connect(Number(target.port), target.hostname);
+        for (const socket of [incoming, outgoing]) {
+          sockets.add(socket);
+          socket.on('close', () => sockets.delete(socket));
+          socket.on('error', () => {
+            incoming.destroy();
+            outgoing.destroy();
+          });
+        }
+        incoming.pipe(outgoing).pipe(incoming);
+      });
+      server.listen(port, '127.0.0.1', () => {
+        const address = server?.address();
+        if (address && typeof address === 'object') port = address.port;
+        done();
+      });
+    });
+  const down = () =>
+    new Promise<void>((done) => {
+      for (const socket of sockets) socket.destroy();
+      if (server) server.close(() => done());
+      else done();
+    });
+  await up();
+  return { url: `http://127.0.0.1:${port}`, down, up };
+}
+
+test('the full screen rides out the server being unreachable and takes up its chat when it is back', async ({
+  page,
+  person,
+}, testInfo) => {
+  test.skip(!goVersion(), 'the command is built from source, which needs Go');
+  test.skip(!hasScript(), 'the full screen needs a terminal of its own');
+  test.setTimeout(180_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'renkei-e2e-folder-')));
+  const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  const link = await cuttableLink();
+  try {
+    // Signed in to the server by way of the link: everything the command
+    // does from here goes through it.
+    const login = await startLogin(configDir, '--code', link.url);
+    const signInId = login.url.split('/').pop() ?? '';
+    const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
+    if (!person.userKey) throw new Error('the person was not enrolled');
+    const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
+      data: {
+        sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
+      },
+    });
+    login.type((await accepted.json()).code);
+    expect((await login.ended).code).toBe(0);
+
+    const made = await page.request.post('/api/code/local/projects', {
+      data: { name: `Link ${tag}` },
+    });
+    const { projectId } = await made.json();
+    await page.request.patch(`/api/chat/projects/${projectId}`, {
+      data: { llmModelId: modelId },
+    });
+    const storeFile = join(configDir, 'cli.json');
+    const stored = JSON.parse(await readFile(storeFile, 'utf8'));
+    await writeFile(
+      storeFile,
+      JSON.stringify({ ...stored, projects: { [folder]: projectId }, accepted: [folder] })
+    );
+    const opened = await renkei(['-p', scripted('Hello.', [{ text: `first-${tag}` }])], {
+      cwd: folder,
+      configDir,
+    });
+    expect(opened.code, opened.stdout + opened.stderr).toBe(0);
+    const code = /renkei resume ([0-9a-f]{8})/.exec(opened.stdout)?.[1] ?? '';
+    const { chatId } = await (
+      await page.request.get(`/api/code/local/projects/${projectId}/chats/${code}`)
+    ).json();
+
+    const full = screen(['resume', code], { cwd: folder, configDir });
+    try {
+      await expect.poll(full.drawn).toContain(`first-${tag}`);
+
+      // The server goes away: the screen says so, and what is typed waits here.
+      await link.down();
+      await expect.poll(full.drawn, { timeout: 30_000 }).toContain('Cannot reach');
+      const held = `held-${tag}`;
+      full.type(`Typed while it was away. ${stubScript([{ text: held }])}\r`);
+      await expect.poll(full.drawn).toContain('Waiting for the server (1)');
+
+      // Meanwhile the page queues a message of its own on the server.
+      const fromPage = `queued-on-the-page-${tag}`;
+      const queued = await page.request.put(`/api/chat/chats/${chatId}/queue`, {
+        data: {
+          queue: [
+            {
+              id: 1,
+              kind: 'message',
+              input: { text: scripted('From the page.', [{ text: fromPage }]), attachments: [] },
+            },
+          ],
+        },
+      });
+      expect(queued.ok(), await queued.text()).toBe(true);
+
+      // Back: the screen takes up the server's queue with its own message
+      // in it, sends its own first, then the page's, and the page's thread
+      // has both replies.
+      await link.up();
+      await expect.poll(full.drawn, { timeout: 60_000 }).toContain(held);
+      await expect.poll(full.drawn, { timeout: 60_000 }).toContain(fromPage);
+      await page.goto(`/chat/${chatId}`);
+      const main = page.getByRole('main');
+      await expect(main.getByText(held)).toBeVisible();
+      await expect(main.getByText(fromPage)).toBeVisible();
+      const order = await main.getByText(/^(held|queued-on-the-page)-/).allInnerTexts();
+      expect(order).toEqual([held, fromPage]);
+
+      full.type('/exit\r');
+      expect(await full.ended).toBe(0);
+    } finally {
+      full.kill();
+    }
+  } finally {
+    await link.down();
+    await removeModel(page.request, modelId);
+    await rm(folder, { recursive: true, force: true });
     await rm(configDir, { recursive: true, force: true });
   }
 });

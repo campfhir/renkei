@@ -25,6 +25,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/campfhir/renkei/apps/cli/internal/api"
 	"github.com/campfhir/renkei/apps/cli/internal/chat"
 	"github.com/campfhir/renkei/apps/cli/internal/machine"
 	"github.com/campfhir/renkei/apps/cli/internal/thread"
@@ -91,6 +92,12 @@ type model struct {
 	owed bool
 	// queueHeard: the watch has said what the queue holds.
 	queueHeard bool
+	// unreachable: the server could not be reached at the last try. What
+	// is sent meanwhile is held here (held), since the queue lives on the
+	// server; known are the queued ids the server last said it holds.
+	unreachable bool
+	held        []chat.Queued
+	known       map[int64]bool
 	// newer is the version the server hands out, when it is not this one;
 	// updated is the version /update put on disk.
 	newer, updated string
@@ -203,7 +210,8 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 			m.models = message.models
 		}
 	case watchedMsg:
-		return m.onWatched(message)
+		// The watch is open again: the server is there.
+		return tea.Batch(m.reached(), m.onWatched(message))
 	case eventMsg:
 		if message.turnID != m.turn {
 			return nil
@@ -222,8 +230,11 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 		m.say("Attached %s. It goes with your next message.", message.attachment.Filename)
 	case doneMsg:
 		if message.err != nil {
+			m.lost(message.err)
 			m.fail("%s: %s", message.what, message.err)
 		}
+	case savedMsg:
+		return m.onSaved(message)
 	case chatMsg:
 		return m.onChat(message)
 	case latestMsg:
@@ -248,13 +259,16 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 		m.offLine = ""
 		if !message.Connected {
 			m.offLine = message.Why
+			if message.Unreachable {
+				m.unreachable = true
+			}
 			return nil
 		}
 		// Back on the line: what waited goes out, the machine's first.
 		if wasOff {
 			m.owed = true
 		}
-		return m.settleOwed()
+		return tea.Batch(m.reached(), m.settleOwed())
 	default:
 		return m.typeInto(message)
 	}
@@ -273,9 +287,18 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 		return nil
 	}
 	if message.err != nil {
-		m.fail("The chat could not be read: %s", message.err)
+		// A server that is not there is said under the thread, and the
+		// chat is read again when it is back.
+		if !m.lost(message.err) {
+			m.fail("The chat could not be read: %s", message.err)
+		}
 		return nil
 	}
+	var models tea.Cmd
+	if m.unreachable && len(m.models) == 0 {
+		models = m.loadModels()
+	}
+	m.unreachable = false
 	m.chat, m.loaded = message.chat, true
 	// A reading asked for before a reply began would undo what its
 	// stream has brought since: the reply's end asks again.
@@ -293,9 +316,9 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 	m.drawn = map[string]string{}
 	// A reply was already running when the chat was opened.
 	if active := message.chat.ActiveTurn; active != nil && m.turn == "" && message.following == "" {
-		return m.follow(active.ID)
+		return tea.Batch(models, m.follow(active.ID))
 	}
-	return m.settleOwed()
+	return tea.Batch(models, m.settleOwed())
 }
 
 // settleOwed sends what waited for the machine, once the chat is read,
@@ -314,6 +337,22 @@ func (m *model) onWatched(message watchedMsg) tea.Cmd {
 	}
 	if message.Queue != nil {
 		m.queue, m.queueHeard = *message.Queue, true
+		m.known = map[int64]bool{}
+		for _, queued := range m.queue {
+			m.known[queued.ID] = true
+		}
+		if len(m.held) > 0 {
+			// What was sent while the server was away joins its queue,
+			// after what it holds; the machine's go out first all the same.
+			m.queue = append(m.queue, m.held...)
+			m.held = nil
+			m.owed = true
+			// A drain saves the queue it leaves; otherwise it is saved here.
+			if command := m.settleOwed(); command != nil {
+				return command
+			}
+			return m.saveQueue()
+		}
 		if command := m.settleOwed(); command != nil {
 			return command
 		}
@@ -380,6 +419,23 @@ func (m *model) onSent(message sentMsg) tea.Cmd {
 		if message.turnID != m.turn {
 			return m.follow(message.turnID)
 		}
+	case m.lost(message.err):
+		was := message.was
+		switch {
+		case was.drained && !message.saved:
+			// The server still holds it in its queue, and says so when it is back.
+			m.owed = true
+		case was.resend != "":
+			m.fail("Not resent: the server cannot be reached.")
+			if m.input.Value() == "" {
+				m.input.SetValue(was.text)
+				m.editing = was.resend
+			}
+		case was.compact:
+			m.hold(chat.Queued{Kind: "compact"})
+		default:
+			m.hold(chat.Queued{Kind: "message", Input: &chat.QueuedInput{Text: was.text, Attachments: was.attachments}})
+		}
 	case chat.MachineOffline(message.err):
 		// The server lost this machine before it knew: the message waits.
 		m.owed = true
@@ -414,9 +470,15 @@ func (m *model) onChat(message chatMsg) tea.Cmd {
 	m.options.Chat.ChatID = message.chatID
 	m.chat, m.loaded = chat.Chat{}, false
 	m.thread = thread.New()
+	if len(m.held) > 0 {
+		m.fail("%d message(s) waiting for the server were dropped with the chat before.", len(m.held))
+	}
 	m.turn, m.sending, m.queue, m.attached, m.editing, m.queueHeard = "", false, nil, nil, "", false
+	m.held, m.known = nil, nil
 	m.drawn = map[string]string{}
-	m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
+	if !m.bad {
+		m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
+	}
 	return tea.Batch(m.load(""), m.watch())
 }
 
@@ -426,11 +488,88 @@ func (m *model) enqueue(text string, attachments []thread.Attachment) tea.Cmd {
 	if attachments == nil {
 		attachments = []thread.Attachment{}
 	}
-	m.queue = append(m.queue, chat.Queued{
+	queued := chat.Queued{
 		ID: time.Now().UnixMilli(), Kind: "message", From: "machine",
 		Input: &chat.QueuedInput{Text: text, Attachments: attachments},
-	})
+	}
+	if m.unreachable {
+		m.hold(queued)
+		return nil
+	}
+	m.queue = append(m.queue, queued)
 	return m.saveQueue()
+}
+
+// hold keeps what was sent while the server cannot be reached, here,
+// until the watch is back with the server's queue to add it to.
+func (m *model) hold(queued chat.Queued) {
+	if queued.ID == 0 {
+		queued.ID = time.Now().UnixMilli()
+	}
+	if queued.Input != nil && queued.Input.Attachments == nil {
+		queued.Input.Attachments = []thread.Attachment{}
+	}
+	queued.From = "machine"
+	m.held = append(m.held, queued)
+}
+
+// lost says whether err is the server not being there, and remembers so.
+func (m *model) lost(err error) bool {
+	if !api.Unreachable(err) {
+		return false
+	}
+	m.unreachable = true
+	return true
+}
+
+// reached is the server answering again after it could not be reached:
+// the chat is read again, and what the server has replaces what is on
+// screen, whatever happened here meanwhile. A reply being followed is
+// read again at its end.
+func (m *model) reached() tea.Cmd {
+	if !m.unreachable {
+		return nil
+	}
+	m.unreachable = false
+	if !m.bad {
+		m.notice = ""
+	}
+	var commands []tea.Cmd
+	if !m.busy() {
+		commands = append(commands, m.load(""))
+	}
+	if len(m.models) == 0 {
+		commands = append(commands, m.loadModels())
+	}
+	return tea.Batch(commands...)
+}
+
+// onSaved: a queue the server could not be reached to save keeps what it
+// does not hold yet here, rather than losing it when the watch is back.
+func (m *model) onSaved(message savedMsg) tea.Cmd {
+	if message.err == nil {
+		for _, queued := range message.queue {
+			if m.known == nil {
+				m.known = map[int64]bool{}
+			}
+			m.known[queued.ID] = true
+		}
+		return nil
+	}
+	if !m.lost(message.err) {
+		m.fail("The queue was not saved: %s", message.err)
+		return nil
+	}
+	kept := m.queue[:0:0]
+	for _, queued := range m.queue {
+		if queued.From == "machine" && !m.known[queued.ID] {
+			m.held = append(m.held, queued)
+			continue
+		}
+		kept = append(kept, queued)
+	}
+	m.queue = kept
+	return nil
 }
 
 func (m *model) key(press tea.KeyPressMsg) tea.Cmd {
@@ -664,7 +803,7 @@ func (m *model) submit() tea.Cmd {
 	if text == "" && len(m.attached) == 0 {
 		return nil
 	}
-	if !m.loaded {
+	if !m.loaded && !m.unreachable {
 		m.fail("The chat is not open yet.")
 		return nil
 	}
@@ -683,8 +822,8 @@ func (m *model) submit() tea.Cmd {
 		m.sending = true
 		return m.send(sending{resend: editing, text: text})
 	}
-	if m.busy() || m.offLine != "" {
-		// Behind the reply, or until the line is back.
+	if m.busy() || m.offLine != "" || m.unreachable {
+		// Behind the reply, or until the line or the server is back.
 		return m.enqueue(text, attachments)
 	}
 	m.sending = true
@@ -833,7 +972,7 @@ func (m *model) queued(rest string) tea.Cmd {
 		m.overlay = "queue"
 		return nil
 	case "clear":
-		m.queue = nil
+		m.queue, m.held = nil, nil
 		return m.saveQueue()
 	case "drop", "edit":
 		at, err := strconv.Atoi(strings.TrimSpace(number))

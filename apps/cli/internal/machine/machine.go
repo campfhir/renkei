@@ -48,6 +48,9 @@ type Line struct {
 	// Status is the refusal's HTTP status.
 	Status int
 	Why    string
+	// Unreachable: off the line because the server could not be reached
+	// at all, rather than because it closed the line.
+	Unreachable bool
 }
 
 // Runner carries out one tool call; tools.Run in the real command.
@@ -243,7 +246,7 @@ func Hold(ctx context.Context, client *api.Client, options Options) <-chan Line 
 			if err != nil {
 				why = err.Error()
 			}
-			tell(Line{Why: why})
+			tell(Line{Why: why, Unreachable: api.Unreachable(err)})
 			pause(ctx, wait)
 			wait = min(wait*2, retryMax)
 		}

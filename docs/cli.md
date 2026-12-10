@@ -210,6 +210,19 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   machine's (`from: "machine"`); when the line is back — or at the start,
   once the chat is read and its queue heard — the machine's messages go
   out first, then the page's.
+- **The server going away.** A request that finds no server, times out,
+  or gets a 5xx from one restarting counts as the server being
+  unreachable (`api.Unreachable`); a 4xx is its answer. The line, the
+  chat's watch and a reply being followed all keep trying. Meanwhile
+  the full screen says it cannot reach the server, and what is typed,
+  or what a failed send or queue save was carrying, is held on the
+  machine ("Waiting for the server"), never handed to a server that
+  might not have it. When the server answers again (the watch reopens
+  or the line is back), the chat is read again and what the server has
+  replaces what was on screen, whatever happened here meanwhile. The
+  held messages join the server's queue after what it holds, and the
+  machine's go out first. A message held while the CLI is closed is
+  lost; the queue on the server is not.
 - **The page's Files tab** (`internal/tools/page.go`, `internal/watch`).
   The project page lists, reads and saves the folder through the same
   line, with calls of its own that belong to no chat: `fs_list` (a

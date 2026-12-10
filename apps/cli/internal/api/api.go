@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -60,6 +61,22 @@ type Refused struct {
 }
 
 func (r *Refused) Error() string { return r.Why }
+
+// Unreachable says whether err is the server not being there rather than
+// saying no: no answer at all, or one from a server that is down or
+// restarting (5xx). A refusal (4xx) is the server's answer, and so is no
+// error. A call given up on (ctx canceled) is neither; one that timed out
+// waiting is a server not answering.
+func Unreachable(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var refused *Refused
+	if errors.As(err, &refused) {
+		return refused.Status >= 500
+	}
+	return true
+}
 
 func (c *Client) send(ctx context.Context, method, path string, body any, headers map[string]string) (*http.Response, error) {
 	var payload io.Reader
