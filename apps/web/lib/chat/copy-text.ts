@@ -87,6 +87,36 @@ export function promptText(message: ChatMessageView): string {
 }
 
 /**
+ * The Home briefing a prompt took with it, when it was sent from Home
+ * (lib/briefing/read.ts's `briefingPromptBlocks` writes the block this
+ * reads). The person did not type it and the thread does not show it as
+ * their words, so the thread says it was there and lets them open it:
+ * `written` is when the briefing was put together, `text` what the model
+ * was given. Null for a prompt that carried none.
+ */
+export function briefingCarried(
+  message: ChatMessageView
+): { written: string | null; text: string } | null {
+  for (const block of message.blocks) {
+    if (block.type !== 'text') continue;
+    const found =
+      /<attachment name="Home briefing" kind="briefing" written="([^"]*)">\n([\s\S]*?)\n<\/attachment>/.exec(
+        block.text
+      );
+    if (!found) continue;
+    // The first paragraph is a note to the model on what this is; the briefing follows it.
+    const body = found[2];
+    const gap = body.indexOf('\n\n');
+    return {
+      written: found[1] || null,
+      // A closing tag inside the briefing was escaped so it could not end the block early.
+      text: (gap === -1 ? body : body.slice(gap + 2)).replace(/<\\\//g, '</').trim(),
+    };
+  }
+  return null;
+}
+
+/**
  * The reply with its context: the prompt that asked for it, then the
  * reply with its tool calls — the whole exchange, ready to paste
  * somewhere that never saw the chat.
