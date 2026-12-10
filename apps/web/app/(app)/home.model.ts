@@ -38,6 +38,8 @@ export interface HomeBriefing {
   timeZone: string | null;
   /** The person's working day, as minutes after midnight: the hours "Your day" is drawn over. */
   activeHours: { from: number; to: number };
+  /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
+  refreshAt: string | null;
   updating: boolean;
   problem: 'needs-sign-in' | 'failed' | null;
 }
@@ -217,9 +219,33 @@ export function canSend(state: HomeState): boolean {
   return state.draft.trim().length > 0 && !state.leaving;
 }
 
-/** A fresh one may be asked for when the briefing is on and none is being written. */
-export function canRefresh(state: HomeState): boolean {
-  return state.briefing?.enabled === true && !isUpdating(state) && !state.leaving;
+/**
+ * Too soon to ask for another by hand: the last one was written within the
+ * hour, and the server says when the hour is up (`refreshAt`). The server
+ * refuses the request too; this is why Home does not offer it.
+ */
+function tooSoon(state: HomeState, now: Date): boolean {
+  const at = state.briefing?.refreshAt ?? null;
+  return at !== null && new Date(at).getTime() > now.getTime();
+}
+
+/**
+ * A fresh one may be asked for when the briefing is on, none is being
+ * written, and the last was not written within the hour.
+ */
+export function canRefresh(state: HomeState, now: Date): boolean {
+  return (
+    state.briefing?.enabled === true && !isUpdating(state) && !state.leaving && !tooSoon(state, now)
+  );
+}
+
+/**
+ * Whether Home shows the update button at all. It is there to be pressed,
+ * and stays, turning, while the briefing asked for is written. Within the
+ * hour of the last one it is not there: nothing to press.
+ */
+export function refreshOffered(state: HomeState, now: Date): boolean {
+  return state.briefing?.enabled === true && (isUpdating(state) || !tooSoon(state, now));
 }
 
 /** What a send asks POST …/turns for: the words, and the briefing to go with them. */

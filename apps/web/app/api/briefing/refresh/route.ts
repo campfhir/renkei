@@ -1,7 +1,9 @@
 /**
  * Ask for a fresh briefing now, for the person asking. The answer is 202:
  * the agents worker writes it, and GET /api/briefing shows it being
- * written and then written.
+ * written and then written. Within the hour of the last one written the
+ * answer is 429 and nothing is queued: Home does not offer the button
+ * then, so this is a request sent some other way.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -18,6 +20,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const outcome = await wrapAsync(() => refreshBriefing(session.subject), 'FAILED' as const);
   if (outcome.ok && outcome.val === 'off') {
     return NextResponse.json({ error: 'Your briefing is turned off' }, { status: 409 });
+  }
+  if (outcome.ok && outcome.val === 'too-soon') {
+    logger.info(
+      '{actor} asked for a fresh briefing within the hour of their last; none was queued',
+      { component: 'api/briefing/refresh', ...who(session) }
+    );
+    return NextResponse.json(
+      { error: 'Your briefing was written within the last hour. Ask again later.' },
+      { status: 429 }
+    );
   }
   if (!outcome.ok || outcome.val === 'unavailable') {
     logger.error(

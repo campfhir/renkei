@@ -55,6 +55,7 @@ const BRIEFING = {
   nextAt: null,
   timeZone: 'UTC',
   activeHours: { from: 480, to: 1200 },
+  refreshAt: null,
   updating: false,
   problem: null,
 };
@@ -82,6 +83,7 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
       main.getByRole('heading', { name: 'Reply to Grace about the budget' })
     ).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Update my briefing now' })).toBeVisible();
     // The day is blocks: one pressed opens the day in full, long names and all.
     await main.getByRole('button', { name: /^Quarterly planning review/ }).click();
     const day = page.getByRole('dialog', { name: 'Your day' });
@@ -155,6 +157,25 @@ test('on a phone the suggestions wait until the person is in the chat box', asyn
   await expect(box).toHaveValue('Draft my reply to Grace');
   await expect(box).toBeFocused();
   await expect(suggestion).toHaveCount(0);
+});
+
+test('within the hour of the last briefing Home does not offer another', async ({
+  page,
+  person: _person,
+}) => {
+  const hourUp = new Date(Date.now() + 40 * 60_000).toISOString();
+  await page.route('**/api/briefing', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { ...BRIEFING, refreshAt: hourUp } })
+      : route.fallback()
+  );
+  await page.goto('/');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: 'Reply to Grace about the budget' })
+  ).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Update my briefing now' })).toHaveCount(0);
 });
 
 test('before a first briefing Home says one is on its way, and fits a phone', async ({

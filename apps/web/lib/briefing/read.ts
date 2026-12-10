@@ -24,6 +24,26 @@ import { getBriefingPrefs } from '@renkei/user-prefs';
 /** How long a briefing "being written" is believed: past it the writer is taken for dead. */
 const WRITING_MINUTES = 20;
 
+/**
+ * How long after a briefing is written before the person may ask for
+ * another by hand. A briefing is many model calls, paid for by the
+ * organization and outside the person's own limits, so the button is not
+ * one to lean on. The briefings due by the clock are not held to this:
+ * they are the sweep's, not a press.
+ */
+export const REFRESH_COOLDOWN_MINUTES = 60;
+
+/**
+ * When a fresh briefing may next be asked for by hand: an hour after the
+ * last one was written, whoever asked for that one. Null when it may be
+ * asked for now: none written yet, or the hour is up.
+ */
+export function refreshAllowedAt(lastWritten: Date | null, now: Date): Date | null {
+  if (!lastWritten) return null;
+  const allowed = new Date(lastWritten.getTime() + REFRESH_COOLDOWN_MINUTES * 60_000);
+  return allowed.getTime() > now.getTime() ? allowed : null;
+}
+
 export interface BriefingView {
   /** False when the person turned their briefing off: Home shows the chat box alone. */
   enabled: boolean;
@@ -39,6 +59,8 @@ export interface BriefingView {
   timeZone: string | null;
   /** The hours they are at work, as minutes after midnight: the stretch Home draws their day in. */
   activeHours: { from: number; to: number };
+  /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
+  refreshAt: string | null;
   /** One is being written now. */
   updating: boolean;
   /**
@@ -77,6 +99,7 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
       nextAt: null,
       timeZone: prefs.timeZone,
       activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
+      refreshAt: null,
       updating: false,
       problem: null,
     };
@@ -96,6 +119,7 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
     nextAt: row?.nextRunAt ? row.nextRunAt.toISOString() : null,
     timeZone: prefs.timeZone,
     activeHours: { from: prefs.activeFrom, to: prefs.activeTo },
+    refreshAt: refreshAllowedAt(row?.generatedAt ?? null, now)?.toISOString() ?? null,
     updating: writingSince !== null && now.getTime() - writingSince < WRITING_MINUTES * 60_000,
     problem: !row?.lastError
       ? null
@@ -105,16 +129,22 @@ export async function readBriefing(subject: string, now: Date = new Date()): Pro
   };
 }
 
-export type RefreshOutcome = 'queued' | 'off' | 'unavailable';
+export type RefreshOutcome = 'queued' | 'off' | 'too-soon' | 'unavailable';
 
 /**
  * Ask for a fresh briefing now. Pressed twice, or while one is being
  * written, it queues one briefing behind the one in hand (the job
- * coalesces), never a pile.
+ * coalesces), never a pile. Within the hour of the last one written it
+ * queues nothing: 'too-soon'.
  */
-export async function refreshBriefing(subject: string): Promise<RefreshOutcome> {
+export async function refreshBriefing(
+  subject: string,
+  now: Date = new Date()
+): Promise<RefreshOutcome> {
   const prefs = await getBriefingPrefs(subject, { fresh: true });
   if (!prefs.enabled || !(await briefingsAllowed())) return 'off';
+  const row = await getDataStore().briefings.get(subject);
+  if (refreshAllowedAt(row?.generatedAt ?? null, now)) return 'too-soon';
   const enqueued = await agentJobsQueue().producer.enqueue(briefingJob(subject));
   return enqueued.ok ? 'queued' : 'unavailable';
 }

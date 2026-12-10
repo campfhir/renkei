@@ -18,6 +18,7 @@ import {
   type HomeDocument,
   centredLine,
   composerPlace,
+  refreshOffered,
   suggestionsShown,
   waitingOnHome,
 } from './home.model';
@@ -43,6 +44,7 @@ const briefing = (over: Partial<HomeBriefing> = {}): HomeBriefing => ({
   nextAt: '2026-12-09T18:00:00.000Z',
   timeZone: 'America/New_York',
   activeHours: { from: 480, to: 1200 },
+  refreshAt: null,
   updating: false,
   problem: null,
   ...over,
@@ -152,10 +154,57 @@ describe('the chat box', () => {
 
 describe('a fresh briefing', () => {
   it('may be asked for when it is on and none is being written', () => {
-    expect(canRefresh(after({ type: 'read', briefing: briefing() }))).toBe(true);
-    expect(canRefresh(after({ type: 'read', briefing: briefing({ updating: true }) }))).toBe(false);
-    expect(canRefresh(after({ type: 'read', briefing: briefing({ enabled: false }) }))).toBe(false);
-    expect(canRefresh(initHome)).toBe(false);
+    expect(canRefresh(after({ type: 'read', briefing: briefing() }), NOW)).toBe(true);
+    expect(canRefresh(after({ type: 'read', briefing: briefing({ updating: true }) }), NOW)).toBe(
+      false
+    );
+    expect(canRefresh(after({ type: 'read', briefing: briefing({ enabled: false }) }), NOW)).toBe(
+      false
+    );
+    expect(canRefresh(initHome, NOW)).toBe(false);
+  });
+
+  it('is not offered within the hour of the last one written', () => {
+    // NOW is 15:00; the server says the hour is up at 15:40.
+    const soon = after({
+      type: 'read',
+      briefing: briefing({ refreshAt: '2026-12-09T15:40:00.000Z' }),
+    });
+    expect(refreshOffered(soon, NOW)).toBe(false);
+    expect(canRefresh(soon, NOW)).toBe(false);
+  });
+
+  it('is offered again once the hour is up, without another read', () => {
+    const soon = after({
+      type: 'read',
+      briefing: briefing({ refreshAt: '2026-12-09T15:40:00.000Z' }),
+    });
+    const later = new Date('2026-12-09T15:41:00Z');
+    expect(refreshOffered(soon, later)).toBe(true);
+    expect(canRefresh(soon, later)).toBe(true);
+  });
+
+  it('stays on screen, turning, while the one asked for is written', () => {
+    const asked = after({ type: 'read', briefing: briefing() }, { type: 'refreshAsked' });
+    expect(refreshOffered(asked, NOW)).toBe(true);
+    expect(canRefresh(asked, NOW)).toBe(false);
+    // Written: the hour starts, and the button goes.
+    const written = homeReducer(asked, {
+      type: 'read',
+      briefing: briefing({
+        generatedAt: '2026-12-09T15:00:00.000Z',
+        refreshAt: '2026-12-09T16:00:00.000Z',
+      }),
+    });
+    expect(refreshOffered(written, NOW)).toBe(false);
+  });
+
+  it('a first briefing may always be asked for', () => {
+    const first = after({
+      type: 'read',
+      briefing: briefing({ document: null, generatedAt: null }),
+    });
+    expect(canRefresh(first, NOW)).toBe(true);
   });
 
   it('shows as updating from the press, and reads again until a new one is in', () => {

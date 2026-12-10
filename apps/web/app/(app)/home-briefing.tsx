@@ -33,6 +33,7 @@ import { readyLine } from '@/lib/notifications/needs-you';
 import DayBlocks from './day-blocks';
 import {
   canRefresh,
+  refreshOffered,
   canSend,
   centredLine,
   composerPlace,
@@ -337,7 +338,7 @@ export default function HomeBriefing({
                   <Button
                     variant="quiet"
                     size="sm"
-                    disabled={!canRefresh(state)}
+                    disabled={!canRefresh(state, now)}
                     onClick={() => void refresh()}
                   >
                     Write it now
@@ -368,17 +369,20 @@ export default function HomeBriefing({
               {face === 'chat' ? null : (
                 <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                   <span aria-live="polite">{line ?? updatedLine(state, now, shownZone)}</span>
-                  <IconButton
-                    label="Update my briefing now"
-                    size="sm"
-                    disabled={!canRefresh(state)}
-                    onClick={() => void refresh()}
-                  >
-                    <Icon
-                      path={ICONS.refresh}
-                      className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
-                    />
-                  </IconButton>
+                  {/* Not there within the hour of the last one written: `refreshOffered`. */}
+                  {refreshOffered(state, now) ? (
+                    <IconButton
+                      label="Update my briefing now"
+                      size="sm"
+                      disabled={!canRefresh(state, now)}
+                      onClick={() => void refresh()}
+                    >
+                      <Icon
+                        path={ICONS.refresh}
+                        className={`h-4 w-4 ${isUpdating(state) ? 'motion-safe:animate-spin' : ''}`}
+                      />
+                    </IconButton>
+                  ) : null}
                 </div>
               )}
             </div>
