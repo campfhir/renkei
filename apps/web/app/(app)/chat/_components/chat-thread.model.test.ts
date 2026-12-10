@@ -18,6 +18,11 @@ import {
   looksForWake,
   menuRefreshOnTurnStart,
   nextToSend,
+  sendWaits,
+  machineAwayNotice,
+  refusedForMachineOffline,
+  machineOf,
+  watchedTurnOf,
   promptActionsOffered,
   promptTextOf,
   queueView,
@@ -150,6 +155,48 @@ describe('the queue behind a running reply', () => {
     const after = run([{ type: 'queuedSent', id: 1 }], queued);
     expect(nextToSend(after.queue, { running: false, readingReply: false })?.kind).toBe('compact');
     expect(nextToSend([], { running: false, readingReply: false })).toBeNull();
+  });
+
+  it('a local chat sends nothing while its machine is away, and the machine’s messages first when it is back', () => {
+    const queue: QueuedSend[] = [
+      { id: 1, kind: 'message', input: message('from the page') },
+      { id: 2, kind: 'message', input: message('typed at the machine'), from: 'machine' },
+    ];
+    const idle = { running: false, readingReply: false };
+    expect(nextToSend(queue, { ...idle, machine: null })).toBeNull();
+    // The machine's own screen sends the queue: the page holds back.
+    expect(
+      nextToSend(queue, { ...idle, machine: { label: 'mac', root: '/w', sendsQueue: true } })
+    ).toBeNull();
+    // A CLI that does not send the queue leaves it to the page, machine first.
+    expect(
+      nextToSend(queue, { ...idle, machine: { label: 'mac', root: '/w', sendsQueue: false } })?.id
+    ).toBe(2);
+    // Any other chat: oldest first, as ever, but the machine still wins a tie.
+    expect(nextToSend(queue, idle)?.id).toBe(2);
+    expect(nextToSend([queue[0]], idle)?.id).toBe(1);
+  });
+
+  it('a send waits while a reply runs or a local chat’s machine is away, and says why', () => {
+    expect(sendWaits({ running: false })).toBe(false);
+    expect(sendWaits({ running: true })).toBe(true);
+    expect(sendWaits({ running: false, machine: null })).toBe(true);
+    expect(
+      sendWaits({ running: false, machine: { label: 'mac', root: '/w', sendsQueue: true } })
+    ).toBe(false);
+    expect(machineAwayNotice(null)).toMatch(/not connected/);
+    expect(machineAwayNotice(undefined)).toBeNull();
+    expect(refusedForMachineOffline({ status: 409, data: { code: 'machine-offline' } })).toBe(true);
+    expect(refusedForMachineOffline({ status: 409, data: { code: 'turn-running' } })).toBe(false);
+    expect(machineOf({ machine: { label: 'mac', root: '/w', sendsQueue: true } })).toEqual({
+      label: 'mac',
+      root: '/w',
+      sendsQueue: true,
+    });
+    expect(machineOf({ machine: null })).toBeNull();
+    expect(watchedTurnOf({ type: 'turn', turnId: 't-1' })).toBe('t-1');
+    expect(watchedTurnOf({ type: 'turn', turnId: null })).toBeNull();
+    expect(machineOf({ machine: { label: 3 } })).toBeNull();
   });
 
   it('waits while the reply is still being read aloud', () => {

@@ -40,7 +40,7 @@ import {
 } from '@renkei/settings';
 import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renkei/sandbox-client';
 import { CODE_TURN_LIMITS, codeProjectContext, codeToolsRefusal } from '@/lib/code/turn';
-import { localCodeContext, machineToolsRefusal } from '@/lib/code/local/turn';
+import { localCodeContext, localMachineReady, machineToolsRefusal } from '@/lib/code/local/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
@@ -204,6 +204,12 @@ export type StartTurnError =
   /** The person is at their token limit, or at this model's; the message says which. */
   | 'TOKEN_LIMIT'
   | 'CONTENT_KEY'
+  /**
+   * A local code project's chat, and the person's machine is not
+   * connected: its work is in files only that machine has, so nothing is
+   * started; the message waits in the queue until it is back.
+   */
+  | 'MACHINE_OFFLINE'
   | 'DB_ERROR';
 
 export interface StartedTurn {
@@ -349,6 +355,12 @@ export async function startChatTurn(
     });
   }
   const chat = access.chat;
+  if (chat.projectId && !(await localMachineReady(chat.projectId, input.session.subject))) {
+    return err('MACHINE_OFFLINE' as const, {
+      message:
+        'Your machine is not connected. Start the Renkei CLI in the project’s folder; queued messages go out when it is back.',
+    });
+  }
   // The prompt's files, excerpted under the chat's key.
   const extraBlocks = [
     ...(input.extraBlocks ?? []),

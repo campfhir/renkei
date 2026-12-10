@@ -42,8 +42,9 @@ export function parseQueue(value: unknown): QueuedSend[] | null {
     const item = recordOrNull(raw);
     if (!item) return null;
     if (typeof item.id !== 'number' || !Number.isSafeInteger(item.id)) return null;
+    const from = item.from === 'machine' ? { from: 'machine' as const } : {};
     if (item.kind === 'compact') {
-      queue.push({ id: item.id, kind: 'compact' });
+      queue.push({ id: item.id, kind: 'compact', ...from });
       continue;
     }
     const input = recordOrNull(item.input);
@@ -62,6 +63,7 @@ export function parseQueue(value: unknown): QueuedSend[] | null {
       id: item.id,
       kind: 'message',
       input: { text: input.text, attachments, ...(input.voice === true ? { voice: true } : {}) },
+      ...from,
     });
   }
   return queue;

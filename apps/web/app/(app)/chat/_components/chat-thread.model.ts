@@ -11,6 +11,7 @@
  * chat-thread.model.test.ts.
  */
 
+import { isRecord, isString, recordOrNull } from '@renkei/guards';
 import type { ChatMessageView, ChatView, ModelOption, QueuedSend } from '@/lib/chat/views';
 import type { ComposerSubmit, QueuedComposerItem } from './composer.model';
 
@@ -160,6 +161,14 @@ export function submitRoute(
  * watched pull request or a finished task woke the chat) or another tab
  * did: the message is held behind it, not lost to an error.
  */
+/** Refused because the chat is a local code project's and its machine is not connected. */
+export function refusedForMachineOffline(answer: {
+  status: number;
+  data: { code?: string } | null;
+}): boolean {
+  return answer.status === 409 && answer.data?.code === 'machine-offline';
+}
+
 export function refusedForRunningTurn(answer: {
   status: number;
   data: { code?: string } | null;
@@ -214,10 +223,53 @@ export function isCompactCommand(text: string): boolean {
  */
 export function nextToSend(
   queue: QueuedSend[],
-  context: { running: boolean; readingReply: boolean }
+  context: { running: boolean; readingReply: boolean; machine?: LocalMachine }
 ): QueuedSend | null {
   if (context.running || context.readingReply) return null;
-  return queue[0] ?? null;
+  // A local code project's chat: nothing goes while the machine is away,
+  // and the machine's own screen sends the queue while it is there.
+  if (context.machine !== undefined && !pageSendsQueue(context.machine)) return null;
+  return queue.find((item) => item.from === 'machine') ?? queue[0] ?? null;
+}
+
+/**
+ * The person's machine, for a chat in a local code project: connected
+ * (what it is called, the folder, whether its CLI sends the queue) or
+ * null while it is not. Undefined for any other chat.
+ */
+export type LocalMachine = { label: string; root: string; sendsQueue: boolean } | null;
+
+/** The machine a watch's `machine` event names; null for none, or anything else. */
+export function machineOf(data: unknown): LocalMachine {
+  const machine = isRecord(data) ? recordOrNull(data.machine) : null;
+  if (!machine || !isString(machine.label) || !isString(machine.root)) return null;
+  return { label: machine.label, root: machine.root, sendsQueue: machine.sendsQueue === true };
+}
+
+/** The running turn a watch's `turn` event names; null for none. */
+export function watchedTurnOf(data: unknown): string | null {
+  const turnId = isRecord(data) ? data.turnId : null;
+  return isString(turnId) && turnId !== '' ? turnId : null;
+}
+
+/** Whether this page sends the queue: any chat, but a local one only while its machine is there and does not. */
+export function pageSendsQueue(machine: LocalMachine | undefined): boolean {
+  return machine === undefined || (machine !== null && !machine.sendsQueue);
+}
+
+/**
+ * Whether a Send waits in the queue instead of going out: a reply is
+ * running, or the chat's machine is away (a turn could not start; the
+ * message goes when the machine is back).
+ */
+export function sendWaits(context: { running: boolean; machine?: LocalMachine }): boolean {
+  return context.running || context.machine === null;
+}
+
+/** What the box says over the message box while a local chat's machine is away; null otherwise. */
+export function machineAwayNotice(machine: LocalMachine | undefined): string | null {
+  if (machine !== null) return null;
+  return 'Your machine is not connected. Start the Renkei CLI in the project’s folder; what you send here waits in the queue until it is back.';
 }
 
 /** The queue as the composer lists it: what each item will do, in a line. */

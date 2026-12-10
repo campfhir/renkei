@@ -421,7 +421,8 @@ func (s *session) chat() error {
 	var screen atomic.Bool
 	lines := make(chan machine.Line, 8)
 	first := machine.Hold(onLine, client, machine.Options{
-		ProjectID: projectID, Root: root, Run: tools.Run,
+		SendsQueue: s.args.prompt == nil && s.fullScreen(),
+		ProjectID:  projectID, Root: root, Run: tools.Run,
 		OnLine: func(line machine.Line) {
 			switch {
 			case screen.Load():

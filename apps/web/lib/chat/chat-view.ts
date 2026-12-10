@@ -4,6 +4,7 @@
  * snapshot path sends, so the page and a reconnect agree.
  */
 
+import { connectedMachine, machineView } from '@/lib/code/local/machine';
 import { getDataStore } from '@renkei/db';
 import type { ChatAccess } from './access';
 import { listMessages, toMessageView } from './messages';
@@ -112,7 +113,12 @@ export async function loadChatView(
       projectId: chat.projectId,
       projectName: project?.name ?? null,
       projectKind: project?.kind ?? null,
-      ...(project?.local ? { local: true } : {}),
+      ...(project?.local
+        ? {
+            local: true,
+            machine: machineView(await connectedMachine(project.id, viewerSubject)),
+          }
+        : {}),
       projectHost: project?.repo
         ? project.repo.provider === 'github'
           ? 'github'

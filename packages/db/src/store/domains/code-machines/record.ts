@@ -14,6 +14,7 @@ export function codeMachineFromRow(row: Selectable<CodeMachines>): CodeMachineRe
     connection: row.connection,
     connectedAt: new Date(row.connected_at),
     seenAt: new Date(row.seen_at),
+    sendsQueue: row.sends_queue,
   };
 }
 

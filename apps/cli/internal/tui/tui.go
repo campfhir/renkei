@@ -86,6 +86,11 @@ type model struct {
 	bad    bool
 	// offLine says why the machine is off the line, when it is.
 	offLine string
+	// owed: the line is (back) on and the queue has not been looked at
+	// since; what waited while it was off goes out at the next look.
+	owed bool
+	// queueHeard: the watch has said what the queue holds.
+	queueHeard bool
 	// newer is the version the server hands out, when it is not this one;
 	// updated is the version /update put on disk.
 	newer, updated string
@@ -136,6 +141,9 @@ func newModel(ctx context.Context, options Options) *model {
 }
 
 func (m *model) Init() tea.Cmd {
+	// What the page queued while no machine was here goes out once the
+	// queue is first heard.
+	m.owed = true
 	return tea.Batch(m.load(""), m.loadModels(), m.watch(), m.latest(), m.spin.Tick)
 }
 
@@ -236,10 +244,17 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 		m.updated = message.version
 		m.say("Updated to renkei %s. It starts the next time you run renkei: /exit, then renkei resume %s.", message.version, Code(m.options.Chat.ChatID))
 	case lineMsg:
+		wasOff := m.offLine != ""
 		m.offLine = ""
 		if !message.Connected {
 			m.offLine = message.Why
+			return nil
 		}
+		// Back on the line: what waited goes out, the machine's first.
+		if wasOff {
+			m.owed = true
+		}
+		return m.settleOwed()
 	default:
 		return m.typeInto(message)
 	}
@@ -280,7 +295,17 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 	if active := message.chat.ActiveTurn; active != nil && m.turn == "" && message.following == "" {
 		return m.follow(active.ID)
 	}
-	return nil
+	return m.settleOwed()
+}
+
+// settleOwed sends what waited for the machine, once the chat is read,
+// its queue heard, and nothing runs: whichever of those comes last.
+func (m *model) settleOwed() tea.Cmd {
+	if !m.owed || !m.loaded || !m.queueHeard || m.busy() || m.offLine != "" {
+		return nil
+	}
+	m.owed = false
+	return m.drain()
 }
 
 func (m *model) onWatched(message watchedMsg) tea.Cmd {
@@ -288,7 +313,10 @@ func (m *model) onWatched(message watchedMsg) tea.Cmd {
 		return nil
 	}
 	if message.Queue != nil {
-		m.queue = *message.Queue
+		m.queue, m.queueHeard = *message.Queue, true
+		if command := m.settleOwed(); command != nil {
+			return command
+		}
 	}
 	// A turn this screen did not start: sent from the page, or from the queue there.
 	if message.Turn != nil && *message.Turn != "" && *message.Turn != m.turn {
@@ -318,13 +346,26 @@ func (m *model) onEnd(end thread.End) tea.Cmd {
 	return tea.Batch(m.load(""), m.drain())
 }
 
-// drain sends the first of the queue, now that the reply before it is done.
+// drain sends the next of the queue, now that the reply before it is
+// done: what was queued on this machine first, then the oldest. Nothing
+// goes while the machine is off the line; it is owed for when it is back.
 func (m *model) drain() tea.Cmd {
 	if len(m.queue) == 0 {
 		return nil
 	}
-	next := m.queue[0]
-	m.queue = append([]chat.Queued{}, m.queue[1:]...)
+	if m.offLine != "" {
+		m.owed = true
+		return nil
+	}
+	at := 0
+	for index, queued := range m.queue {
+		if queued.From == "machine" {
+			at = index
+			break
+		}
+	}
+	next := m.queue[at]
+	m.queue = append(append([]chat.Queued{}, m.queue[:at]...), m.queue[at+1:]...)
 	m.sending = true
 	if next.Kind == "compact" {
 		return m.send(sending{queue: m.queue, compact: true, drained: true})
@@ -339,6 +380,17 @@ func (m *model) onSent(message sentMsg) tea.Cmd {
 		if message.turnID != m.turn {
 			return m.follow(message.turnID)
 		}
+	case chat.MachineOffline(message.err):
+		// The server lost this machine before it knew: the message waits.
+		m.owed = true
+		if message.was.compact {
+			m.queue = append([]chat.Queued{{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine"}}, m.queue...)
+			return m.saveQueue()
+		}
+		if message.was.resend == "" {
+			return m.enqueue(message.was.text, message.was.attachments)
+		}
+		m.fail("Not resent: %s", message.err)
 	case chat.Running(message.err) && message.was.drained:
 		// The page had the queue too and sent it first.
 	case chat.Running(message.err) && !message.was.compact && message.was.resend == "":
@@ -362,7 +414,7 @@ func (m *model) onChat(message chatMsg) tea.Cmd {
 	m.options.Chat.ChatID = message.chatID
 	m.chat, m.loaded = chat.Chat{}, false
 	m.thread = thread.New()
-	m.turn, m.sending, m.queue, m.attached, m.editing = "", false, nil, nil, ""
+	m.turn, m.sending, m.queue, m.attached, m.editing, m.queueHeard = "", false, nil, nil, "", false
 	m.drawn = map[string]string{}
 	m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
 	return tea.Batch(m.load(""), m.watch())
@@ -375,7 +427,7 @@ func (m *model) enqueue(text string, attachments []thread.Attachment) tea.Cmd {
 		attachments = []thread.Attachment{}
 	}
 	m.queue = append(m.queue, chat.Queued{
-		ID: time.Now().UnixMilli(), Kind: "message",
+		ID: time.Now().UnixMilli(), Kind: "message", From: "machine",
 		Input: &chat.QueuedInput{Text: text, Attachments: attachments},
 	})
 	return m.saveQueue()
@@ -631,7 +683,8 @@ func (m *model) submit() tea.Cmd {
 		m.sending = true
 		return m.send(sending{resend: editing, text: text})
 	}
-	if m.busy() {
+	if m.busy() || m.offLine != "" {
+		// Behind the reply, or until the line is back.
 		return m.enqueue(text, attachments)
 	}
 	m.sending = true
@@ -686,8 +739,8 @@ func (m *model) run(name, rest string) tea.Cmd {
 	case "queue":
 		return m.queued(rest)
 	case "compact":
-		if m.busy() {
-			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact"})
+		if m.busy() || m.offLine != "" {
+			m.queue = append(m.queue, chat.Queued{ID: time.Now().UnixMilli(), Kind: "compact", From: "machine"})
 			return m.saveQueue()
 		}
 		m.sending = true

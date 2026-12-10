@@ -233,7 +233,7 @@ func (m *model) waiting() []string {
 		lines = append(lines, good.Render("renkei "+m.newer+" is available")+faint.Render(" (this is "+m.options.Version+") · /update installs it"))
 	}
 	if m.offLine != "" {
-		lines = append(lines, failing.Render("Off the line: "+m.offLine+"; trying again. Tools cannot run here until it is back."))
+		lines = append(lines, failing.Render("Off the line: "+m.offLine+"; trying again. What you send waits in the queue until it is back."))
 	}
 	if m.notice != "" {
 		look := faint

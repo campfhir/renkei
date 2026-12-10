@@ -17,6 +17,7 @@ export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
               label: input.label,
               root: input.root,
               connection: input.connection,
+              sends_queue: input.sendsQueue,
               connected_at: input.now,
               seen_at: input.now,
             })
@@ -25,6 +26,7 @@ export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
                 label: input.label,
                 root: input.root,
                 connection: input.connection,
+                sends_queue: input.sendsQueue,
                 connected_at: input.now,
                 seen_at: input.now,
               })

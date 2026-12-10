@@ -11,6 +11,11 @@ export interface CodeMachineRecord {
   connection: string;
   connectedAt: Date;
   seenAt: Date;
+  /**
+   * The CLI's full screen sends its chats' queue when a reply ends; while
+   * it is connected the page holds back (migration 223).
+   */
+  sendsQueue: boolean;
 }
 
 /** One tool call a chat turn handed to a machine. */
@@ -47,6 +52,7 @@ export interface CodeMachineStore {
     label: string;
     root: string;
     connection: string;
+    sendsQueue: boolean;
     now: Date;
   }): Promise<CodeMachineRecord>;
   /** The stream is still there at `now`; false when another holds the machine, or none. */

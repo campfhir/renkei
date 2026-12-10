@@ -208,6 +208,12 @@ export interface ChatView {
    * to show beside the thread.
    */
   local?: boolean;
+  /**
+   * A local chat only: the viewer's own machine as the chat was read,
+   * null while it is not connected. The watch (`…/watch`, `machine`)
+   * keeps it current; a turn starts only while it is there.
+   */
+  machine?: { label: string; root: string; sendsQueue: boolean } | null;
   /** The host of a code project's repository, which names its pipelines: Actions on GitHub, Pipelines on Bitbucket. */
   projectHost?: 'github' | 'bitbucket' | null;
   /** The branch of a code chat's worktree as the worker last saw it; null when it has none yet. */
@@ -274,13 +280,21 @@ export interface ChatView {
  * composer submitted) or a compaction pass. `id` is the composer's own
  * handle for removing or correcting it.
  */
-export type QueuedSend =
+export type QueuedSend = (
   | {
       id: number;
       kind: 'message';
       input: { text: string; attachments: AttachmentView[]; voice?: boolean };
     }
-  | { id: number; kind: 'compact' };
+  | { id: number; kind: 'compact' }
+) & {
+  /**
+   * Queued in the Renkei CLI, on the machine. A local code project's chat
+   * sends these before the page's when both are waiting: the person at
+   * the machine wins a tie.
+   */
+  from?: 'machine';
+};
 
 export interface ChatListItem {
   id: string;

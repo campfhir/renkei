@@ -58,6 +58,9 @@ type Options struct {
 	Run       Runner
 	// OnLine hears each change of the line's state.
 	OnLine func(Line)
+	// SendsQueue tells the server this machine sends its chats' queue
+	// when a reply ends (the full screen does), so the page holds back.
+	SendsQueue bool
 }
 
 type held struct {
@@ -190,7 +193,7 @@ func Hold(ctx context.Context, client *api.Client, options Options) <-chan Line 
 		}
 	}
 	label, _ := os.Hostname()
-	hello := map[string]string{"label": label, "root": options.Root}
+	hello := map[string]any{"label": label, "root": options.Root, "sendsQueue": options.SendsQueue}
 	path := fmt.Sprintf("/api/code/local/projects/%s/machine", options.ProjectID)
 
 	go func() {

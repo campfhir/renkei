@@ -13,6 +13,7 @@ export function memoryCodeMachines(tables: MemoryTables): CodeMachineStore {
         label: input.label,
         root: input.root,
         connection: input.connection,
+        sends_queue: input.sendsQueue,
         connected_at: input.now,
         seen_at: input.now,
       };

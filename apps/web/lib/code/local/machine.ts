@@ -77,6 +77,19 @@ function woken(key: string, ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The machine as a page shows it: what it is called, its folder, and whether its CLI sends the queue. */
+export interface MachineView {
+  label: string;
+  root: string;
+  sendsQueue: boolean;
+}
+
+export function machineView(machine: CodeMachineRecord | null): MachineView | null {
+  return machine
+    ? { label: machine.label, root: machine.root, sendsQueue: machine.sendsQueue }
+    : null;
+}
+
 /** The person's machine for this project, when its CLI is connected now. */
 export async function connectedMachine(
   projectId: string,

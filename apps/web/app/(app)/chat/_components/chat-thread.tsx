@@ -77,6 +77,12 @@ import {
   promptTextOf,
   queueView as queueViewOf,
   refusedForRunningTurn,
+  refusedForMachineOffline,
+  machineAwayNotice,
+  sendWaits,
+  type LocalMachine,
+  machineOf,
+  watchedTurnOf,
   renameRequest,
   resendRequest,
   resentPrompt,
@@ -119,7 +125,7 @@ import type { FileLink } from '@/lib/chat/file-links';
 import UploadIndicator from '@/components/uploads/upload-indicator';
 import { clientLogger } from '@/lib/client-logger';
 import { changedFields } from '@/lib/prefs-patch';
-import { buttonClass, countClass, fieldClass, iconButtonClass } from '@renkei/ui';
+import { buttonClass, countClass, fieldClass, iconButtonClass, Notice } from '@renkei/ui';
 
 interface ThreadProps {
   subject: string;
@@ -258,6 +264,12 @@ export default function ChatThread({
     initialChat.toolConfig?.connectors ?? null
   );
   const isOwner = chat.role === 'owner';
+  // A local code project's chat: the viewer's machine, null while it is
+  // not connected (undefined for any other chat). The chat's watch keeps
+  // it current; while it is away a Send waits in the queue.
+  const [machine, setMachine] = useState<LocalMachine | undefined>(
+    initialChat.local ? (initialChat.machine ?? null) : undefined
+  );
   // Agents in chat (lib/chat/agent-asks.ts): the owner of an ordinary chat
   // or chat project's chat may hand one of their agents a task — `@` in the
   // composer, a name in the empty chat, Reply on an agent's card. A code
@@ -597,6 +609,34 @@ export default function ChatThread({
     return false;
   }, []);
 
+  // A local chat's watch: whether the machine is connected, and the turns
+  // its CLI starts (it sends the queue), followed here like one of ours.
+  const followingRef = useRef(activeTurnId);
+  followingRef.current = activeTurnId;
+  useEffect(() => {
+    if (!initialChat.local) return;
+    const source = new EventSource(chatClient.watchUrl(chat.id));
+    const readAgain = async () => {
+      const fresh = await chatClient.getChat(chat.id);
+      if (fresh.data) takeUp(fresh.data);
+    };
+    const dataOf = (event: Event): unknown =>
+      event instanceof MessageEvent && typeof event.data === 'string'
+        ? JSON.parse(event.data)
+        : null;
+    source.addEventListener('machine', (event) => {
+      setMachine(machineOf(dataOf(event)));
+    });
+    source.addEventListener('turn', (event) => {
+      const turnId = watchedTurnOf(dataOf(event));
+      if (turnId && turnId !== followingRef.current) void readAgain();
+    });
+    source.addEventListener('thread', () => {
+      if (!followingRef.current) void readAgain();
+    });
+    return () => source.close();
+  }, [initialChat.local, chat.id, takeUp]);
+
   // A chat suspended on its tasks is woken by the server (tasks/wake.ts):
   // a background sub-agent finished, a task was completed, the wait timed
   // out. So is one watching a pull request, by what arrives on it
@@ -771,6 +811,13 @@ export default function ChatThread({
       setSending(true);
       const started = await chatClient.sendTurn(chat.id, turnRequest(input, modelId));
       setSending(false);
+      if (refusedForMachineOffline(started)) {
+        // The machine went away before the page heard: held until it is back.
+        setMachine(null);
+        const id = queuedAs ?? (nextQueueId.current += 1);
+        sendDispatch({ type: 'sendHeld', id, input });
+        return { queued: id };
+      }
       if (refusedForRunningTurn(started)) {
         const fresh = await chatClient.getChat(chat.id);
         if (fresh.data) {
@@ -827,19 +874,19 @@ export default function ChatThread({
   const queuedSent = useRef(new Map<number, string>());
   const queueOrSend = useCallback(
     (input: ComposerSubmit): Promise<boolean> => {
-      if (!running) return submit(input);
+      if (!sendWaits({ running, machine })) return submit(input);
       nextQueueId.current += 1;
       sendDispatch({ type: 'messageQueued', id: nextQueueId.current, input });
       return Promise.resolve(true);
     },
-    [running, submit]
+    [running, machine, submit]
   );
   const queueOrCompact = useCallback((): Promise<boolean> => {
-    if (!running) return forceCompact();
+    if (!sendWaits({ running, machine })) return forceCompact();
     nextQueueId.current += 1;
     sendDispatch({ type: 'compactQueued', id: nextQueueId.current });
     return Promise.resolve(true);
-  }, [running, forceCompact]);
+  }, [running, machine, forceCompact]);
   const removeQueued = useCallback((id: number) => {
     sendDispatch({ type: 'queuedRemoved', id });
   }, []);
@@ -861,6 +908,7 @@ export default function ChatThread({
       readingReply: Boolean(
         speechQueue && speechQueue.owner === LIVE_REPLY_OWNER && speechQueue.state !== 'idle'
       ),
+      machine,
     });
     if (!next) return;
     sendDispatch({ type: 'queuedSent', id: next.id });
@@ -872,7 +920,7 @@ export default function ChatThread({
         }
       });
     }
-  }, [running, readingReply, speechQueue, queue, send, forceCompact]);
+  }, [running, readingReply, speechQueue, queue, send, forceCompact, machine]);
   const queueView = queueViewOf(queue);
 
   /**
@@ -1614,6 +1662,11 @@ export default function ChatThread({
                 />
               </div>
 
+              {isOwner && machineAwayNotice(machine) ? (
+                <div className="mb-2" data-testid="chat-machine-away">
+                  <Notice tone="warning">{machineAwayNotice(machine)}</Notice>
+                </div>
+              ) : null}
               {isOwner ? (
                 <Composer
                   chatId={chat.id}

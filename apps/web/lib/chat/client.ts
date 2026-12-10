@@ -309,6 +309,8 @@ export const chatClient = {
     sendJsonFull<{ turnId: string; code?: string }>(`${base()}/chats/${chatId}/compact`, 'POST'),
 
   streamUrl: (chatId: string, turnId: string) => `${base()}/chats/${chatId}/turns/${turnId}/stream`,
+  /** The chat's watch (`…/watch`, lib/chat/watch.ts): a local chat hears of its machine there. */
+  watchUrl: (chatId: string) => `${base()}/chats/${chatId}/watch`,
 
   /** The models to pick from, each marked when this person is at a token limit for it. */
   models: () => getJson<{ models: ModelOption[] }>(`${base()}/models`),

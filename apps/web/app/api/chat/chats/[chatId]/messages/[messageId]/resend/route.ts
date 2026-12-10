@@ -72,6 +72,12 @@ export async function POST(
           'too-many-running',
           resent.err.message ?? 'Too many replies running.'
         );
+      case 'MACHINE_OFFLINE':
+        return jsonError(
+          409,
+          'machine-offline',
+          resent.err.message ?? 'Your machine is not connected.'
+        );
       case 'NO_MODEL':
         return jsonError(
           409,

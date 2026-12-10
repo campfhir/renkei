@@ -202,6 +202,14 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   (`git.go`), each taking the input the server's tool of that name
   declares (`apps/web/lib/code/local/tools.ts`) and answering the text the
   model reads. A tool this build does not know answers so.
+- **The queue, and the line going down.** The full screen tells the
+  server it sends the chat's queue (`sendsQueue` on the line), so a page
+  open on the same chat holds back and sends nothing twice. What is
+  typed while the machine is off the line, or refused because the server
+  lost it (`machine-offline`), waits in the queue, marked as the
+  machine's (`from: "machine"`); when the line is back — or at the start,
+  once the chat is read and its queue heard — the machine's messages go
+  out first, then the page's.
 - **Resuming.** A chat's resume code is the head of its id; the server
   holds the history, so `renkei resume <code>` needs nothing kept here.
 

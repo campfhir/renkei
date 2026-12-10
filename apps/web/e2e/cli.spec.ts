@@ -280,6 +280,8 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     expect(resumed.stdout).toContain(second);
     await page.reload();
     await expect(main.getByText(second)).toBeVisible();
+    // No machine is connected now: the chat says so, and what is sent waits.
+    await expect(main.getByTestId('chat-machine-away')).toContainText('not connected');
 
     // A session at the prompt: messages typed one after the other, then /exit.
     const third = `Typed at the prompt, ${tag}.`;
@@ -296,11 +298,27 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     // streamed word by word never appears in what was written as one piece.
     if (hasScript()) {
       const chatId = page.url().split('/').pop() ?? '';
+      // Sent from the page while no machine is connected: it waits in the
+      // queue rather than starting a turn with nowhere to work.
+      const waited = `waited-for-the-machine-${tag}`;
+      await page.reload();
+      await hydrated(page);
+      await expect(main.getByTestId('chat-machine-away')).toBeVisible();
+      const box = main.getByRole('textbox', { name: 'Message' }).filter({ visible: true });
+      await box.fill(scripted('Pick this up when you are back.', [{ text: waited }]));
+      await box.press('Enter');
+      await expect(main.getByText('Pick this up when you are back.').first()).toBeVisible();
+      await expect(main.getByText(waited)).toHaveCount(0);
+
       const full = screen(['resume', code ?? ''], { cwd: folder, configDir });
       try {
         // It opens on its banner, with the thread so far under it.
         await expect.poll(full.drawn).toContain('working in');
         await expect.poll(full.drawn).toContain(third);
+        // The machine is back: it sends what waited, and the page hears of it.
+        await expect.poll(full.drawn, { timeout: 30_000 }).toContain(waited);
+        await expect(main.getByTestId('chat-machine-away')).toHaveCount(0);
+        await expect(main.getByText(waited)).toBeVisible({ timeout: 30_000 });
 
         // A message sent from the page: its prompt and its reply come up here.
         const asked = `from-the-page-${tag}`;

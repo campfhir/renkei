@@ -522,3 +522,39 @@ func TestTheSameVersionIsNotOffered(t *testing.T) {
 		t.Fatal("this very version was offered")
 	}
 }
+
+func TestAMessageSentOffTheLineWaitsAndGoesOutFirstWhenItIsBack(t *testing.T) {
+	m := opened(t)
+	m.Update(lineMsg{Why: "connection refused"})
+	write(m, "fix the build")
+	press(m, "enter")
+	if m.sending || len(m.queue) != 1 || m.queue[0].From != "machine" {
+		t.Fatalf("sent off the line, or not queued as the machine's: %+v", m.queue)
+	}
+	// Meanwhile the page queued one of its own, ahead of it.
+	queue := []chat.Queued{
+		{ID: 1, Kind: "message", Input: &chat.QueuedInput{Text: "from the page"}},
+		m.queue[0],
+	}
+	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	if m.sending {
+		t.Fatal("the queue went out while the machine was off the line")
+	}
+	m.Update(lineMsg{Connected: true})
+	if !m.sending || len(m.queue) != 1 || m.queue[0].Input.Text != "from the page" {
+		t.Fatalf("back on the line, the machine's message should go first: %+v", m.queue)
+	}
+}
+
+func TestATurnRefusedBecauseTheServerLostTheMachineWaitsInTheQueue(t *testing.T) {
+	m := opened(t)
+	write(m, "run the tests")
+	press(m, "enter")
+	m.Update(sentMsg{
+		was: sending{text: "run the tests"},
+		err: &api.Refused{Status: 409, Code: "machine-offline", Why: "Your machine is not connected."},
+	})
+	if m.bad || len(m.queue) != 1 || m.queue[0].Input.Text != "run the tests" {
+		t.Fatalf("the message was lost: %q %+v", m.notice, m.queue)
+	}
+}

@@ -3,8 +3,11 @@
  * runs in a local code project's folder (lib/code/local/machine.ts).
  *
  * A POST, answered with a `text/event-stream`: the body says what the
- * machine is called and which folder it was started in, and the answer
- * stays open. Down it come
+ * machine is called and which folder it was started in
+ * (`{ label, root, sendsQueue }`: `sendsQueue` true from the CLI's full
+ * screen, which sends the chats' queue when a reply ends, so the page
+ * holds back while it is connected), and the answer stays open. Down it
+ * come
  *
  *  - `machine` — once, first: the id the CLI answers calls under;
  *  - `call` — a tool call to run there: `{ id, chatId, tool, input }`;
@@ -72,6 +75,7 @@ export async function POST(
     label,
     root,
     connection,
+    sendsQueue: body.sendsQueue === true,
     now: new Date(),
   });
   const attrs = { component: 'web/code/local', ...who(session), projectId, machine: label };

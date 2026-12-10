@@ -913,6 +913,7 @@ export interface CodeMachines {
   project_id: string;
   root: string;
   seen_at: Timestamp;
+  sends_queue: Generated<boolean>;
   subject: string;
 }
 

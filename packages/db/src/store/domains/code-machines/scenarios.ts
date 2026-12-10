@@ -13,6 +13,7 @@ function machine(id: string, subject: string, connection: string, seen: number) 
     label: `${subject}-laptop`,
     root: `/home/${subject}/work`,
     connection,
+    sends_queue: subject === ANN,
     connected_at: at(1),
     seen_at: at(seen),
   };
@@ -72,6 +73,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         label: 'desk',
         root: '/srv/app',
         connection: STREAM.next,
+        sendsQueue: false,
         now: at(20),
       });
       const again = await store.codeMachines.connect({
@@ -80,6 +82,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         label: 'ann-desktop',
         root: '/work',
         connection: STREAM.next,
+        sendsQueue: true,
         now: at(21),
       });
       const { id: _id, ...rest } = fresh;

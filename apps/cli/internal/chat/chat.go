@@ -40,6 +40,9 @@ type Queued struct {
 	ID    int64        `json:"id"`
 	Kind  string       `json:"kind"`
 	Input *QueuedInput `json:"input,omitempty"`
+	// From is "machine" for what was queued here: sent before the page's
+	// when both wait, so the person at the machine wins a tie.
+	From string `json:"from,omitempty"`
 }
 
 type QueuedInput struct {
@@ -99,6 +102,13 @@ func (c Client) Set(ctx context.Context, setting string, value any) error {
 func Running(err error) bool {
 	var refused *api.Refused
 	return errors.As(err, &refused) && refused.Code == "turn-running"
+}
+
+// MachineOffline is a turn refused because this machine is not on the
+// line as far as the server can tell: the message waits in the queue.
+func MachineOffline(err error) bool {
+	var refused *api.Refused
+	return errors.As(err, &refused) && refused.Code == "machine-offline"
 }
 
 type started struct {
