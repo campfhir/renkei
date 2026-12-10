@@ -38,6 +38,8 @@ export interface HomeBriefing {
   timeZone: string | null;
   /** The person's working day, as minutes after midnight: the hours "Your day" is drawn over. */
   activeHours: { from: number; to: number };
+  /** When a fresh one may next be asked for by hand; null when it may be asked for now. */
+  refreshAt: string | null;
   updating: boolean;
   problem: 'needs-sign-in' | 'failed' | null;
 }
@@ -49,6 +51,8 @@ export interface HomeState {
   unread: boolean;
   /** What the chat box holds. */
   draft: string;
+  /** The person is in the chat box: they pressed into it and have not left it. */
+  composing: boolean;
   /** A message is on its way into a new chat: the briefing leaves. */
   leaving: boolean;
   /** Why the last send or refresh did nothing. */
@@ -63,6 +67,9 @@ export type HomeAction =
   | { type: 'typed'; text: string }
   /** One of the briefing's suggestions pressed: it goes into the box, not off to the chat. */
   | { type: 'suggested'; text: string }
+  /** The person pressed into the chat box, or left it for the rest of the page. */
+  | { type: 'boxEntered' }
+  | { type: 'boxLeft' }
   | { type: 'sendStarted' }
   | { type: 'sendFailed'; problem: string }
   | { type: 'refreshAsked' }
@@ -72,6 +79,7 @@ export const initHome: HomeState = {
   briefing: null,
   unread: false,
   draft: '',
+  composing: false,
   leaving: false,
   problem: null,
   asked: false,
@@ -98,6 +106,10 @@ export function homeReducer(state: HomeState, action: HomeAction): HomeState {
       return { ...state, draft: action.text, problem: null };
     case 'suggested':
       return { ...state, draft: action.text, problem: null };
+    case 'boxEntered':
+      return { ...state, composing: true };
+    case 'boxLeft':
+      return { ...state, composing: false };
     case 'sendStarted':
       return { ...state, leaving: true, problem: null };
     case 'sendFailed':
@@ -152,6 +164,20 @@ export function composerPlace(state: HomeState): 'centre' | 'bottom' {
 }
 
 /** How many of the waiting cards Home names before it says "and more". */
+/**
+ * When the briefing's suggestions show over the chat box. On a wide window
+ * they are always there. On a phone they would take a third of the screen
+ * from the briefing for something only of use to a person about to write,
+ * so they wait until the person is in the box: 'composing'. Either way they
+ * go once something is in the box, and there are none without a briefing
+ * that suggests some.
+ */
+export function suggestionsShown(state: HomeState): 'always' | 'composing' | 'never' {
+  const prompts = state.briefing?.document?.prompts ?? [];
+  if (homeFace(state) !== 'briefing' || prompts.length === 0 || state.draft) return 'never';
+  return state.composing ? 'always' : 'composing';
+}
+
 export const WAITING_SHOWN = 3;
 
 /**
@@ -193,9 +219,33 @@ export function canSend(state: HomeState): boolean {
   return state.draft.trim().length > 0 && !state.leaving;
 }
 
-/** A fresh one may be asked for when the briefing is on and none is being written. */
-export function canRefresh(state: HomeState): boolean {
-  return state.briefing?.enabled === true && !isUpdating(state) && !state.leaving;
+/**
+ * Too soon to ask for another by hand: the last one was written within the
+ * hour, and the server says when the hour is up (`refreshAt`). The server
+ * refuses the request too; this is why Home does not offer it.
+ */
+function tooSoon(state: HomeState, now: Date): boolean {
+  const at = state.briefing?.refreshAt ?? null;
+  return at !== null && new Date(at).getTime() > now.getTime();
+}
+
+/**
+ * A fresh one may be asked for when the briefing is on, none is being
+ * written, and the last was not written within the hour.
+ */
+export function canRefresh(state: HomeState, now: Date): boolean {
+  return (
+    state.briefing?.enabled === true && !isUpdating(state) && !state.leaving && !tooSoon(state, now)
+  );
+}
+
+/**
+ * Whether Home shows the update button at all. It is there to be pressed,
+ * and stays, turning, while the briefing asked for is written. Within the
+ * hour of the last one it is not there: nothing to press.
+ */
+export function refreshOffered(state: HomeState, now: Date): boolean {
+  return state.briefing?.enabled === true && (isUpdating(state) || !tooSoon(state, now));
 }
 
 /** What a send asks POST …/turns for: the words, and the briefing to go with them. */

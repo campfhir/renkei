@@ -46,6 +46,23 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-10',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'A fresh briefing can be asked for once an hour',
+        detail:
+          "Home's button for updating your briefing now has a refresh arrow, and is not shown for an hour after a briefing is written. The briefings due at your set times are written as before.",
+      },
+      {
+        kind: 'changed',
+        title: "Home's suggestions stay out of the way on a phone",
+        detail:
+          "On a phone the things to ask over Home's chat box now show once you tap into the box, leaving the screen to your briefing until then. In Preferences › Briefing the two times in each pair sit apart in their own columns.",
+      },
+    ],
+  },
+  {
     date: '2026-12-09',
     entries: [
       {

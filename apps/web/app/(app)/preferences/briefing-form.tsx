@@ -28,6 +28,14 @@ export interface BriefingSourceOption {
   holds: string;
 }
 
+/**
+ * Two times side by side: two equal columns with a clear gap between them.
+ * Each time is held to its column (`min-w-0` on the label and the field),
+ * because a phone's own time picker is drawn wider than the field asks for
+ * and would otherwise run up against its neighbour.
+ */
+const TIME_PAIR = 'mt-2 grid max-w-sm grid-cols-2 gap-6';
+
 export default function BriefingForm({
   initial,
   sources,
@@ -102,8 +110,8 @@ export default function BriefingForm({
 
       <fieldset disabled={!on} className={on ? 'mt-4' : 'mt-4 opacity-60'}>
         <legend className="text-sm font-medium">When</legend>
-        <div className="mt-2 flex flex-wrap gap-4">
-          <label className="block text-sm" htmlFor="briefing-morning">
+        <div className={TIME_PAIR}>
+          <label className="block min-w-0 text-sm" htmlFor="briefing-morning">
             First
             <input
               id="briefing-morning"
@@ -112,10 +120,10 @@ export default function BriefingForm({
               onChange={(event) =>
                 dispatch({ type: 'timeTyped', which: 'morning', value: event.target.value })
               }
-              className={`${fieldClass('sm')} mt-1 block`}
+              className={`${fieldClass('sm')} mt-1 block min-w-0`}
             />
           </label>
-          <label className="block text-sm" htmlFor="briefing-afternoon">
+          <label className="block min-w-0 text-sm" htmlFor="briefing-afternoon">
             Second
             <input
               id="briefing-afternoon"
@@ -124,7 +132,7 @@ export default function BriefingForm({
               onChange={(event) =>
                 dispatch({ type: 'timeTyped', which: 'afternoon', value: event.target.value })
               }
-              className={`${fieldClass('sm')} mt-1 block`}
+              className={`${fieldClass('sm')} mt-1 block min-w-0`}
             />
           </label>
         </div>
@@ -142,8 +150,8 @@ export default function BriefingForm({
         <p className="text-xs text-gray-500 dark:text-gray-400">
           The hours Home draws your meetings over, and what counts as today when it is written.
         </p>
-        <div className="mt-2 flex flex-wrap gap-4">
-          <label className="block text-sm" htmlFor="briefing-day-from">
+        <div className={TIME_PAIR}>
+          <label className="block min-w-0 text-sm" htmlFor="briefing-day-from">
             Starts
             <input
               id="briefing-day-from"
@@ -152,10 +160,10 @@ export default function BriefingForm({
               onChange={(event) =>
                 dispatch({ type: 'timeTyped', which: 'dayFrom', value: event.target.value })
               }
-              className={`${fieldClass('sm')} mt-1 block`}
+              className={`${fieldClass('sm')} mt-1 block min-w-0`}
             />
           </label>
-          <label className="block text-sm" htmlFor="briefing-day-to">
+          <label className="block min-w-0 text-sm" htmlFor="briefing-day-to">
             Ends
             <input
               id="briefing-day-to"
@@ -164,7 +172,7 @@ export default function BriefingForm({
               onChange={(event) =>
                 dispatch({ type: 'timeTyped', which: 'dayTo', value: event.target.value })
               }
-              className={`${fieldClass('sm')} mt-1 block`}
+              className={`${fieldClass('sm')} mt-1 block min-w-0`}
             />
           </label>
         </div>
