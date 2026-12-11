@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-11',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'Jira, Confluence, Service Management and Bitbucket tools are all offered again',
+        detail:
+          "After Atlassian changed how its sign-in tokens list permissions, chats and bots saw only a handful of tools for each Atlassian connector, such as 4 for Jira, even with every permission approved. Each connector's full set is back after its next sign-in refresh, within the hour, with nothing to reconnect.",
+      },
+    ],
+  },
+  {
     date: '2026-12-10',
     entries: [
       {

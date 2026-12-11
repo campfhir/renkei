@@ -96,6 +96,8 @@ export class BitbucketAdapter implements ProviderAdapter {
           ? record.refresh_token
           : refreshToken,
       expiresAt: new Date(Date.now() + expiresIn * 1000),
+      // Bitbucket names the scopes under `scopes`, everyone else `scope`.
+      ...(typeof record.scopes === 'string' ? { scope: record.scopes } : {}),
     });
   }
 }

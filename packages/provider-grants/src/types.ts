@@ -18,7 +18,8 @@ export interface ProviderGrant {
   /** What the (possibly user-narrowed) authorize step asked the provider for. */
   requestedScopes: string[];
   /**
-   * What the minted token actually carries, decoded from its claims. Null for
+   * What the minted token actually carries: decoded from its claims, or for
+   * Atlassian named by the token answer (token-claims.ts). Null for
    * opaque tokens (WebEx) — unknown, never assumed equal to the request.
    */
   grantedScopes: string[] | null;
@@ -38,6 +39,12 @@ export interface RefreshedTokens {
   accessToken: string;
   refreshToken: string;
   expiresAt: Date;
+  /**
+   * The scopes the token answer named, as it gave them (space-separated),
+   * where the provider names them there; see token-claims.ts's
+   * grantedScopesOf.
+   */
+  scope?: string;
 }
 
 export type RefreshError = 'REFRESH_FAILED' | 'GRANT_REVOKED';

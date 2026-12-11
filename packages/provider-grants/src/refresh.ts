@@ -13,7 +13,7 @@ import { actorFields, describeAccountActor, getDataStore, type ActorFields } fro
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { getGrant, deleteGrant, sealGrantToken } from './store';
-import { scopesFromAccessToken } from './token-claims';
+import { grantedScopesOf } from './token-claims';
 import { silentLogger } from './types';
 import type { GrantLogger, ProviderAdapter, RefreshedTokens, RefreshError } from './types';
 
@@ -200,11 +200,12 @@ export async function refreshGrantTokens(
 
     const { accessToken, refreshToken, expiresAt } = refreshed.val;
 
-    // A refresh mints a new token, so granted_scopes is re-derived from its
-    // claims — a provider quietly narrowing scopes on refresh becomes visible
-    // in the row instead of only in a downstream 401. Opaque tokens decode to
-    // null and leave the column untouched (unknown ≠ revoked).
-    const grantedScopes = scopesFromAccessToken(accessToken);
+    // A refresh mints a new token, so granted_scopes is re-derived from it
+    // (from the answer's list for Atlassian, whose tokens no longer name
+    // their scopes) — a provider quietly narrowing scopes on refresh becomes
+    // visible in the row instead of only in a downstream 401. Opaque tokens
+    // decode to null and leave the column untouched (unknown ≠ revoked).
+    const grantedScopes = grantedScopesOf(adapter.provider, accessToken, refreshed.val.scope);
 
     // Sealed under the owner's key (store.ts). A grant that opened has an
     // owner, so the subject is there to seal for.

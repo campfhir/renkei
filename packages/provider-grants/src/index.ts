@@ -20,7 +20,7 @@ export type {
 export { silentLogger } from './types';
 export { getGrant, setGrant, deleteGrant } from './store';
 export { refreshGrantTokens } from './refresh';
-export { scopesFromAccessToken } from './token-claims';
+export { grantedScopesOf, scopesFromAccessToken } from './token-claims';
 export {
   ATLASSIAN,
   ATLASSIAN_JSM,
