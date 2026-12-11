@@ -11,7 +11,9 @@ import {
   changeCount,
   changesLine,
   exactConnector,
+  BROWSER_CAPABILITY,
   addableConnectors,
+  browserCapability,
   botConnectors,
   initPermissions,
   offeredToBot,
@@ -947,6 +949,77 @@ describe('adding and taking off connectors', () => {
     state = permissionsReducer(state, { type: 'addClosed' });
     expect(state.adding).toBe(false);
     expect(state.addSearch).toBe('');
+  });
+});
+
+describe('Renkei’s own tools', () => {
+  const descriptor = (name: string, kind: 'read' | 'act', connector: string) => ({
+    name,
+    connector,
+    kind,
+    title: name,
+    appOnly: false,
+    previewOf: null,
+  });
+  const OWN = [
+    descriptor('jira_search', 'read', 'jira'),
+    descriptor('card_create', 'act', 'cards'),
+    descriptor('user_memory_list', 'read', 'user-memory'),
+    descriptor('sandbox_read_file', 'read', 'sandbox'),
+    descriptor('sandbox_browser_navigate', 'act', 'sandbox'),
+    descriptor('sandbox_fetch_page', 'read', 'sandbox'),
+    descriptor('log_search', 'read', 'logs'),
+    descriptor('agent_create', 'act', 'agents'),
+  ];
+  const own = (overrides: Parameters<typeof start>[0] = {}) =>
+    start({ catalog: offeredToBot(OWN), ...overrides });
+
+  it('are not connectors: what every bot has, and what no bot is offered, are not on the tab at all', () => {
+    expect(offeredToBot(OWN).map((entry) => entry.name)).toEqual([
+      'jira_search',
+      'sandbox_browser_navigate',
+      'sandbox_fetch_page',
+    ]);
+    const state = own({ tools: ['jira_search'] });
+    expect(botConnectors(permissionTree(state)).map((node) => node.label)).toEqual(['Jira']);
+    expect(addableConnectors(state)).toEqual([]);
+  });
+
+  it('the browser is one switch, off until its owner turns it on', () => {
+    const state = own();
+    expect(offeredToBot(OWN)[1]?.connector).toBe(BROWSER_CAPABILITY);
+    expect(browserCapability(state)).toEqual({ offered: true, on: false });
+    const on = permissionsReducer(state, { type: 'browserSet', on: true });
+    expect(browserCapability(on).on).toBe(true);
+    expect(saveBody(on, AGENT).tools).toEqual(['sandbox_browser_navigate', 'sandbox_fetch_page']);
+    // On is on without asking.
+    expect(saveBody(on, AGENT).allowedActions).toEqual(['sandbox_browser_navigate']);
+    const off = permissionsReducer(on, { type: 'browserSet', on: false });
+    expect(browserCapability(off).on).toBe(false);
+    expect(changeCount(off)).toBe(0);
+  });
+
+  it('offers no switch where the owner has no browser', () => {
+    expect(browserCapability(start()).offered).toBe(false);
+  });
+
+  it('what every bot is given is not drawn, not counted as lost, and goes back as it came', () => {
+    const state = own({
+      tools: ['jira_search', 'card_create', 'sandbox_read_file'],
+      allowedActions: ['card_create'],
+    });
+    expect(permissionTree(state).unavailable).toEqual([]);
+    expect(changeCount(state)).toBe(0);
+    expect(saveBody(state, AGENT)).toMatchObject({
+      tools: ['jira_search', 'card_create', 'sandbox_read_file'],
+      allowedActions: ['card_create'],
+    });
+  });
+
+  it('a tool no bot is offered that this one still holds is listed as going with the next save', () => {
+    const state = own({ tools: ['jira_search', 'log_search'] });
+    expect(permissionTree(state).unavailable).toEqual(['log_search']);
+    expect(saveBody(state, AGENT).tools).toEqual(['jira_search']);
   });
 });
 

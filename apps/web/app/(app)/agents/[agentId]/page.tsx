@@ -28,6 +28,7 @@ import {
 import MemoryPanel from './memory-panel';
 import KnowledgePanel from './knowledge-panel';
 import InstructionsView from './instructions-view';
+import { withoutGiven } from '@/lib/agents/platform-tools';
 import ImprovePanel from './improve-panel';
 import BotActions from './bot-actions';
 import BotTabs from './bot-tabs';
@@ -315,7 +316,8 @@ export default async function AgentOverviewPage({
 
       <div>
         <h2 className="mb-2 text-sm font-semibold">Its instructions</h2>
-        <InstructionsView instructions={agent.instructions} tools={agent.tools} />
+        {/* What every bot is given is not listed: it says nothing about this one. */}
+        <InstructionsView instructions={agent.instructions} tools={withoutGiven(agent.tools)} />
       </div>
 
       <section aria-labelledby="bot-knowledge" className={cardClass()}>

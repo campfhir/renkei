@@ -18,6 +18,7 @@ import {
   type ValidationIssue,
 } from '@renkei/agents';
 import { listAvailableTools } from '@/lib/mcp-tools/tool-catalog';
+import { withGiven, withoutGiven } from '@/lib/agents/platform-tools';
 import {
   createAgent,
   getAgent,
@@ -75,10 +76,14 @@ export async function saveAgent(
   const defer = options.defer ?? ((task) => after(task));
   const owner = options.ownerSubject ?? subject;
 
-  const normalized = normalizeAgentDraft(parsed.draft);
+  // What every bot has (platform-tools.ts) is not the author's to choose:
+  // the cap on tools counts only what was chosen, and what is stored has
+  // them all, so a run finds them there.
+  const sent = normalizeAgentDraft(parsed.draft);
   const tools = await listAvailableTools(owner);
-  const issues = validateAgentDraft(normalized, tools);
+  const issues = validateAgentDraft({ ...sent, tools: withoutGiven(sent.tools) }, tools);
   if (issues.length > 0) return { outcome: 'invalid', issues };
+  const normalized = { ...sent, ...withGiven(sent, tools) };
 
   // A chained trigger hands the source agent's run output to this agent, so
   // the source must belong to the agent's owner — the source's owner never
@@ -189,7 +194,9 @@ export async function saveAgent(
   // Compared NORMALIZED-to-normalized: a round-tripped save that changed
   // nothing the author can see must not read as a content change — the
   // list's on/off toggle sends the whole definition back.
-  const existingNormalized = normalizeAgentDraft({
+  // The given tools are put on the stored side as well: the first save of
+  // a bot from before every bot had them is not an edit of its author's.
+  const existingSent = normalizeAgentDraft({
     name: existing.name,
     instructions: existing.instructions,
     tools: existing.tools,
@@ -200,6 +207,7 @@ export async function saveAgent(
     canAskQuestions: existing.canAskQuestions,
     allowedActions: existing.allowedActions,
   });
+  const existingNormalized = { ...existingSent, ...withGiven(existingSent, tools) };
   const describedChanged =
     existingNormalized.name !== normalized.name ||
     existingNormalized.instructions !== normalized.instructions ||

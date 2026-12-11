@@ -5,6 +5,10 @@
  * bot's after a reload; press its card and its dialog opens; remove it,
  * save, and it is gone), and the tab and its dialogs fit a phone.
  *
+ * Then "Can also · Browse the web", the one capability with a switch:
+ * on, saved, and still on after a reload, with none of what every bot is
+ * given showing up as a connector or as something lost.
+ *
  * A new bot has no connectors, so the tab starts empty and says so. Which
  * connectors "Add a connector" offers depends on what this server has
  * connected; the spec takes the first one offered, whichever it is.
@@ -79,6 +83,23 @@ test('a bot’s connectors: add one, save, remove it again', async ({
     await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
   ).toBeLessThanOrEqual(0);
   await dialog.getByRole('button', { name: 'Done' }).click();
+
+  // Renkei's own tools are not connectors. Every bot has cards, its
+  // owner's memory and its files without their being drawn; the browser
+  // is the one switch, and it holds through a save.
+  const browser = main.getByRole('switch', { name: 'Browse the web' });
+  await expect(browser).toHaveAttribute('aria-checked', 'false');
+  await browser.click();
+  const switched = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/agents/${agentId}`) && response.request().method() === 'PUT'
+  );
+  await bar.getByRole('button', { name: 'Save' }).click();
+  expect((await switched).status()).toBe(200);
+  await page.reload();
+  await expect(browser).toHaveAttribute('aria-checked', 'true');
+  await expect(main.getByText('No longer available')).toHaveCount(0);
+  await hydrated(page);
 
   // The card is the way in to the connector's own permissions.
   await card.getByRole('button', { name: `${label}: change what it may do` }).click();

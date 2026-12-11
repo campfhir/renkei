@@ -91,10 +91,16 @@ test('new bot: name it, say its job, add it to the team', async ({
     name,
     enabled: true,
     canAskQuestions: true,
-    allowedActions: [],
     teammates: [teammateId],
     triggers: [],
   });
+  // It asks before every change of its author's choosing; the only actions
+  // it runs unasked are the ones every bot is given, which include its cards.
+  const unasked: unknown = agent.allowedActions;
+  expect(unasked).toContain('card_create');
+  expect(
+    Array.isArray(unasked) ? unasked.filter((tool) => !/^(card|sandbox)_/.test(String(tool))) : null
+  ).toEqual([]);
   expect(String(agent.instructions).trim()).not.toBe('');
 });
 

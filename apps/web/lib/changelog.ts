@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: "Renkei's own tools are no longer listed as a bot's connectors",
+        detail:
+          'Every bot can now leave you a card on Home, read what Renkei remembers about you and work with files, without anything to switch on; these no longer appear under What it may do. Browsing the web is the one capability you decide, with a switch under Can also. The tools that edit bots, read the activity log, run bulk document jobs and show deployments are no longer offered to a bot; one that still holds them lists them as going with its next save.',
+      },
+      {
+        kind: 'changed',
         title:
           "Tasks have names, a bot can wait for a teammate's answer, and what a bot may do is the connectors you add to it",
         detail:

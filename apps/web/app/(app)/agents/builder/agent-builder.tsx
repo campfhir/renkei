@@ -554,7 +554,8 @@ export function AgentBuilder({
                     </p>
                   </label>
                 </div>
-                <fieldset>
+                {/* A fieldset is as wide as its longest row unless told otherwise. */}
+                <fieldset className="min-w-0">
                   <legend className="text-sm font-medium">Runs without asking</legend>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {allowedActionsNote(actApprovalPolicy)}

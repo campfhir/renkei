@@ -42,6 +42,7 @@ import {
 } from '@renkei/agents';
 import { isRecord, isString } from '@renkei/guards';
 import { ACT_OUTCOMES } from '@renkei/tool-outcomes';
+import { platformStanding } from '@/lib/agents/platform-tools';
 import { savePayloadOf, type AgentSaveBody } from '@/lib/agents/save-payload';
 import type { StoredAgent } from '@/lib/agents/store';
 import { CONNECTOR_CATALOG, connectorEntryFor } from '@/lib/connector-catalog';
@@ -128,6 +129,8 @@ export type PermissionsAction =
   | { type: 'presetChosen'; connector: string; preset: Preset }
   /** "Remove" in a connector's dialog: everything of it off, and the dialog shut. */
   | { type: 'connectorRemoved'; connector: string }
+  /** The "Browse the web" switch: all of the browser's tools, or none. */
+  | { type: 'browserSet'; on: boolean }
   | { type: 'groupSet'; group: string; level: ToolLevel }
   | { type: 'toolSet'; name: string; level: ToolLevel }
   /** "Be more exact" on a card: its kinds and tools open in a dialog. */
@@ -236,17 +239,29 @@ export const LEVEL_LABEL: Record<GroupLevel, string> = {
 };
 
 /**
- * The owner's tools a bot can be given. A tool only a card's buttons call
- * and a card that stands in for a tool are not: a bot has no card to press
- * (the builder's picker leaves the same two out). Trimmed to what the
- * panel reads, since the list is sent to the browser.
+ * The key the browser's tools are held under. Not a connector: the tab
+ * draws it as one switch, "Browse the web", under the bot's connectors.
+ */
+export const BROWSER_CAPABILITY = 'renkei-browser';
+
+/**
+ * The owner's tools this tab sets on a bot: its connectors' tools, and
+ * the browser's under `BROWSER_CAPABILITY`. Renkei's own tools that
+ * every bot has, and the ones no bot is offered, are not among them
+ * (lib/agents/platform-tools.ts). Nor is a tool only a card's buttons
+ * call, or a card that stands in for a tool: a bot has no card to press.
+ * Trimmed to what the panel reads, since the list is sent to the browser.
  */
 export function offeredToBot(
   tools: readonly (CatalogTool & { appOnly: boolean; previewOf: string | null })[]
 ): CatalogTool[] {
-  return tools
-    .filter((tool) => !tool.appOnly && !tool.previewOf)
-    .map(({ name, connector, kind, title }) => ({ name, connector, kind, title }));
+  return tools.flatMap(({ name, connector, kind, title, appOnly, previewOf }) => {
+    const standing = platformStanding(name);
+    if (appOnly || previewOf || standing === 'given' || standing === 'never') return [];
+    return [
+      { name, connector: standing === 'browser' ? BROWSER_CAPABILITY : connector, kind, title },
+    ];
+  });
 }
 
 /** The nearest level to the one asked for that this tool can be at. */
@@ -405,6 +420,13 @@ export function permissionsReducer(
         }),
         exact: null,
       };
+    case 'browserSet':
+      return withLevels(
+        state,
+        state.catalog.filter((tool) => tool.connector === BROWSER_CAPABILITY),
+        // On is on without asking; a tool the organization locks still asks (`fitted`).
+        () => (action.on ? 'allowed' : 'off')
+      );
     case 'groupSet':
       return withLevels(
         state,
@@ -518,6 +540,18 @@ export function onChoices(connector: {
 }
 
 /**
+ * "Browse the web", the one capability with a switch: whether the owner
+ * has a browser to give at all, and whether the bot has any of it.
+ */
+export function browserCapability(state: PermissionsState): { offered: boolean; on: boolean } {
+  const tools = state.catalog.filter((tool) => tool.connector === BROWSER_CAPABILITY);
+  return {
+    offered: tools.length > 0,
+    on: tools.some((tool) => levelOf(state, tool) !== 'off'),
+  };
+}
+
+/**
  * The connectors the bot has: the ones with anything on, as the screen
  * stands. The tab lists these and no others; one taken off leaves the
  * list at once and comes back with Discard.
@@ -573,16 +607,26 @@ function byText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
-/** The tools the bot has that its owner's catalog does not. */
+/**
+ * The tools the bot has that this tab cannot set any more: its owner no
+ * longer has them, or no bot is offered them. What every bot is given is
+ * not among them: it is not this tab's, and stays as it is.
+ */
 function unavailableNames(state: PermissionsState): string[] {
   const known = new Set(state.catalog.map((tool) => tool.name));
-  return state.stored.tools.filter((name) => !known.has(name));
+  return state.stored.tools.filter((name) => !known.has(name) && !isGiven(name));
+}
+
+function isGiven(name: string): boolean {
+  return platformStanding(name) === 'given';
 }
 
 /** The owner's catalog, connector by connector, in the order it first names each. */
 function toolsByConnector(state: PermissionsState): Map<string, CatalogTool[]> {
   const byConnector = new Map<string, CatalogTool[]>();
   for (const tool of state.catalog) {
+    // The browser is a capability with a switch of its own, not a connector.
+    if (tool.connector === BROWSER_CAPABILITY) continue;
     const key = connectorOf(tool);
     byConnector.set(key, [...(byConnector.get(key) ?? []), tool]);
   }
@@ -843,21 +887,24 @@ function toolsToSave(state: PermissionsState): string[] {
   const on = new Set(
     state.catalog.filter((tool) => levelOf(state, tool) !== 'off').map((tool) => tool.name)
   );
-  const kept = state.stored.tools.filter((name) => on.has(name));
+  // What every bot is given goes back as it came (lib/agents/platform-tools.ts).
+  const kept = state.stored.tools.filter((name) => on.has(name) || isGiven(name));
   const had = new Set(kept);
   return [...kept, ...[...on].filter((name) => !had.has(name))];
 }
 
 function allowedToSave(state: PermissionsState): string[] {
-  return state.catalog
-    .filter((tool) => tool.kind === 'act' && levelOf(state, tool) === 'allowed')
-    .map((tool) => tool.name)
-    .sort();
+  return [
+    ...state.catalog
+      .filter((tool) => tool.kind === 'act' && levelOf(state, tool) === 'allowed')
+      .map((tool) => tool.name),
+    ...state.stored.allowedActions.filter(isGiven),
+  ].sort();
 }
 
-/** How many tools the bot would have after a save. */
+/** How many tools of its author's choosing the bot would have after a save: the cap counts those. */
 export function selectedCount(state: PermissionsState): number {
-  return toolsToSave(state).length;
+  return toolsToSave(state).filter((name) => !isGiven(name)).length;
 }
 
 /** Why Save is off for having too much switched on; null while it fits. */

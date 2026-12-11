@@ -20,6 +20,12 @@
  * this bot" offers the connectors its job calls for and it does not
  * have, one press each.
  *
+ * Renkei's own tools are not connectors and are not listed as such
+ * (lib/agents/platform-tools.ts). Every bot can leave its owner a card,
+ * read what Renkei remembers about them and work with files, with
+ * nothing to switch. The one capability an owner decides is under the
+ * grid: "Can also · Browse the web", a switch.
+ *
  * Nothing is saved per press: adding one connector moves many tools, so
  * the edits wait in a bar at the foot of the page ("6 changes · Save ·
  * Discard"). A connector removed leaves the grid at once and comes back
@@ -37,6 +43,7 @@ import {
   Button,
   Input,
   Notice,
+  Switch,
   buttonClass,
   cardClass,
   chipClass,
@@ -53,6 +60,7 @@ import {
   OTHER_CONNECTOR,
   addableConnectors,
   botConnectors,
+  browserCapability,
   canSave,
   changeCount,
   changesLine,
@@ -531,6 +539,7 @@ export default function PermissionsPanel({
     () => (canEdit && !tree.searching ? addable.filter((entry) => entry.reason !== null) : []),
     [canEdit, tree.searching, addable]
   );
+  const browser = useMemo(() => browserCapability(state), [state]);
   const overCap = overCapMessage(state);
   const note = policyNote(actApprovalPolicy);
   const nothingToShow = connectors.length === 0 && tree.unavailable.length === 0;
@@ -618,6 +627,31 @@ export default function PermissionsPanel({
         </div>
       ) : null}
 
+      {browser.offered ? (
+        <section aria-labelledby="permissions-can-also" className={cardClass()}>
+          <h3 id="permissions-can-also" className="text-sm font-semibold">
+            Can also
+          </h3>
+          <div className="mt-2 flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">Browse the web</div>
+              <div className={`text-xs ${muted}`}>
+                Opens pages in a browser of its own, reads them and fetches files from them.
+              </div>
+            </div>
+            {canEdit ? (
+              <Switch
+                checked={browser.on}
+                label="Browse the web"
+                onChange={(on) => dispatch({ type: 'browserSet', on })}
+              />
+            ) : (
+              <Badge tone={browser.on ? 'green' : 'neutral'}>{browser.on ? 'On' : 'Off'}</Badge>
+            )}
+          </div>
+        </section>
+      ) : null}
+
       {exact ? <ExactDialog connector={exact} editable={canEdit} dispatch={dispatch} /> : null}
       {state.adding && canEdit ? (
         <AddDialog search={state.addSearch} connectors={offered} dispatch={dispatch} />
@@ -631,8 +665,8 @@ export default function PermissionsPanel({
             </h3>
             <p className={`text-xs ${muted}`}>
               {canEdit
-                ? 'These are no longer available to this bot’s owner and will be removed when you save.'
-                : 'These are no longer available to this bot’s owner.'}
+                ? 'These are no longer offered to bots, or no longer available to this bot’s owner, and will be removed when you save.'
+                : 'These are no longer offered to bots, or no longer available to this bot’s owner.'}
             </p>
           </div>
           <ul className="divide-y divide-gray-100 border-t border-gray-200 dark:divide-gray-900 dark:border-gray-800">
