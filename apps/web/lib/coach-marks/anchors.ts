@@ -16,7 +16,7 @@ export const COACH_ANCHORS = [
   'nav-menu-button',
   /** The search box in the top bar (Ctrl/⌘ K). */
   'nav-search',
-  /** The places in the menu column: Home, Chats, Agents, Library, Projects, Code. */
+  /** The places in the menu column: Home, New chat, Agents, Library, Projects, Code. */
   'nav-workspace',
   /** The person's recent chats in the menu column. */
   'nav-chat',

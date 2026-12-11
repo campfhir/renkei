@@ -17,7 +17,6 @@ import { shouldRefreshOnReturn, type ReturnEvent } from './chat/_components/chat
 import { OmniSearch, type OmniPage } from './omni-search';
 import { GlobalShortcuts } from './global-shortcuts';
 import {
-  NEW_CHAT,
   accountPlaces,
   columnPlaces,
   countText,
@@ -26,7 +25,7 @@ import {
   type NavFacts,
 } from './nav.model';
 import { scrollToHash } from '@/lib/hash-scroll';
-import { buttonClass, countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
+import { countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 interface NavProps {
   /** Display name from the identity spine, falling back to email/subject. */
@@ -239,24 +238,17 @@ export default function AppNav({
 
   const menu = (
     <>
-      <Link
-        href={NEW_CHAT.href}
-        // Opening it creates a chat; only a click may do that.
-        prefetch={false}
-        className={`${buttonClass('secondary')} mb-2 flex shrink-0 items-center justify-center gap-1.5`}
-      >
-        <Icon path={ICONS[NEW_CHAT.icon]} className="h-4 w-4" strokeWidth={2.2} />
-        {NEW_CHAT.label}
-      </Link>
-      <ul className="mb-3 shrink-0 space-y-0.5" {...anchors['nav-workspace']}>
+      <ul className="mb-4 shrink-0 space-y-1" {...anchors['nav-workspace']}>
         {places.map((place) => {
           const here = isHere(place, pathname);
           return (
             <li key={place.href}>
               <Link
                 href={place.href}
+                // A row that makes something is opened by a press alone.
+                prefetch={place.creates ? false : undefined}
                 aria-current={here ? 'page' : undefined}
-                className={`flex min-w-0 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm ${
+                className={`flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm ${
                   here
                     ? 'bg-blue-50 font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
                     : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-900'
@@ -289,7 +281,13 @@ export default function AppNav({
           not (nav-chat-scroll.spec.ts).
       */}
       {chats ? (
-        <div className="mb-3 flex min-h-[13rem] flex-1 flex-col" {...anchors['nav-chat']}>
+        <div
+          className="mb-3 flex min-h-[14.5rem] flex-1 flex-col border-t border-gray-200 pt-3 dark:border-gray-800"
+          {...anchors['nav-chat']}
+        >
+          <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Recent chats
+          </p>
           <ChatList data={chats} />
         </div>
       ) : null}
@@ -324,10 +322,14 @@ export default function AppNav({
           <span className="h-0.5 w-5 rounded bg-gray-700 dark:bg-gray-300" />
         </button>
 
-        {/* The mark and name make room for the search on a phone. */}
-        <Link href={`/`} className="hidden items-center gap-2 font-semibold tracking-tight sm:flex">
+        {/* The mark leads home at any width; its name makes room for the search on a phone. */}
+        <Link
+          href={`/`}
+          aria-label="Renkei"
+          className="flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+        >
           <RenkeiMark className="h-6 w-6 shrink-0" />
-          Renkei
+          <span className="hidden sm:inline">Renkei</span>
         </Link>
 
         <OmniSearch
@@ -450,10 +452,10 @@ export default function AppNav({
         }`}
       >
         <div className="mb-4 flex items-center justify-between">
-          <span className="flex items-center gap-2 font-semibold">
+          <Link href={`/`} aria-label="Renkei" className="flex items-center gap-2 font-semibold">
             <RenkeiMark className="h-6 w-6 shrink-0" />
             Renkei
-          </span>
+          </Link>
           <button
             type="button"
             aria-label="Close menu"

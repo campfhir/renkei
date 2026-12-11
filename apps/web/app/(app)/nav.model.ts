@@ -5,7 +5,7 @@
  * finds its pages here. Tested in nav.model.test.ts.
  *
  * The column is the handful of places a person works, in one list with no
- * headings: Home, Chats, Agents, Library, Projects and Code. What a person
+ * headings: Home, New chat, Agents, Library, Projects and Code. What a person
  * sets up or looks back on is behind the avatar. Knowledge, Artifacts and
  * Files are one place, the Library, and each keeps its own address under
  * it (components/library-tabs.tsx moves between them).
@@ -44,6 +44,8 @@ export interface NavPlace {
   icon: NavIcon;
   /** Only the exact path counts: Home, whose prefix is every page. */
   exact?: boolean;
+  /** Opening it makes something (a chat), so only a press may: never fetched ahead. */
+  creates?: boolean;
   /** Paths under `href` that belong to another place, not this one. */
   except?: readonly string[];
   /** Paths elsewhere that are this place too: the Library's three pages. */
@@ -65,8 +67,19 @@ export interface NavFacts {
   toursEnabled: boolean;
 }
 
-/** Starting a chat: the button over the column, and a page the search finds. */
-export const NEW_CHAT: NavPlace = { href: '/chat/new', label: 'New chat', icon: 'plus' };
+/**
+ * Starting a chat: a row of the column, and a page the search finds. It is
+ * the column's one way into chat, in place of a row that opened the most
+ * recent one: the person's chats are listed right under the rows, and a
+ * chat they are in is lit there, so this row is never the page they are on.
+ */
+export const NEW_CHAT: NavPlace = {
+  href: '/chat/new',
+  label: 'New chat',
+  icon: 'plus',
+  exact: true,
+  creates: true,
+};
 
 const CHANGES_HREF = '/changes';
 
@@ -113,13 +126,7 @@ function changes(facts: NavFacts): NavPlace {
 export function columnPlaces(facts: NavFacts, pathname: string): NavPlace[] {
   const places: NavPlace[] = [
     { href: '/', label: 'Home', icon: 'home', exact: true },
-    {
-      href: '/chat',
-      label: 'Chats',
-      icon: 'chat',
-      // Under /chat by address, but places of their own.
-      except: ['/chat/projects', '/chat/prompts', '/chat/memory', '/chat/artifacts'],
-    },
+    NEW_CHAT,
     { href: '/agents', label: 'Agents', icon: 'agent' },
     {
       href: '/library',
@@ -188,17 +195,12 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
 }
 
 /**
- * Every place the top bar's search finds by name: the column, New chat,
+ * Every place the top bar's search finds by name: the column,
  * the Library's three pages under the names people know them by, and the
  * account menu. Each address once, the column's wording first.
  */
 export function searchPlaces(facts: NavFacts): NavPlace[] {
-  const all = [
-    ...columnPlaces(facts, '/'),
-    NEW_CHAT,
-    ...LIBRARY_PAGES,
-    ...accountPlaces(facts).flat(),
-  ];
+  const all = [...columnPlaces(facts, '/'), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
   const seen = new Set<string>();
   return all.filter((place) => {
     if (seen.has(place.href)) return false;

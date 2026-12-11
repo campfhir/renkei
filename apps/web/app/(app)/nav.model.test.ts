@@ -27,7 +27,7 @@ const place = (label: string, facts = PERSON, pathname = '/') => {
 
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
-    expect(column(PERSON)).toEqual(['Home', 'Chats', 'Agents', 'Library', 'Projects', 'Code']);
+    expect(column(PERSON)).toEqual(['Home', 'New chat', 'Agents', 'Library', 'Projects', 'Code']);
   });
 
   it('shows an operator the same six while no change waits for approval', () => {
@@ -58,11 +58,15 @@ describe('which row a path is on', () => {
     expect(on('Home', '/agents')).toBe(false);
   });
 
-  it('is Chats on a chat, and not on the places that share its address', () => {
-    expect(on('Chats', '/chat/abc')).toBe(true);
-    for (const path of ['/chat/projects/1', '/chat/prompts', '/chat/memory', '/chat/artifacts']) {
-      expect(on('Chats', path)).toBe(false);
+  it('is never New chat: a chat the person is in is lit in their list of chats', () => {
+    for (const path of ['/chat/abc', '/chat/projects/1', '/chat/memory', '/chat/artifacts']) {
+      expect(on('New chat', path)).toBe(false);
     }
+  });
+
+  it('marks New chat as a press that makes something, so it is never fetched ahead', () => {
+    expect(place('New chat').creates).toBe(true);
+    expect(place('Home').creates).toBeUndefined();
   });
 
   it('is Library on its own address and on Knowledge, Artifacts and Files', () => {
