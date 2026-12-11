@@ -135,7 +135,11 @@ test('the bots page shows who is waiting for you and who is working, and opens t
     const askingBox = await askingCard.boundingBox();
     const idleBox = await idleCard.boundingBox();
     expect(askingBox && idleBox && askingBox.x === idleBox.x).toBe(true);
-    await expect(askingCard.getByRole('link', { name: 'Message' })).toBeInViewport({ ratio: 0 });
+    // The card may sit under the fold on a phone: bring it up, and its
+    // button is on the screen, not off to the side.
+    const message = askingCard.getByRole('link', { name: 'Message' });
+    await message.scrollIntoViewIfNeeded();
+    await expect(message).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
