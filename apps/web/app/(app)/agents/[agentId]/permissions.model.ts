@@ -126,6 +126,8 @@ export interface PermissionsState {
 
 export type PermissionsAction =
   | { type: 'presetChosen'; connector: string; preset: Preset }
+  /** "Remove" in a connector's dialog: everything of it off, and the dialog shut. */
+  | { type: 'connectorRemoved'; connector: string }
   | { type: 'groupSet'; group: string; level: ToolLevel }
   | { type: 'toolSet'; name: string; level: ToolLevel }
   /** "Be more exact" on a card: its kinds and tools open in a dialog. */
@@ -394,6 +396,15 @@ export function permissionsReducer(
         (tool) => asked[tool.kind]
       );
     }
+    case 'connectorRemoved':
+      return {
+        ...permissionsReducer(state, {
+          type: 'presetChosen',
+          connector: action.connector,
+          preset: 'off',
+        }),
+        exact: null,
+      };
     case 'groupSet':
       return withLevels(
         state,

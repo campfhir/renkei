@@ -925,6 +925,18 @@ describe('adding and taking off connectors', () => {
     expect(botConnectors(permissionTree(back)).map((node) => node.label)).toEqual(['Jira']);
   });
 
+  it('Remove in a connector’s dialog takes it off the list and shuts the dialog', () => {
+    const open = permissionsReducer(start({ tools: ['jira_search'] }), {
+      type: 'exactOpened',
+      connector: 'jira',
+    });
+    expect(exactConnector(open)?.label).toBe('Jira');
+    const removed = permissionsReducer(open, { type: 'connectorRemoved', connector: 'jira' });
+    expect(exactConnector(removed)).toBeNull();
+    expect(botConnectors(permissionTree(removed))).toEqual([]);
+    expect(changeCount(removed)).toBeGreaterThan(0);
+  });
+
   it('the dialog finds a connector by name, whatever the tab’s own search says, and forgets what was typed when it closes', () => {
     let state = start({ tools: [] });
     state = permissionsReducer(state, { type: 'searchChanged', value: 'zzz' });

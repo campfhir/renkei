@@ -4,16 +4,17 @@
  * The "What it may do" tab of a bot: what it has access to, and no more.
  * A bot starts with access to nothing; "Add a connector" opens the
  * connectors its owner has and it lacks, the ones its job calls for
- * first, and "Remove" on a card takes one away again. So the tab reads
+ * first, and "Remove" in a connector's dialog takes one away again. So the tab reads
  * as a short list ("Has access to: Jira, Outlook") however many
  * connectors the organization has.
  *
  * A connector is added at the most it offers: the bot is given it to
  * work with it. Each is a card, two across where the tab's column has
- * the room and one on a phone, that names the connector and says how far
- * the bot goes with it. Pressing the card opens the connector in a
+ * the room and one on a phone, that only names the connector, so the
+ * cards are all one height. Pressing the card opens the connector in a
  * dialog. Its top line is the one permission for all of it — Read only,
- * Ask to modify, Automatically modify — and under that each kind
+ * Ask to modify, Automatically modify — with Remove beside it, and
+ * under that each kind
  * ("Look things up", "Emails", "Meetings") has its own choice, with
  * "Show the tools" for a single tool. Above the grid, "Suggested for
  * this bot" offers the connectors its job calls for and it does not
@@ -234,7 +235,7 @@ function ConnectorMark({ connector }: { connector: { key: string; label: string 
   );
 }
 
-/** How far the bot goes with a connector, as a badge: what its card says. */
+/** How far the bot goes with a connector, as a badge, where it cannot be changed. */
 function PresetBadge({ connector }: { connector: ConnectorNode }) {
   const shown = connector.presets.find((entry) => entry.preset === connector.preset);
   return <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>;
@@ -282,12 +283,14 @@ function PresetWays({
 }
 
 /**
- * One of the bot's connectors in the grid: its mark, its name, how far
- * the bot goes with it and the press that takes it away. The whole card
- * is the way in to its dialog (the name is the button, stretched over
- * the card; Remove sits above it). While a search has found tools of its
- * own they are listed inside it, and the card takes the whole row to
- * have the room.
+ * One of the bot's connectors in the grid: its mark and its name, on one
+ * line, so every card is the same height. A name too long for the card
+ * is cut short; hovering shows all of it, and so does the dialog, which
+ * the whole card opens (the name is the button, stretched over the
+ * card). How far the bot goes with the connector, and the press that
+ * takes it away, are in that dialog. While a search has found tools of
+ * its own they are listed inside the card, which then says where the
+ * connector stands and takes the whole row to have the room.
  */
 function ConnectorCard({
   connector,
@@ -307,46 +310,28 @@ function ConnectorCard({
           : 'focus-within:border-blue-400 hover:border-blue-400 dark:focus-within:border-blue-500 dark:hover:border-blue-500'
       }`}
     >
-      <div className="flex items-center gap-3 pt-3">
+      <div className="flex items-center gap-3 py-3">
         <ConnectorMark connector={connector} />
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold break-words">
-            {connector.inline ? (
-              connector.label
-            ) : (
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-label={`${connector.label}: ${editable ? 'change' : 'see'} what it may do`}
-                onClick={() => dispatch({ type: 'exactOpened', connector: connector.key })}
-                className="text-left after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
-              >
-                {connector.label}
-              </button>
-            )}
-          </h3>
-        </div>
-        {/* A search that hides some of its tools leaves the card only saying where it stands. */}
-        {connector.inline || !editable ? null : (
-          <Button
-            variant="quiet"
-            size="sm"
-            className="relative"
-            aria-label={`Remove ${connector.label}`}
-            onClick={() =>
-              dispatch({ type: 'presetChosen', connector: connector.key, preset: 'off' })
-            }
-          >
-            Remove
-          </Button>
-        )}
-        {connector.inline ? null : (
+        <h3 className="min-w-0 flex-1 truncate font-semibold" title={connector.label}>
+          {connector.inline ? (
+            connector.label
+          ) : (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`${connector.label}: ${editable ? 'change' : 'see'} what it may do`}
+              onClick={() => dispatch({ type: 'exactOpened', connector: connector.key })}
+              className="max-w-full truncate text-left align-bottom after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
+            >
+              {connector.label}
+            </button>
+          )}
+        </h3>
+        {connector.inline ? (
+          <PresetBadge connector={connector} />
+        ) : (
           <Icon path={ICONS.chevron} className="h-4 w-4 shrink-0 text-gray-400" />
         )}
-      </div>
-      {/* Under the name, in line with it: the mark's width and the gap. */}
-      <div className="pt-1 pb-3 pl-10">
-        <PresetBadge connector={connector} />
       </div>
       {connector.inline
         ? connector.groups.map((group) => (
@@ -385,8 +370,18 @@ function ExactDialog({
       <div className="space-y-2 pb-4">
         <h4 className="text-sm font-semibold">With {connector.label}, this bot may</h4>
         {editable ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <PresetWays connector={connector} dispatch={dispatch} />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <PresetWays connector={connector} dispatch={dispatch} />
+            </div>
+            <Button
+              variant="danger"
+              size="sm"
+              aria-label={`Remove ${connector.label}`}
+              onClick={() => dispatch({ type: 'connectorRemoved', connector: connector.key })}
+            >
+              Remove
+            </Button>
           </div>
         ) : (
           <PresetBadge connector={connector} />
@@ -567,7 +562,7 @@ export default function PermissionsPanel({
         <h2 className="text-lg font-semibold">Has access to</h2>
         <p className={`mt-0.5 text-sm ${muted}`}>
           {canEdit
-            ? 'What this bot can reach. Press one to choose whether it only reads, asks before it modifies anything, or modifies on its own.'
+            ? 'What this bot can reach. Press one to choose whether it only reads, asks before it modifies anything, or modifies on its own, or to remove it.'
             : 'What this bot can reach, and whether it only reads, asks before it modifies anything, or modifies on its own.'}
         </p>
       </div>

@@ -87,10 +87,11 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   expect(
     await exact.evaluate((element) => element.scrollWidth - element.clientWidth)
   ).toBeLessThanOrEqual(0);
-  await exact.getByRole('button', { name: 'Done' }).click();
 
-  // Remove it: off the list at once, and for good once saved.
-  await card.getByRole('button', { name: `Remove ${label}` }).click();
+  // Remove is in there: the dialog shuts, and it is off the list at once,
+  // for good once saved.
+  await exact.getByRole('button', { name: `Remove ${label}` }).click();
+  await expect(exact).toBeHidden();
   await expect(card).toHaveCount(0);
   const removed = page.waitForResponse(
     (response) =>
