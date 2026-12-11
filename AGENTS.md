@@ -209,6 +209,8 @@ that component's (a link that reads as a button takes
   secondary, danger (red outline), dangerSolid (the confirming press),
   quiet. `IconButton` / `iconButtonClass(size)` for a press with no words;
   it requires a `label`. `chipClass()` for a pill that is pressed.
+  `Switch` / `switchClass(checked)` for one thing that is on or off; it
+  requires a `label`.
 - **Fields** — `Input`, `Select`, `Textarea`, `Field` / `fieldClass(size, fit)`.
   `MultiSelect` narrows by several of a handful of options: what is chosen
   sits in the box as pills, the list under it ticks options on and off, and
