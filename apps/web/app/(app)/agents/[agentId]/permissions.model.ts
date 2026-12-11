@@ -110,6 +110,10 @@ export interface PermissionsState {
   /** The kinds opened to their tools, by `GroupNode.key`. */
   openGroups: string[];
   search: string;
+  /** The "Add a connector" dialog is open. */
+  adding: boolean;
+  /** What is typed in that dialog to find a connector by name. */
+  addSearch: string;
   saving: boolean;
   /** Why the last save was refused, one line each; empty when it was not. */
   issues: string[];
@@ -122,6 +126,10 @@ export type PermissionsAction =
   /** "Be more exact" on a card: its kinds and tools open in a dialog. */
   | { type: 'exactOpened'; connector: string }
   | { type: 'exactClosed' }
+  /** "Add a connector": the ones the bot does not have open in a dialog. */
+  | { type: 'addOpened' }
+  | { type: 'addClosed' }
+  | { type: 'addSearchChanged'; value: string }
   | { type: 'groupToggled'; group: string }
   | { type: 'searchChanged'; value: string }
   | { type: 'discarded' }
@@ -273,6 +281,8 @@ export function initPermissions(props: PermissionsProps): PermissionsState {
     exact: null,
     openGroups: [],
     search: '',
+    adding: false,
+    addSearch: '',
     saving: false,
     issues: [],
   };
@@ -382,6 +392,12 @@ export function permissionsReducer(
       return { ...state, exact: action.connector };
     case 'exactClosed':
       return { ...state, exact: null };
+    case 'addOpened':
+      return { ...state, adding: true, addSearch: '' };
+    case 'addClosed':
+      return { ...state, adding: false, addSearch: '' };
+    case 'addSearchChanged':
+      return { ...state, addSearch: action.value };
     case 'groupToggled':
       return { ...state, openGroups: toggled(state.openGroups, action.group) };
     case 'searchChanged':
@@ -455,6 +471,68 @@ function presetChoices(
       : []),
     ...(shown === 'custom' ? [{ preset: 'custom' as const, label: 'Custom' }] : []),
   ];
+}
+
+/**
+ * The ways a connector can be on, in the order its control offers them:
+ * what its switch turns on is the first, the most careful one.
+ */
+export function onChoices(connector: {
+  presets: readonly { preset: Preset; label: string }[];
+}): { preset: Preset; label: string }[] {
+  return connector.presets.filter((entry) => entry.preset !== 'off' && entry.preset !== 'custom');
+}
+
+/**
+ * The connectors the bot has: the ones with anything on, as the screen
+ * stands. The tab lists these and no others; one taken off leaves the
+ * list at once and comes back with Discard.
+ */
+export function botConnectors(tree: { connectors: ConnectorNode[] }): ConnectorNode[] {
+  return tree.connectors.filter((connector) => connector.preset !== 'off');
+}
+
+/** A connector the bot does not have, as "Add a connector" offers it. */
+export interface AddableConnector {
+  key: string;
+  label: string;
+  /** Why the bot's job calls for it, when it does; those come first. */
+  reason: string | null;
+  /** What adding it turns on: the most careful way it can be on. */
+  preset: Preset;
+  presetLabel: string;
+}
+
+/**
+ * What "Add a connector" lists: every connector the bot has nothing on
+ * from, narrowed by what is typed there (not by the tab's own search).
+ * The ones its job calls for first, then the rest by name.
+ */
+export function addableConnectors(state: PermissionsState): AddableConnector[] {
+  const query = state.addSearch.trim().toLowerCase();
+  const reasons = new Map(
+    suggestedConnectors(state).map((suggestion) => [suggestion.key, suggestion.reason])
+  );
+  return permissionTree({ ...state, search: '' })
+    .connectors.flatMap((connector) => {
+      const first = onChoices(connector)[0];
+      if (connector.preset !== 'off' || !first) return [];
+      if (query && !connector.label.toLowerCase().includes(query)) return [];
+      return [
+        {
+          key: connector.key,
+          label: connector.label,
+          reason: reasons.get(connector.key) ?? null,
+          preset: first.preset,
+          presetLabel: first.label,
+        },
+      ];
+    })
+    .sort(
+      (left, right) =>
+        Number(right.reason !== null) - Number(left.reason !== null) ||
+        byText(left.label, right.label)
+    );
 }
 
 function byText(left: string, right: string): number {

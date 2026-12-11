@@ -11,8 +11,11 @@ import {
   changeCount,
   changesLine,
   exactConnector,
+  addableConnectors,
+  botConnectors,
   initPermissions,
   offeredToBot,
+  onChoices,
   overCapMessage,
   permissionTree,
   permissionsReducer,
@@ -849,5 +852,72 @@ describe('what the organization requires', () => {
     expect(policyNote('off')).toBeNull();
     expect(policyNote('all')).toContain('Allowed works like Ask first');
     expect(policyNote('externally_triggered')).toContain('still asks first');
+  });
+});
+
+describe('adding and taking off connectors', () => {
+  it('lists only the connectors the bot has; the others are offered under Add a connector', () => {
+    const state = start({ tools: ['jira_search'] });
+    expect(botConnectors(permissionTree(state)).map((node) => node.label)).toEqual(['Jira']);
+    expect(addableConnectors(state).map((entry) => entry.label)).toContain('Outlook');
+    expect(addableConnectors(state).map((entry) => entry.label)).not.toContain('Jira');
+  });
+
+  it('adding one turns it on the most careful way, and it moves from the offer to the list', () => {
+    const state = start({ tools: ['jira_search'] });
+    const outlook = addableConnectors(state).find((entry) => entry.label === 'Outlook');
+    if (!outlook) throw new Error('Outlook is not offered');
+    expect(outlook.preset).toBe('look');
+    const added = permissionsReducer(state, {
+      type: 'presetChosen',
+      connector: outlook.key,
+      preset: outlook.preset,
+    });
+    expect(botConnectors(permissionTree(added)).map((node) => node.label)).toEqual([
+      'Jira',
+      'Outlook',
+    ]);
+    expect(addableConnectors(added).map((entry) => entry.label)).not.toContain('Outlook');
+    expect(changeCount(added)).toBeGreaterThan(0);
+  });
+
+  it('taking one off leaves the list at once, and Discard brings it back', () => {
+    const state = start({ tools: ['jira_search'] });
+    const removed = permissionsReducer(state, {
+      type: 'presetChosen',
+      connector: 'jira',
+      preset: 'off',
+    });
+    expect(botConnectors(permissionTree(removed))).toEqual([]);
+    expect(addableConnectors(removed).map((entry) => entry.label)).toContain('Jira');
+    const back = permissionsReducer(removed, { type: 'discarded' });
+    expect(botConnectors(permissionTree(back)).map((node) => node.label)).toEqual(['Jira']);
+  });
+
+  it('the dialog finds a connector by name, whatever the tab’s own search says, and forgets what was typed when it closes', () => {
+    let state = start({ tools: [] });
+    state = permissionsReducer(state, { type: 'searchChanged', value: 'zzz' });
+    state = permissionsReducer(state, { type: 'addOpened' });
+    expect(state.adding).toBe(true);
+    state = permissionsReducer(state, { type: 'addSearchChanged', value: 'outl' });
+    expect(addableConnectors(state).map((entry) => entry.label)).toEqual(['Outlook']);
+    state = permissionsReducer(state, { type: 'addClosed' });
+    expect(state.adding).toBe(false);
+    expect(state.addSearch).toBe('');
+  });
+});
+
+describe('a connector’s switch', () => {
+  it('turns on the most careful way first, and never offers Off or Custom as a way to be on', () => {
+    expect(
+      onChoices({
+        presets: [
+          { preset: 'off', label: 'Off' },
+          { preset: 'look', label: 'Look only' },
+          { preset: 'look-ask', label: 'Look, and ask before changing' },
+          { preset: 'custom', label: 'Custom' },
+        ],
+      }).map((entry) => entry.preset)
+    ).toEqual(['look', 'look-ask']);
   });
 });

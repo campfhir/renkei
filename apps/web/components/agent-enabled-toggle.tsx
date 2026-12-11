@@ -14,6 +14,7 @@
  */
 
 import { useState } from 'react';
+import { Switch } from '@renkei/ui';
 import { useRefresh } from '@/lib/use-refresh';
 import type { StoredAgent } from '@/lib/agents/store';
 import { sendJsonFull } from '@/lib/fetch-json';
@@ -42,24 +43,12 @@ export default function AgentEnabledToggle({
   };
 
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={agent.enabled}
-      aria-label={agent.enabled ? 'Turn bot off' : 'Turn bot on'}
+    <Switch
+      checked={agent.enabled}
+      label={agent.enabled ? 'Turn bot off' : 'Turn bot on'}
       title={agent.enabled ? 'On — click to turn off' : 'Off — click to turn on'}
       disabled={busy || pending}
-      onClick={toggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-        agent.enabled ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-700'
-      }`}
-    >
-      <span
-        className={`inline-block transform rounded-full bg-white shadow transition-transform ${
-          agent.enabled ? 'translate-x-6' : 'translate-x-1'
-        }`}
-        style={{ height: '1.125rem', width: '1.125rem' }}
-      />
-    </button>
+      onChange={() => void toggle()}
+    />
   );
 }

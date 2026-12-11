@@ -18,6 +18,7 @@ import {
   MultiSelect,
   Notice,
   Select,
+  Switch,
   badgeClass,
   badgeToneClass,
   buttonClass,
@@ -251,5 +252,19 @@ describe('a multi-select box', () => {
     expect(markup).toContain(chipClass());
     expect(markup).toContain('placeholder="Add a source"');
     expect(markup).not.toContain('aria-label="Remove Jira"');
+  });
+});
+
+describe('Switch', () => {
+  it('says what it switches and where it stands, and does not submit a form', () => {
+    const on = html(<Switch checked label="Jira for this bot" onChange={() => {}} />);
+    expect(on).toContain('role="switch"');
+    expect(on).toContain('aria-checked="true"');
+    expect(on).toContain('aria-label="Jira for this bot"');
+    expect(on).toContain('type="button"');
+    expect(on).toContain('bg-green-500');
+    const off = html(<Switch checked={false} label="Jira for this bot" onChange={() => {}} />);
+    expect(off).toContain('aria-checked="false"');
+    expect(off).not.toContain('bg-green-500');
   });
 });

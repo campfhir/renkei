@@ -1,28 +1,31 @@
 'use client';
 
 /**
- * The "What it may do" tab of a bot: everything its owner could let it
- * use, in three levels — what is connected, a kind of thing under that,
- * and a single tool — so most people make four choices in place of
- * thirty and the few who want to be exact still can.
+ * The "What it may do" tab of a bot: the connectors it has, and no
+ * others. A bot starts with none; "Add a connector" opens the ones its
+ * owner has connected and it lacks, the ones its job calls for first,
+ * and "Remove" on a card takes one away again. So the tab reads as a
+ * short list of what this bot can reach, however many connectors the
+ * organization has.
  *
- * There can be dozens of connectors, so they are a grid of cards, two
- * across where the tab's column has the room and one on a phone, the ones
- * the bot uses first. A card has one choice for all of its connector.
- * "Be more exact" opens that connector in a dialog over the grid — its
- * kinds ("Look things up", "Emails", "Meetings"), each with its own
- * choice, and "Show the tools" under a kind — so opening one never pushes
- * the other cards about. Above the grid, "Suggested for this bot" offers
- * the connectors its job calls for and it cannot use yet, one press each.
+ * The bot's connectors are a grid of cards, two across where the tab's
+ * column has the room and one on a phone. A card says how far the bot
+ * goes with its connector — look only, or change things too, asking
+ * first — where the connector offers both. "Be more exact" opens that
+ * connector in a dialog over the grid: its kinds ("Look things up",
+ * "Emails", "Meetings"), each with its own choice, and "Show the tools"
+ * under a kind. Above the grid, "Suggested for this bot" offers the
+ * connectors its job calls for and it does not have, one press each.
  *
- * Nothing is saved per press: one choice at the top moves many tools, so
+ * Nothing is saved per press: adding one connector moves many tools, so
  * the edits wait in a bar at the foot of the page ("6 changes · Save ·
- * Discard"). A suggestion's press is such an edit too.
+ * Discard"). A connector removed leaves the grid at once and comes back
+ * with Discard.
  *
- * What a choice sets, what each card reads, their order, what is
- * suggested and why, the count of changes, the cap and the request are
- * permissions.model.ts's, tested beside it. This file draws the grid,
- * makes the one call and dispatches its answer.
+ * Which connectors the bot has, which are offered and in what order,
+ * what adding one turns on, what each card reads, the count of changes,
+ * the cap and the request are permissions.model.ts's, tested beside it.
+ * This file draws the grid, makes the one call and dispatches its answer.
  */
 
 import { useMemo, useReducer } from 'react';
@@ -31,9 +34,9 @@ import {
   Button,
   Input,
   Notice,
-  Select,
   buttonClass,
   cardClass,
+  chipClass,
   insetClass,
 } from '@renkei/ui';
 import ConnectorIcon from '@/components/connector-icon';
@@ -45,19 +48,22 @@ import { useRefresh } from '@/lib/use-refresh';
 import {
   LEVEL_LABEL,
   OTHER_CONNECTOR,
+  addableConnectors,
+  botConnectors,
   canSave,
   changeCount,
   changesLine,
   exactConnector,
   initPermissions,
+  onChoices,
   overCapMessage,
   permissionTree,
   permissionsReducer,
   policyNote,
   refusalLines,
   saveBody,
-  suggestedConnectors,
   type ActApprovalPolicy,
+  type AddableConnector,
   type BotJob,
   type CatalogTool,
   type ConnectorNode,
@@ -65,7 +71,6 @@ import {
   type GroupNode,
   type PermissionsAction,
   type Preset,
-  type Suggestion,
   type ToolLevel,
   type ToolNode,
 } from './permissions.model';
@@ -79,7 +84,11 @@ function LevelBadge({ level }: { level: GroupLevel }) {
   return <Badge tone={tone}>{LEVEL_LABEL[level]}</Badge>;
 }
 
-/** Off / Ask first / Allowed for a kind or a tool; "Mixed" shows but cannot be chosen. */
+/** The pill of a choice that is the one in force. */
+const PRESSED =
+  'border-blue-600 bg-blue-600 font-medium text-white hover:bg-blue-600 dark:border-blue-500 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-600';
+
+/** Off / Ask first / Allowed for a kind or a tool, as pills; "Mixed" shows but cannot be chosen. */
 function LevelControl({
   label,
   level,
@@ -96,27 +105,19 @@ function LevelControl({
 }) {
   if (!editable) return <LevelBadge level={level} />;
   return (
-    <div className="w-full shrink-0 sm:w-36">
-      <Select
-        uiSize="sm"
-        aria-label={label}
-        value={level}
-        onChange={(event) => {
-          const chosen = options.find((option) => option === event.target.value);
-          if (chosen) onChange(chosen);
-        }}
-      >
-        {level === 'mixed' ? (
-          <option value="mixed" disabled>
-            {LEVEL_LABEL.mixed}
-          </option>
-        ) : null}
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {LEVEL_LABEL[option]}
-          </option>
-        ))}
-      </Select>
+    <div role="group" aria-label={label} className="flex shrink-0 flex-wrap items-center gap-1.5">
+      {level === 'mixed' ? <LevelBadge level="mixed" /> : null}
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={option === level}
+          onClick={() => onChange(option)}
+          className={`${chipClass()} ${option === level ? PRESSED : ''}`}
+        >
+          {LEVEL_LABEL[option]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -231,49 +232,59 @@ function ConnectorMark({ connector }: { connector: { key: string; label: string 
   );
 }
 
-/** The one choice for all of a connector; a badge for a person who can only look. */
-function PresetControl({
-  label,
+/** How far the bot goes with a connector, as a badge, for a person who can look but not change. */
+function PresetBadge({ connector }: { connector: ConnectorNode }) {
+  const shown = connector.presets.find((entry) => entry.preset === connector.preset);
+  return <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>;
+}
+
+/**
+ * How far the bot goes with a connector it has, as pills: look only, or
+ * change things too, asking first. Nothing where the connector has one
+ * way only. Tools set one by one that match neither show as Custom, with
+ * neither pressed.
+ */
+function PresetWays({
   connector,
-  editable,
   dispatch,
 }: {
-  /** What the choice is called for a screen reader; the card and the dialog each have one. */
-  label: string;
   connector: ConnectorNode;
-  editable: boolean;
   dispatch: (action: PermissionsAction) => void;
 }) {
-  const shown = connector.presets.find((entry) => entry.preset === connector.preset);
-  if (!editable) {
-    return <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>;
-  }
+  const ways = onChoices(connector);
   return (
-    <Select
-      uiSize="sm"
-      aria-label={label}
-      value={connector.preset}
-      onChange={(event) => {
-        const chosen = connector.presets.find((entry) => entry.preset === event.target.value);
-        if (chosen) {
-          dispatch({ type: 'presetChosen', connector: connector.key, preset: chosen.preset });
-        }
-      }}
-    >
-      {connector.presets.map((entry) => (
-        <option key={entry.preset} value={entry.preset}>
-          {entry.label}
-        </option>
-      ))}
-    </Select>
+    <>
+      {ways.length > 1 ? (
+        <div
+          role="group"
+          aria-label={`How far it goes with ${connector.label}`}
+          className="flex flex-wrap gap-1.5"
+        >
+          {ways.map((entry) => (
+            <button
+              key={entry.preset}
+              type="button"
+              aria-pressed={entry.preset === connector.preset}
+              onClick={() =>
+                dispatch({ type: 'presetChosen', connector: connector.key, preset: entry.preset })
+              }
+              className={`${chipClass()} ${entry.preset === connector.preset ? PRESSED : ''}`}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {connector.preset === 'custom' ? <Badge tone="blue">Custom</Badge> : null}
+    </>
   );
 }
 
 /**
- * One connector in the grid: its mark, its name, how much of it is on,
- * the one choice and the way in to being exact. While a search has found
- * tools of its own they are listed inside it, and the card takes the
- * whole row to have the room.
+ * One of the bot's connectors in the grid: its mark, its name, the press
+ * that takes it away, how far the bot goes with it and the way in to
+ * being exact. While a search has found tools of its own they are listed
+ * inside it, and the card takes the whole row to have the room.
  */
 function ConnectorCard({
   connector,
@@ -290,29 +301,27 @@ function ConnectorCard({
       className={`${cardClass('none')} min-w-0 px-4 ${connector.inline ? '@xl:col-span-2' : ''}`}
     >
       <div className="space-y-3 py-3">
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3">
           <ConnectorMark connector={connector} />
-          <div className="min-w-0 flex-1">
-            <h3 className="font-semibold break-words">{connector.label}</h3>
-            <div className={`text-xs ${muted}`}>{connector.countLine}</div>
-          </div>
+          <h3 className="min-w-0 flex-1 font-semibold break-words">{connector.label}</h3>
           {/* A search that hides some of its tools leaves the card only saying where it stands. */}
           {connector.inline || !editable ? (
-            <PresetControl label="" connector={connector} editable={false} dispatch={dispatch} />
-          ) : null}
+            <PresetBadge connector={connector} />
+          ) : (
+            <Button
+              variant="quiet"
+              size="sm"
+              aria-label={`Remove ${connector.label}`}
+              onClick={() =>
+                dispatch({ type: 'presetChosen', connector: connector.key, preset: 'off' })
+              }
+            >
+              Remove
+            </Button>
+          )}
         </div>
         {connector.inline ? null : (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            {editable ? (
-              <div className="min-w-0 flex-1 basis-44">
-                <PresetControl
-                  label={`What it may do with ${connector.label}`}
-                  connector={connector}
-                  editable
-                  dispatch={dispatch}
-                />
-              </div>
-            ) : null}
             <button
               type="button"
               aria-haspopup="dialog"
@@ -322,6 +331,11 @@ function ConnectorCard({
             >
               {editable ? 'Be more exact' : 'See each one'}
             </button>
+            {editable ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <PresetWays connector={connector} dispatch={dispatch} />
+              </div>
+            ) : null}
           </div>
         )}
       </div>
@@ -342,9 +356,9 @@ function ConnectorCard({
 }
 
 /**
- * A connector opened to be exact about: the one choice for all of it
- * again, then each kind with its own, and a kind's tools under it. All of
- * the connector, whatever the search box says.
+ * A connector opened to be exact about: how far the bot goes with all of
+ * it again, then each kind with its own choice, and a kind's tools under
+ * it. All of the connector, whatever the search box says.
  */
 function ExactDialog({
   connector,
@@ -357,18 +371,19 @@ function ExactDialog({
 }) {
   const close = () => dispatch({ type: 'exactClosed' });
   return (
-    <Modal title={connector.label} subtitle={connector.countLine} size="lg" onClose={close}>
+    <Modal title={connector.label} size="lg" onClose={close}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
         <div className={`min-w-0 flex-1 basis-48 text-sm ${muted}`}>
           {editable ? 'One choice for all of it, or one for each kind of thing below.' : null}
         </div>
-        <div className={editable ? 'w-full shrink-0 sm:w-64' : 'shrink-0'}>
-          <PresetControl
-            label={`All of ${connector.label}`}
-            connector={connector}
-            editable={editable}
-            dispatch={dispatch}
-          />
+        <div className="shrink-0">
+          {editable ? (
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <PresetWays connector={connector} dispatch={dispatch} />
+            </div>
+          ) : (
+            <PresetBadge connector={connector} />
+          )}
         </div>
       </div>
       {connector.groups.map((group) => (
@@ -390,40 +405,84 @@ function ExactDialog({
   );
 }
 
-/** One suggested connector: why, and the press that turns it on. */
-function SuggestionCard({
-  suggestion,
+/**
+ * A connector the bot does not have, with the press that adds it: a
+ * suggestion above the grid, or a row of "Add a connector". Under its
+ * name is why the bot's job calls for it, or else what adding it turns on.
+ */
+function AddRow({
+  connector,
   dispatch,
 }: {
-  suggestion: Suggestion;
+  connector: AddableConnector;
   dispatch: (action: PermissionsAction) => void;
 }) {
   return (
     <li className={`flex min-w-0 items-center gap-3 px-3 py-2 ${insetClass()}`}>
-      <ConnectorMark connector={suggestion} />
+      <ConnectorMark connector={connector} />
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium break-words">{suggestion.label}</div>
-        <div className={`text-xs ${muted}`}>{suggestion.reason}</div>
+        <div className="text-sm font-medium break-words">{connector.label}</div>
+        <div className={`text-xs ${muted}`}>{connector.reason ?? connector.presetLabel}</div>
       </div>
-      {suggestion.on ? (
-        <Badge tone="green">{suggestion.presetLabel}</Badge>
-      ) : (
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label={`Turn on ${suggestion.label}: ${suggestion.presetLabel}`}
-          onClick={() =>
-            dispatch({
-              type: 'presetChosen',
-              connector: suggestion.key,
-              preset: suggestion.preset,
-            })
-          }
-        >
-          Turn on
-        </Button>
-      )}
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={`Add ${connector.label}: ${connector.presetLabel}`}
+        onClick={() =>
+          dispatch({ type: 'presetChosen', connector: connector.key, preset: connector.preset })
+        }
+      >
+        Add
+      </Button>
     </li>
+  );
+}
+
+/**
+ * "Add a connector": what the bot's owner has connected and the bot does
+ * not have, the ones its job calls for first. It stays open so several
+ * can be added; one that is added leaves the list.
+ */
+function AddDialog({
+  search,
+  connectors,
+  dispatch,
+}: {
+  search: string;
+  connectors: AddableConnector[];
+  dispatch: (action: PermissionsAction) => void;
+}) {
+  const close = () => dispatch({ type: 'addClosed' });
+  return (
+    <Modal title="Add a connector" size="lg" onClose={close}>
+      <div className="@container space-y-3">
+        <Input
+          type="search"
+          aria-label="Find a connector by name"
+          placeholder="Find a connector by name"
+          value={search}
+          onChange={(event) => dispatch({ type: 'addSearchChanged', value: event.target.value })}
+        />
+        {connectors.length > 0 ? (
+          <ul className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
+            {connectors.map((connector) => (
+              <AddRow key={connector.key} connector={connector} dispatch={dispatch} />
+            ))}
+          </ul>
+        ) : (
+          <p className={`text-sm ${muted}`}>
+            {search.trim()
+              ? 'No connector you could add has that in its name.'
+              : 'This bot already has every connector there is to give it.'}
+          </p>
+        )}
+        <div className="flex justify-end border-t border-gray-200 pt-3 dark:border-gray-800">
+          <Button variant="secondary" onClick={close}>
+            Done
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -457,15 +516,27 @@ export default function PermissionsPanel({
   );
   const { refresh, pending } = useRefresh();
   const tree = useMemo(() => permissionTree(state), [state]);
+  const connectors = useMemo(() => botConnectors(tree), [tree]);
   const exact = useMemo(() => exactConnector(state), [state]);
+  const addable = useMemo(() => addableConnectors({ ...state, addSearch: '' }), [state]);
+  const offered = useMemo(() => addableConnectors(state), [state]);
   // An offer to change the bot is for who may, and not in the middle of a search.
   const suggestions = useMemo(
-    () => (canEdit && !tree.searching ? suggestedConnectors(state) : []),
-    [canEdit, tree.searching, state]
+    () => (canEdit && !tree.searching ? addable.filter((entry) => entry.reason !== null) : []),
+    [canEdit, tree.searching, addable]
   );
   const overCap = overCapMessage(state);
   const note = policyNote(actApprovalPolicy);
-  const nothingToShow = tree.connectors.length === 0 && tree.unavailable.length === 0;
+  const nothingToShow = connectors.length === 0 && tree.unavailable.length === 0;
+
+  function nothingLine(): string {
+    if (tree.searching) return 'None of its connectors or tools has that in its name.';
+    if (!canEdit)
+      return 'This bot has no connectors, so it cannot look anything up or change anything.';
+    return addable.length > 0
+      ? 'This bot has no connectors yet. Add one to let it look things up or do things for you.'
+      : 'Nothing is connected yet, so there is nothing to give this bot.';
+  }
 
   async function save() {
     const body = saveBody(state, agent);
@@ -485,28 +556,31 @@ export default function PermissionsPanel({
         <h2 className="text-lg font-semibold">What this bot may do</h2>
         <p className={`mt-0.5 text-sm ${muted}`}>
           {canEdit
-            ? 'One choice for each thing you have connected. Open one only if you want to be more exact.'
-            : 'What it can look up, and what it can change with or without asking first.'}
+            ? 'The connectors this bot has. Add one to let it reach more; remove one and it cannot use it any more.'
+            : 'The connectors it has: what it can look up, and what it can change with or without asking first.'}
         </p>
       </div>
 
       {note ? <Notice tone="info">{note}</Notice> : null}
 
-      <Input
-        type="search"
-        aria-label="Find a tool by name"
-        placeholder="Find a connector or a tool by name"
-        value={state.search}
-        onChange={(event) => dispatch({ type: 'searchChanged', value: event.target.value })}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <Input
+            type="search"
+            aria-label="Find a tool by name"
+            placeholder="Find one of its connectors or tools by name"
+            value={state.search}
+            onChange={(event) => dispatch({ type: 'searchChanged', value: event.target.value })}
+          />
+        </div>
+        {canEdit ? (
+          <Button aria-haspopup="dialog" onClick={() => dispatch({ type: 'addOpened' })}>
+            Add a connector
+          </Button>
+        ) : null}
+      </div>
 
-      {nothingToShow ? (
-        <p className={`${cardClass()} text-sm ${muted}`}>
-          {tree.searching
-            ? 'No connector or tool has that in its name.'
-            : 'Nothing is connected yet, so there is nothing for this bot to use.'}
-        </p>
-      ) : null}
+      {nothingToShow ? <p className={`${cardClass()} text-sm ${muted}`}>{nothingLine()}</p> : null}
 
       {suggestions.length > 0 ? (
         <section aria-labelledby="permissions-suggested" className={cardClass()}>
@@ -514,20 +588,20 @@ export default function PermissionsPanel({
             Suggested for this bot
           </h3>
           <p className={`text-xs ${muted}`}>
-            Its job calls for these and it cannot use them yet. Turning one on waits for Save like
-            any other change.
+            Its job calls for these and it does not have them. Adding one waits for Save like any
+            other change.
           </p>
           <ul className="mt-3 grid grid-cols-1 gap-2 @xl:grid-cols-2">
             {suggestions.map((suggestion) => (
-              <SuggestionCard key={suggestion.key} suggestion={suggestion} dispatch={dispatch} />
+              <AddRow key={suggestion.key} connector={suggestion} dispatch={dispatch} />
             ))}
           </ul>
         </section>
       ) : null}
 
-      {tree.connectors.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
-          {tree.connectors.map((connector) => (
+      {connectors.length > 0 ? (
+        <div className="grid grid-cols-1 items-start gap-3 @xl:grid-cols-2">
+          {connectors.map((connector) => (
             <ConnectorCard
               key={connector.key}
               connector={connector}
@@ -539,6 +613,9 @@ export default function PermissionsPanel({
       ) : null}
 
       {exact ? <ExactDialog connector={exact} editable={canEdit} dispatch={dispatch} /> : null}
+      {state.adding && canEdit ? (
+        <AddDialog search={state.addSearch} connectors={offered} dispatch={dispatch} />
+      ) : null}
 
       {tree.unavailable.length > 0 ? (
         <section aria-labelledby="permissions-unavailable" className={`${cardClass('none')} px-4`}>
