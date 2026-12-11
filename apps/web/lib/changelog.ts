@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: "A bot's usage has a tab of its own, and every bot may ask you a question",
+        detail:
+          "A bot's page has a Usage tab: how many tasks it has done today, this week and so on, with a link to every task, and what they took in tokens and tool calls. These used to sit folded under What it may do. A bot may now always pause to ask you a question; the Can ask me questions box is gone from the editor, and bots that had it off can ask too.",
+      },
+      {
+        kind: 'changed',
         title: "Renkei's own tools are no longer listed as a bot's connectors",
         detail:
           'Every bot can now leave you a card on Home, read what Renkei remembers about you and work with files, without anything to switch on; these no longer appear under What it may do. Browsing the web is the one capability you decide, with a switch under Can also. The tools that edit bots, read the activity log, run bulk document jobs and show deployments are no longer offered to a bot; one that still holds them lists them as going with its next save.',

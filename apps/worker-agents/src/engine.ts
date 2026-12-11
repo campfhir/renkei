@@ -890,7 +890,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
       if (firstStart && run.resumedAt === null) void notifier.runStarted();
 
-      const canAsk = agentRow.canAskQuestions;
+      // Every bot may ask its owner a question; a row from when that was
+      // a choice may still say otherwise, and is not read.
+      const canAsk = true;
       const offered: LlmToolDef[] = [
         FINISH_RUN_DEF,
         ...(actTools.length > 0

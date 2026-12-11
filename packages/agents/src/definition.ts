@@ -146,7 +146,12 @@ export interface AgentDraft {
    * binding over the instructions where the two conflict. Null = none.
    */
   guardrails: string | null;
-  /** Unlocks the free `ask_person` tool: the agent may pause to ask its owner. */
+  /**
+   * Whether the agent may pause to ask its owner (the free `ask_person`
+   * tool). Every bot may: this was a choice once, is stored as true by
+   * every save, and is read by nothing. It stays for the rows and files
+   * that still carry it.
+   */
   canAskQuestions: boolean;
   /**
    * The actions (act tool names, from `tools`) a staged batch may carry
@@ -197,7 +202,8 @@ export function normalizeAgentDraft(draft: AgentDraft): AgentDraft {
     instructions: draft.instructions.trimEnd(),
     tools: [...new Set(draft.tools.map((tool) => tool.trim()).filter(Boolean))],
     guardrails,
-    canAskQuestions: draft.canAskQuestions === true,
+    // Every bot may ask: nothing switches it off any more (see `AgentDraft`).
+    canAskQuestions: true,
     // Only tools the agent has: an allowed action it was later stripped of means nothing.
     allowedActions: [
       ...new Set((draft.allowedActions ?? []).map((tool) => tool.trim()).filter(Boolean)),

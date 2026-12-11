@@ -39,6 +39,7 @@ import { MEMORY_BASE_URL } from './constants';
 import { createPerson, signIn, type Person } from './support/person';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
+import { hydrated } from './support/settle';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
@@ -217,7 +218,7 @@ test('admin — bot oversight sorted by tokens', async ({ page, sweep }, testInf
   await page.getByRole('button', { name: 'This year' }).click();
   await page.getByLabel('Sort by').selectOption('tokensIn');
   // The sweep's spender is listed; the org card names the model it ran on.
-  await expect(page.getByRole('link', { name: sweep.richName })).toBeVisible();
+  await expect(page.getByRole('link', { name: sweep.richName, exact: true })).toBeVisible();
   await expect(page.getByText('stub-model', { exact: false }).first()).toBeVisible();
   await shot(page, testInfo, 'admin-agent-oversight-by-tokens');
 });
@@ -271,23 +272,23 @@ test('bot overview — memory section open', async ({ page, sweep }, testInfo) =
   await shot(page, testInfo, 'agent-overview-memory-open');
 });
 
-test('bot overview — usage open', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}?tab=may`);
+test('bot overview — usage', async ({ page, sweep }, testInfo) => {
+  await page.goto(`/agents/${sweep.richId}?tab=usage`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
-  await page.getByText('Usage', { exact: true }).filter({ visible: true }).click();
-  await expect(page.getByText('Overall · this month').filter({ visible: true })).toBeVisible();
-  await page.getByRole('button', { name: 'All time' }).click();
-  await expect(page.getByText('stub-model', { exact: false }).first()).toBeVisible();
-  await shot(page, testInfo, 'agent-overview-usage-open', { fullPage: false });
-});
-
-test('bot overview — invocations open', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}?tab=may`);
-  await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
-  await page.getByText('How often it has run', { exact: true }).filter({ visible: true }).click();
-  await expect(page.getByRole('term').filter({ hasText: 'All time' })).toBeVisible();
-  await expect(page.getByText('per-day cap', { exact: false })).toBeVisible();
-  await shot(page, testInfo, 'agent-overview-invocations-open');
+  const main = page.getByRole('main');
+  // How many tasks, with the way to all of them, then what they took.
+  await expect(main.getByRole('heading', { name: 'Tasks it has done' })).toBeVisible();
+  await expect(main.getByRole('term').filter({ hasText: 'All time' })).toBeVisible();
+  await expect(main.getByText('per-day cap', { exact: false })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'See every task' })).toHaveAttribute(
+    'href',
+    `/agents/${sweep.richId}/runs`
+  );
+  await expect(main.getByText('Overall · this month').filter({ visible: true })).toBeVisible();
+  await hydrated(page);
+  await main.getByRole('button', { name: 'All time' }).click();
+  await expect(main.getByText('stub-model', { exact: false }).first()).toBeVisible();
+  await shot(page, testInfo, 'agent-overview-usage');
 });
 
 test('runs list', async ({ page, sweep }, testInfo) => {

@@ -532,28 +532,6 @@ export function AgentBuilder({
               </section>
 
               <div className="space-y-3">
-                <div className="flex items-start gap-2">
-                  <input
-                    id="agent-can-ask-questions"
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={canAskQuestions}
-                    onChange={(event) =>
-                      dispatch({
-                        type: 'flagChanged',
-                        flag: 'canAskQuestions',
-                        value: event.target.checked,
-                      })
-                    }
-                  />
-                  <label htmlFor="agent-can-ask-questions" className="text-sm">
-                    <span className="font-medium">Can ask me questions</span>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      The bot may pause and ask you something instead of guessing. Its clock stops
-                      while it waits.
-                    </p>
-                  </label>
-                </div>
                 {/* A fieldset is as wide as its longest row unless told otherwise. */}
                 <fieldset className="min-w-0">
                   <legend className="text-sm font-medium">Runs without asking</legend>

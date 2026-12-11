@@ -12,7 +12,7 @@
 
 import { isTask, lookedAtLine, taskCount } from '@/lib/bots/task-words';
 
-export type BotTab = 'tasks' | 'knows' | 'may' | 'shared';
+export type BotTab = 'tasks' | 'knows' | 'may' | 'usage' | 'shared';
 
 export interface BotTabItem {
   id: BotTab;
@@ -23,6 +23,7 @@ const LABELS: Record<BotTab, string> = {
   tasks: 'Tasks',
   knows: 'What it knows',
   may: 'What it may do',
+  usage: 'Usage',
   shared: 'Shared with',
 };
 
@@ -33,8 +34,8 @@ const LABELS: Record<BotTab, string> = {
  */
 export function botTabs(viewerIsOwner: boolean): BotTabItem[] {
   const ids: BotTab[] = viewerIsOwner
-    ? ['tasks', 'knows', 'may', 'shared']
-    : ['tasks', 'knows', 'may'];
+    ? ['tasks', 'knows', 'may', 'usage', 'shared']
+    : ['tasks', 'knows', 'may', 'usage'];
   return ids.map((id) => ({ id, label: LABELS[id] }));
 }
 

@@ -89,10 +89,10 @@ const QUIET_LINK = 'text-xs font-medium text-blue-600 hover:underline dark:text-
 
 /**
  * One bot, as a teammate's page: its face, name and what it is doing now,
- * with Message as the one thing to press. Under that, four tabs: its
+ * with Message as the one thing to press. Under that, its tabs: its
  * Tasks (what the page opens on), What it knows (instructions, knowledge,
- * memory), What it may do (its tools and limits) and, for its owner,
- * Shared with. The About card beside them says the things that are true
+ * memory), What it may do (its tools and limits), Usage (how many tasks
+ * it has done and what they took) and, for its owner, Shared with. The About card beside them says the things that are true
  * whichever tab is in front: its job, what it watches, which bots it works
  * with, what it uses, and whether it is on the team at all.
  *
@@ -357,11 +357,7 @@ export default async function AgentOverviewPage({
           Its limits
         </h2>
         <ul className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
-          <li>
-            {agent.canAskQuestions
-              ? 'It may pause to ask you a question.'
-              : 'It does not ask you questions while it works.'}
-          </li>
+          <li>It may pause to ask you a question; its clock stops while it waits.</li>
           {settingsResult.ok ? (
             <li>
               Each task: up to {settingsResult.val.agentRunToolCallBudget} tool calls and{' '}
@@ -380,39 +376,54 @@ export default async function AgentOverviewPage({
           </>
         ) : null}
       </section>
+    </>
+  );
 
-      <div>
-        <CollapsibleSection title="How often it has run">
-          <dl className="grid grid-cols-3 gap-2">
-            {invocationRows.map((row) => (
-              <div
-                key={row.label}
-                className="rounded-md bg-gray-50 px-2 py-1.5 text-center dark:bg-gray-900"
-              >
-                <dd className="text-base font-semibold tabular-nums">
-                  {row.count.toLocaleString('en-US')}
-                </dd>
-                <dt className="text-[11px] text-gray-500 dark:text-gray-400">{row.label}</dt>
-              </div>
-            ))}
-          </dl>
-          {dailyCap !== null ? (
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              All bots together today: {invocations.orgToday.toLocaleString('en-US')} of the{' '}
-              {dailyCap.toLocaleString('en-US')}-per-day cap.
-            </p>
-          ) : null}
-        </CollapsibleSection>
+  // How much it has worked and what that took. The tasks themselves are
+  // on the Tasks tab and, all of them, on its history page.
+  const usage = (
+    <>
+      <section aria-labelledby="bot-task-counts" className={cardClass()}>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="bot-task-counts" className="text-sm font-semibold">
+            Tasks it has done
+          </h2>
+          <Link href={`/agents/${agentId}/runs`} className={QUIET_LINK}>
+            See every task
+          </Link>
+        </div>
+        <dl className="grid grid-cols-3 gap-2">
+          {invocationRows.map((row) => (
+            <div
+              key={row.label}
+              className="rounded-md bg-gray-50 px-2 py-1.5 text-center dark:bg-gray-900"
+            >
+              <dd className="text-base font-semibold tabular-nums">
+                {row.count.toLocaleString('en-US')}
+              </dd>
+              <dt className="text-[11px] text-gray-500 dark:text-gray-400">{row.label}</dt>
+            </div>
+          ))}
+        </dl>
+        {dailyCap !== null ? (
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            All bots together today: {invocations.orgToday.toLocaleString('en-US')} of the{' '}
+            {dailyCap.toLocaleString('en-US')}-per-day cap.
+          </p>
+        ) : null}
+      </section>
 
-        <CollapsibleSection title="Usage">
-          <AgentUsagePanel
-            tokens={tokenUsage}
-            byModel={tokensByModel}
-            tools={toolUsage}
-            toolWindowDays={TOOL_USAGE_WINDOW_DAYS}
-          />
-        </CollapsibleSection>
-      </div>
+      <section aria-labelledby="bot-usage" className={cardClass()}>
+        <h2 id="bot-usage" className="mb-3 text-sm font-semibold">
+          What that took
+        </h2>
+        <AgentUsagePanel
+          tokens={tokenUsage}
+          byModel={tokensByModel}
+          tools={toolUsage}
+          toolWindowDays={TOOL_USAGE_WINDOW_DAYS}
+        />
+      </section>
     </>
   );
 
@@ -495,6 +506,7 @@ export default async function AgentOverviewPage({
           tasks: <TasksList agentId={agentId} view={tasks} />,
           knows,
           may,
+          usage,
           shared: isOwner ? <SharedWithTab agentId={agentId} /> : null,
         }}
       />

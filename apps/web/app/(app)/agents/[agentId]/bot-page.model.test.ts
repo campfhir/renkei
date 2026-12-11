@@ -23,17 +23,18 @@ const work = (status: string, count: number, from = 0) =>
   Array.from({ length: count }, (_, index) => ({ id: `${status}-${from + index}`, status }));
 
 describe('a bot page’s tabs', () => {
-  it('the owner has Tasks, What it knows, What it may do and Shared with', () => {
+  it('the owner has Tasks, What it knows, What it may do, Usage and Shared with', () => {
     expect(owner.map((tab) => tab.label)).toEqual([
       'Tasks',
       'What it knows',
       'What it may do',
+      'Usage',
       'Shared with',
     ]);
   });
 
   it('a colleague it was shared with has no Shared with tab', () => {
-    expect(colleague.map((tab) => tab.id)).toEqual(['tasks', 'knows', 'may']);
+    expect(colleague.map((tab) => tab.id)).toEqual(['tasks', 'knows', 'may', 'usage']);
   });
 
   it('opens on Tasks unless the address names another tab', () => {
@@ -61,7 +62,7 @@ describe('a bot page’s tabs', () => {
     expect(tabForKey('ArrowRight', 'tasks', owner)).toBe('knows');
     expect(tabForKey('ArrowRight', 'shared', owner)).toBe('tasks');
     expect(tabForKey('ArrowLeft', 'tasks', owner)).toBe('shared');
-    expect(tabForKey('ArrowLeft', 'tasks', colleague)).toBe('may');
+    expect(tabForKey('ArrowLeft', 'tasks', colleague)).toBe('usage');
   });
 
   it('Home and End go to the first and last tab; other keys go nowhere', () => {
