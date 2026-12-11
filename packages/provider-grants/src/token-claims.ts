@@ -4,10 +4,6 @@
  * pending-flow record both describe intentions; only the minted token
  * describes the credential Atlassian's gateway evaluates.
  *
- * Not so for Atlassian any more: its tokens now carry their scopes as one
- * encoded value, which grantedScopesOf below passes over for the names the
- * token answer gives.
- *
  * Decoding is unverified by design: this is our own outbound credential
  * being described, not untrusted input, and only scope names are extracted —
  * never the token or signature material.
@@ -49,35 +45,13 @@ export function scopesFromAccessToken(accessToken: string): string[] | null {
 }
 
 /**
- * Whether a provider's token answer, rather than its token, names the scopes
- * granted. Atlassian's access tokens — every Atlassian app, Bitbucket's
- * included — now carry their scopes as one encoded value ("cwgBEB…")
- * instead of their names. Decoded, that read as a single scope no tool gate
- * knows, so every tool that needs a scope stopped registering for whoever's
- * token had been refreshed. The answer's `scope` (Bitbucket's `scopes`)
- * still names them.
+ * Whether a provider's tokens name the scopes they carry. Atlassian's —
+ * every Atlassian app, Bitbucket's included — now carry them as one encoded
+ * value ("cwgBEB…"), which read as a single scope no tool gate knows: every
+ * tool that needs a scope stopped registering. Their grants record no
+ * granted scopes (null, unknown), so the gates go by what the person asked
+ * for, and a scope Atlassian did not grant shows as the tool's own error.
  */
-export function answerNamesScopes(provider: string): boolean {
-  return provider.startsWith('atlassian');
-}
-
-/** A token answer's space-separated scope list; null when it names none. */
-export function scopesFromAnswer(scope: unknown): string[] | null {
-  if (typeof scope !== 'string') return null;
-  const scopes = scope.split(/\s+/).filter(Boolean);
-  return scopes.length > 0 ? scopes : null;
-}
-
-/**
- * What a grant records as granted: the token answer's list where the
- * provider's tokens no longer name their scopes and the answer does, else
- * the token's own claims.
- */
-export function grantedScopesOf(
-  provider: string,
-  accessToken: string,
-  answered: unknown
-): string[] | null {
-  const named = answerNamesScopes(provider) ? scopesFromAnswer(answered) : null;
-  return named ?? scopesFromAccessToken(accessToken);
+export function tokenNamesScopes(provider: string): boolean {
+  return !provider.startsWith('atlassian');
 }

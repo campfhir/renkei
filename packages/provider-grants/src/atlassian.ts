@@ -147,7 +147,6 @@ export class AtlassianAdapter implements ProviderAdapter {
       accessToken,
       refreshToken: refreshedToken,
       expiresAt: new Date(Date.now() + expiresIn * 1000),
-      ...(typeof record.scope === 'string' ? { scope: record.scope } : {}),
     });
   }
 }

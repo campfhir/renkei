@@ -38,21 +38,6 @@ describe('AtlassianAdapter.refreshTokens', () => {
     }
   });
 
-  it('passes on the scopes the answer names', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse(200, {
-        access_token: 'new-access',
-        refresh_token: 'new-refresh',
-        expires_in: 60,
-        scope: 'read:issue:jira offline_access',
-      })
-    );
-
-    const result = await new AtlassianAdapter('secret').refreshTokens('client-1', 'refresh-1');
-
-    expect(result.ok && result.val.scope).toBe('read:issue:jira offline_access');
-  });
-
   it('reports GRANT_REVOKED only for invalid_grant', async () => {
     jest
       .spyOn(globalThis, 'fetch')

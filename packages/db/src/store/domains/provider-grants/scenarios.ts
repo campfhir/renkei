@@ -235,14 +235,13 @@ export const providerGrantScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'providerGrants.updateSealedTokens',
-    name: 'scopes only when given; a missing grant changes nothing',
+    name: 'scopes kept when left out, replaced when given, cleared by null; a missing grant changes nothing',
     fixture,
     run: async (store) => [
       await store.providerGrants.updateSealedTokens('zoom', 'z1', {
         encryptedAccessToken: 'a2',
         encryptedRefreshToken: 'r2',
         expiresAt: new Date('2026-03-01T00:00:00.000Z'),
-        grantedScopes: null,
       }),
       await store.providerGrants.findSealed('zoom', 'z1'),
       await store.providerGrants.updateSealedTokens('atlassian', 'a1', {
@@ -252,11 +251,17 @@ export const providerGrantScenarios: Scenario<DataStore>[] = [
         grantedScopes: ['read'],
       }),
       await store.providerGrants.findSealed('atlassian', 'a1'),
+      await store.providerGrants.updateSealedTokens('atlassian', 'a1', {
+        encryptedAccessToken: 'a4',
+        encryptedRefreshToken: 'r4',
+        expiresAt: new Date('2026-03-01T00:00:00.000Z'),
+        grantedScopes: null,
+      }),
+      await store.providerGrants.findSealed('atlassian', 'a1'),
       await store.providerGrants.updateSealedTokens('zoom', 'none', {
         encryptedAccessToken: 'a',
         encryptedRefreshToken: 'r',
         expiresAt: new Date('2026-03-01T00:00:00.000Z'),
-        grantedScopes: null,
       }),
     ],
   },

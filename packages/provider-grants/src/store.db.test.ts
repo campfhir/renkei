@@ -95,7 +95,6 @@ maybe('provider grant store under per-user keys', () => {
       encryptedAccessToken: encrypt('legacy-access', legacyKey),
       encryptedRefreshToken: encrypt('legacy-refresh', legacyKey),
       expiresAt: new Date(base.expiresAt),
-      grantedScopes: null,
     });
     const got = await getGrant('atlassian', accountId);
     expect(!got.ok && got.err.type).toBe('DECRYPTION_ERROR');

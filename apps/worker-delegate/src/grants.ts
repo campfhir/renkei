@@ -27,7 +27,8 @@ import {
   FakeOAuthAdapter,
   getGrant,
   refreshGrantTokens,
-  grantedScopesOf,
+  scopesFromAccessToken,
+  tokenNamesScopes,
   setGrant,
   ONBASE,
   ONBASE_ADMIN,
@@ -193,7 +194,6 @@ interface Pending {
   refreshToken: string;
   expiresAt: Date;
   idToken: string | null;
-  /** The scopes the token answer named (`scope`, Bitbucket's `scopes`); null when it named none. */
   scope: string | null;
   createdAt: number;
   /** The consent behind a fake code (the in-memory app's fake OAuth); null for a real one. */
@@ -725,15 +725,6 @@ export class Grants {
       return fail('EXCHANGE_FAILED', 'no access_token in the answer');
     const refreshed = refreshedOf(tokens, '');
     if (!refreshed) return fail('EXCHANGE_FAILED');
-    // Bitbucket echoes `scopes`, everyone else `scope`; relayed as given so the
-    // caller can record what was actually granted for an opaque token, and
-    // kept for commit, which records it for Atlassian (grantedScopesOf).
-    const scopeEcho =
-      typeof tokens.scope === 'string'
-        ? tokens.scope
-        : typeof tokens.scopes === 'string'
-          ? tokens.scopes
-          : null;
     const handle = randomUUID();
     this.sweepPending();
     this.pending.set(handle, {
@@ -743,16 +734,26 @@ export class Grants {
       refreshToken: refreshed.refreshToken,
       expiresAt: refreshed.expiresAt,
       idToken: typeof tokens.id_token === 'string' ? tokens.id_token : null,
-      scope: scopeEcho,
+      scope: typeof tokens.scope === 'string' ? tokens.scope : null,
       createdAt: Date.now(),
       fake,
     });
+    // Bitbucket echoes `scopes`, everyone else `scope`; relayed as given so the
+    // caller can record what was actually granted for an opaque token.
+    const scopeEcho =
+      typeof tokens.scope === 'string'
+        ? tokens.scope
+        : typeof tokens.scopes === 'string'
+          ? tokens.scopes
+          : null;
     sendJson(response, 200, {
       handle,
       expiresAt: refreshed.expiresAt.toISOString(),
       scope: scopeEcho,
       idToken: typeof tokens.id_token === 'string' ? tokens.id_token : null,
-      grantedScopes: grantedScopesOf(provider, refreshed.accessToken, scopeEcho),
+      grantedScopes: tokenNamesScopes(provider)
+        ? scopesFromAccessToken(refreshed.accessToken)
+        : null,
       hasRefreshToken: refreshed.refreshToken !== '',
       // Salesforce names the org's API host and the user's identity URL in
       // the token answer; neither is secret, and the callback needs both to
@@ -787,14 +788,16 @@ export class Grants {
       refreshToken: pending.refreshToken,
       expiresAt: pending.expiresAt.toISOString(),
       requestedScopes,
-      // Decoded from the token when it is a JWT (Atlassian's: named by its
-      // exchange answer); for an opaque token the caller may pass what the
-      // provider's exchange answer said was granted.
-      grantedScopes:
-        grantedScopesOf(provider, pending.accessToken, pending.scope) ??
-        (Array.isArray(body.grantedScopes)
-          ? body.grantedScopes.filter((scope): scope is string => typeof scope === 'string')
-          : null),
+      // Decoded from the token when it is a JWT; for an opaque token the
+      // caller may pass what the provider's exchange answer said was granted.
+      // None for Atlassian, whose tokens no longer name their scopes
+      // (tokenNamesScopes): its tools go by what was asked for.
+      grantedScopes: !tokenNamesScopes(provider)
+        ? null
+        : (scopesFromAccessToken(pending.accessToken) ??
+          (Array.isArray(body.grantedScopes)
+            ? body.grantedScopes.filter((scope): scope is string => typeof scope === 'string')
+            : null)),
       metadata: isRecord(body.metadata) ? body.metadata : {},
       subject,
     });

@@ -104,7 +104,7 @@ export function memoryProviderGrants(tables: MemoryTables): ProviderGrantStore {
           encrypted_refresh_token: tokens.encryptedRefreshToken,
           expires_at: tokens.expiresAt,
           updated_at: new Date(),
-          ...(tokens.grantedScopes ? { granted_scopes: tokens.grantedScopes } : {}),
+          ...(tokens.grantedScopes !== undefined ? { granted_scopes: tokens.grantedScopes } : {}),
         }
       ).length;
     },

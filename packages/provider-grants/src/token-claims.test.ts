@@ -1,4 +1,4 @@
-import { grantedScopesOf, scopesFromAccessToken } from './token-claims';
+import { scopesFromAccessToken, tokenNamesScopes } from './token-claims';
 
 function jwtWithPayload(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
@@ -60,30 +60,21 @@ describe('scopesFromAccessToken', () => {
   });
 });
 
-describe('grantedScopesOf', () => {
-  // What Atlassian's tokens carry now: the scopes as one encoded value.
-  const encoded = jwtWithPayload({ scope: 'cwgBEB96WQoGCNABEgEgCg0I-AISCAwAAIgwAQAg' });
-
-  it("records the scopes an Atlassian answer names, not its token's encoded value", () => {
-    expect(
-      grantedScopesOf('atlassian', encoded, 'read:issue:jira write:issue:jira offline_access')
-    ).toEqual(['read:issue:jira', 'write:issue:jira', 'offline_access']);
-    expect(grantedScopesOf('atlassian-bitbucket', encoded, 'repository pullrequest')).toEqual([
-      'repository',
-      'pullrequest',
-    ]);
+describe('tokenNamesScopes', () => {
+  it('says no for every Atlassian app, whose tokens carry their scopes encoded', () => {
+    for (const provider of [
+      'atlassian',
+      'atlassian-jsm',
+      'atlassian-confluence',
+      'atlassian-admin',
+      'atlassian-bitbucket',
+    ]) {
+      expect(tokenNamesScopes(provider)).toBe(false);
+    }
   });
 
-  it("falls back to the token's claims when an Atlassian answer names no scopes", () => {
-    const named = jwtWithPayload({ scope: 'read:issue:jira' });
-    expect(grantedScopesOf('atlassian-confluence', named, undefined)).toEqual(['read:issue:jira']);
-    expect(grantedScopesOf('atlassian-jsm', named, '  ')).toEqual(['read:issue:jira']);
-  });
-
-  it("keeps every other provider on its token's claims, whatever its answer says", () => {
-    const token = jwtWithPayload({ scp: 'Mail.Read User.Read' });
-    expect(
-      grantedScopesOf('microsoft', token, 'https://graph.microsoft.com/Mail.Read openid')
-    ).toEqual(['Mail.Read', 'User.Read']);
+  it('says yes for the others', () => {
+    expect(tokenNamesScopes('microsoft')).toBe(true);
+    expect(tokenNamesScopes('zoom')).toBe(true);
   });
 });
