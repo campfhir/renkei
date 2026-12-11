@@ -82,6 +82,12 @@ import {
   MAX_SUB_AGENT_TURNS,
   SPAWN_AGENT_DEF,
   SPAWN_AGENT_TOOL,
+  HAND_TO_TEAMMATE_DEF,
+  HAND_TO_TEAMMATE_TOOL,
+  HANDED_OVER_TEXT,
+  MAX_HANDOFFS_PER_RUN,
+  handOffArgsOf,
+  teammatesText,
   SUB_AGENT_REPORT_CHARS,
   RESOLVE_TIME_DEF,
   RESOLVE_TIME_TOOL,
@@ -141,6 +147,7 @@ import {
 } from '@renkei/agents/memory';
 import { recordAgentRunOutcome, recordLlmCall } from '@renkei/agents/runs';
 import { logger, secure } from './logger';
+import { handToTeammate, loadRunTeam, type RunTeam } from './teammates';
 import { isRecord } from '@renkei/guards';
 
 /** The step_id every turn row carries: a run has turns, not steps. */
@@ -189,6 +196,11 @@ export interface EngineDeps {
   webBaseUrl: string;
   /** Where accepted batches go for the action executor (actions.ts). */
   actionsProducer: QueueProducer;
+  /**
+   * Where a run one bot hands a teammate is queued (teammates.ts). Left
+   * out, the actions producer: in the worker they are the one agents queue.
+   */
+  runProducer?: QueueProducer;
   createMcpClient?: (
     token: string,
     webBaseUrl: string,
@@ -815,6 +827,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const missing = definition.tools.filter((name) => !toolsByName.has(name));
 
       const context = await loadRunContext(run.agentId);
+      // Who this run may hand part of its task to (teammates.ts).
+      const team = await loadRunTeam(run, agentRow.teammates);
       // The MODEL's token: read tools only. However the conversation goes,
       // nothing the agent calls can change a system — the gateway does not
       // register an act tool for this token at all.
@@ -880,6 +894,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         ...(canAsk ? [ASK_PERSON_DEF] : []),
         // Only worth offering when there is something to read.
         ...(callable.size > 0 ? [SPAWN_AGENT_DEF] : []),
+        ...(team.teammates.length > 0 ? [HAND_TO_TEAMMATE_DEF] : []),
         ...[...callable.values()].map((tool) => ({
           name: tool.name,
           description: tool.description,
@@ -913,6 +928,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         offered,
         missing,
         context,
+        team,
         notifier,
         vars,
       });
@@ -950,6 +966,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     /** Selected tools the owner no longer has — told to the agent once. */
     missing: string[];
     context: { memoryText: string; knowledgeText: string };
+    /** The bots this run may hand work to, and the chat its task came from. */
+    team: RunTeam;
     notifier: Notifier;
     vars: Record<string, string>;
   }
@@ -1189,7 +1207,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const opening = buildRunOpening({
         facts,
         triggerValues,
-        startedBy: startedByText(this.runRow.triggerKind),
+        startedBy: startedByText(this.runRow.triggerKind, 'trigger.handedBy' in triggerValues),
       }).content[0].text;
       return missing.length > 0
         ? `${opening}\n\nNot available to you this run (the owner no longer has them): ${missing.join(', ')}.`
@@ -1244,6 +1262,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           agentName: this.input.agentName,
           instructions: this.input.definition.instructions,
           guardrailsText: this.input.guardrails,
+          teammatesText: teammatesText(this.input.team.teammates),
           knowledgeText: this.input.context.knowledgeText,
           memoryText: this.input.context.memoryText,
         }
@@ -1620,6 +1639,49 @@ export function createAgentRunHandler(deps: EngineDeps) {
           await this.checkpoint();
           await this.stage(row, use, parsed.summary, parsed.actions);
           return 'paused';
+        }
+
+        if (use.name === HAND_TO_TEAMMATE_TOOL && this.input.team.teammates.length > 0) {
+          const handOff = handOffArgsOf(use.input);
+          const made = turns.reduce(
+            (sum, turn) =>
+              sum +
+              (turn.detail.toolCalls ?? []).filter(
+                (call) => call.tool === HAND_TO_TEAMMATE_TOOL && !call.isError
+              ).length,
+            0
+          );
+          const outcome = !handOff
+            ? {
+                ok: false,
+                text: 'hand_to_teammate needs {teammate, task}: a teammate’s id and a non-empty task.',
+              }
+            : made >= MAX_HANDOFFS_PER_RUN
+              ? {
+                  ok: false,
+                  text: `At most ${MAX_HANDOFFS_PER_RUN} hand-offs per run, and they are used up — do the rest yourself or finish.`,
+                }
+              : await handToTeammate({
+                  producer: deps.runProducer ?? deps.actionsProducer,
+                  run: this.runRow,
+                  agentName: this.input.agentName,
+                  team: this.input.team,
+                  teammateId: handOff.teammate,
+                  task: handOff.task,
+                  toolUseId: use.id,
+                });
+          await reply(
+            { type: 'tool_result', toolUseId: use.id, content: outcome.text, isError: !outcome.ok },
+            {
+              free: true,
+              tool: HAND_TO_TEAMMATE_TOOL,
+              argsPreview: clip(JSON.stringify(use.input ?? {}), PREVIEW_CHARS),
+              resultPreview: clip(outcome.text, PREVIEW_CHARS),
+              isError: !outcome.ok,
+              durationMs: 0,
+            }
+          );
+          continue;
         }
 
         if (use.name === SPAWN_AGENT_TOOL && this.input.callable.size > 0) {
@@ -2689,7 +2751,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
 }
 
 /** How a run's opening message says it started. */
-function startedByText(triggerKind: string): string {
+function startedByText(triggerKind: string, handedOver = false): string {
+  // A teammate handing over part of its task is a chained run too, but it
+  // is a request, not the end of another bot's work.
+  if (triggerKind === 'agent' && handedOver) return HANDED_OVER_TEXT;
   switch (triggerKind) {
     case 'event':
       return 'An event you watch for just happened';
