@@ -26,7 +26,7 @@ const agent = (ownerSubject: string, enabled = true, ownerEmail: string | null =
 });
 
 describe('pausedOwnersOf', () => {
-  it('lists owners of enabled agents whose agents cannot run, longest away first', () => {
+  it('lists owners of enabled bots whose bots cannot run, longest away first', () => {
     const rows = pausedOwnersOf({
       agents: [
         agent('scott'),
@@ -76,7 +76,7 @@ describe('pausedOwnersOf', () => {
     expect(rows[0].parkedRuns).toBe(0);
   });
 
-  it('leaves out an owner with no enabled agent, and one whose agents run', () => {
+  it('leaves out an owner with no enabled bot, and one whose bots run', () => {
     const rows = pausedOwnersOf({
       agents: [agent('off', false), agent('fine')],
       statuses: new Map([
@@ -90,7 +90,7 @@ describe('pausedOwnersOf', () => {
     expect(rows).toEqual([]);
   });
 
-  it("falls back to the agent row's owner email when no identity is recorded", () => {
+  it("falls back to the bot row's owner email when no identity is recorded", () => {
     const rows = pausedOwnersOf({
       agents: [agent('p', true, 'p@example.org')],
       statuses: new Map([['p', lapsed]]),

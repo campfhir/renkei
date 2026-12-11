@@ -342,7 +342,7 @@ function clipForModel(text: string): string {
 function clipSubAgentReport(text: string): string {
   if (text.length <= SUB_AGENT_REPORT_CHARS) return text;
   const dropped = text.length - SUB_AGENT_REPORT_CHARS;
-  return `${text.slice(0, SUB_AGENT_REPORT_CHARS)}\n… [REPORT TRUNCATED: ${dropped} more characters were cut because the report was unusually long; what follows the cut is lost — give the sub-agent a narrower task if you need it]`;
+  return `${text.slice(0, SUB_AGENT_REPORT_CHARS)}\n… [REPORT TRUNCATED: ${dropped} more characters were cut because the report was unusually long; what follows the cut is lost — give the helper bot a narrower task if you need it]`;
 }
 
 function argsOf(input: unknown): Record<string, unknown> {
@@ -652,7 +652,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
             runId,
           }
         );
-        throw new MessageReleased('the agents worker is stopping');
+        throw new MessageReleased('the bots worker is stopping');
       }
       logger.error(
         'run {runId} of agent "{agent}" of {owner} crashed in its worker; the job goes back to the queue: {error}',
@@ -684,7 +684,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     // rule tightened mid-flight bites this run's next model call.
     const agentRow = await store().agents.findRunSettings(run.agentId);
     if (!agentRow) {
-      await finalizeRun(run, 'failed', 'config', 'The agent no longer exists.', {});
+      await finalizeRun(run, 'failed', 'config', 'The bot no longer exists.', {});
       return;
     }
     // The agent and its owner, for every line this run writes.
@@ -709,7 +709,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         waitingUntil: null,
         errorKind: 'needs-sign-in',
         error: owner.val.enrolled
-          ? 'Paused: your encryption key is not available to your agents. Sign in to resume.'
+          ? 'Paused: your encryption key is not available to your bots. Sign in to resume.'
           : 'Paused: finish setting up your encryption key by signing in, then this run resumes.',
       });
       logger.info(
@@ -1632,7 +1632,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         if (!info) {
           const content = this.input.stageable.has(use.name)
             ? `"${use.name}" changes something, so you cannot call it directly — propose it with ${STAGE_ACTIONS_TOOL}.`
-            : `The tool "${use.name}" is not available to this agent.`;
+            : `The tool "${use.name}" is not available to this bot.`;
           await reply({ type: 'tool_result', toolUseId: use.id, content, isError: true });
           continue;
         }
@@ -1813,14 +1813,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
           if (recorded() + started >= MAX_SUB_AGENTS_PER_RUN) {
             await refuse(
               use,
-              `At most ${MAX_SUB_AGENTS_PER_RUN} sub-agents per run, and they are used up — do the rest yourself or finish.`
+              `At most ${MAX_SUB_AGENTS_PER_RUN} helper bots per run, and they are used up — do the rest yourself or finish.`
             );
             continue;
           }
           if (this.budgetLeft(turns).toolCalls <= 0) {
             await refuse(
               use,
-              'Tool budget spent — the sub-agent was not started. Work from the reports you have, or finish.'
+              'Tool budget spent — the helper bot was not started. Work from the reports you have, or finish.'
             );
             continue;
           }
@@ -1946,9 +1946,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
           // to the queue do so here: the turn re-enters and only the spawns
           // still unanswered run again.
           if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
-            throw new TransientFailure(`sub-agent model ${kind}`);
+            throw new TransientFailure(`helper bot model ${kind}`);
           }
-          report = `The sub-agent's model call failed (${kind}${completion.err.message ? `: ${clip(completion.err.message, 200)}` : ''}).`;
+          report = `The helper bot's model call failed (${kind}${completion.err.message ? `: ${clip(completion.err.message, 200)}` : ''}).`;
           isError = true;
           break;
         }
@@ -2021,12 +2021,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
 
       if (!report) {
-        report = 'The sub-agent ended without a report.';
+        report = 'The helper bot ended without a report.';
         isError = true;
       }
       report = [
         ...notes,
-        `(Sub-agent made ${calls} tool call${calls === 1 ? '' : 's'}, counted against your budget.)`,
+        `(Helper bot made ${calls} tool call${calls === 1 ? '' : 's'}, counted against your budget.)`,
         clipSubAgentReport(report),
       ].join('\n');
       return { report, isError, durationMs: now() - startedAt };
@@ -2199,7 +2199,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         attempt: turn,
       });
       if (!raised) return; // a racing executor raised it already
-      const heading = `Agent “${agentName}” wants your go-ahead`;
+      const heading = `Bot “${agentName}” wants your go-ahead`;
       await writeNotificationRow(
         {
           subject: this.runRow.ownerSubject,
@@ -2284,7 +2284,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         attempt: turn,
       });
       if (!raised) return;
-      const heading = `Agent “${agentName}” has a question`;
+      const heading = `Bot “${agentName}” has a question`;
       await writeNotificationRow(
         {
           subject: this.runRow.ownerSubject,
@@ -2435,7 +2435,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           this.runRow,
           'failed',
           'agent_failed',
-          clip(detail.llmSummary ?? 'The agent could not reach its goal.', 2_000),
+          clip(detail.llmSummary ?? 'The bot could not reach its goal.', 2_000),
           vars
         );
       } else if (detail.finish === 'nothing_to_do') {
@@ -2602,9 +2602,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   async function agentNameOf(agentId: string): Promise<string> {
     try {
       const row = await store().agents.findRunSettings(agentId);
-      return row?.name?.trim() || '(unnamed agent)';
+      return row?.name?.trim() || '(unnamed bot)';
     } catch {
-      return '(unknown agent)';
+      return '(unknown bot)';
     }
   }
 
@@ -2696,7 +2696,7 @@ function startedByText(triggerKind: string): string {
     case 'schedule':
       return 'Your schedule started this run';
     case 'agent':
-      return 'Another agent finished and started this run';
+      return 'Another bot finished and started this run';
     case 'api':
       return 'A system called you through your API trigger';
     case 'chat':

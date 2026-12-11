@@ -338,7 +338,7 @@ describe('tool permission events', () => {
 });
 
 describe('subagent_progress', () => {
-  it('keeps each sub-agent’s latest state by its delegating call, through a snapshot, until a truncate', () => {
+  it('keeps each helper bot’s latest state by its delegating call, through a snapshot, until a truncate', () => {
     const { applyStreamEvent: apply, initialThreadState: initial } =
       jest.requireActual<typeof import('./stream-events')>('./stream-events');
     let state = initial([], null);

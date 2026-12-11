@@ -1597,7 +1597,7 @@ describe('previews', () => {
       expect((await store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-a');
     });
 
-    it('an agent with no assignment yet is given one of its own on its first call', async () => {
+    it('a bot with no assignment yet is given one of its own on its first call', async () => {
       global.fetch = jest.fn(
         async () => new Response(JSON.stringify({ ok: true, files: [] }), { status: 200 })
       ) as unknown as typeof fetch;

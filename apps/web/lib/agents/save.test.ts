@@ -130,7 +130,7 @@ describe('chained triggers', () => {
   const chained = (callerAgentId: string) =>
     parsedWith({ triggers: [{ kind: 'agent', callerAgentId }], enabled: true });
 
-  it('refuses a trigger on an agent the owner does not own', async () => {
+  it('refuses a trigger on a bot the owner does not own', async () => {
     storeMock.listAgentNames.mockResolvedValue([{ id: OWN, name: 'Mine' }]);
     const result = await saveAgent('auth0|alice', chained(FOREIGN), { agentId: 'agent-1' });
     expect(result).toEqual({
@@ -140,7 +140,7 @@ describe('chained triggers', () => {
     expect(storeMock.updateAgent).not.toHaveBeenCalled();
   });
 
-  it('accepts a trigger on one of the owner’s own agents', async () => {
+  it('accepts a trigger on one of the owner’s own bots', async () => {
     storeMock.listAgentNames.mockResolvedValue([{ id: OWN, name: 'Mine' }]);
     const result = await saveAgent('auth0|alice', chained(OWN), { agentId: 'agent-1' });
     expect(result.outcome).toBe('saved');
@@ -170,7 +170,7 @@ describe('API triggers added through an access grant', () => {
     expect(result.outcome).toBe('saved');
   });
 
-  it('may stay when the agent already has one', async () => {
+  it('may stay when the bot already has one', async () => {
     storeMock.getAgent.mockResolvedValue({
       ...existing,
       triggers: [{ id: 't1', kind: 'api', enabled: true, draft: api }],

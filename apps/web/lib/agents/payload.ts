@@ -30,7 +30,7 @@ export function parseAgentPayload(
 
   if (typeof payload.name !== 'string') return { error: 'name is required' };
   if (typeof payload.instructions !== 'string') {
-    return { error: 'instructions is required — the agent’s instruction prompt, as text' };
+    return { error: 'instructions is required — the bot’s instruction prompt, as text' };
   }
   if (
     !Array.isArray(payload.tools) ||

@@ -44,10 +44,8 @@ describe('resolve_date', () => {
     expect(result.isError).toBeUndefined();
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('UTC');
-    expect(text).toContain('Date-chip for an agent step:');
-    expect(text).toContain(
-      JSON.stringify({ t: 'date', amount: -3, unit: 'day', timezone: 'UTC' })
-    );
+    expect(text).toContain('Date-chip for a bot step:');
+    expect(text).toContain(JSON.stringify({ t: 'date', amount: -3, unit: 'day', timezone: 'UTC' }));
   });
 
   it('names the day of the week in the target zone', async () => {

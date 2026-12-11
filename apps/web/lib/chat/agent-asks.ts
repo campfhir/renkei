@@ -86,8 +86,7 @@ export async function listAskableAgents(
 }
 
 export type AskAgentOutcome =
-  | { ok: true; runId: string; agentName: string }
-  | { ok: false; message: string };
+  { ok: true; runId: string; agentName: string } | { ok: false; message: string };
 
 /**
  * Hand an agent a task from a chat: start its run and keep the ask.
@@ -102,11 +101,11 @@ export async function askAgent(input: {
   message: string;
 }): Promise<AskAgentOutcome> {
   const message = input.message.trim();
-  if (!message) return { ok: false, message: 'Say what you want the agent to do.' };
+  if (!message) return { ok: false, message: 'Say what you want the bot to do.' };
   if (message.length > ASK_TASK_MAX_CHARS) {
     return {
       ok: false,
-      message: `That task is ${message.length.toLocaleString()} characters; keep it under ${ASK_TASK_MAX_CHARS.toLocaleString()} — summarize, and leave out what the agent can look up itself.`,
+      message: `That task is ${message.length.toLocaleString()} characters; keep it under ${ASK_TASK_MAX_CHARS.toLocaleString()} — summarize, and leave out what the bot can look up itself.`,
     };
   }
   const access = isUuid(input.agentId)
@@ -116,7 +115,7 @@ export async function askAgent(input: {
     return {
       ok: false,
       message:
-        'No agent with that id is available to this person. Use an id from the agents listed in your instructions.',
+        'No bot with that id is available to this person. Use an id from the bots listed in your instructions.',
     };
   }
   if (!access.agent.enabled) {
@@ -127,7 +126,7 @@ export async function askAgent(input: {
   }
   const store = getDataStore();
   const agent = await store.agents.find(input.agentId);
-  if (!agent) return { ok: false, message: 'That agent no longer exists.' };
+  if (!agent) return { ok: false, message: 'That bot no longer exists.' };
 
   const [person, earlier] = await Promise.all([
     getIdentityDisplay(input.subject),
@@ -287,8 +286,8 @@ export async function agentAsksBrief(input: {
   );
   if (agents.length === 0 && views.length === 0) return null;
   const sections: string[] = [
-    `Agents: the person has agents — colleagues who each know an area, work in the background with their own tools and approvals, and answer when done. Hand one a task with ${CHAT_ASK_AGENT_TOOL} when the person asks you to, or when a task clearly belongs to one (suggest it first unless they asked). ` +
-      'The agent sees nothing of this chat but what you write: give it the whole task — the goal, the specifics (ids, names, dates), and what a good answer contains. After asking, tell the person in a sentence that the agent is on it; its reply appears in the chat when it finishes, so do not wait for it, poll, or invent its answer.',
+    `Bots: the person has bots — colleagues who each know an area, work in the background with their own tools and approvals, and answer when done. Hand one a task with ${CHAT_ASK_AGENT_TOOL} when the person asks you to, or when a task clearly belongs to one (suggest it first unless they asked). ` +
+      'The bot sees nothing of this chat but what you write: give it the whole task — the goal, the specifics (ids, names, dates), and what a good answer contains. After asking, tell the person in a sentence that the bot is on it; its reply appears in the chat when it finishes, so do not wait for it, poll, or invent its answer.',
   ];
   if (agents.length > 0) {
     const listed = agents.slice(0, BRIEF_AGENTS).map((agent) => {
@@ -298,14 +297,14 @@ export async function agentAsksBrief(input: {
       ].filter(Boolean);
       return `- ${agent.name} (id ${agent.id})${tags.length ? ` — ${tags.join(', ')}` : ''}${agent.description ? `: ${agent.description}` : ''}`;
     });
-    sections.push(`Agents you may ask:\n${listed.join('\n')}`);
+    sections.push(`Bots you may ask:\n${listed.join('\n')}`);
   }
   const addressed = input.addressedAgentId
     ? agents.find((agent) => agent.id === input.addressedAgentId)
     : null;
   if (addressed) {
     sections.push(
-      `The person addressed their latest message to ${addressed.name} (id ${addressed.id}). Call ${CHAT_ASK_AGENT_TOOL} with that agent now, passing their request as the task — in their words, with whatever from this chat the agent needs to act on it — then confirm in one short sentence. Do not do the task yourself.`
+      `The person addressed their latest message to ${addressed.name} (id ${addressed.id}). Call ${CHAT_ASK_AGENT_TOOL} with that bot now, passing their request as the task — in their words, with whatever from this chat the bot needs to act on it — then confirm in one short sentence. Do not do the task yourself.`
     );
   }
   if (views.length > 0) {
@@ -316,7 +315,7 @@ export async function agentAsksBrief(input: {
       return `- ${view.agentName}, asked ${view.askedAt.slice(0, 16).replace('T', ' ')} UTC: ${view.status}.${reply}`;
     });
     sections.push(
-      `Agents asked in this chat (oldest first; a reply is the agent’s, written to the person, and already shown to them in the chat):\n${lines.join('\n')}`
+      `Bots asked in this chat (oldest first; a reply is the bot’s, written to the person, and already shown to them in the chat):\n${lines.join('\n')}`
     );
   }
   return { brief: sections.join('\n\n'), addressedAgentId: addressed?.id ?? null };
@@ -360,7 +359,7 @@ export async function addToProjectTeam(
   agentId: string
 ): Promise<TeamChange> {
   const access = isUuid(agentId) ? await resolveAgentAccess(subject, agentId) : null;
-  if (!access) return { ok: false, status: 404, message: 'No such agent' };
+  if (!access) return { ok: false, status: 404, message: 'No such bot' };
   const added = await getDataStore().chatAgents.addProjectAgent(projectId, agentId, subject);
   if (!added) {
     return { ok: false, status: 409, message: `${access.agent.name} is already on this team.` };

@@ -26,7 +26,7 @@ import { addStubModel, removeModel, stubScript, toolStep } from './support/stub-
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-test('the agents page shows what each agent has in flight, and opens the runs behind it', async ({
+test('the bots page shows what each bot has in flight, and opens the runs behind it', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -94,7 +94,7 @@ test('the agents page shows what each agent has in flight, and opens the runs be
     await page.goto('/agents');
     await expect(overview.getByRole('table')).toBeHidden();
     const askingCard = overview
-      .getByRole('list', { name: 'Agents in flight' })
+      .getByRole('list', { name: 'Bots in flight' })
       .getByRole('listitem')
       .filter({ hasText: asking });
     await expect(askingCard).toContainText('1 waiting');
@@ -111,7 +111,7 @@ test('the agents page shows what each agent has in flight, and opens the runs be
   }
 });
 
-test('the overview and the agent cards page ten at a time, each keeping the other’s place', async ({
+test('the overview and the bot cards page ten at a time, each keeping the other’s place', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -130,13 +130,13 @@ test('the overview and the agent cards page ten at a time, each keeping the othe
   const overview = page.getByRole('region', { name: 'In flight' });
   const overviewPages = page.getByRole('navigation', { name: 'In flight pages' });
   const cardList = page.locator('#agents-list');
-  const cardPages = page.getByRole('navigation', { name: 'Agent pages' });
+  const cardPages = page.getByRole('navigation', { name: 'Bot pages' });
 
   // A header row plus ten.
   await expect(overview.getByRole('row')).toHaveCount(11);
-  await expect(overviewPages).toContainText('Agents 1–10 of 11');
+  await expect(overviewPages).toContainText('Bots 1–10 of 11');
   await expect(cardList.getByRole('switch')).toHaveCount(10);
-  await expect(cardPages).toContainText('Agents 1–10 of 11');
+  await expect(cardPages).toContainText('Bots 1–10 of 11');
 
   // Where the pager sits on the page (not in the viewport: clicking Next on
   // a phone scrolls it into view first, and paging keeps that scroll).
@@ -152,7 +152,7 @@ test('the overview and the agent cards page ten at a time, each keeping the othe
   // so the row count above is still header plus one).
   expect(await pagerTop()).toBe(firstPageTop);
   await expect(overview.getByRole('row').nth(1)).toContainText(`Paged 11 ${tag}`);
-  await expect(overviewPages).toContainText('Agents 11–11 of 11');
+  await expect(overviewPages).toContainText('Bots 11–11 of 11');
   // The cards stayed on their first page.
   await expect(cardList.getByRole('switch')).toHaveCount(10);
 
@@ -162,7 +162,7 @@ test('the overview and the agent cards page ten at a time, each keeping the othe
   // The cards keep their own order, newest first: the oldest is the one left over.
   await expect(cardList).toContainText(`Paged 01 ${tag}`);
   // And the overview kept its second page.
-  await expect(overviewPages).toContainText('Agents 11–11 of 11');
+  await expect(overviewPages).toContainText('Bots 11–11 of 11');
 
   await cardPages.getByRole('link', { name: '← Previous' }).click();
   await expect(page).toHaveURL(/\/agents\?inflight=2#agents-list$/);
@@ -171,8 +171,8 @@ test('the overview and the agent cards page ten at a time, each keeping the othe
   // At phone width too, the overview's pager holds still between pages.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/agents');
-  const cards = overview.getByRole('list', { name: 'Agents in flight' }).getByRole('listitem');
-  await expect(overviewPages).toContainText('Agents 1–10 of 11');
+  const cards = overview.getByRole('list', { name: 'Bots in flight' }).getByRole('listitem');
+  await expect(overviewPages).toContainText('Bots 1–10 of 11');
   await expect(cards).toHaveCount(10);
   // Ten cards are taller than the frame's body: it scrolls inside itself,
   // and the pager is stuck to the bottom of the screen rather than pushed
@@ -183,7 +183,7 @@ test('the overview and the agent cards page ten at a time, each keeping the othe
   expect(footerBottom).toBeLessThanOrEqual(844);
   const phoneFirstTop = await pagerTop();
   await overviewPages.getByRole('link', { name: 'Next →' }).click();
-  await expect(overviewPages).toContainText('Agents 11–11 of 11');
+  await expect(overviewPages).toContainText('Bots 11–11 of 11');
   // One card, its nine blank stand-ins hidden from assistive tech.
   await expect(cards).toHaveCount(1);
   expect(await pagerTop()).toBe(phoneFirstTop);

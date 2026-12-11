@@ -30,13 +30,13 @@ function toolResult(toolUseId: string, text: string): ToolResult {
 }
 
 describe('segment', () => {
-  it('gives a code_delegate call one subagent card', () => {
+  it('gives a code_delegate call one helper bot card', () => {
     const messages = [assistantMessage('m1', [toolUse('d1', 'code_delegate', { task: 'go' })])];
     const out = segment(messages, new Map());
     expect(out.filter((part) => part.kind === 'subagent')).toHaveLength(1);
   });
 
-  it('gives an ordinary chat’s chat_delegate call the same subagent card', () => {
+  it('gives an ordinary chat’s chat_delegate call the same helper bot card', () => {
     const messages = [
       assistantMessage('m1', [toolUse('d1', 'chat_delegate', { task: 'read the tickets' })]),
     ];
@@ -66,11 +66,11 @@ describe('segment', () => {
       assistantMessage('m1', [toolUse('d1', 'code_delegate', { task: 'go' })]),
       assistantMessage('m2', [toolUse('d1', 'code_delegate', { task: 'go' })]),
     ];
-    const results = new Map([['d1', toolResult('d1', 'Sub-agent done.')]]);
+    const results = new Map([['d1', toolResult('d1', 'Helper bot done.')]]);
     const out = segment(messages, results);
     const cards = out.filter((part) => part.kind === 'subagent');
     expect(cards).toHaveLength(1);
-    expect(cards[0]?.kind === 'subagent' && cards[0].step.result?.content).toBe('Sub-agent done.');
+    expect(cards[0]?.kind === 'subagent' && cards[0].step.result?.content).toBe('Helper bot done.');
   });
 
   it('folds a repeated milestone call id the same way', () => {

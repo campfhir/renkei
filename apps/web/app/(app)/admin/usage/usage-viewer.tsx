@@ -118,10 +118,10 @@ function PersonCard({ subject, person }: { subject: string; person: PersonProfil
 
         <div>
           <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Agents
+            Bots
           </h3>
           {!person || person.agents.length === 0 ? (
-            <p className="text-sm text-gray-400 dark:text-gray-600">No agents owned</p>
+            <p className="text-sm text-gray-400 dark:text-gray-600">No bots owned</p>
           ) : (
             <ul className="space-y-1">
               {person.agents.map((agent) => (
@@ -247,9 +247,9 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         </Link>
         <p className="w-full text-sm text-gray-500 dark:text-gray-400">
           Every surface&rsquo;s and model&rsquo;s token spend across the tenant — chat, chat
-          projects, code projects, agents and images — how much of the org is actually using it, and
+          projects, code projects, bots and images — how much of the org is actually using it, and
           who and what is driving the bill. Pick a person to see the same for them alone, along with
-          their groups and agents. Counts only, never content.
+          their groups and bots. Counts only, never content.
         </p>
       </header>
 
@@ -320,8 +320,8 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
           heading="Tokens by model"
           hint={
             scoped
-              ? `Every model call made as ${personName} — chats, agents and optimizer passes alike.`
-              : 'Every model call in the organization — chats, agents and optimizer passes alike.'
+              ? `Every model call made as ${personName} — chats, bots and optimizer passes alike.`
+              : 'Every model call in the organization — chats, bots and optimizer passes alike.'
           }
           rows={report.byModel}
           empty="No model has been called in this period."
@@ -449,7 +449,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
               {(
                 [
                   { key: false, label: 'Chats only' },
-                  { key: true, label: '+ agents' },
+                  { key: true, label: '+ bots' },
                 ] as const
               ).map((option) => (
                 <button
@@ -498,14 +498,14 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         </div>
 
         <Leaderboard<TopAgentRow>
-          heading="Top agents"
+          heading="Top bots"
           hint={
             scoped
-              ? `${personName}'s agents by total tokens spent over the period.`
+              ? `${personName}'s bots by total tokens spent over the period.`
               : 'By total tokens spent over the period.'
           }
           rows={report.topAgents}
-          empty="No agent has run in this period."
+          empty="No bot has run in this period."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -520,10 +520,10 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         />
 
         <Leaderboard<EfficientAgentRow>
-          heading="Most efficient agents"
+          heading="Most efficient bots"
           hint="Tool calls per 1,000 tokens, among succeeded runs — real work per token, not just cheap runs."
           rows={report.efficientAgents}
-          empty="No agent has 3 or more succeeded runs in this period yet."
+          empty="No bot has 3 or more succeeded runs in this period yet."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -545,7 +545,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         heading="Top tools"
         hint={
           scoped
-            ? `Most-called tools as ${personName} over the period — from a chat client and by their agents.`
+            ? `Most-called tools as ${personName} over the period — from a chat client and by their bots.`
             : 'Most-called tools across the whole organization over the period.'
         }
         rows={report.topTools}
@@ -565,13 +565,13 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         {scoped ? (
           <>
             An &ldquo;active&rdquo; {hourly ? 'hour' : 'day'} is one in which {personName} spent a
-            token, ran an agent, or called a tool — from a chat client or through an agent acting
-            for them.
+            token, ran a bot, or called a tool — from a chat client or through a bot acting for
+            them.
           </>
         ) : (
           <>
             &ldquo;Active users&rdquo; counts anyone who spent at least one token — in a chat, a
-            project, or an agent run — during the period, against everyone who has ever signed in to
+            project, or a bot run — during the period, against everyone who has ever signed in to
             this organization.
           </>
         )}

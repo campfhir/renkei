@@ -96,7 +96,7 @@ export function groupHeading(group: Pick<ToolGroup, 'connector' | 'picked'>): st
 
 /** What the list says when nothing shows. */
 export function emptyListMessage(offeredCount: number): string {
-  return offeredCount === 0 ? 'Connect an account to give your agents tools.' : 'No tools match.';
+  return offeredCount === 0 ? 'Connect an account to give your bots tools.' : 'No tools match.';
 }
 
 /** What a tool does to the world: reads it calls itself; changes it only proposes. */

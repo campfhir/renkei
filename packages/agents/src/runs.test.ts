@@ -81,7 +81,7 @@ describe('createAgentRun under a token limit', () => {
     if (result.ok) return;
     expect(result.err.type).toBe('TOKEN_LIMIT');
     expect(result.err.message).toMatch(
-      /^This agent's owner has reached the weekly token limit \(1K of 1K\)\. It resets /
+      /^This bot's owner has reached the weekly token limit \(1K of 1K\)\. It resets /
     );
     expect(enqueued).toBe(0);
   });

@@ -74,7 +74,7 @@ describe('a run’s timeline', () => {
     expect(finishWording('nothing_to_do')).toBe(
       'Finished — there was nothing to do for this input.'
     );
-    expect(finishWording('failed')).toBe('Gave up — the agent could not reach its goal.');
+    expect(finishWording('failed')).toBe('Gave up — the bot could not reach its goal.');
     expect(finishWording(undefined)).toBeNull();
   });
 

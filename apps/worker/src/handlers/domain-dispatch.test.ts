@@ -70,7 +70,7 @@ beforeEach(() => {
   mockMarkDirty.mockResolvedValue(undefined);
 });
 
-test('webex message: its room-day is marked dirty first, then agents fan out', async () => {
+test('webex message: its room-day is marked dirty first, then bots fan out', async () => {
   await createDomainDispatchHandler()(webexEvent());
 
   // Not an ingest of the message itself: the day is rebuilt as one
@@ -93,7 +93,7 @@ test('webex message: its room-day is marked dirty first, then agents fan out', a
   );
 });
 
-test('mail: no knowledge subscriber, agents still fan out', async () => {
+test('mail: no knowledge subscriber, bots still fan out', async () => {
   await createDomainDispatchHandler()(mailEvent());
   expect(mockMarkDirty).not.toHaveBeenCalled();
   expect(mockFanOut).toHaveBeenCalledWith(
@@ -103,7 +103,7 @@ test('mail: no knowledge subscriber, agents still fan out', async () => {
   );
 });
 
-test('a failed knowledge enqueue throws before agents are consulted', async () => {
+test('a failed knowledge enqueue throws before bots are consulted', async () => {
   mockMarkDirty.mockRejectedValue(new Error('queue down'));
   await expect(createDomainDispatchHandler()(webexEvent())).rejects.toThrow('queue down');
   expect(mockFanOut).not.toHaveBeenCalled();

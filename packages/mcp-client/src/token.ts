@@ -37,7 +37,7 @@ export async function ensureAgentRunnerClient(): Promise<string> {
   const clientId = runnerClientId();
   await getDataStore().runTokens.ensureClient({
     clientId,
-    clientName: 'Renkei agent runner',
+    clientName: 'Renkei bot runner',
     // A hash with no known preimage — this client never authenticates.
     secretHash: sha256Hex(generateSecret(32)),
   });

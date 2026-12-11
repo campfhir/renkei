@@ -212,7 +212,7 @@ export async function finishSubagentRun(
 export async function interruptSubagentRunsOfTurn(turnId: string): Promise<void> {
   await getDataStore().chatThreads.interruptSubagentRuns(
     turnId,
-    'The turn ended before the sub-agent reported.'
+    'The turn ended before the helper bot reported.'
   );
 }
 

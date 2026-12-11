@@ -49,7 +49,7 @@ const { resolveAgentLlm: mockResolveLlm } = jest.requireMock<{ resolveAgentLlm: 
 
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 
-maybe('agent memory', () => {
+maybe('bot memory', () => {
   jest.setTimeout(20_000);
 
   // Every test seeds a fresh agent under this run's own owner, so nothing
@@ -111,7 +111,7 @@ maybe('agent memory', () => {
     ]);
   });
 
-  it('keeps exactly one summary row per agent across rewrites', async () => {
+  it('keeps exactly one summary row per bot across rewrites', async () => {
     await writeAgentMemorySummary(agentId, 'first');
     await writeAgentMemorySummary(agentId, 'second');
     // The rewrite replaced the one summary rather than adding a second row.
@@ -187,7 +187,7 @@ maybe('agent memory', () => {
     expect(after.entries.map((entry) => entry.content)).toEqual(['keep me']);
   });
 
-  it("will not delete another agent's entry, even with its real id", async () => {
+  it("will not delete another bot's entry, even with its real id", async () => {
     const otherId = await seedAgent();
     await appendAgentMemory({ agentId: otherId, content: 'theirs' });
     const theirs = (await readAgentMemory(otherId)).entries[0];
@@ -235,7 +235,7 @@ maybe('agent memory', () => {
     });
   });
 
-  it('compaction folds old entries into the summary via the agent model', async () => {
+  it('compaction folds old entries into the summary via the bot model', async () => {
     const total = MEMORY_COMPACT_THRESHOLD + 10;
     for (let index = 0; index < total; index += 1) {
       await appendAgentMemory({ agentId, content: `did thing ${index}` });

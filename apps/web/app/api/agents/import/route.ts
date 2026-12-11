@@ -25,7 +25,7 @@ import { who } from '@/lib/log-actor';
 
 /** The exported name, or the first "(imported)"-suffixed variant free. */
 async function availableName(wanted: string): Promise<string> {
-  const base = wanted.trim().slice(0, 180) || 'Imported agent';
+  const base = wanted.trim().slice(0, 180) || 'Imported bot';
   const taken = new Set(await agentNamesLike(base));
   if (!taken.has(base)) return base;
   if (!taken.has(`${base} (imported)`)) return `${base} (imported)`;
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const definition = extracted.definition;
 
   const name = await availableName(
-    typeof definition.name === 'string' ? definition.name : 'Imported agent'
+    typeof definition.name === 'string' ? definition.name : 'Imported bot'
   );
   const parsed = parseAgentPayload({
     name,
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       name,
       outcome: result.outcome,
     });
-    return NextResponse.json({ error: 'Could not import the agent.' }, { status: 500 });
+    return NextResponse.json({ error: 'Could not import the bot.' }, { status: 500 });
   }
   return NextResponse.json(
     { agentId: result.agentId, name, apiKeys: result.apiKeys },

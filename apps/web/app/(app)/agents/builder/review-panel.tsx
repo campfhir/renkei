@@ -46,8 +46,8 @@ export function SaveConfirmPanel({
       {stage === 'confirm' ? (
         <>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            The agent stays on or off as it is now. A fresh summary of what it does is written after
-            saving — you’ll see it on the agent’s page.
+            The bot stays on or off as it is now. A fresh summary of what it does is written after
+            saving — you’ll see it on the bot’s page.
           </p>
           {saveError ? (
             <p

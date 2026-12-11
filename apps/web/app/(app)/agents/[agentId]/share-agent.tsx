@@ -151,7 +151,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
     <div className="mt-4 border-t border-gray-200 pt-4 text-sm dark:border-gray-800">
       <h3 className="font-semibold">People with access</h3>
       <p className="mt-1 text-gray-600 dark:text-gray-400">
-        Give a colleague your own view of this agent for troubleshooting — full run details and
+        Give a colleague your own view of this bot for troubleshooting — full run details and
         editing included. You&apos;ll be notified when they change it (switch that off under
         Preferences → Notifications), and every change lands in the audit trail.
       </p>
@@ -263,16 +263,16 @@ export default function ShareAgentButton({ agentId }: { agentId: string }) {
       </button>
 
       {open ? (
-        <Modal title="Sharing" label="Share this agent" onClose={() => setOpen(false)}>
+        <Modal title="Sharing" label="Share this bot" onClose={() => setOpen(false)}>
           {/* Copy links are gone: the markdown export IS the share. It
                 carries the whole definition, needs no standing URL to
                 revoke, and imports on the other side as a disabled agent
                 on THEIR connections. */}
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            To give someone a copy of this agent, use{' '}
+            To give someone a copy of this bot, use{' '}
             <span className="font-medium">Copy as Markdown</span> in the header and send them the
-            document — they import it from the agents page and get their own disabled copy, running
-            on their connections.
+            document — they import it from the bots page and get their own disabled copy, running on
+            their connections.
           </p>
           <PeopleWithAccess agentId={agentId} />
         </Modal>

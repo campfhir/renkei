@@ -14,7 +14,7 @@ describe('checkJql', () => {
     for (const jql of fine) expect(checkJql(jql)).toBeNull();
   });
 
-  it('catches the query from the agent logs', () => {
+  it('catches the query from the bot logs', () => {
     // The real failure: 'Expecting ")" but got "ORDER". (line 1, character 67)'
     const jql =
       'project = SUP AND (status = "Waiting for support" OR status = Open ORDER BY created DESC';

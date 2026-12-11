@@ -31,10 +31,10 @@ import { wakeSoon } from './tasks/wake';
  */
 export const SUBAGENT_IDLE_SECONDS = 120;
 
-export const SUBAGENT_LOST_ERROR = 'The service restarted while this sub-agent was working.';
+export const SUBAGENT_LOST_ERROR = 'The service restarted while this helper bot was working.';
 
 export const SUBAGENT_LOST_TASK_RESULT =
-  'The service restarted while a sub-agent was working this task, and its work in progress was lost with it. What it had committed is still on its branch; start the task again to finish it.';
+  'The service restarted while a helper bot was working this task, and its work in progress was lost with it. What it had committed is still on its branch; start the task again to finish it.';
 
 /**
  * One pass: end the runs with no process, and fail the task each was

@@ -15,7 +15,7 @@ export type SettingsPart =
   | 'Organization'
   | 'AD Manager'
   | 'Safety'
-  | 'Agents'
+  | 'Bots'
   | 'Notifications'
   | 'Data & logs'
   | 'Knowledge search'
@@ -67,10 +67,10 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   },
   {
     id: 'agents',
-    label: 'Agents',
+    label: 'Bots',
     icon: 'agent',
-    blurb: 'Run limits, and who accepts an agent’s changes',
-    parts: ['Agents', 'Notifications'],
+    blurb: 'Run limits, and who accepts a bot’s changes',
+    parts: ['Bots', 'Notifications'],
     also: [],
   },
   {

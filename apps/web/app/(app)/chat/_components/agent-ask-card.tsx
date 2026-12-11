@@ -34,7 +34,11 @@ export default function AgentAskCard({
 }: {
   chatId: string;
   toolUseId: string;
-  call: { state: AskCallState; input: unknown; result: { content: string; isError?: boolean } | null };
+  call: {
+    state: AskCallState;
+    input: unknown;
+    result: { content: string; isError?: boolean } | null;
+  };
   /** Address the composer to this agent; absent where the thread cannot send. */
   onReply: ((agent: AskableAgent) => void) | null;
 }) {
@@ -51,8 +55,8 @@ export default function AgentAskCard({
       else {
         dispatch({
           type: 'loadFailed',
-          message: result.error ?? 'Could not check on the agent',
-          notFound: result.error === 'No agent was asked by that call',
+          message: result.error ?? 'Could not check on the bot',
+          notFound: result.error === 'No bot was asked by that call',
         });
       }
     };

@@ -25,8 +25,8 @@ function live(
   return { agentId, status, count, oldestCreatedAt: ago(ageMs) };
 }
 
-describe('the agents overview', () => {
-  it('shows an agent with nothing queued, running or waiting as idle', () => {
+describe('the bots overview', () => {
+  it('shows a bot with nothing queued, running or waiting as idle', () => {
     const { rows } = overviewOf([agent('a', 'Triage')], [], NOW);
     expect(rows[0]).toMatchObject({
       state: 'idle',
@@ -36,7 +36,7 @@ describe('the agents overview', () => {
     });
   });
 
-  it('a run queued past the stuck horizon makes the agent stuck, and links to its stuck runs', () => {
+  it('a run queued past the stuck horizon makes the bot stuck, and links to its stuck runs', () => {
     const { rows } = overviewOf(
       [agent('a', 'Weekday')],
       [live('a', 'queued', 5, 2 * 24 * HOUR)],
@@ -113,7 +113,7 @@ describe('the agents overview', () => {
     ]);
   });
 
-  it('counts only an agent’s own runs, and keeps an agent shared with you marked as shared', () => {
+  it('counts only a bot’s own runs, and keeps a bot shared with you marked as shared', () => {
     const { rows } = overviewOf(
       [agent('mine', 'Mine'), agent('theirs', 'Theirs', { shared: true, enabled: false })],
       [live('theirs', 'queued', 2, 5 * MIN), live('elsewhere', 'queued', 9, 5 * MIN)],

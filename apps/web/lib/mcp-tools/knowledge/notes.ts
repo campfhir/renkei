@@ -104,7 +104,7 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
       title: 'Knowledge · Act — Create a personal note',
       description:
         'Persist a note into your own knowledge. Notes are private to you: only you (and ' +
-        'agents running on your behalf) can find them via search_knowledge, under the ' +
+        'bots running on your behalf) can find them via search_knowledge, under the ' +
         '`notes` source. Returns the noteId for later updates.',
       // Writes to Renkei's own index, never to a provider — but it is a
       // write, so readOnlyHint is false: org read-only mode disables it.
@@ -354,7 +354,7 @@ export function registerKnowledgeNoteTools(server: McpServer, context: MCPToolCo
         lines.push(
           '',
           `- ${note.title}${note.sourceAt ? ` — ${note.sourceAt}` : ''}` +
-            `${note.authoredBy === 'agent' ? ' — written by an agent' : ''}`,
+            `${note.authoredBy === 'agent' ? ' — written by a bot' : ''}`,
           `  noteId: ${noteId}`
         );
       }

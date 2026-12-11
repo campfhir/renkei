@@ -127,7 +127,7 @@ function headLine(job: QueueJob, nowMs: number): { verdict: QueueVerdict; line: 
       verdict: 'not-picked-up',
       line: {
         runId: job.runId,
-        text: `${run} is next, and no worker has picked it up in ${span(waiting)} — the agents worker is not taking jobs.`,
+        text: `${run} is next, and no worker has picked it up in ${span(waiting)} — the bots worker is not taking jobs.`,
         error,
       },
     };
@@ -171,7 +171,7 @@ export function queuePanel(
   const verdict = verdictAndLine?.verdict ?? 'clear';
   return {
     verdict,
-    headline: verdictAndLine ? verdictAndLine.line.text : 'Nothing is queued for this agent.',
+    headline: verdictAndLine ? verdictAndLine.line.text : 'Nothing is queued for this bot.',
     head: verdictAndLine?.line ?? null,
     behind: jobs.length >= limit && behindCount > 0 ? `${behindCount}+` : String(behindCount),
     batches,

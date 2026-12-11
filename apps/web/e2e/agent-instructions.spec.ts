@@ -65,11 +65,11 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 const INSTRUCTIONS = [
   '## Goal',
   '',
-  'Each morning, find the agents nobody has run lately and list them.',
+  'Each morning, find the bots nobody has run lately and list them.',
   '',
   '## Done when',
   '',
-  'Every idle agent is listed — or there were none.',
+  'Every idle bot is listed — or there were none.',
 ].join('\n');
 
 test('builder: write, pick a tool, save, and read it back', async ({
@@ -77,10 +77,10 @@ test('builder: write, pick a tool, save, and read it back', async ({
   person: _person,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const name = `Idle agents digest ${tagOf(testInfo)}`;
+  const name = `Idle bots digest ${tagOf(testInfo)}`;
 
   await page.goto(`/agents/new`);
-  await expect(page.getByRole('heading', { name: 'New agent' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New bot' })).toBeVisible();
   const instructionsBox = page.getByRole('textbox', { name: 'Instructions' });
   await expect(instructionsBox).toHaveValue(/## Goal/);
   await expect(page.getByLabel('Run limits').filter({ visible: true })).toContainText('tool calls');

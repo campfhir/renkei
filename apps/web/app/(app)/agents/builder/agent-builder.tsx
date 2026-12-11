@@ -384,14 +384,14 @@ export function AgentBuilder({
           <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
             {existing
               ? 'Describe the change in your own words — the instructions and tools are revised to match; you review before saving.'
-              : 'Say what you want the agent to do — we’ll write the instructions and pick the tools from the ones you have. You review and adjust everything before saving.'}
+              : 'Say what you want the bot to do — we’ll write the instructions and pick the tools from the ones you have. You review and adjust everything before saving.'}
           </p>
           <textarea
             value={prose}
             onChange={(event) => dispatch({ type: 'proseChanged', value: event.target.value })}
             rows={4}
             maxLength={8000}
-            aria-label="Describe the agent"
+            aria-label="Describe the bot"
             placeholder="e.g. When someone emails me about a broken login, find or file the Jira ticket, comment with what they said, and reply to them with the ticket number."
             className={`${plainFieldClass()} mt-2`}
           />
@@ -528,7 +528,7 @@ export function AgentBuilder({
               >
                 Each run: up to <strong>{runLimits.toolCalls} tool calls</strong> and{' '}
                 <strong>{runLimits.minutes} minutes</strong> of active time — waiting on you doesn’t
-                count. The agent stops as soon as its goal is met.
+                count. The bot stops as soon as its goal is met.
               </section>
 
               <div className="space-y-3">
@@ -549,7 +549,7 @@ export function AgentBuilder({
                   <label htmlFor="agent-can-ask-questions" className="text-sm">
                     <span className="font-medium">Can ask me questions</span>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      The agent may pause and ask you something instead of guessing. Its clock stops
+                      The bot may pause and ask you something instead of guessing. Its clock stops
                       while it waits.
                     </p>
                   </label>
@@ -724,8 +724,8 @@ export function AgentBuilder({
               </span>
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              Tell the agent what to achieve and how you’d go about it. It decides the exact calls
-              on each run, and tries another way when something fails.
+              Tell the bot what to achieve and how you’d go about it. It decides the exact calls on
+              each run, and tries another way when something fails.
             </p>
             <div className="mt-3 gap-4 xl:flex">
               <textarea
@@ -808,8 +808,8 @@ export function AgentBuilder({
             <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
               <h2 className="text-sm font-semibold">Servers and orgs</h2>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Its tools can reach every one you are connected to. Untick one to keep this agent
-                away from it.
+                Its tools can reach every one you are connected to. Untick one to keep this bot away
+                from it.
               </p>
               <div className="mt-3 space-y-3">
                 {serverChoices.map((choice) => (

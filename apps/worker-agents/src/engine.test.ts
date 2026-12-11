@@ -178,7 +178,7 @@ class CapturingProducer implements QueueProducer {
   }
 }
 
-maybe('agent run engine', () => {
+maybe('bot run engine', () => {
   jest.setTimeout(30_000);
 
   // Every suite run works under its own subject and ids, so nothing needs
@@ -410,7 +410,7 @@ maybe('agent run engine', () => {
     expect(llm.requests[0].system).toContain('150 tool calls and 30 minutes of active time');
   });
 
-  it('never lets the agent call an act tool: read-only token, direct calls refused', async () => {
+  it('never lets the bot call an act tool: read-only token, direct calls refused', async () => {
     const { runId } = await seedRun();
     const llm = stubLlm((_request, n) =>
       n === 0 ? call('jira_add_comment', { issueKey: 'PROJ-42', body: 'hi' }) : finish('done')
@@ -428,7 +428,7 @@ maybe('agent run engine', () => {
     expect(h.calls).toEqual([]);
   });
 
-  it('stages a batch behind one card; on acceptance the executor runs it and the agent reads the outcome', async () => {
+  it('stages a batch behind one card; on acceptance the executor runs it and the bot reads the outcome', async () => {
     const { runId } = await seedRun({ tools: [...READS, 'jira_add_comment', 'jira_create_issue'] });
     const llm = stubLlm((request, n) => {
       if (n === 0) {
@@ -655,9 +655,9 @@ maybe('agent run engine', () => {
     }
   });
 
-  it('hands read work to a sub-agent: its calls are billed to the parent, only its report returns', async () => {
+  it('hands read work to a helper bot: its calls are billed to the parent, only its report returns', async () => {
     const { runId } = await seedRun();
-    const isSub = (request: LlmRequest) => request.system.startsWith('You are a sub-agent');
+    const isSub = (request: LlmRequest) => request.system.startsWith('You are a helper bot');
     const llm = stubLlm((request, n) => {
       if (isSub(request)) {
         const tools = request.tools?.map((tool) => tool.name) ?? [];
@@ -691,9 +691,9 @@ maybe('agent run engine', () => {
     expect(turns[0].toolCallCount).toBe(1);
   });
 
-  it('runs sub-agents in parallel, three at a time, and no more than ten in a run', async () => {
+  it('runs helper bots in parallel, three at a time, and no more than ten in a run', async () => {
     const { runId } = await seedRun();
-    const isSub = (request: LlmRequest) => request.system.startsWith('You are a sub-agent');
+    const isSub = (request: LlmRequest) => request.system.startsWith('You are a helper bot');
     const spawnAll = (count: number): LlmResponse => ({
       content: Array.from({ length: count }, (_, i) => ({
         type: 'tool_use' as const,
@@ -736,16 +736,16 @@ maybe('agent run engine', () => {
     const parentRequests = llm.requests.filter((request) => !isSub(request));
     const lastBlocks = parentRequests[2].messages[parentRequests[2].messages.length - 1].content;
     const refused = lastBlocks.filter(
-      (block) => block.type === 'tool_result' && block.content.includes('At most 10 sub-agents')
+      (block) => block.type === 'tool_result' && block.content.includes('At most 10 helper bots')
     );
     expect(refused).toHaveLength(2);
   });
 
-  it('stops a sub-agent at the run’s budget and takes its report, with the budget deducted at use', async () => {
+  it('stops a helper bot at the run’s budget and takes its report, with the budget deducted at use', async () => {
     await setOrgSettings({ agentRunToolCallBudget: 2 });
     try {
       const { runId } = await seedRun();
-      const isSub = (request: LlmRequest) => request.system.startsWith('You are a sub-agent');
+      const isSub = (request: LlmRequest) => request.system.startsWith('You are a helper bot');
       let subTurns = 0;
       const llm = stubLlm((request, n) => {
         if (isSub(request)) {
@@ -769,7 +769,7 @@ maybe('agent run engine', () => {
       expect(h.calls).toHaveLength(2);
       const parentBack = llm.requests.filter((request) => !isSub(request))[1];
       const report = resultFor(parentBack, lastToolUseId(parentBack));
-      expect(report).toContain('Sub-agent made 2 tool calls');
+      expect(report).toContain('Helper bot made 2 tool calls');
       expect(report).toContain('third was not made');
       const subRequests = llm.requests.filter(isSub);
       const stopNote = subRequests[subRequests.length - 1].messages.at(-1)?.content.at(-1);

@@ -30,7 +30,7 @@ async function seedDraft(owner: string): Promise<void> {
   const store = createMemoryDataStore();
   registerDataStore(store);
   await store.seed({
-    agents: [{ id: AGENT, owner_subject: owner, name: 'Agent' }],
+    agents: [{ id: AGENT, owner_subject: owner, name: 'Bot' }],
     agent_drafts: [{ id: DRAFT, owner_subject: owner, agent_id: null, request: {} }],
   });
 }

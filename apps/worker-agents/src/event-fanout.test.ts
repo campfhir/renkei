@@ -21,7 +21,7 @@ function stateOf(initialState: Json | null | undefined): Record<string, unknown>
     : {};
 }
 
-maybe('agent event fan-out', () => {
+maybe('bot event fan-out', () => {
   jest.setTimeout(20_000);
 
   // Every suite run seeds under its own owners and ids, so nothing needs
@@ -96,7 +96,7 @@ maybe('agent event fan-out', () => {
     },
   });
 
-  it('fires only the owner’s enabled agents, with the payload as state', async () => {
+  it('fires only the owner’s enabled bots, with the payload as state', async () => {
     const ownersAgent = await seedEventAgent(owner);
     await seedEventAgent(stranger); // someone else's — must not fire
     await seedEventAgent(owner, { enabled: false }); // switched off — must not fire

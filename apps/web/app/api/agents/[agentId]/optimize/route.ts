@@ -33,7 +33,7 @@ export async function POST(
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (!access.viewerIsOwner) {
-    return NextResponse.json({ error: 'Only the owner can analyze this agent.' }, { status: 403 });
+    return NextResponse.json({ error: 'Only the owner can analyze this bot.' }, { status: 403 });
   }
 
   const overLimit = await tokenLimitRefusal(session.subject, null);

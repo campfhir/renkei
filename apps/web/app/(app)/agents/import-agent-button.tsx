@@ -64,17 +64,17 @@ export default function ImportAgentButton() {
         Import
       </button>
       {open ? (
-        <Modal title="Import an agent" size="lg" dismissible={!busy} onClose={() => setOpen(false)}>
+        <Modal title="Import a bot" size="lg" dismissible={!busy} onClose={() => setOpen(false)}>
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Paste a document exported with “Copy as Markdown”. The definition block at its end is
-            what imports — the agent is created off, under a new name if the old one is taken, for
-            you to review and turn on.
+            what imports — the bot is created off, under a new name if the old one is taken, for you
+            to review and turn on.
           </p>
           <textarea
             value={markdown}
             onChange={(event) => setMarkdown(event.target.value)}
             rows={12}
-            placeholder="# My agent … ```json renkei-agent … ```"
+            placeholder="# My bot … ```json renkei-agent … ```"
             className="mt-3 w-full rounded-md border border-gray-300 bg-white p-2 font-mono text-xs dark:border-gray-700 dark:bg-gray-900"
           />
           {error ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}

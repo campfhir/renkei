@@ -93,7 +93,7 @@ export function triggerPromptLines(triggerOffer: TriggerOffer): string[] {
       'the user did not ask for makes the automation silently never run.',
     ...(triggerOffer.otherAgents.length > 0
       ? [
-          '  {"kind": "agent", "agentName": EXACTLY one of the user\'s other automations} — ' +
+          '  {"kind": "bot", "agentName": EXACTLY one of the user\'s other automations} — ' +
             'runs after that automation finishes. Their names: ' +
             triggerOffer.otherAgents.map((agent) => `"${agent.name}"`).join(', ') +
             '.',
@@ -296,7 +296,7 @@ export function parseTriggerEntries(
       case 'agent': {
         const checked = AGENT_TRIGGER_SHAPE.safeParse(entry);
         if (!checked.success) {
-          state.softProblems.push(...zodProblems(`${label} (agent): `, checked.error));
+          state.softProblems.push(...zodProblems(`${label} (bot): `, checked.error));
           break;
         }
         const wanted = checked.data.agentName.trim().toLowerCase();
@@ -305,7 +305,7 @@ export function parseTriggerEntries(
           state.softProblems.push(
             offer.otherAgents.length > 0
               ? `${label} names the automation "${checked.data.agentName}", which the user does not have — their automations are: ${offer.otherAgents.map((agent) => `"${agent.name}"`).join(', ')}.`
-              : `${label} is an "agent" trigger, but the user has no other automations — drop it.`
+              : `${label} is an "bot" trigger, but the user has no other automations — drop it.`
           );
           break;
         }
@@ -338,7 +338,7 @@ export function parseTriggerEntries(
       }
       default:
         state.softProblems.push(
-          `${label} has the kind ${JSON.stringify(candidate.kind)} — triggers are "schedule", "event", "agent", or "api".`
+          `${label} has the kind ${JSON.stringify(candidate.kind)} — triggers are "schedule", "event", "bot", or "api".`
         );
     }
   }

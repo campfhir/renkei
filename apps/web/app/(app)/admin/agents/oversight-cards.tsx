@@ -102,12 +102,12 @@ export default function OversightCards({
 
       <section {...orgAnchor} className={CARD} aria-label="Organization">
         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-          All agents · {label}
+          All bots · {label}
         </p>
         <p className="mt-2 text-2xl font-semibold tabular-nums">
           {number(totals[bucket])}
           <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
-            run{totals[bucket] === 1 ? '' : 's'} across all agents
+            run{totals[bucket] === 1 ? '' : 's'} across all bots
             {failureTotals[bucket] > 0 ? (
               <>
                 {' · '}
@@ -153,7 +153,7 @@ export default function OversightCards({
       </section>
 
       {agents.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No agents drafted yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">No bots drafted yet.</p>
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {ordered.map((agent) => {

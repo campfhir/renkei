@@ -74,7 +74,7 @@ async function delegated(toolUseId: string, taskId?: number) {
 
 const later = (seconds: number) => new Date(Date.now() + seconds * 1000);
 
-describe('a sub-agent that lost its process', () => {
+describe('a helper bot that lost its process', () => {
   it('is marked interrupted and its task failed once it has gone untouched long enough', async () => {
     await createTask(
       CHAT,

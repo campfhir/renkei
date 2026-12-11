@@ -17,9 +17,9 @@ export default async function NewAgentPage(): Promise<React.ReactNode> {
   return (
     <div>
       <div className="mx-auto mb-6 lg:max-w-3xl">
-        <h1 className="mb-1 text-xl font-bold">New agent</h1>
+        <h1 className="mb-1 text-xl font-bold">New bot</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Tell the agent what to achieve and give it the tools it needs — it works out the steps on
+          Tell the bot what to achieve and give it the tools it needs — it works out the steps on
           each run, and every change it wants to make waits for your go-ahead.
         </p>
       </div>

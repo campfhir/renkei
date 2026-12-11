@@ -142,7 +142,7 @@ describe('how a change reads', () => {
   });
 });
 
-describe('what a woken agent is handed', () => {
+describe('what a woken bot is handed', () => {
   const project = { name: 'Shop', repository: 'acme/shop' };
 
   it('a deployment: where, what came of it and the commit, all as text', () => {

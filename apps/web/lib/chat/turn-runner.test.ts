@@ -720,7 +720,7 @@ describe('runChatTurn', () => {
     ).toEqual(['tu_a', 'tu_b', 'tu_c', 'tu_d']);
   });
 
-  it('runs several sub-agents started in one reply side by side', async () => {
+  it('runs several helper bots started in one reply side by side', async () => {
     const fake = fakeStore();
     const channel = openTurnChannel('turn-2e');
     const gates = new Map<string, () => void>();
@@ -1805,7 +1805,7 @@ describe('runChatTurn on a tool call cut off by the output-token ceiling', () =>
           options.onEvent({
             type: 'input_json_delta',
             index: 0,
-            partialJson: '{"name": "Big Agent", "steps": [{"id": "s1"',
+            partialJson: '{"name": "Big Bot", "steps": [{"id": "s1"',
           });
           // No block_stop for this block — the provider hit its output
           // ceiling mid-argument and went straight to message_end.
@@ -1985,12 +1985,12 @@ describe('runChatTurn in auto mode', () => {
   const delegateTool: LocalTool = {
     def: {
       name: 'code_delegate',
-      description: 'delegate to a sub-agent',
+      description: 'delegate to a helper bot',
       inputSchema: { type: 'object' },
     },
     readOnly: true,
     async execute() {
-      return textResult('Sub-agent done.');
+      return textResult('Helper bot done.');
     },
   };
   const lookTool: LocalTool = {
@@ -2103,7 +2103,7 @@ describe('runChatTurn in auto mode', () => {
     expect(nudges).toHaveLength(3);
   });
 
-  it('does not nudge a turn that only called ordinary tools, never a sub-agent', async () => {
+  it('does not nudge a turn that only called ordinary tools, never a helper bot', async () => {
     const fake = fakeStore();
     const channel = openTurnChannel('turn-auto-2b');
     const outcome = await runChatTurn(

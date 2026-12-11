@@ -85,7 +85,7 @@ describe('what a Send asks for', () => {
     expect(turnRequest({ ...message('Hi'), voice: true }, null)).toMatchObject({ voice: true });
   });
 
-  it('a message addressed to an agent names it, so the chat hands that agent the task', () => {
+  it('a message addressed to a bot names it, so the chat hands that bot the task', () => {
     expect(
       turnRequest({ ...message('@Triage look at INC-42'), agentId: 'agent-1' }, null)
     ).toMatchObject({ text: '@Triage look at INC-42', agentId: 'agent-1' });

@@ -22,19 +22,19 @@ export function chatAskAgentTool(options: {
     def: {
       name: CHAT_ASK_AGENT_TOOL,
       description:
-        'Hand one of the person’s agents a task, as they would message a colleague who knows the area. ' +
-        'The agent works in the background with its own tools and approvals and replies into this chat when done — do not wait for it. ' +
+        'Hand one of the person’s bots a task, as they would message a colleague who knows the area. ' +
+        'The bot works in the background with its own tools and approvals and replies into this chat when done — do not wait for it. ' +
         'It sees nothing of this chat but `task`, so write the whole request: the goal, the specifics, and what a good answer contains.',
       inputSchema: {
         type: 'object',
         properties: {
           agent_id: {
             type: 'string',
-            description: 'The id of an agent listed in your instructions.',
+            description: 'The id of a bot listed in your instructions.',
           },
           task: {
             type: 'string',
-            description: `What the agent should do, complete on its own (at most ${ASK_TASK_MAX_CHARS.toLocaleString()} characters).`,
+            description: `What the bot should do, complete on its own (at most ${ASK_TASK_MAX_CHARS.toLocaleString()} characters).`,
           },
         },
         required: ['agent_id', 'task'],
@@ -46,7 +46,7 @@ export function chatAskAgentTool(options: {
       if (!context.toolUseId) return errorResult('This call cannot be tied to the chat.');
       if (options.addressedAgentId && agentId !== options.addressedAgentId) {
         return errorResult(
-          'The person addressed this message to a different agent. Ask the agent they named, or ask them before handing the work to another one.'
+          'The person addressed this message to a different bot. Ask the bot they named, or ask them before handing the work to another one.'
         );
       }
       const outcome = await askAgent({

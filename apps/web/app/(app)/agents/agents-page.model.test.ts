@@ -9,7 +9,7 @@ import {
 const items = (n: number, prefix = 'a') =>
   Array.from({ length: n }, (_, index) => `${prefix}${index + 1}`);
 
-describe('paging the agents page ten at a time', () => {
+describe('paging the bots page ten at a time', () => {
   it('ten or fewer is one page with nothing to page through', () => {
     expect(listPage(items(10), 1)).toMatchObject({
       pageCount: 1,
@@ -19,7 +19,7 @@ describe('paging the agents page ten at a time', () => {
     });
   });
 
-  it('the eleventh agent starts a second page', () => {
+  it('the eleventh bot starts a second page', () => {
     const first = listPage(items(11), 1);
     expect(first.rows).toHaveLength(AGENTS_PAGE_SIZE);
     expect(first).toMatchObject({ pageCount: 2, hasNext: true, range: '1–10 of 11' });
@@ -36,13 +36,13 @@ describe('paging the agents page ten at a time', () => {
     expect(listPage(items(23), 0).page).toBe(1);
   });
 
-  it('no agents at all is one empty page with no range', () => {
+  it('no bots at all is one empty page with no range', () => {
     expect(listPage([], 2)).toMatchObject({ rows: [], page: 1, pageCount: 1, range: null });
   });
 });
 
-describe('the agent cards’ pages', () => {
-  it('own agents come first, and shared ones continue on the page where they run out', () => {
+describe('the bot cards’ pages', () => {
+  it('own bots come first, and shared ones continue on the page where they run out', () => {
     const own = items(8, 'own');
     const shared = items(5, 'shared');
     const first = cardsPage(own, shared, 1);
@@ -54,14 +54,14 @@ describe('the agent cards’ pages', () => {
     expect(second.shared).toEqual(['shared3', 'shared4', 'shared5']);
   });
 
-  it('a page of only own agents holds no shared ones', () => {
+  it('a page of only own bots holds no shared ones', () => {
     const page = cardsPage(items(25, 'own'), items(3, 'shared'), 2);
     expect(page.agents).toEqual(items(25, 'own').slice(10, 20));
     expect(page.shared).toEqual([]);
   });
 });
 
-describe('agents page links', () => {
+describe('bots page links', () => {
   it('keep both places, leave page 1 out, and land on an anchor when asked', () => {
     expect(agentsPageHref({ inflight: 2, page: 3 })).toBe('/agents?inflight=2&page=3');
     expect(agentsPageHref({ inflight: 1, page: 2 }, 'agents-list')).toBe(

@@ -163,7 +163,7 @@ export default function ModelForms() {
 
       {showsEmpty(state) ? (
         <p className="rounded-md border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-          No models configured yet — agents cannot run until one is added.
+          No models configured yet — bots cannot run until one is added.
         </p>
       ) : null}
 
@@ -254,8 +254,8 @@ export default function ModelForms() {
                   ))}
                 </select>
                 <p className={hintClass}>
-                  Their preferred chat model, projects, chats and agents move to this model, and
-                  each of them gets a notification saying their model changed.
+                  Their preferred chat model, projects, chats and bots move to this model, and each
+                  of them gets a notification saying their model changed.
                 </p>
               </div>
             ) : null}
@@ -314,7 +314,7 @@ export default function ModelForms() {
                   dispatch({ type: 'edited', field: 'label', value: event.target.value })
                 }
               />
-              <p className={hintClass}>What agent owners see in the model picker.</p>
+              <p className={hintClass}>What bot owners see in the model picker.</p>
             </div>
 
             <div>
@@ -673,7 +673,7 @@ export default function ModelForms() {
                   medium, high, xhigh or max; blank is the provider&apos;s default, high). A
                   chat&apos;s own Thinking switch only shows or hides the thinking summary on these
                   models — it does not turn thinking off. Set medium or low here when replies think
-                  longer than the work needs, or for a model row meant for sub-agents and quick
+                  longer than the work needs, or for a model row meant for helper bots and quick
                   lookups. Ignored on older Claude models, which take a thinking budget instead.
                 </p>
               ) : (
@@ -744,7 +744,7 @@ export default function ModelForms() {
               <p className={hintClass}>
                 {isImage
                   ? 'An image generation model cannot be tested here: the check sends a chat completion, which it rejects. Ask a chat to draw something to try it.'
-                  : 'Sends one real chat completion with these settings — the same check an agent run would make.'}
+                  : 'Sends one real chat completion with these settings — the same check a bot run would make.'}
               </p>
               {testError ? (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">{testError}</p>

@@ -155,9 +155,9 @@ export default function SubagentModal({
           {error}
         </p>
       ) : !run && queued ? (
-        <LoadingLine label="Waiting for this sub-agent to start — it runs after the call before it…" />
+        <LoadingLine label="Waiting for this helper bot to start — it runs after the call before it…" />
       ) : !run ? (
-        <LoadingLine label="Reading the sub-agent’s run…" />
+        <LoadingLine label="Reading the helper bot’s run…" />
       ) : (
         <div className="max-h-[75vh] space-y-4 overflow-y-auto text-sm">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
@@ -208,7 +208,7 @@ export default function SubagentModal({
           </p>
           {state.stopError ? (
             <p role="alert" className="text-xs text-red-600 dark:text-red-400">
-              The sub-agent was not stopped: {state.stopError}
+              The helper bot was not stopped: {state.stopError}
             </p>
           ) : null}
           <section>
@@ -238,7 +238,7 @@ export default function SubagentModal({
             {turns.length === 0 ? (
               <p className="text-xs text-gray-500">
                 {run.status === 'running'
-                  ? 'The transcript is kept when the sub-agent finishes; until then, the counts above are live.'
+                  ? 'The transcript is kept when the helper bot finishes; until then, the counts above are live.'
                   : 'No transcript was kept for this run.'}
               </p>
             ) : (

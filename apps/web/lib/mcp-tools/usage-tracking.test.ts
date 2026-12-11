@@ -85,7 +85,7 @@ describe('withUsageTracking', () => {
     expect(typeof inserted[0]!.durationMs).toBe('number');
   });
 
-  it("stamps the acting agent on an agent run's calls, under the owner's subject", async () => {
+  it("stamps the acting bot on a bot run's calls, under the owner's subject", async () => {
     const { server, registered } = harness('agent-9');
     server.registerTool('jira_search_issues', {}, async () => ({
       content: [{ type: 'text', text: 'ok' }],

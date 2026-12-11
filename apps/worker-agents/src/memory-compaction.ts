@@ -40,7 +40,7 @@ const MAX_AGENTS_PER_PASS = 10;
 const MAX_FOLD_BATCH = 60;
 
 const COMPACTION_SYSTEM_PROMPT =
-  'You maintain the long-term memory of an automated agent. Merge the standing summary and ' +
+  'You maintain the long-term memory of an automated bot. Merge the standing summary and ' +
   'the listed notes into ONE updated summary. Preserve every identifier needed to avoid ' +
   'repeating work (message ids, ticket keys, dates, names); collapse repetition; drop ' +
   'chatter with no future value. Write plain compact prose or short bullet lines. ' +

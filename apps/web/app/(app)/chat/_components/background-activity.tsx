@@ -248,7 +248,7 @@ export function BackgroundActivity({
                 </div>
                 {owner && agent.status === 'running' ? (
                   <IconButton
-                    label={`Stop the sub-agent on ${agentTitle(agent)}`}
+                    label={`Stop the helper bot on ${agentTitle(agent)}`}
                     size="sm"
                     disabled={!free}
                     onClick={() => void stop(agent.toolUseId)}

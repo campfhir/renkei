@@ -28,7 +28,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const shot = (projectName: string, name: string) =>
   path.join(import.meta.dirname, '..', 'test-results', 'screens', projectName, name);
 
-test('@-mentioning an agent hands it the task, and its reply lands on the card @smoke', async ({
+test('@-mentioning a bot hands it the task, and its reply lands on the card @smoke', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -54,7 +54,7 @@ test('@-mentioning an agent hands it the task, and its reply lands on the card @
     await expect(main.getByRole('button', { name: `Ask ${agentName}` })).toBeVisible();
     const box = main.getByRole('textbox', { name: 'Message' });
     await box.fill('@Tri');
-    const list = page.getByRole('listbox', { name: 'Agents you can ask' });
+    const list = page.getByRole('listbox', { name: 'Bots you can ask' });
     await list.getByRole('option', { name: new RegExp(agentName) }).click();
     await expect(
       main.locator('[data-agent-addressee]', { hasText: `To ${agentName}` })
@@ -63,8 +63,8 @@ test('@-mentioning an agent hands it the task, and its reply lands on the card @
     // The chat's model hands the task over, then says so.
     await box.fill(
       scripted(task, [
-        toolStep('chat_ask_agent', { agent_id: agentId, task }, 'Handing this to the agent.'),
-        { text: 'The agent is on it; its reply will show here.' },
+        toolStep('chat_ask_agent', { agent_id: agentId, task }, 'Handing this to the bot.'),
+        { text: 'The bot is on it; its reply will show here.' },
       ])
     );
     const turn = page.waitForRequest(
@@ -116,7 +116,7 @@ test('@-mentioning an agent hands it the task, and its reply lands on the card @
   }
 });
 
-test('a project’s Team panel adds one of your agents and takes it off again', async ({
+test('a project’s Team panel adds one of your bots and takes it off again', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -135,8 +135,8 @@ test('a project’s Team panel adds one of your agents and takes it off again', 
     await page.goto(`/chat/projects/${projectId}?tab=settings`);
 
     const team = page.getByRole('main').locator('[data-project-team]');
-    await expect(team.getByText('Add the agents that work on this project')).toBeVisible();
-    await team.getByRole('button', { name: 'Add an agent' }).click();
+    await expect(team.getByText('Add the bots that work on this project')).toBeVisible();
+    await team.getByRole('button', { name: 'Add a bot' }).click();
     const added = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -144,9 +144,9 @@ test('a project’s Team panel adds one of your agents and takes it off again', 
     );
     await team.getByRole('button', { name: `Add ${agentName} to the team` }).click();
     expect((await added).status()).toBe(201);
-    const members = team.getByRole('list', { name: 'Agents on this project' });
+    const members = team.getByRole('list', { name: 'Bots on this project' });
     await expect(members.getByText(agentName)).toBeVisible();
-    await expect(members.getByText('Your agent', { exact: true })).toBeVisible();
+    await expect(members.getByText('Your bot', { exact: true })).toBeVisible();
 
     // It survives a reload: the team is the project's.
     await page.reload();
@@ -154,7 +154,7 @@ test('a project’s Team panel adds one of your agents and takes it off again', 
 
     await team.getByRole('button', { name: `Take ${agentName} off the team` }).click();
     await expect(members).toHaveCount(0);
-    await expect(team.getByText('Add the agents that work on this project')).toBeVisible();
+    await expect(team.getByText('Add the bots that work on this project')).toBeVisible();
   } finally {
     await page.request.delete(`/api/agents/${agentId}`);
   }

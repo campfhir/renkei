@@ -159,7 +159,7 @@ export default async function AgentOverviewPage({
           this page to check. */}
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-center gap-2 lg:flex-1">
-          <BackLink href={`/agents`} label="All agents" />
+          <BackLink href={`/agents`} label="All bots" />
           <h1 className="min-w-0 truncate text-xl font-bold">{agent.name}</h1>
           <span className="ml-auto shrink-0">
             {access.viewerIsOwner ? (
@@ -344,7 +344,7 @@ export default async function AgentOverviewPage({
             </dl>
             {dailyCap !== null ? (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                All agents together today: {invocations.orgToday.toLocaleString('en-US')} of the{' '}
+                All bots together today: {invocations.orgToday.toLocaleString('en-US')} of the{' '}
                 {dailyCap.toLocaleString('en-US')}-per-day cap.
               </p>
             ) : null}

@@ -35,7 +35,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Put together the Q4 release notes: what merged, and any open incidents to mention.';
 const CHANGES_REPORT =
-  'Merged this quarter: the tasks dialog, background sub-agents, and faster chat search.';
+  'Merged this quarter: the tasks dialog, background helper bots, and faster chat search.';
 const INCIDENTS_REPORT = 'One open incident: INC-207, slow file-share indexing, mitigated.';
 const FINAL =
   'The Q4 release notes are drafted from both reports — three features and one incident.';
@@ -72,7 +72,7 @@ async function openTasks(page: Page) {
 }
 
 test.describe('chat tasks', () => {
-  test('the assistant plans, suspends on background sub-agents, and wakes when they report @smoke', async ({
+  test('the assistant plans, suspends on background helper bots, and wakes when they report @smoke', async ({
     page,
     person: _person,
   }, testInfo) => {
@@ -129,7 +129,7 @@ test.describe('chat tasks', () => {
         ],
       },
       {
-        text: 'Two sub-agents are gathering the changes and the incidents; I’ll pick this up when they report.',
+        text: 'Two helper bots are gathering the changes and the incidents; I’ll pick this up when they report.',
         tools: [{ name: 'chat_task_wait', input: { tasks: [2, 3], timeout_minutes: 10 } }],
       },
       // ── Woken, with both reports in the note ──
@@ -171,7 +171,7 @@ test.describe('chat tasks', () => {
 
       const main = page.getByRole('main');
       await page.goto(`/chat/${chatId}`);
-      await expect(main.getByText('Two sub-agents are gathering')).toBeVisible();
+      await expect(main.getByText('Two helper bots are gathering')).toBeVisible();
 
       // ── While the sub-agents work: under way, blocked, and the wait ──
       let dialog = await openTasks(page);

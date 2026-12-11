@@ -47,7 +47,7 @@ const ask = (branch: string, extra: Partial<Parameters<typeof cleanupRefusal>[0]
   });
 
 describe('cleanupRefusal', () => {
-  it("lets a chat clean up its own branch, its sub-agents' and the ones it named for itself", () => {
+  it("lets a chat clean up its own branch, its helper bots' and the ones it named for itself", () => {
     expect(ask(own)).toBeNull();
     expect(ask(`${own}-sub-1a2b3c4d`)).toBeNull();
     expect(ask(`${own}-fix-login`)).toBeNull();

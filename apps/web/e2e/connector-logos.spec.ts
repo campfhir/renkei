@@ -62,7 +62,7 @@ test('connector marks: shipped SVGs load, and GitHub inverts on dark only', asyn
     ['GitHub', 'github'],
     ['Mirth Connect', 'mirth'],
     ['Renkei cards', 'renkei'],
-    ['Renkei agents', 'renkei'],
+    ['Renkei bots', 'renkei'],
     ['Renkei batch jobs', 'renkei'],
     ['Renkei logs', 'renkei'],
     ['Renkei memory', 'renkei'],

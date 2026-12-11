@@ -80,7 +80,7 @@ export default function SharedWithPanel({ agentId }: { agentId: string }) {
         <div>
           <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400">
             {activeGrants.length} {activeGrants.length === 1 ? 'colleague' : 'colleagues'} can read
-            and edit this agent
+            and edit this bot
           </p>
           <ul className="divide-y divide-gray-100 dark:divide-gray-900">
             {activeGrants.map((grant) => (

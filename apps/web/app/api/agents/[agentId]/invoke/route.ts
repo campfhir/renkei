@@ -107,7 +107,7 @@ export async function POST(
   if (!agent.enabled && triggerId !== null) {
     // A machine key does not run a switched-off agent; the owner's manual
     // "Run now" may (that is how a draft gets tested before enabling).
-    return NextResponse.json({ error: 'This agent is turned off.' }, { status: 409 });
+    return NextResponse.json({ error: 'This bot is turned off.' }, { status: 409 });
   }
   const burst = checkInboundLimit(
     'agents/invoke',
@@ -151,7 +151,7 @@ export async function POST(
     if (inProgress) {
       return NextResponse.json(
         {
-          error: `A run of this agent is already ${inProgress.status}.`,
+          error: `A run of this bot is already ${inProgress.status}.`,
           code: 'already-in-progress',
           runId: inProgress.id,
           status: inProgress.status,

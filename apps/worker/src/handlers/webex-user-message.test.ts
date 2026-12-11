@@ -143,7 +143,7 @@ describe('webex all-spaces ingest', () => {
     expect(published[0]).toMatchObject({ data: { roomType: 'direct' } });
   });
 
-  it('carries the thread root, so an agent can answer in the same thread', async () => {
+  it('carries the thread root, so a bot can answer in the same thread', async () => {
     const published: unknown[] = [];
     const handler = handlerWith({ personId: 'somebody-else', parentId: 'msg-root', published });
 

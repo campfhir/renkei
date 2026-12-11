@@ -35,7 +35,7 @@ export async function notifyChatAsker(run: FinalizedRun): Promise<boolean> {
   const agent = await agentAttrs(run.agentId);
   try {
     const chat = await store.chats.get(ask.chatId);
-    const agentName = typeof agent.agent === 'string' && agent.agent ? agent.agent : 'Your agent';
+    const agentName = typeof agent.agent === 'string' && agent.agent ? agent.agent : 'Your bot';
     const headline = chatAskHeadline(agentName, chat?.title || 'New chat', run.status);
     const refUrl = `/chat/${ask.chatId}`;
     const id = randomUUID();

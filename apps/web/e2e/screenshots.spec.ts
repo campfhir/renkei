@@ -172,7 +172,7 @@ base.beforeAll(async ({}, testInfo) => {
     .toBe(true);
 
   const plainId = await createAgent(api, {
-    name: `Plain agent ${tag}`,
+    name: `Plain bot ${tag}`,
     instructions: '## Goal\n\nSay hello.',
     enabled: false,
   });
@@ -199,21 +199,21 @@ async function shot(
   });
 }
 
-test('admin — agent oversight totals', async ({ page, sweep: _sweep }, testInfo) => {
+test('admin — bot oversight totals', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/admin/agents`);
-  await expect(page.getByRole('heading', { name: 'Agent oversight' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bot oversight' })).toBeVisible();
   // One period at a time: the toggle drives the org card AND every agent
   // card. Flip to a non-default bucket before the shot.
   await page.getByRole('button', { name: 'This quarter' }).click();
-  await expect(page.getByText('All agents · this quarter')).toBeVisible();
-  await expect(page.getByText('across all agents')).toBeVisible();
+  await expect(page.getByText('All bots · this quarter')).toBeVisible();
+  await expect(page.getByText('across all bots')).toBeVisible();
   await expect(page.getByText('Model usage')).toBeVisible();
   await shot(page, testInfo, 'admin-agent-oversight');
 });
 
-test('admin — agent oversight sorted by tokens', async ({ page, sweep }, testInfo) => {
+test('admin — bot oversight sorted by tokens', async ({ page, sweep }, testInfo) => {
   await page.goto(`/admin/agents`);
-  await expect(page.getByRole('heading', { name: 'Agent oversight' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bot oversight' })).toBeVisible();
   await page.getByRole('button', { name: 'This year' }).click();
   await page.getByLabel('Sort by').selectOption('tokensIn');
   // The sweep's spender is listed; the org card names the model it ran on.
@@ -222,7 +222,7 @@ test('admin — agent oversight sorted by tokens', async ({ page, sweep }, testI
   await shot(page, testInfo, 'admin-agent-oversight-by-tokens');
 });
 
-test('admin — agent detail with usage by model', async ({ page, sweep }, testInfo) => {
+test('admin — bot detail with usage by model', async ({ page, sweep }, testInfo) => {
   await page.goto(`/admin/agents/${sweep.richId}`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await expect(page.getByText('By model · this month').filter({ visible: true })).toBeVisible();
@@ -249,20 +249,20 @@ test('admin — cleaner script reach', async ({ page, sweep: _sweep }, testInfo)
   await shot(page, testInfo, 'admin-cleaner-script-reach');
 });
 
-test('agents list', async ({ page, sweep }, testInfo) => {
+test('bots list', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText(sweep.richName).filter({ visible: true }).first()).toBeVisible();
   await shot(page, testInfo, 'agents-list');
 });
 
-test('agent overview', async ({ page, sweep }, testInfo) => {
+test('bot overview', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await shot(page, testInfo, 'agent-overview');
 });
 
-test('agent overview — memory section open', async ({ page, sweep }, testInfo) => {
+test('bot overview — memory section open', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await page
@@ -274,7 +274,7 @@ test('agent overview — memory section open', async ({ page, sweep }, testInfo)
   await shot(page, testInfo, 'agent-overview-memory-open');
 });
 
-test('agent overview — usage open', async ({ page, sweep }, testInfo) => {
+test('bot overview — usage open', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await page.getByText('Usage', { exact: true }).filter({ visible: true }).click();
@@ -284,7 +284,7 @@ test('agent overview — usage open', async ({ page, sweep }, testInfo) => {
   await shot(page, testInfo, 'agent-overview-usage-open', { fullPage: false });
 });
 
-test('agent overview — invocations open', async ({ page, sweep }, testInfo) => {
+test('bot overview — invocations open', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await page.getByText('Invocations', { exact: true }).filter({ visible: true }).click();
@@ -310,13 +310,13 @@ test('failed run detail', async ({ page, sweep }, testInfo) => {
   await shot(page, testInfo, 'run-detail-failed');
 });
 
-test('builder — new agent', async ({ page, sweep: _sweep }, testInfo) => {
+test('builder — new bot', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/agents/new`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shot(page, testInfo, 'builder-new');
 });
 
-test('builder — edit rich agent', async ({ page, sweep }, testInfo) => {
+test('builder — edit rich bot', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}/edit`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shot(page, testInfo, 'builder-edit');
@@ -338,7 +338,7 @@ test('builder — schedule editor open (wide panel)', async ({ page, sweep }, te
   await shot(page, testInfo, 'builder-schedule-editor');
 });
 
-test('builder — edit plain agent', async ({ page, sweep }, testInfo) => {
+test('builder — edit plain bot', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.plainId}/edit`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shot(page, testInfo, 'builder-edit-plain');
@@ -424,7 +424,7 @@ test('my usage — surface breakdown and efficiency', async ({ page, sweep }, te
   await expect(page.getByRole('heading', { name: 'My usage' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
   // The sweep's runs are this person's own, so their agents rank here.
-  await expect(page.getByRole('heading', { name: 'Most efficient agents' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();
   await expect(page.getByRole('link', { name: sweep.richName }).first()).toBeVisible();
   await shot(page, testInfo, 'my-usage-surface-and-efficiency');
 });
@@ -446,8 +446,8 @@ test.describe('admin — organization usage', () => {
     await expect(page.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
     // Agent spend is real (the sweep's runs, and every other spec's on the
     // same server): the board ranks whoever spent most.
-    await expect(page.getByRole('heading', { name: 'Top agents' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Most efficient agents' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Top bots' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Top tools' })).toBeVisible();
 
     await page.getByRole('button', { name: '90 days' }).click();
@@ -459,7 +459,7 @@ test.describe('admin — organization usage', () => {
     await page.goto(`/admin/usage`);
     await expect(page.getByRole('heading', { name: 'Organization usage' })).toBeVisible();
     const chatsOnly = page.getByRole('button', { name: 'Chats only' });
-    const withAgents = page.getByRole('button', { name: '+ agents' });
+    const withAgents = page.getByRole('button', { name: '+ bots' });
     await expect(chatsOnly).toHaveAttribute('aria-pressed', 'true');
     await withAgents.click();
     await expect(withAgents).toHaveAttribute('aria-pressed', 'true');
@@ -496,7 +496,7 @@ test.describe('admin — organization usage', () => {
     await expect(page.getByRole('combobox')).toHaveValue(subject);
     await expect(page.getByRole('heading', { name: sweep.person.displayName })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Groups (IdP)' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Bots', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Connectors on Access' })).toBeVisible();
     await expect(page.getByRole('figure', { name: 'Active days' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Activity by day' })).toBeVisible();

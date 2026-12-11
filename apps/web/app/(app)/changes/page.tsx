@@ -88,7 +88,7 @@ export default async function ChangesPage({
             {operator && row.subject !== session.subject
               ? ` by ${people.get(row.subject) ?? row.subject}`
               : ''}
-            {row.agentId ? ' through an agent' : ''}
+            {row.agentId ? ' through a bot' : ''}
           </span>
           {(row.state === 'queued' || row.state === 'applying') && row.step ? (
             <span className="block text-xs text-blue-700 dark:text-blue-300">{row.step}</span>
@@ -116,7 +116,7 @@ export default async function ChangesPage({
       <h1 className="mb-1 min-w-0 truncate text-xl font-bold">Changes</h1>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
         {operator
-          ? 'Changes to your connected systems’ setup — Salesforce orgs and Jira — proposed in chat, by an AI app connected to Renkei, by agents, or asked for in words by people who cannot approve them. Nothing reaches a system until an operator approves it on its review page.'
+          ? 'Changes to your connected systems’ setup — Salesforce orgs and Jira — proposed in chat, by an AI app connected to Renkei, by bots, or asked for in words by people who cannot approve them. Nothing reaches a system until an operator approves it on its review page.'
           : 'Changes to your connected systems’ setup that you asked for. An operator reviews each one and, if they approve it, applies it; you are notified when it is decided and when it finishes.'}
       </p>
 

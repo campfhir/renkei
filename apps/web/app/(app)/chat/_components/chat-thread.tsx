@@ -2024,7 +2024,7 @@ function EmptyState({
         </>
       ) : (
         <p>
-          No model is configured for this organization yet. An administrator can add one under Agent
+          No model is configured for this organization yet. An administrator can add one under Bot
           models.
         </p>
       )}

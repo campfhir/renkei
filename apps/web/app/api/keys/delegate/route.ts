@@ -49,7 +49,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         return jsonError(
           423,
           'delegation',
-          'Renewing your agents needs your key on this device; reload and try again.'
+          'Renewing your bots needs your key on this device; reload and try again.'
         );
       case 'SESSION_MISMATCH':
         return jsonError(403, 'session', 'This session cannot hold your key.');

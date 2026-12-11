@@ -64,7 +64,7 @@ export default function ApprovalActions({ itemId }: { itemId: string }): React.R
         onChange={(event) => dispatch({ type: 'commentChanged', value: event.target.value })}
         rows={2}
         maxLength={10_000}
-        placeholder="Add a note for the agent (optional)"
+        placeholder="Add a note for the bot (optional)"
         aria-label="Comment"
         className={fieldClass('sm')}
       />

@@ -83,7 +83,7 @@ export async function whichAgentOf(row: {
     try {
       agentName = (await describeAgent(row.agentId)).agentName;
     } catch {
-      agentName = '(unknown agent)';
+      agentName = '(unknown bot)';
     }
   }
   const owner = await actorForSubject(row.ownerSubject);

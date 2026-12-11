@@ -199,11 +199,11 @@ describe('deleting', () => {
         { type: 'toggle', noteId: 'a' },
         { type: 'armPurge' },
         { type: 'sent' },
-        { type: 'failed', error: 'Not your agent' },
+        { type: 'failed', error: 'Not your bot' },
       ],
       loaded('a')
     );
-    expect(state).toMatchObject({ busy: false, purgeArmed: false, error: 'Not your agent' });
+    expect(state).toMatchObject({ busy: false, purgeArmed: false, error: 'Not your bot' });
     expect([...state.selected]).toEqual(['a']);
   });
 });

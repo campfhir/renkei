@@ -141,7 +141,7 @@ function validateOne(draft: TriggerDraft, index: number): TriggerIssue[] {
     }
     case 'agent': {
       if (!UUID_PATTERN.test(draft.callerAgentId)) {
-        issues.push({ index, message: 'Choose which agent should trigger this one.' });
+        issues.push({ index, message: 'Choose which bot should trigger this one.' });
       }
       break;
     }
@@ -225,7 +225,7 @@ export function triggerDraftIssue(value: unknown): string | null {
     case 'agent':
       return typeof draft.callerAgentId === 'string'
         ? null
-        : `"callerAgentId" must be the id of the agent whose run starts this one (got ${shownValue(draft.callerAgentId)})`;
+        : `"callerAgentId" must be the id of the bot whose run starts this one (got ${shownValue(draft.callerAgentId)})`;
     case 'api': {
       if (!Array.isArray(draft.inputs)) {
         return `"inputs" must be a list of {name, label} inputs (got ${shownValue(draft.inputs)})`;
@@ -234,7 +234,7 @@ export function triggerDraftIssue(value: unknown): string | null {
       return at === -1 ? null : `input ${at + 1} needs a string "name" and a string "label"`;
     }
     default:
-      return `"kind" must be "event", "schedule", "agent" or "api" (got ${shownValue(draft.kind)})`;
+      return `"kind" must be "event", "schedule", "bot" or "api" (got ${shownValue(draft.kind)})`;
   }
 }
 
@@ -271,7 +271,7 @@ export function triggerVariableDescriptors(drafts: TriggerDraft[]): VariableDesc
           add({
             name: `trigger.${input.name}`,
             label: input.label,
-            description: 'An input the caller supplies when starting this agent.',
+            description: 'An input the caller supplies when starting this bot.',
             source: 'trigger',
           });
         }
@@ -281,7 +281,7 @@ export function triggerVariableDescriptors(drafts: TriggerDraft[]): VariableDesc
         add({
           name: 'trigger.parentSummary',
           label: 'Parent run summary',
-          description: "What the triggering agent's run concluded.",
+          description: "What the triggering bot's run concluded.",
           source: 'trigger',
         });
         break;

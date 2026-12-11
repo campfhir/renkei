@@ -70,7 +70,7 @@ maybe('resumeRunsNeedingSignIn', () => {
     await getDataStore().agents.create({
       id: agentId,
       ownerSubject: owner,
-      name: 'Parked agent',
+      name: 'Parked bot',
       instructions: definition.instructions,
       tools: definition.tools,
       llmModelId: null,

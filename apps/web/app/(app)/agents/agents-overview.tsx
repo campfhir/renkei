@@ -155,12 +155,12 @@ export default function AgentsOverview({
         <p className="text-sm text-gray-600 dark:text-gray-400">{overviewHeadline(overview)}</p>
       </div>
       <DataFrame
-        label="Agents in flight"
+        label="Bots in flight"
         table={
           <DataTable
             head={
               <>
-                <Th className="w-[44%]">Agent</Th>
+                <Th className="w-[44%]">Bot</Th>
                 <Th>Queued, running, waiting</Th>
                 <Th className="w-20">Oldest</Th>
                 <Th className="w-[6.5rem] text-right">
@@ -192,7 +192,7 @@ export default function AgentsOverview({
         footer={
           <Pager
             label="In flight pages"
-            range={page.range ? `Agents ${page.range}` : null}
+            range={page.range ? `Bots ${page.range}` : null}
             previousHref={previousHref}
             nextHref={nextHref}
             keepScroll

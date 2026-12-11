@@ -44,7 +44,7 @@ export default async function AdminAgentDetailPage({
   return (
     <div className="max-w-3xl">
       <div className="mb-1 flex flex-wrap items-center gap-3">
-        <BackLink href={`/admin/agents`} label="Agent oversight" />
+        <BackLink href={`/admin/agents`} label="Bot oversight" />
         <h1 className="text-xl font-bold">{agent.name}</h1>
         <AdminAgentToggle agentId={agent.id} enabled={agent.enabled} />
         <Link

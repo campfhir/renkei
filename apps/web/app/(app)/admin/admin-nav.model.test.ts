@@ -15,7 +15,7 @@ describe('The Organization console’s areas', () => {
     const sections = adminSections();
     expect(sections.map((section) => section.label)).toEqual([
       'Connections',
-      'Agents',
+      'Bots',
       'Code projects',
       'Usage',
       'Data and policy',
@@ -59,7 +59,7 @@ describe('Settings’ groups', () => {
     expect(SETTINGS_GROUPS.map((group) => group.label)).toEqual([
       'General',
       'Safety',
-      'Agents',
+      'Bots',
       'Data & search',
       'Access & limits',
       'Sandbox & code',

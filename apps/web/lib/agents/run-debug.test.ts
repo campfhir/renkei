@@ -111,7 +111,7 @@ function fixtureRun(): RunDetail {
 describe('renderRunDebugMarkdown', () => {
   it('carries the error, the instructions, every turn and the staged outcomes', () => {
     const markdown = renderRunDebugMarkdown('Hardware intake', fixtureRun());
-    expect(markdown).toContain('# Agent run debug: Hardware intake');
+    expect(markdown).toContain('# Bot run debug: Hardware intake');
     expect(markdown).toContain('- Error: Could not file the request');
     expect(markdown).toContain('- Active time: 7500ms');
     expect(markdown).toContain('File every hardware request.');

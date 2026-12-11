@@ -99,18 +99,18 @@ export function createAgentRunFailedHandler(): EventHandler {
       registrationUrl(),
     ]);
 
-    const agentName = agent?.name ?? 'Your agent';
+    const agentName = agent?.name ?? 'Your bot';
     const reason =
       run?.error ??
       (payload.errorKind ? friendlyErrorKind(payload.errorKind) : 'an unknown problem');
     const link = base ? `${base}/agents/${payload.agentId}/runs/${payload.runId}` : null;
-    const bodyText = `Your agent “${agentName}” stopped on a failure: ${reason}${link ? `\n\nSee the run: ${link}` : ''}`;
+    const bodyText = `Your bot “${agentName}” stopped on a failure: ${reason}${link ? `\n\nSee the run: ${link}` : ''}`;
 
     await deliverToOwnerChannels({
       ownerSubject: payload.ownerSubject,
       email: wanted.email,
       webex: wanted.webex,
-      heading: `Agent “${agentName}” failed`,
+      heading: `Bot “${agentName}” failed`,
       body: bodyText,
       log: {
         component: 'worker/agent-notify',

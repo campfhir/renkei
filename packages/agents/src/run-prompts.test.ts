@@ -20,7 +20,7 @@ describe('runSystemPrompt', () => {
     expect(prompt).toContain('finish as soon as the goal is met');
     expect(prompt).toContain('stage_actions');
     expect(prompt).toContain('You cannot ask the owner questions');
-    expect(prompt.indexOf('Your instructions (agent “Triage”)')).toBeGreaterThan(
+    expect(prompt.indexOf('Your instructions (bot “Triage”)')).toBeGreaterThan(
       prompt.indexOf('stage_actions')
     );
   });

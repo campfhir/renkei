@@ -385,7 +385,7 @@ export function callerFields(context: CallerContext): CallerFields {
   return {
     ...actorFields(actor),
     ...(agent ?? {}),
-    caller: agent ? `agent "${agent.agent}" of ${agent.owner}` : actor.label,
+    caller: agent ? `bot "${agent.agent}" of ${agent.owner}` : actor.label,
     accountId: context.accountId,
   };
 }

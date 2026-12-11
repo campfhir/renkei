@@ -57,7 +57,7 @@ export function notifyAgentEdited(input: {
 
     const who = await getIdentityDisplay(input.actorSubject);
     const editorName = who?.displayName || who?.email || 'Someone you shared it with';
-    const headline = `${editorName} edited your agent "${input.agentName}"`;
+    const headline = `${editorName} edited your bot "${input.agentName}"`;
 
     if (wanted.app) {
       const id = randomUUID();

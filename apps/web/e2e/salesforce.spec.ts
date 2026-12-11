@@ -259,7 +259,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     expect(chat.chat.toolConfig?.connectors).not.toContain('salesforce:uat');
 
     const agentId = await createAgent(page.request, {
-      name: `One org agent ${tag}`,
+      name: `One org bot ${tag}`,
       instructions: '## Goal\n\nLook up the record named in the request.',
       tools: ['salesforce_get_record'],
       enabled: false,

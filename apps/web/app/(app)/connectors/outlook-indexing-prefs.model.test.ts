@@ -19,7 +19,7 @@ function run(...actions: OutlookPrefsAction[]): OutlookPrefsState {
 const loadedOff: OutlookPrefsAction = { type: 'loaded', prefs: { mail: false } };
 
 describe('What runs in the background (Outlook)', () => {
-  it('offers exactly one toggle, Mail, saying it wakes agents and never indexes', () => {
+  it('offers exactly one toggle, Mail, saying it wakes bots and never indexes', () => {
     expect(CATEGORIES.map((category) => category.label)).toEqual(['Mail']);
     expect(CATEGORIES[0].hint).toMatch(/"An email arrives" trigger/);
     expect(CATEGORIES[0].hint).toMatch(/never indexed/);
@@ -49,7 +49,7 @@ describe('What runs in the background (Outlook)', () => {
     expect(toggleRequest({ mail: false }, 'mail', true)).toEqual({ mail: true });
   });
 
-  it('opting in says new mail will start waking agents, and that nothing is indexed', () => {
+  it('opting in says new mail will start waking bots, and that nothing is indexed', () => {
     const state = run(
       loadedOff,
       { type: 'toggled', key: 'mail', on: true },
@@ -61,14 +61,14 @@ describe('What runs in the background (Outlook)', () => {
     expect(toggleEnabled(state)).toBe(true);
   });
 
-  it('opting out says new mail no longer wakes agents', () => {
+  it('opting out says new mail no longer wakes bots', () => {
     const state = run(
       { type: 'loaded', prefs: { mail: true } },
       { type: 'toggled', key: 'mail', on: false },
       { type: 'saved', on: false }
     );
     expect(isChecked(state, 'mail')).toBe(false);
-    expect(state.notice).toBe('New mail no longer wakes your agents.');
+    expect(state.notice).toBe('New mail no longer wakes your bots.');
   });
 
   it('a refused save puts the toggle back and says why', () => {

@@ -51,7 +51,7 @@ export default async function BatchJobsPage({
       </div>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         Long-running work over many documents at once — pull a fileshare folder through OCR and
-        stage the results for an agent to classify and file. Started here or by an agent calling
+        stage the results for a bot to classify and file. Started here or by a bot calling
         batch_start_document_pipeline; both land in this list.
       </p>
 

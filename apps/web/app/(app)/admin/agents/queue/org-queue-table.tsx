@@ -269,7 +269,7 @@ export default function OrgQueueTable({
                     />
                   </Th>
                 ) : null}
-                <Th>Agent</Th>
+                <Th>Bot</Th>
                 <Th>Owner</Th>
                 <Th className="w-32">Status</Th>
                 <Th className="w-36">Time in queue</Th>

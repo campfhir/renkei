@@ -15,7 +15,7 @@ async function agentWithRun(stage: CrawlStage): Promise<{ agentId: string; runId
   const { api, tag, cleanup } = stage;
   const modelId = await addStubModel(api, tag);
   cleanup(() => removeModel(api, modelId));
-  const agentId = await agentOf(api, `Crawl agent ${tag}`, { llmModelId: modelId });
+  const agentId = await agentOf(api, `Crawl bot ${tag}`, { llmModelId: modelId });
   const runId = field(await send(api, 'post', `/api/agents/${agentId}/invoke`, {}), 'runId');
   // The run is the worker's: wait until its page reads it finished.
   await expect

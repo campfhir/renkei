@@ -173,7 +173,7 @@ export function AgentsList({
   if (agents.length === 0 && shared.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-        No agents yet. Draft your first one — describe steps in plain words, pick a trigger, and
+        No bots yet. Draft your first one — describe steps in plain words, pick a trigger, and
         review before turning it on.
       </p>
     );
@@ -225,7 +225,7 @@ export function AgentsList({
           ) : (
             (agent.description ?? (
               <span className="italic text-gray-400 dark:text-gray-500">
-                We couldn&apos;t write a summary — check the organization&apos;s agent models, then
+                We couldn&apos;t write a summary — check the organization&apos;s bot models, then
                 save again.
               </span>
             ))

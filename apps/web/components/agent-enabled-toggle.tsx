@@ -63,7 +63,7 @@ export default function AgentEnabledToggle({
       type="button"
       role="switch"
       aria-checked={agent.enabled}
-      aria-label={agent.enabled ? 'Turn agent off' : 'Turn agent on'}
+      aria-label={agent.enabled ? 'Turn bot off' : 'Turn bot on'}
       title={agent.enabled ? 'On — click to turn off' : 'Off — click to turn on'}
       disabled={busy || pending}
       onClick={toggle}

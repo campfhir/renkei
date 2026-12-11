@@ -124,8 +124,8 @@ export default async function JiraAdminChangePage({
           {requesterName}
           {change.agentId
             ? agentName
-              ? `, through ${isOwner ? 'your' : 'their'} agent “${agentName}”`
-              : `, through ${isOwner ? 'one of your agents' : 'an agent'}`
+              ? `, through ${isOwner ? 'your' : 'their'} bot “${agentName}”`
+              : `, through ${isOwner ? 'one of your bots' : 'a bot'}`
             : ''}
           {change.siteUrl ? ` for ${change.siteUrl}` : ''}.
         </p>

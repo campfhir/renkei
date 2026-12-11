@@ -33,7 +33,7 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
   getSessionFromRequest: jest.Mock;
 }>('@/lib/session');
 
-const INSTRUCTIONS = '## Goal\n\nEach morning, list the agents nobody has run lately.';
+const INSTRUCTIONS = '## Goal\n\nEach morning, list the bots nobody has run lately.';
 
 function request(method: string, body: unknown): NextRequest {
   return new NextRequest('http://test.local/api/agents', {
@@ -47,7 +47,7 @@ const params = (agentId: string) => ({ params: Promise.resolve({ agentId }) });
 /** What the builder's Save sends for a new agent (agent-builder.model.ts saveRequestOf). */
 function saveBody(overrides: Record<string, unknown> = {}) {
   return {
-    name: `Idle agents digest ${randomUUID().slice(0, 6)}`,
+    name: `Idle bots digest ${randomUUID().slice(0, 6)}`,
     instructions: INSTRUCTIONS,
     tools: ['agent_list', 'agent_get'],
     triggers: [],
@@ -78,22 +78,22 @@ async function create(overrides: Record<string, unknown> = {}): Promise<string> 
   return body.agentId;
 }
 
-describe('POST /api/agents (Save on a new agent)', () => {
+describe('POST /api/agents (Save on a new bot)', () => {
   it('refuses without a session', async () => {
     mockGetSession.mockResolvedValue(null);
     const response = await POST(request('POST', saveBody()));
     expect(response.status).toBe(401);
   });
 
-  it('refuses a body that is not an agent, saying what is missing', async () => {
+  it('refuses a body that is not a bot, saying what is missing', async () => {
     const response = await POST(request('POST', { name: 'x', instructions: 'y' }));
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: 'tools must be a list of tool names' });
     expect((await POST(request('POST', 'not json'))).status).toBe(400);
   });
 
-  it('creates the agent, off, and reads back exactly what was saved', async () => {
-    const response = await POST(request('POST', saveBody({ name: 'Idle agents digest' })));
+  it('creates the bot, off, and reads back exactly what was saved', async () => {
+    const response = await POST(request('POST', saveBody({ name: 'Idle bots digest' })));
     expect(response.status).toBe(201);
     const created = await response.json();
     expect(created).toMatchObject({ apiKeys: [], descriptionPending: true });
@@ -101,7 +101,7 @@ describe('POST /api/agents (Save on a new agent)', () => {
     const read = await GET(request('GET', undefined), params(created.agentId));
     const { agent } = await read.json();
     expect(agent).toMatchObject({
-      name: 'Idle agents digest',
+      name: 'Idle bots digest',
       instructions: INSTRUCTIONS,
       tools: ['agent_list', 'agent_get'],
       enabled: false,
@@ -144,20 +144,23 @@ describe('POST /api/agents (Save on a new agent)', () => {
     expect((await list.json()).agents).toEqual([]);
   });
 
-  it('refuses turning an agent on with no trigger', async () => {
+  it('refuses turning a bot on with no trigger', async () => {
     const response = await POST(request('POST', saveBody({ enabled: true })));
     expect(response.status).toBe(422);
     expect((await response.json()).issues).toEqual([
-      { path: 'triggers', message: 'Add at least one trigger before turning the agent on.' },
+      { path: 'triggers', message: 'Add at least one trigger before turning the bot on.' },
     ]);
   });
 });
 
-describe('PUT /api/agents/:id (Update on an existing agent)', () => {
-  it('saves the edit and answers the agent as stored', async () => {
+describe('PUT /api/agents/:id (Update on an existing bot)', () => {
+  it('saves the edit and answers the bot as stored', async () => {
     const agentId = await create();
     const response = await PUT(
-      request('PUT', saveBody({ name: 'Renamed', allowedActions: ['agent_get'], tools: ['agent_get'] })),
+      request(
+        'PUT',
+        saveBody({ name: 'Renamed', allowedActions: ['agent_get'], tools: ['agent_get'] })
+      ),
       params(agentId)
     );
     expect(response.status).toBe(200);
@@ -170,7 +173,7 @@ describe('PUT /api/agents/:id (Update on an existing agent)', () => {
     });
   });
 
-  it('refuses an invalid edit with its issues and keeps the agent as it was', async () => {
+  it('refuses an invalid edit with its issues and keeps the bot as it was', async () => {
     const agentId = await create({ name: 'Kept' });
     const response = await PUT(
       request('PUT', saveBody({ name: 'Changed', tools: ['gone_tool'] })),
@@ -182,7 +185,7 @@ describe('PUT /api/agents/:id (Update on an existing agent)', () => {
     expect(agent.name).toBe('Kept');
   });
 
-  it('is a 404 for someone else’s agent', async () => {
+  it('is a 404 for someone else’s bot', async () => {
     const agentId = await create();
     mockGetSession.mockResolvedValue({ subject: `auth0|${randomUUID()}` });
     const response = await PUT(request('PUT', saveBody()), params(agentId));

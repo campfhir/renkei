@@ -157,10 +157,10 @@ describe('resets told in the organization’s time zone', () => {
       timeZone: NEW_YORK,
     };
     const message = tokenLimitMessage(block, {
-      whose: "This agent's owner has",
+      whose: "This bot's owner has",
       showUsage: false,
     });
-    expect(message).toContain("This agent's owner has reached the weekly token limit. It resets");
+    expect(message).toContain("This bot's owner has reached the weekly token limit. It resets");
     expect(message).not.toMatch(/\d+(\.\d+)?[kKmM]? of /);
     expect(tokenLimitMessage(block)).toMatch(/ of /);
   });
@@ -180,7 +180,7 @@ describe('resets told in the organization’s time zone', () => {
 });
 
 describe('where a person stands', () => {
-  it('every model counts toward the person, chats and agents alike', () => {
+  it('every model counts toward the person, chats and bots alike', () => {
     const status = buildTokenLimitStatus(
       inputs({
         weekSpend: [

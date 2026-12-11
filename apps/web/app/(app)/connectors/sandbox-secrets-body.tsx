@@ -214,7 +214,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
         )}
       </div>
       <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-        Logins your agents&apos; sandbox browser may type on named sites — the model never sees the
+        Logins your bots&apos; sandbox browser may type on named sites — the model never sees the
         values, only that a secret exists. Each is sealed under its own passphrase (not
         Renkei&apos;s keys), stays unlocked only for the window you choose, and expires on its own.
       </p>
@@ -254,7 +254,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
         <div className="mt-3 space-y-2 rounded-md border border-gray-200 p-2.5 dark:border-gray-800">
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-              Name (what the agent refers to)
+              Name (what the bot refers to)
               <input
                 autoFocus
                 autoComplete="off"

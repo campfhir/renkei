@@ -147,12 +147,12 @@ export const FINISH_RUN_DEF: PromptToolDef = {
       },
       result: {
         type: 'string',
-        description: `Optional: the run's product for whoever comes next — an agent chained after this one sees it. At most ${RUN_RESULT_CHARS.toLocaleString()} characters.`,
+        description: `Optional: the run's product for whoever comes next — a bot chained after this one sees it. At most ${RUN_RESULT_CHARS.toLocaleString()} characters.`,
       },
       quiet: {
         type: 'boolean',
         description:
-          'With "nothing_to_do": true ends without notifying anyone or starting chained agents.',
+          'With "nothing_to_do": true ends without notifying anyone or starting chained bots.',
       },
     },
     required: ['outcome', 'summary'],
@@ -192,7 +192,7 @@ export function buildStageActionsDef(stageable: readonly StageableToolInfo[]): P
       'clock is stopped while you wait. Put everything that belongs together into ONE batch ' +
       'rather than staging actions one at a time; stage again only for what the results show ' +
       'is still needed. Each action counts once against your tool budget.\n\n' +
-      `Tools you can stage:\n${catalog || '(none — this agent has no action tools)'}`,
+      `Tools you can stage:\n${catalog || '(none — this bot has no action tools)'}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -238,7 +238,7 @@ export const REMEMBER_TOOL = 'remember';
 export const REMEMBER_DEF: PromptToolDef = {
   name: REMEMBER_TOOL,
   description:
-    'Record one fact FUTURE runs of this agent need and could not rediscover — chiefly what ' +
+    'Record one fact FUTURE runs of this bot need and could not rediscover — chiefly what ' +
     'this run acted on (e.g. "replied to message 123 about the outage") or a durable ' +
     'preference learned. One sentence with identifiers. Not a summary of the run, not routine ' +
     'progress. Free; call it more than once if there is more than one fact to keep.',
@@ -354,29 +354,29 @@ export const SUB_AGENT_REPORT_CHARS = TOOL_RESULT_CHARS;
 export const SPAWN_AGENT_DEF: PromptToolDef = {
   name: SPAWN_AGENT_TOOL,
   description:
-    'Start a read-only sub-agent for a self-contained piece of research or checking, and get ' +
+    'Start a read-only helper bot for a self-contained piece of research or checking, and get ' +
     'back its written report. Use it when a part of the goal needs many reads (many issues, ' +
-    'notes or messages to go through) whose raw results you do not need to see — the sub-agent ' +
+    'notes or messages to go through) whose raw results you do not need to see — the helper bot ' +
     'reads them in its own context and returns only what matters, keeping yours small. It has ' +
     'only the read tools you name, cannot change anything, ask the owner or spawn further ' +
-    'agents, and knows nothing you do not put in "task". Its tool calls count against your ' +
+    'bots, and knows nothing you do not put in "task". Its tool calls count against your ' +
     'budget. Give it a precise task and say what the report must contain, with quotes and ' +
     'identifiers you will need. Several calls in one reply run in parallel (three at a time); a ' +
     `run may start at most ${MAX_SUB_AGENTS_PER_RUN} in all. The spawn itself is not a tool ` +
-    `call; each read the sub-agent makes is, taken from your budget as it is made (at most ${MAX_SUB_AGENT_TOOL_CALLS} per sub-agent). Do not use it for a single lookup you can make yourself.`,
+    `call; each read the helper bot makes is, taken from your budget as it is made (at most ${MAX_SUB_AGENT_TOOL_CALLS} per helper bot). Do not use it for a single lookup you can make yourself.`,
   inputSchema: {
     type: 'object',
     properties: {
       task: {
         type: 'string',
         description:
-          'What to find out, and exactly what the report must contain. Self-contained: the sub-agent sees nothing else of this run.',
+          'What to find out, and exactly what the report must contain. Self-contained: the helper bot sees nothing else of this run.',
       },
       tools: {
         type: 'array',
         items: { type: 'string' },
         description:
-          'Names of your read tools the sub-agent may use. Omit for all of them; name only the ones it needs to keep it focused.',
+          'Names of your read tools the helper bot may use. Omit for all of them; name only the ones it needs to keep it focused.',
       },
       maxToolCalls: {
         type: 'number',
@@ -419,11 +419,11 @@ export function subAgentSystemPrompt(input: {
     .map(([name, value]) => `- ${name}: ${value}`)
     .join('\n');
   return [
-    'You are a sub-agent working for another agent, on one task it gave you. Do the task with the tools you have, then reply with your report as plain text and no further tool call.',
+    'You are a helper bot working for another bot, on one task it gave you. Do the task with the tools you have, then reply with your report as plain text and no further tool call.',
     ...(facts ? [`Facts:\n${facts}`] : []),
     `You may make at most ${input.toolCalls} tool calls, and the run you are part of has a budget of its own that may run out first; use as few as the task needs, and do not repeat a call whose result you already have. When you are told to stop, make no further call and report what you have. resolve_time is free and does not count: use it for any date, time or weekday rather than working one out.`,
-    'You can only read: you cannot change anything, ask a person, or start other agents.',
-    'Your report is all the other agent will see. Make it complete and compact: the facts the task asked for, each with a short verbatim quote and the identifier (issue key, note title, message time) it came from; say plainly what you could not find or could not read.',
+    'You can only read: you cannot change anything, ask a person, or start other bots.',
+    'Your report is all the other bot will see. Make it complete and compact: the facts the task asked for, each with a short verbatim quote and the identifier (issue key, note title, message time) it came from; say plainly what you could not find or could not read.',
     UNTRUSTED_RULE,
   ].join('\n\n');
 }
@@ -448,16 +448,16 @@ export interface RunLimits {
 /** The frame: how an agent works on this platform. Constant per run. */
 export function runFrame(limits: RunLimits, options: { canAsk: boolean }): string {
   return [
-    'You are an autonomous agent working for the person who owns you, under their account and permissions. Your instructions below say what to achieve; how to get there is your judgment.',
+    'You are an autonomous bot working for the person who owns you, under their account and permissions. Your instructions below say what to achieve; how to get there is your judgment.',
     'Work toward the goal with the tools you have: look things up, check what you find, and when a call fails or a result is not what you need, try a different way — you may retry as you see fit.',
     `You have hard limits for this run: ${limits.toolCalls} tool calls and ${limits.minutes} minutes of active time. The time you spend waiting on a person is not counted. You are told what is left as you go. These are ceilings, not targets: finish as soon as the goal is met, and do not spend calls double-checking what you already know. If the limits run out the run ends unfinished.`,
-    'For a large, self-contained read job — many issues, notes or messages to go through — you may hand it to a sub-agent with spawn_agent and work from its report; do this when it keeps your own context small or lets the goal be reached with fewer calls, not for a single lookup.',
+    'For a large, self-contained read job — many issues, notes or messages to go through — you may hand it to a helper bot with spawn_agent and work from its report; do this when it keeps your own context small or lets the goal be reached with fewer calls, not for a single lookup.',
     'You cannot change anything directly. Reading is yours; every change — creating, updating, sending, deleting — is proposed with stage_actions, accepted (by the owner, or automatically where they allow it), and carried out for you, after which you see each outcome. Stage complete, ready-to-run actions; group what belongs together into one batch.',
     options.canAsk
       ? 'When you need something only the owner knows, ask with ask_person rather than guessing. Do not ask what you can find out yourself.'
       : 'You cannot ask the owner questions during this run: when something is genuinely ambiguous, take the most conservative reading and say so in your summary.',
     'End with finish_run exactly once: "done" when the goal is met, "nothing_to_do" when this input called for no work, "failed" when you are sure it cannot be done.',
-    'You may be shown "What you remember" (notes from this agent’s earlier runs) and "Your knowledge notes". Use them to avoid repeating work already done. When there is a fact future runs must know to avoid repeating or contradicting this one, call remember.',
+    'You may be shown "What you remember" (notes from this bot’s earlier runs) and "Your knowledge notes". Use them to avoid repeating work already done. When there is a fact future runs must know to avoid repeating or contradicting this one, call remember.',
     UNTRUSTED_RULE,
   ].join('\n\n');
 }
@@ -493,16 +493,16 @@ export function runSystemPrompt(
           `Standing guardrails from your owner (binding — where they and the instructions conflict, the guardrails win):\n${context.guardrailsText}`,
         ]
       : []),
-    `Your instructions (agent “${context.agentName}”):\n${context.instructions}`,
+    `Your instructions (bot “${context.agentName}”):\n${context.instructions}`,
     ...(context.knowledgeText
       ? [
-          'Your knowledge notes — an INDEX of what this agent keeps, newest first. Short notes are shown whole; longer ones show only their title and id, and agent_knowledge_list returns the full text when one looks relevant. Do not assume a note says what its title suggests:\n' +
+          'Your knowledge notes — an INDEX of what this bot keeps, newest first. Short notes are shown whole; longer ones show only their title and id, and agent_knowledge_list returns the full text when one looks relevant. Do not assume a note says what its title suggests:\n' +
             context.knowledgeText,
         ]
       : []),
     ...(context.memoryText
       ? [
-          `What you remember (notes from this agent’s earlier runs, oldest first — check it before acting on something an earlier run may already have handled):\n${context.memoryText}`,
+          `What you remember (notes from this bot’s earlier runs, oldest first — check it before acting on something an earlier run may already have handled):\n${context.memoryText}`,
         ]
       : []),
   ].join('\n\n');

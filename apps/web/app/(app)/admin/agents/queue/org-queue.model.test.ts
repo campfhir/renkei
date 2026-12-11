@@ -37,7 +37,7 @@ function run(over: Partial<OrgQueueRun>): OrgQueueRun {
 const fold = (actions: OrgQueueAction[]) => actions.reduce(orgQueueReducer, initOrgQueue());
 
 describe('the organization queue rows', () => {
-  it('say which agent, whose, and how long each run has waited', () => {
+  it('say which bot, whose, and how long each run has waited', () => {
     const [queued, running, waiting] = queueRows(
       [
         run({ id: 'q', createdAt: ago(3 * 60 * MIN) }),
@@ -99,7 +99,7 @@ describe('halting from the queue view', () => {
   );
   const ids = rows.map((row) => row.id);
 
-  it('picks rows one by one and sends just those, with their agents', () => {
+  it('picks rows one by one and sends just those, with their bots', () => {
     const state = fold([
       { type: 'toggle', runId: 'r2', pageIds: ids },
       { type: 'toggle', runId: 'r3', pageIds: ids },

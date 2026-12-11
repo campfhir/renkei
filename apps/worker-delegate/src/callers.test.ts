@@ -38,7 +38,7 @@ describe('callerMayRun', () => {
     }
   });
 
-  it('gives the agents worker the owner check and the prune, nothing else', () => {
+  it('gives the bots worker the owner check and the prune, nothing else', () => {
     expect(callerMayRun('agents', 'keys/status')).toBe(true);
     expect(callerMayRun('agents', 'maintenance/prune-orphan-keys')).toBe(true);
     expect(callerMayRun('agents', 'keys/shred')).toBe(false);

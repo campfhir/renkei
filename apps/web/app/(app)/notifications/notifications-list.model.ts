@@ -418,7 +418,7 @@ export function rowLinks(row: NotificationCard): RowLinks {
     openLabel,
     runHref,
     agentHref,
-    inAppLabel: batch ? 'Open batch' : 'Open agent',
+    inAppLabel: batch ? 'Open batch' : 'Open bot',
     primaryInAppHref: agentHref ?? (runIsPrimary ? runHref : null),
     runIsPrimary,
     batch,

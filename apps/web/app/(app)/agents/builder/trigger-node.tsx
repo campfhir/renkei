@@ -30,7 +30,7 @@ export function providesOf(draft: TriggerDraft): string[] {
     case 'api':
       return draft.inputs.map((input) => input.label || input.name);
     case 'agent':
-      return ['What the other agent produced'];
+      return ['What the other bot produced'];
     case 'schedule':
       return ['The scheduled time'];
   }
@@ -56,7 +56,7 @@ export function summaryOf(draft: TriggerDraft, otherAgents: AgentChoice[]): stri
       return describeSchedule(draft);
     case 'agent': {
       const name = otherAgents.find((agent) => agent.id === draft.callerAgentId)?.name;
-      return `After “${name ?? 'another agent'}” finishes successfully`;
+      return `After “${name ?? 'another bot'}” finishes successfully`;
     }
     case 'api':
       return 'From an API call';
@@ -86,7 +86,7 @@ export function TriggerList({
         <span aria-hidden="true">⚡</span> When should it run?
       </h2>
       {triggers.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Nothing starts this agent yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Nothing starts this bot yet.</p>
       ) : (
         <ul className="space-y-1.5">
           {triggers.map((trigger, index) => (

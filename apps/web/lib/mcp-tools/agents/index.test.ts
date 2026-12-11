@@ -299,7 +299,7 @@ test('the definition-editing tools refuse agent-run callers', async () => {
       instructions: INSTRUCTIONS,
     });
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain('Agent runs cannot edit agent definitions');
+    expect(result.content[0]?.text).toContain('Bot runs cannot edit bot definitions');
   }
   expect(saveMock.saveAgent).not.toHaveBeenCalled();
 });
@@ -334,7 +334,7 @@ test('agent_get_description renders the readable view without the definition', a
   expect(text).not.toContain('renkei-agent');
 });
 
-describe('the servers an agent is kept to', () => {
+describe('the servers a bot is kept to', () => {
   const MIRTH_AGENT = { ...AGENT, tools: ['mirth_channel_status'] };
 
   beforeEach(() => {
@@ -358,7 +358,7 @@ describe('the servers an agent is kept to', () => {
     expect(text).toContain('- West (mirth:west): kept away from');
   });
 
-  it('says nothing of servers for an agent with no tool of theirs', async () => {
+  it('says nothing of servers for a bot with no tool of theirs', async () => {
     const handlers = registerAll({});
     const text =
       (await handlers.get('agent_get_description')!({ agentId: 'agent-1' })).content[0]?.text ?? '';
@@ -490,7 +490,7 @@ test('agent_create with confirm persists disabled and reports the id', async () 
   );
 });
 
-test('agent_update keeps an already-enabled agent on, unless keepEnabled:false', async () => {
+test('agent_update keeps an already-enabled bot on, unless keepEnabled:false', async () => {
   saveMock.saveAgent.mockResolvedValue({
     outcome: 'saved',
     agentId: 'agent-1',
@@ -558,7 +558,7 @@ test("someone else's agentId reads as not-found on every agent-scoped tool", asy
       entryIds: ['m1'],
     });
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain('No agent of yours');
+    expect(result.content[0]?.text).toContain('No bot of yours');
   }
 });
 
@@ -618,7 +618,7 @@ test('agent_knowledge_update carries omitted fields over from the stored note', 
   );
 });
 
-test('agent_run_get resolves the run to its agent and renders the debug markdown', async () => {
+test('agent_run_get resolves the run to its bot and renders the debug markdown', async () => {
   stubDb({ row: { agent_id: 'agent-1' } });
   runsMock.getRunForOwner.mockResolvedValue({ id: 'run-1', attempts: [] });
   const handlers = registerAll({});
@@ -632,7 +632,7 @@ test('agent_run_get resolves the run to its agent and renders the debug markdown
   );
 });
 
-test('every agents tool fails closed without a subject', async () => {
+test('every bots tool fails closed without a subject', async () => {
   storeMock.listAgents.mockResolvedValue([AGENT]);
   const handlers = registerAll({ subject: undefined });
   for (const [name, handler] of handlers) {
@@ -693,7 +693,7 @@ describe('agent_list_tools', () => {
 
     // Names, not descriptions: what a tool selection has to get exactly right, without
     // the wall of prose for a catalog this size.
-    expect(text).toContain('3 skills your agents can use, across 2 connectors:');
+    expect(text).toContain('3 skills your bots can use, across 2 connectors:');
     expect(text).toContain('outlook (2):');
     expect(text).toContain('outlook_send_mail, outlook_list_messages');
     expect(text).toContain('jira (1):');
@@ -758,7 +758,7 @@ describe('agent_list_tools', () => {
  * it. Every place a caller learns what an agent can do has to say so
  * itself, or a model writes instructions that assume the agent just acts.
  */
-describe('how agents work is discoverable', () => {
+describe('how bots work is discoverable', () => {
   /** The zod field description, wherever in the shape it sits. */
   type Zodish = { description?: string; _def?: { description?: string } } | undefined;
   const described = (tool: string, field: string): string => {
@@ -927,7 +927,7 @@ describe('agent_approval_decide', () => {
     approvalsMock.decideApproval.mockReset();
   });
 
-  it('REFUSES an agent run — staging exists so a person decides', async () => {
+  it('REFUSES a bot run — staging exists so a person decides', async () => {
     // An agent that could accept its own staged changes makes staging
     // decorative. This is the single most important rule in this file.
     const handlers = registerAll({ agent: { agentId: 'agent-1' } });
@@ -938,7 +938,7 @@ describe('agent_approval_decide', () => {
     });
 
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain('Agent runs cannot decide staged changes');
+    expect(result.content[0]?.text).toContain('Bot runs cannot decide staged changes');
     expect(approvalsMock.decideApproval).not.toHaveBeenCalled();
   });
 
@@ -1102,7 +1102,7 @@ describe('agent_memory_forget', () => {
     });
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('1/2');
-    expect(text).toContain('mem-9: no entry of this agent has that id.');
+    expect(text).toContain('mem-9: no entry of this bot has that id.');
   });
 
   it('every named id missing is an error result', async () => {
@@ -1227,7 +1227,7 @@ describe('agent_run_now', () => {
     runNowMock.findInProgressRun.mockResolvedValue(null);
   });
 
-  it('starts an enabled agent whose schedule is on, and leaves the schedule alone', async () => {
+  it('starts an enabled bot whose schedule is on, and leaves the schedule alone', async () => {
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(RUNNABLE));
     const handlers = registerAll({});
 
@@ -1254,7 +1254,7 @@ describe('agent_run_now', () => {
     );
   });
 
-  it('says the agent is off rather than running it', async () => {
+  it('says the bot is off rather than running it', async () => {
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(
       ownerAccess({ ...RUNNABLE, enabled: false })
     );
@@ -1267,7 +1267,7 @@ describe('agent_run_now', () => {
     expect(runNowMock.createAgentRun).not.toHaveBeenCalled();
   });
 
-  it('says the agent is not schedule-triggered, and what does trigger it', async () => {
+  it('says the bot is not schedule-triggered, and what does trigger it', async () => {
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(
       ownerAccess({
         ...RUNNABLE,
@@ -1366,7 +1366,7 @@ describe('agent_run_now', () => {
     expect(runNowMock.createAgentRun).toHaveBeenCalledTimes(1);
   });
 
-  describe('an agent with an API trigger', () => {
+  describe('a bot with an API trigger', () => {
     /** An agent whose API trigger declares two inputs, and has no schedule. */
     const API_AGENT = {
       ...AGENT,
@@ -1439,7 +1439,7 @@ describe('agent_run_now', () => {
       expect(result.isError).toBe(true);
       const text = result.content[0]?.text ?? '';
       expect(text).toContain('Unknown input: priority');
-      expect(text).toContain('This agent takes ticket, note.');
+      expect(text).toContain('This bot takes ticket, note.');
       expect(runNowMock.createAgentRun).not.toHaveBeenCalled();
     });
 
@@ -1457,7 +1457,7 @@ describe('agent_run_now', () => {
       expect(runNowMock.createAgentRun).not.toHaveBeenCalled();
     });
 
-    it('refuses an agent with no API trigger when it is handed inputs', async () => {
+    it('refuses a bot with no API trigger when it is handed inputs', async () => {
       accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(RUNNABLE));
       const handlers = registerAll({});
 
@@ -1492,7 +1492,7 @@ describe('agent_run_now', () => {
   });
 });
 
-describe('sharing — a grantee reaches an agent someone else shared with them', () => {
+describe('sharing — a grantee reaches a bot someone else shared with them', () => {
   /** The AgentAccess shape resolveAgentAccess returns for a grantee. */
   const granteeAccess = (agent: unknown) => ({
     agent,
@@ -1501,7 +1501,7 @@ describe('sharing — a grantee reaches an agent someone else shared with them',
     grant: { id: 'grant-1', expiresAt: null },
   });
 
-  it('agent_list lists agents shared with the caller, separately from their own', async () => {
+  it('agent_list lists bots shared with the caller, separately from their own', async () => {
     storeMock.listAgents.mockResolvedValue([AGENT]);
     accessGrantsMock.listAgentsSharedWith.mockResolvedValue([
       {
@@ -1523,7 +1523,7 @@ describe('sharing — a grantee reaches an agent someone else shared with them',
     expect(text).toContain('shared by Owner Person');
   });
 
-  it('agent_get reads a shared agent exactly as the owner would', async () => {
+  it('agent_get reads a shared bot exactly as the owner would', async () => {
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(granteeAccess(AGENT));
     const handlers = registerAll({});
 
@@ -1534,7 +1534,7 @@ describe('sharing — a grantee reaches an agent someone else shared with them',
     expect(parsed.agentId).toBe('agent-1');
   });
 
-  it('agent_runs_list and agent_memory_list read the OWNER-scoped data for a shared agent', async () => {
+  it('agent_runs_list and agent_memory_list read the OWNER-scoped data for a shared bot', async () => {
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(granteeAccess(AGENT));
     runsMock.listRunsForOwner.mockResolvedValue([]);
     const handlers = registerAll({});
@@ -1617,7 +1617,7 @@ describe('sharing — a grantee reaches an agent someone else shared with them',
     );
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('where it stopped, with a fresh budget');
-    expect(text).toContain('Your guidance is the first thing the agent reads');
+    expect(text).toContain('Your guidance is the first thing the bot reads');
   });
 
   it('agent_run_resume refuses a run that is not failed, in the library’s words', async () => {
@@ -1641,7 +1641,7 @@ describe('sharing — a grantee reaches an agent someone else shared with them',
     expect(result.content[0]?.text ?? '').toContain('only a failed run can be resumed');
   });
 
-  it('agent_run_cancel resolves the agent from the run and cancels through the grant', async () => {
+  it('agent_run_cancel resolves the bot from the run and cancels through the grant', async () => {
     stubDb({ row: { agent_id: 'agent-1' } });
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(granteeAccess(AGENT));
     cancelMock.requestRunCancellation.mockResolvedValue({ outcome: 'canceling' });
@@ -1700,7 +1700,7 @@ describe('halting stuck runs from chat', () => {
     expect(text).toMatch(/^Cancellation requested\. agent_run_get/);
   });
 
-  it('halts one run: the agent comes from the run, the run stays the owner’s', async () => {
+  it('halts one run: the bot comes from the run, the run stays the owner’s', async () => {
     stubDb({ row: { agent_id: 'agent-1' } });
     haltMock.haltStuckRuns.mockResolvedValue({ outcome: 'halted', runIds: [RUN] });
     const handlers = registerAll({});
@@ -1719,7 +1719,7 @@ describe('halting stuck runs from chat', () => {
     );
   });
 
-  it('halts every stuck run of an agent, and says how many', async () => {
+  it('halts every stuck run of a bot, and says how many', async () => {
     haltMock.haltStuckRuns.mockResolvedValue({ outcome: 'halted', runIds: ['r1', 'r2', 'r3'] });
     const handlers = registerAll({});
 
@@ -1916,7 +1916,7 @@ describe("token usage — the dashboards' numbers, over MCP", () => {
     expect(usageMock.getAgentTokenUsage).not.toHaveBeenCalled();
   });
 
-  it('agent_usage_get without an agentId lists every reachable agent, largest spend first', async () => {
+  it('agent_usage_get without an agentId lists every reachable bot, largest spend first', async () => {
     storeMock.listAgents.mockResolvedValue([
       { ...AGENT, id: 'agent-1', name: 'Triage' },
       { ...AGENT, id: 'agent-2', name: 'Digest' },

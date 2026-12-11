@@ -64,7 +64,7 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
                   summary: 'Both channels are ready.',
                   evidence: { channelIds: ['channel-a', 'channel-b'], options: { force: true } },
                 },
-                reason: 'The agent judged this change necessary.',
+                reason: 'The bot judged this change necessary.',
               },
             ],
           }),
@@ -98,7 +98,7 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
       .getByRole('listitem')
       .first();
     await expect(action).toContainText('Create');
-    await expect(action).toContainText('The agent judged this change necessary.');
+    await expect(action).toContainText('The bot judged this change necessary.');
     await action.getByText('Details', { exact: true }).click();
 
     await expect(card.getByText('[object Object]')).toHaveCount(0);

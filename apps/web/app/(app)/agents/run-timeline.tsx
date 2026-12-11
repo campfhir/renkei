@@ -195,7 +195,7 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
       {typeof detail.opening === 'string' && detail.opening ? (
         <details>
           <summary className="cursor-pointer font-medium">
-            {turn.attempt === 1 ? 'What the run started with' : 'Note to the agent'}
+            {turn.attempt === 1 ? 'What the run started with' : 'Note to the bot'}
           </summary>
           <p className="mt-0.5 whitespace-pre-wrap break-words">{detail.opening}</p>
         </details>

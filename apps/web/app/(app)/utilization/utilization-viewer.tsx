@@ -60,7 +60,7 @@ function AgentTable({ agents }: { agents: AgentUtilizationRow[] }) {
       <table className="w-full text-sm">
         <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900">
           <tr>
-            <th className="px-3 py-2 font-medium">Agent</th>
+            <th className="px-3 py-2 font-medium">Bot</th>
             <th className="px-3 py-2 text-right font-medium">Runs</th>
             <th className="px-3 py-2 text-right font-medium">Failed</th>
             <th className="px-3 py-2 text-right font-medium">Tokens</th>
@@ -178,9 +178,9 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           Tools
         </Link>
         <p className="w-full text-sm text-gray-500 dark:text-gray-400">
-          Everything done as you: the tokens your agents and your chats spend, agent runs, and every
-          tool call made under your account — from a chat client, the chat here, or by an agent
-          acting for you. Counts only, never content.
+          Everything done as you: the tokens your bots and your chats spend, bot runs, and every
+          tool call made under your account — from a chat client, the chat here, or by a bot acting
+          for you. Counts only, never content.
         </p>
       </header>
 
@@ -223,7 +223,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           }
         />
         <Stat
-          label="Agent runs"
+          label="Bot runs"
           value={totals.runs.toLocaleString('en-US')}
           hint={
             totals.failures > 0
@@ -265,7 +265,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
         <TokenSurfaceBreakdown tokens={report.surfaceTokens} documents={report.document} />
         <Leaderboard<ModelTokenRow>
           heading="Tokens by model"
-          hint="Every model call made as you — chats, agents and optimizer passes alike."
+          hint="Every model call made as you — chats, bots and optimizer passes alike."
           rows={report.byModel}
           empty="No model has been called in this period."
           keyOf={(row) => `${row.provider ?? ''}:${row.model ?? ''}`}
@@ -329,10 +329,10 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Leaderboard<TopAgentRow>
-          heading="Top agents"
-          hint="Your agents by total tokens spent over the period."
+          heading="Top bots"
+          hint="Your bots by total tokens spent over the period."
           rows={report.topAgents}
-          empty="None of your agents have run in this period."
+          empty="None of your bots have run in this period."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -346,10 +346,10 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           formatValue={(row) => formatTokens(row.inputTokens + row.outputTokens)}
         />
         <Leaderboard<EfficientAgentRow>
-          heading="Most efficient agents"
-          hint="Your agents' tool calls per 1,000 tokens, among succeeded runs — real work per token, not just cheap runs."
+          heading="Most efficient bots"
+          hint="Your bots' tool calls per 1,000 tokens, among succeeded runs — real work per token, not just cheap runs."
           rows={report.efficientAgents}
-          empty="None of your agents have 3 or more succeeded runs in this period yet."
+          empty="None of your bots have 3 or more succeeded runs in this period yet."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -369,7 +369,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
 
       <Leaderboard<OrgToolRow>
         heading="Top tools"
-        hint="Your most-called tools over the period — from a chat client and by your agents."
+        hint="Your most-called tools over the period — from a chat client and by your bots."
         rows={report.topTools}
         empty="No tool has been called in this period."
         keyOf={(row) => row.tool}
@@ -388,9 +388,8 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
             Needs attention
           </h2>
           <p className="mb-3 text-xs text-amber-800/80 dark:text-amber-300/80">
-            The same agent stopping at the same step for the same kind of reason. Open the agent and
-            run <span className="font-medium">Improve</span> to have your org&rsquo;s model look at
-            why.
+            The same bot stopping at the same step for the same kind of reason. Open the bot and run{' '}
+            <span className="font-medium">Improve</span> to have your org&rsquo;s model look at why.
           </p>
           <ul className="space-y-2">
             {report.attention.map((signature) => (
@@ -440,7 +439,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
 
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">By agent</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">By bot</h2>
           {disabledAgents.length > 0 && (
             <button
               type="button"
@@ -454,7 +453,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
         </div>
         {report.agents.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            You have no agents yet.{' '}
+            You have no bots yet.{' '}
             <Link href={`/agents/new`} className="text-blue-600 hover:underline">
               Create one
             </Link>
@@ -465,7 +464,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
             {enabledAgents.length > 0 ? (
               <AgentTable agents={enabledAgents} />
             ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400">All your agents are off.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">All your bots are off.</p>
             )}
             {showDisabled && disabledAgents.length > 0 && (
               <div>

@@ -684,7 +684,7 @@ export interface SubagentCardView {
   liveCounts: string | null;
   /** What it last reached for, while it works. */
   lastTool: string | null;
-  transcriptLabel: 'Follow the sub-agent' | 'View transcript';
+  transcriptLabel: 'Follow the helper bot' | 'View transcript';
 }
 
 /**
@@ -742,27 +742,27 @@ export function subagentCardView(
   // the card knows how it is doing only from the stream, while there is one.
   const backgroundSentence =
     progress?.status === 'running'
-      ? 'Sub-agent working in the background'
+      ? 'Helper bot working in the background'
       : progress?.status === 'completed'
-        ? 'Background sub-agent finished'
+        ? 'Background helper bot finished'
         : progress?.status === 'failed'
-          ? 'Background sub-agent failed'
+          ? 'Background helper bot failed'
           : progress?.status === 'interrupted'
-            ? 'Background sub-agent stopped'
-            : 'Sub-agent sent to work in the background';
+            ? 'Background helper bot stopped'
+            : 'Helper bot sent to work in the background';
   const sentence =
     state === 'waiting'
-      ? 'Waiting for permission to start a sub-agent'
+      ? 'Waiting for permission to start a helper bot'
       : state === 'pending'
         ? readOnly
-          ? 'Sub-agent investigating'
-          : 'Sub-agent working'
+          ? 'Helper bot investigating'
+          : 'Helper bot working'
         : state === 'failed'
-          ? 'The sub-agent failed'
+          ? 'The helper bot failed'
           : // Its report completes its task in the chat's task list, not this card.
             background
             ? backgroundSentence
-            : 'Sub-agent reported';
+            : 'Helper bot reported';
   const live = progress && progress.status === 'running' ? progress : null;
   const plural = (n: number) => (n === 1 ? '' : 's');
   // Folded, the line says what matters now: what it is doing and how far
@@ -795,7 +795,7 @@ export function subagentCardView(
       ? `${live.steps} of ${live.maxSteps} model call${plural(live.maxSteps)} · ${live.toolCalls} tool call${plural(live.toolCalls)}`
       : null,
     lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
-    transcriptLabel: running ? 'Follow the sub-agent' : 'View transcript',
+    transcriptLabel: running ? 'Follow the helper bot' : 'View transcript',
   };
 }
 

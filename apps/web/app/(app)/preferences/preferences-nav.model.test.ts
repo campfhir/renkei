@@ -54,7 +54,7 @@ describe('Preferences’ sections', () => {
     expect(fresh.appearance).toBe('Matches your system');
     expect(fresh.chats).toBe('Never archived automatically');
     expect(fresh.permissions).toBe('Everything that acts asks first');
-    expect(fresh.agents).toBe('Every agent’s changes wait for you');
+    expect(fresh.agents).toBe('Every bot’s changes wait for you');
     expect(fresh.code).toBe('Auto mode asks before anything outside the checkout');
     expect(fresh.notifications).toBe('What reaches you, and where');
 
@@ -69,7 +69,7 @@ describe('Preferences’ sections', () => {
     expect(set.appearance).toBe('Dark · line numbers on');
     expect(set.chats).toBe('Archived after 1 day unused');
     expect(set.permissions).toBe('2 allowed, 1 blocked');
-    expect(set.agents).toBe('3 agents run some actions without asking');
+    expect(set.agents).toBe('3 bots run some actions without asking');
     expect(
       sectionSummaries({
         theme: { mode: 'auto', codeLineNumbers: false },
@@ -79,7 +79,7 @@ describe('Preferences’ sections', () => {
         codeChanges: 0,
         briefing: '',
       }).agents
-    ).toBe('1 agent runs some actions without asking');
+    ).toBe('1 bot runs some actions without asking');
     expect(set.code).toBe('Auto mode: 1 tool changed from the default');
   });
 });

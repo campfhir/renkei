@@ -46,7 +46,7 @@ export function notifyAgentShared(input: {
 
     const who = await getIdentityDisplay(input.actorSubject);
     const sharerName = who?.displayName || who?.email || 'Someone';
-    const headline = `${sharerName} shared the agent "${input.agentName}" with you`;
+    const headline = `${sharerName} shared the bot "${input.agentName}" with you`;
 
     if (wanted.app) {
       const id = randomUUID();

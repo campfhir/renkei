@@ -40,7 +40,7 @@ test('the feed renders, and Mark all as read sticks', async ({
   // A reload can leave a streamed copy of the count in the page for a
   // moment, hidden (AGENTS.md, "Pitfalls"): only the one shown counts.
   const unread = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
-  const headlines = page.getByText(/shared the agent "(Oldest|Middle|Newest):/);
+  const headlines = page.getByText(/shared the bot "(Oldest|Middle|Newest):/);
   await expect(headlines).toHaveText([newest.headline, middle.headline, oldest.headline]);
   await expect(unread('2 unread')).toBeVisible();
   await page.screenshot({

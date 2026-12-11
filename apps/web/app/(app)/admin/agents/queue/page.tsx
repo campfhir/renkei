@@ -54,14 +54,14 @@ export default async function OrgQueuePage({
   return (
     <div className="max-w-5xl">
       <div className="mb-1 flex items-center gap-2">
-        <BackLink href="/admin/agents" label="Agent oversight" />
-        <h1 className="text-xl font-bold">Agent queue</h1>
+        <BackLink href="/admin/agents" label="Bot oversight" />
+        <h1 className="text-xl font-bold">Bot queue</h1>
       </div>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        Every run in this organization that has not finished, oldest first: which agent, whose, and
-        how long it has waited. One agent&apos;s runs go one at a time, so a run stuck at the head
-        holds the rest of that agent&apos;s queue. Halting a run stops it at once and clears its
-        queue jobs; its owner sees it as Halted.
+        Every run in this organization that has not finished, oldest first: which bot, whose, and
+        how long it has waited. One bot&apos;s runs go one at a time, so a run stuck at the head
+        holds the rest of that bot&apos;s queue. Halting a run stops it at once and clears its queue
+        jobs; its owner sees it as Halted.
       </p>
       <nav aria-label="Run status" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {tabLabels(counts).map((item) => (

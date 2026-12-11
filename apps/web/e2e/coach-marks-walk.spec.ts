@@ -79,7 +79,7 @@ async function stageAgent(page: Page): Promise<string> {
   const modelId = await addStubModel(page.request, `tour-${randomUUID().slice(0, 8)}`);
   staged.push(modelId);
   const agentId = await createAgent(page.request, {
-    name: `Tour agent ${randomUUID().slice(0, 8)}`,
+    name: `Tour bot ${randomUUID().slice(0, 8)}`,
     instructions: '## Goal\n\nTriage yesterday into tickets.',
     llmModelId: modelId,
   });

@@ -97,7 +97,7 @@ export async function createAgentRun(
 
   if (lineage.includes(input.agentId)) {
     return err('AGENT_CYCLE' as const, {
-      message: 'This agent already ran earlier in this chain.',
+      message: 'This bot already ran earlier in this chain.',
     });
   }
 
@@ -107,7 +107,7 @@ export async function createAgentRun(
 
   if (lineage.length >= settings.agentMaxChainDepth) {
     return err('CHAIN_TOO_DEEP' as const, {
-      message: `Agent chains stop after ${settings.agentMaxChainDepth} agents.`,
+      message: `Bot chains stop after ${settings.agentMaxChainDepth} bots.`,
     });
   }
 
@@ -157,7 +157,7 @@ export async function createAgentRun(
       // started the run (an access grantee, an API caller) is told only that
       // the limit is reached.
       message: tokenLimitMessage(block, {
-        whose: "This agent's owner has",
+        whose: "This bot's owner has",
         showUsage: input.triggeredBySubject
           ? input.triggeredBySubject === input.ownerSubject
           : input.triggerKind !== 'api',
@@ -201,7 +201,7 @@ export async function createAgentRun(
     await wrapAsync(() => runs.deleteRun(runId), 'DB_ERROR' as const);
     return err('QUEUE_ERROR' as const);
   }
-  options.log?.('run {runId} queued for agent {agentId} ({triggerKind})', {
+  options.log?.('run {runId} queued for bot {agentId} ({triggerKind})', {
     component: 'agents/runs',
     runId,
     agentId: input.agentId,

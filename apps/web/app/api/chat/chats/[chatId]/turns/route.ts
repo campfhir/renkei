@@ -92,7 +92,7 @@ export async function POST(
         return jsonError(
           409,
           'no-model',
-          'No model is configured for this organization. An administrator can add one under Agent models.'
+          'No model is configured for this organization. An administrator can add one under Bot models.'
         );
       case 'MODEL_ERROR':
         return jsonError(409, 'model-error', started.err.message ?? 'The model is not usable.');

@@ -27,7 +27,7 @@ const place = (label: string, facts = PERSON, pathname = '/') => {
 
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
-    expect(column(PERSON)).toEqual(['Home', 'New chat', 'Agents', 'Library', 'Projects', 'Code']);
+    expect(column(PERSON)).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Projects', 'Code']);
   });
 
   it('shows an operator the same six while no change waits for approval', () => {
@@ -89,7 +89,7 @@ describe('which row a path is on', () => {
   });
 
   it('does not mind a trailing slash', () => {
-    expect(on('Agents', '/agents/')).toBe(true);
+    expect(on('Bots', '/agents/')).toBe(true);
   });
 });
 

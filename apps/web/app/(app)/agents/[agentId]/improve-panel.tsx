@@ -177,8 +177,8 @@ export default function ImprovePanel({
   return (
     <div>
       <p className="text-xs text-gray-600 dark:text-gray-400">
-        Your org&rsquo;s model reads this agent&rsquo;s recent failures and token spend and says
-        what to change. Nothing is edited until you accept a draft in the builder.
+        Your org&rsquo;s model reads this bot&rsquo;s recent failures and token spend and says what
+        to change. Nothing is edited until you accept a draft in the builder.
       </p>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -26,7 +26,7 @@ export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
   return (
     <button
       type="button"
-      title="Copy this agent's whole definition — triggers, guardrails, steps — as markdown."
+      title="Copy this bot's whole definition — triggers, guardrails, steps — as markdown."
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(markdown);

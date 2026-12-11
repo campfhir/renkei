@@ -17,7 +17,7 @@ import {
 } from './cards.model';
 
 const stored = (tool: string, args: Record<string, unknown>) => ({
-  actions: [{ tool, args, reason: 'The agent judged this change necessary.' }],
+  actions: [{ tool, args, reason: 'The bot judged this change necessary.' }],
 });
 
 const everyValue = (view: ReturnType<typeof proposedCallView>): string[] =>

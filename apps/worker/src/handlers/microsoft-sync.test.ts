@@ -157,7 +157,7 @@ describe('runSubscriptionSync — the inbox is a trigger feed, not an index', ()
     );
   });
 
-  it('wakes agents without consulting the knowledge layer at all', async () => {
+  it('wakes bots without consulting the knowledge layer at all', async () => {
     // The trigger used to ride the indexing path and died with it when the
     // knowledge layer was off. Mail is not indexed, so the handler no longer
     // imports the embedding provider or the embedding queue: the round

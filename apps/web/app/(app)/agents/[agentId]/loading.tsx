@@ -13,7 +13,7 @@ import {
  */
 export default function AgentLoading() {
   return (
-    <LoadingRegion label="Loading agent…" className="mx-auto max-w-5xl">
+    <LoadingRegion label="Loading bot…" className="mx-auto max-w-5xl">
       <SkeletonHeading back actions={2} subtitle={false} className="mb-4" />
       <div aria-hidden="true" className="mb-6 rounded-md bg-gray-50 p-3 dark:bg-gray-900">
         <SkeletonText lines={2} />

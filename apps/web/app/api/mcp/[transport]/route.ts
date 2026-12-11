@@ -210,7 +210,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
       ...actorFields(actor),
       ...(agentActor ? agentFields(agentActor) : {}),
       caller: agentActor
-        ? `agent "${agentActor.agentName}" of ${agentActor.owner.label}`
+        ? `bot "${agentActor.agentName}" of ${agentActor.owner.label}`
         : actor.label,
     };
     // App-only tools (a preview card's *_confirm buttons) register for this

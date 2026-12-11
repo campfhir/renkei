@@ -127,7 +127,7 @@ export function columnPlaces(facts: NavFacts, pathname: string): NavPlace[] {
   const places: NavPlace[] = [
     { href: '/', label: 'Home', icon: 'home', exact: true },
     NEW_CHAT,
-    { href: '/agents', label: 'Agents', icon: 'agent' },
+    { href: '/agents', label: 'Bots', icon: 'agent' },
     {
       href: '/library',
       label: 'Library',

@@ -196,7 +196,7 @@ describeDb('worker-delegate', () => {
     expect((await op('nope', {})).status).toBe(404);
   });
 
-  it('lets each caller run only its own ops: the agents key is refused a shred the web key may do', async () => {
+  it('lets each caller run only its own ops: the bots key is refused a shred the web key may do', async () => {
     const startedAt = Date.now();
     const refused = await op('keys/shred', { subject: leaver }, AGENTS_KEY);
     expect(refused.status).toBe(403);
@@ -272,7 +272,7 @@ describeDb('worker-delegate', () => {
     await op('resource-key/delete', ref);
   });
 
-  it('never opens a session ring for a worker, and makes the agents worker name its run', async () => {
+  it('never opens a session ring for a worker, and makes the bots worker name its run', async () => {
     // The queue worker mints a chat note's key: wrapped under the owner's
     // automation key, since the session key is not the worker's to hold.
     const chatId = randomUUID();

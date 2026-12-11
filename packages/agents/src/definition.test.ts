@@ -29,7 +29,7 @@ const tools = [
 ];
 
 describe('normalizeAgentDraft', () => {
-  it('keeps only allowed actions the agent has, trimmed, sorted and once each', () => {
+  it('keeps only allowed actions the bot has, trimmed, sorted and once each', () => {
     const normalized = normalizeAgentDraft({
       ...draft,
       tools: ['jira_add_comment', 'jira_search'],
@@ -77,7 +77,7 @@ describe('validateAgentDraft', () => {
     expect(issues.map((issue) => issue.path)).toEqual(['tools']);
   });
 
-  it('needs a trigger before the agent can be on', () => {
+  it('needs a trigger before the bot can be on', () => {
     const issues = validateAgentDraft(normalizeAgentDraft({ ...draft, enabled: true }), tools);
     expect(issues.map((issue) => issue.path)).toEqual(['triggers']);
   });

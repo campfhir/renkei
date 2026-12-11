@@ -33,7 +33,7 @@ describe('errorSummary', () => {
   });
 
   it.each([
-    ['agent_failed', 'The agent could not reach its goal'],
+    ['agent_failed', 'The bot could not reach its goal'],
     ['config', 'Setup problem'],
     ['timeout', 'Used its active time'],
     ['budget', 'Used its tool-call budget'],

@@ -34,7 +34,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Ship the config-parser refactor to staging and tell me when the checks pass.';
 const ASLEEP =
-  'Two sub-agents are on it in the background, and the staging pipeline has started. I’ll look at it again in five minutes.';
+  'Two helper bots are on it in the background, and the staging pipeline has started. I’ll look at it again in five minutes.';
 const FINAL = 'Awake again: the staging pipeline is green.';
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -73,7 +73,7 @@ function shooter(page: Page, testInfo: TestInfo) {
 }
 
 test.describe('background activity', () => {
-  test('a pill above the message box shows sub-agents and a sleep, and its details stop one and wake the chat', async ({
+  test('a pill above the message box shows helper bots and a sleep, and its details stop one and wake the chat', async ({
     page,
     person: _person,
   }, testInfo) => {
@@ -207,7 +207,7 @@ test.describe('background activity', () => {
       );
       await agents
         .nth(0)
-        .getByRole('button', { name: /^Stop the sub-agent on #1/ })
+        .getByRole('button', { name: /^Stop the helper bot on #1/ })
         .click();
       expect((await stopped).ok()).toBe(true);
       await expect(agents).toHaveCount(1);

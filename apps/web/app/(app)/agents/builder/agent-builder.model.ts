@@ -389,7 +389,7 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
       return {
         ...state,
         saving: false,
-        saveError: action.error ?? 'The agent could not be saved.',
+        saveError: action.error ?? 'The bot could not be saved.',
       };
     case 'saved': {
       const { response } = action;
@@ -483,8 +483,8 @@ export function saveSummary(state: BuilderState, issues: ValidationIssue[]): str
     return `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before saving`;
   }
   return state.enabled
-    ? 'This agent is on.'
-    : 'Saved agents start turned off — you review, then turn them on.';
+    ? 'This bot is on.'
+    : 'Saved bots start turned off — you review, then turn them on.';
 }
 
 /** Where Cancel, Done and a finished save go. */
@@ -630,10 +630,10 @@ export function allowedActionRows(
 /** The line under "Runs without asking": what it can and cannot skip. */
 export function allowedActionsNote(policy: ActApprovalPolicy): string {
   const base =
-    'The agent never changes anything itself: it proposes a batch, and a batch made only of the actions switched on here runs without waiting for you. Tools your organization locks always wait.';
+    'The bot never changes anything itself: it proposes a batch, and a batch made only of the actions switched on here runs without waiting for you. Tools your organization locks always wait.';
   switch (policy) {
     case 'all':
-      return `Your organization requires a person to accept every agent’s changes, so these have no effect right now. ${base}`;
+      return `Your organization requires a person to accept every bot’s changes, so these have no effect right now. ${base}`;
     case 'off':
       return base;
     case 'externally_triggered':

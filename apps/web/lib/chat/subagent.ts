@@ -159,7 +159,7 @@ export function describeModels(models: SubagentModelChoice[]): string {
 /** The sentence a delegating tool's description ends with when there is a roster to pick from. */
 export function modelChoiceDescription(models: SubagentModelChoice[]): string {
   return models.length > 0
-    ? ' A sub-agent need not run on the model answering this chat: pick one per task with ' +
+    ? ' A helper bot need not run on the model answering this chat: pick one per task with ' +
         '`model` — a fast, cheap model for a search or a mechanical edit, the strongest for a ' +
         'change that takes judgement; leave it out to use this chat’s own model. Available: ' +
         `${describeModels(models)}.`
@@ -174,7 +174,7 @@ export function modelArgumentSchema(models: SubagentModelChoice[]): Record<strin
           type: 'string',
           maxLength: 200,
           description:
-            'The model the sub-agent runs on, by its label: one of ' +
+            'The model the helper bot runs on, by its label: one of ' +
             `${models.map((choice) => `"${choice.label}"`).join(', ')}. ` +
             'Omit to use the model answering this chat.',
         },
@@ -209,7 +209,7 @@ export async function pickSubagentLlm(
 ): Promise<{ ok: true; llm: ResolvedLlm } | { ok: false; error: McpToolResult }> {
   const turnLlm = context.llm;
   if (!turnLlm) {
-    return { ok: false, error: errorResult('Sub-agents are not available in this chat.') };
+    return { ok: false, error: errorResult('Helper bots are not available in this chat.') };
   }
   if (!wanted) return { ok: true, llm: turnLlm };
   const choice = matchSubagentModel(models, wanted);
@@ -218,9 +218,9 @@ export async function pickSubagentLlm(
       ok: false,
       error: errorResult(
         models.length > 0
-          ? `No model called "${wanted}" is available to a sub-agent. Choose one of: ` +
+          ? `No model called "${wanted}" is available to a helper bot. Choose one of: ` +
               `${models.map((entry) => `"${entry.label}"`).join(', ')} — or leave model out.`
-          : 'Sub-agents run on this chat’s own model here; leave model out.'
+          : 'Helper bots run on this chat’s own model here; leave model out.'
       ),
     };
   }
@@ -413,8 +413,8 @@ async function subagentLoop(
     if (asked !== null) controller.abort();
     if (controller.signal.aborted) {
       return asked !== null
-        ? close('interrupted', `The sub-agent was stopped: ${asked}.`, asked, step - 1)
-        : close('failed', 'The sub-agent was stopped.', 'stopped', step - 1);
+        ? close('interrupted', `The helper bot was stopped: ${asked}.`, asked, step - 1)
+        : close('failed', 'The helper bot was stopped.', 'stopped', step - 1);
     }
     if (Date.now() > deadline) {
       const text = report('stopped: out of time', lastText, calls, step - 1);
@@ -448,13 +448,13 @@ async function subagentLoop(
     if (!result.ok && controller.signal.aborted) {
       const asked = recorder && runId ? ((await recorder.stopped?.(runId)) ?? null) : null;
       return asked !== null
-        ? close('interrupted', `The sub-agent was stopped: ${asked}.`, asked, step - 1)
-        : close('failed', 'The sub-agent was stopped.', 'stopped', step - 1);
+        ? close('interrupted', `The helper bot was stopped: ${asked}.`, asked, step - 1)
+        : close('failed', 'The helper bot was stopped.', 'stopped', step - 1);
     }
     if (!result.ok) {
       const reason = failureReason(result.err, attempts);
       const failure =
-        `The sub-agent's model call failed: ${reason}` +
+        `The helper bot's model call failed: ${reason}` +
         (lastText ? `\n\nIts last message:\n${lastText}` : '');
       return close('failed', failure, reason, step - 1);
     }
@@ -547,8 +547,8 @@ function report(outcome: string, text: string, calls: string[], steps: number): 
   for (const name of calls) counts.set(name, (counts.get(name) ?? 0) + 1);
   const summary = [...counts.entries()].map(([name, count]) => `${name}×${count}`).join(', ');
   return (
-    `Sub-agent ${outcome} — ${steps} model call${steps === 1 ? '' : 's'}, ${calls.length} tool call${calls.length === 1 ? '' : 's'}${summary ? ` (${summary})` : ''}.\n\n` +
-    `Report:\n${clipOutput(text || '(the sub-agent said nothing)', REPORT_MAX_CHARS).text}`
+    `Helper bot ${outcome} — ${steps} model call${steps === 1 ? '' : 's'}, ${calls.length} tool call${calls.length === 1 ? '' : 's'}${summary ? ` (${summary})` : ''}.\n\n` +
+    `Report:\n${clipOutput(text || '(the helper bot said nothing)', REPORT_MAX_CHARS).text}`
   );
 }
 

@@ -24,7 +24,7 @@ export default function AccessCountBadge({ agentId }: { agentId: string }) {
 
   return (
     <span
-      title={`${count} ${count === 1 ? 'colleague' : 'colleagues'} can read and edit this agent`}
+      title={`${count} ${count === 1 ? 'colleague' : 'colleagues'} can read and edit this bot`}
       className={`${badgeClass('green')} shrink-0`}
     >
       Shared with {count}

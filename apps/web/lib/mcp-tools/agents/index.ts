@@ -191,7 +191,7 @@ function apiRunInputsIssue(
   if (unknown.length > 0) {
     return (
       `Unknown input${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}. ` +
-      (names.length > 0 ? `This agent takes ${names.join(', ')}.` : 'This agent takes no inputs.')
+      (names.length > 0 ? `This bot takes ${names.join(', ')}.` : 'This bot takes no inputs.')
     );
   }
   const missing = declared.filter((input) => !passed.includes(input.name));
@@ -211,17 +211,17 @@ function entryCount(count: number): string {
   return `${count} ${count === 1 ? 'entry' : 'entries'}`;
 }
 
-const NO_SUBJECT = 'This caller has no recorded identity, so it has no agents.';
+const NO_SUBJECT = 'This caller has no recorded identity, so it has no bots.';
 /** The trailing window the agent page's "Tools used" card reads. */
 const TOOL_USAGE_WINDOW_DAYS = 30;
-const NOT_FOUND = 'No agent of yours, and none shared with you, has that id.';
+const NOT_FOUND = 'No bot of yours, and none shared with you, has that id.';
 const RUN_REFUSAL =
-  'Agent runs cannot edit agent definitions — creating and updating agents is reserved ' +
+  'Bot runs cannot edit bot definitions — creating and updating bots is reserved ' +
   'for people. The read, run-history, knowledge, and memory tools remain available.';
 
 const noteErrorText: Record<AgentNoteError, string> = {
   DB_ERROR: 'Database error.',
-  NOT_FOUND: 'No such note on this agent.',
+  NOT_FOUND: 'No such note on this bot.',
   EMBEDDINGS_OFF:
     'Knowledge notes need an embedding provider, and this organization has none configured.',
   EMBEDDING_FAILED: 'The embedding provider rejected the content — try again.',
@@ -312,7 +312,7 @@ function remainingClause(waitingUntil: string | null, now: number): string {
 function approvalLines(approval: PendingApproval, now: number): string[] {
   return [
     `- ${approval.title}`,
-    `  cardId: ${approval.cardId} · agent "${approval.agentName}" (${approval.agentId}) · run ${approval.runId}`,
+    `  cardId: ${approval.cardId} · bot "${approval.agentName}" (${approval.agentId}) · run ${approval.runId}`,
     `  ${approval.actions.length} staged action(s) · raised ${approval.raisedAt}${remainingClause(approval.waitingUntil, now)}`,
     ...(approval.summary ? [`  ${approval.summary.replace(/\n/g, '\n  ')}`] : []),
     ...approval.actions.flatMap((action, index) => [
@@ -331,7 +331,7 @@ function questionLines(question: PendingQuestion, now: number): string[] {
   const fields = flattenFormFields(question.form);
   return [
     `- ${question.title}`,
-    `  cardId: ${question.cardId} · agent "${question.agentName}" (${question.agentId}) · run ${question.runId}`,
+    `  cardId: ${question.cardId} · bot "${question.agentName}" (${question.agentId}) · run ${question.runId}`,
     `  ${
       fields.length > 0
         ? 'Wants a FORM filled in — answer with `answers`, keyed by the field names below'
@@ -374,27 +374,27 @@ function describeQuestionField(field: QuestionField): string {
  */
 function nativeCapabilities(limits: { minutes: number; toolCalls: number }): string {
   return [
-    'How an agent works — no skill above accounts for this:',
-    '- An agent is INSTRUCTIONS plus a TOOL SELECTION. It works autonomously from the ' +
+    'How a bot works — no skill above accounts for this:',
+    '- A bot is INSTRUCTIONS plus a TOOL SELECTION. It works autonomously from the ' +
       'instructions: it decides which of its tools to call and in what order, and retries ' +
       'another way when a call fails. Write a goal and guidance, not a script.',
     `- HARD LIMITS on every run: ${limits.toolCalls} tool calls and ${limits.minutes} minutes ` +
-      'of ACTIVE time (time spent waiting on a person does not count). The agent is told what ' +
+      'of ACTIVE time (time spent waiting on a person does not count). The bot is told what ' +
       'is left as it goes and is expected to finish as soon as the goal is met; reaching a ' +
       'limit ends the run unfinished.',
     '- It READS freely with its [read] tools. It NEVER calls an [act] tool itself: it stages ' +
       'the changes as ONE batch (its built-in stage_actions call: an ordered list of ' +
       '{tool, args, reason}), and the run pauses. The owner accepts or declines the WHOLE ' +
-      "batch on one card — or, when every action in it is one of the agent's `allowedActions` " +
+      "batch on one card — or, when every action in it is one of the bot's `allowedActions` " +
       '(the [act] tools it runs without asking), it is accepted automatically wherever the ' +
       "org's policy allows (by default not on runs an event or webhook started) and never " +
       'when it holds a tool the organization locks as high risk (by default sending mail, ' +
       'merging a pull request, deleting or sharing a document, directory writes). A separate process then ' +
       'carries the batch out in order, stops at the first failure, and reports each outcome ' +
-      'back to the agent, which carries on. So give an agent the [act] tools its changes need, ' +
+      'back to the bot, which carries on. So give a bot the [act] tools its changes need, ' +
       'and say in its instructions exactly what each change must contain. ' +
       'agent_approvals_list shows the batches waiting on you; agent_approval_decide answers one.',
-    '- ASK A PERSON — with the agent-level `canAskQuestions: true` the agent gains a free ' +
+    '- ASK A PERSON — with the agent-level `canAskQuestions: true` the bot gains a free ' +
       '`ask_person` call: {intro, questions?, timeoutHours?}. It pauses the run behind one ' +
       `question card (default wait ${APPROVAL_DEFAULT_TIMEOUT_HOURS}h, never more than ` +
       `${DEFAULT_APPROVAL_WAIT_CAP_HOURS}h). With only an intro the person answers in one ` +
@@ -405,9 +405,9 @@ function nativeCapabilities(limits: { minutes: number; toolCalls: number }): str
       'you, and agent_question_answer answers one.',
     '- REMEMBER — a free `remember` call records one fact future runs need (what was already ' +
       'handled). Say so in the instructions when it matters ("remember which ticket you filed").',
-    '- FINISH — the agent ends every run with `finish_run`: "done", "nothing_to_do" (quietly, ' +
+    '- FINISH — the bot ends every run with `finish_run`: "done", "nothing_to_do" (quietly, ' +
       'when the input called for no work) or "failed", with a summary and an optional result ' +
-      'that an agent chained after it receives.',
+      'that a bot chained after it receives.',
   ].join('\n');
 }
 
@@ -448,11 +448,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_list',
     {
-      title: 'Agents · Read — List your agents',
+      title: 'Bots · Read — List your bots',
       description:
-        'Your Renkei agents, plus any others have shared with you: id, name, on/off, what ' +
+        'Your Renkei bots, plus any others have shared with you: id, name, on/off, what ' +
         'each does, when it runs, and (for a shared one) who owns it. Start here to find an ' +
-        'agentId for the other agent tools — a shared agentId works everywhere an owned one ' +
+        'agentId for the other bot tools — a shared agentId works everywhere an owned one ' +
         'does, except deciding its approval/question cards and deleting it.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({}),
@@ -465,7 +465,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         listAgentsSharedWith(context.subject),
       ]);
       if (agents.length === 0 && shared.length === 0) {
-        return textResult('You have no agents yet, and none have been shared with you.');
+        return textResult('You have no bots yet, and none have been shared with you.');
       }
 
       const lines: string[] = [];
@@ -508,9 +508,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_get',
     {
-      title: 'Agents · Read — The exact definition, as JSON',
+      title: 'Bots · Read — The exact definition, as JSON',
       description:
-        "One of your agents' (or one shared with you) EXACT stored definition, as raw JSON — " +
+        "One of your bots' (or one shared with you) EXACT stored definition, as raw JSON — " +
         'the machine path: its instructions, tool selection, triggers, guardrails and ' +
         'switches. To change the NAME, the INSTRUCTIONS, the TOOLS, a TRIGGER, the ' +
         'guardrails, the question/auto-accept switches or the model, take the trigger ids ' +
@@ -569,11 +569,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_get_description',
     {
-      title: 'Agents · Read — One agent, described',
+      title: 'Bots · Read — One bot, described',
       description:
-        'The human-readable rendering of one of your agents (or one shared with you): its ' +
+        'The human-readable rendering of one of your bots (or one shared with you): its ' +
         'instructions, its tools, guardrails, whether it may ask you questions and accepts ' +
-        'its own staged changes, the values every run is handed, triggers, and agents ' +
+        'its own staged changes, the values every run is handed, triggers, and bots ' +
         'chained after it. For the exact definition to edit, use agent_get; for what its ' +
         'runs carry, agent_knowledge_list and agent_memory_list.',
       annotations: { readOnlyHint: true },
@@ -631,17 +631,17 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_list_tools',
     {
-      title: 'Agents · Read — The skills an agent of yours can use',
+      title: 'Bots · Read — The skills a bot of yours can use',
       description:
-        'Every skill your agents can be given — the vocabulary agent_create, agent_update ' +
-        'and agent_patch accept in "tools". Each is a READ (the agent calls it directly) ' +
-        'or an ACT (it changes something, so the agent stages it for acceptance — never ' +
-        'calls it itself). READ THIS BEFORE WRITING AN AGENT: the builder shows an author ' +
+        'Every skill your bots can be given — the vocabulary agent_create, agent_update ' +
+        'and agent_patch accept in "tools". Each is a READ (the bot calls it directly) ' +
+        'or an ACT (it changes something, so the bot stages it for acceptance — never ' +
+        'calls it itself). READ THIS BEFORE WRITING A BOT: the builder shows an author ' +
         'this catalog in a picker, and a caller working over MCP has nowhere else to find ' +
         'it — a tool that does not exist here is refused by validation, and a tool nobody ' +
-        'knows about is a capability nobody gives the agent. ' +
+        'knows about is a capability nobody gives the bot. ' +
         'What comes back is scoped to YOU: only the connectors this organization has ' +
-        'enabled and you have authorized, so it is what your agents could actually run, ' +
+        'enabled and you have authorized, so it is what your bots could actually run, ' +
         'not a brochure. With no filter it names every skill by connector; pass connector, ' +
         'kind or query to read what they each do.',
       annotations: { readOnlyHint: true },
@@ -745,7 +745,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           );
         return textResult(
           [
-            `${scoped.length} skills your agents can use, across ${byConnector.size} connectors:`,
+            `${scoped.length} skills your bots can use, across ${byConnector.size} connectors:`,
             '',
             ...sections,
             '',
@@ -800,13 +800,13 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_approvals_list',
     {
-      title: 'Agents · Read — Staged changes waiting on you',
+      title: 'Bots · Read — Staged changes waiting on you',
       description:
-        'The batches of staged changes your agents are PAUSED on, waiting for you to accept ' +
-        'or decline — oldest first, because the oldest is the one about to time out. An agent ' +
+        'The batches of staged changes your bots are PAUSED on, waiting for you to accept ' +
+        'or decline — oldest first, because the oldest is the one about to time out. A bot ' +
         'never makes a change itself: it stages its changes as one batch, and its run waits ' +
         'here until somebody decides; nothing in the batch happens before then. Each entry ' +
-        'carries the cardId agent_approval_decide takes, what the agent says the batch is ' +
+        'carries the cardId agent_approval_decide takes, what the bot says the batch is ' +
         'for, every action in the order it would run (tool, reason, arguments), which run it ' +
         'holds up, and how long is left before the wait runs out and the batch is treated as ' +
         'declined.',
@@ -815,7 +815,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         agentId: z
           .string()
           .optional()
-          .describe('Only approvals raised by this agent (from agent_list)'),
+          .describe('Only approvals raised by this bot (from agent_list)'),
         limit: z.number().int().min(1).max(50).optional().describe('Max approvals (default 20)'),
       }),
     },
@@ -828,7 +828,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       });
       if (approvals.length === 0) {
         return textResult(
-          'Nothing is waiting on you — none of your agents has changes staged for a decision.'
+          'Nothing is waiting on you — none of your bots has changes staged for a decision.'
         );
       }
 
@@ -847,20 +847,20 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_approval_decide',
     {
-      title: 'Agents · Act — Accept or decline a batch of staged changes',
+      title: 'Bots · Act — Accept or decline a batch of staged changes',
       description:
         'Decide one of the batches from agent_approvals_list — the WHOLE batch, accepted or ' +
         'declined; there is no per-action choice and no editing the arguments. Accepted: a ' +
         'separate process carries every action out in order with the SAME arguments the ' +
         'card showed, stopping at the first failure, and reports each outcome back to the ' +
-        'agent. Declined: none of it happens, and the agent is told so. Either way the run ' +
+        'bot. Declined: none of it happens, and the bot is told so. Either way the run ' +
         'then continues — a decline does NOT fail it by itself. An optional `comment` is ' +
-        'passed to the agent with the decision (e.g. WHY it was declined, so it can stage ' +
+        'passed to the bot with the decision (e.g. WHY it was declined, so it can stage ' +
         'something better). ' +
         "This is a REAL DECISION on the owner's behalf, taken immediately and not " +
         'reversible from here — staged changes wait because a person was meant to weigh in, ' +
-        'so confirm with them before deciding for them. AGENT RUNS CANNOT CALL THIS: an ' +
-        'agent accepting its own changes is the whole point of staging them, undone.',
+        'so confirm with them before deciding for them. BOT RUNS CANNOT CALL THIS: an ' +
+        'bot accepting its own changes is the whole point of staging them, undone.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         cardId: z.string().min(1).describe('From agent_approvals_list'),
@@ -871,7 +871,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           .string()
           .max(MAX_QUESTION_ANSWER_CHARS)
           .optional()
-          .describe('A short note alongside the decision — the agent reads it'),
+          .describe('A short note alongside the decision — the bot reads it'),
       }),
     },
     async (args: Record<string, unknown>) => {
@@ -881,7 +881,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // agent's — would make every gate decorative.
       if (context.agent) {
         return errText(
-          'Agent runs cannot decide staged changes — that is the one thing staging exists to ' +
+          'Bot runs cannot decide staged changes — that is the one thing staging exists to ' +
             'prevent. A person answers this, in the Renkei feed or through their own MCP client.'
         );
       }
@@ -925,7 +925,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           });
           return textResult(
             [
-              `${result.decision === 'approve' ? 'Accepted — the batch will be carried out, in order, and the agent told how each action went.' : 'Declined — none of it happens; the agent is told.'} Run ${result.runId}.`,
+              `${result.decision === 'approve' ? 'Accepted — the batch will be carried out, in order, and the bot told how each action went.' : 'Declined — none of it happens; the bot is told.'} Run ${result.runId}.`,
               // The claim is durable either way; only the wake is in doubt,
               // and the sweep covers it. Never report this as a failure.
               result.resumed
@@ -941,10 +941,10 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_questions_list',
     {
-      title: 'Agents · Read — Questions waiting on you',
+      title: 'Bots · Read — Questions waiting on you',
       description:
-        'The ask_person cards your agents are PAUSED on, waiting for you to answer — oldest ' +
-        'first, because the oldest is the one about to time out. An agent with ' +
+        'The ask_person cards your bots are PAUSED on, waiting for you to answer — oldest ' +
+        'first, because the oldest is the one about to time out. A bot with ' +
         '`canAskQuestions` on may pause mid-run and raise one of these; until somebody ' +
         'answers, that run does nothing. Each entry carries the cardId ' +
         'agent_question_answer takes, what is being asked (and its form, if it has one), ' +
@@ -955,7 +955,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         agentId: z
           .string()
           .optional()
-          .describe('Only questions raised by this agent (from agent_list)'),
+          .describe('Only questions raised by this bot (from agent_list)'),
         limit: z.number().int().min(1).max(50).optional().describe('Max questions (default 20)'),
       }),
     },
@@ -967,9 +967,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         limit: typeof args.limit === 'number' ? args.limit : undefined,
       });
       if (questions.length === 0) {
-        return textResult(
-          'Nothing is waiting on you — none of your agents has a pending question.'
-        );
+        return textResult('Nothing is waiting on you — none of your bots has a pending question.');
       }
 
       const now = Date.now();
@@ -987,14 +985,14 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_question_answer',
     {
-      title: 'Agents · Act — Answer a paused run',
+      title: 'Bots · Act — Answer a paused run',
       description:
         'Answer one of the question cards from agent_questions_list. The run resumes where ' +
         'it paused, with your answer as the result of its question — nothing it had worked ' +
         'out is lost. ' +
         "This is a REAL ANSWER on the owner's behalf, taken immediately and not reversible " +
-        'from here — the agent asked because a person was meant to supply the answer, so confirm ' +
-        'with them before answering for them. AGENT RUNS CANNOT CALL THIS: an agent answering ' +
+        'from here — the bot asked because a person was meant to supply the answer, so confirm ' +
+        'with them before answering for them. BOT RUNS CANNOT CALL THIS: a bot answering ' +
         'its own question is the whole point of asking, undone.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
@@ -1015,7 +1013,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (!context.subject) return errText(NO_SUBJECT);
       if (context.agent) {
         return errText(
-          'Agent runs cannot answer questions — that is the one thing ask_person exists to ' +
+          'Bot runs cannot answer questions — that is the one thing ask_person exists to ' +
             'prevent. A person answers this, in the Renkei feed or through their own MCP client.'
         );
       }
@@ -1072,15 +1070,15 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_runs_list',
     {
-      title: 'Agents · Read — Recent runs of an agent',
+      title: 'Bots · Read — Recent runs of a bot',
       description:
-        "One of your agents' (or one shared with you) recent runs: status (including " +
+        "One of your bots' (or one shared with you) recent runs: status (including " +
         "'waiting' for staged changes or a question), " +
         'what failed, trigger, timing, and the tokens each run spent. Filter by a status or a ' +
         "quick filter: 'stuck' (queued or running for over two hours — what agent_run_halt " +
         "clears), 'halted', 'paused' (waiting on the owner's sign-in). Page past the first " +
         'runs with offset. Use agent_run_get on a runId for the full story; agent_usage_get for ' +
-        'the agent as a whole.',
+        'the bot as a whole.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         agentId: z.string().min(1).describe('From agent_list'),
@@ -1153,9 +1151,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_get',
     {
-      title: 'Agents · Read — One run in full',
+      title: 'Bots · Read — One run in full',
       description:
-        'The full debugging view of one run of one of your agents (or one shared with you) — ' +
+        'The full debugging view of one run of one of your bots (or one shared with you) — ' +
         'the instructions it ran with, what it touched (reads and changes), the batches it ' +
         'staged and how each action went, every model turn with its tool calls, and active ' +
         'vs wall time. The same markdown the run page\'s "Copy for debugging" button ' +
@@ -1224,11 +1222,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_usage_get',
     {
-      title: 'Agents · Read — Token and tool usage of your agents',
+      title: 'Bots · Read — Token and tool usage of your bots',
       description:
-        'What your agents (and those shared with you) spend, from the same ledger the usage ' +
-        'dashboards read. Without agentId: every agent you can reach, one line each, tokens ' +
-        "in/out for the chosen period, largest first. With agentId: that agent's tokens for " +
+        'What your bots (and those shared with you) spend, from the same ledger the usage ' +
+        'dashboards read. Without agentId: every bot you can reach, one line each, tokens ' +
+        "in/out for the chosen period, largest first. With agentId: that bot's tokens for " +
         'every period (today through all time), the chosen period split by model, and its ' +
         'tool calls over the last 30 days by connector. Cached prompt tokens ' +
         'are reported as the portion of the input served from cache. For what one RUN ' +
@@ -1240,7 +1238,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           .string()
           .min(1)
           .optional()
-          .describe('From agent_list. Omit for a line per agent instead.'),
+          .describe('From agent_list. Omit for a line per bot instead.'),
         period: z
           .enum(PERIOD_KEYS)
           .optional()
@@ -1263,7 +1261,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           getTokenUsageByAgent(),
         ]);
         if (own.length === 0 && shared.length === 0) {
-          return textResult('You have no agents yet, and none have been shared with you.');
+          return textResult('You have no bots yet, and none have been shared with you.');
         }
         return textResult(
           renderAgentsUsageText(period, [
@@ -1307,15 +1305,15 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_cancel',
     {
-      title: 'Agents · Act — Stop a run',
+      title: 'Bots · Act — Stop a run',
       description:
-        'Stop a run of one of your agents (or one shared with you) that has not finished — ' +
+        'Stop a run of one of your bots (or one shared with you) that has not finished — ' +
         'queued, waiting on you, or actively running. A queued run is canceled at once (it has ' +
         'not started). Otherwise this REQUESTS the stop: a waiting run cancels within a moment, ' +
         'a running one finishes the call it is making first and stops before the next — ' +
         'agent_run_get shows when it lands. Refuses ' +
         'agent-run callers, same as agent_run_now: stopping runs outside the chain is a ' +
-        'human/API decision, not one an agent makes for itself or another run mid-chain.',
+        'human/API decision, not one a bot makes for itself or another run mid-chain.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         runId: z.string().min(1).describe('From agent_runs_list'),
@@ -1324,7 +1322,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
       if (context.agent) {
-        return errText('Agent runs cannot cancel runs from here — that is a human/API decision.');
+        return errText('Bot runs cannot cancel runs from here — that is a human/API decision.');
       }
       const runId = typeof args.runId === 'string' ? args.runId.trim() : '';
       if (!isUuid(runId)) return errText('No run of yours has that id.');
@@ -1375,15 +1373,15 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_halt',
     {
-      title: 'Agents · Act — Halt stuck runs',
+      title: 'Bots · Act — Halt stuck runs',
       description:
         'Halt runs that are stuck: queued or running for over two hours, which a cancel never ' +
         'reaches (a cancel only asks, and a stuck run has no worker to ask). Halting closes the ' +
         'run out at once as Halted and clears its queued jobs; it cannot be undone or resumed. ' +
-        'Pass runId to halt one run, or agentId to halt every stuck run of that agent (up to ' +
+        'Pass runId to halt one run, or agentId to halt every stuck run of that bot (up to ' +
         `${MAX_HALTED_PER_REQUEST} at a time — call again for more). A run younger than two ` +
         'hours is refused: use agent_run_cancel. Find stuck runs with agent_runs_list ' +
-        "status 'stuck'. Your agents or ones shared with you; refuses agent-run callers, same " +
+        "status 'stuck'. Your bots or ones shared with you; refuses agent-run callers, same " +
         'as agent_run_cancel.',
       annotations: { readOnlyHint: false, destructiveHint: true },
       inputSchema: z.object({
@@ -1392,13 +1390,13 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           .string()
           .min(1)
           .optional()
-          .describe('Halt every stuck run of this agent instead (from agent_list)'),
+          .describe('Halt every stuck run of this bot instead (from agent_list)'),
       }),
     },
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
       if (context.agent) {
-        return errText('Agent runs cannot halt runs from here — that is a human/API decision.');
+        return errText('Bot runs cannot halt runs from here — that is a human/API decision.');
       }
       const runId = typeof args.runId === 'string' ? args.runId.trim() : '';
       const agentIdArg = typeof args.agentId === 'string' ? args.agentId.trim() : '';
@@ -1458,15 +1456,15 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_resume',
     {
-      title: 'Agents · Act — Resume a failed run where it stopped',
+      title: 'Bots · Act — Resume a failed run where it stopped',
       description:
-        'Pick a FAILED run of one of your agents (or one shared with you) back up where it ' +
+        'Pick a FAILED run of one of your bots (or one shared with you) back up where it ' +
         'stopped — the same run and conversation, with everything it had already found, and ' +
-        'a fresh budget of tool calls and active time. Pass guidance to tell the agent what ' +
+        'a fresh budget of tool calls and active time. Pass guidance to tell the bot what ' +
         'to do differently (it reads the note as binding: "the CIO project has no Task issue ' +
         'type — file it as a Project"). Different from agent_run_now: that starts a NEW run ' +
         'from the top; this continues an existing one. Refuses runs that are not failed. If ' +
-        'the agent already has a run queued or running, this refuses and says so — pass ' +
+        'the bot already has a run queued or running, this refuses and says so — pass ' +
         'confirm: true to queue it anyway. Refuses agent-run callers, same as ' +
         'agent_run_cancel. Follow the run with agent_run_get.',
       annotations: { readOnlyHint: false },
@@ -1476,17 +1474,17 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           .string()
           .max(2000)
           .optional()
-          .describe('What the agent should do differently this time (optional)'),
+          .describe('What the bot should do differently this time (optional)'),
         confirm: z
           .boolean()
           .optional()
-          .describe('Resume anyway when this agent already has a run queued or running.'),
+          .describe('Resume anyway when this bot already has a run queued or running.'),
       }),
     },
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
       if (context.agent) {
-        return errText('Agent runs cannot resume runs from here — that is a human/API decision.');
+        return errText('Bot runs cannot resume runs from here — that is a human/API decision.');
       }
       const runId = typeof args.runId === 'string' ? args.runId.trim() : '';
       if (!isUuid(runId)) return errText('No run of yours has that id.');
@@ -1546,8 +1544,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         [
           `Resumed run ${runId} of "${agent.name}" where it stopped, with a fresh budget.`,
           typeof args.guidance === 'string' && args.guidance.trim()
-            ? 'Your guidance is the first thing the agent reads when it continues.'
-            : 'No guidance given — the agent is told the run stopped and takes another go.',
+            ? 'Your guidance is the first thing the bot reads when it continues.'
+            : 'No guidance given — the bot is told the run stopped and takes another go.',
           'It is queued; agent_run_get on that runId shows how it went.',
         ].join('\n')
       );
@@ -1557,17 +1555,17 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_now',
     {
-      title: 'Agents · Act — Run an agent now',
+      title: 'Bots · Act — Run a bot now',
       description:
-        'Start an agent of yours (or one shared with you) immediately, without waiting for its ' +
+        'Start a bot of yours (or one shared with you) immediately, without waiting for its ' +
         'next scheduled time — the "run it now" you would otherwise get by editing the schedule ' +
-        'or calling its API. Two kinds of agent can be started this way, and only these: an ' +
-        'agent ON with an enabled schedule trigger (its schedule is left alone, and the next ' +
-        'scheduled run still happens at its own time), and an agent ON with an enabled API ' +
+        'or calling its API. Two kinds of bot can be started this way, and only these: an ' +
+        'bot ON with an enabled schedule trigger (its schedule is left alone, and the next ' +
+        'scheduled run still happens at its own time), and a bot ON with an enabled API ' +
         'trigger, which takes the inputs that trigger declares — pass them as `inputs`, keyed ' +
-        'by input name, and every declared one must be given. An agent with an API trigger is ' +
-        'started that way even if it also has a schedule. An agent that is off, or that fires ' +
-        'from an event or another agent, is refused with the reason. If this agent already has a ' +
+        'by input name, and every declared one must be given. A bot with an API trigger is ' +
+        'started that way even if it also has a schedule. A bot that is off, or that fires ' +
+        'from an event or another bot, is refused with the reason. If this bot already has a ' +
         'run queued or running, this refuses and says so instead of piling a second one on — ' +
         'pass confirm: true to start it anyway. Follow the run with agent_run_get.',
       annotations: { readOnlyHint: false },
@@ -1577,13 +1575,13 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           .record(z.string(), z.string())
           .optional()
           .describe(
-            'For an agent with an API trigger: the value of each declared input, by name ' +
-              '(agent_get lists them). Not used for a scheduled agent.'
+            'For a bot with an API trigger: the value of each declared input, by name ' +
+              '(agent_get lists them). Not used for a scheduled bot.'
           ),
         confirm: z
           .boolean()
           .optional()
-          .describe('Start anyway when this agent already has a run queued or running.'),
+          .describe('Start anyway when this bot already has a run queued or running.'),
       }),
     },
     async (args: Record<string, unknown>) => {
@@ -1593,8 +1591,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // carries. The sanctioned path stays the `agent` trigger kind.
       if (context.agent) {
         return errText(
-          'Agent runs cannot start other agents from here — chain them instead, by giving ' +
-            'the agent that should follow a trigger of kind "agent" naming this one. That ' +
+          'Bot runs cannot start other bots from here — chain them instead, by giving ' +
+            'the bot that should follow a trigger of kind "bot" naming this one. That ' +
             'path carries the lineage the cycle and depth guards read.'
         );
       }
@@ -1606,7 +1604,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         return errText(
           `"${agent.name}" is turned off, so it is not running on its schedule and this will ` +
             'not run it either. Turn it on in the builder first — the review panel is where ' +
-            'an agent gets armed.'
+            'a bot gets armed.'
         );
       }
 
@@ -1751,9 +1749,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_memory_list',
     {
-      title: "Agents · Read — An agent's memory",
+      title: "Bots · Read — A bot's memory",
       description:
-        "One of your agents' (or one shared with you) memory in full: the rolling summary " +
+        "One of your bots' (or one shared with you) memory in full: the rolling summary " +
         'and the newest entries the ' +
         'engine recorded across runs. Each entry came from a run explicitly calling the ' +
         'runtime remember tool — a deliberate note, never an automatic side effect of a run ' +
@@ -1801,12 +1799,12 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_memory_forget',
     {
-      title: "Agents · Act — Forget an agent's memory",
+      title: "Bots · Act — Forget a bot's memory",
       description:
-        'Delete what one of your agents (or one shared with you) remembers: named entries ' +
+        'Delete what one of your bots (or one shared with you) remembers: named entries ' +
         '(entryIds from ' +
         'agent_memory_list), the rolling summary, or everything. Selective forgetting is the ' +
-        'point — an agent that learned one wrong fact should lose that fact, not its whole ' +
+        'point — a bot that learned one wrong fact should lose that fact, not its whole ' +
         'history. `all: true` needs `confirm: true`; without it you get a count of what would ' +
         'go and nothing is deleted. Memory does not come back.',
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -1838,9 +1836,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // forgetting stays open to runs; the blanket wipe is the owner's.
       if (all && context.agent) {
         return errText(
-          "Agent runs cannot clear an agent's whole memory — that record is what the next " +
+          "Bot runs cannot clear a bot's whole memory — that record is what the next " +
             'run and the owner both read. Forget specific entryIds instead, or clear it from ' +
-            "the agent's page."
+            "the bot's page."
         );
       }
       const entryIds = Array.isArray(args.entryIds)
@@ -1919,7 +1917,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
             `${entryIds.length === 1 ? 'y' : 'ies'} forgotten.`
         );
         for (const id of result.missingIds) {
-          lines.push(`- ${id}: no entry of this agent has that id.`);
+          lines.push(`- ${id}: no entry of this bot has that id.`);
         }
       }
       if (clearSummary) {
@@ -1929,7 +1927,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         lines.push(
           result.summaryCleared
             ? 'Rolling summary cleared.'
-            : 'No rolling summary to clear — the agent had none.'
+            : 'No rolling summary to clear — the bot had none.'
         );
       }
       // Entries the summary already folded in survive inside it; say so
@@ -1952,9 +1950,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_knowledge_list',
     {
-      title: "Agents · Read — An agent's knowledge notes",
+      title: "Bots · Read — A bot's knowledge notes",
       description:
-        "One of your agents' (or one shared with you) knowledge notes in full — the " +
+        "One of your bots' (or one shared with you) knowledge notes in full — the " +
         'reference material its runs carry ' +
         '(agent_get shows only the bounded render). Returns noteIds for update/remove.',
       annotations: { readOnlyHint: true },
@@ -1991,9 +1989,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_knowledge_write',
     {
-      title: 'Agents · Act — Add knowledge notes to an agent',
+      title: 'Bots · Act — Add knowledge notes to a bot',
       description:
-        'Write one or MORE knowledge notes onto one of your agents (or one shared with you) ' +
+        'Write one or MORE knowledge notes onto one of your bots (or one shared with you) ' +
         '— reference material its runs will carry (policies, formats, standing facts). Each ' +
         'note is persisted independently: one bad entry does not void the rest. Include ' +
         '`keywords` on every note — the names, identifiers and topic phrases someone would ' +
@@ -2028,7 +2026,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
       const ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
       if (!ownerEmail) {
-        return errText("No email is on record for the agent owner's identity.");
+        return errText("No email is on record for the bot owner's identity.");
       }
       const notes = Array.isArray(args.notes) ? args.notes : [];
       if (notes.length === 0) return errText('Pass at least one note.');
@@ -2076,9 +2074,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_knowledge_update',
     {
-      title: 'Agents · Act — Rewrite one knowledge note',
+      title: 'Bots · Act — Rewrite one knowledge note',
       description:
-        "Replace a note's title, content and/or keywords on one of your agents (or one " +
+        "Replace a note's title, content and/or keywords on one of your bots (or one " +
         'shared with you). Omitted fields keep their current value; the stored note is ' +
         'fully rewritten with the result. When you change the content, pass fresh `keywords` ' +
         'for it.',
@@ -2109,7 +2107,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
       const ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
       if (!ownerEmail) {
-        return errText("No email is on record for the agent owner's identity.");
+        return errText("No email is on record for the bot owner's identity.");
       }
 
       // Full-replacement semantics underneath (same as the web panel): an
@@ -2134,9 +2132,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_knowledge_remove',
     {
-      title: 'Agents · Act — Remove knowledge notes',
+      title: 'Bots · Act — Remove knowledge notes',
       description:
-        'Delete one or more knowledge notes from one of your agents (or one shared with ' +
+        'Delete one or more knowledge notes from one of your bots (or one shared with ' +
         'you). Each note is removed independently: one bad id does not void the rest.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
@@ -2152,7 +2150,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
       const ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
       if (!ownerEmail) {
-        return errText("No email is on record for the agent owner's identity.");
+        return errText("No email is on record for the bot owner's identity.");
       }
       const noteIds = Array.isArray(args.noteIds)
         ? args.noteIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
@@ -2214,7 +2212,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     `{kind:"event", eventId:<one of ${TRIGGER_EVENT_CATALOG.map((event) => `"${event.id}"`).join(', ')}>,`,
     "match?:{<the event's filter field id>: string | string[]}} — filters are optional and",
     'narrow deterministically before a run exists.',
-    '{kind:"agent", callerAgentId:<the agent id whose run starts this one>}.',
+    '{kind:"bot", callerAgentId:<the bot id whose run starts this one>}.',
     '{kind:"api", inputs:[{name, label}, ...]} — each becomes a trigger.<name> variable.',
   ].join(' ');
 
@@ -2233,25 +2231,25 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
    * written over MCP reads like one written anywhere else.
    */
   const INSTRUCTIONS_DESCRIPTION = [
-    "The agent's instructions, as Markdown — what it should achieve and how; it works out the",
+    "The bot's instructions, as Markdown — what it should achieve and how; it works out the",
     'calls itself. Write them under these headings, in order:',
     ...INSTRUCTION_SECTIONS.map((section) => `"## ${section.heading}" — ${section.asks}`),
-    'Name tools by their exact names where they fit, and the identifiers the agent needs',
+    'Name tools by their exact names where they fit, and the identifiers the bot needs',
     '(projects, channels, recipients). Name the values a run is handed (trigger.*, user.*,',
     `today) where it should use them. At most ${MAX_INSTRUCTIONS_CHARS.toLocaleString('en-US')}`,
-    'characters. The agent never makes a change itself — describe the changes it should',
+    'characters. The bot never makes a change itself — describe the changes it should',
     'propose and what each must contain; they are staged for acceptance.',
   ].join(' ');
 
   const TOOLS_DESCRIPTION = [
-    'The tools the agent may use, by exact name from agent_list_tools — reads it calls',
+    'The tools the bot may use, by exact name from agent_list_tools — reads it calls',
     'directly, acts it stages for acceptance. Every tool the instructions rely on and nothing',
     `else; at most ${MAX_AGENT_TOOLS}. Each is described to the model on every call, so a long`,
     'list of unused tools costs tokens every turn.',
   ].join(' ');
 
   const definitionSchema = {
-    name: z.string().min(1).max(200).describe('The agent name'),
+    name: z.string().min(1).max(200).describe('The bot name'),
     instructions: z.string().min(1).max(MAX_INSTRUCTIONS_CHARS).describe(INSTRUCTIONS_DESCRIPTION),
     tools: z.array(z.string()).max(MAX_AGENT_TOOLS).optional().describe(TOOLS_DESCRIPTION),
     triggers: z.array(z.unknown()).optional().describe(TRIGGERS_DESCRIPTION),
@@ -2268,8 +2266,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       .boolean()
       .optional()
       .describe(
-        'Default false. When true, the agent gains the free ask_person call — see ' +
-          'agent_list_tools for how agents work.'
+        'Default false. When true, the bot gains the free ask_person call — see ' +
+          'agent_list_tools for how bots work.'
       ),
     allowedActions: z
       .array(z.string())
@@ -2316,7 +2314,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   /** The trigger list as a caller can act on it next: id, what it does, on/off. */
   function triggerLines(triggers: TriggerPayload[]): string[] {
     if (triggers.length === 0) {
-      return ['Triggers: none — this agent runs only when started by hand.'];
+      return ['Triggers: none — this bot runs only when started by hand.'];
     }
     return [
       'Triggers:',
@@ -2385,7 +2383,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     }
     const acts = draft.tools.filter((tool) => kinds.get(tool) !== 'read');
     if (acts.length === 0) {
-      return ['', 'This agent has no act tools: it can read and report, but stage no changes.'];
+      return ['', 'This bot has no act tools: it can read and report, but stage no changes.'];
     }
     const allowed = acts.filter((tool) => draft.allowedActions.includes(tool) && !locked.has(tool));
     const lockedActs = acts.filter((tool) => locked.has(tool));
@@ -2416,15 +2414,15 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_create',
     {
-      title: 'Agents · Act — Create an agent (confirm-gated)',
+      title: 'Bots · Act — Create a bot (confirm-gated)',
       description:
-        'Create a new agent of yours from a full definition — instructions plus a tool ' +
-        "selection — authored directly, or taken from another agent's agent_get JSON or " +
+        'Create a new bot of yours from a full definition — instructions plus a tool ' +
+        "selection — authored directly, or taken from another bot's agent_get JSON or " +
         'exported markdown. Authoring one directly starts at agent_list_tools: it names every ' +
-        'skill an agent may be given, whether each reads or changes, and how agents work ' +
+        'skill a bot may be given, whether each reads or changes, and how bots work ' +
         'here — the catalog the web builder shows in a picker and nothing else here would ' +
         'tell you. Without confirm:true this is a DRY RUN — it validates and shows what would ' +
-        'be created, persisting nothing. The agent is always created DISABLED: turning it on ' +
+        'be created, persisting nothing. The bot is always created DISABLED: turning it on ' +
         'happens in the builder, where the review panel is.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object(definitionSchema),
@@ -2434,7 +2432,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (context.agent) return errText(RUN_REFUSAL);
       if ('enabled' in args && args.enabled === true) {
         return errText(
-          'Enabling an agent is done in the builder after review — create it disabled first.'
+          'Enabling a bot is done in the builder after review — create it disabled first.'
         );
       }
       const parsed = parseDefinition(args, false);
@@ -2487,9 +2485,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_patch',
     {
-      title: 'Agents · Act — Change part of an agent (confirm-gated)',
+      title: 'Bots · Act — Change part of a bot (confirm-gated)',
       description:
-        'Change PART of one of your agents (or one shared with you) WITHOUT resending all of ' +
+        'Change PART of one of your bots (or one shared with you) WITHOUT resending all of ' +
         'it — its name, its instructions (sent whole), tools to add or remove, its triggers ' +
         '(one at a time, by id), its guardrails, whether it may ask you questions, whether it ' +
         'auto-accepts its staged changes, or its model. ONLY the fields you send change; ' +
@@ -2500,12 +2498,12 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         'never be shown again. Trigger ids come from agent_get; a trigger you do not name ' +
         'here is left untouched, ids and all. Without confirm:true this is a DRY RUN — it ' +
         'validates and shows what would change, persisting nothing. This tool never TURNS ON ' +
-        'an agent (the builder is the consent surface for that): an off agent stays off, an ' +
+        'a bot (the builder is the consent surface for that): an off bot stays off, an ' +
         'already-enabled one stays on unless keepEnabled:false.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         agentId: z.string().min(1).describe('From agent_list'),
-        name: z.string().min(1).max(200).optional().describe('Rename the agent'),
+        name: z.string().min(1).max(200).optional().describe('Rename the bot'),
         instructions: z
           .string()
           .min(1)
@@ -2519,7 +2517,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         addTools: z
           .array(z.string())
           .optional()
-          .describe('Tools to give the agent, by exact name from agent_list_tools'),
+          .describe('Tools to give the bot, by exact name from agent_list_tools'),
         removeTools: z.array(z.string()).optional().describe('Tools to take away, by name'),
         triggers: z
           .array(
@@ -2542,7 +2540,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
                 .boolean()
                 .optional()
                 .describe(
-                  "This TRIGGER's own on/off state (not the agent's) — on for a new trigger, " +
+                  "This TRIGGER's own on/off state (not the bot's) — on for a new trigger, " +
                     'unchanged on an update that omits it'
                 ),
             })
@@ -2570,7 +2568,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         canAskQuestions: z
           .boolean()
           .optional()
-          .describe('Whether the agent may pause and ask you a question (ask_person)'),
+          .describe('Whether the bot may pause and ask you a question (ask_person)'),
         allowedActions: z
           .array(z.string())
           .optional()
@@ -2582,14 +2580,14 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           .array(z.string())
           .optional()
           .describe(
-            'Servers or orgs to keep this agent away from, by the key agent_get_description lists ' +
+            'Servers or orgs to keep this bot away from, by the key agent_get_description lists ' +
               '(mirth:<id>, salesforce:<org>). This only ever narrows: giving one back is done ' +
               'in the builder, by its owner.'
           ),
         keepEnabled: z
           .boolean()
           .optional()
-          .describe('Keep an ALREADY-ENABLED agent enabled through this change (default true)'),
+          .describe('Keep an ALREADY-ENABLED bot enabled through this change (default true)'),
         confirm: z
           .boolean()
           .optional()
@@ -2601,8 +2599,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (context.agent) return errText(RUN_REFUSAL);
       if (args.enabled === true) {
         return errText(
-          'Enabling an agent is done in the builder after review. This tool can change or ' +
-            'disable, and keeps an already-enabled agent on unless keepEnabled:false.'
+          'Enabling a bot is done in the builder after review. This tool can change or ' +
+            'disable, and keeps an already-enabled bot on unless keepEnabled:false.'
         );
       }
       const access = await agentAccessFor(context, args.agentId);
@@ -2637,7 +2635,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const unknownRemovals = [...removed].filter((tool) => !agent.tools.includes(tool));
       if (unknownRemovals.length > 0) {
         return errText(
-          `This agent does not have ${unknownRemovals.join(', ')} — its tools are: ` +
+          `This bot does not have ${unknownRemovals.join(', ')} — its tools are: ` +
             `${agent.tools.join(', ') || 'none'}.`
         );
       }
@@ -2674,10 +2672,10 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         if (!narrowed.ok) {
           return errText(
             narrowed.why === 'unknown'
-              ? `${narrowed.key} is not a server or org this agent's owner is connected to.`
+              ? `${narrowed.key} is not a server or org this bot's owner is connected to.`
               : narrowed.why === 'off'
-                ? `This agent is already kept away from ${narrowed.key}.`
-                : `${narrowed.key} is the last one this agent can reach there. To stop it ` +
+                ? `This bot is already kept away from ${narrowed.key}.`
+                : `${narrowed.key} is the last one this bot can reach there. To stop it ` +
                   'reaching any, remove the tools instead (removeTools).'
           );
         }
@@ -2774,9 +2772,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_update',
     {
-      title: 'Agents · Act — Update an agent (confirm-gated)',
+      title: 'Bots · Act — Update a bot (confirm-gated)',
       description:
-        "REPLACE one of your agents' (or one shared with you) definition (name, instructions, " +
+        "REPLACE one of your bots' (or one shared with you) definition (name, instructions, " +
         'tools, triggers, guardrails, switches) — the whole-document path, for a REWRITE. ' +
         'FOR ANYTHING SHORT OF ONE, USE agent_patch, which changes only the fields you send. ' +
         'This tool requires echoing everything untouched back verbatim, and an omitted ' +
@@ -2786,8 +2784,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         'definition back. Keep the ids of triggers you are keeping VERBATIM (their firings ' +
         'and API keys anchor to them). Validation is deterministic and reports precise ' +
         'per-field issues. Without confirm:true this is a DRY RUN — it validates and shows ' +
-        'what would change, persisting nothing. This tool never TURNS ON an agent (the ' +
-        'builder is the consent surface for that): an off agent stays off, an already-enabled ' +
+        'what would change, persisting nothing. This tool never TURNS ON a bot (the ' +
+        'builder is the consent surface for that): an off bot stays off, an already-enabled ' +
         'one stays on unless keepEnabled:false disables it. Prose-to-instructions drafting ' +
         'lives in the web builder.',
       annotations: { readOnlyHint: false },
@@ -2797,7 +2795,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         keepEnabled: z
           .boolean()
           .optional()
-          .describe('Keep an ALREADY-ENABLED agent enabled through this update (default true)'),
+          .describe('Keep an ALREADY-ENABLED bot enabled through this update (default true)'),
       }),
     },
     async (args: Record<string, unknown>) => {
@@ -2805,8 +2803,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (context.agent) return errText(RUN_REFUSAL);
       if ('enabled' in args && args.enabled === true) {
         return errText(
-          'Enabling an agent is done in the builder after review. This tool can update or ' +
-            'disable, and keeps an already-enabled agent on unless keepEnabled:false.'
+          'Enabling a bot is done in the builder after review. This tool can update or ' +
+            'disable, and keeps an already-enabled bot on unless keepEnabled:false.'
         );
       }
       const access = await agentAccessFor(context, args.agentId);

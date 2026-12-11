@@ -63,7 +63,7 @@ export async function POST(
   const ownerEmail = emailResult.ok ? emailResult.val : null;
   if (!ownerEmail) {
     return NextResponse.json(
-      { error: "No email is on record for the agent owner's identity" },
+      { error: "No email is on record for the bot owner's identity" },
       { status: 409 }
     );
   }
@@ -132,7 +132,7 @@ export async function DELETE(
 
   const ownerEmail = await getIdentityEmail(access.ownerSubject);
   if (!ownerEmail.ok || !ownerEmail.val) {
-    return NextResponse.json({ error: 'The agent owner has no recorded email' }, { status: 409 });
+    return NextResponse.json({ error: 'The bot owner has no recorded email' }, { status: 409 });
   }
 
   const body: unknown = await request.json().catch(() => null);

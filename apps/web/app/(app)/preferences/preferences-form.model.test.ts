@@ -164,14 +164,14 @@ describe('events and pauses', () => {
 });
 
 describe('per-agent overrides', () => {
-  it('the picker starts on the first agent', () => {
+  it('the picker starts on the first bot', () => {
     expect(fresh().overrideAgentId).toBe('agent-1');
     expect(
       initPreferences({ initial: DEFAULT_NOTIFICATION_PREFS, agents: [] }).overrideAgentId
     ).toBe('');
   });
 
-  it('without an override an agent shows the general preference, locked', () => {
+  it('without an override a bot shows the general preference, locked', () => {
     const row = overrideRow(DEFAULT_NOTIFICATION_PREFS, 'agent-1', 'runFinished');
     expect(row).toEqual({ overridden: false, effective: DEFAULT_NOTIFICATION_PREFS.runFinished });
   });
@@ -184,7 +184,7 @@ describe('per-agent overrides', () => {
     expect(prefs.agentOverrides['agent-1'].runFinished).toEqual(prefs.runFinished);
   });
 
-  it('an override’s channel changes the agent, not the general preference', () => {
+  it('an override’s channel changes the bot, not the general preference', () => {
     const { prefs } = run([
       { type: 'overrideToggled', agentId: 'agent-1', event: 'runFailed', on: true },
       {
@@ -199,7 +199,7 @@ describe('per-agent overrides', () => {
     expect(prefs.runFailed.webex).toBe(false);
   });
 
-  it('a channel press on an agent with no override changes nothing', () => {
+  it('a channel press on a bot with no override changes nothing', () => {
     const before = fresh();
     const after = preferencesReducer(before, {
       type: 'overrideChannel',
@@ -225,7 +225,7 @@ describe('per-agent overrides', () => {
     expect(prefs.agentOverrides['agent-2'].questionAsked?.email).toBe(true);
   });
 
-  it('switching the last override off removes the agent’s entry altogether', () => {
+  it('switching the last override off removes the bot’s entry altogether', () => {
     const { prefs } = run([
       { type: 'overrideToggled', agentId: 'agent-1', event: 'runFailed', on: true },
       { type: 'overrideToggled', agentId: 'agent-1', event: 'runStarted', on: true },
@@ -239,7 +239,7 @@ describe('per-agent overrides', () => {
     expect(cleared.prefs.agentOverrides).toEqual({});
   });
 
-  it('picking another agent shows its overrides', () => {
+  it('picking another bot shows its overrides', () => {
     expect(run([{ type: 'overrideAgentPicked', agentId: 'agent-2' }]).overrideAgentId).toBe(
       'agent-2'
     );
@@ -417,7 +417,7 @@ describe('each card saves on its own', () => {
     expect(groupSaveView(state, 'popups').message).toBe('saved');
   });
 
-  it('an override change belongs to the Agent overrides card', () => {
+  it('an override change belongs to the Bot overrides card', () => {
     const state = run([{ type: 'overrideToggled', agentId: 'a1', event: 'runFailed', on: true }]);
     expect(groupDirty(state, 'overrides')).toBe(true);
     expect(groupDirty(state, 'runs')).toBe(false);

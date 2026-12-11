@@ -360,11 +360,11 @@ describe('Cancel', () => {
 
   it('a decline the tool accepted shows its first line, and tells the model the whole answer', () => {
     const preview = live({ ...CREATE, cancelTool: 'approval_decline' });
-    expect(settle(preview, 'cancel', answer('Declined.\nThe agent was told.'))).toEqual({
+    expect(settle(preview, 'cancel', answer('Declined.\nThe bot was told.'))).toEqual({
       ok: true,
       receipt: { icon: 'cancelled', headline: 'Declined.', detail: 'OPS · Task' },
       context:
-        'The user declined "Create Jira issue" from the preview card. Result: Declined.\nThe agent was told.',
+        'The user declined "Create Jira issue" from the preview card. Result: Declined.\nThe bot was told.',
     });
     expect(settle(preview, 'cancel', answer(''))).toMatchObject({
       receipt: { headline: 'Cancelled' },

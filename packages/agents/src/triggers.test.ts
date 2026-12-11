@@ -26,7 +26,7 @@ describe('triggerVariableDescriptors', () => {
     expect(roomId?.description).toContain('webex_send_message');
   });
 
-  it('describes api inputs, agent chaining, and schedules', () => {
+  it('describes api inputs, bot chaining, and schedules', () => {
     const drafts: TriggerDraft[] = [
       { kind: 'api', inputs: [{ name: 'ticket', label: 'Ticket key' }] },
       { kind: 'agent', callerAgentId: '00000000-0000-0000-0000-000000000000' },
@@ -36,7 +36,7 @@ describe('triggerVariableDescriptors', () => {
       triggerVariableDescriptors(drafts).map((descriptor) => [descriptor.name, descriptor])
     );
     expect(byName.get('trigger.ticket')?.label).toBe('Ticket key');
-    expect(byName.get('trigger.parentSummary')?.description).toContain('triggering agent');
+    expect(byName.get('trigger.parentSummary')?.description).toContain('triggering bot');
     expect(byName.get('trigger.scheduledFor')?.description).toContain('scheduled');
   });
 

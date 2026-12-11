@@ -80,7 +80,7 @@ export default function ResumeButton({
       {open && !done ? (
         <div className="basis-full rounded-lg border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-gray-900/40">
           <p className="mb-2 text-sm text-gray-700 dark:text-gray-300">
-            The agent picks up where it stopped, with everything it has found so far and a fresh
+            The bot picks up where it stopped, with everything it has found so far and a fresh
             budget of tool calls and time.
           </p>
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">

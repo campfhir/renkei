@@ -13,8 +13,8 @@ describe('run compaction', () => {
       results: [{ toolUseId: 'a', content: `OPS-7: VPN outage ${'x'.repeat(10_000)}` }],
     });
     expect(text).toContain('## Turn 3');
-    expect(text).toContain('Note to the agent: Resume: look in OPS instead.');
-    expect(text).toContain('Agent: Reading the ticket.');
+    expect(text).toContain('Note to the bot: Resume: look in OPS instead.');
+    expect(text).toContain('Bot: Reading the ticket.');
     expect(text).toContain('Called jira_get_issue({"issueKey":"OPS-7"})');
     expect(text).toContain('Result: OPS-7: VPN outage');
     expect(text).toMatch(/\[\d+ more characters\]/);

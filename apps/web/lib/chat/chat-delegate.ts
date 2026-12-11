@@ -77,7 +77,7 @@ const MCP_CALL_TIMEOUT_MS = 120_000;
 
 const PREVIEW_SUFFIX = '_preview';
 
-const SUB_AGENT_BRIEF = `You are a sub-agent working on behalf of an assistant that is talking with a person in their organization's workspace. The assistant gave you one task and will read your report; the person never sees this conversation. Use the tools to do the task yourself — search, read, compare, count — and answer from what comes back rather than from memory. Every tool here only reads: you cannot create, change or send anything, or ask anyone, so do not try; note what would need doing and leave it to the assistant. Do not ask questions — decide, act, and report. Your final message is your report: what you found, with the identifiers, names, dates and figures the assistant will need to answer (issue keys, page titles, who said what, links the tools gave), what you looked at, and anything you could not find or are unsure of. Be concrete and brief.`;
+const SUB_AGENT_BRIEF = `You are a helper bot working on behalf of an assistant that is talking with a person in their organization's workspace. The assistant gave you one task and will read your report; the person never sees this conversation. Use the tools to do the task yourself — search, read, compare, count — and answer from what comes back rather than from memory. Every tool here only reads: you cannot create, change or send anything, or ask anyone, so do not try; note what would need doing and leave it to the assistant. Do not ask questions — decide, act, and report. Your final message is your report: what you found, with the identifiers, names, dates and figures the assistant will need to answer (issue keys, page titles, who said what, links the tools gave), what you looked at, and anything you could not find or are unsure of. Be concrete and brief.`;
 
 /** What a sub-agent working one of the chat's tasks is told about it (tasks/tools.ts). */
 const DISCOVERY_NOTE = `More of the organization's connectors are available than the tools listed: call ${FIND_TOOLS_NAME} with a few words for what you need, or a connector name, and matching tools become callable at once.`;
@@ -143,7 +143,7 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
   const def: LlmToolDef = {
     name: CHAT_DELEGATE_TOOL,
     description:
-      'Hand one bounded piece of work to a sub-agent: a fresh model loop with its own ' +
+      'Hand one bounded piece of work to a helper bot: a fresh model loop with its own ' +
       'instructions and this chat’s reading tools (searching and reading the organization’s ' +
       'systems, its knowledge base, the web and this chat’s files — nothing that creates, ' +
       'changes or sends anything), which works until done and answers with a report. This is ' +
@@ -153,7 +153,7 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       'report enters this one, so you stay quick and can keep talking with the person. Give it a ' +
       'complete, self-contained task and say what to report — it sees nothing of this chat — ' +
       'and read its report critically; anything that must be created, changed or sent stays ' +
-      `with you. A sub-agent makes at most maxSteps model calls (default ${CHAT_DELEGATE_DEFAULT_STEPS}). ` +
+      `with you. A helper bot makes at most maxSteps model calls (default ${CHAT_DELEGATE_DEFAULT_STEPS}). ` +
       'A person can open its full transcript from this chat, so the report can stay brief.' +
       modelChoiceDescription(models),
     inputSchema: {
@@ -170,23 +170,23 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
           type: 'string',
           maxLength: SUBAGENT_INSTRUCTIONS_MAX_CHARS,
           description:
-            'Standing instructions for this sub-agent — the role it plays, what to prefer, what to leave alone.',
+            'Standing instructions for this helper bot — the role it plays, what to prefer, what to leave alone.',
         },
         maxSteps: {
           type: 'integer',
           minimum: 1,
           maximum: CHAT_DELEGATE_MAX_STEPS,
-          description: `Model calls the sub-agent may make (default ${CHAT_DELEGATE_DEFAULT_STEPS}).`,
+          description: `Model calls the helper bot may make (default ${CHAT_DELEGATE_DEFAULT_STEPS}).`,
         },
         task_id: {
           type: ['string', 'integer'],
           description:
-            'A task of this chat’s task list (its number or id) that this sub-agent works: it goes in progress, the sub-agent can add subtasks and progress to it, and the report completes it (or fails it).',
+            'A task of this chat’s task list (its number or id) that this helper bot works: it goes in progress, the helper bot can add subtasks and progress to it, and the report completes it (or fails it).',
         },
         background: {
           type: 'boolean',
           description:
-            'Needs task_id. Return at once and let the sub-agent work while you carry on; its task completes when it reports. Wait for it with chat_task_wait.',
+            'Needs task_id. Return at once and let the helper bot work while you carry on; its task completes when it reports. Wait for it with chat_task_wait.',
         },
         ...modelArgumentSchema(models),
       },
@@ -201,9 +201,9 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
     readOnly: true,
     timeoutMs: CHAT_DELEGATE_TOOL_TIMEOUT_MS,
     async execute(input, context: LocalToolContext) {
-      if (!context.llm) return errorResult('Sub-agents are not available in this chat.');
+      if (!context.llm) return errorResult('Helper bots are not available in this chat.');
       const task = str(input.task).trim();
-      if (!task) return errorResult('Say what the sub-agent should find out.');
+      if (!task) return errorResult('Say what the helper bot should find out.');
       const picked = await pickSubagentLlm(
         context,
         str(input.model).trim(),
@@ -223,7 +223,7 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
       const background = input.background === true;
       if (background && !linked)
         return errorResult(
-          'A background sub-agent needs a task to report to: create one with chat_task_create and pass its number as task_id.'
+          'A background helper bot needs a task to report to: create one with chat_task_create and pass its number as task_id.'
         );
       const taskTools = linked ? subagentTaskTools() : [];
       const set = createLocalToolSet([...local, ...taskTools, ...(discovery ? [discovery] : [])]);
@@ -257,7 +257,7 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
           }
         }
         return errorResult(
-          `The tool ${name} is not available to a sub-agent: it only reads, and calls only the tools it was given.`
+          `The tool ${name} is not available to a helper bot: it only reads, and calls only the tools it was given.`
         );
       };
       const system =

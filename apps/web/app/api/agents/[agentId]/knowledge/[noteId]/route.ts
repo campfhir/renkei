@@ -29,7 +29,7 @@ async function ownedContext(
   const ownerEmail = emailResult.ok ? emailResult.val : null;
   if (!ownerEmail) {
     return NextResponse.json(
-      { error: "No email is on record for the agent owner's identity" },
+      { error: "No email is on record for the bot owner's identity" },
       { status: 409 }
     );
   }

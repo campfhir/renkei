@@ -78,10 +78,7 @@ export async function POST(
   });
   if (outcome === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (outcome === 'SELF') {
-    return NextResponse.json(
-      { error: 'You already have access to your own agent' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'You already have access to your own bot' }, { status: 400 });
   }
 
   recordAuditEvent({

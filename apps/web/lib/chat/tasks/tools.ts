@@ -120,7 +120,7 @@ function createTool(): LocalTool {
     def: {
       name: TASK_TOOL_NAMES.create,
       description:
-        'Add a task to this chat’s task list — the plan you keep for work that takes several steps, so you and any sub-agents know what is done, what is under way and what must wait. ' +
+        'Add a task to this chat’s task list — the plan you keep for work that takes several steps, so you and any helper bots know what is done, what is under way and what must wait. ' +
         'Use `parent` to make it a subtask, `depends_on` for tasks that must be completed before it can start, `subtasks` to add its steps at once. ' +
         'The person can open the list from the chat’s menu. Tasks are numbered (#1, #2…); refer to them by number.',
       inputSchema: {
@@ -450,7 +450,7 @@ function waitTool(): LocalTool {
     def: {
       name: TASK_TOOL_NAMES.wait,
       description:
-        'Suspend: end this reply now and be woken when tasks finish — like registering an event listener. Use it when the remaining work is happening elsewhere (a background sub-agent started with chat_delegate or code_delegate and `background`, or the person) and there is nothing useful to do until it lands. ' +
+        'Suspend: end this reply now and be woken when tasks finish — like registering an event listener. Use it when the remaining work is happening elsewhere (a background helper bot started with chat_delegate or code_delegate and `background`, or the person) and there is nothing useful to do until it lands. ' +
         'You are woken with a note naming each watched task and its result: by default when ALL of them have finished, or at once if one fails or is cancelled; `until` "any" wakes on the first that finishes with one of the `wake_on` outcomes. `timeout_minutes` (default 30, at most 1440) wakes you anyway. ' +
         'With no task to watch — none open, or `tasks` empty — and `timeout_minutes` given, it sleeps: the reply ends and you are woken when that time has passed, which is how to wait for something outside the task list (a build, a deployment, a job elsewhere). ' +
         'If the tasks have already finished it answers at once instead. Say briefly to the person what you are waiting for before calling it; it must be your last call in the reply. `cancel` true removes the wait without waking.',

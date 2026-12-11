@@ -33,18 +33,18 @@ import { validateTriggerDrafts, type TriggerDraft } from './triggers';
  * prompt asks the model to fill in.
  */
 export const INSTRUCTION_SECTIONS: readonly { heading: string; asks: string }[] = [
-  { heading: 'Goal', asks: 'What outcome this agent exists to produce, in one or two sentences.' },
+  { heading: 'Goal', asks: 'What outcome this bot exists to produce, in one or two sentences.' },
   {
     heading: 'Context',
     asks:
-      'What the agent starts from — what triggers it and what that input contains — and any ' +
+      'What the bot starts from — what triggers it and what that input contains — and any ' +
       'background it needs (who is involved, which systems are the source of truth).',
   },
   {
     heading: 'Approach',
     asks:
       'The suggested way to get there as a short numbered list. A guide, not a script: the ' +
-      'agent may reorder, skip or retry as the situation calls for.',
+      'bot may reorder, skip or retry as the situation calls for.',
   },
   {
     heading: 'Tools',
@@ -53,12 +53,12 @@ export const INSTRUCTION_SECTIONS: readonly { heading: string; asks: string }[] 
   {
     heading: 'Actions',
     asks:
-      'The changes the agent may propose (tickets, messages, updates) and what each should ' +
+      'The changes the bot may propose (tickets, messages, updates) and what each should ' +
       'contain. These are staged for acceptance, never made directly.',
   },
   {
     heading: 'Done when',
-    asks: 'How the agent knows the goal is met — and when there is nothing to do at all.',
+    asks: 'How the bot knows the goal is met — and when there is nothing to do at all.',
   },
   {
     heading: 'Rules',
@@ -214,7 +214,7 @@ export function validateAgentDraft(
   const available = new Map(tools.map((tool) => [tool.name, tool]));
 
   if (draft.name.trim().length === 0) {
-    issues.push({ path: 'name', message: 'Give the agent a name.' });
+    issues.push({ path: 'name', message: 'Give the bot a name.' });
   }
   if (draft.name.trim().length > 200) {
     issues.push({ path: 'name', message: 'Keep the name under 200 characters.' });
@@ -222,7 +222,7 @@ export function validateAgentDraft(
   if (!instructionsHaveContent(draft.instructions)) {
     issues.push({
       path: 'instructions',
-      message: 'Write the instructions — what the agent should achieve and how.',
+      message: 'Write the instructions — what the bot should achieve and how.',
     });
   }
   if (draft.instructions.length > MAX_INSTRUCTIONS_CHARS) {
@@ -248,12 +248,12 @@ export function validateAgentDraft(
     if (!tool) {
       issues.push({
         path: `tools.${index}`,
-        message: `The tool "${name}" is not available to this agent's owner — remove it or connect the account it needs.`,
+        message: `The tool "${name}" is not available to this bot's owner — remove it or connect the account it needs.`,
       });
     } else if (tool.appOnly) {
       issues.push({
         path: `tools.${index}`,
-        message: `The tool "${name}" only works inside the app and cannot be given to an agent.`,
+        message: `The tool "${name}" only works inside the app and cannot be given to a bot.`,
       });
     }
   });
@@ -267,7 +267,7 @@ export function validateAgentDraft(
   if (draft.enabled && draft.triggers.length === 0) {
     issues.push({
       path: 'triggers',
-      message: 'Add at least one trigger before turning the agent on.',
+      message: 'Add at least one trigger before turning the bot on.',
     });
   }
   return issues;

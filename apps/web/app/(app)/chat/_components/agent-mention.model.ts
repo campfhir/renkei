@@ -77,7 +77,8 @@ export function mentionAt(text: string, caret: number): Mention | null {
 }
 
 const sameMention = (a: Mention | null, b: Mention | null) =>
-  a === b || (a !== null && b !== null && a.start === b.start && a.end === b.end && a.query === b.query);
+  a === b ||
+  (a !== null && b !== null && a.start === b.start && a.end === b.end && a.query === b.query);
 
 export function agentMentionReducer(
   state: AgentMentionState,
@@ -183,13 +184,13 @@ export function addresseeChip(addressee: AskableAgent): { label: string; clear: 
 /** What the box says while empty: how to reach an agent, once there is one to reach. */
 export function mentionHint(state: AgentMentionState): string | null {
   if (state.addressee) return `Message ${state.addressee.name}…`;
-  if (state.agents && state.agents.length > 0) return 'Type @ to ask one of your agents';
+  if (state.agents && state.agents.length > 0) return 'Type @ to ask one of your bots';
   return null;
 }
 
 /** One row's second line: why it is offered. */
 export function optionNote(agent: AskableAgent): string | null {
-  const whose = agent.ownerName ? `${agent.ownerName}’s agent` : null;
+  const whose = agent.ownerName ? `${agent.ownerName}’s bot` : null;
   const team = agent.onTeam ? 'On this project’s team' : null;
   const parts = [team, whose, agent.description].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;

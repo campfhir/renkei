@@ -56,7 +56,7 @@ beforeEach(async () => {
 afterEach(() => resetDataStore());
 
 describe('the organization queue', () => {
-  it('lists every live run oldest first, with its agent and owner', async () => {
+  it('lists every live run oldest first, with its bot and owner', async () => {
     const runs = await listOrgQueue({ limit: 50, offset: 0 });
     expect(
       runs.map((run) => [run.id, run.agentName, run.ownerEmail ?? run.ownerSubject, run.status])

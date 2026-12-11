@@ -181,7 +181,7 @@ export function useAgentMention({
             ref={boxRef}
             role="listbox"
             id={listboxId}
-            aria-label="Agents you can ask"
+            aria-label="Bots you can ask"
             data-agent-mention
             style={{
               position: 'fixed',
@@ -195,11 +195,11 @@ export function useAgentMention({
             className={`${menuClass()} z-40 max-h-72 overflow-y-auto py-1 text-sm`}
           >
             <p className="px-3 pb-1 pt-0.5 text-[11px] text-gray-500">
-              Hand a task to an agent — it works in the background and replies here.
+              Hand a task to a bot — it works in the background and replies here.
             </p>
             {options.length === 0 ? (
               <p className="px-3 py-1.5 text-xs text-gray-500">
-                No agent matches “{state.mention?.query}”.
+                No bot matches “{state.mention?.query}”.
               </p>
             ) : (
               options.map((agent, index) => {
@@ -269,9 +269,9 @@ export function useAgentMention({
           dispatch({ type: 'browseToggled' });
           textareaRef.current?.focus();
         }}
-        aria-label="Ask an agent"
+        aria-label="Ask a bot"
         aria-expanded={open}
-        title="Ask one of your agents — hand it a task and it replies here"
+        title="Ask one of your bots — hand it a task and it replies here"
         className={QUIET_BUTTON}
       >
         <Icon path={ICONS.agent} className="h-5 w-5" />

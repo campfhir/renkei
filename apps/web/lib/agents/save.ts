@@ -92,7 +92,7 @@ export async function saveAgent(
       outcome: 'invalid',
       issues: foreign.map((index) => ({
         path: `triggers.${index}`,
-        message: 'Choose one of your own agents to trigger this one.',
+        message: 'Choose one of your own bots to trigger this one.',
       })),
     };
   }
@@ -117,7 +117,7 @@ export async function saveAgent(
   };
   const nameTaken: SaveAgentResult = {
     outcome: 'invalid',
-    issues: [{ path: 'name', message: 'You already have an agent with this name.' }],
+    issues: [{ path: 'name', message: 'You already have a bot with this name.' }],
   };
 
   if (options.agentId === undefined) {
@@ -166,7 +166,7 @@ export async function saveAgent(
           {
             path: 'triggers',
             message:
-              'Only the agent’s owner can add an API trigger: its key keeps working after access is removed.',
+              'Only the bot’s owner can add an API trigger: its key keeps working after access is removed.',
           },
         ],
       };

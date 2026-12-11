@@ -117,7 +117,7 @@ test('admin: the model roster, testing, and saving', async ({
     route.request().method() === 'GET' ? route.fulfill({ json: { models: [] } }) : route.fallback()
   );
   await page.goto('/admin/llm-models');
-  await expect(page.getByRole('heading', { name: 'Agent models' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bot models' })).toBeVisible();
   await expect(page.getByText('No models configured yet')).toBeVisible();
   await shot(page, testInfo, 'llm-models-01-empty');
   await page.unroute('**/api/admin/llm-models');

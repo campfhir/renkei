@@ -75,7 +75,7 @@ async function call(
 }
 
 describe('the task tools', () => {
-  it('are built in: none asks for permission, and a sub-agent gets all but the two that suspend', () => {
+  it('are built in: none asks for permission, and a helper bot gets all but the two that suspend', () => {
     expect(taskTools().every((tool) => tool.readOnly === true)).toBe(true);
     const offered = subagentTaskTools().map((tool) => tool.def.name);
     expect(offered).not.toContain(TASK_TOOL_NAMES.wait);
@@ -378,7 +378,7 @@ describe('suspending on tasks', () => {
   });
 });
 
-describe('a sub-agent on a task', () => {
+describe('a helper bot on a task', () => {
   const done = (text: string): LlmResponse => ({
     content: [{ type: 'text', text }],
     stopReason: 'end_turn',
@@ -487,7 +487,7 @@ describe('a sub-agent on a task', () => {
     expect(settled.result).toBe('Nothing alarming.');
   });
 
-  it('a background sub-agent shows behind the chat, by its task, while it works — a foreground one never does', async () => {
+  it('a background helper bot shows behind the chat, by its task, while it works — a foreground one never does', async () => {
     await call(TASK_TOOL_NAMES.create, { title: 'Look into it' });
     await call(TASK_TOOL_NAMES.create, { title: 'A quick check' });
     let release: (value: LlmResponse) => void = () => {};
@@ -529,7 +529,7 @@ describe('a sub-agent on a task', () => {
     expect((await chatBackground(chatId, cipher)).agents).toEqual([]);
   });
 
-  it('a background sub-agent needs a task, and a finished task is not handed out again', async () => {
+  it('a background helper bot needs a task, and a finished task is not handed out again', async () => {
     const llm = llmReplying([done('x')]);
     const none = await delegate().execute({ task: 'x', background: true }, context({ llm }));
     expect(none.isError).toBe(true);
@@ -540,7 +540,7 @@ describe('a sub-agent on a task', () => {
   });
 });
 
-describe('a code project’s sub-agent handed a task', () => {
+describe('a code project’s helper bot handed a task', () => {
   const report = (text: string): LlmResponse => ({
     content: [{ type: 'text', text }],
     stopReason: 'end_turn',
@@ -605,7 +605,7 @@ describe('a code project’s sub-agent handed a task', () => {
     // The call is back while the sub-agent has not said a word.
     expect(started.isError).toBe(false);
     expect(started.content[0]).toMatchObject({
-      text: expect.stringContaining('Started a background sub-agent on #1'),
+      text: expect.stringContaining('Started a background helper bot on #1'),
     });
     expect((await listTasks(chatId, cipher))[0].status).toBe('in_progress');
     expect(closed).toEqual([]);

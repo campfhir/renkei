@@ -96,7 +96,7 @@ function readReply(raw: string): DraftedBlock | { problems: string[] } {
 
 function errorFor(kind: LlmErrorKind): string {
   if (kind === 'auth')
-    return 'The model rejected the organization’s API key; an admin can check it under Agent models.';
+    return 'The model rejected the organization’s API key; an admin can check it under Bot models.';
   if (kind === 'rate_limit' || kind === 'overloaded')
     return 'The model is rate-limiting right now; try again in a minute.';
   if (kind === 'timeout' || kind === 'network')
@@ -110,7 +110,7 @@ export async function draftBlock(description: string): Promise<DraftedBlock | { 
   const resolved = await resolveAgentLlm(null);
   if (!resolved.ok) {
     return {
-      error: 'No model is set up for the organization; an admin adds one under Agent models.',
+      error: 'No model is set up for the organization; an admin adds one under Bot models.',
     };
   }
   const llm = resolved.val;

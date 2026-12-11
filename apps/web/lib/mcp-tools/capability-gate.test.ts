@@ -301,7 +301,7 @@ describe('app-only tools at the gateway', () => {
     expect(result.content[0]?.text).toBe('assigned');
   });
 
-  it('an agent run token allow-listed to a confirm tool still gets nothing', () => {
+  it('a bot run token allow-listed to a confirm tool still gets nothing', () => {
     // A step cannot name a confirm tool past validation, but the gateway
     // does not rely on that: the allow-list says yes, the class says no.
     const { server, handlers } = recordingServer();

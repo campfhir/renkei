@@ -72,7 +72,7 @@ export async function shareAgentsWith(
       data: { granteeSubject: grantee.subject },
     });
     expect(granted.status(), await granted.text()).toBe(200);
-    const headline = `${sharerName} shared the agent "${name}" with you`;
+    const headline = `${sharerName} shared the bot "${name}" with you`;
     shared.push({ agentId, headline });
     // One at a time, so the feed's order is the order shared.
     await expect

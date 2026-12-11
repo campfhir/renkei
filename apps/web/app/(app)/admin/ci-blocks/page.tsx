@@ -19,8 +19,8 @@ export default async function AdminCiBlocksPage(): Promise<React.ReactNode> {
           <h1 className="mb-1 text-xl font-bold">Building blocks</h1>
           <p className="max-w-2xl text-sm text-gray-600 dark:text-gray-400">
             The steps your organization builds pipelines from. Each block is written once and works
-            on Bitbucket Pipelines and GitHub Actions; code projects assemble them, and the agent
-            uses the same catalogue.
+            on Bitbucket Pipelines and GitHub Actions; code projects assemble them, and the bot uses
+            the same catalogue.
           </p>
         </div>
         <Link href="/admin/ci-blocks/new?draft=ai" className={buttonClass('secondary')}>

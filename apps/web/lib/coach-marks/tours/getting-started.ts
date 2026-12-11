@@ -30,7 +30,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Where you work',
         target: 'nav-workspace',
         placement: 'right',
-        body: 'Agents are step-by-step helpers you draft yourself. The Library holds what Renkei can read for you: Knowledge to search, Artifacts you upload or chats make, and Files on the shares you have connected.',
+        body: 'Bots are step-by-step helpers you draft yourself. The Library holds what Renkei can read for you: Knowledge to search, Artifacts you upload or chats make, and Files on the shares you have connected.',
       },
       {
         id: 'chat',

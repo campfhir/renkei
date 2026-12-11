@@ -224,7 +224,7 @@ export function createActionsHandler(deps: ActionsDeps) {
             results.push({
               tool: action.tool,
               outcome: 'failed',
-              text: `The tool "${action.tool}" is not available to the agent's owner right now.`,
+              text: `The tool "${action.tool}" is not available to the bot's owner right now.`,
               durationMs: 0,
             });
             await saveResults();

@@ -133,11 +133,11 @@ maybe('finalize hook', () => {
     status,
     quiet: false,
     errorKind: status === 'failed' ? 'step_failed' : null,
-    error: status === 'failed' ? 'Step "Do the thing" stopped the agent.' : null,
+    error: status === 'failed' ? 'Step "Do the thing" stopped the bot.' : null,
     vars: { summary: 'Filed it.', result: 'PROJ-42' },
   });
 
-  it('starts the chained agent with the parent in its lineage', async () => {
+  it('starts the chained bot with the parent in its lineage', async () => {
     const a = await seedAgent('agent-a');
     const b = await seedAgent('agent-b');
     await chainTrigger(b, a);

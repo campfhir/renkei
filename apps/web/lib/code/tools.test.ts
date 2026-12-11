@@ -192,7 +192,7 @@ describe('the set', () => {
     expect(set.get('code_move_file')!.readOnly).toBeUndefined();
   });
 
-  it('has the Salesforce tools only for someone with a Salesforce Admin connection, and never for a sub-agent', () => {
+  it('has the Salesforce tools only for someone with a Salesforce Admin connection, and never for a helper bot', () => {
     expect([...tools().keys()].filter((name) => name.includes('salesforce'))).toEqual([]);
     const connected = codeTools({
       target: TARGET,
@@ -867,7 +867,7 @@ describe('the rest of git', () => {
     );
   });
 
-  it('keeps throwing work away and previews from a sub-agent, and offers it the rest of git, committing and pushing included', () => {
+  it('keeps throwing work away and previews from a helper bot, and offers it the rest of git, committing and pushing included', () => {
     for (const withheld of [
       'code_git_reset',
       'code_git_clean',
@@ -1035,7 +1035,7 @@ describe('previews', () => {
   });
 });
 
-describe('a sub-agent’s own worktree', () => {
+describe('a helper bot’s own worktree', () => {
   const SUB_ID = '33333333-3333-4333-8333-333333333333';
   const reply = (content: unknown[], stopReason: string) => ({
     ok: true,
@@ -1099,7 +1099,7 @@ describe('a sub-agent’s own worktree', () => {
     client.sbWorkspaceDelete.mockResolvedValue({ ok: true, val: { id: SUB_ID } });
   });
 
-  it('starts at the chat’s branch, takes the sub-agent’s writes, and is removed with the branch named', async () => {
+  it('starts at the chat’s branch, takes the helper bot’s writes, and is removed with the branch named', async () => {
     const result = await tools()
       .get('code_delegate')!
       .execute({ task: 'write notes.md' }, delegating());
@@ -1119,7 +1119,7 @@ describe('a sub-agent’s own worktree', () => {
     expect(text).toContain('code_git_merge (action "start", ref "renkei/abc123-sub-abcdefgh")');
   });
 
-  it('commits what the sub-agent left uncommitted before the worktree goes', async () => {
+  it('commits what the helper bot left uncommitted before the worktree goes', async () => {
     client.sbWorkspaceGitStatus.mockResolvedValue({
       ok: true,
       val: {
@@ -1210,7 +1210,7 @@ describe('code_git_cleanup_branch', () => {
     client.sbWorkspaceDelete.mockResolvedValue({ ok: true, val: null });
   });
 
-  it("deletes a sub-agent's branch on the remote and here, leaving the chat's worktree", async () => {
+  it("deletes a helper bot's branch on the remote and here, leaving the chat's worktree", async () => {
     const result = await run({ branch: 'renkei/chat-1-sub-1a2b3c4d' });
     expect(result.isError).toBe(false);
     expect(cleanup.deleteRemoteBranch).toHaveBeenCalledWith(
@@ -1257,7 +1257,7 @@ describe('code_git_cleanup_branch', () => {
     expect(client.sbWorkspaceGitBranch).not.toHaveBeenCalled();
   });
 
-  it('is refused in read-only mode, and kept from sub-agents', async () => {
+  it('is refused in read-only mode, and kept from helper bots', async () => {
     expect((await run({ branch: 'renkei/chat-1-fix' }, { readOnly: true })).isError).toBe(true);
     expect(WITHHELD_FROM_SUBAGENTS.has('code_git_cleanup_branch')).toBe(true);
   });

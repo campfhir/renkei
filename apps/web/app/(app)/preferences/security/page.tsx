@@ -16,7 +16,7 @@ export default async function SecurityPage(): Promise<React.ReactNode> {
   return (
     <PreferencesSectionBody
       title="Security"
-      description="The key that keeps your chats and your agents’ credentials sealed."
+      description="The key that keeps your chats and your bots’ credentials sealed."
     >
       {keyStatus ? (
         <EncryptionKeySection initial={keyStatus} />

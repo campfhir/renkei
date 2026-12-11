@@ -458,7 +458,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     configKey: 'webex-bot',
     label: 'WebEx bot',
     summary:
-      'Optional. A bot that leaves people their WebEx notes (digests, reminders, an agent’s ' +
+      'Optional. A bot that leaves people their WebEx notes (digests, reminders, a bot’s ' +
       'receipts) as a direct message, so they arrive unread; without one, notes go to each ' +
       'person’s own "Note to Self" space, which WebEx shows as already read. Reads nothing and ' +
       'registers no tools of its own.',
@@ -613,7 +613,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     // credentials — the key exists so the identifier stays consistent.
     configKey: 'cards',
     label: 'Renkei cards',
-    summary: 'Informational cards users and agents put on the Renkei feed.',
+    summary: 'Informational cards users and bots put on the Renkei feed.',
     toolPrefix: 'card_*',
     category: 'renkei',
     keywords: ['feed', 'briefing', 'home'],
@@ -626,8 +626,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     // No connector_configs row: agents live entirely in Renkei's own
     // store — the key exists so the identifier stays consistent.
     configKey: 'agents',
-    label: 'Renkei agents',
-    summary: 'Read, draft and update your own agents — definitions, runs, knowledge, memory.',
+    label: 'Renkei bots',
+    summary: 'Read, draft and update your own bots — definitions, runs, knowledge, memory.',
     toolPrefix: 'agent_*',
     category: 'renkei',
     keywords: ['automation', 'runs', 'workflows'],
@@ -690,7 +690,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     label: 'Renkei memory',
     summary:
       "Read-only view of a person's own memory, carried across every chat they own — an " +
-      'agent may see it, never add to or remove from it.',
+      'bot may see it, never add to or remove from it.',
     toolPrefix: 'user_memory_*',
     category: 'renkei',
     keywords: ['memory', 'preferences', 'remember'],

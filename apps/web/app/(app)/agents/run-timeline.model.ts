@@ -29,7 +29,7 @@ export function finishWording(finish: unknown): string | null {
     case 'nothing_to_do':
       return 'Finished — there was nothing to do for this input.';
     case 'failed':
-      return 'Gave up — the agent could not reach its goal.';
+      return 'Gave up — the bot could not reach its goal.';
     default:
       return null;
   }

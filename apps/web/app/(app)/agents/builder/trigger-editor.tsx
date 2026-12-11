@@ -78,7 +78,7 @@ export function TriggerChooser({
         </button>
         {otherAgents.length > 0 ? (
           <select
-            aria-label="After another agent"
+            aria-label="After another bot"
             className={inputClass}
             value=""
             onChange={(event) => {
@@ -87,7 +87,7 @@ export function TriggerChooser({
               }
             }}
           >
-            <option value="">After another agent…</option>
+            <option value="">After another bot…</option>
             {otherAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>
                 {agent.name}
@@ -156,7 +156,7 @@ export function TriggerEditor({
       {draft.kind === 'agent' ? (
         <div>
           <label className="mb-1 block text-sm font-medium" htmlFor="trigger-agent">
-            Runs after which agent?
+            Runs after which bot?
           </label>
           <select
             id="trigger-agent"

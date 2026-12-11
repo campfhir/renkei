@@ -298,7 +298,7 @@ export async function registerJsmTools(
       title: 'JSM · Read — List requests, rendered as a card',
       description:
         'List customer requests and render them as an interactive card where each request has ' +
-        'an "Agent view" link (the Jira issue) and a "Customer portal" link. Prefer this over ' +
+        'an "Bot view" link (the Jira issue) and a "Customer portal" link. Prefer this over ' +
         'jsm_list_requests when the user wants to SEE the queue; use jsm_list_requests when ' +
         'you need the rows to reason over. After calling, do not repeat the rows in your ' +
         'reply — reference request keys only.',
@@ -341,7 +341,7 @@ export async function registerJsmTools(
               ? [{ name: reporterName, ...(avatarUrl ? { avatarUrl } : {}), role: 'reporter' }]
               : [],
             links: [
-              { label: 'Agent view', url: issueUrl(context.siteUrl, key) },
+              { label: 'Bot view', url: issueUrl(context.siteUrl, key) },
               { label: 'Customer portal', url: requestUrl(context.siteUrl, key) },
             ],
           };

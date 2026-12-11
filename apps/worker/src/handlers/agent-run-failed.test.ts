@@ -189,7 +189,7 @@ describe('agent-run-failed handler', () => {
     await expect(createAgentRunFailedHandler()(event())).resolves.toBeUndefined();
   });
 
-  it("lets the failing agent's own override reach WebEx even when the general preference is off", async () => {
+  it("lets the failing bot's own override reach WebEx even when the general preference is off", async () => {
     mockGetNotificationPrefs.mockResolvedValue({
       ...DEFAULT_NOTIFICATION_PREFS,
       runFailed: { app: true, email: false, webex: false },
@@ -208,7 +208,7 @@ describe('agent-run-failed handler', () => {
     expect(sendNoteToSelf).toHaveBeenCalledTimes(1);
   });
 
-  it("stays quiet when a DIFFERENT agent's override is on but this run's agent has none", async () => {
+  it("stays quiet when a DIFFERENT bot's override is on but this run's bot has none", async () => {
     mockGetNotificationPrefs.mockResolvedValue({
       ...DEFAULT_NOTIFICATION_PREFS,
       runFailed: { app: true, email: false, webex: false },

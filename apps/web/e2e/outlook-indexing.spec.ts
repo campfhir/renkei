@@ -45,7 +45,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-test('Outlook opt-in: Mail wakes agents, saved for real', async ({
+test('Outlook opt-in: Mail wakes bots, saved for real', async ({
   browser,
   page,
   request,

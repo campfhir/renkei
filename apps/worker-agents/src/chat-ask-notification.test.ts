@@ -1,6 +1,6 @@
 import { chatAskHeadline } from './chat-ask-notification';
 
-describe('what the person who asked an agent from a chat is told', () => {
+describe('what the person who asked a bot from a chat is told', () => {
   it('that it replied, in that chat, however it ended short of failing', () => {
     expect(chatAskHeadline('Triage', 'Who owns INC-42?', 'succeeded')).toBe(
       'Triage replied in “Who owns INC-42?”'

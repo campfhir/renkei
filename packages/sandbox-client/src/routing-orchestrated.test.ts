@@ -102,7 +102,7 @@ describe('with an orchestrator', () => {
     expect(again && sandboxAuthHeaders(again)).toEqual(guarded && sandboxAuthHeaders(guarded));
   });
 
-  it('a person, an agent and a code project are each asked for by their own scope', async () => {
+  it('a person, a bot and a code project are each asked for by their own scope', async () => {
     await sandboxEndpointFor('ann', T0);
     await sandboxEndpointFor('agent:a1', T0);
     await sandboxEndpointFor('code-project:p1', T0);
@@ -192,7 +192,7 @@ describe('with an orchestrator', () => {
     expect(asked[0]?.url).toBe(`${ORCHESTRATOR}/v1/list`);
   });
 
-  it('a call in a code project’s scratch space is served by the project’s sandbox; an agent’s by the agent’s', async () => {
+  it('a call in a code project’s scratch space is served by the project’s sandbox; a bot’s by the bot’s', async () => {
     expect(await sandboxRouteKey({ subject: 'ann' })).toBe('ann');
     expect(await sandboxRouteKey({ subject: 'ann', scope: 'project:p1' })).toBe('code-project:p1');
     expect(await sandboxRouteKey({ subject: 'code-project:p1', scope: 'project:p1' })).toBe(
@@ -261,7 +261,7 @@ describe('a chat, with an orchestrator', () => {
     );
   });
 
-  it('run by an agent is still served by the agent’s', async () => {
+  it('run by a bot is still served by the bot’s', async () => {
     const chat = await chatIn('ann', chatProject);
     expect(
       await sandboxRouteKey({ subject: 'ann', scope: `chat:${chat}`, route: 'agent:a1' })

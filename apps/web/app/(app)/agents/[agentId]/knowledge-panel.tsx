@@ -91,8 +91,8 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
   return (
     <div>
       <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
-        Reference notes this agent reads at the start of every run — policies, contacts, standing
-        instructions. The agent can add its own with the knowledge tools.
+        Reference notes this bot reads at the start of every run — policies, contacts, standing
+        instructions. The bot can add its own with the knowledge tools.
       </p>
 
       {notes === null ? (
@@ -181,7 +181,7 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
                   {note.title}
                   {note.authoredBy === 'agent' ? (
                     <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-normal text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                      written by the agent
+                      written by the bot
                     </span>
                   ) : null}
                 </p>
@@ -226,7 +226,7 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
           <textarea
             aria-label="Note content"
             className={`${inputClass} mt-2 min-h-32`}
-            placeholder="What the agent should know…"
+            placeholder="What the bot should know…"
             value={draft.content}
             onChange={(event) =>
               dispatch({ type: 'draftChanged', field: 'content', value: event.target.value })

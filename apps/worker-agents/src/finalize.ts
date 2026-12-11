@@ -109,7 +109,7 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
           parentRunId: run.runId,
           lineage: [...parentLineage, run.agentId],
           initialState: {
-            parentSummary: `The agent “${finishedAgent?.name ?? run.agentId}” finished successfully.${produced ? `\n${produced}` : ''}`,
+            parentSummary: `The bot “${finishedAgent?.name ?? run.agentId}” finished successfully.${produced ? `\n${produced}` : ''}`,
           },
         },
         { log: (message, meta) => logger.debug(message, { ...chainedAgent, ...meta }) }

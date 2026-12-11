@@ -134,7 +134,7 @@ export default async function AccessPage(): Promise<React.ReactNode> {
         reconnect any time. Signing a person out ends every browser session and MCP client token
         they hold — they sign in again and nothing of theirs is lost. Removing a person&apos;s
         encryption key is final: it is for someone who is gone and whose key is lost. A
-        person&apos;s usage, groups and agents are on{' '}
+        person&apos;s usage, groups and bots are on{' '}
         <Link href={`/admin/usage`} className="text-blue-600 hover:underline dark:text-blue-400">
           Organization usage
         </Link>

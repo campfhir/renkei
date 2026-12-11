@@ -421,7 +421,7 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
           <strong className="font-medium">Stop updates</strong> keeps what is indexed searchable.{' '}
           <strong className="font-medium">Rebuild</strong> clears Renkei&apos;s copy and reads the
           source again. <strong className="font-medium">Remove</strong> takes the source out of your
-          search and your agents&apos; search. Nothing changes in the tool itself.
+          search and your bots&apos; search. Nothing changes in the tool itself.
         </p>
       )}
 
@@ -432,7 +432,7 @@ export default function SourcesList({ addable }: { addable: IndexableSource[] })
           onClose={() => dispatch({ type: 'removeCancelled' })}
         >
           <div className="space-y-2 text-sm">
-            <p>You and your agents stop seeing it in search, straight away.</p>
+            <p>You and your bots stop seeing it in search, straight away.</p>
             <p>Renkei deletes its copy once nobody is using it.</p>
             <p>Nothing in {removal.tool} changes.</p>
           </div>

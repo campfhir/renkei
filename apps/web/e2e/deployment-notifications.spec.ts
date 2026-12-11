@@ -49,7 +49,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-test('deployment notifications: the settings, a failing application in the feed, and the agent it wakes', async ({
+test('deployment notifications: the settings, a failing application in the feed, and the bot it wakes', async ({
   page,
   browser,
   request,

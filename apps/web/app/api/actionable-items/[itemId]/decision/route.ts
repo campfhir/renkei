@@ -68,7 +68,7 @@ export async function POST(
     // through the approval route, which also wakes the run. Dismissing is
     // refused too: the run would wait for a card nobody can see.
     return NextResponse.json(
-      { error: 'This card resumes an agent run — use its approve/decline controls' },
+      { error: 'This card resumes a bot run — use its approve/decline controls' },
       { status: 422 }
     );
   }
@@ -76,7 +76,7 @@ export async function POST(
     // Same story as an approval card: a question gates a PAUSED AGENT
     // RUN — answering it must go through the question route.
     return NextResponse.json(
-      { error: 'This card resumes an agent run — use its answer controls' },
+      { error: 'This card resumes a bot run — use its answer controls' },
       { status: 422 }
     );
   }

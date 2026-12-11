@@ -523,7 +523,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
           'Clean up a branch once its work is done — merged, or abandoned: delete it on the ' +
           'remote and here. Only this chat’s own branches can be cleaned up: its branch ' +
           '(renkei/ and the last 12 characters of the chat’s id — code_git_status names it) and ' +
-          'branches named after it with a dash and a suffix, which is how sub-agents’ branches ' +
+          'branches named after it with a dash and a suffix, which is how helper bots’ branches ' +
           'are named and how you should name any branch you create (e.g. renkei/1a2b3c4d5e6f-fix-login). ' +
           'A branch with an open pull request is refused (deleting it would close the pull ' +
           'request). Cleaning up the chat’s own branch also removes this chat’s worktree: do it ' +

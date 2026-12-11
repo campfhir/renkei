@@ -15,7 +15,7 @@ const agent = (id: string, name: string, extra: Partial<AskableAgent> = {}): Ask
   ...extra,
 });
 
-describe('where a task handed to an agent stands', () => {
+describe('where a task handed to a bot stands', () => {
   it('a queued, running or waiting run is live; an ended one is not', () => {
     expect(askPhaseOf('queued', null, 'Triage').phase).toBe('queued');
     expect(askPhaseOf('running', null, 'Triage')).toEqual({
@@ -42,7 +42,7 @@ describe('where a task handed to an agent stands', () => {
   });
 });
 
-describe('what the agent answered', () => {
+describe('what the bot answered', () => {
   it('the finishing turn’s result, which the run was told is its reply', () => {
     expect(
       replyOfAttempts([
@@ -58,8 +58,8 @@ describe('what the agent answered', () => {
   });
 });
 
-describe('the order agents are offered in', () => {
-  it('the team in the order it was put together, then own agents, then shared, each by name', () => {
+describe('the order bots are offered in', () => {
+  it('the team in the order it was put together, then own bots, then shared, each by name', () => {
     const ordered = orderAskable([
       agent('1', 'Zed'),
       agent('2', 'Shared', { ownerName: 'Ada' }),

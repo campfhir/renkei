@@ -89,7 +89,7 @@ beforeEach(async () => {
 afterEach(() => resetDataStore());
 
 describe('halting stuck runs', () => {
-  it('with no run named, halts every stuck run of the agent and nothing else', async () => {
+  it('with no run named, halts every stuck run of the bot and nothing else', async () => {
     const response = await post();
     expect(response.status).toBe(200);
     const body: { halted: string[] } = await response.json();
@@ -138,12 +138,12 @@ describe('halting stuck runs', () => {
     expect(await statusOf(5)).toBe('waiting');
   });
 
-  it('cannot reach another agent’s run through this agent', async () => {
+  it('cannot reach another bot’s run through this bot', async () => {
     expect((await post({ runId: id(7) })).status).toBe(404);
     expect(await statusOf(7, OTHER_AGENT)).toBe('queued');
   });
 
-  it('needs a session and access to the agent', async () => {
+  it('needs a session and access to the bot', async () => {
     mockGetSession.mockResolvedValueOnce(null);
     expect((await post()).status).toBe(401);
     mockResolveAgentAccess.mockResolvedValueOnce(null);

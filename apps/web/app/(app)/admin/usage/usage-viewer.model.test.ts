@@ -117,7 +117,7 @@ describe('organization usage: the toggles', () => {
     expect(state.report).toBe(start.report);
   });
 
-  it('pressing "+ agents" asks for the same period and person, counting agents', () => {
+  it('pressing "+ bots" asks for the same period and person, counting bots', () => {
     const state = init(report({ periodKey: '1w', subject: 'ada' }));
     expect(requestFor(state, { kind: 'includeAgents', includeAgents: true })).toEqual({
       periodKey: '1w',
@@ -211,7 +211,7 @@ describe('organization usage: what the page shows', () => {
     expect(isHourly(report({ periodKey: '1w', days: 7 }))).toBe(false);
   });
 
-  it('totals the tokens of every surface but documents, and says how much went to agents', () => {
+  it('totals the tokens of every surface but documents, and says how much went to bots', () => {
     const r = report({
       tokens: {
         chat: { input: 1000, output: 500 },
@@ -222,7 +222,7 @@ describe('organization usage: what the page shows', () => {
         agents: { input: 2000, output: 1000 },
       },
     });
-    expect(tile(r, 'Tokens')).toEqual({ label: 'Tokens', value: '6.0k', hint: '3.0k in agents' });
+    expect(tile(r, 'Tokens')).toEqual({ label: 'Tokens', value: '6.0k', hint: '3.0k in bots' });
   });
 
   it('org-wide, counts the active users against everyone who signed in', () => {
@@ -277,8 +277,8 @@ describe('organization usage: what the page shows', () => {
         totalUsers: 0,
       },
     });
-    expect(tile(failing, 'Agent runs')).toEqual({
-      label: 'Agent runs',
+    expect(tile(failing, 'Bot runs')).toEqual({
+      label: 'Bot runs',
       value: '8',
       hint: '2 failed (25%)',
     });
@@ -298,10 +298,10 @@ describe('organization usage: what the page shows', () => {
         totalUsers: 0,
       },
     });
-    expect(tile(clean, 'Agent runs')?.hint).toBe('none failed');
+    expect(tile(clean, 'Bot runs')?.hint).toBe('none failed');
     expect(tile(clean, 'Tool calls')?.hint).toBe('none failed');
 
-    expect(tile(report(), 'Agent runs')?.hint).toBeUndefined();
+    expect(tile(report(), 'Bot runs')?.hint).toBeUndefined();
     expect(tile(report(), 'Tool calls')?.hint).toBeUndefined();
   });
 
@@ -361,10 +361,10 @@ describe('organization usage: the top users board', () => {
 
   it('says what it counts, by the toggle', () => {
     expect(topUsersHint(init(report()))).toBe(
-      'Chat, chat-project and code-project tokens — toggle above to fold in their agents. Pick a name to scope the page to that person.'
+      'Chat, chat-project and code-project tokens — toggle above to fold in their bots. Pick a name to scope the page to that person.'
     );
     expect(topUsersHint(init(report({ includeAgentsInTopUsers: true })))).toBe(
-      'Chat, chat-project, code-project and agent tokens combined. Pick a name to scope the page to that person.'
+      'Chat, chat-project, code-project and bot tokens combined. Pick a name to scope the page to that person.'
     );
   });
 
@@ -374,7 +374,7 @@ describe('organization usage: the top users board', () => {
       person: profile('ada', 'Ada Lovelace'),
     });
     expect(topUsersHint(init(r))).toBe(
-      'Ada Lovelace spent no tokens in this period. Chat, chat-project and code-project tokens — toggle above to fold in their agents.'
+      'Ada Lovelace spent no tokens in this period. Chat, chat-project and code-project tokens — toggle above to fold in their bots.'
     );
   });
 });

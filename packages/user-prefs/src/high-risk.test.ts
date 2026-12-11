@@ -10,7 +10,7 @@ import {
 const LOCKED = ['outlook_send_mail', 'github_merge_pull_request'];
 
 describe('high-risk lists', () => {
-  it('for agents, nothing is high risk until the person or the organization says so', () => {
+  it('for bots, nothing is high risk until the person or the organization says so', () => {
     expect(isHighRisk(DEFAULT_HIGH_RISK_PREFS, 'agents', 'jira_create_issue', [])).toBe(false);
     expect(isHighRisk(DEFAULT_HIGH_RISK_PREFS, 'agents', 'outlook_send_mail', LOCKED)).toBe(true);
   });

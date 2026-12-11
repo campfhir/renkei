@@ -120,7 +120,7 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
     },
     { name: '02-chat-artifacts', path: '/chat/artifacts', ready: heading('Artifacts') },
     { name: '03-chat-memory', path: '/chat/memory', ready: heading('Memory') },
-    { name: '04-agents', path: '/agents', ready: heading('Agents') },
+    { name: '04-agents', path: '/agents', ready: heading('Bots') },
     { name: '05-agent-new', path: '/agents/new', ready: (p) => p.getByRole('main') },
     { name: '06-agent', path: `/agents/${agentId}`, ready: (p) => p.getByRole('main') },
     { name: '07-code', path: '/code', ready: heading('Code') },

@@ -428,8 +428,8 @@ describe('buildSystemPrompt', () => {
       now: new Date('2026-09-04T10:00:00Z'),
     };
     const withDelegate = buildSystemPrompt({ ...base, hasDelegate: true });
-    expect(withDelegate).toContain('goes to a sub-agent with chat_delegate');
-    expect(withDelegate).toContain('the sub-agents then run side by side');
+    expect(withDelegate).toContain('goes to a helper bot with chat_delegate');
+    expect(withDelegate).toContain('the helper bots then run side by side');
     expect(withDelegate).toContain('creates, changes or sends something, which only you do');
     expect(buildSystemPrompt(base)).not.toContain('chat_delegate');
     // A voice turn with a sub-agent to hand work to is told to keep its own
@@ -921,7 +921,7 @@ describe('buildHistory with elideEarlierToolResults', () => {
     row({ seq: 8, role: 'assistant', turnId: 'now', status: 'streaming', blocks: [] }),
   ];
 
-  it('trims earlier turns’ results to their head, keeps a sub-agent’s report and this turn’s results whole', () => {
+  it('trims earlier turns’ results to their head, keeps a helper bot’s report and this turn’s results whole', () => {
     const history = buildHistory(rows, target, 'm8', { elideEarlierToolResults: true });
     const blocks = history.flatMap((message) => message.content);
     const read = blocks.find((block) => block.type === 'tool_result' && block.toolUseId === 'r1');
@@ -1022,6 +1022,6 @@ describe('buildSystemPrompt’s code brief', () => {
     // A wait holds the reply: the background road keeps the orchestrator and the person free.
     expect(prompt).toContain('with `background` true');
     expect(prompt).toContain('the chat is free for the person to write in');
-    expect(prompt).toContain('the sub-agents run side by side');
+    expect(prompt).toContain('the helper bots run side by side');
   });
 });

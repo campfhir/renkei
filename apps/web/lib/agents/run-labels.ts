@@ -97,7 +97,7 @@ export function isRunSettled(status: string): boolean {
 export function errorSummary(errorKind: string): string {
   switch (errorKind) {
     case 'agent_failed':
-      return 'The agent could not reach its goal';
+      return 'The bot could not reach its goal';
     case 'step_failed':
       return 'A step failed';
     case 'config':
@@ -107,7 +107,7 @@ export function errorSummary(errorKind: string): string {
     case 'budget':
       return 'Used its tool-call budget';
     case 'converted':
-      return 'Canceled when the agent moved to instructions';
+      return 'Canceled when the bot moved to instructions';
     case 'llm_auth':
       return 'AI model sign-in problem';
     case 'llm_error':

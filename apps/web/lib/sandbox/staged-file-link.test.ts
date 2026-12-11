@@ -29,7 +29,7 @@ describe('stagedFileLink', () => {
 });
 
 describe('stagedFilePlaceOf', () => {
-  it('refuses a scope or an agent that is not shaped like one', () => {
+  it('refuses a scope or a bot that is not shaped like one', () => {
     expect(stagedFilePlaceOf(new URLSearchParams({ scope: 'somebody else' }))).toBeNull();
     expect(stagedFilePlaceOf(new URLSearchParams({ scope: 'chat:' }))).toBeNull();
     expect(stagedFilePlaceOf(new URLSearchParams({ agent: '../x' }))).toBeNull();

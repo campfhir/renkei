@@ -22,6 +22,6 @@ export async function GET(
   const access = await resolveChatAccess(session.subject, chatId);
   if (!access) return jsonError(404, 'not-found', 'No such chat');
   const run = await getSubagentRunByCall(chatId, toolUseId, access.cipher);
-  if (!run) return jsonError(404, 'not-found', 'No such sub-agent run');
+  if (!run) return jsonError(404, 'not-found', 'No such helper bot run');
   return NextResponse.json({ run });
 }

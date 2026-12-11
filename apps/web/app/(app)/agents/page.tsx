@@ -80,12 +80,12 @@ export default async function AgentsPage({
         beneath, where a line of prose wants to be anyway.
       */}
       <div className="mb-1 flex items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate text-xl font-bold">Agents</h1>
+        <h1 className="min-w-0 truncate text-xl font-bold">Bots</h1>
         <div className="flex shrink-0 items-center gap-2">
           <ImportAgentButton />
           <CoachTarget name="agents-new" as="span" className="inline-flex shrink-0">
             <Link href={`/agents/new`} className={`${buttonClass('primary', 'lg')} shrink-0`}>
-              New agent
+              New bot
             </Link>
           </CoachTarget>
         </div>
@@ -105,7 +105,7 @@ export default async function AgentsPage({
           <span className="text-gray-600 dark:text-gray-400">
             {orgLive === 0
               ? 'nothing in flight across the organization'
-              : `${orgLive} unfinished ${orgLive === 1 ? 'run' : 'runs'} across every agent`}
+              : `${orgLive} unfinished ${orgLive === 1 ? 'run' : 'runs'} across every bot`}
           </span>
         </p>
       ) : null}
@@ -129,8 +129,8 @@ export default async function AgentsPage({
         </CoachTarget>
         <Pager
           className="mt-2"
-          label="Agent pages"
-          range={cards.paging.range ? `Agents ${cards.paging.range}` : null}
+          label="Bot pages"
+          range={cards.paging.range ? `Bots ${cards.paging.range}` : null}
           previousHref={cards.paging.hasPrevious ? cardsHref(cards.paging.page - 1) : null}
           nextHref={cards.paging.hasNext ? cardsHref(cards.paging.page + 1) : null}
         />

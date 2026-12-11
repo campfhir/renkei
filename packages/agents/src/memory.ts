@@ -200,7 +200,7 @@ export async function appendAgentMemory(input: {
 export async function writeAgentMemorySummary(agentId: string, content: string): Promise<void> {
   const clipped = clip(content.trim(), MEMORY_SUMMARY_MAX_CHARS);
   const owner = await ownerSubjectOf(agentId);
-  if (owner === null) throw new Error('agent not found: no owner to seal the summary for');
+  if (owner === null) throw new Error('bot not found: no owner to seal the summary for');
   const sealed = await sealContent(owner, clipped);
   if (!sealed.ok) throw new Error(`memory summary could not be sealed: ${sealed.reason}`);
   await getDataStore().agents.saveMemorySummary({

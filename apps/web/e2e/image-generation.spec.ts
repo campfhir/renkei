@@ -638,7 +638,7 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   await shot(page, testInfo, 'usage-images-org-mobile.png');
 });
 
-test('the Tokens chart shows images by colour beside chat and agents, hour by hour and day by day', async ({
+test('the Tokens chart shows images by colour beside chat and bots, hour by hour and day by day', async ({
   page,
   request,
 }, testInfo) => {
@@ -675,7 +675,7 @@ test('the Tokens chart shows images by colour beside chat and agents, hour by ho
   await shot(page, testInfo, 'usage-tokens-chart-images-hourly.png');
 
   // The other series are untouched by images.
-  await main.getByRole('button', { name: 'Agent runs', exact: true }).click();
+  await main.getByRole('button', { name: 'Bot runs', exact: true }).click();
   await expect(main.locator('[title*="Images"]')).toHaveCount(0);
 
   // My usage charts the same buckets, read for this person alone: today's

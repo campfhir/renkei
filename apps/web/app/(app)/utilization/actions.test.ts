@@ -90,7 +90,7 @@ describe('My usage', () => {
     ]);
   });
 
-  it('splits only my tokens by surface: their agent’s spend is not in my agents bucket', async () => {
+  it('splits only my tokens by surface: their bot’s spend is not in my bots bucket', async () => {
     const report = await getUtilizationReport('1m', 'UTC');
     expect(report.surfaceTokens.agents).toEqual({ input: 300, output: 30 });
   });

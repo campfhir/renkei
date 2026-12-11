@@ -62,7 +62,7 @@ export function ToolPicker({
         </span>
       </div>
       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-        What the agent may use. It calls tools that <strong>read</strong> on its own; tools that{' '}
+        What the bot may use. It calls tools that <strong>read</strong> on its own; tools that{' '}
         <strong>change</strong> something are only proposed — staged for you (or auto-accept) to
         approve before they run.
       </p>

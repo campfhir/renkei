@@ -116,7 +116,7 @@ const RUN_EVENTS = [
   ['runFailed', 'A run fails', null],
   [
     'agentEditedByOthers',
-    'Someone edits a shared agent of yours',
+    'Someone edits a shared bot of yours',
     'People you granted access to; edits land in the audit trail either way.',
   ],
 ] as const satisfies readonly [key: RunEvent, label: string, hint: string | null][];
@@ -170,7 +170,7 @@ const BATCH_EVENTS = [
  */
 const SHARE_EVENTS = [
   ['chatShared', 'Someone shares a chat with you', null],
-  ['agentShared', 'Someone shares an agent with you', null],
+  ['agentShared', 'Someone shares a bot with you', null],
 ] as const satisfies readonly [
   key: 'chatShared' | 'agentShared',
   label: string,
@@ -181,12 +181,12 @@ const SHARE_EVENTS = [
 const PAUSE_EVENTS = [
   [
     'approvalNeeded' as const,
-    'An agent needs your approval',
+    'A bot needs your approval',
     'Something it wants to do needs a yes or no from you.',
   ],
   [
     'questionAsked' as const,
-    'An agent has a question for you',
+    'A bot has a question for you',
     'It hit a fork it can’t resolve on its own.',
   ],
 ] as const;
@@ -453,7 +453,7 @@ export default function PreferencesForm({
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Runs</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-              When an agent of yours starts and stops — and when someone you shared one with changes
+              When a bot of yours starts and stops — and when someone you shared one with changes
               it. Outlook and WebEx are unlikely choices here, but they&rsquo;re yours to make.
             </p>
           </div>
@@ -672,7 +672,7 @@ export default function PreferencesForm({
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Sharing</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-              When someone gives you access to a chat or an agent of theirs.
+              When someone gives you access to a chat or a bot of theirs.
             </p>
           </div>
           <div className="overflow-x-auto border-t border-gray-200 dark:border-gray-800">
@@ -789,22 +789,22 @@ export default function PreferencesForm({
         </section>
 
         <section id="notify-overrides" className={`${cardClass()} scroll-mt-28`}>
-          <h3 className="font-semibold">Agent overrides</h3>
+          <h3 className="font-semibold">Bot overrides</h3>
           <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-            Everything above is your general preference. Pick one of your own agents to set its own
+            Everything above is your general preference. Pick one of your own bots to set its own
             delivery for any of these events — an event you don&rsquo;t override here just falls
             through to the general preference.
           </p>
 
           {agents.length === 0 ? (
             <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-              You don&rsquo;t have any agents of your own yet.
+              You don&rsquo;t have any bots of your own yet.
             </p>
           ) : (
             <>
               <div className="mt-3">
                 <label className="flex items-center gap-2 text-sm">
-                  <span className="shrink-0 text-gray-500 dark:text-gray-400">Agent:</span>
+                  <span className="shrink-0 text-gray-500 dark:text-gray-400">Bot:</span>
                   <select
                     value={overrideAgentId}
                     onChange={(event) =>
@@ -848,7 +848,7 @@ export default function PreferencesForm({
                             <td className="px-2 py-3 text-center align-top">
                               <input
                                 type="checkbox"
-                                aria-label={`Override “${label}” for this agent`}
+                                aria-label={`Override “${label}” for this bot`}
                                 checked={!!override}
                                 onChange={(event) =>
                                   toggleDeliveryOverride(overrideAgentId, key, event.target.checked)
@@ -917,7 +917,7 @@ export default function PreferencesForm({
                             <td className="px-2 py-3 text-center align-top">
                               <input
                                 type="checkbox"
-                                aria-label={`Override “${label}” for this agent`}
+                                aria-label={`Override “${label}” for this bot`}
                                 checked={!!override}
                                 onChange={(event) =>
                                   togglePauseOverride(overrideAgentId, key, event.target.checked)
@@ -973,7 +973,7 @@ export default function PreferencesForm({
         </section>
 
         <section id="notify-acts" className={`${cardClass()} scroll-mt-28`}>
-          <h3 className="font-semibold">Things your agents do</h3>
+          <h3 className="font-semibold">Things your bots do</h3>
           <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
             Only actions that change something are ever offered here — reading is never announced.
             Open a connector to choose which of its kinds of actions you hear about, and where.
@@ -1230,7 +1230,7 @@ export default function PreferencesForm({
                 }
               />
               <span className="min-w-0">
-                Also notify me when an agent replies in a chat while I&rsquo;m away
+                Also notify me when a bot replies in a chat while I&rsquo;m away
                 <span className="block text-xs text-gray-500 dark:text-gray-400">
                   Off by default, and needs the switch above on too — nothing while a Renkei tab is
                   the one in front.

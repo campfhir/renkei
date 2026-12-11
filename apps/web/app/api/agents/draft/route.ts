@@ -40,7 +40,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   } = typeof body === 'object' && body !== null ? body : {};
   if (typeof payload.text !== 'string' || payload.text.trim().length < 10) {
     return NextResponse.json(
-      { error: 'Describe the agent in a sentence or two first.' },
+      { error: 'Describe the bot in a sentence or two first.' },
       { status: 400 }
     );
   }

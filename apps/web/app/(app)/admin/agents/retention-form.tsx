@@ -26,7 +26,7 @@ export function RetentionForm({ current }: { current: number }) {
     >
       <p className="text-sm font-semibold">Run history retention</p>
       <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-        How long agent run records (including their step details) are kept before being deleted.
+        How long bot run records (including their step details) are kept before being deleted.
       </p>
       <div className="mt-2 flex items-center gap-2">
         <select

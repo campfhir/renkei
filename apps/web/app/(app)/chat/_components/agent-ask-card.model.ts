@@ -75,7 +75,11 @@ export function taskOf(input: unknown): string {
 }
 
 export function agentAskCardView(
-  call: { state: AskCallState; input: unknown; result: { content: string; isError?: boolean } | null },
+  call: {
+    state: AskCallState;
+    input: unknown;
+    result: { content: string; isError?: boolean } | null;
+  },
   state: AgentAskCardState
 ): AgentAskCardView {
   const task = taskOf(call.input);
@@ -83,19 +87,25 @@ export function agentAskCardView(
   if (call.state === 'waiting') {
     return {
       ...base,
-      title: 'Ask an agent?',
-      line: 'Waiting for your OK to hand this to an agent',
+      title: 'Ask a bot?',
+      line: 'Waiting for your OK to hand this to a bot',
       busy: false,
       tone: 'waiting',
     };
   }
   if (call.state === 'pending') {
-    return { ...base, title: 'Asking an agent', line: 'Handing the task over…', busy: true, tone: 'neutral' };
+    return {
+      ...base,
+      title: 'Asking a bot',
+      line: 'Handing the task over…',
+      busy: true,
+      tone: 'neutral',
+    };
   }
   if (call.state === 'failed' || call.result?.isError) {
     return {
       ...base,
-      title: 'The agent was not asked',
+      title: 'The bot was not asked',
       line: call.result?.content.trim() || 'The task could not be handed over.',
       busy: false,
       tone: 'failed',
@@ -105,9 +115,9 @@ export function agentAskCardView(
   if (!ask) {
     return {
       ...base,
-      title: 'Asked an agent',
+      title: 'Asked a bot',
       line: state.missing
-        ? 'This agent’s run is no longer there to show.'
+        ? 'This bot’s run is no longer there to show.'
         : (state.error ?? 'Checking on it…'),
       busy: !state.missing && state.error === null,
       tone: state.missing ? 'failed' : 'neutral',

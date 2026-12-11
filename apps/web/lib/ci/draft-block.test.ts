@@ -77,6 +77,6 @@ it('asks for more than a word, and says when the organization has no model', asy
   expect(await draftBlock('deploy')).toEqual({ error: 'Describe the block in a sentence or two.' });
   jest.mocked(resolveAgentLlm).mockResolvedValue({ ok: false, err: { type: 'NO_MODEL' } } as never);
   expect(await draftBlock('Deploy our Compose project on the on-prem runner')).toEqual({
-    error: 'No model is set up for the organization; an admin adds one under Agent models.',
+    error: 'No model is set up for the organization; an admin adds one under Bot models.',
   });
 });
