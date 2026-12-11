@@ -1,11 +1,10 @@
-import { PageSkeleton, Skeleton, SkeletonForm } from '@/components/skeleton';
+import { PageSkeleton, SkeletonForm } from '@/components/skeleton';
 
-/** The agent builder, before its skills and models arrive. */
+/** The short "New bot" form, before the person's connections and other bots arrive. */
 export default function AgentsNewLoading() {
   return (
     <PageSkeleton label="Loading…" actions={0}>
-      <SkeletonForm fields={2} />
-      <Skeleton className="mt-6 h-64 w-full rounded-xl" />
+      <SkeletonForm fields={4} />
     </PageSkeleton>
   );
 }

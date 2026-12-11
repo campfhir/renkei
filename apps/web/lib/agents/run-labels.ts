@@ -10,15 +10,17 @@
 import { GENERIC_FAILURES, OTHER_FAILURE, CURATED_OUTCOMES } from '@/lib/mcp-tools/outcomes';
 
 const STATUS_LABELS: Record<string, string> = {
-  queued: 'Queued',
-  running: 'Running',
-  succeeded: 'Succeeded',
+  // The words a person uses for a colleague's work, not a job queue's.
+  queued: 'Up next',
+  running: 'Working',
+  succeeded: 'Done',
   failed: 'Failed',
   canceled: 'Canceled',
   // A graceful early end — a step statically configured to stop here (on
   // success or a declared skip), or a failure the owner marked benign.
   // Deliberately not a failure and not a plain success.
-  stopped: 'Skipped',
+  // To the person it looked at what came in and found no task in it.
+  stopped: 'Nothing to do',
   // Parked behind an approval card in Notifications — the run continues
   // when the owner acts (or its wait ceiling routes the timeout path).
   waiting: 'Waiting for you',

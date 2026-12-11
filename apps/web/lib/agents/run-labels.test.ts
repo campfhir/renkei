@@ -8,12 +8,12 @@ import { statusLabel, errorSummary, outcomeCodeLabel, statusNote, statusTone } f
 
 describe('statusLabel', () => {
   it.each([
-    ['queued', 'Queued'],
-    ['running', 'Running'],
-    ['succeeded', 'Succeeded'],
+    ['queued', 'Up next'],
+    ['running', 'Working'],
+    ['succeeded', 'Done'],
     ['failed', 'Failed'],
     ['canceled', 'Canceled'],
-    ['stopped', 'Skipped'],
+    ['stopped', 'Nothing to do'],
   ])('titles %s', (raw, label) => {
     expect(statusLabel(raw)).toBe(label);
   });

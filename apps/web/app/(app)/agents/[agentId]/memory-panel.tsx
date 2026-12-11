@@ -6,9 +6,9 @@ import { unavailableReasonOf } from '@/lib/chat/chat-keys';
 
 /**
  * What this agent currently remembers: the rolling summary (compaction's
- * output) and the raw entry rows, newest first. Rendered inside the
- * overview page's collapsible "Memory" section — the wrapper owns the
- * heading, this component owns only the content.
+ * output) and the raw entry rows, newest first. Rendered on the bot page's
+ * "What it knows" tab under the heading "What it remembers" — the page
+ * owns the heading, this component owns only the content.
  *
  * Ownership is the PAGE's concern: the overview page only renders for the
  * owner (getAgent is subject-scoped), so this component just reads.
@@ -44,8 +44,7 @@ export default async function MemoryPanel({
   if (!summary && entries.length === 0) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        Nothing yet — runs leave notes here (and steps can add their own), so later runs know what
-        was already handled.
+        Nothing yet. Its tasks leave notes here, so later tasks know what was already handled.
       </p>
     );
   }
@@ -83,7 +82,7 @@ export default async function MemoryPanel({
         </ul>
       ) : null}
       <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-        Older entries fold into the summary automatically; runs only ever see a bounded slice.
+        Older entries fold into the summary automatically; a task only ever reads a bounded slice.
       </p>
     </div>
   );

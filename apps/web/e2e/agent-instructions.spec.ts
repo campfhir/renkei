@@ -44,6 +44,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { hydrated } from './support/settle';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
 
@@ -79,8 +80,9 @@ test('builder: write, pick a tool, save, and read it back', async ({
   test.setTimeout(120_000);
   const name = `Idle bots digest ${tagOf(testInfo)}`;
 
-  await page.goto(`/agents/new`);
-  await expect(page.getByRole('heading', { name: 'New bot' })).toBeVisible();
+  // The builder itself: "New bot" opens the short form (new-bot.spec.ts).
+  await page.goto(`/agents/new/full`);
+  await expect(page.getByRole('heading', { name: 'New bot — all the settings' })).toBeVisible();
   const instructionsBox = page.getByRole('textbox', { name: 'Instructions' });
   await expect(instructionsBox).toHaveValue(/## Goal/);
   await expect(page.getByLabel('Run limits').filter({ visible: true })).toContainText('tool calls');
@@ -103,6 +105,9 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await page.waitForURL(/\/agents\/[0-9a-f-]{36}$/);
   const agentId = page.url().split('/').pop() ?? '';
   await expect(page.getByRole('heading', { name })).toBeVisible();
+  // The bot's page opens on its tasks; what was written is on "What it knows".
+  await hydrated(page);
+  await page.getByRole('tab', { name: 'What it knows' }).click();
   const instructions = page.getByRole('region', { name: 'Instructions' });
   await expect(instructions.getByRole('heading', { name: 'Done when' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tools' }).locator('li')).toHaveCount(1);

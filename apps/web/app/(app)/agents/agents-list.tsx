@@ -1,100 +1,59 @@
 'use client';
 
 /**
- * The agents list. Each card reads as a sentence about the agent: name and
- * an on/off switch up top, the GENERATED description (the save-time
- * summary — the owner's spot-check) as the body, triggers and icon actions
- * along the foot.
+ * The team: one card per bot, two across (one on a phone). A card reads
+ * like a teammate — a face, a name, a status word, the bot's job (the
+ * GENERATED description, the save-time summary that is the owner's
+ * spot-check), what it watches in one quiet line — and has one button,
+ * Message, which opens a chat with the bot. What else a person does to a
+ * bot from here is behind the card's "more" menu: start a task now, edit,
+ * turn on or off, delete.
  *
- * "Run now" hides on agents whose only triggers are events: running one
- * without its event means every trigger.* detail is unbound, which is a
- * confusing failure, not a test. Delete confirms — it takes the run
- * history with it.
+ * What a card says and offers, and what a press does, is
+ * agents-list.model.ts; this makes the calls and draws.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import Link from 'next/link';
 import { useRefresh } from '@/lib/use-refresh';
 import type { StoredAgent } from '@/lib/agents/store';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { invokeAgentRun } from '@/lib/agents/invoke-client';
+import { savePayloadOf } from '@/lib/agents/save-payload';
+import { triggerSummary } from '@/lib/agents/trigger-summary';
 import { Icon, ICONS } from '@/components/icons';
-import { triggerBadge, triggerSummary } from '@/lib/agents/trigger-summary';
-import AgentEnabledToggle from '@/components/agent-enabled-toggle';
+import BotFace from '@/components/bot-face';
+import LocalTime from '@/components/local-time';
+import Modal from '@/components/modal';
 import ConfirmRunModal from './confirm-run-modal';
 import AccessCountBadge from './access-count-badge';
-import { badgeClass, cardClass, chipClass } from '@renkei/ui';
-import Modal from '@/components/modal';
-
-function IconButton({
-  label,
-  icon,
-  onClick,
-  href,
-  disabled,
-  danger,
-}: {
-  label: string;
-  icon: keyof typeof ICONS;
-  onClick?: () => void;
-  href?: string;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  // Danger is red AT REST, matching RemoveButton. It used to be grey until
-  // hovered, which tells you it deletes only once you are already pointing at
-  // it — and on a touch screen, never.
-  const className = `rounded-md p-1.5 transition-colors ${
-    danger
-      ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40'
-      : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200'
-  } ${disabled ? 'pointer-events-none opacity-40' : ''}`;
-  if (href) {
-    return (
-      <Link href={href} aria-label={label} title={label} className={className}>
-        <Icon path={ICONS[icon]} />
-      </Link>
-    );
-  }
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={className}
-    >
-      <Icon path={ICONS[icon]} />
-    </button>
-  );
-}
-
-/**
- * Trigger chips name WHAT fires the agent ("A meeting transcript is
- * ready", "Every weekday at 8:00 AM"), not just the trigger kind. Cards
- * stay one line tall: the first few fit, the rest fold into a "+n" chip
- * whose hover tooltip lists them and whose click opens the full list.
- */
-const TRIGGER_CHIP_LIMIT = 2;
-
-function TriggersDialog({ agent, onClose }: { agent: StoredAgent; onClose: () => void }) {
-  return (
-    <Modal title={`Triggers — ${agent.name}`} label={`Triggers of ${agent.name}`} onClose={onClose}>
-      <ul className="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-900">
-        {agent.triggers.map((trigger) => (
-          <li key={trigger.id} className="flex items-baseline justify-between gap-3 py-2">
-            <span className="break-words">{triggerSummary(trigger.draft)}</span>
-            <span className="shrink-0 text-xs text-gray-500">
-              {triggerBadge(trigger.draft.kind)}
-              {!trigger.enabled ? ' · off' : ''}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Modal>
-  );
-}
+import {
+  Button,
+  MenuItem,
+  Notice,
+  buttonClass,
+  cardClass,
+  iconButtonClass,
+  menuClass,
+  menuItemClass,
+  useMenu,
+} from '@renkei/ui';
+import {
+  MESSAGE_OFF_REASON,
+  cardStatus,
+  init,
+  isBusy,
+  menuEntries,
+  messageHref,
+  reducer,
+  startedFor,
+  statusWord,
+  watchesLine,
+  type CardLive,
+  type CardStatus,
+  type MenuAction,
+  type MenuEntry,
+} from './agents-list.model';
 
 /** A card in the "Shared with you" group: whose it is, and until when. */
 export interface SharedAgentCard {
@@ -103,22 +62,134 @@ export interface SharedAgentCard {
   expiresAt: string | null;
 }
 
+/**
+ * The dot beside the status word, in the colours the app's badges give the
+ * same meanings: amber to look at, blue in hand, green good. Off is a
+ * hollow ring: nothing is on.
+ */
+const STATUS_DOT: Record<CardStatus, string> = {
+  off: 'border border-gray-400 dark:border-gray-500',
+  waiting: 'bg-amber-500',
+  working: 'bg-blue-500',
+  free: 'bg-green-500',
+};
+
+const MENU_ICON: Record<MenuAction, string> = {
+  start: ICONS.play,
+  edit: ICONS.pencil,
+  toggle: ICONS.moon,
+  delete: ICONS.trash,
+};
+
+/** The card's "more" button and the menu under it. */
+function CardMenu({
+  agent,
+  entries,
+  open,
+  disabled,
+  onToggle,
+  onClose,
+  onAction,
+}: {
+  agent: StoredAgent;
+  entries: MenuEntry[];
+  open: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onAction: (action: MenuAction) => void;
+}) {
+  const root = useRef<HTMLDivElement | null>(null);
+  useMenu(open, root, onClose);
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`More for ${agent.name}`}
+        title="More"
+        disabled={disabled}
+        onClick={onToggle}
+        className={iconButtonClass()}
+      >
+        <Icon path={ICONS.more} />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label={`More for ${agent.name}`}
+          className={`${menuClass()} absolute right-0 top-full z-20 mt-1 flex w-max flex-col p-1 text-sm`}
+        >
+          {entries.map((entry) =>
+            // Edit goes somewhere, so it is a link: it can be opened in a new tab.
+            entry.action === 'edit' ? (
+              <Link
+                key={entry.action}
+                role="menuitem"
+                href={`/agents/${agent.id}/edit`}
+                className={`${menuItemClass()} flex w-full items-center gap-2 whitespace-nowrap`}
+              >
+                <Icon path={MENU_ICON.edit} className="h-4 w-4 text-gray-400" />
+                {entry.label}
+              </Link>
+            ) : (
+              <MenuItem
+                key={entry.action}
+                onClick={() => onAction(entry.action)}
+                className={`whitespace-nowrap ${
+                  entry.action === 'delete' ? 'text-red-600 dark:text-red-400' : ''
+                }`}
+              >
+                <Icon
+                  path={MENU_ICON[entry.action]}
+                  className={`h-4 w-4 ${entry.action === 'delete' ? '' : 'text-gray-400'}`}
+                />
+                {entry.label}
+              </MenuItem>
+            )
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The bot's job: its generated summary, or where that stands. */
+function Job({ agent }: { agent: StoredAgent }) {
+  if (agent.descriptionStatus === 'stale') {
+    return (
+      <span className="flex items-center gap-2 italic text-gray-400 dark:text-gray-500">
+        <span
+          aria-hidden="true"
+          className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600 dark:border-gray-700 dark:border-t-blue-400"
+        />
+        Writing a summary…
+      </span>
+    );
+  }
+  if (agent.description) return <span title={agent.description}>{agent.description}</span>;
+  return (
+    <span className="italic text-gray-400 dark:text-gray-500">
+      We couldn&apos;t write a summary — check the organization&apos;s bot models, then save again.
+    </span>
+  );
+}
+
 export function AgentsList({
   agents,
   shared = [],
+  live = {},
 }: {
   agents: StoredAgent[];
-  /** Someone else's agents this viewer holds access grants on. */
+  /** Someone else's bots this viewer holds access grants on. */
   shared?: SharedAgentCard[];
+  /** What each bot has live right now, by id; a bot not in it has nothing. */
+  live?: Record<string, CardLive>;
 }) {
   const { refresh, pending } = useRefresh();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [ranNow, setRanNow] = useState<string | null>(null);
-  const [triggersFor, setTriggersFor] = useState<StoredAgent | null>(null);
-  const [confirmRun, setConfirmRun] = useState<{ agent: StoredAgent; message: string } | null>(
-    null
-  );
+  const [state, dispatch] = useReducer(reducer, undefined, init);
+  const closeMenu = useCallback(() => dispatch({ type: 'menuClosed' }), []);
 
   // Summaries are written after the save response; while any card is still
   // waiting on one, refresh the server-rendered list a few times so the
@@ -135,187 +206,222 @@ export function AgentsList({
     return () => clearTimeout(timer);
   }, [anyStale, agents, refresh]);
 
-  const runNow = async (agent: StoredAgent, confirm = false) => {
-    setBusy(agent.id);
-    setError(null);
-    const result = await invokeAgentRun(agent.id, confirm);
-    setBusy(null);
-    switch (result.kind) {
-      case 'needs-confirm':
-        setConfirmRun({ agent, message: result.message });
-        return;
-      case 'error':
-        setError(result.message);
-        return;
-      case 'started':
-        setConfirmRun(null);
-        setRanNow(agent.id);
-        setTimeout(() => setRanNow(null), 4000);
-    }
+  const startTask = async (agent: { id: string; name: string }, confirm = false) => {
+    dispatch({ type: 'startSent', agentId: agent.id });
+    const answer = await invokeAgentRun(agent.id, confirm);
+    dispatch({ type: 'startAnswered', agentId: agent.id, name: agent.name, answer });
+    // The new task shows in "Working now" and on the card's status.
+    if (answer.kind === 'started') refresh();
   };
 
-  const remove = async (agent: StoredAgent) => {
-    if (
-      !window.confirm(
-        `Delete “${agent.name}”? Its run history is deleted with it. This cannot be undone.`
-      )
-    ) {
-      return;
+  // The save replaces the whole bot, so the switch sends it back as it
+  // stands with only on/off changed.
+  const toggle = async (agent: StoredAgent) => {
+    dispatch({ type: 'toggleSent', agentId: agent.id });
+    const result = await sendJsonFull(
+      `/api/agents/${agent.id}`,
+      'PUT',
+      savePayloadOf(agent, { enabled: !agent.enabled })
+    );
+    dispatch({ type: 'toggleAnswered', error: result.error });
+    if (!result.error) refresh();
+  };
+
+  const remove = async (agentId: string) => {
+    dispatch({ type: 'deleteSent', agentId });
+    const result = await sendJsonFull(`/api/agents/${agentId}`, 'DELETE');
+    dispatch({ type: 'deleteAnswered', error: result.error });
+    if (!result.error) refresh();
+  };
+
+  const act = (agent: StoredAgent, action: MenuAction) => {
+    if (action === 'start') void startTask(agent);
+    else if (action === 'toggle') void toggle(agent);
+    else if (action === 'delete') {
+      dispatch({ type: 'deleteAsked', agentId: agent.id, name: agent.name });
     }
-    setBusy(agent.id);
-    setError(null);
-    const result = await sendJsonFull(`/api/agents/${agent.id}`, 'DELETE');
-    setBusy(null);
-    if (result.error) setError(result.error);
-    else refresh();
   };
 
   if (agents.length === 0 && shared.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-        No bots yet. Draft your first one: say in plain words what it does, review it, and turn it
-        on. Then ask it in a chat with @, or give it a trigger to start on its own.
-      </p>
+      <div className={`${cardClass('lg')} text-center`}>
+        <h2 className="text-base font-semibold">You have no bots yet</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-gray-600 dark:text-gray-400">
+          A bot is a helper with one job. You say in plain words what it should do, and then you
+          message it like a colleague, or let it watch your inbox, your meetings or a schedule and
+          pick up tasks on its own. It works with your own connections and asks before it does
+          anything you have not allowed.
+        </p>
+        <Link href="/agents/new" className={`${buttonClass('primary', 'lg')} mt-4 inline-block`}>
+          Make your first bot
+        </Link>
+      </div>
     );
   }
 
   const renderCard = (agent: StoredAgent, sharedInfo?: SharedAgentCard) => {
-    // Manual runs of an event agent start with its trigger.* details
-    // unbound — not a useful test, so the button isn't offered.
-    const eventOnly =
-      agent.triggers.length > 0 &&
-      agent.triggers.every((trigger) => trigger.draft.kind === 'event');
+    const status = cardStatus(agent.enabled, live[agent.id]);
+    const busy = isBusy(state, agent.id) || pending;
+    const started = startedFor(state, agent.id);
+    const watches = watchesLine(
+      agent.triggers.map((trigger) => ({
+        summary: triggerSummary(trigger.draft),
+        enabled: trigger.enabled,
+      }))
+    );
+    const entries = menuEntries({
+      enabled: agent.enabled,
+      shared: sharedInfo !== undefined,
+      watchKinds: agent.triggers.map((trigger) => trigger.draft.kind),
+    });
+    const messageClass = `${buttonClass('primary')} inline-flex w-full items-center justify-center gap-2`;
     return (
-      <div key={agent.id} className={cardClass()}>
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex min-w-0 items-center gap-2">
+      <li key={agent.id} className={`${cardClass()} flex min-w-0 flex-col`}>
+        <div className="flex items-start gap-3">
+          <BotFace id={agent.id} name={agent.name} size="lg" />
+          <div className="min-w-0 flex-1">
             <Link
               href={`/agents/${agent.id}`}
-              className="truncate text-sm font-semibold hover:underline"
+              title={agent.name}
+              className="block truncate text-sm font-semibold hover:underline"
             >
               {agent.name}
             </Link>
-            {sharedInfo ? (
-              <span
-                title={
-                  sharedInfo.expiresAt
-                    ? `Access until ${new Date(sharedInfo.expiresAt).toLocaleString()}`
-                    : 'Open-ended access'
-                }
-                className={`${badgeClass('blue')} shrink-0`}
-              >
-                Shared by {sharedInfo.sharedBy}
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
+                {statusWord(status)}
               </span>
-            ) : (
-              <AccessCountBadge agentId={agent.id} />
-            )}
-          </span>
-          <AgentEnabledToggle agent={agent} onError={setError} />
+              {sharedInfo ? null : <AccessCountBadge agentId={agent.id} />}
+            </p>
+          </div>
+          <CardMenu
+            agent={agent}
+            entries={entries}
+            open={state.menuFor === agent.id}
+            disabled={busy}
+            onToggle={() => dispatch({ type: 'menuToggled', agentId: agent.id })}
+            onClose={closeMenu}
+            onAction={(action) => act(agent, action)}
+          />
         </div>
 
-        <p className="mt-1.5 break-words text-sm text-gray-600 dark:text-gray-400">
-          {agent.descriptionStatus === 'stale' ? (
-            <span className="flex items-center gap-2 italic text-gray-400 dark:text-gray-500">
-              <span
-                aria-hidden="true"
-                className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600 dark:border-gray-700 dark:border-t-blue-400"
-              />
-              Writing a summary…
-            </span>
-          ) : (
-            (agent.description ?? (
-              <span className="italic text-gray-400 dark:text-gray-500">
-                We couldn&apos;t write a summary — check the organization&apos;s bot models, then
-                save again.
-              </span>
-            ))
-          )}
+        {sharedInfo ? (
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Shared by {sharedInfo.sharedBy}
+            {sharedInfo.expiresAt ? (
+              <>
+                {' '}
+                until <LocalTime at={sharedInfo.expiresAt} format="date" />
+              </>
+            ) : null}
+          </p>
+        ) : null}
+
+        <p className="mt-3 line-clamp-3 break-words text-sm text-gray-700 dark:text-gray-300">
+          <Job agent={agent} />
         </p>
 
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <p className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {agent.triggers.slice(0, TRIGGER_CHIP_LIMIT).map((trigger) => {
-              const summary = triggerSummary(trigger.draft);
-              return (
-                <span
-                  key={trigger.id}
-                  title={summary}
-                  className={`${badgeClass('neutral', 'outline')} inline-block max-w-[16rem] truncate`}
-                >
-                  {summary}
-                </span>
-              );
-            })}
-            {agent.triggers.length > TRIGGER_CHIP_LIMIT ? (
-              <button
-                type="button"
-                onClick={() => setTriggersFor(agent)}
-                title={agent.triggers
-                  .slice(TRIGGER_CHIP_LIMIT)
-                  .map((trigger) => triggerSummary(trigger.draft))
-                  .join('\n')}
-                className={chipClass()}
-              >
-                +{agent.triggers.length - TRIGGER_CHIP_LIMIT} more
-              </button>
-            ) : null}
-            {ranNow === agent.id ? <span className={badgeClass('blue')}>Run started</span> : null}
+        <p title={watches} className="mt-2 truncate text-xs text-gray-500 dark:text-gray-400">
+          {watches}
+        </p>
+
+        {started ? (
+          <p role="status" className="mt-2 text-xs text-blue-700 dark:text-blue-400">
+            {started.href ? (
+              <Link href={started.href} className="hover:underline">
+                Task started — open it
+              </Link>
+            ) : (
+              'Task started'
+            )}
           </p>
-          <div className="flex shrink-0 items-center gap-0.5">
-            {!eventOnly ? (
-              <IconButton
-                label="Run now"
-                icon="play"
-                disabled={busy === agent.id || pending}
-                onClick={() => runNow(agent)}
-              />
-            ) : null}
-            <IconButton label="Edit" icon="pencil" href={`/agents/${agent.id}/edit`} />
-            <IconButton label="Run history" icon="clock" href={`/agents/${agent.id}/runs`} />
-            {!sharedInfo ? (
-              <IconButton
-                label="Delete"
-                icon="trash"
-                danger
-                disabled={busy === agent.id || pending}
-                onClick={() => remove(agent)}
-              />
-            ) : null}
-          </div>
+        ) : null}
+
+        <div className="mt-auto pt-3">
+          {agent.enabled ? (
+            <Link href={messageHref(agent.id)} className={messageClass}>
+              <Icon path={ICONS.chat} className="h-4 w-4" />
+              Message
+            </Link>
+          ) : (
+            // Off: the button keeps its place, greyed, and says why.
+            <span
+              role="link"
+              aria-disabled="true"
+              title={MESSAGE_OFF_REASON}
+              className={`${messageClass} cursor-not-allowed opacity-50`}
+            >
+              <Icon path={ICONS.chat} className="h-4 w-4" />
+              Message
+            </span>
+          )}
         </div>
-      </div>
+      </li>
     );
   };
 
+  const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2';
   return (
     <div className="space-y-3">
-      {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-      {agents.map((agent) => (
-        <React.Fragment key={agent.id}>{renderCard(agent)}</React.Fragment>
-      ))}
+      {state.error ? <Notice tone="error">{state.error}</Notice> : null}
+      {agents.length > 0 ? (
+        <ul aria-label="Your bots" className={grid}>
+          {agents.map((agent) => renderCard(agent))}
+        </ul>
+      ) : null}
       {shared.length > 0 ? (
         <div className="pt-3">
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <h2
+            id="agents-shared-heading"
+            className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          >
             Shared with you
           </h2>
-          <div className="space-y-3">
-            {shared.map((entry) => (
-              <React.Fragment key={entry.agent.id}>{renderCard(entry.agent, entry)}</React.Fragment>
-            ))}
-          </div>
+          <ul aria-labelledby="agents-shared-heading" className={grid}>
+            {shared.map((entry) => renderCard(entry.agent, entry))}
+          </ul>
         </div>
       ) : null}
-      {triggersFor ? (
-        <TriggersDialog agent={triggersFor} onClose={() => setTriggersFor(null)} />
-      ) : null}
-      {confirmRun ? (
+      {state.confirmStart ? (
         <ConfirmRunModal
-          agentName={confirmRun.agent.name}
-          message={confirmRun.message}
-          busy={busy === confirmRun.agent.id}
-          onCancel={() => setConfirmRun(null)}
-          onConfirm={() => void runNow(confirmRun.agent, true)}
+          agentName={state.confirmStart.name}
+          message={state.confirmStart.message}
+          busy={state.busy === state.confirmStart.agentId}
+          onCancel={() => dispatch({ type: 'confirmStartCancelled' })}
+          onConfirm={() =>
+            state.confirmStart &&
+            void startTask({ id: state.confirmStart.agentId, name: state.confirmStart.name }, true)
+          }
         />
+      ) : null}
+      {state.deleting ? (
+        <Modal
+          title={`Delete “${state.deleting.name}”?`}
+          size="sm"
+          dismissible={state.busy === null}
+          onClose={() => dispatch({ type: 'deleteCancelled' })}
+        >
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Its task history is deleted with it. This cannot be undone.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              disabled={state.busy !== null}
+              onClick={() => dispatch({ type: 'deleteCancelled' })}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="dangerSolid"
+              disabled={state.busy !== null}
+              onClick={() => state.deleting && void remove(state.deleting.agentId)}
+            >
+              {state.busy !== null ? 'Deleting…' : 'Delete bot'}
+            </Button>
+          </div>
+        </Modal>
       ) : null}
     </div>
   );

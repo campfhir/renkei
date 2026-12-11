@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * "Import" beside "New agent": paste a document exported by the agent
- * page's "Copy as Markdown" and get it back as a NEW, disabled agent —
- * the definition block does the round trip, the server re-validates
- * through the same save path as every other create.
+ * "Import" beside "New bot", a quiet second way in: paste a document
+ * exported by a bot page's "Copy as Markdown" and get it back as a NEW bot
+ * that is off — the definition block does the round trip, the server
+ * re-validates through the same save path as every other create.
  */
 
 import { useState } from 'react';
@@ -58,7 +58,7 @@ export default function ImportAgentButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${buttonClass('secondary', 'lg')} shrink-0`}
+        className={`${buttonClass('quiet', 'lg')} shrink-0`}
         {...importAnchor}
       >
         Import

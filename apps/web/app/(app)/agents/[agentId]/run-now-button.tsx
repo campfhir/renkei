@@ -1,15 +1,18 @@
 'use client';
 
 /**
- * "Run now" on the overview page, sitting with the schedule it overrides —
- * the agents list has had this button, but the page you land on from a
- * schedule ("does this thing actually work before 8am tomorrow?") had no
- * way to start a run at all.
+ * "Start a task now" on a bot's page: the way to see it work once without
+ * waiting for what it watches ("does this thing actually work before 8am
+ * tomorrow?"). The press itself is a row of the header's menu
+ * (bot-actions.tsx), and a menu closes when pressed, so what the press led
+ * to is drawn outside it: `useStartTask` holds the call and its answer,
+ * `StartTaskOutcome` shows the link to the new task, the reason it did not
+ * start, or the question asked when one is already under way.
  *
- * Same endpoint as the list's button (POST .../invoke), so the run is
+ * Same endpoint as the bots list's button (POST .../invoke), so the run is
  * `manual`, executes on the OWNER's grants, and records the presser. On
- * success the new run is linked directly — the reason for pressing it is
- * to watch what happens — and the page refreshes so Recent runs catches
+ * success the new task is linked directly — the reason for pressing it is
+ * to watch what happens — and the page refreshes so the Tasks tab catches
  * up.
  */
 
@@ -17,18 +20,18 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRefresh } from '@/lib/use-refresh';
 import { invokeAgentRun } from '@/lib/agents/invoke-client';
-import { Icon, ICONS } from '@/components/icons';
 import ConfirmRunModal from '../confirm-run-modal';
-import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { buttonClass } from '@renkei/ui';
 
-export default function RunNowButton({
-  agentId,
-  agentName,
-}: {
-  agentId: string;
-  agentName: string;
-}) {
+export interface StartTask {
+  start: (confirm?: boolean) => Promise<void>;
+  busy: boolean;
+  startedRunId: string | null;
+  error: string | null;
+  confirmMessage: string | null;
+  dismissConfirm: () => void;
+}
+
+export function useStartTask(agentId: string): StartTask {
   const { refresh, pending } = useRefresh();
   const [busy, setBusy] = useState(false);
   const [startedRunId, setStartedRunId] = useState<string | null>(null);
@@ -55,40 +58,49 @@ export default function RunNowButton({
     }
   };
 
-  const runNowAnchor = useCoachAnchor('agent-run-now');
+  return {
+    start,
+    busy: busy || pending,
+    startedRunId,
+    error,
+    confirmMessage,
+    dismissConfirm: () => setConfirmMessage(null),
+  };
+}
+
+export function StartTaskOutcome({
+  agentId,
+  agentName,
+  task,
+}: {
+  agentId: string;
+  agentName: string;
+  task: StartTask;
+}) {
   return (
-    <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        disabled={busy || pending}
-        onClick={() => void start()}
-        title="Start a run now, without waiting for a trigger."
-        {...runNowAnchor}
-        className={`${buttonClass('secondary', 'sm')} inline-flex items-center gap-1.5`}
-      >
-        <Icon path={ICONS.play} className="h-3.5 w-3.5" />
-        {busy || pending ? 'Starting…' : 'Run now'}
-      </button>
-      {startedRunId ? (
+    <>
+      {task.startedRunId ? (
         <Link
-          href={`/agents/${agentId}/runs/${startedRunId}`}
+          href={`/agents/${agentId}/runs/${task.startedRunId}`}
           className="text-xs text-blue-600 hover:underline dark:text-blue-400"
         >
-          Run started — open it
+          Task started — open it
         </Link>
       ) : null}
-      {error ? (
-        <span className="text-right text-xs text-red-600 dark:text-red-400">{error}</span>
+      {task.error ? (
+        <span role="alert" className="text-right text-xs text-red-600 dark:text-red-400">
+          {task.error}
+        </span>
       ) : null}
-      {confirmMessage ? (
+      {task.confirmMessage ? (
         <ConfirmRunModal
           agentName={agentName}
-          message={confirmMessage}
-          busy={busy}
-          onCancel={() => setConfirmMessage(null)}
-          onConfirm={() => void start(true)}
+          message={task.confirmMessage}
+          busy={task.busy}
+          onCancel={task.dismissConfirm}
+          onConfirm={() => void task.start(true)}
         />
       ) : null}
-    </div>
+    </>
   );
 }

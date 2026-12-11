@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
-import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass, fieldClass } from '@renkei/ui';
 import Modal from '@/components/modal';
 
 /**
- * The owner's sharing control, opened from the overview header's Share
- * button. Two independent things live here:
+ * The owner's sharing control, opened from Share in the bot's menu or on
+ * its Shared with tab. Two independent things live here:
  *
  *   1. The copy link — mint it, show it (re-displayable — that's why the
  *      token is stored, not digested), regenerate to invalidate what's out
@@ -237,45 +236,60 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
     </div>
   );
 }
-export default function ShareAgentButton({ agentId }: { agentId: string }) {
+/**
+ * The sharing dialog by itself, for whoever has the press that opens it:
+ * the Share row of the header's menu (bot-actions.tsx) and the button on
+ * the Shared with tab below.
+ */
+export function ShareAgentModal({ agentId, onClose }: { agentId: string; onClose: () => void }) {
+  return (
+    <Modal title="Sharing" label="Share this bot" onClose={onClose}>
+      {/* Copy links are gone: the markdown export IS the share. It
+            carries the whole definition, needs no standing URL to
+            revoke, and imports on the other side as a disabled agent
+            on THEIR connections. */}
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        To give someone a copy of this bot, use{' '}
+        <span className="font-medium">Copy as Markdown</span> in the menu beside Edit and send them
+        the document — they import it from the bots page and get their own disabled copy, running on
+        their connections.
+      </p>
+      <PeopleWithAccess agentId={agentId} />
+    </Modal>
+  );
+}
+
+/**
+ * Share as a button of its own, on the Shared with tab. `onClosed` tells
+ * the tab the dialog has shut, so the list beside it can read who has
+ * access again.
+ */
+export default function ShareAgentButton({
+  agentId,
+  onClosed,
+}: {
+  agentId: string;
+  onClosed?: () => void;
+}) {
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  const shareAnchor = useCoachAnchor('agent-share');
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         className={`${buttonClass('secondary')} inline-flex items-center gap-1.5`}
-        {...shareAnchor}
       >
         <Icon path={ICONS.share} />
         Share
       </button>
-
       {open ? (
-        <Modal title="Sharing" label="Share this bot" onClose={() => setOpen(false)}>
-          {/* Copy links are gone: the markdown export IS the share. It
-                carries the whole definition, needs no standing URL to
-                revoke, and imports on the other side as a disabled agent
-                on THEIR connections. */}
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            To give someone a copy of this bot, use{' '}
-            <span className="font-medium">Copy as Markdown</span> in the header and send them the
-            document — they import it from the bots page and get their own disabled copy, running on
-            their connections.
-          </p>
-          <PeopleWithAccess agentId={agentId} />
-        </Modal>
+        <ShareAgentModal
+          agentId={agentId}
+          onClose={() => {
+            setOpen(false);
+            onClosed?.();
+          }}
+        />
       ) : null}
     </>
   );

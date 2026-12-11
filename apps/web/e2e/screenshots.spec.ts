@@ -263,19 +263,16 @@ test('bot overview', async ({ page, sweep }, testInfo) => {
 });
 
 test('bot overview — memory section open', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}`);
+  await page.goto(`/agents/${sweep.richId}?tab=knows`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
-  await page
-    .locator('summary', { hasText: /^Memory$/ })
-    .filter({ visible: true })
-    .click();
+  await expect(page.getByRole('heading', { name: 'What it remembers' })).toBeVisible();
   // What the run remembered.
   await expect(page.getByText('Filed OPS-7 for the VPN outage on 10/19.').first()).toBeVisible();
   await shot(page, testInfo, 'agent-overview-memory-open');
 });
 
 test('bot overview — usage open', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}`);
+  await page.goto(`/agents/${sweep.richId}?tab=may`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await page.getByText('Usage', { exact: true }).filter({ visible: true }).click();
   await expect(page.getByText('Overall · this month').filter({ visible: true })).toBeVisible();
@@ -285,9 +282,9 @@ test('bot overview — usage open', async ({ page, sweep }, testInfo) => {
 });
 
 test('bot overview — invocations open', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}`);
+  await page.goto(`/agents/${sweep.richId}?tab=may`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
-  await page.getByText('Invocations', { exact: true }).filter({ visible: true }).click();
+  await page.getByText('How often it has run', { exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole('term').filter({ hasText: 'All time' })).toBeVisible();
   await expect(page.getByText('per-day cap', { exact: false })).toBeVisible();
   await shot(page, testInfo, 'agent-overview-invocations-open');
@@ -311,7 +308,7 @@ test('failed run detail', async ({ page, sweep }, testInfo) => {
 });
 
 test('builder — new bot', async ({ page, sweep: _sweep }, testInfo) => {
-  await page.goto(`/agents/new`);
+  await page.goto(`/agents/new/full`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shot(page, testInfo, 'builder-new');
 });

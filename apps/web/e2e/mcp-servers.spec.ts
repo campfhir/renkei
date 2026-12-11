@@ -227,7 +227,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     // The agent builder offers the server's tools like any connector's: an
     // agent names the tools it may use, and the save validates them against
     // the owner's tool projection.
-    await page.goto('/agents/new');
+    await page.goto('/agents/new/full');
     const picker = page.getByRole('region', { name: 'Tools' });
     await picker.getByRole('textbox', { name: 'Search tools' }).fill('lookup');
     await expect(picker.getByText(`${SLUG} (MCP server)`)).toBeVisible();

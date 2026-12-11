@@ -4,6 +4,7 @@ import {
   ageWords,
   overviewHeadline,
   overviewOf,
+  waitingLines,
   type OverviewAgent,
 } from './agents-overview.model';
 
@@ -26,17 +27,17 @@ function live(
 }
 
 describe('the bots overview', () => {
-  it('shows a bot with nothing queued, running or waiting as idle', () => {
+  it('a bot with nothing up next, under way or waiting is idle, and reads as free', () => {
     const { rows } = overviewOf([agent('a', 'Triage')], [], NOW);
     expect(rows[0]).toMatchObject({
       state: 'idle',
-      inFlight: 'Nothing in flight',
+      doing: 'Free',
       oldestAge: null,
       href: '/agents/a/runs',
     });
   });
 
-  it('a run queued past the stuck horizon makes the bot stuck, and links to its stuck runs', () => {
+  it('a task left up next past the stuck horizon makes the bot stuck, and links to its stuck tasks', () => {
     const { rows } = overviewOf(
       [agent('a', 'Weekday')],
       [live('a', 'queued', 5, 2 * 24 * HOUR)],
@@ -45,13 +46,13 @@ describe('the bots overview', () => {
     expect(rows[0]).toMatchObject({
       state: 'stuck',
       queued: 5,
-      inFlight: '5 queued',
+      doing: '5 up next',
       oldestAge: '2 d',
       href: '/agents/a/runs?status=stuck',
     });
   });
 
-  it('a run running past the horizon is stuck too, and links to the stuck runs', () => {
+  it('a task worked on past the horizon is stuck too, and links to the stuck tasks', () => {
     const { rows } = overviewOf(
       [agent('m', 'Mailbox')],
       [live('m', 'queued', 7, 3 * HOUR), live('m', 'running', 3, 7 * 24 * HOUR)],
@@ -59,13 +60,13 @@ describe('the bots overview', () => {
     );
     expect(rows[0]).toMatchObject({
       state: 'stuck',
-      inFlight: '7 queued · 3 running',
+      doing: 'Working on 3 tasks · 7 up next',
       oldestAge: '7 d',
       href: '/agents/m/runs?status=stuck',
     });
   });
 
-  it('a fresh run is busy, not stuck — right up to the horizon', () => {
+  it('a fresh task is busy, not stuck — right up to the horizon', () => {
     const { rows } = overviewOf(
       [agent('a', 'Triage')],
       [live('a', 'running', 1, STUCK_AFTER_MS)],
@@ -74,7 +75,7 @@ describe('the bots overview', () => {
     expect(rows[0]?.state).toBe('busy');
   });
 
-  it('a run waiting on the owner reads as needing them, however old', () => {
+  it('a task waiting on the owner reads as waiting for them, however old', () => {
     const { rows } = overviewOf(
       [agent('s', 'Sunday')],
       [live('s', 'waiting', 1, 3 * 24 * HOUR)],
@@ -82,7 +83,7 @@ describe('the bots overview', () => {
     );
     expect(rows[0]).toMatchObject({
       state: 'needs-you',
-      inFlight: '1 waiting',
+      doing: '1 waiting for you',
       href: '/agents/s/runs?status=waiting',
     });
   });
@@ -113,7 +114,7 @@ describe('the bots overview', () => {
     ]);
   });
 
-  it('counts only a bot’s own runs, and keeps a bot shared with you marked as shared', () => {
+  it('counts only a bot’s own tasks, and keeps a bot shared with you marked as shared', () => {
     const { rows } = overviewOf(
       [agent('mine', 'Mine'), agent('theirs', 'Theirs', { shared: true, enabled: false })],
       [live('theirs', 'queued', 2, 5 * MIN), live('elsewhere', 'queued', 9, 5 * MIN)],
@@ -126,14 +127,33 @@ describe('the bots overview', () => {
   });
 });
 
-describe('the overview headline', () => {
-  it('says so when nothing is in flight', () => {
-    expect(overviewHeadline(overviewOf([agent('a', 'A')], [], NOW))).toBe(
-      'Nothing in flight right now.'
+describe('Working now', () => {
+  it('says what a bot is on first, then what is behind it', () => {
+    const { rows } = overviewOf(
+      [agent('a', 'Triage')],
+      [live('a', 'running', 1, 12 * MIN), live('a', 'queued', 2, 5 * MIN)],
+      NOW
     );
+    expect(rows[0]).toMatchObject({ doing: 'Working on 1 task · 2 up next', oldestAge: '12 min' });
   });
 
-  it('totals the live runs and names what needs attention', () => {
+  it('lists only the bots with something live, the ones needing attention first', () => {
+    const overview = overviewOf(
+      [agent('1', 'Idle one'), agent('2', 'Busy one'), agent('3', 'Stuck one')],
+      [live('2', 'running', 1, 5 * MIN), live('3', 'queued', 1, 3 * HOUR)],
+      NOW
+    );
+    expect(overview.working.map((row) => row.name)).toEqual(['Stuck one', 'Busy one']);
+    expect(overview.rows).toHaveLength(3);
+  });
+
+  it('lists nobody, and says so, when nothing is live', () => {
+    const overview = overviewOf([agent('a', 'A')], [], NOW);
+    expect(overview.working).toEqual([]);
+    expect(overviewHeadline(overview)).toBe('Nobody is working on anything right now.');
+  });
+
+  it('totals the live tasks and names what needs attention', () => {
     const overview = overviewOf(
       [agent('a', 'A'), agent('b', 'B'), agent('c', 'C')],
       [
@@ -143,12 +163,57 @@ describe('the overview headline', () => {
       ],
       NOW
     );
-    expect(overviewHeadline(overview)).toBe('52 runs in flight — 1 stuck, 1 waiting on you.');
+    expect(overviewHeadline(overview)).toBe('52 tasks under way — 1 bot stuck, 1 waiting for you.');
   });
 
-  it('a single healthy run reads plainly', () => {
+  it('a single healthy task reads plainly', () => {
     const overview = overviewOf([agent('a', 'A')], [live('a', 'running', 1, MIN)], NOW);
-    expect(overviewHeadline(overview)).toBe('1 run in flight.');
+    expect(overviewHeadline(overview)).toBe('1 task under way.');
+  });
+});
+
+describe('the "Waiting for you" strip', () => {
+  it('has one line per bot with a task waiting, opening that bot’s waiting tasks', () => {
+    const overview = overviewOf(
+      [agent('a', 'Follow-ups'), agent('b', 'Morning mail'), agent('c', 'Busy')],
+      [
+        live('a', 'waiting', 1, 5 * MIN),
+        live('b', 'waiting', 3, 5 * MIN),
+        live('c', 'running', 1, 5 * MIN),
+      ],
+      NOW
+    );
+    expect(waitingLines(overview)).toEqual([
+      {
+        agentId: 'a',
+        name: 'Follow-ups',
+        needs: 'needs your go-ahead on 1 task',
+        href: '/agents/a/runs?status=waiting',
+      },
+      {
+        agentId: 'b',
+        name: 'Morning mail',
+        needs: 'needs your go-ahead on 3 tasks',
+        href: '/agents/b/runs?status=waiting',
+      },
+    ]);
+  });
+
+  it('keeps a stuck bot’s waiting task on it: being stuck does not answer the question', () => {
+    const overview = overviewOf(
+      [agent('a', 'Both')],
+      [live('a', 'queued', 1, 3 * HOUR), live('a', 'waiting', 2, 5 * MIN)],
+      NOW
+    );
+    expect(overview.rows[0]?.state).toBe('stuck');
+    expect(waitingLines(overview).map((line) => line.needs)).toEqual([
+      'needs your go-ahead on 2 tasks',
+    ]);
+  });
+
+  it('is empty when nothing waits, so no strip is drawn', () => {
+    const overview = overviewOf([agent('a', 'A')], [live('a', 'running', 1, MIN)], NOW);
+    expect(waitingLines(overview)).toEqual([]);
   });
 });
 

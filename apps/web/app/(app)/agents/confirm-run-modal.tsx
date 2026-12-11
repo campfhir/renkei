@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * The "Run now" button's own guard: a run of this agent is already queued
- * or running, so a second click needs a beat before it queues another one
- * behind it. Shared by the agents list and the agent detail page's Run now
- * button — both call invokeAgentRun and open this on `needs-confirm`.
+ * The guard on starting a task by hand: the bot already has a task up next
+ * or under way, so a second press needs a beat before it lines up another
+ * one behind it. Shared by the bots list and a bot's own page — both call
+ * invokeAgentRun and open this on `needs-confirm`.
  */
 
 import Modal from '@/components/modal';
-import { buttonClass } from '@renkei/ui';
+import { Button } from '@renkei/ui';
 
 export default function ConfirmRunModal({
   agentName,
@@ -24,23 +24,18 @@ export default function ConfirmRunModal({
   onCancel: () => void;
 }) {
   return (
-    <Modal title="Run already in progress" onClose={onCancel}>
+    <Modal title="Already working on a task" onClose={onCancel}>
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        {message} Queuing another run of &ldquo;{agentName}&rdquo; now means two runs of it in
-        flight — the new one waits and starts once the current one finishes.
+        {message} Starting another task for &ldquo;{agentName}&rdquo; now means it has two — the new
+        one waits and starts once the current one finishes.
       </p>
       <div className="mt-4 flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-gray-700"
-        >
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>
           Cancel
-        </button>
-        <button type="button" onClick={onConfirm} disabled={busy} className={buttonClass()}>
-          {busy ? 'Queuing…' : 'Queue anyway'}
-        </button>
+        </Button>
+        <Button onClick={onConfirm} disabled={busy}>
+          {busy ? 'Starting…' : 'Start anyway'}
+        </Button>
       </div>
     </Modal>
   );

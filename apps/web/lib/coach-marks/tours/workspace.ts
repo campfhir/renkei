@@ -43,7 +43,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
     title: 'The bot builder',
     description:
       'Naming a bot, writing its instructions, choosing its tools, giving it a trigger, and saving it.',
-    startPath: '/agents/new',
+    startPath: '/agents/new/full',
     autoStart: true,
     requires: ['builder-name', 'builder-save'],
     audience: 'everyone',

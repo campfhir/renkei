@@ -1,7 +1,7 @@
 /**
  * An agent run, end to end on the in-memory app: the agent created through
- * the agent builder's own route (POST /api/agents), "Run now" pressed on
- * its overview, and the run carried out by the agents worker the memory
+ * the agent builder's own route (POST /api/agents), "Start a task now" pressed
+ * in its page's menu, and the run carried out by the agents worker the memory
  * server runs in-process (lib/memory-workers.ts) — claimed the moment the
  * button enqueued it, its one model call answered by the stand-in model
  * (e2e/llm-stub.mjs) — until its page shows it finished, with the
@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { hydrated } from './support/settle';
 import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, removeModel } from './support/stub-model';
 
@@ -23,7 +24,7 @@ const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-test('Run now runs the bot to the end, and its page shows the finished run @smoke', async ({
+test('Start a task now runs the bot to the end, and its page shows the finished task @smoke', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -46,8 +47,10 @@ test('Run now runs the bot to the end, and its page shows the finished run @smok
 
     await page.goto(`/agents/${agentId}`);
     await expect(page.getByRole('heading', { name: `Stub runner ${tag}` })).toBeVisible();
-    await page.getByRole('button', { name: 'Run now' }).click();
-    await page.getByRole('link', { name: 'Run started — open it' }).click();
+    await hydrated(page);
+    await page.getByRole('button', { name: /^More for / }).click();
+    await page.getByRole('menuitem', { name: 'Start a task now' }).click();
+    await page.getByRole('link', { name: 'Task started — open it' }).click();
     await expect(page).toHaveURL(new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`));
 
     // The run page follows the run live; reload until it is no longer in flight.

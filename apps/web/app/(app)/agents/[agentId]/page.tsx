@@ -7,14 +7,18 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { resolveAgentAccess } from '@/lib/agents/access-grants';
 import { getIdentityDisplay } from '@/lib/identity';
-import { listRunsForOwner } from '@/lib/agents/runs-view';
+import { RUN_STATUSES, listLiveRunCounts, listRunsForOwner } from '@/lib/agents/runs-view';
+import { listAgents } from '@/lib/agents/store';
 import { parseReviewNotes } from '@/lib/agents/notes';
 import { agentMarkdown } from '@/lib/agents/export-markdown';
+import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
+import { isTask } from '@/lib/bots/task-words';
 import { Icon, ICONS } from '@/components/icons';
-import { triggerBadge, triggerSummary } from '@/lib/agents/trigger-summary';
+import { triggerSummary } from '@/lib/agents/trigger-summary';
 import CollapsibleSection from '@/components/collapsible-section';
 import AgentEnabledToggle from '@/components/agent-enabled-toggle';
 import AgentUsagePanel from '@/components/agent-usage-panel';
+import BotFace from '@/components/bot-face';
 import {
   getAgentInvocationCounts,
   getAgentTokenUsage,
@@ -23,26 +27,78 @@ import {
 } from '@/lib/agents/agent-usage';
 import MemoryPanel from './memory-panel';
 import KnowledgePanel from './knowledge-panel';
-import ShareAgentButton from './share-agent';
-import CopyMarkdownButton from './copy-markdown-button';
-import RunNowButton from './run-now-button';
-import RecentRuns from './recent-runs';
 import InstructionsView from './instructions-view';
-import SharedWithPanel from './shared-with-panel';
 import ImprovePanel from './improve-panel';
+import BotActions from './bot-actions';
+import BotTabs from './bot-tabs';
+import TasksList from './tasks-list';
+import WorksWith from './works-with';
+import SharedWithTab from './shared-with-tab';
+import PermissionsTab from './permissions-tab';
+import {
+  RECENT_WINDOW,
+  TASK_ROWS,
+  botStatus,
+  canStartByHand,
+  messageButton,
+  needsOlderTasks,
+  tasksView,
+  usesOf,
+  type BotStatusTone,
+} from './bot-page.model';
 import { latestOptimization } from '@/lib/agents/optimization-store';
 import CoachTarget from '@/components/coach-marks/anchor';
-import { badgeClass, badgeToneClass, buttonClass, insetClass } from '@renkei/ui';
+import { badgeClass, buttonClass, cardClass } from '@renkei/ui';
 
 const TOOL_USAGE_WINDOW_DAYS = 30;
 
+/** The statuses of a run that is a task (not "Nothing to do"), for reading the latest tasks alone. */
+const TASK_STATUSES = RUN_STATUSES.filter(isTask);
+
+/** The dot before the status line: one colour for each thing it can say. */
+const STATUS_DOT: Record<BotStatusTone, string> = {
+  off: 'bg-gray-400',
+  waiting: 'bg-amber-500',
+  working: 'bg-blue-500',
+  free: 'bg-green-500',
+};
+
+/** A heading inside the About card, with what sits at its row's end. */
+function Fact({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}): React.ReactNode {
+  return (
+    <div className="border-t border-gray-200 py-3 dark:border-gray-800">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">{title}</h3>
+        {action}
+      </div>
+      <div className="mt-1.5">{children}</div>
+    </div>
+  );
+}
+
+const QUIET_LINK = 'text-xs font-medium text-blue-600 hover:underline dark:text-blue-400';
+
 /**
- * The readable overview of one agent. Its instructions and tools are the
- * main column — what people came to read; everything contextual (review
- * notes, knowledge, memory, recent runs) sits in a right rail of
- * collapsible sections. On phones the rail stacks first (it's short; the
- * instructions are long) and the sections open as modals instead of
- * accordions.
+ * One bot, as a teammate's page: its face, name and what it is doing now,
+ * with Message as the one thing to press. Under that, four tabs: its
+ * Tasks (what the page opens on), What it knows (instructions, knowledge,
+ * memory), What it may do (its tools and limits) and, for its owner,
+ * Shared with. The About card beside them says the things that are true
+ * whichever tab is in front: its job, what it watches, which bots it works
+ * with, what it uses, and whether it is on the team at all.
+ *
+ * Everything is read and drawn here, on the server; which tab is in front
+ * is the address's to say and bot-tabs.tsx's to show. What the page
+ * decides (the tabs, the status line, what Tasks lists) is
+ * bot-page.model.ts.
  */
 export default async function AgentOverviewPage({
   params,
@@ -57,14 +113,17 @@ export default async function AgentOverviewPage({
   }
 
   // Owner or grantee — a grantee sees the page exactly as the owner does
-  // (that is what the grant is for); only the sharing controls stay the
-  // owner's own.
+  // (that is what the grant is for); only the sharing controls and who it
+  // works with stay the owner's own.
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) notFound();
   const agent = access.agent;
+  const isOwner = access.viewerIsOwner;
 
   const [
     recentRuns,
+    liveCounts,
+    ownerBots,
     invocations,
     settingsResult,
     ownerDisplay,
@@ -73,75 +132,61 @@ export default async function AgentOverviewPage({
     toolUsage,
     optimization,
   ] = await Promise.all([
-    listRunsForOwner(access.ownerSubject, agentId, { limit: 5 }),
+    // Its latest work of every kind: the Tasks tab lists the tasks in it
+    // and counts the rest in one line.
+    listRunsForOwner(access.ownerSubject, agentId, { limit: RECENT_WINDOW }),
+    listLiveRunCounts([agentId]),
+    // The owner's bots, for the names of the ones it works with and, for
+    // the owner, the ones that could be added.
+    listAgents(access.ownerSubject),
     // Run tallies from the durable run log, which survives the retention
     // prune; calendar buckets, read against the org's per-day cap.
     getAgentInvocationCounts(agentId),
     getOrgSettings(),
-    access.viewerIsOwner ? Promise.resolve(null) : getIdentityDisplay(access.ownerSubject),
+    isOwner ? Promise.resolve(null) : getIdentityDisplay(access.ownerSubject),
     getAgentTokenUsage(agentId),
     getTokenUsageByModel(agentId),
     getAgentToolUsage(agentId, TOOL_USAGE_WINDOW_DAYS),
     // The optimizer's latest report — the owner's only; a grantee gets
     // null from the read itself and no panel below.
-    access.viewerIsOwner ? latestOptimization(access.ownerSubject, agentId) : Promise.resolve(null),
+    isOwner ? latestOptimization(access.ownerSubject, agentId) : Promise.resolve(null),
   ]);
+  // A bot on a busy inbox mostly finds nothing to do: when its latest work
+  // holds too few tasks to fill the list, read the latest tasks alone.
+  const latestTasks = needsOlderTasks(recentRuns)
+    ? await listRunsForOwner(access.ownerSubject, agentId, {
+        filter: { statuses: TASK_STATUSES },
+        limit: TASK_ROWS + 1,
+      })
+    : null;
+  const tasks = tasksView(recentRuns, latestTasks);
+
   const reviewNotes = parseReviewNotes(agent.reviewNotes);
-  // Same rule the agents list applies: a manual run of an event-only agent
-  // starts with every trigger.* variable unbound, which is a confusing
-  // failure rather than a test — so the button is not offered there.
-  const eventOnly =
-    agent.triggers.length > 0 && agent.triggers.every((trigger) => trigger.draft.kind === 'event');
+  const status = botStatus(agent.enabled, liveCounts);
+  const message = messageButton(agentId, agent.enabled);
+  const uses = usesOf(agent.tools, CONNECTOR_CATALOG);
+  // The owner picks from all their other bots; anyone else is only shown
+  // the ones this bot already works with.
+  const otherBots = ownerBots
+    .filter((bot) => bot.id !== agentId && (isOwner || agent.teammates.includes(bot.id)))
+    .map((bot) => ({ id: bot.id, name: bot.name }));
   const dailyCap = settingsResult.ok ? settingsResult.val.agentMaxRunsPerDay : null;
-  /**
-   * The agent's controls, rendered in ONE of two places depending on the
-   * width — never both: `hidden`/`lg:hidden` takes the other out of the
-   * accessibility tree along with the pixels, so a screen reader is never
-   * offered two Share buttons.
-   *
-   * Below lg they belong to the rail, whose cards are already the page's
-   * column of things you DO to this agent; in the header they had a line
-   * of their own and still crowded the name. At lg the header row is wide
-   * enough for both, and the controls read better beside the title than
-   * two hundred pixels below it.
-   */
-  const actions = (
-    <>
-      <CopyMarkdownButton
-        markdown={agentMarkdown({
-          name: agent.name,
-          description: agent.description,
-          enabled: agent.enabled,
-          instructions: agent.instructions,
-          tools: agent.tools,
-          triggers: agent.triggers,
-          guardrails: agent.guardrails,
-          canAskQuestions: agent.canAskQuestions,
-          allowedActions: agent.allowedActions,
-          limits: {
-            minutes: settingsResult.ok ? settingsResult.val.agentRunTimeoutMinutes : 30,
-            toolCalls: settingsResult.ok ? settingsResult.val.agentRunToolCallBudget : 150,
-          },
-        })}
-      />
-      {access.viewerIsOwner ? (
-        <ShareAgentButton agentId={agentId} />
-      ) : (
-        <span className={badgeClass('blue')}>
-          Shared by {ownerDisplay?.displayName || ownerDisplay?.email || 'a colleague'}
-        </span>
-      )}
-      <CoachTarget name="agent-edit" as="span" className="inline-flex">
-        <Link
-          href={`/agents/${agentId}/edit`}
-          className={`${buttonClass()} inline-flex items-center gap-1.5`}
-        >
-          <Icon path={ICONS.pencil} />
-          Edit
-        </Link>
-      </CoachTarget>
-    </>
-  );
+  const editHref = `/agents/${agentId}/edit`;
+  const markdown = agentMarkdown({
+    name: agent.name,
+    description: agent.description,
+    enabled: agent.enabled,
+    instructions: agent.instructions,
+    tools: agent.tools,
+    triggers: agent.triggers,
+    guardrails: agent.guardrails,
+    canAskQuestions: agent.canAskQuestions,
+    allowedActions: agent.allowedActions,
+    limits: {
+      minutes: settingsResult.ok ? settingsResult.val.agentRunTimeoutMinutes : 30,
+      toolCalls: settingsResult.ok ? settingsResult.val.agentRunToolCallBudget : 150,
+    },
+  });
   const invocationRows: { label: string; count: number }[] = [
     { label: 'Today', count: invocations.agent.runs.today },
     { label: 'This week', count: invocations.agent.runs.week },
@@ -151,224 +196,306 @@ export default async function AgentOverviewPage({
     { label: 'All time', count: invocations.agent.runs.allTime },
   ];
 
-  return (
-    <div className="mx-auto max-w-5xl">
-      {/* The title band says WHAT this is: chevron, name pinned left, state
-          pinned right. On/Off used to lead the button strip and was the
-          first thing squeezed off the line with it — the one fact you open
-          this page to check. */}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between">
-        <div className="flex min-w-0 items-center gap-2 lg:flex-1">
-          <BackLink href={`/agents`} label="All bots" />
-          <h1 className="min-w-0 truncate text-xl font-bold">{agent.name}</h1>
-          <span className="ml-auto shrink-0">
-            {access.viewerIsOwner ? (
-              <AgentEnabledToggle agent={agent} />
-            ) : (
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  agent.enabled ? badgeToneClass('green') : badgeToneClass()
-                }`}
-              >
-                {agent.enabled ? 'On' : 'Off'}
-              </span>
-            )}
-          </span>
-        </div>
-        {/* Beside the name only where the row can hold both — see the rail
-            copy below for where these go otherwise. */}
-        <div className="hidden flex-wrap items-center gap-2 text-sm lg:flex lg:shrink-0">
-          {actions}
-        </div>
-      </div>
+  const about = (
+    <aside aria-labelledby="bot-about" className={`${cardClass()} pb-1`}>
+      <h2 id="bot-about" className="mb-3 font-semibold">
+        About
+      </h2>
 
-      {agent.description ? (
-        <p className="mb-6 rounded-md bg-gray-50 p-3 text-sm text-gray-800 dark:bg-gray-900 dark:text-gray-200">
-          {agent.description}
-        </p>
+      <Fact
+        title="Its job"
+        action={
+          <Link href={editHref} className={QUIET_LINK}>
+            Edit
+          </Link>
+        }
+      >
+        {agent.description ? (
+          <p className="break-words text-sm text-gray-800 dark:text-gray-200">
+            {agent.description}
+          </p>
+        ) : (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            No summary of its job yet. One is written when it is saved.
+          </p>
+        )}
+      </Fact>
+
+      <Fact
+        title="Watches"
+        action={
+          <Link href={editHref} className={QUIET_LINK}>
+            Add something to watch
+          </Link>
+        }
+      >
+        {agent.triggers.length > 0 ? (
+          <ul className="space-y-1.5">
+            {agent.triggers.map((trigger) => (
+              <li key={trigger.id} className="break-words text-sm text-gray-800 dark:text-gray-200">
+                {triggerSummary(trigger.draft)}
+                {!trigger.enabled ? (
+                  <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">(off)</span>
+                ) : null}
+                {trigger.lastError ? (
+                  <p className="mt-0.5 break-words text-xs text-red-600 dark:text-red-400">
+                    Last error: {trigger.lastError}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Nothing yet. It only works when asked.
+          </p>
+        )}
+        <Link href={editHref} className={`${QUIET_LINK} mt-2 inline-block`}>
+          Advanced: send it data from another system
+        </Link>
+      </Fact>
+
+      <Fact title="Works with">
+        <WorksWith agent={agent} others={otherBots} canEdit={isOwner} />
+      </Fact>
+
+      <Fact title="Uses">
+        {uses.length > 0 ? (
+          <ul aria-label="What it uses" className="flex flex-wrap gap-1.5">
+            {uses.map((label) => (
+              <li key={label} className={badgeClass()}>
+                {label}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-gray-500 dark:text-gray-400">Nothing outside Renkei.</p>
+        )}
+      </Fact>
+
+      <div className="flex items-center justify-between gap-3 border-t border-gray-200 py-3 dark:border-gray-800">
+        <div>
+          <h3 className="text-sm font-semibold">On the team</h3>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Off means nobody can ask it and it starts nothing.
+          </p>
+        </div>
+        {isOwner ? (
+          <AgentEnabledToggle agent={agent} />
+        ) : (
+          <span className={badgeClass(agent.enabled ? 'green' : 'neutral')}>
+            {agent.enabled ? 'On' : 'Off'}
+          </span>
+        )}
+      </div>
+    </aside>
+  );
+
+  const knows = (
+    <>
+      {reviewNotes.length > 0 ? (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+            Worth checking
+          </p>
+          <ul className="mt-1 list-disc space-y-2 pl-5 text-sm text-amber-900 dark:text-amber-200">
+            {reviewNotes.map((note) => (
+              <li key={note.issue} className="break-words">
+                {note.issue}
+                {note.fix ? (
+                  <p className="mt-0.5 break-words text-xs text-amber-700/80 dark:text-amber-300/70">
+                    Suggestion: {note.fix}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
-        {/* The rail is FIRST in the DOM so it stacks above the instructions on
-            phones; on lg the explicit grid placement puts it right. */}
-        <aside className="mb-6 lg:col-start-2 lg:row-start-1 lg:mb-0">
-          {/* The controls, wherever the header cannot hold them (see the
-              `actions` note): at the head of the rail, ending on the same
-              right edge as the cards under them. */}
-          <div className="mb-3 flex flex-wrap items-center justify-end gap-2 text-sm lg:hidden">
-            {actions}
-          </div>
-
-          {/* When does it run — the schedule/event answer the card view has
-              but this page was missing. */}
-          <CoachTarget name="agent-runs-card" className={`${insetClass()} mb-3 p-3`}>
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                Runs
-              </p>
-              {/* Beside the schedule, because "every weekday at 8am" is
-                  exactly what makes someone want to fire it once by hand. */}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {/* Agents in chat (lib/chat/agent-asks.ts): hand it a task the way
-                    you would message a colleague, and read its reply in the chat. */}
-                {agent.enabled ? (
-                  <Link
-                    href={`/chat/new?agent=${encodeURIComponent(agentId)}`}
-                    title={`Start a chat addressed to ${agent.name}: it takes the task and replies there`}
-                    className={buttonClass('secondary', 'sm')}
-                  >
-                    Ask in a chat
-                  </Link>
-                ) : null}
-                {eventOnly ? null : <RunNowButton agentId={agentId} agentName={agent.name} />}
-              </div>
-            </div>
-            {agent.triggers.length > 0 ? (
-              <ul className="mt-1 space-y-2">
-                {agent.triggers.map((trigger) => (
-                  <li
-                    key={trigger.id}
-                    className="break-words text-sm text-gray-800 dark:text-gray-200"
-                  >
-                    <span className={`${badgeClass()} mr-2 inline-block`}>
-                      {triggerBadge(trigger.draft.kind)}
-                    </span>
-                    {triggerSummary(trigger.draft)}
-                    {!trigger.enabled ? (
-                      <span className="ml-2 text-xs text-gray-400">(off)</span>
-                    ) : null}
-                    {trigger.lastError ? (
-                      <p className="mt-0.5 break-words text-xs text-red-600 dark:text-red-400">
-                        Last error: {trigger.lastError}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                No triggers. It works when you ask it in a chat, or start it by hand.
-              </p>
-            )}
-          </CoachTarget>
-
-          {reviewNotes.length > 0 ? (
-            <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
-              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                Worth checking
-              </p>
-              <ul className="mt-1 list-disc space-y-2 pl-5 text-sm text-amber-900 dark:text-amber-200">
-                {reviewNotes.map((note) => (
-                  <li key={note.issue} className="break-words">
-                    {note.issue}
-                    {note.fix ? (
-                      <p className="mt-0.5 break-words text-xs text-amber-700/80 dark:text-amber-300/70">
-                        Suggestion: {note.fix}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {access.viewerIsOwner ? (
-            /* Anchored so the usage page's "Improve" links land here. Open
-               by default when a report exists or a pass is running — the
-               owner followed a link to see it, not to find it. */
-            <div id="improve" className="scroll-mt-16">
-              <CollapsibleSection title="Improve" defaultOpen={optimization !== null}>
-                <ImprovePanel agentId={agentId} initial={optimization} />
-              </CollapsibleSection>
-            </div>
-          ) : null}
-
-          <CollapsibleSection title="How it acts">
-            <ul className="space-y-1 text-xs text-gray-600 dark:text-gray-400">
-              <li>
-                {agent.allowedActions.length > 0
-                  ? `Runs without asking you: ${agent.allowedActions.join(', ')} (where your organization allows it; tools it locks always wait). Anything else waits for you.`
-                  : 'Every change it proposes waits for your go-ahead.'}
-              </li>
-              <li>
-                {agent.canAskQuestions
-                  ? 'It may pause to ask you a question.'
-                  : 'It does not ask you questions mid-run.'}
-              </li>
-              {settingsResult.ok ? (
-                <li>
-                  Each run: up to {settingsResult.val.agentRunToolCallBudget} tool calls and{' '}
-                  {settingsResult.val.agentRunTimeoutMinutes} minutes of active time.
-                </li>
-              ) : null}
-            </ul>
-          </CollapsibleSection>
-
-          {agent.guardrails ? (
-            <CollapsibleSection title="Guardrails">
-              {agent.guardrails ? (
-                <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-800 dark:bg-gray-900 dark:text-gray-200">
-                  {agent.guardrails}
-                </pre>
-              ) : null}
-            </CollapsibleSection>
-          ) : null}
-
-          <CollapsibleSection title="Knowledge">
-            <KnowledgePanel agentId={agentId} />
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Memory">
-            <MemoryPanel agentId={agentId} />
-          </CollapsibleSection>
-
-          {access.viewerIsOwner ? (
-            <CollapsibleSection title="Shared with">
-              <SharedWithPanel agentId={agentId} />
-            </CollapsibleSection>
-          ) : null}
-
-          <CollapsibleSection title="Invocations">
-            <dl className="grid grid-cols-3 gap-2">
-              {invocationRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="rounded-md bg-gray-50 px-2 py-1.5 text-center dark:bg-gray-900"
-                >
-                  <dd className="text-base font-semibold tabular-nums">
-                    {row.count.toLocaleString('en-US')}
-                  </dd>
-                  <dt className="text-[11px] text-gray-500 dark:text-gray-400">{row.label}</dt>
-                </div>
-              ))}
-            </dl>
-            {dailyCap !== null ? (
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                All bots together today: {invocations.orgToday.toLocaleString('en-US')} of the{' '}
-                {dailyCap.toLocaleString('en-US')}-per-day cap.
-              </p>
-            ) : null}
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Usage">
-            <AgentUsagePanel
-              tokens={tokenUsage}
-              byModel={tokensByModel}
-              tools={toolUsage}
-              toolWindowDays={TOOL_USAGE_WINDOW_DAYS}
-            />
-          </CollapsibleSection>
-
-          <CollapsibleSection title="Recent runs" defaultOpen>
-            <RecentRuns agentId={agentId} runs={recentRuns} />
-          </CollapsibleSection>
-        </aside>
-
-        <div className="lg:col-start-1 lg:row-start-1">
-          <h2 className="mb-2 text-sm font-semibold">Instructions</h2>
-          <InstructionsView instructions={agent.instructions} tools={agent.tools} />
-        </div>
+      <div>
+        <h2 className="mb-2 text-sm font-semibold">Its instructions</h2>
+        <InstructionsView instructions={agent.instructions} tools={agent.tools} />
       </div>
+
+      <section aria-labelledby="bot-knowledge" className={cardClass()}>
+        <h2 id="bot-knowledge" className="mb-3 text-sm font-semibold">
+          Knowledge
+        </h2>
+        <KnowledgePanel agentId={agentId} />
+      </section>
+
+      <section aria-labelledby="bot-memory" className={cardClass()}>
+        <h2 id="bot-memory" className="mb-3 text-sm font-semibold">
+          What it remembers
+        </h2>
+        <MemoryPanel agentId={agentId} />
+      </section>
+
+      {isOwner ? (
+        /* Anchored so the usage page's "Improve" links land here
+           (bot-page.model.ts tabForHash brings this tab to the front). Open
+           by default when a report exists or a pass is running — the owner
+           followed a link to see it, not to find it. */
+        <div id="improve" className="scroll-mt-16">
+          <CollapsibleSection title="Improve" defaultOpen={optimization !== null}>
+            <ImprovePanel agentId={agentId} initial={optimization} />
+          </CollapsibleSection>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const may = (
+    <>
+      <PermissionsTab agent={agent} canEdit={isOwner} />
+
+      <section aria-labelledby="bot-limits" className={cardClass()}>
+        <h2 id="bot-limits" className="mb-2 text-sm font-semibold">
+          Its limits
+        </h2>
+        <ul className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+          <li>
+            {agent.canAskQuestions
+              ? 'It may pause to ask you a question.'
+              : 'It does not ask you questions while it works.'}
+          </li>
+          {settingsResult.ok ? (
+            <li>
+              Each task: up to {settingsResult.val.agentRunToolCallBudget} tool calls and{' '}
+              {settingsResult.val.agentRunTimeoutMinutes} minutes of active time.
+            </li>
+          ) : null}
+        </ul>
+        {agent.guardrails ? (
+          <>
+            <h3 className="mb-1 mt-3 text-xs font-semibold text-gray-600 dark:text-gray-400">
+              Guardrails
+            </h3>
+            <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-800 dark:bg-gray-900 dark:text-gray-200">
+              {agent.guardrails}
+            </pre>
+          </>
+        ) : null}
+      </section>
+
+      <div>
+        <CollapsibleSection title="How often it has run">
+          <dl className="grid grid-cols-3 gap-2">
+            {invocationRows.map((row) => (
+              <div
+                key={row.label}
+                className="rounded-md bg-gray-50 px-2 py-1.5 text-center dark:bg-gray-900"
+              >
+                <dd className="text-base font-semibold tabular-nums">
+                  {row.count.toLocaleString('en-US')}
+                </dd>
+                <dt className="text-[11px] text-gray-500 dark:text-gray-400">{row.label}</dt>
+              </div>
+            ))}
+          </dl>
+          {dailyCap !== null ? (
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              All bots together today: {invocations.orgToday.toLocaleString('en-US')} of the{' '}
+              {dailyCap.toLocaleString('en-US')}-per-day cap.
+            </p>
+          ) : null}
+        </CollapsibleSection>
+
+        <CollapsibleSection title="Usage">
+          <AgentUsagePanel
+            tokens={tokenUsage}
+            byModel={tokensByModel}
+            tools={toolUsage}
+            toolWindowDays={TOOL_USAGE_WINDOW_DAYS}
+          />
+        </CollapsibleSection>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      {/* The header says who this is and what it is doing, then the one
+          thing to press. It wraps: on a phone the buttons take a line of
+          their own under the name. */}
+      <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
+          <BackLink href={`/agents`} label="All bots" />
+          <BotFace id={agent.id} name={agent.name} size="lg" />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold">{agent.name}</h1>
+            <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-gray-600 dark:text-gray-400">
+              <span
+                aria-hidden="true"
+                className={`inline-block h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[status.tone]}`}
+              />
+              <span data-testid="bot-status">{status.line}</span>
+              {isOwner ? null : (
+                <span>
+                  · shared by {ownerDisplay?.displayName || ownerDisplay?.email || 'a colleague'}
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-start gap-2 text-sm">
+            {message.href ? (
+              <Link
+                href={message.href}
+                title={`Start a chat with ${agent.name}: it takes the task and answers there`}
+                className={`${buttonClass()} inline-flex items-center gap-1.5`}
+              >
+                <Icon path={ICONS.chat} />
+                Message
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-describedby="bot-message-off"
+                className={`${buttonClass()} inline-flex items-center gap-1.5`}
+              >
+                <Icon path={ICONS.chat} />
+                Message
+              </button>
+            )}
+            <CoachTarget name="agent-edit" as="span" className="inline-flex">
+              <Link
+                href={editHref}
+                className={`${buttonClass('quiet')} inline-flex items-center gap-1.5`}
+              >
+                <Icon path={ICONS.pencil} />
+                Edit
+              </Link>
+            </CoachTarget>
+            <BotActions
+              agentId={agentId}
+              agentName={agent.name}
+              markdown={markdown}
+              canStart={canStartByHand(agent.triggers.map((trigger) => trigger.draft.kind))}
+              canShare={isOwner}
+            />
+          </div>
+          {message.reason ? (
+            <p id="bot-message-off" className="text-xs text-gray-500 dark:text-gray-400">
+              {message.reason}
+            </p>
+          ) : null}
+        </div>
+      </header>
+
+      <BotTabs
+        viewerIsOwner={isOwner}
+        about={about}
+        panels={{
+          tasks: <TasksList agentId={agentId} view={tasks} />,
+          knows,
+          may,
+          shared: isOwner ? <SharedWithTab agentId={agentId} /> : null,
+        }}
+      />
     </div>
   );
 }

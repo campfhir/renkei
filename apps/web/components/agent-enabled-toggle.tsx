@@ -17,28 +17,7 @@ import { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import type { StoredAgent } from '@/lib/agents/store';
 import { sendJsonFull } from '@/lib/fetch-json';
-
-function savePayloadOf(agent: StoredAgent, enabled: boolean) {
-  return {
-    name: agent.name,
-    instructions: agent.instructions,
-    tools: agent.tools,
-    triggers: agent.triggers.map((trigger) => ({
-      id: trigger.id,
-      draft: trigger.draft,
-      enabled: trigger.enabled,
-    })),
-    enabled,
-    llmModelId: agent.llmModelId,
-    guardrails: agent.guardrails,
-    canAskQuestions: agent.canAskQuestions,
-    allowedActions: agent.allowedActions,
-    // Everything the save replaces goes back as it was: a field left out
-    // is saved as empty, and the switch would quietly take it away.
-    connectorInstances: agent.connectorInstances,
-    teammates: agent.teammates,
-  };
-}
+import { savePayloadOf } from '@/lib/agents/save-payload';
 
 export default function AgentEnabledToggle({
   agent,
@@ -55,7 +34,7 @@ export default function AgentEnabledToggle({
     const result = await sendJsonFull(
       `/api/agents/${agent.id}`,
       'PUT',
-      savePayloadOf(agent, !agent.enabled)
+      savePayloadOf(agent, { enabled: !agent.enabled })
     );
     setBusy(false);
     if (result.error) onError?.(result.error);

@@ -47,7 +47,7 @@ export const COACH_ANCHORS = [
   /** The Organization page's grid of console areas. */
   'admin-sections',
 
-  // The agent builder (agents/new, agents/[id]/edit).
+  // The agent builder (agents/new/full, agents/[id]/edit).
   /** The name field. */
   'builder-name',
   /** The instructions editor. */

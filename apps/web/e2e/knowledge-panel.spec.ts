@@ -45,18 +45,13 @@ test('knowledge panel: selection, purge, and no overflow', async ({
     expect(note.status(), await note.text()).toBe(201);
   }
 
-  await page.goto(`/agents/${agentId}`);
-  // CollapsibleSection is a native <details> on desktop, shut by default.
-  // A click before hydration can be undone by it: open it until it stays open.
-  await expect(async () => {
-    const section = page.locator('details', {
-      has: page.locator('summary', { hasText: 'Knowledge' }),
-    });
-    if ((await section.getAttribute('open')) === null) {
-      await section.locator('summary').click();
-    }
-    await expect(page.getByText('Short note')).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  // Knowledge is on the bot's "What it knows" tab, which the address names.
+  await page.goto(`/agents/${agentId}?tab=knows`);
+  await expect(page.getByRole('tab', { name: 'What it knows' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(page.getByText('Short note')).toBeVisible();
 
   // The selection toolbar and the purge affordance both exist.
   await expect(page.getByText('Select all')).toBeVisible();
