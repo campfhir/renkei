@@ -19,6 +19,7 @@ const agent = (id: string, name: string, extra: Partial<AskableAgent> = {}): Ask
   description: null,
   ownerName: null,
   onTeam: false,
+  inChat: false,
   ...extra,
 });
 
@@ -146,5 +147,41 @@ describe('what an empty chat says about bots', () => {
   it('someone with no bots is told they could make one; nothing shows while loading', () => {
     expect(emptyChatAgents([])).toEqual({ kind: 'none' });
     expect(emptyChatAgents(null)).toEqual({ kind: 'loading' });
+  });
+});
+
+describe('a chat that is a conversation with one bot', () => {
+  const loaded = agentMentionReducer(initialAgentMention, {
+    type: 'agentsLoaded',
+    agents: [triage, billing],
+  });
+
+  it('addresses each message to that bot, again after every send', () => {
+    const first = agentMentionReducer(loaded, { type: 'conversationWith', agent: triage });
+    expect(first.addressee).toBe(triage);
+    const sent = agentMentionReducer(first, { type: 'sent' });
+    expect(sent.addressee).toBeNull();
+    expect(agentMentionReducer(sent, { type: 'conversationWith', agent: triage }).addressee).toBe(
+      triage
+    );
+  });
+
+  it('leaves a bot the person picked themselves alone', () => {
+    const picked = agentMentionReducer(loaded, { type: 'picked', agent: billing });
+    expect(agentMentionReducer(picked, { type: 'conversationWith', agent: triage }).addressee).toBe(
+      billing
+    );
+  });
+
+  it('once the person takes the chip off, messages go to the chat until they pick a bot again', () => {
+    const cleared = agentMentionReducer(
+      agentMentionReducer(loaded, { type: 'conversationWith', agent: triage }),
+      { type: 'cleared' }
+    );
+    expect(
+      agentMentionReducer(cleared, { type: 'conversationWith', agent: triage }).addressee
+    ).toBeNull();
+    const again = agentMentionReducer(cleared, { type: 'picked', agent: triage });
+    expect(again.optedOut).toBe(false);
   });
 });

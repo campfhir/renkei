@@ -107,7 +107,7 @@ import { runChatTurn, DEFAULT_TURN_LIMITS, type TurnResumeSeed } from './turn-ru
 import { chatLocalTools } from './chat-local-tools';
 import { autoTitleChat } from './chat-title-tools';
 import { agentAsksBrief } from './agent-asks';
-import { chatAskAgentTool } from './agent-ask-tool';
+import { chatBotTools } from './agent-ask-tool';
 import { CHAT_ASK_AGENT_TOOL } from './agent-ask-view';
 import { recordImageUsage, type ImageUsageReport } from '@/lib/image/usage';
 import { latestUserPrompt } from './prompt-text';
@@ -1038,12 +1038,12 @@ async function executeTurnBody(
     // Addressed to an agent the person may not ask (or none at all): the
     // turn carries on as an ordinary message, with nothing allowed unasked.
     const addressedAgentId = agents?.addressedAgentId ?? null;
-    const askAgent = agentsBrief
-      ? chatAskAgentTool({
-          chat: { id: input.chat.id, title: input.chat.title },
+    const botTools = agentsBrief
+      ? chatBotTools({
+          chat: { id: input.chat.id, title: input.chat.title, projectId: input.chat.projectId },
           addressedAgentId,
         })
-      : null;
+      : [];
     const delegate =
       models === null
         ? null
@@ -1064,7 +1064,7 @@ async function executeTurnBody(
       input.localTools ?? [
         ...chatTools,
         ...(delegate ? [delegate] : []),
-        ...(askAgent ? [askAgent] : []),
+        ...botTools,
         ...(code?.tools ?? []),
         ...(auto ? [taskCompleteTool()] : []),
       ]
@@ -1247,11 +1247,12 @@ async function executeTurnBody(
                   ? { allow: new Set(projectSettings.allow), ask: new Set(projectSettings.ask) }
                   : null,
                 session: {
-                  // A message the person addressed to an agent is their say-so for
-                  // handing it that task (agent-ask-tool.ts refuses any other agent).
+                  // Handing a bot in the chat a task needs no second yes: the person
+                  // put it there (agent-ask-tool.ts refuses a bot that is not in the
+                  // chat, and bringing one in is a tool of its own that asks).
                   allow: new Set([
                     ...chatAnswers.allow,
-                    ...(addressedAgentId && askAgent ? [CHAT_ASK_AGENT_TOOL] : []),
+                    ...(botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL] : []),
                   ]),
                   deny: new Set(chatAnswers.deny),
                   ask: new Set(chatAnswers.ask),

@@ -17,6 +17,7 @@ const ask = (patch: Partial<AgentAskView> = {}): AgentAskView => ({
   runPath: '/agents/agent-1/runs/run-1',
   askedAt: '2026-11-17T10:00:00.000Z',
   finishedAt: null,
+  handoffs: [],
   ...patch,
 });
 
@@ -92,7 +93,60 @@ describe('a bot’s card in the thread', () => {
 
   it('a run that is gone stops the checking and says so', () => {
     const state = fold([{ type: 'loadFailed', message: 'No bot was asked', notFound: true }]);
-    expect(agentAskCardView(done, state).line).toBe('This bot’s run is no longer there to show.');
+    expect(agentAskCardView(done, state).line).toBe('This bot’s task is no longer there to show.');
     expect(shouldPoll('done', state)).toBe(false);
+  });
+
+  it('a bot the chat wants to bring in is named while the person decides', () => {
+    const view = agentAskCardView(
+      { name: 'chat_add_bot', state: 'waiting', input, result: null },
+      initialAgentAskCard,
+      'Triage'
+    );
+    expect(view).toMatchObject({ title: 'Triage', agentId: 'agent-1', tone: 'waiting' });
+    expect(view.line).toContain('Not in this chat yet');
+  });
+
+  it('a bot brought in by the call is announced as having joined', () => {
+    const state = fold([{ type: 'loaded', ask: ask() }]);
+    expect(agentAskCardView({ ...done, name: 'chat_add_bot' }, state).joined).toBe(
+      'Triage joined the chat'
+    );
+    expect(agentAskCardView({ ...done, name: 'chat_ask_agent' }, state).joined).toBeNull();
+  });
+
+  it('what it handed on to another bot shows under it, and is checked on until that bot is done too', () => {
+    const handoff = ask({
+      runId: 'run-2',
+      agentId: 'agent-2',
+      agentName: 'Scheduler',
+      status: 'Scheduler is working on it',
+      runPath: '/agents/agent-2/runs/run-2',
+    });
+    const state = fold([
+      {
+        type: 'loaded',
+        ask: ask({
+          phase: 'replied',
+          status: 'Triage replied',
+          reply: 'Done.',
+          handoffs: [handoff],
+        }),
+      },
+    ]);
+    const view = agentAskCardView(done, state);
+    expect(view.handoffs).toEqual([
+      {
+        runId: 'run-2',
+        agentId: 'agent-2',
+        name: 'Scheduler',
+        line: 'Scheduler is working on it',
+        busy: true,
+        tone: 'neutral',
+        reply: null,
+        runPath: '/agents/agent-2/runs/run-2',
+      },
+    ]);
+    expect(shouldPoll('done', state)).toBe(true);
   });
 });

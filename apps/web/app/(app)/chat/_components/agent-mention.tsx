@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, ICONS } from '@/components/icons';
+import BotFace from '@/components/bot-face';
 import { useFloating } from '@/lib/floating';
 import { chatClient } from '@/lib/chat/client';
 import type { AskableAgent } from '@/lib/chat/agent-ask-view';
@@ -49,6 +50,8 @@ export interface AddressRequest {
 export function useAgentMention({
   enabled,
   projectId,
+  chatId = null,
+  conversationWith = null,
   textareaRef,
   text,
   setText,
@@ -58,6 +61,10 @@ export function useAgentMention({
   /** Off in a code project's chat (its `@` completes paths) and wherever agents are not offered. */
   enabled: boolean;
   projectId: string | null;
+  /** The chat the box writes in: its own bots come first in the list. */
+  chatId?: string | null;
+  /** The bot this chat is a conversation with: each message is for it unless the chip is taken off. */
+  conversationWith?: AskableAgent | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
   setText: (text: string) => void;
@@ -85,13 +92,21 @@ export function useAgentMention({
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void chatClient.askableAgents(projectId).then((result) => {
+    void chatClient.askableAgents(projectId, chatId).then((result) => {
       if (live && result.data) dispatch({ type: 'agentsLoaded', agents: result.data.agents });
     });
     return () => {
       live = false;
     };
-  }, [enabled, projectId]);
+    // Read again when the chat's one bot changes: a reply may have brought it in.
+  }, [enabled, projectId, chatId, conversationWith?.id]);
+
+  // In a conversation with one bot the chip comes back after every send.
+  useEffect(() => {
+    if (enabled && conversationWith && !state.addressee && !state.optedOut) {
+      dispatch({ type: 'conversationWith', agent: conversationWith });
+    }
+  }, [enabled, conversationWith, state.addressee, state.optedOut]);
 
   const preferred = useRef<string | null>(null);
   useEffect(() => {
@@ -220,10 +235,7 @@ export function useAgentMention({
                         : 'text-gray-700 dark:text-gray-300'
                     }`}
                   >
-                    <Icon
-                      path={ICONS.agent}
-                      className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400"
-                    />
+                    <BotFace id={agent.id} name={agent.name} size="sm" className="mt-0.5" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{agent.name}</span>
                       {note ? (

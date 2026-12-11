@@ -682,7 +682,12 @@ function Reply({
                 key={step.block.id}
                 chatId={chatId}
                 toolUseId={step.block.id}
-                call={{ state: stateOf(step, tail), input: step.block.input, result: step.result }}
+                call={{
+                  name: step.block.name,
+                  state: stateOf(step, tail),
+                  input: step.block.input,
+                  result: step.result,
+                }}
                 onReply={onReplyToAgent}
               />
             );

@@ -8,7 +8,7 @@ import type { ChatBlock, ChatMessageView } from './views';
 import { milestoneKindOf } from '@/lib/code/milestones';
 import { TASK_COMPLETE_TOOL } from './auto-mode';
 import { isSubagentTool } from './subagent-tools';
-import { CHAT_ASK_AGENT_TOOL } from './agent-ask-view';
+import { isBotTaskTool } from './agent-ask-view';
 import { drawsMockup, mockupOfStep } from '@/lib/mockups/chart';
 import type { MockupRequest } from '@/lib/mockups/request';
 import { IMAGE_TOOL } from './image-size';
@@ -153,7 +153,7 @@ export function segment(
             already.step = step;
             break;
           }
-          if (block.name === CHAT_ASK_AGENT_TOOL) {
+          if (isBotTaskTool(block.name)) {
             const card: Extract<Segment, { kind: 'agent' }> = { kind: 'agent', step };
             out.push(card);
             cards.set(block.id, card);

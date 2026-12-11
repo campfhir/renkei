@@ -9,11 +9,26 @@
  * chat suggest it), it works in the background with its own tools and
  * guardrails — on its owner's accounts, approvals and all — and its
  * answer comes back into the chat, under the request.
+ *
+ * A chat has members: the bots that were added to it — by addressing one
+ * (`@`), from "Add to this chat", or by the chat itself once the person
+ * said yes to its suggestion. A member is who the chat may hand work to
+ * without asking again; a bot that is not in the chat is first added,
+ * and adding is what the person is asked about.
  */
 
 import { isRecord } from '@renkei/guards';
 
 export const CHAT_ASK_AGENT_TOOL = 'chat_ask_agent';
+/** Lists the bots the person could bring into the chat, and what each does. */
+export const CHAT_LIST_BOTS_TOOL = 'chat_list_bots';
+/** Adds a bot to the chat and hands it its first task; the person is asked. */
+export const CHAT_ADD_BOT_TOOL = 'chat_add_bot';
+
+/** Whether a call's card in the thread is a bot speaking: either tool hands a bot a task. */
+export function isBotTaskTool(name: string): boolean {
+  return name === CHAT_ASK_AGENT_TOOL || name === CHAT_ADD_BOT_TOOL;
+}
 
 /** An agent the person may ask from a chat. */
 export interface AskableAgent {
@@ -24,6 +39,20 @@ export interface AskableAgent {
   ownerName: string | null;
   /** On the chat's project team (chat_project_agents). */
   onTeam: boolean;
+  /** Already in the chat the list was asked for (chat_members). */
+  inChat: boolean;
+}
+
+/** A bot in a chat, as the chat's header and its "In this chat" list show it. */
+export interface ChatMember {
+  agentId: string;
+  name: string;
+  description: string | null;
+  /** Whose bot it is, in words: "You", or the owner's name. */
+  ownerName: string;
+  /** Whether this viewer may ask it (their own, or shared with them, and switched on). */
+  canAsk: boolean;
+  addedAt: string;
 }
 
 /** One agent on a project's team, as its page lists it. */
@@ -62,6 +91,11 @@ export interface AgentAskView {
   runPath: string;
   askedAt: string;
   finishedAt: string | null;
+  /**
+   * What this bot handed on to other bots in the chat while it worked,
+   * oldest first; drawn under it. A hand-off's own are not followed here.
+   */
+  handoffs: AgentAskView[];
 }
 
 /** Whether the card should keep asking: the run can still move on its own. */
@@ -121,7 +155,8 @@ export function replyOfAttempts(attempts: readonly { detail?: unknown }[]): stri
 }
 
 /**
- * The agents in the order a picker offers them: the project's team first,
+ * The agents in the order a picker offers them: the chat's own first, then
+ * the project's team,
  * in the order they joined it, then the person's own, then those shared
  * with them, each by name. `query` narrows by name or description,
  * ignoring case.
@@ -135,14 +170,15 @@ export function orderAskable(agents: readonly AskableAgent[], query = ''): Askab
           (agent.description ?? '').toLowerCase().includes(needle)
       )
     : [...agents];
-  const rank = (agent: AskableAgent) => (agent.onTeam ? 0 : agent.ownerName === null ? 1 : 2);
+  const rank = (agent: AskableAgent) =>
+    agent.inChat ? 0 : agent.onTeam ? 1 : agent.ownerName === null ? 2 : 3;
   return matches
     .map((agent, index) => ({ agent, index }))
     .sort((a, b) => {
       const byRank = rank(a.agent) - rank(b.agent);
       if (byRank !== 0) return byRank;
       // The team keeps the order it was put together in.
-      if (a.agent.onTeam) return a.index - b.index;
+      if (a.agent.onTeam && !a.agent.inChat) return a.index - b.index;
       return a.agent.name.localeCompare(b.agent.name) || a.index - b.index;
     })
     .map(({ agent }) => agent);

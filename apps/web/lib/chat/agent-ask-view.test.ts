@@ -12,6 +12,7 @@ const agent = (id: string, name: string, extra: Partial<AskableAgent> = {}): Ask
   description: null,
   ownerName: null,
   onTeam: false,
+  inChat: false,
   ...extra,
 });
 

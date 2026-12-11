@@ -107,6 +107,8 @@ import {
 import AutoModeToggle from './auto-mode-toggle';
 import AgentsHint from './agents-hint';
 import type { AddressRequest } from './agent-mention';
+import { useChatMembers } from './chat-members';
+import { askableOf, directWith } from './chat-members.model';
 import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import { TemporaryChatMark, TemporaryChatToggle } from './temporary-chat';
 import OverflowMenu, { type OverflowItem } from './overflow-menu';
@@ -283,6 +285,25 @@ export default function ChatThread({
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
   const running = activeTurnId !== null;
+  // The bots in this chat (chat-members.tsx): their faces in the header,
+  // and — when the chat is a conversation with one bot — who the composer
+  // keeps writing to.
+  const chatMembers = useChatMembers({
+    chatId: chat.id,
+    projectId: chat.projectId,
+    enabled: chat.projectKind !== 'code' && !chat.temporary,
+    canEdit: isOwner,
+    running,
+  });
+  const firstPrompt = useMemo(() => {
+    const first = state.messages.find((message) => message.role === 'user');
+    const block = first?.blocks.find((candidate) => candidate.type === 'text');
+    return block?.type === 'text' ? block.text : null;
+  }, [state.messages]);
+  const conversationWith = useMemo(() => {
+    const bot = directWith(chatMembers.members, firstPrompt);
+    return bot ? askableOf(bot) : null;
+  }, [chatMembers.members, firstPrompt]);
   // A chat can be made temporary only before its first message, and never in a project.
   const temporaryOffered = !chat.projectId && state.messages.length === 0 && !running;
   const wasRunning = useRef(running);
@@ -1518,6 +1539,7 @@ export default function ChatThread({
                 </button>
               )
             ) : null}
+            {chatMembers.control}
             <ArtifactsMenu artifacts={state.artifacts} />
             {/* Uploads running from Add files (or a drop on the tree): shown
                 at every width, since the sends outlive the dialog. */}
@@ -1733,6 +1755,7 @@ export default function ChatThread({
                     agentsOffered
                       ? {
                           projectId: chat.projectId,
+                          conversationWith,
                           addressRequest,
                           // Only an empty chat takes `?agent=`: a reload later leaves it alone.
                           preferAgentId: state.messages.length === 0 ? addressAgentId : null,

@@ -22,6 +22,7 @@ const askable = (id: string, name: string): AskableAgent => ({
   description: null,
   ownerName: null,
   onTeam: false,
+  inChat: false,
 });
 
 const fold = (actions: ProjectTeamAction[]) =>

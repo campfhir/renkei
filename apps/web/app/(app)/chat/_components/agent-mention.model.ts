@@ -39,6 +39,12 @@ export interface AgentMentionState {
   dismissedStart: number | null;
   /** The highlighted row. */
   active: number;
+  /**
+   * The person took the chip off: in a chat that is a conversation with
+   * one bot, the next messages go to the chat itself until they pick a
+   * bot again.
+   */
+  optedOut: boolean;
 }
 
 export type AgentMentionAction =
@@ -52,6 +58,11 @@ export type AgentMentionAction =
   | { type: 'picked'; agent: AskableAgent }
   /** Addressed from elsewhere — "Reply" on an agent's card in the thread. */
   | { type: 'addressed'; agent: AskableAgent }
+  /**
+   * The chat is a conversation with this bot (chat-members.model.ts's
+   * directWith): the message is for it unless the person said otherwise.
+   */
+  | { type: 'conversationWith'; agent: AskableAgent }
   | { type: 'cleared' }
   /** The message went out: the next one is for the chat again. */
   | { type: 'sent' };
@@ -63,6 +74,7 @@ export const initialAgentMention: AgentMentionState = {
   browsing: false,
   dismissedStart: null,
   active: 0,
+  optedOut: false,
 };
 
 /** The `@` the caret is in: `@` at a word's start, no space since. */
@@ -130,9 +142,13 @@ export function agentMentionReducer(
         browsing: false,
         dismissedStart: null,
         active: 0,
+        optedOut: false,
       };
+    case 'conversationWith':
+      // Never over the person's own choice: someone they picked, or nobody.
+      return state.addressee || state.optedOut ? state : { ...state, addressee: action.agent };
     case 'cleared':
-      return { ...state, addressee: null };
+      return { ...state, addressee: null, optedOut: true };
     case 'sent':
       return { ...state, addressee: null, mention: null, browsing: false, active: 0 };
   }
@@ -191,8 +207,9 @@ export function mentionHint(state: AgentMentionState): string | null {
 /** One row's second line: why it is offered. */
 export function optionNote(agent: AskableAgent): string | null {
   const whose = agent.ownerName ? `${agent.ownerName}’s bot` : null;
+  const here = agent.inChat ? 'In this chat' : null;
   const team = agent.onTeam ? 'On this project’s team' : null;
-  const parts = [team, whose, agent.description].filter(Boolean);
+  const parts = [here, team, whose, agent.description].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
