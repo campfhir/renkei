@@ -51,8 +51,13 @@ export type ToolLevel = 'off' | 'ask' | 'allowed';
 /** What a group shows: its tools' one level, or that they differ. */
 export type GroupLevel = ToolLevel | 'mixed';
 
-/** One choice for everything a connector offers; `custom` is only ever shown, never chosen. */
-export type Preset = 'off' | 'look' | 'look-ask' | 'custom';
+/**
+ * One choice for everything a connector offers, the top line of what the
+ * bot may do with it: read only, ask before it modifies anything, or
+ * modify on its own. `custom` is only ever shown, never chosen: single
+ * tools have been set apart from the rest.
+ */
+export type Preset = 'off' | 'read' | 'ask' | 'auto' | 'custom';
 
 /** The organization's rule on when a person must accept a bot's changes anyway. */
 export type ActApprovalPolicy = 'externally_triggered' | 'all' | 'off';
@@ -187,7 +192,7 @@ export interface Suggestion {
   label: string;
   /** One line on why: "Its job mentions Jira", "It watches for when an email arrives". */
   reason: string;
-  /** What the one press chooses: the first choice after Off its control offers. */
+  /** What the one press chooses: the most the connector can be on at. */
   preset: Preset;
   presetLabel: string;
   /** Turned on since, and waiting in the bar: the press has been made. */
@@ -353,8 +358,21 @@ function withLevels(
 /** What each preset asks of a tool that looks and of one that changes. */
 const PRESET_LEVELS: Record<Exclude<Preset, 'custom'>, Record<'read' | 'act', ToolLevel>> = {
   off: { read: 'off', act: 'off' },
-  look: { read: 'allowed', act: 'off' },
-  'look-ask': { read: 'allowed', act: 'ask' },
+  read: { read: 'allowed', act: 'off' },
+  ask: { read: 'allowed', act: 'ask' },
+  // A tool the organization requires asking for still asks (`fitted`).
+  auto: { read: 'allowed', act: 'allowed' },
+};
+
+/** The presets a connector can be on at, the most careful first. */
+const ON_PRESETS = ['read', 'ask', 'auto'] as const;
+
+const PRESET_LABEL: Record<Preset, string> = {
+  off: 'Off',
+  read: 'Read only',
+  ask: 'Ask to modify',
+  auto: 'Automatically modify',
+  custom: 'Custom',
 };
 
 function toggled(list: readonly string[], entry: string): string[] {
@@ -434,48 +452,53 @@ function sharedLevel(levels: readonly ToolLevel[]): GroupLevel {
   return levels.every((level) => level === levels[0]) ? (levels[0] ?? 'off') : 'mixed';
 }
 
-/** The preset a connector's tools add up to, or `custom` when they match none. */
+/**
+ * The preset a connector's tools add up to, or `custom` when they match
+ * none. A preset is matched as it would be set: under "Automatically
+ * modify" a tool the organization requires asking for stands at Ask first.
+ */
 function presetOf(state: PermissionsState, tools: readonly CatalogTool[]): Preset {
-  const levels = (kind: 'read' | 'act') =>
-    tools.filter((tool) => tool.kind === kind).map((tool) => levelOf(state, tool));
-  const reads = levels('read');
-  const acts = levels('act');
-  const all = (list: ToolLevel[], level: ToolLevel) => list.every((entry) => entry === level);
-  if (all(reads, 'off') && all(acts, 'off')) return 'off';
-  if (reads.length > 0 && all(reads, 'allowed') && all(acts, 'off')) return 'look';
-  if (acts.length > 0 && all(reads, 'allowed') && all(acts, 'ask')) return 'look-ask';
-  return 'custom';
+  if (tools.every((tool) => levelOf(state, tool) === 'off')) return 'off';
+  const offered = presetChoices(state, tools, 'off').map((entry) => entry.preset);
+  const locked = new Set(state.lockedTools);
+  const matches = (preset: Exclude<Preset, 'custom'>) =>
+    tools.every(
+      (tool) => levelOf(state, tool) === fitted(tool, PRESET_LEVELS[preset][tool.kind], locked)
+    );
+  return ON_PRESETS.find((preset) => offered.includes(preset) && matches(preset)) ?? 'custom';
 }
 
 /**
  * The presets a connector's control offers. One with nothing to look up
- * has no "Look only", and one with nothing to change has nothing to ask
- * about; Custom is listed only while it is what shows.
+ * has no "Read only"; one with nothing to change has nothing to ask
+ * about; and one whose every change the organization requires asking for
+ * has no "Automatically modify". Custom is listed only while it is what
+ * shows.
  */
 function presetChoices(
+  state: Pick<PermissionsState, 'lockedTools'>,
   tools: readonly CatalogTool[],
   shown: Preset
 ): { preset: Preset; label: string }[] {
-  const looks = tools.some((tool) => tool.kind === 'read');
-  const changes = tools.some((tool) => tool.kind === 'act');
-  return [
-    { preset: 'off' as const, label: 'Off' },
-    ...(looks ? [{ preset: 'look' as const, label: 'Look only' }] : []),
-    ...(changes
-      ? [
-          {
-            preset: 'look-ask' as const,
-            label: looks ? 'Look, and ask before changing' : 'Ask before changing',
-          },
-        ]
-      : []),
-    ...(shown === 'custom' ? [{ preset: 'custom' as const, label: 'Custom' }] : []),
+  const changes = tools.filter((tool) => tool.kind === 'act');
+  const offered: Record<(typeof ON_PRESETS)[number], boolean> = {
+    read: tools.some((tool) => tool.kind === 'read'),
+    ask: changes.length > 0,
+    auto: changes.some((tool) => !state.lockedTools.includes(tool.name)),
+  };
+  const presets: Preset[] = [
+    'off',
+    ...ON_PRESETS.filter((preset) => offered[preset]),
+    ...(shown === 'custom' ? (['custom'] as const) : []),
   ];
+  return presets.map((preset) => ({ preset, label: PRESET_LABEL[preset] }));
 }
 
 /**
- * The ways a connector can be on, in the order its control offers them:
- * what its switch turns on is the first, the most careful one.
+ * The ways a connector can be on, in the order its control offers them,
+ * the most careful first. Adding a connector to a bot starts it at the
+ * last: a bot is given a connector to work with it, and a person who
+ * wants it held back says so on its card.
  */
 export function onChoices(connector: {
   presets: readonly { preset: Preset; label: string }[];
@@ -498,7 +521,7 @@ export interface AddableConnector {
   label: string;
   /** Why the bot's job calls for it, when it does; those come first. */
   reason: string | null;
-  /** What adding it turns on: the most careful way it can be on. */
+  /** What adding it turns on: the most the connector can be on at. */
   preset: Preset;
   presetLabel: string;
 }
@@ -515,7 +538,7 @@ export function addableConnectors(state: PermissionsState): AddableConnector[] {
   );
   return permissionTree({ ...state, search: '' })
     .connectors.flatMap((connector) => {
-      const first = onChoices(connector)[0];
+      const first = onChoices(connector).at(-1);
       if (connector.preset !== 'off' || !first) return [];
       if (query && !connector.label.toLowerCase().includes(query)) return [];
       return [
@@ -614,7 +637,7 @@ function connectorNode(
     key,
     label: connectorLabel(key),
     preset,
-    presets: presetChoices(tools, preset),
+    presets: presetChoices(state, tools, preset),
     countLine: `${on} of ${tools.length} ${tools.length === 1 ? 'thing' : 'things'} it can do`,
     open: state.exact === key,
     inline: shows !== null,
@@ -745,8 +768,8 @@ export function suggestedConnectors(state: PermissionsState): Suggestion[] {
   for (const [key, tools] of toolsByConnector(state)) {
     if (key === OTHER_CONNECTOR || tools.some((tool) => has.has(tool.name))) continue;
     const label = connectorLabel(key);
-    const first = presetChoices(tools, 'off').find((entry) => entry.preset !== 'off');
-    if (!first) continue;
+    const first = presetChoices(state, tools, 'off').at(-1);
+    if (!first || first.preset === 'off') continue;
 
     const watch = state.job.watches.find((entry) => entry.connector === key);
     const word = (DISTINCT_WORDS.get(key) ?? []).find((entry) => mentions(text, entry));

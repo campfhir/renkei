@@ -2,8 +2,8 @@
  * "What it may do", a bot's tab of connectors, end to end in a browser —
  * what only a browser shows: the tab renders on the real server, one path
  * goes all the way through (add a connector, save, and it is still the
- * bot's after a reload; remove it, save, and it is gone), and the tab and
- * its dialog fit a phone.
+ * bot's after a reload; press its card and its dialog opens; remove it,
+ * save, and it is gone), and the tab and its dialogs fit a phone.
  *
  * A new bot has no connectors, so the tab starts empty and says so. Which
  * connectors "Add a connector" offers depends on what this server has
@@ -34,8 +34,10 @@ test('a bot’s connectors: add one, save, remove it again', async ({
 
   await page.goto(`/agents/${agentId}?tab=may`);
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { name: 'What this bot may do' })).toBeVisible();
-  await expect(main.getByText('This bot has no connectors yet.', { exact: false })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Has access to' })).toBeVisible();
+  await expect(
+    main.getByText('This bot has access to nothing yet.', { exact: false })
+  ).toBeVisible();
   await hydrated(page);
 
   // Add the first connector on offer; it leaves the dialog's list.
@@ -78,6 +80,15 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   ).toBeLessThanOrEqual(0);
   await dialog.getByRole('button', { name: 'Done' }).click();
 
+  // The card is the way in to the connector's own permissions.
+  await card.getByRole('button', { name: `${label}: change what it may do` }).click();
+  const exact = page.getByRole('dialog', { name: label, exact: true });
+  await expect(exact.getByRole('group', { name: `What it may do with ${label}` })).toBeVisible();
+  expect(
+    await exact.evaluate((element) => element.scrollWidth - element.clientWidth)
+  ).toBeLessThanOrEqual(0);
+  await exact.getByRole('button', { name: 'Done' }).click();
+
   // Remove it: off the list at once, and for good once saved.
   await card.getByRole('button', { name: `Remove ${label}` }).click();
   await expect(card).toHaveCount(0);
@@ -88,7 +99,9 @@ test('a bot’s connectors: add one, save, remove it again', async ({
   await bar.getByRole('button', { name: 'Save' }).click();
   expect((await removed).status()).toBe(200);
   await page.reload();
-  await expect(main.getByText('This bot has no connectors yet.', { exact: false })).toBeVisible();
+  await expect(
+    main.getByText('This bot has access to nothing yet.', { exact: false })
+  ).toBeVisible();
 });
 
 function escape(text: string): string {

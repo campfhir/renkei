@@ -1,21 +1,23 @@
 'use client';
 
 /**
- * The "What it may do" tab of a bot: the connectors it has, and no
- * others. A bot starts with none; "Add a connector" opens the ones its
- * owner has connected and it lacks, the ones its job calls for first,
- * and "Remove" on a card takes one away again. So the tab reads as a
- * short list of what this bot can reach, however many connectors the
- * organization has.
+ * The "What it may do" tab of a bot: what it has access to, and no more.
+ * A bot starts with access to nothing; "Add a connector" opens the
+ * connectors its owner has and it lacks, the ones its job calls for
+ * first, and "Remove" on a card takes one away again. So the tab reads
+ * as a short list ("Has access to: Jira, Outlook") however many
+ * connectors the organization has.
  *
- * The bot's connectors are a grid of cards, two across where the tab's
- * column has the room and one on a phone. A card says how far the bot
- * goes with its connector — look only, or change things too, asking
- * first — where the connector offers both. "Be more exact" opens that
- * connector in a dialog over the grid: its kinds ("Look things up",
- * "Emails", "Meetings"), each with its own choice, and "Show the tools"
- * under a kind. Above the grid, "Suggested for this bot" offers the
- * connectors its job calls for and it does not have, one press each.
+ * A connector is added at the most it offers: the bot is given it to
+ * work with it. Each is a card, two across where the tab's column has
+ * the room and one on a phone, that names the connector and says how far
+ * the bot goes with it. Pressing the card opens the connector in a
+ * dialog. Its top line is the one permission for all of it — Read only,
+ * Ask to modify, Automatically modify — and under that each kind
+ * ("Look things up", "Emails", "Meetings") has its own choice, with
+ * "Show the tools" for a single tool. Above the grid, "Suggested for
+ * this bot" offers the connectors its job calls for and it does not
+ * have, one press each.
  *
  * Nothing is saved per press: adding one connector moves many tools, so
  * the edits wait in a bar at the foot of the page ("6 changes · Save ·
@@ -232,17 +234,16 @@ function ConnectorMark({ connector }: { connector: { key: string; label: string 
   );
 }
 
-/** How far the bot goes with a connector, as a badge, for a person who can look but not change. */
+/** How far the bot goes with a connector, as a badge: what its card says. */
 function PresetBadge({ connector }: { connector: ConnectorNode }) {
   const shown = connector.presets.find((entry) => entry.preset === connector.preset);
   return <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>;
 }
 
 /**
- * How far the bot goes with a connector it has, as pills: look only, or
- * change things too, asking first. Nothing where the connector has one
- * way only. Tools set one by one that match neither show as Custom, with
- * neither pressed.
+ * The one permission for all of a connector, as pills: Read only, Ask to
+ * modify, Automatically modify, as many as the connector offers. Tools
+ * set one by one that match none show as Custom, with nothing pressed.
  */
 function PresetWays({
   connector,
@@ -254,10 +255,10 @@ function PresetWays({
   const ways = onChoices(connector);
   return (
     <>
-      {ways.length > 1 ? (
+      {ways.length > 0 ? (
         <div
           role="group"
-          aria-label={`How far it goes with ${connector.label}`}
+          aria-label={`What it may do with ${connector.label}`}
           className="flex flex-wrap gap-1.5"
         >
           {ways.map((entry) => (
@@ -281,10 +282,12 @@ function PresetWays({
 }
 
 /**
- * One of the bot's connectors in the grid: its mark, its name, the press
- * that takes it away, how far the bot goes with it and the way in to
- * being exact. While a search has found tools of its own they are listed
- * inside it, and the card takes the whole row to have the room.
+ * One of the bot's connectors in the grid: its mark, its name, how far
+ * the bot goes with it and the press that takes it away. The whole card
+ * is the way in to its dialog (the name is the button, stretched over
+ * the card; Remove sits above it). While a search has found tools of its
+ * own they are listed inside it, and the card takes the whole row to
+ * have the room.
  */
 function ConnectorCard({
   connector,
@@ -298,46 +301,52 @@ function ConnectorCard({
   return (
     <section
       aria-label={connector.label}
-      className={`${cardClass('none')} min-w-0 px-4 ${connector.inline ? '@xl:col-span-2' : ''}`}
+      className={`${cardClass('none')} relative min-w-0 px-4 ${
+        connector.inline
+          ? '@xl:col-span-2'
+          : 'focus-within:border-blue-400 hover:border-blue-400 dark:focus-within:border-blue-500 dark:hover:border-blue-500'
+      }`}
     >
-      <div className="space-y-3 py-3">
-        <div className="flex items-center gap-3">
-          <ConnectorMark connector={connector} />
-          <h3 className="min-w-0 flex-1 font-semibold break-words">{connector.label}</h3>
-          {/* A search that hides some of its tools leaves the card only saying where it stands. */}
-          {connector.inline || !editable ? (
-            <PresetBadge connector={connector} />
-          ) : (
-            <Button
-              variant="quiet"
-              size="sm"
-              aria-label={`Remove ${connector.label}`}
-              onClick={() =>
-                dispatch({ type: 'presetChosen', connector: connector.key, preset: 'off' })
-              }
-            >
-              Remove
-            </Button>
-          )}
+      <div className="flex items-center gap-3 pt-3">
+        <ConnectorMark connector={connector} />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold break-words">
+            {connector.inline ? (
+              connector.label
+            ) : (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`${connector.label}: ${editable ? 'change' : 'see'} what it may do`}
+                onClick={() => dispatch({ type: 'exactOpened', connector: connector.key })}
+                className="text-left after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
+              >
+                {connector.label}
+              </button>
+            )}
+          </h3>
         </div>
-        {connector.inline ? null : (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={`Be more exact about ${connector.label}`}
-              onClick={() => dispatch({ type: 'exactOpened', connector: connector.key })}
-              className={`text-xs ${expander}`}
-            >
-              {editable ? 'Be more exact' : 'See each one'}
-            </button>
-            {editable ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <PresetWays connector={connector} dispatch={dispatch} />
-              </div>
-            ) : null}
-          </div>
+        {/* A search that hides some of its tools leaves the card only saying where it stands. */}
+        {connector.inline || !editable ? null : (
+          <Button
+            variant="quiet"
+            size="sm"
+            className="relative"
+            aria-label={`Remove ${connector.label}`}
+            onClick={() =>
+              dispatch({ type: 'presetChosen', connector: connector.key, preset: 'off' })
+            }
+          >
+            Remove
+          </Button>
         )}
+        {connector.inline ? null : (
+          <Icon path={ICONS.chevron} className="h-4 w-4 shrink-0 text-gray-400" />
+        )}
+      </div>
+      {/* Under the name, in line with it: the mark's width and the gap. */}
+      <div className="pt-1 pb-3 pl-10">
+        <PresetBadge connector={connector} />
       </div>
       {connector.inline
         ? connector.groups.map((group) => (
@@ -356,9 +365,10 @@ function ConnectorCard({
 }
 
 /**
- * A connector opened to be exact about: how far the bot goes with all of
- * it again, then each kind with its own choice, and a kind's tools under
- * it. All of the connector, whatever the search box says.
+ * A connector opened from its card. The top line is the one permission
+ * for all of it; under that each kind has its own choice, and a kind's
+ * tools are under it, for being exact. All of the connector, whatever
+ * the search box says.
  */
 function ExactDialog({
   connector,
@@ -372,19 +382,20 @@ function ExactDialog({
   const close = () => dispatch({ type: 'exactClosed' });
   return (
     <Modal title={connector.label} size="lg" onClose={close}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
-        <div className={`min-w-0 flex-1 basis-48 text-sm ${muted}`}>
-          {editable ? 'One choice for all of it, or one for each kind of thing below.' : null}
-        </div>
-        <div className="shrink-0">
-          {editable ? (
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <PresetWays connector={connector} dispatch={dispatch} />
-            </div>
-          ) : (
-            <PresetBadge connector={connector} />
-          )}
-        </div>
+      <div className="space-y-2 pb-4">
+        <h4 className="text-sm font-semibold">With {connector.label}, this bot may</h4>
+        {editable ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <PresetWays connector={connector} dispatch={dispatch} />
+          </div>
+        ) : (
+          <PresetBadge connector={connector} />
+        )}
+        {editable ? (
+          <p className={`text-xs ${muted}`}>
+            That is for all of it. Below, one kind of thing or a single tool can be set apart.
+          </p>
+        ) : null}
       </div>
       {connector.groups.map((group) => (
         <GroupRows
@@ -473,7 +484,7 @@ function AddDialog({
           <p className={`text-sm ${muted}`}>
             {search.trim()
               ? 'No connector you could add has that in its name.'
-              : 'This bot already has every connector there is to give it.'}
+              : 'This bot already has access to everything there is to give it.'}
           </p>
         )}
         <div className="flex justify-end border-t border-gray-200 pt-3 dark:border-gray-800">
@@ -487,9 +498,9 @@ function AddDialog({
 }
 
 function presetTone(preset: Preset): 'neutral' | 'green' | 'amber' | 'blue' {
-  if (preset === 'off') return 'neutral';
-  if (preset === 'look') return 'green';
-  return preset === 'look-ask' ? 'amber' : 'blue';
+  if (preset === 'off' || preset === 'read') return 'neutral';
+  if (preset === 'auto') return 'green';
+  return preset === 'ask' ? 'amber' : 'blue';
 }
 
 export default function PermissionsPanel({
@@ -532,9 +543,9 @@ export default function PermissionsPanel({
   function nothingLine(): string {
     if (tree.searching) return 'None of its connectors or tools has that in its name.';
     if (!canEdit)
-      return 'This bot has no connectors, so it cannot look anything up or change anything.';
+      return 'This bot has access to nothing, so it cannot look anything up or change anything.';
     return addable.length > 0
-      ? 'This bot has no connectors yet. Add one to let it look things up or do things for you.'
+      ? 'This bot has access to nothing yet. Add a connector to let it look things up or do things for you.'
       : 'Nothing is connected yet, so there is nothing to give this bot.';
   }
 
@@ -553,11 +564,11 @@ export default function PermissionsPanel({
   return (
     <div className="@container space-y-3">
       <div>
-        <h2 className="text-lg font-semibold">What this bot may do</h2>
+        <h2 className="text-lg font-semibold">Has access to</h2>
         <p className={`mt-0.5 text-sm ${muted}`}>
           {canEdit
-            ? 'The connectors this bot has. Add one to let it reach more; remove one and it cannot use it any more.'
-            : 'The connectors it has: what it can look up, and what it can change with or without asking first.'}
+            ? 'What this bot can reach. Press one to choose whether it only reads, asks before it modifies anything, or modifies on its own.'
+            : 'What this bot can reach, and whether it only reads, asks before it modifies anything, or modifies on its own.'}
         </p>
       </div>
 

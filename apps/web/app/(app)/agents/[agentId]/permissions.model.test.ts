@@ -187,9 +187,9 @@ describe('what the tab lists', () => {
 });
 
 describe('one choice for a whole connector', () => {
-  it('Look only turns every look-up on and every change off', () => {
+  it('Read only turns every look-up on and every change off', () => {
     const state = run(
-      [{ type: 'presetChosen', connector: 'microsoft', preset: 'look' }],
+      [{ type: 'presetChosen', connector: 'microsoft', preset: 'read' }],
       start({
         tools: ['outlook_send_mail'],
         allowedActions: ['outlook_send_mail'],
@@ -203,15 +203,15 @@ describe('one choice for a whole connector', () => {
       outlook_start_bulk_mail_job: 'off',
       outlook_create_event: 'off',
     });
-    expect(connector(state, 'microsoft').preset).toBe('look');
+    expect(connector(state, 'microsoft').preset).toBe('read');
   });
 
-  it('Look, and ask before changing turns everything on, with every change asking first', () => {
-    const state = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'look-ask' }]);
+  it('Ask to modify turns everything on, with every change asking first', () => {
+    const state = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'ask' }]);
     expect(group(state, 'microsoft:read').level).toBe('allowed');
     expect(group(state, 'microsoft:email').level).toBe('ask');
     expect(group(state, 'microsoft:meeting').level).toBe('ask');
-    expect(connector(state, 'microsoft').preset).toBe('look-ask');
+    expect(connector(state, 'microsoft').preset).toBe('ask');
   });
 
   it('Off turns all of it off, and touches no other connector', () => {
@@ -225,11 +225,12 @@ describe('one choice for a whole connector', () => {
   });
 
   it('reads Custom once the tools under it match no preset, and offers Custom only then', () => {
-    const preset = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'look-ask' }]);
+    const preset = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'ask' }]);
     expect(connector(preset, 'microsoft').presets.map((entry) => entry.label)).toEqual([
       'Off',
-      'Look only',
-      'Look, and ask before changing',
+      'Read only',
+      'Ask to modify',
+      'Automatically modify',
     ]);
     const custom = run([{ type: 'toolSet', name: 'outlook_send_mail', level: 'allowed' }], preset);
     expect(connector(custom, 'microsoft').preset).toBe('custom');
@@ -240,7 +241,7 @@ describe('one choice for a whole connector', () => {
     );
   });
 
-  it('offers no "Look only" where there is nothing to look up, and nothing to ask where nothing changes', () => {
+  it('offers no "Read only" where there is nothing to look up, and nothing to ask where nothing changes', () => {
     const state = start({
       catalog: [
         tool('zoom_list', 'read', 'List meetings', 'zoom'),
@@ -249,11 +250,42 @@ describe('one choice for a whole connector', () => {
     });
     expect(connector(state, 'zoom').presets.map((entry) => entry.label)).toEqual([
       'Off',
-      'Look only',
+      'Read only',
     ]);
     expect(connector(state, 'cards').presets.map((entry) => entry.label)).toEqual([
       'Off',
-      'Ask before changing',
+      'Ask to modify',
+      'Automatically modify',
+    ]);
+  });
+
+  it('Automatically modify turns everything on, with no change asking first', () => {
+    const state = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'auto' }]);
+    expect(new Set(Object.values(levels(state, 'microsoft')))).toEqual(new Set(['allowed']));
+    expect(connector(state, 'microsoft').preset).toBe('auto');
+    expect(saveBody(state, AGENT).allowedActions).toContain('outlook_send_mail');
+  });
+
+  it('Automatically modify leaves a tool the organization requires asking for at Ask first, and still reads as itself', () => {
+    const state = run(
+      [{ type: 'presetChosen', connector: 'microsoft', preset: 'auto' }],
+      start({ lockedTools: ['outlook_send_mail'] })
+    );
+    expect(levels(state, 'microsoft')).toMatchObject({
+      outlook_send_mail: 'ask',
+      outlook_reply_message: 'allowed',
+    });
+    expect(connector(state, 'microsoft').preset).toBe('auto');
+  });
+
+  it('offers no "Automatically modify" where the organization requires asking for every change', () => {
+    const state = start({
+      catalog: [tool('card_make', 'act', 'Make a card', 'cards')],
+      lockedTools: ['card_make'],
+    });
+    expect(connector(state, 'cards').presets.map((entry) => entry.label)).toEqual([
+      'Off',
+      'Ask to modify',
     ]);
   });
 });
@@ -315,7 +347,7 @@ describe('a tool the organization locks', () => {
 
 describe('the bar of waiting changes', () => {
   it('counts the tools that moved, however few presses moved them', () => {
-    const state = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'look-ask' }]);
+    const state = run([{ type: 'presetChosen', connector: 'microsoft', preset: 'ask' }]);
     expect(changeCount(state)).toBe(6);
     expect(changesLine(state)).toBe('6 changes');
     expect(canSave(state)).toBe(true);
@@ -340,7 +372,7 @@ describe('the bar of waiting changes', () => {
     const state = run(
       [
         { type: 'presetChosen', connector: 'microsoft', preset: 'off' },
-        { type: 'presetChosen', connector: 'jira', preset: 'look-ask' },
+        { type: 'presetChosen', connector: 'jira', preset: 'ask' },
         { type: 'discarded' },
       ],
       from
@@ -357,7 +389,7 @@ describe('more than a bot can have', () => {
 
   it('says so plainly, with the number, and will not save', () => {
     const state = run(
-      [{ type: 'presetChosen', connector: 'jira', preset: 'look' }],
+      [{ type: 'presetChosen', connector: 'jira', preset: 'read' }],
       start({ catalog: many })
     );
     expect(overCapMessage(state)).toBe(
@@ -368,7 +400,7 @@ describe('more than a bot can have', () => {
 
   it('saves again once enough is turned off', () => {
     const over = run(
-      [{ type: 'presetChosen', connector: 'jira', preset: 'look' }],
+      [{ type: 'presetChosen', connector: 'jira', preset: 'read' }],
       start({ catalog: many })
     );
     const fits = many
@@ -535,7 +567,7 @@ describe('the order of the cards', () => {
   it('does not move a card while its change is only waiting, and moves it once saved', () => {
     const before = start({ catalog: MANY, tools: ['jira_search'] });
     const waiting = run(
-      [{ type: 'presetChosen', connector: 'salesforce', preset: 'look' }],
+      [{ type: 'presetChosen', connector: 'salesforce', preset: 'read' }],
       before
     );
     const labels = (state: PermissionsState) =>
@@ -670,7 +702,7 @@ describe('searching', () => {
     const found = permissionTree(state).connectors;
     expect(found.map((node) => node.label)).toEqual(['Salesforce']);
     expect(found[0]?.inline).toBe(false);
-    expect(found[0]?.presets.map((entry) => entry.preset)).toEqual(['off', 'look']);
+    expect(found[0]?.presets.map((entry) => entry.preset)).toEqual(['off', 'read']);
   });
 
   it('finds nothing for a word no connector or tool has', () => {
@@ -797,7 +829,7 @@ describe('suggested for this bot', () => {
     ]);
   });
 
-  it('one press chooses the first choice after Off its control offers', () => {
+  it('one press chooses the most the connector can be on at', () => {
     const state = start({
       catalog: MANY,
       job: job({ instructions: 'Jira and GitHub.' }),
@@ -805,9 +837,8 @@ describe('suggested for this bot', () => {
     expect(
       suggestedConnectors(state).map((entry) => [entry.label, entry.preset, entry.presetLabel])
     ).toEqual([
-      // GitHub here has nothing to look up, so its first choice asks.
-      ['GitHub', 'look-ask', 'Ask before changing'],
-      ['Jira', 'look', 'Look only'],
+      ['GitHub', 'auto', 'Automatically modify'],
+      ['Jira', 'auto', 'Automatically modify'],
     ]);
   });
 
@@ -820,15 +851,15 @@ describe('suggested for this bot', () => {
       [{ type: 'presetChosen', connector: offer.key, preset: offer.preset }],
       before
     );
-    expect(connector(state, 'jira').preset).toBe('look');
-    expect(changesLine(state)).toBe('1 change');
+    expect(connector(state, 'jira').preset).toBe('auto');
+    expect(changesLine(state)).toBe('2 changes');
     expect(canSave(state)).toBe(true);
     expect(saveBody(state, AGENT).tools).toContain('jira_search');
   });
 
   it('stays, marked on, until the save is stored, and is gone after', () => {
     const before = start({ catalog: MANY, job: job({ instructions: 'Triage Jira.' }) });
-    const pressed = run([{ type: 'presetChosen', connector: 'jira', preset: 'look' }], before);
+    const pressed = run([{ type: 'presetChosen', connector: 'jira', preset: 'read' }], before);
     expect(suggestedConnectors(pressed).map((entry) => [entry.label, entry.on])).toEqual([
       ['Jira', true],
     ]);
@@ -839,7 +870,7 @@ describe('suggested for this bot', () => {
   it('Discard takes the press back', () => {
     const before = start({ catalog: MANY, job: job({ instructions: 'Triage Jira.' }) });
     const state = run(
-      [{ type: 'presetChosen', connector: 'jira', preset: 'look' }, { type: 'discarded' }],
+      [{ type: 'presetChosen', connector: 'jira', preset: 'read' }, { type: 'discarded' }],
       before
     );
     expect(suggestedConnectors(state).map((entry) => entry.on)).toEqual([false]);
@@ -863,11 +894,11 @@ describe('adding and taking off connectors', () => {
     expect(addableConnectors(state).map((entry) => entry.label)).not.toContain('Jira');
   });
 
-  it('adding one turns it on the most careful way, and it moves from the offer to the list', () => {
+  it('adding one lets the bot modify on its own, and it moves from the offer to the list', () => {
     const state = start({ tools: ['jira_search'] });
     const outlook = addableConnectors(state).find((entry) => entry.label === 'Outlook');
     if (!outlook) throw new Error('Outlook is not offered');
-    expect(outlook.preset).toBe('look');
+    expect(outlook.preset).toBe('auto');
     const added = permissionsReducer(state, {
       type: 'presetChosen',
       connector: outlook.key,
@@ -907,17 +938,17 @@ describe('adding and taking off connectors', () => {
   });
 });
 
-describe('a connector’s switch', () => {
-  it('turns on the most careful way first, and never offers Off or Custom as a way to be on', () => {
+describe('the ways a connector can be on', () => {
+  it('are the most careful first, and never Off or Custom', () => {
     expect(
       onChoices({
         presets: [
           { preset: 'off', label: 'Off' },
-          { preset: 'look', label: 'Look only' },
-          { preset: 'look-ask', label: 'Look, and ask before changing' },
+          { preset: 'read', label: 'Read only' },
+          { preset: 'ask', label: 'Ask to modify' },
           { preset: 'custom', label: 'Custom' },
         ],
       }).map((entry) => entry.preset)
-    ).toEqual(['look', 'look-ask']);
+    ).toEqual(['read', 'ask']);
   });
 });
