@@ -32,6 +32,7 @@ import { checkTokenLimit, getOrgSettings, tokenLimitMessage } from '@renkei/sett
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { AgentDefinition } from './definition';
+import { cleanTaskTitle, taskTitleOf } from './task-title';
 
 export interface CreateAgentRunInput {
   agentId: string;
@@ -45,6 +46,13 @@ export interface CreateAgentRunInput {
   triggeredBySubject?: string;
   /** Identifiers + small content; callers cap size before handing it over. */
   initialState?: Record<string, unknown>;
+  /**
+   * The task's name, in a few plain words; stored in the clear and shown
+   * wherever the task is listed. Left out, the name is read from what the
+   * task is started with (task-title.ts), and a task that carries nothing
+   * to name it by stays unnamed until the agent names it as it finishes.
+   */
+  title?: string;
   parentRunId?: string;
   /** Ancestor agent ids of the triggering chain (parent's lineage + parent). */
   lineage?: string[];
@@ -180,6 +188,9 @@ export async function createAgentRun(
         definitionSnapshot: input.definition,
         llmModelId: input.llmModelId,
         initialState: input.initialState ?? null,
+        title:
+          cleanTaskTitle(input.title) ??
+          taskTitleOf({ triggerKind: input.triggerKind, initialState: input.initialState }),
       }),
     'DB_ERROR' as const
   );

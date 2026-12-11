@@ -7,7 +7,7 @@ import { getAgentForAdmin, isRunStatus, listRunsForAdmin } from '@/lib/agents/ru
 import { StatusPill } from '../../../../agents/run-timeline';
 import RunsSearch from '../../../../agents/runs-search';
 import { statusLabel, statusNote } from '@/lib/agents/run-labels';
-import { taskSource } from '@/lib/bots/task-words';
+import { taskName } from '@/lib/bots/task-words';
 import LocalTime from '@/components/local-time';
 
 /** The status tabs the pages offer; 'queued' stays reachable via All. */
@@ -78,29 +78,35 @@ export default async function AdminAgentRunsPage({
         </p>
       ) : (
         <ul className="space-y-2">
-          {runs.map((run) => (
-            <li key={run.id}>
-              <Link
-                href={`/admin/agents/${agentId}/runs/${run.id}`}
-                className="flex items-center justify-between rounded-md border border-gray-200 p-3 text-sm hover:border-blue-400 dark:border-gray-800"
-              >
-                <span className="flex items-center gap-2">
-                  <StatusPill status={run.status} errorKind={run.errorKind} />
-                  <span className="text-gray-600 dark:text-gray-400">
-                    {taskSource(run.triggerKind)}
-                  </span>
-                  {statusNote(run.status, run.errorKind) ? (
-                    <span className="text-xs text-red-600 dark:text-red-400">
-                      {statusNote(run.status, run.errorKind)}
+          {runs.map((run) => {
+            const named = taskName(run.title, run.triggerKind);
+            return (
+              <li key={run.id}>
+                <Link
+                  href={`/admin/agents/${agentId}/runs/${run.id}`}
+                  className="flex items-center justify-between gap-3 rounded-md border border-gray-200 p-3 text-sm hover:border-blue-400 dark:border-gray-800"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <StatusPill status={run.status} errorKind={run.errorKind} />
+                    {named.source ? (
+                      <span className="min-w-0 truncate font-medium">{named.name}</span>
+                    ) : null}
+                    <span className="shrink-0 text-gray-600 dark:text-gray-400">
+                      {named.source ?? named.name}
                     </span>
-                  ) : null}
-                </span>
-                <span className="text-xs text-gray-500">
-                  <LocalTime at={run.createdAt} />
-                </span>
-              </Link>
-            </li>
-          ))}
+                    {statusNote(run.status, run.errorKind) ? (
+                      <span className="text-xs text-red-600 dark:text-red-400">
+                        {statusNote(run.status, run.errorKind)}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    <LocalTime at={run.createdAt} />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       {runs.length === 50 ? (

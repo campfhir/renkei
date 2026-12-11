@@ -25,6 +25,7 @@ function run(over: Partial<OrgQueueRun>): OrgQueueRun {
     ownerSubject: 'sub-ann',
     ownerEmail: 'ann@example.test',
     status: 'queued',
+    title: null,
     triggerKind: 'schedule',
     createdAt: ago(5 * MIN),
     startedAt: null,
@@ -55,6 +56,15 @@ describe('the organization queue rows', () => {
     expect(running).toMatchObject({ age: 'working 12 min', stuck: false });
     // A run waiting on a person is never stuck, however long.
     expect(waiting).toMatchObject({ age: 'waiting 3 d', stuck: false });
+  });
+
+  it('say a task’s name before what started it, and only what started it when it has none', () => {
+    const [named, unnamed] = queueRows(
+      [run({ id: 'n', title: 'Chase the invoice', triggerKind: 'chat' }), run({ id: 'u' })],
+      NOW
+    );
+    expect(named?.taskLine).toBe('Chase the invoice · via chat');
+    expect(unnamed?.taskLine).toBe('via schedule');
   });
 
   it('count a resumed run from its resume, and show the owner by subject when there is no email', () => {

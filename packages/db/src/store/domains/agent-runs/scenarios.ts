@@ -48,7 +48,12 @@ const fixture = {
       active_ms: '1500',
       definition_snapshot: { instructions: 'x', tools: [] },
     }),
-    run(13, 1, 'ann', 3, { status: 'waiting', trigger_kind: 'schedule', waiting_until: at(50) }),
+    run(13, 1, 'ann', 3, {
+      status: 'waiting',
+      trigger_kind: 'schedule',
+      waiting_until: at(50),
+      title: 'Chase the invoice',
+    }),
     run(14, 1, 'grantee', 5, { status: 'queued', trigger_kind: 'event' }),
     run(15, 2, 'bob', 6, { status: 'running' }),
   ],
@@ -337,7 +342,11 @@ const lifecycleFixture = {
 const execution = {
   agents,
   agent_runs: [
-    run(12, 1, 'ann', 1, { status: 'succeeded', trigger_kind: 'event' }),
+    run(12, 1, 'ann', 1, {
+      status: 'succeeded',
+      trigger_kind: 'event',
+      title: 'Filed the expense claim',
+    }),
     run(11, 1, 'ann', 2, {
       status: 'running',
       trigger_kind: 'agent',
@@ -587,16 +596,23 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentRuns.summarizeLive',
-    name: 'per agent and live status: count and oldest; finished runs and other agents left out',
+    name: 'per agent and live status: count, oldest and its name (ties by id); a wait on a teammate counts as running; finished runs and other agents left out',
     fixture: {
       agents: [...agents, { id: id(3), owner_subject: 'cy', name: 'Cy agent' }],
       agent_runs: [
         run(61, 1, 'ann', 9, { status: 'queued', trigger_kind: 'schedule' }),
-        run(62, 1, 'ann', 4, { status: 'queued', trigger_kind: 'schedule' }),
+        run(62, 1, 'ann', 4, { status: 'queued', trigger_kind: 'chat', title: 'Send the digest' }),
         run(63, 1, 'ann', 7, { status: 'queued', trigger_kind: 'schedule' }),
+        run(69, 1, 'ann', 4, { status: 'queued', trigger_kind: 'event', title: 'Tied but later' }),
         run(64, 1, 'ann', 2, { status: 'running' }),
-        run(65, 1, 'ann', 1, { status: 'succeeded' }),
-        run(66, 2, 'bob', 6, { status: 'waiting', waiting_until: at(50) }),
+        run(65, 1, 'ann', 1, { status: 'succeeded', title: 'Finished long ago' }),
+        run(66, 2, 'bob', 6, { status: 'waiting', waiting_until: at(50), title: 'Book the room' }),
+        // Waiting on a teammate's answer: counted with the running ones.
+        run(60, 2, 'bob', 8, {
+          status: 'waiting',
+          waiting_until: at(50),
+          error_kind: 'awaiting-teammate',
+        }),
         run(67, 2, 'bob', 3, { status: 'failed' }),
         run(68, 3, 'cy', 5, { status: 'queued' }),
       ],
@@ -615,7 +631,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
       agents: [...agents, { id: id(3), owner_subject: 'cy', name: 'Cy agent' }],
       agent_runs: [
         run(71, 1, 'ann', 9, { status: 'queued', trigger_kind: 'schedule' }),
-        run(72, 2, 'bob', 4, { status: 'running', started_at: at(5) }),
+        run(72, 2, 'bob', 4, { status: 'running', started_at: at(5), title: 'Book the room' }),
         run(73, 3, 'cy', 4, {
           status: 'queued',
           cancel_requested_at: at(6),
@@ -649,7 +665,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentRuns.list',
-    name: 'search: error, trigger kind, input (admin: failed only), escaped wildcards, id',
+    name: 'search: title, error, trigger kind, input (admin: failed only), escaped wildcards, id',
     fixture,
     run: async (store) => {
       const ids = async (options: { q?: string; matchId?: string; audience: 'owner' | 'admin' }) =>
@@ -669,6 +685,8 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         await ids({ q: 'report', audience: 'admin' }),
         await ids({ q: '"count": 2', audience: 'owner' }),
         await ids({ q: id(14), matchId: id(14), audience: 'admin' }),
+        await ids({ q: 'INVOICE', audience: 'owner' }),
+        await ids({ q: 'invoice', audience: 'admin' }),
       ];
     },
   },
@@ -1031,7 +1049,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentRuns.createQueued',
-    name: 'a queued row with its snapshot and depth',
+    name: 'a queued row with its snapshot, depth and title; no title given is none',
     fixture: lifecycleFixture,
     run: async (store) => {
       await store.agentRuns.createQueued({
@@ -1046,10 +1064,28 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         definitionSnapshot: { instructions: 'do it', tools: ['a'] },
         llmModelId: null,
         initialState: { issue: 'ABC-1' },
+        title: 'Look into ABC-1',
+      });
+      await store.agentRuns.createQueued({
+        id: id(71),
+        agentId: id(1),
+        ownerSubject: 'ann',
+        triggerId: null,
+        triggerKind: 'manual',
+        triggeredBySubject: 'ann',
+        parentRunId: null,
+        lineage: [],
+        definitionSnapshot: { instructions: 'do it', tools: [] },
+        llmModelId: null,
+        initialState: null,
       });
       return {
         inProgress: await store.agentRuns.findInProgress(id(1)),
         resume: await store.agentRuns.findForResume(id(70), id(1), 'ann'),
+        titles: [
+          (await store.agentRuns.findForExecution(id(70)))?.title,
+          (await store.agentRuns.findForExecution(id(71)))?.title,
+        ],
       };
     },
   },
@@ -1216,6 +1252,30 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
       await store.agentRuns.findForExecution(id(13)),
       await store.agentRuns.findForExecution(id(99)),
     ],
+  },
+  {
+    method: 'agentRuns.nameIfUnnamed',
+    name: 'a run with no title takes one, once; a named run keeps its own; a missing run is false',
+    fixture: execution,
+    run: async (store) => {
+      const answers = [
+        await store.agentRuns.nameIfUnnamed(id(11), 'Wrote the report'),
+        await store.agentRuns.nameIfUnnamed(id(11), 'A second name'),
+        await store.agentRuns.nameIfUnnamed(id(12), 'Not this one'),
+        await store.agentRuns.nameIfUnnamed(id(99), 'Nobody'),
+      ];
+      const listed = await store.agentRuns.list({
+        agentId: id(1),
+        ownerSubject: 'ann',
+        audience: 'owner',
+        limit: 10,
+      });
+      return {
+        answers,
+        titles: listed.map((r) => [r.id, r.title]),
+        untouched: (await store.agentRuns.findForExecution(id(13)))?.title,
+      };
+    },
   },
   {
     method: 'agentRuns.updateExecution',

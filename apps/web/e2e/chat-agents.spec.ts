@@ -8,7 +8,8 @@
  * as its own message in the thread; the bot is in the chat from then on,
  * and the chat — opened to it — keeps addressing it. Also: the chat
  * offers a bot that is not in it, the person says yes, and it joins; a
- * bot hands part of its task to another bot in the chat; the header's
+ * bot hands part of its task to another bot in the chat, for the person
+ * or for itself (then it waits for the answer); the header's
  * "In this chat" dialog adds and removes a bot; a project's Team panel
  * adds and removes one; and a phone-width pass over the message.
  *
@@ -221,6 +222,72 @@ test('the chat offers a bot that is not in it; a yes adds it, and it hands part 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
     expect(overflow).toBeLessThanOrEqual(0);
+  } finally {
+    await page.request.delete(`/api/agents/${triageId}`);
+    await page.request.delete(`/api/agents/${schedulerId}`);
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('a bot that asks a teammate for an answer waits for it, then replies with it', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  const schedulerName = `Scheduler ${tag}`;
+  const schedulerId = await createAgent(page.request, {
+    name: schedulerName,
+    instructions: 'Find a time that suits everyone and say which.',
+    llmModelId: modelId,
+  });
+  const triageName = `Triage ${tag}`;
+  // It needs the answer itself: the hand-off says so, and its run waits.
+  const triageId = await createAgent(page.request, {
+    name: triageName,
+    instructions: `Look into incidents. ${stubScript([
+      toolStep(
+        'hand_to_teammate',
+        { teammate: schedulerId, task: 'Which slots are free on Thursday?', reply_to: 'me' },
+        'I need the free slots first.'
+      ),
+    ])}`,
+    llmModelId: modelId,
+  });
+  try {
+    const chatId = await createChat(page.request, {
+      llmModelId: modelId,
+      title: `Review slot ${tag}`,
+    });
+    for (const agentId of [triageId, schedulerId]) {
+      const added = await page.request.post(`/api/chat/chats/${chatId}/members`, {
+        data: { agentId },
+      });
+      expect(added.status()).toBe(201);
+    }
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    const main = page.getByRole('main');
+    const box = main.getByRole('textbox', { name: 'Message' });
+    await box.fill(
+      scripted('Book the INC-42 review.', [
+        toolStep('chat_ask_agent', { agent_id: triageId, task: 'Book the INC-42 review.' }),
+        { text: 'Triage has it.' },
+      ])
+    );
+    await box.press('Enter');
+
+    // The teammate answers the bot, the bot wakes with that answer and replies itself.
+    const card = main.locator('[data-agent-ask]').first();
+    const handoff = card.locator('[data-agent-handoff]');
+    await expect(handoff).toContainText(`${schedulerName} answered ${triageName}`, {
+      timeout: 60_000,
+    });
+    await expect(card.locator('[data-agent-ask-status]').first()).toContainText(
+      `${triageName} replied`,
+      { timeout: 60_000 }
+    );
+    await expect(card.locator('[data-agent-ask-reply]').first()).toContainText(LLM_STUB_REPLY);
   } finally {
     await page.request.delete(`/api/agents/${triageId}`);
     await page.request.delete(`/api/agents/${schedulerId}`);

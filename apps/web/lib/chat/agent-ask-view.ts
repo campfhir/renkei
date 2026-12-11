@@ -115,6 +115,10 @@ export function askPhaseOf(
     case 'running':
       return { phase: 'working', status: `${agentName} is working on it` };
     case 'waiting':
+      // Waiting on a teammate it asked is still its own work going on.
+      if (errorKind === 'awaiting-teammate') {
+        return { phase: 'working', status: `${agentName} is waiting for a teammate’s answer` };
+      }
       return errorKind === 'needs-sign-in'
         ? {
             phase: 'waiting',

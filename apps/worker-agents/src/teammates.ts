@@ -36,7 +36,11 @@ import {
 } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
 import { agentDefinitionOf } from '@renkei/agents';
-import { HANDOFF_TASK_CHARS, type TeammateLine } from '@renkei/agents/run-prompts';
+import {
+  HANDOFF_TASK_CHARS,
+  type HandOffReplyTo,
+  type TeammateLine,
+} from '@renkei/agents/run-prompts';
 import { createAgentRun } from '@renkei/agents/runs';
 import { logger } from './logger';
 
@@ -106,7 +110,19 @@ export async function loadRunTeam(
   return { teammates, chat };
 }
 
-export type HandOffOutcome = { ok: true; text: string } | { ok: false; text: string };
+/** `runId` is the teammate's task, for the bot that waits on its answer. */
+export type HandOffOutcome =
+  { ok: true; text: string; runId: string; teammate: string } | { ok: false; text: string };
+
+/**
+ * The call id a hand-off is kept under beside its chat: `handoff:` when
+ * the teammate answers the person, `handback:` when its answer goes back
+ * to the bot that handed over (nobody is notified of that one).
+ */
+export const HANDOFF_CALL = 'handoff:';
+export const HANDBACK_CALL = 'handback:';
+/** A run parked on a teammate's answer says so here, so its pill does not read "Waiting for you". */
+export const AWAITING_TEAMMATE = 'awaiting-teammate';
 
 /**
  * Hand `task` to the teammate with id `teammateId`: start its run, and in
@@ -120,6 +136,8 @@ export async function handToTeammate(input: {
   team: RunTeam;
   teammateId: string;
   task: string;
+  /** Who the teammate's answer is for: the person, or the bot handing over, which then waits. */
+  replyTo: HandOffReplyTo;
   /** The tool call that hands over: one call, one hand-off, however often it is replayed. */
   toolUseId: string;
 }): Promise<HandOffOutcome> {
@@ -141,11 +159,19 @@ export async function handToTeammate(input: {
     };
   }
   const store = getDataStore();
-  const callId = `handoff:${input.toolUseId}`;
+  const back = input.replyTo === 'me';
+  const callId = `${back ? HANDBACK_CALL : HANDOFF_CALL}${input.toolUseId}`;
   if (team.chat) {
     // A replayed turn finds the hand-off it already made.
     const already = await store.chatAgents.findAskByCall(team.chat.ask.chatId, callId);
-    if (already) return { ok: true, text: handedText(mate.name, true) };
+    if (already) {
+      return {
+        ok: true,
+        text: handedText(mate.name, true),
+        runId: already.runId,
+        teammate: mate.name,
+      };
+    }
   }
 
   const link = await store.agentRuns.findChainLink(run.id);
@@ -174,13 +200,19 @@ export async function handToTeammate(input: {
             triggeredBySubject: team.chat.ask.askedBy,
             initialState: {
               message: input.task,
-              from: `the bot “${input.agentName}”, which is working on a task in the same chat and handed you this part of it`,
+              from: back
+                ? `the bot “${input.agentName}”, which is working on a task in the same chat, handed you this part of it and is waiting for your answer to carry on — write your result for that bot, not for the person`
+                : `the bot “${input.agentName}”, which is working on a task in the same chat and handed you this part of it`,
               ...(team.chat.title ? { chat: team.chat.title } : {}),
             },
           }
         : {
             triggerKind: 'agent' as const,
-            initialState: { task: input.task, handedBy: input.agentName },
+            initialState: {
+              task: input.task,
+              handedBy: input.agentName,
+              ...(back ? { replyTo: input.agentName } : {}),
+            },
           }),
     },
     { log: (message, meta) => logger.debug(message, { ...attrs, ...meta }) }
@@ -215,9 +247,15 @@ export async function handToTeammate(input: {
     from: input.agentName,
     runId: result.val.runId,
     parentRunId: run.id,
+    replyTo: input.replyTo,
     ...(team.chat ? { chatId: team.chat.ask.chatId } : {}),
   });
-  return { ok: true, text: handedText(mate.name, team.chat !== null) };
+  return {
+    ok: true,
+    text: handedText(mate.name, team.chat !== null),
+    runId: result.val.runId,
+    teammate: mate.name,
+  };
 }
 
 function handedText(name: string, inChat: boolean): string {

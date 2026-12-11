@@ -73,6 +73,7 @@ export function memoryAgentRuns(tables: MemoryTables): AgentRunStore {
         return (
           like(r.error, pattern) ||
           like(r.trigger_kind, pattern) ||
+          like(r.title ?? null, pattern) ||
           like(input, pattern) ||
           (id !== undefined && r.id === id)
         );
@@ -89,13 +90,21 @@ export function memoryAgentRuns(tables: MemoryTables): AgentRunStore {
         'agent_runs',
         (r) => wanted.has(r.agent_id) && LIVE.includes(r.status)
       );
-      const groups = [...groupBy(live, (r) => `${r.agent_id} ${r.status}`).values()].map(
-        (group) => ({
-          agentId: group[0].agent_id,
-          status: group[0].status,
-          count: group.length,
-          oldestCreatedAt: new Date(Math.min(...group.map((r) => r.created_at.getTime()))),
-        })
+      // Parked on a teammate's answer is the bot's own work going on.
+      const statusOf = (r: (typeof live)[number]) =>
+        r.status === 'waiting' && r.error_kind === 'awaiting-teammate' ? 'running' : r.status;
+      const groups = [...groupBy(live, (r) => `${r.agent_id} ${statusOf(r)}`).values()].map(
+        (group) => {
+          const [oldest] = orderBy(group, [(r) => r.created_at], [(r) => r.id]);
+          return {
+            agentId: oldest.agent_id,
+            status: statusOf(oldest),
+            count: group.length,
+            oldestCreatedAt: new Date(oldest.created_at.getTime()),
+            oldestTitle: oldest.title ?? null,
+            oldestTriggerKind: oldest.trigger_kind,
+          };
+        }
       );
       return orderBy(groups, [(g) => g.agentId], [(g) => g.status]);
     },
@@ -118,6 +127,7 @@ export function memoryAgentRuns(tables: MemoryTables): AgentRunStore {
             ownerEmail: owner?.email ?? null,
             status: r.status,
             errorKind: r.error_kind ?? null,
+            title: r.title ?? null,
             triggerKind: r.trigger_kind,
             createdAt: r.created_at,
             startedAt: r.started_at ?? null,
@@ -219,6 +229,7 @@ export function memoryAgentRuns(tables: MemoryTables): AgentRunStore {
         ? {
             id: row.id,
             status: row.status,
+            title: row.title ?? null,
             triggerKind: row.trigger_kind,
             triggerId: row.trigger_id,
             initialState: row.initial_state,
@@ -633,6 +644,15 @@ export function memoryAgentRuns(tables: MemoryTables): AgentRunStore {
         ...executionColumns(patch),
         updated_at: new Date(),
       });
+    },
+    async nameIfUnnamed(wanted, title) {
+      const id = wanted;
+      return (
+        tables.update('agent_runs', (r) => r.id === id && (r.title ?? null) === null, {
+          title,
+          updated_at: new Date(),
+        }).length > 0
+      );
     },
     async findCancelState(wanted) {
       const id = wanted;

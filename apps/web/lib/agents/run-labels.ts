@@ -50,6 +50,8 @@ export function statusLabel(status: string, errorKind?: string | null): string {
   // A run parked for its owner's sign-in waits on nothing the owner can
   // click: say what it waits for instead of "Waiting for you".
   if (status === 'waiting' && errorKind === 'needs-sign-in') return 'Paused: sign in';
+  // Nor does one that asked a teammate and waits for its answer.
+  if (status === 'waiting' && errorKind === 'awaiting-teammate') return 'Waiting for a teammate';
   const named = canceledAs(status, errorKind);
   if (named) return named;
   return (
@@ -122,6 +124,10 @@ export function errorSummary(errorKind: string): string {
     // (docs/delegate-key-design.md); their next sign-in re-queues the run.
     case 'needs-sign-in':
       return 'Paused until you sign in';
+    // Parked on the answer of a bot it handed part of the task to; the
+    // pill says so, and the run goes on when that bot has answered.
+    case 'awaiting-teammate':
+      return 'Waiting for a teammate’s answer';
     // Closed out from under a stuck run (force-halt.ts): by its owner or a
     // grantee from the run pages, or by an operator from admin oversight.
     case 'force_halted':

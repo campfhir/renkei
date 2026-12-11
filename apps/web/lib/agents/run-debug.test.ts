@@ -11,6 +11,7 @@ function fixtureRun(): RunDetail {
   return {
     id: 'run-1',
     status: 'failed',
+    title: null,
     triggerKind: 'event',
     errorKind: 'agent_failed',
     error: 'Could not file the request: the project rejected it.',

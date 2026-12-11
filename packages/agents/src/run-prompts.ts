@@ -154,6 +154,13 @@ export const FINISH_RUN_DEF: PromptToolDef = {
         description:
           'With "nothing_to_do": true ends without notifying anyone or starting chained bots.',
       },
+      title: {
+        type: 'string',
+        description:
+          'Optional: a few plain words naming what this task was, e.g. "Replied to three ' +
+          'customer emails". It is the name the owner sees in their list of tasks, and is ' +
+          'kept only when the task has no name yet.',
+      },
     },
     required: ['outcome', 'summary'],
   },
@@ -448,7 +455,7 @@ export const HAND_TO_TEAMMATE_DEF: PromptToolDef = {
   description:
     'Hand a part of the task that belongs to another bot over to it — one of the teammates listed under "Your teammates". ' +
     'Use it when a teammate’s area covers something yours does not (it has the tools or the knowledge), not to pass on work you can do yourself. ' +
-    'The teammate works in the background with its own tools and approvals and answers the person directly; you do not get its answer back, so do not wait for it — say in your own reply what you handed to whom. ' +
+    'The teammate works with its own tools and approvals. Say who its answer is for with "reply_to": "person" (the default) when the teammate’s answer is itself what the person needs — it answers them directly, you do not see it and do not wait, so say in your own reply what you handed to whom; "me" when you need its answer to finish your own part — you wait, and its answer comes back as this call’s result. ' +
     'It sees nothing of your task but what you write in "task": give it the goal, the specifics (ids, names, dates) and what a good answer contains. ' +
     `Free: it never counts against your tool budget. A run may hand over at most ${MAX_HANDOFFS_PER_RUN} tasks.`,
   inputSchema: {
@@ -462,18 +469,34 @@ export const HAND_TO_TEAMMATE_DEF: PromptToolDef = {
         type: 'string',
         description: `What the teammate should do, complete on its own (at most ${HANDOFF_TASK_CHARS.toLocaleString('en-US')} characters).`,
       },
+      reply_to: {
+        type: 'string',
+        enum: ['person', 'me'],
+        description:
+          'Who the teammate’s answer goes to: "person" (default) or "me" to wait for it and carry on with it.',
+      },
     },
     required: ['teammate', 'task'],
   },
 };
 
-/** A `hand_to_teammate` call's arguments, or null when it names no teammate or holds no task. */
-export function handOffArgsOf(input: unknown): { teammate: string; task: string } | null {
+/** Who a handed-over task's answer goes to: the person, or the bot that handed it over. */
+export type HandOffReplyTo = 'person' | 'me';
+
+/**
+ * A `hand_to_teammate` call's arguments, or null when it names no teammate
+ * or holds no task. The answer goes to the person unless the call says "me".
+ */
+export function handOffArgsOf(
+  input: unknown
+): { teammate: string; task: string; replyTo: HandOffReplyTo } | null {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
-  const record: { teammate?: unknown; task?: unknown } = input;
+  const record: { teammate?: unknown; task?: unknown; reply_to?: unknown } = input;
   const teammate = typeof record.teammate === 'string' ? record.teammate.trim() : '';
   const task = typeof record.task === 'string' ? record.task.trim() : '';
-  return teammate && task ? { teammate, task } : null;
+  return teammate && task
+    ? { teammate, task, replyTo: record.reply_to === 'me' ? 'me' : 'person' }
+    : null;
 }
 
 /** One teammate as the system prompt lists it. */
@@ -503,7 +526,8 @@ export function teammatesText(teammates: readonly TeammateLine[]): string {
  */
 export const HANDED_OVER_TEXT =
   'A teammate bot handed you part of its task — trigger.task is what it asks, trigger.handedBy which bot it is. ' +
-  'Do it with your tools as you would any run, within your own instructions and guardrails; your finish_run `result` is the record of what you found or did';
+  'Do it with your tools as you would any run, within your own instructions and guardrails; your finish_run `result` is the record of what you found or did. ' +
+  'When trigger.replyTo names a bot, that bot is waiting for your result to carry on: write it for the bot, complete on its own';
 
 /** The platform's own tools — answered by the engine, never by the gateway, never billed. */
 export const BUILTIN_TOOL_NAMES: readonly string[] = [

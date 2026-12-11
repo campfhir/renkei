@@ -1,9 +1,13 @@
 /**
  * The words a person reads about a bot's work. Inside, a bot has runs
  * started by triggers; to the person it has tasks, and things it watches.
- * A task has no title of its own — what it was asked and what it answered
- * are sealed with its owner's key — so a task is named by how it reached
- * the bot, and the page adds when.
+ * A task has a name, a few plain words stored in the clear ("Reply to
+ * Acme about the invoice"): what it was asked in a chat, an email's
+ * subject, a meeting's topic, or what the bot called it when it finished.
+ * What it was asked in full and what it answered stay sealed with its
+ * owner's key. A task nothing has named (every task from before names,
+ * and one started by hand or by a schedule until the bot finishes it) is
+ * named by how it reached the bot, and the page adds when.
  *
  * Pure; shared by the bots list, a bot's page and the chat.
  */
@@ -26,6 +30,26 @@ export function taskSource(triggerKind: string): string {
     default:
       return 'Started';
   }
+}
+
+/** What a screen calls a task, and the smaller line under that. */
+export interface TaskName {
+  /** The task's own name, or how it reached the bot when it has none. */
+  name: string;
+  /** How it reached the bot, when the name above is its own; else null. */
+  source: string | null;
+}
+
+/**
+ * The one rule for naming a task on a screen: its title when it has one,
+ * with how it reached the bot as the small second line; without a title,
+ * how it reached the bot is the name and there is no second line. A title
+ * of only white space counts as none.
+ */
+export function taskName(title: string | null | undefined, triggerKind: string): TaskName {
+  const own = title?.trim();
+  const source = taskSource(triggerKind);
+  return own ? { name: own, source } : { name: source, source: null };
 }
 
 /**

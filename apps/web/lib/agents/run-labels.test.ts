@@ -84,4 +84,9 @@ describe('a run halted while stuck', () => {
     expect(statusNote('failed', 'timeout')).toBe('Used its active time');
     expect(statusNote('succeeded', null)).toBeNull();
   });
+
+  it('a task waiting on a teammate says so, not that it waits for you', () => {
+    expect(statusLabel('waiting', 'awaiting-teammate')).toBe('Waiting for a teammate');
+    expect(statusLabel('waiting')).toBe('Waiting for you');
+  });
 });

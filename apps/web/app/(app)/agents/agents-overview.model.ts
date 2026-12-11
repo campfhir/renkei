@@ -4,7 +4,10 @@
  * and whether any of it looks stuck. From that come the page's two top
  * pieces: the "Waiting for you" strip (one line per bot with a task that
  * waits on a person's go-ahead) and "Working now" (only the bots with
- * something live, the ones needing attention first). A pure projection of
+ * something live, the ones needing attention first). A bot with one task
+ * in a state says that task by name when it has one ("Working on “Reply
+ * to Acme”"); with several, or one nothing has named, it counts them. A
+ * pure projection of
  * the bots and their live-run counts (runs-view.ts listLiveRunCounts); the
  * page passes the clock in.
  *
@@ -47,6 +50,8 @@ export interface OverviewRow {
    * "Free" when it has nothing live.
    */
   doing: string;
+  /** The name of its one waiting task, when it has exactly one and it is named. */
+  waitingName: string | null;
   /** How long its oldest live task has existed ("2 d"), or null when idle. */
   oldestAge: string | null;
   /** The task list to open, filtered to what the state is about. */
@@ -57,7 +62,10 @@ export interface OverviewRow {
 export interface WaitingLine {
   agentId: string;
   name: string;
-  /** What follows the name: "needs your go-ahead on 2 tasks". */
+  /**
+   * What follows the name: "needs your go-ahead on 2 tasks", or on the
+   * one task by name, "needs your go-ahead on “Chase the invoice”".
+   */
   needs: string;
   /** The bot's waiting tasks. */
   href: string;
@@ -89,6 +97,15 @@ export function ageWords(ms: number): string {
   return `${Math.floor(hours / 24)} d`;
 }
 
+/**
+ * The name of the one task these counts stand for: only when there is
+ * exactly one (the oldest is then that one) and something has named it.
+ */
+function onlyTaskName(count: LiveRunCount | undefined): string | null {
+  if (!count || count.count !== 1) return null;
+  return count.oldestTitle?.trim() || null;
+}
+
 function rowFor(agent: OverviewAgent, counts: LiveRunCount[], nowMs: number): OverviewRow {
   const of = (status: LiveRunCount['status']) => counts.find((c) => c.status === status);
   const queued = of('queued');
@@ -109,8 +126,9 @@ function rowFor(agent: OverviewAgent, counts: LiveRunCount[], nowMs: number): Ov
           : 'idle';
 
   // What it is on first, then what is behind that, then what waits on a person.
+  const runningName = onlyTaskName(running);
   const parts = [
-    running ? `Working on ${taskCount(running.count)}` : null,
+    running ? `Working on ${runningName ? `“${runningName}”` : taskCount(running.count)}` : null,
     queued ? `${queued.count} up next` : null,
     waiting ? `${waiting.count} waiting for you` : null,
   ].filter((part): part is string => part !== null);
@@ -138,6 +156,7 @@ function rowFor(agent: OverviewAgent, counts: LiveRunCount[], nowMs: number): Ov
     waiting: waiting?.count ?? 0,
     state,
     doing: parts.length > 0 ? parts.join(' · ') : 'Free',
+    waitingName: onlyTaskName(waiting),
     oldestAge: ages.length > 0 ? ageWords(Math.max(...ages)) : null,
     href,
   };
@@ -203,7 +222,9 @@ export function waitingLines(overview: Overview): WaitingLine[] {
     .map((row) => ({
       agentId: row.agentId,
       name: row.name,
-      needs: `needs your go-ahead on ${taskCount(row.waiting)}`,
+      needs: `needs your go-ahead on ${
+        row.waitingName ? `“${row.waitingName}”` : taskCount(row.waiting)
+      }`,
       href: `/agents/${row.agentId}/runs?status=waiting`,
     }));
 }

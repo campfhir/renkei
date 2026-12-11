@@ -49,6 +49,13 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-11',
     entries: [
       {
+        kind: 'changed',
+        title:
+          "Tasks have names, a bot can wait for a teammate's answer, and what a bot may do is a grid of connector cards",
+        detail:
+          "A task now has a name you can read: what you asked in the chat, the email's subject or the meeting's topic where there is one, and otherwise a few words the bot writes when it finishes. A bot handing part of a task to a teammate now says who the answer is for: you, or itself, in which case it waits for the answer and carries on with it. What it may do shows each connector as a card, two to a row on a wide screen and one on a phone, with the bot's own connectors first, Be more exact in a dialog, and the connectors its job calls for suggested at the top.",
+      },
+      {
         kind: 'added',
         title: 'Bots work like teammates: message one, add it to a chat, and let it hand work on',
         detail:

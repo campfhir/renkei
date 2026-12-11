@@ -168,7 +168,7 @@ export default function OrgQueueTable({
         <span className="shrink-0">{statusCell(row)}</span>
       </span>
       <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-        {row.owner} · {row.age} · via {row.triggerKind}
+        {row.owner} · {row.age} · {row.taskLine}
       </span>
     </span>
   );
@@ -303,8 +303,8 @@ export default function OrgQueueTable({
                       {row.agentName}
                     </Link>
                   )}
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    via {row.triggerKind}
+                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+                    {row.taskLine}
                   </span>
                 </td>
                 <td className="truncate px-3 py-2 text-gray-600 dark:text-gray-400">{row.owner}</td>

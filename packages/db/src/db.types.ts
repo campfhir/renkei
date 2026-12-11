@@ -253,6 +253,7 @@ export interface AgentRuns {
   resumed_by: string | null;
   started_at: Timestamp | null;
   status: Generated<string>;
+  title: string | null;
   trigger_id: string | null;
   trigger_kind: string;
   triggered_by_subject: string | null;

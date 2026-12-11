@@ -21,9 +21,17 @@ function live(
   agentId: string,
   status: LiveRunCount['status'],
   count: number,
-  ageMs: number
+  ageMs: number,
+  oldestTitle: string | null = null
 ): LiveRunCount {
-  return { agentId, status, count, oldestCreatedAt: ago(ageMs) };
+  return {
+    agentId,
+    status,
+    count,
+    oldestCreatedAt: ago(ageMs),
+    oldestTitle,
+    oldestTriggerKind: 'manual',
+  };
 }
 
 describe('the bots overview', () => {
@@ -137,6 +145,27 @@ describe('Working now', () => {
     expect(rows[0]).toMatchObject({ doing: 'Working on 1 task · 2 up next', oldestAge: '12 min' });
   });
 
+  it('says the one task a bot is working on by name, when it has one', () => {
+    const { rows } = overviewOf(
+      [agent('a', 'Triage')],
+      [
+        live('a', 'running', 1, 12 * MIN, 'Reply to Acme about the invoice'),
+        live('a', 'queued', 2, 5 * MIN, 'Not said: these are only counted'),
+      ],
+      NOW
+    );
+    expect(rows[0]?.doing).toBe('Working on “Reply to Acme about the invoice” · 2 up next');
+  });
+
+  it('counts the tasks a bot is working on when there are several, named or not', () => {
+    const { rows } = overviewOf(
+      [agent('a', 'Triage')],
+      [live('a', 'running', 2, 12 * MIN, 'The older of the two')],
+      NOW
+    );
+    expect(rows[0]?.doing).toBe('Working on 2 tasks');
+  });
+
   it('lists only the bots with something live, the ones needing attention first', () => {
     const overview = overviewOf(
       [agent('1', 'Idle one'), agent('2', 'Busy one'), agent('3', 'Stuck one')],
@@ -196,6 +225,21 @@ describe('the "Waiting for you" strip', () => {
         needs: 'needs your go-ahead on 3 tasks',
         href: '/agents/b/runs?status=waiting',
       },
+    ]);
+  });
+
+  it('names the one task a bot waits on, and counts them when there are several', () => {
+    const overview = overviewOf(
+      [agent('a', 'Follow-ups'), agent('b', 'Morning mail')],
+      [
+        live('a', 'waiting', 1, 5 * MIN, 'Chase the invoice'),
+        live('b', 'waiting', 3, 5 * MIN, 'The oldest of three'),
+      ],
+      NOW
+    );
+    expect(waitingLines(overview).map((line) => line.needs)).toEqual([
+      'needs your go-ahead on “Chase the invoice”',
+      'needs your go-ahead on 3 tasks',
     ]);
   });
 

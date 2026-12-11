@@ -15,6 +15,7 @@ import { loadKeyring } from '@renkei/crypto';
 import { sendPush } from '@renkei/notifications';
 import type { FinalizedRun } from './engine';
 import { logger } from './logger';
+import { HANDBACK_CALL } from './teammates';
 
 /** What the headline says the agent did, by how the run ended. */
 export function chatAskHeadline(agentName: string, chatTitle: string, status: string): string {
@@ -32,6 +33,9 @@ export async function notifyChatAsker(run: FinalizedRun): Promise<boolean> {
   const store = getDataStore();
   const ask = await store.chatAgents.findAskByRun(run.runId);
   if (!ask || run.status === 'canceled') return true;
+  // An answer a bot is waiting for goes to that bot, not to the person:
+  // they hear from the bot that asked, when it replies.
+  if (ask.toolUseId.startsWith(HANDBACK_CALL)) return true;
   const agent = await agentAttrs(run.agentId);
   try {
     const chat = await store.chats.get(ask.chatId);

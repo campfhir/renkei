@@ -216,6 +216,9 @@ export async function askAgent(input: {
   return { ok: true, runId: result.val.runId, agentName: agent.name };
 }
 
+/** The call id the worker keeps a hand-off under when its answer goes back to the bot (worker-agents teammates.ts). */
+const HANDBACK_CALL = 'handback:';
+
 /**
  * One ask, read: the run's state and, once it has one, the agent's reply,
  * with what it handed on to other bots in the chat (one level: a
@@ -223,18 +226,29 @@ export async function askAgent(input: {
  */
 export async function readAsk(
   ask: ChatAgentAskRecord,
-  withHandoffs = true
+  withHandoffs = true,
+  /** For a hand-off: the bot that handed the task over. */
+  handedBy: string | null = null
 ): Promise<AgentAskView | null> {
   const store = getDataStore();
   const found = await store.agents.find(ask.agentId);
   if (!found) return null;
   const run = await getRunForOwner(found.ownerSubject, ask.agentId, ask.runId);
   if (!run) return null;
-  const { phase, status } = askPhaseOf(run.status, run.errorKind, found.name);
+  const read = askPhaseOf(run.status, run.errorKind, found.name);
+  const phase = read.phase;
+  // A hand-off whose answer went back to the bot that asked (the worker
+  // keeps it under a `handback:` call) says who it answered.
+  const status =
+    handedBy && phase === 'replied' && ask.toolUseId.startsWith(HANDBACK_CALL)
+      ? `${found.name} answered ${handedBy}`
+      : read.status;
   const handoffs = withHandoffs
     ? (
         await Promise.all(
-          (await store.chatAgents.listHandoffs(ask.runId)).map((handoff) => readAsk(handoff, false))
+          (await store.chatAgents.listHandoffs(ask.runId)).map((handoff) =>
+            readAsk(handoff, false, found.name)
+          )
         )
       ).flatMap((view) => (view ? [view] : []))
     : [];

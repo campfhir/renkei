@@ -196,6 +196,13 @@ export {
 } from './ask-questions';
 
 export {
+  TASK_TITLE_MAX_CHARS,
+  cleanTaskTitle,
+  taskTitleOf,
+  type TaskTitleInput,
+} from './task-title';
+
+export {
   RUN_COMPACTION_SYSTEM,
   RUN_KEEP_RECENT_TURNS,
   RUN_SUMMARY_MAX_CHARS,

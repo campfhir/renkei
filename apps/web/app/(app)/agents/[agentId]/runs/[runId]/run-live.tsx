@@ -28,7 +28,7 @@ import HaltButton from '../halt-button';
 import { isStuckRun } from '@/lib/agents/stuck';
 import { renderRunDebugMarkdown } from '@/lib/agents/run-debug';
 import { isRunSettled } from '@/lib/agents/run-labels';
-import { taskSource } from '@/lib/bots/task-words';
+import { taskName } from '@/lib/bots/task-words';
 import type { OwnerRunPageData } from '@/lib/agents/run-page-data';
 import { clientLogger } from '@/lib/client-logger';
 
@@ -82,15 +82,20 @@ export default function RunLive({
   const { run, pauseCard, questionForm } = data;
   // The batch an approval card waits on is the latest one still proposed.
   const pendingBatch = [...run.batches].reverse().find((batch) => batch.status === 'proposed');
+  // The heading is the task's own name; a task nothing has named is "Task",
+  // and the small line beside it says how it reached the bot either way.
+  const named = taskName(run.title, run.triggerKind);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <BackLink href={`/agents/${agentId}/runs`} label={`Everything “${agentName}” looked at`} />
-        <h1 className="text-xl font-bold">Task</h1>
+        <h1 className="min-w-0 break-words text-xl font-bold">
+          {named.source ? named.name : 'Task'}
+        </h1>
         <StatusPill status={run.status} errorKind={run.errorKind} />
         <span className="text-sm text-gray-500">
-          {taskSource(run.triggerKind)} · <LocalTime at={run.createdAt} />
+          {named.source ?? named.name} · <LocalTime at={run.createdAt} />
         </span>
         {/* Offered on EVERY run, not only failed ones. An agent that
             "misbehaved" has usually succeeded at doing the wrong thing, and

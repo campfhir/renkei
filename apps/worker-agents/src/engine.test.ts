@@ -1005,6 +1005,21 @@ maybe('bot run engine', () => {
     expect(llm.requests).toHaveLength(1);
   });
 
+  it('takes the name the bot gives a task as it finishes, when the task has none', async () => {
+    const { runId } = await seedRun();
+    const h = harness(stubLlm(() => finish('done', { title: '  Triaged   PROJ-42\nand more' })));
+    await h.handler({ payload: { runId } });
+    expect((await runOf(runId)).title).toBe('Triaged PROJ-42');
+  });
+
+  it('keeps the name a task already has, whatever the bot calls it', async () => {
+    const { runId } = await seedRun();
+    await getDataStore().agentRuns.nameIfUnnamed(runId, 'PROJ-42 is broken');
+    const h = harness(stubLlm(() => finish('done', { title: 'Something else' })));
+    await h.handler({ payload: { runId } });
+    expect((await runOf(runId)).title).toBe('PROJ-42 is broken');
+  });
+
   it('parks a run whose owner has no key delegation', async () => {
     const { runId } = await seedRun();
     ownerDelegated = false;

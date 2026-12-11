@@ -18,7 +18,7 @@ import { RunTimeline, StatusPill } from '../../../../../agents/run-timeline';
 import RunActivitySection from '../../../../../agents/run-activity';
 import { renderRunDebugMarkdown } from '@/lib/agents/run-debug';
 import { isRunSettled } from '@/lib/agents/run-labels';
-import { taskSource } from '@/lib/bots/task-words';
+import { taskName } from '@/lib/bots/task-words';
 import type { RunDetail } from '@/lib/agents/runs-view';
 import ForceHaltButton from './force-halt-button';
 import { clientLogger } from '@/lib/client-logger';
@@ -53,14 +53,19 @@ export default function AdminRunLive({
     return () => source.close();
   }, [agentId, runId, initialRun.status]);
 
+  // As on the owner's page: the task's own name, or "Task" when it has none.
+  const named = taskName(run.title, run.triggerKind);
+
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <BackLink href={`/admin/agents/${agentId}/runs`} label="Tasks" />
-        <h1 className="text-xl font-bold">Task</h1>
+        <h1 className="min-w-0 break-words text-xl font-bold">
+          {named.source ? named.name : 'Task'}
+        </h1>
         <StatusPill status={run.status} />
         <span className="text-sm text-gray-500">
-          {taskSource(run.triggerKind)} · <LocalTime at={run.createdAt} />
+          {named.source ?? named.name} · <LocalTime at={run.createdAt} />
         </span>
         {/* Offered on every run. The content inside is already redacted at
             the query seam for this audience — a succeeded run's attempts and

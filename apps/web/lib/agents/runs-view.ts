@@ -38,6 +38,12 @@ import { unavailableReasonOf } from '@/lib/chat/chat-keys';
 export interface RunSummary {
   id: string;
   status: string;
+  /**
+   * The task's name, a few plain words stored in the clear; null when
+   * nothing has named it. Screens show it through taskName
+   * (lib/bots/task-words.ts), for every audience.
+   */
+  title: string | null;
   triggerKind: string;
   errorKind: string | null;
   error: string | null;
@@ -127,6 +133,7 @@ function summaryOf(row: RunSummaryRecord): RunSummary {
   return {
     id: row.id,
     status: row.status,
+    title: row.title,
     triggerKind: row.triggerKind,
     errorKind: row.errorKind,
     error: row.error,
@@ -207,6 +214,9 @@ export interface LiveRunCount {
   status: 'queued' | 'running' | 'waiting';
   count: number;
   oldestCreatedAt: string;
+  /** The oldest of them, for a line that names one task: its title and how it was started. */
+  oldestTitle: string | null;
+  oldestTriggerKind: string;
 }
 
 function isLiveStatus(status: string): status is LiveRunCount['status'] {
@@ -215,8 +225,8 @@ function isLiveStatus(status: string): status is LiveRunCount['status'] {
 
 /**
  * The live runs of these agents, per agent and status — the agents page's
- * overview of what is in flight. Content-free (counts and times), so it is
- * the same for every audience; the CALLER passes only agents it has already
+ * overview of what is in flight. Content-free (counts, times and the oldest
+ * task's name, which is not sealed), so it is the same for every audience; the CALLER passes only agents it has already
  * resolved access to (the viewer's own, and those shared with them).
  */
 export async function listLiveRunCounts(agentIds: readonly string[]): Promise<LiveRunCount[]> {
@@ -231,6 +241,8 @@ export async function listLiveRunCounts(agentIds: readonly string[]): Promise<Li
             status: row.status,
             count: row.count,
             oldestCreatedAt: row.oldestCreatedAt.toISOString(),
+            oldestTitle: row.oldestTitle,
+            oldestTriggerKind: row.oldestTriggerKind,
           },
         ]
       : []

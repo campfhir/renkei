@@ -15,7 +15,7 @@ import { invalidateSettingsCache } from '@renkei/settings';
 import { agentDefinitionOf } from '@renkei/agents';
 import { createAgentRun } from '@renkei/agents/runs';
 import { ok } from '@campfhir/safe-functions/helpers';
-import { handToTeammate, loadRunTeam } from './teammates';
+import { HANDBACK_CALL, handToTeammate, loadRunTeam } from './teammates';
 
 const ADA = 'ada';
 const GRACE = 'grace';
@@ -123,7 +123,7 @@ describe('a bot’s teammates', () => {
       id: randomUUID(),
       agentId: shared,
       granteeSubject: ADA,
-      grantedBy: GRACE,
+      ownerSubject: GRACE,
       expiresAt: null,
     });
     const { run } = await askedInChat(triage, [triage, shared]);
@@ -155,6 +155,7 @@ describe('a bot’s teammates', () => {
       team,
       teammateId: scheduler,
       task: 'Find a slot on Thursday.',
+      replyTo: 'person',
       toolUseId: 'use-1',
     });
     expect(outcome.ok).toBe(true);
@@ -171,10 +172,34 @@ describe('a bot’s teammates', () => {
       team,
       teammateId: scheduler,
       task: 'Find a slot on Thursday.',
+      replyTo: 'person',
       toolUseId: 'use-1',
     });
     expect(enqueued).toBe(before + 1);
     expect(await store.chatAgents.listHandoffs(run.id)).toHaveLength(1);
+  });
+
+  it('a hand-off whose answer comes back names the task to wait on, and tells the teammate who it answers', async () => {
+    const triage = await bot(ADA, 'Triage');
+    const scheduler = await bot(ADA, 'Scheduler');
+    const { run } = await askedInChat(triage, [triage, scheduler]);
+    const outcome = await handToTeammate({
+      producer,
+      run,
+      agentName: 'Triage',
+      team: await loadRunTeam(run, []),
+      teammateId: scheduler,
+      task: 'Which slots are free on Thursday?',
+      replyTo: 'me',
+      toolUseId: 'use-1',
+    });
+    if (!('runId' in outcome)) throw new Error(outcome.text);
+    const [handoff] = await store.chatAgents.listHandoffs(run.id);
+    // Kept beside the chat under its own kind of call: nobody is told when it answers.
+    expect(handoff.runId).toBe(outcome.runId);
+    expect(handoff.toolUseId).toBe(`${HANDBACK_CALL}use-1`);
+    const theirs = await store.agentRuns.findForExecution(outcome.runId);
+    expect(JSON.stringify(theirs?.initialState)).toContain('waiting for your answer');
   });
 
   it('a teammate cannot hand the task back to a bot already in the chain', async () => {
@@ -188,6 +213,7 @@ describe('a bot’s teammates', () => {
       team: await loadRunTeam(run, []),
       teammateId: scheduler,
       task: 'Find a slot.',
+      replyTo: 'person',
       toolUseId: 'use-1',
     });
     const [handoff] = await store.chatAgents.listHandoffs(run.id);
@@ -199,6 +225,7 @@ describe('a bot’s teammates', () => {
       team: await loadRunTeam(schedulerRun, []),
       teammateId: triage,
       task: 'Over to you again.',
+      replyTo: 'person',
       toolUseId: 'use-2',
     });
     expect(back.ok).toBe(false);
@@ -217,6 +244,7 @@ describe('a bot’s teammates', () => {
       team: await loadRunTeam(run, []),
       teammateId: outsider,
       task: 'Do this.',
+      replyTo: 'person',
       toolUseId: 'use-1',
     });
     expect(outcome.ok).toBe(false);

@@ -106,3 +106,58 @@ describe('createAgentRun under a token limit', () => {
     expect(result.ok ? null : result.err.type).toBe('TOKEN_LIMIT');
   });
 });
+
+describe('createAgentRun names the task', () => {
+  let store: MemoryDataStore;
+  const producer: QueueProducer = { enqueue: async () => ok() };
+
+  async function titleOf(
+    input: Pick<Parameters<typeof createAgentRun>[1], 'triggerKind' | 'initialState' | 'title'>
+  ) {
+    const result = await createAgentRun(producer, {
+      agentId: AGENT,
+      ownerSubject: 'ann',
+      definition: { instructions: 'Do the thing.', tools: [] },
+      llmModelId: MODEL,
+      triggerId: null,
+      ...input,
+    });
+    if (!result.ok) throw new Error(result.err.type);
+    return (await store.agentRuns.findForExecution(result.val.runId))?.title;
+  }
+
+  beforeEach(() => {
+    store = createMemoryDataStore();
+    registerDataStore(store);
+    invalidateSettingsCache();
+  });
+  afterEach(() => {
+    resetDataStore();
+    invalidateSettingsCache();
+  });
+
+  it('a task asked in a chat is named by what was asked', async () => {
+    expect(
+      await titleOf({
+        triggerKind: 'chat',
+        initialState: { message: 'Find the Acme contract\nand say when it renews.' },
+      })
+    ).toBe('Find the Acme contract');
+  });
+
+  it('a name the caller gives wins, tidied to one line', async () => {
+    expect(
+      await titleOf({
+        triggerKind: 'chat',
+        initialState: { message: 'Find the Acme contract' },
+        title: '  Acme   renewal\n',
+      })
+    ).toBe('Acme renewal');
+  });
+
+  it('a task started on a schedule has no name yet', async () => {
+    expect(
+      await titleOf({ triggerKind: 'schedule', initialState: { scheduledFor: 'now' } })
+    ).toBeNull();
+  });
+});

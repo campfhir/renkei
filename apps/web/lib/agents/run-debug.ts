@@ -228,6 +228,7 @@ export function renderRunDebugMarkdown(agentName: string, run: RunDetail): strin
     `# Bot run debug: ${agentName}`,
     '',
     `- Run id: ${run.id}`,
+    ...(run.title ? [`- Task: ${run.title}`] : []),
     `- Status: ${statusLabel(run.status)}`,
     `- Trigger: ${run.triggerKind}`,
     `- Created: ${run.createdAt}`,

@@ -1,8 +1,8 @@
 /**
- * The Tasks tab of a bot's page: its latest tasks, newest first. A task
- * has no title of its own (what it was asked is sealed with its owner's
- * key), so a row says how the task reached the bot and when, with where it
- * stands; the whole row opens the task.
+ * The Tasks tab of a bot's page: its latest tasks, newest first. A row
+ * says the task's name, then how it reached the bot and when, with where
+ * it stands; a task nothing has named is called by how it reached the bot
+ * (taskName, lib/bots/task-words.ts). The whole row opens the task.
  *
  * What the bot looked at and found nothing to do in is not listed. One
  * quiet line over the list counts it and leads to the full history,
@@ -14,7 +14,7 @@ import React from 'react';
 import Link from 'next/link';
 import LocalTime from '@/components/local-time';
 import { errorSummary } from '@/lib/agents/run-labels';
-import { taskSource } from '@/lib/bots/task-words';
+import { taskName } from '@/lib/bots/task-words';
 import type { RunSummary } from '@/lib/agents/runs-view';
 import { cardClass } from '@renkei/ui';
 import { StatusPill } from '../run-timeline';
@@ -45,28 +45,32 @@ export default function TasksList({
         <p className="text-sm text-gray-500 dark:text-gray-400">{NO_TASKS}</p>
       ) : (
         <ul className="divide-y divide-gray-200 dark:divide-gray-800">
-          {view.rows.map((run) => (
-            <li key={run.id}>
-              <Link
-                href={`${history}/${run.id}`}
-                className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 hover:bg-gray-50 dark:hover:bg-gray-900"
-              >
-                <span className="min-w-0 flex-1 basis-48">
-                  <span className="block text-sm font-semibold">{taskSource(run.triggerKind)}</span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    <LocalTime at={run.createdAt} />
-                    {run.status === 'failed' && run.errorKind ? (
-                      <span className="text-red-600 dark:text-red-400">
-                        {' · '}
-                        {errorSummary(run.errorKind)}
-                      </span>
-                    ) : null}
+          {view.rows.map((run) => {
+            const named = taskName(run.title, run.triggerKind);
+            return (
+              <li key={run.id}>
+                <Link
+                  href={`${history}/${run.id}`}
+                  className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 hover:bg-gray-50 dark:hover:bg-gray-900"
+                >
+                  <span className="min-w-0 flex-1 basis-48">
+                    <span className="block truncate text-sm font-semibold">{named.name}</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      {named.source ? `${named.source} · ` : null}
+                      <LocalTime at={run.createdAt} />
+                      {run.status === 'failed' && run.errorKind ? (
+                        <span className="text-red-600 dark:text-red-400">
+                          {' · '}
+                          {errorSummary(run.errorKind)}
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
-                </span>
-                <StatusPill status={run.status} errorKind={run.errorKind} />
-              </Link>
-            </li>
-          ))}
+                  <StatusPill status={run.status} errorKind={run.errorKind} />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
 

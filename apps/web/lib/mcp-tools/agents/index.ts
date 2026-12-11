@@ -1138,6 +1138,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           '',
           `- ${run.status} · via ${run.triggerKind} · ${run.createdAt}${duration}`,
           `  runId: ${run.id}`,
+          ...(run.title ? [`  task: ${run.title}`] : []),
           ...(tokens ? [`  ${runTokenLine(tokens)}`] : []),
           ...(approval
             ? ['  Waiting on you:', ...approvalLines(approval, now).map((line) => `  ${line}`)]

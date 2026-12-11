@@ -20,6 +20,8 @@ export interface OrgQueueRun {
   ownerSubject: string;
   ownerEmail: string | null;
   status: string;
+  /** The task's name, null when nothing has named it. */
+  title: string | null;
   triggerKind: string;
   createdAt: string;
   startedAt: string | null;
@@ -35,6 +37,12 @@ export interface OrgQueueRow {
   owner: string;
   status: string;
   triggerKind: string;
+  /**
+   * The small line under the bot's name: the task's name when it has one,
+   * then what started it ("Chase the invoice · via schedule", or only
+   * "via schedule").
+   */
+  taskLine: string;
   createdAt: string;
   /** "3 h in queue", "running 12 min", "waiting 2 d". */
   age: string;
@@ -79,6 +87,9 @@ export function queueRows(runs: readonly OrgQueueRun[], nowMs: number): OrgQueue
     owner: run.ownerEmail ?? run.ownerSubject,
     status: run.status,
     triggerKind: run.triggerKind,
+    taskLine: [run.title?.trim() || null, `via ${run.triggerKind}`]
+      .filter((part) => part !== null)
+      .join(' · '),
     createdAt: run.createdAt,
     age: ageOf(run, nowMs),
     stuck: isStuckRun(run, nowMs),

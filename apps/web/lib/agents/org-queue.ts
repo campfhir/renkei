@@ -24,6 +24,8 @@ export interface OrgQueueRunView {
   ownerSubject: string;
   ownerEmail: string | null;
   status: string;
+  /** The task's name, null when it has none. */
+  title: string | null;
   triggerKind: string;
   createdAt: string;
   startedAt: string | null;
@@ -47,6 +49,7 @@ export async function listOrgQueue(options: {
     ownerSubject: row.ownerSubject,
     ownerEmail: row.ownerEmail,
     status: row.status,
+    title: row.title,
     triggerKind: row.triggerKind,
     createdAt: row.createdAt.toISOString(),
     startedAt: iso(row.startedAt),

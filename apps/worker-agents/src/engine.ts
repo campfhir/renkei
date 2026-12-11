@@ -61,6 +61,7 @@ import {
   weekdayOf,
   sealedDetailOf,
   splitDetailForSealing,
+  cleanTaskTitle,
   TIME_UNITS,
   type ActionBatchStatus,
   type AgentDefinition,
@@ -147,7 +148,7 @@ import {
 } from '@renkei/agents/memory';
 import { recordAgentRunOutcome, recordLlmCall } from '@renkei/agents/runs';
 import { logger, secure } from './logger';
-import { handToTeammate, loadRunTeam, type RunTeam } from './teammates';
+import { AWAITING_TEAMMATE, handToTeammate, loadRunTeam, type RunTeam } from './teammates';
 import { isRecord } from '@renkei/guards';
 
 /** The step_id every turn row carries: a run has turns, not steps. */
@@ -165,6 +166,15 @@ const TOKEN_SLACK_SECONDS = 15 * 60;
 const MAX_CHAIN_WALK = 10;
 /** Model turns in a row that call no tool before the run is ended as stuck. */
 const MAX_IDLE_TURNS = 3;
+/**
+ * How long a bot waits for the teammate it asked to answer it. Under the
+ * hour after which the approval sweep re-drives a waiting run that has no
+ * card, so a wait on a teammate ends by its own deadline first.
+ */
+const TEAMMATE_WAIT_MS = 50 * 60_000;
+/** The statuses a teammate's run ends in. */
+const TEAMMATE_ENDED = ['succeeded', 'failed', 'stopped', 'canceled'];
+
 /** What a turn opens with after a reply that called no tool. */
 const IDLE_NUDGE =
   'Use your tools to make progress, stage the changes that are needed, or call finish_run if you are done.';
@@ -275,7 +285,9 @@ type Pause =
       message: string;
       form: FormNode[];
       timeoutHours?: number;
-    };
+    }
+  /** Waiting for the teammate's run `runId` to end; its result is the call's answer. */
+  | { kind: 'handoff'; toolUseId: string; runId: string; teammate: string };
 
 /** A turn row's detail, opened. */
 interface TurnDetail {
@@ -488,6 +500,8 @@ function finishArgsOf(input: unknown): {
   summary: string;
   result: string | null;
   quiet: boolean;
+  /** What the agent calls this task, tidied; kept only when the task has no name yet. */
+  title: string | null;
 } | null {
   const args = argsOf(input);
   const outcome = args.outcome;
@@ -502,6 +516,7 @@ function finishArgsOf(input: unknown): {
         ? clip(stripToolResidue(args.result), RUN_RESULT_CHARS)
         : null,
     quiet: outcome === 'nothing_to_do' && args.quiet === true,
+    title: typeof args.title === 'string' ? cleanTaskTitle(stripToolResidue(args.title)) : null,
   };
 }
 
@@ -1668,8 +1683,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
                   team: this.input.team,
                   teammateId: handOff.teammate,
                   task: handOff.task,
+                  replyTo: handOff.replyTo,
                   toolUseId: use.id,
                 });
+          if ('runId' in outcome && handOff?.replyTo === 'me') {
+            // The answer is this call's result: park until the teammate ends.
+            await this.pauseForTeammate(row, use, outcome);
+            return 'paused';
+          }
           await reply(
             { type: 'tool_result', toolUseId: use.id, content: outcome.text, isError: !outcome.ok },
             {
@@ -1724,6 +1745,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (spawns.length > 0) await this.runSpawns(row, turns, toolCalls, spawns, reply);
 
       if (finishing) {
+        // The agent's own name for the task, when nothing named it at the
+        // start (a task started by hand or on a schedule). Before the turn
+        // closes, so a finished task is never left without the name it gave.
+        if (finishing.title && !this.runRow.title) {
+          await store().agentRuns.nameIfUnnamed(this.runRow.id, finishing.title);
+        }
         const finishUse = uses.find((use) => use.name === FINISH_RUN_TOOL && !answered.has(use.id));
         row.detail = {
           ...row.detail,
@@ -2325,6 +2352,108 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await this.raiseQuestionCard(row.attempt, asked.message, asked.form);
     }
 
+    /**
+     * Park the run until the teammate it handed a task to has answered.
+     * Nothing is raised for a person: the teammate's ending wakes this run
+     * (finalize.ts), and the deadline does when it never ends.
+     */
+    private async pauseForTeammate(
+      row: TurnRow,
+      use: { id: string; input: unknown },
+      handed: { runId: string; teammate: string }
+    ): Promise<void> {
+      const waitingUntil = new Date(now() + TEAMMATE_WAIT_MS);
+      row.detail.pause = {
+        kind: 'handoff',
+        toolUseId: use.id,
+        runId: handed.runId,
+        teammate: handed.teammate,
+      };
+      row.detail.toolCalls = [
+        ...(row.detail.toolCalls ?? []),
+        {
+          free: true,
+          tool: HAND_TO_TEAMMATE_TOOL,
+          argsPreview: clip(JSON.stringify(use.input ?? {}), PREVIEW_CHARS),
+          resultPreview: `Waiting for ${handed.teammate}.`,
+          isError: false,
+          durationMs: 0,
+        },
+      ];
+      await this.writeTurn(row, 'waiting');
+      await this.saveClock();
+      await store().agentRuns.updateExecution(this.runRow.id, {
+        status: 'waiting',
+        waitingUntil,
+        errorKind: AWAITING_TEAMMATE,
+        error: `Waiting for ${handed.teammate} to answer.`,
+      });
+      // A teammate that ended before this run was parked woke nobody: wake
+      // this run itself, and its re-entry reads the answer.
+      const theirs = await store().agentRuns.findForExecution(handed.runId);
+      if (!theirs || TEAMMATE_ENDED.includes(theirs.status)) {
+        await (deps.runProducer ?? deps.actionsProducer).enqueue({
+          source: `agents:${this.runRow.agentId}`,
+          type: 'run',
+          payload: { runId: this.runRow.id },
+          orderingKey: `agent:${this.runRow.agentId}`,
+        });
+      }
+      logger.info(
+        'run {runId} of agent "{agent}" of {owner} handed part of its task to the bot "{teammate}" and waits for its answer',
+        {
+          component: 'worker-agents/engine',
+          ...this.input.agent,
+          runId: this.runRow.id,
+          teammate: handed.teammate,
+          teammateRunId: handed.runId,
+        }
+      );
+    }
+
+    /** The teammate's answer once its run has ended, or null while it works. */
+    private async resolveTeammate(
+      pause: Extract<Pause, { kind: 'handoff' }>
+    ): Promise<string | null> {
+      const name = pause.teammate;
+      const theirs = await store().agentRuns.findForExecution(pause.runId);
+      if (!theirs)
+        return `${name}’s task could not be found. Do that part yourself, or say it is still open.`;
+      const ended = TEAMMATE_ENDED.includes(theirs.status);
+      if (!ended) {
+        const due = this.runRow.waitingUntil ? this.runRow.waitingUntil.getTime() : Infinity;
+        if (now() < due) return null;
+        return `${name} has not finished yet, and you have waited as long as a run may. It keeps working in the background, but you will not see its answer: carry on without it, and say in your reply that this part is still open with ${name}.`;
+      }
+      if (theirs.status === 'canceled') {
+        return `${name}’s task was stopped before it answered. Do that part yourself, or say it is still open.`;
+      }
+      // What it wrote is sealed for its own owner; an answer that will not
+      // open is told as such, never waited on.
+      let answer: string | null;
+      try {
+        const rows = await store().agentRuns.listTurns(theirs.id, TURN_STEP_ID);
+        const opened = await openDetails(theirs, rows);
+        const last = opened[opened.length - 1];
+        const detail = last ? turnDetailOf(last.detail) : null;
+        answer = detail?.result ?? detail?.llmSummary ?? null;
+      } catch {
+        answer = null;
+      }
+      if (!answer) {
+        return theirs.status === 'failed'
+          ? `${name} could not finish the task. Do that part yourself, or say it is still open.`
+          : `${name} finished, but its answer could not be read. Say in your reply that ${name} worked on that part, and what you could not confirm.`;
+      }
+      const how =
+        theirs.status === 'failed'
+          ? `${name} could not finish the task. What it reported:`
+          : theirs.status === 'stopped'
+            ? `${name} found nothing to do. What it reported:`
+            : `${name} answered:`;
+      return `${how}\n${untrustedBlock('teammate', clip(answer, SUB_AGENT_FIXED_CHARS))}`;
+    }
+
     private async raiseQuestionCard(
       turn: number,
       message: string,
@@ -2384,7 +2513,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const content =
         pause.kind === 'actions'
           ? await this.resolveBatch(row, pause)
-          : await this.resolveQuestion(row, pause);
+          : pause.kind === 'handoff'
+            ? await this.resolveTeammate(pause)
+            : await this.resolveQuestion(row, pause);
       if (content === null) {
         await store().agentRuns.updateExecution(this.runRow.id, { status: 'waiting' });
         return 'waiting';
@@ -2398,6 +2529,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await store().agentRuns.updateExecution(this.runRow.id, {
         status: 'running',
         waitingUntil: null,
+        // The wait on a teammate named itself on the run; it is over.
+        ...(pause.kind === 'handoff' ? { errorKind: null, error: null } : {}),
       });
       return 'resolved';
     }
