@@ -284,14 +284,29 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
           )
         ),
       };
-    case 'block_stop':
-      if (!event.block) return state;
+    case 'block_stop': {
+      const final = event.block;
+      if (!final) return state;
+      // A model whose dialect has no block positions of its own streams a
+      // tool call at a slot the assembled reply does not use, so the
+      // call's opening block — the `{}` placeholder — can sit elsewhere
+      // in the message under the same id. Every copy becomes the final
+      // one, or the placeholder would be the one a card reads its
+      // arguments from while the call waits for a yes.
       return {
         ...state,
-        messages: replaceMessage(state.messages, event.messageId, (message) =>
-          withBlockAt(message, event.index, event.block ?? message.blocks[event.index])
-        ),
+        messages: replaceMessage(state.messages, event.messageId, (message) => {
+          const placed = withBlockAt(message, event.index, final);
+          if (final.type !== 'tool_use') return placed;
+          return {
+            ...placed,
+            blocks: placed.blocks.map((block) =>
+              block.type === 'tool_use' && block.id === final.id ? final : block
+            ),
+          };
+        }),
       };
+    }
     case 'message_end':
       // A tool_use block's `input` only ever becomes real at its own
       // block_stop (the server sends the parsed args there, replacing the

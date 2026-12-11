@@ -5,20 +5,26 @@
  * the task (`chat_ask_agent`, scripted on the stand-in model) without a
  * permission card — the person addressed it — and the agent's run, carried
  * out by the in-process agents worker on the stand-in model, comes back
- * as its reply on the card in the thread. Also: a project's Team panel
- * adds and removes an agent, and a phone-width pass over the card.
+ * as its own message in the thread; the bot is in the chat from then on,
+ * and the chat — opened to it — keeps addressing it. Also: the chat
+ * offers a bot that is not in it, the person says yes, and it joins; a
+ * bot hands part of its task to another bot in the chat; the header's
+ * "In this chat" dialog adds and removes a bot; a project's Team panel
+ * adds and removes one; and a phone-width pass over the message.
  *
  * What the picker offers and in what order, what the chip and card say in
- * each state, and the team's rules are the model tests'
- * (agent-mention.model.test.ts, agent-ask-card.model.test.ts,
- * project-team.model.test.ts).
+ * each state, who counts as in the chat, and the team's rules are the
+ * model tests' (agent-mention.model.test.ts, agent-ask-card.model.test.ts,
+ * chat-members.model.test.ts, project-team.model.test.ts); who a bot may
+ * hand work to is worker-agents' teammates.test.ts.
  */
 
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
-import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
+import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
+import { hydrated } from './support/settle';
 import { createAgent } from './support/agents';
 import { createChat } from './support/chat';
 
@@ -83,22 +89,21 @@ test('@-mentioning a bot hands it the task, and its reply lands on the card @smo
     // It appears once the chat's model has called chat_ask_agent.
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText(agentName, { exact: true })).toBeVisible();
-    // The send went through: the next message is for the chat again.
-    await expect(
-      main.locator('[data-agent-addressee]', { hasText: `To ${agentName}` })
-    ).toHaveCount(0);
     await expect(card.locator('[data-agent-ask-reply]')).toContainText(LLM_STUB_REPLY, {
       timeout: 30_000,
     });
     await expect(card.locator('[data-agent-ask-status]')).toHaveText(`${agentName} replied`);
-    await expect(card.getByRole('link', { name: 'View run' })).toHaveAttribute(
+    await expect(card.getByRole('link', { name: 'View task' })).toHaveAttribute(
       'href',
       new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`)
     );
     await page.screenshot({ path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
 
-    // Reply addresses the composer back to the agent.
-    await card.getByRole('button', { name: `Reply to ${agentName}` }).click();
+    // It is in the chat now: its face is in the header. And this chat was
+    // opened to it, so the next message is for it again without asking.
+    await expect(
+      main.getByRole('button', { name: `In this chat: ${agentName}. Add or remove bots` })
+    ).toBeVisible();
     await expect(
       main.locator('[data-agent-addressee]', { hasText: `To ${agentName}` })
     ).toBeVisible();
@@ -112,6 +117,113 @@ test('@-mentioning a bot hands it the task, and its reply lands on the card @smo
     expect(overflow).toBeLessThanOrEqual(0);
   } finally {
     await page.request.delete(`/api/agents/${agentId}`);
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('the chat offers a bot that is not in it; a yes adds it, and it hands part of the task to a teammate', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const modelId = await addStubModel(page.request, tag);
+  const schedulerName = `Scheduler ${tag}`;
+  const schedulerId = await createAgent(page.request, {
+    name: schedulerName,
+    instructions: 'Find a time that suits everyone and say which.',
+    llmModelId: modelId,
+  });
+  const triageName = `Triage ${tag}`;
+  const handed = 'Find a slot on Thursday for the INC-42 review.';
+  // Its run hands part of the task to the other bot in the chat, then finishes.
+  const triageId = await createAgent(page.request, {
+    name: triageName,
+    instructions: `Look into incidents. ${stubScript([
+      toolStep('hand_to_teammate', { teammate: schedulerId, task: handed }, 'Over to scheduling.'),
+    ])}`,
+    llmModelId: modelId,
+  });
+  const task = 'Look into INC-42 and get a review on the calendar.';
+  try {
+    const chatId = await createChat(page.request, {
+      llmModelId: modelId,
+      title: `INC-42 review ${tag}`,
+    });
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    const main = page.getByRole('main');
+
+    // The person adds one bot themselves, from the header.
+    await main.getByRole('button', { name: 'Add a bot to this chat' }).click();
+    const dialog = page.getByRole('dialog', { name: 'In this chat' });
+    await dialog.getByRole('searchbox', { name: 'Find a bot to add' }).fill(schedulerName);
+    const added = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith(`/api/chat/chats/${chatId}/members`)
+    );
+    await dialog.getByRole('button', { name: `Add ${schedulerName} to this chat` }).click();
+    expect((await added).status()).toBe(201);
+    await expect(
+      dialog.getByRole('list', { name: 'Bots in this chat' }).getByText(schedulerName)
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Nobody is named: the chat looks through the bots and offers the one that fits.
+    const box = main.getByRole('textbox', { name: 'Message' });
+    await box.fill(
+      scripted(task, [
+        toolStep('chat_list_bots', { query: 'Triage' }, 'Let me see who could help.'),
+        toolStep(
+          'chat_add_bot',
+          { agent_id: triageId, task },
+          'Triage knows incidents. Shall I bring it in?'
+        ),
+        { text: 'Triage is on it.' },
+      ])
+    );
+    await box.press('Enter');
+
+    // Bringing a bot in asks first, and names it.
+    const ask = page.getByRole('group', { name: 'Permission needed' });
+    await expect(ask).toBeVisible({ timeout: 30_000 });
+    const card = main.locator('[data-agent-ask]').first();
+    await expect(card.getByText(triageName, { exact: true })).toBeVisible();
+    await expect(card.locator('[data-agent-ask-status]')).toContainText('Not in this chat yet');
+    await ask.getByRole('button', { name: 'Allow once' }).click();
+
+    // It joins, answers under its own name, and what it handed on shows beneath it.
+    await expect(card.locator('[data-agent-joined]')).toHaveText(`${triageName} joined the chat`, {
+      timeout: 30_000,
+    });
+    await expect(card.locator('[data-agent-ask-reply]').first()).toContainText(LLM_STUB_REPLY, {
+      timeout: 30_000,
+    });
+    const handoff = card.locator('[data-agent-handoff]');
+    await expect(handoff.getByText(schedulerName, { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(handoff).toContainText(`${schedulerName} replied`, { timeout: 30_000 });
+    await page.screenshot({ path: shot(testInfo.project.name, 'chat-agents-02-handoff.png') });
+
+    // Both are in the chat now; the person takes one out again.
+    await main.getByRole('button', { name: /^In this chat: / }).click();
+    const members = dialog.getByRole('list', { name: 'Bots in this chat' });
+    await expect(members.getByRole('listitem')).toHaveCount(2);
+    await dialog.getByRole('button', { name: `Remove ${triageName} from this chat` }).click();
+    await expect(members.getByRole('listitem')).toHaveCount(1);
+    await expect(members.getByText(schedulerName)).toBeVisible();
+
+    // A phone: the dialog fits the width.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  } finally {
+    await page.request.delete(`/api/agents/${triageId}`);
+    await page.request.delete(`/api/agents/${schedulerId}`);
     await removeModel(page.request, modelId);
   }
 });
