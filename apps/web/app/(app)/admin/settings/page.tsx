@@ -90,7 +90,7 @@ export default async function SettingsPage(): Promise<React.ReactNode> {
             </Link>
           </li>
           <li>
-            Bot run history retention —{' '}
+            Bot task history retention —{' '}
             <Link
               href={`/admin/agents`}
               className="text-blue-600 hover:underline dark:text-blue-400"

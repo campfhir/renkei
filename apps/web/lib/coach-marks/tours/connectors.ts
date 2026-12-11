@@ -532,7 +532,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
         title: 'Watch all my spaces',
         target: 'webex-watch-spaces',
         placement: 'auto',
-        body: 'Once connected, this switch registers a webhook on your account covering every space you are in, so bots with a message trigger react in real time and messages join knowledge — readable only by the people currently in that space.',
+        body: 'Once connected, this switch registers a webhook on your account covering every space you are in, so bots that watch for messages react in real time and messages join knowledge — readable only by the people currently in that space.',
       },
     ],
   },

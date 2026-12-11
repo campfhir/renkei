@@ -6,7 +6,7 @@ import { Pager } from '@/components/data-table';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { ORG_QUEUE_PAGE_SIZE, countOrgQueue, listOrgQueue } from '@/lib/agents/org-queue';
 import { pageFromParam } from '../../../agents/[agentId]/runs/runs-page.model';
-import { isLiveTab, queueRows, tabLabels, type LiveTab } from './org-queue.model';
+import { isLiveTab, liveTabWords, queueRows, tabLabels, type LiveTab } from './org-queue.model';
 import OrgQueueTable from './org-queue-table';
 
 /**
@@ -58,12 +58,12 @@ export default async function OrgQueuePage({
         <h1 className="text-xl font-bold">Bot queue</h1>
       </div>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        Every run in this organization that has not finished, oldest first: which bot, whose, and
-        how long it has waited. One bot&apos;s runs go one at a time, so a run stuck at the head
-        holds the rest of that bot&apos;s queue. Halting a run stops it at once and clears its queue
-        jobs; its owner sees it as Halted.
+        Every task in this organization that has not finished, oldest first: which bot, whose, and
+        how long it has waited. One bot&apos;s tasks go one at a time, so a task stuck at the head
+        holds the rest of that bot&apos;s queue. Halting a task stops it at once and clears its
+        queue jobs; its owner sees it as Halted.
       </p>
-      <nav aria-label="Run status" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+      <nav aria-label="Task status" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {tabLabels(counts).map((item) => (
           <Link
             key={item.label}
@@ -87,17 +87,17 @@ export default async function OrgQueuePage({
           rows.length > 0
             ? null
             : page > 1
-              ? 'No runs on this page.'
+              ? 'No tasks on this page.'
               : tab
-                ? `No runs are ${tab}.`
-                : 'Nothing is queued or running in this organization.'
+                ? `No tasks are ${liveTabWords(tab)}.`
+                : 'Nothing is up next or working in this organization.'
         }
         footer={
           <Pager
             label="Queue pages"
             range={
               rows.length > 0
-                ? `Runs ${first}–${first + rows.length - 1}`
+                ? `Tasks ${first}–${first + rows.length - 1}`
                 : page > 1
                   ? `Page ${page}`
                   : null

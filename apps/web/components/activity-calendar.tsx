@@ -25,7 +25,7 @@ function tooltipOf(cell: ActivityCell): string {
   if (!cell.active) return `${cell.label}: nothing`;
   const parts: string[] = [];
   if (cell.tokens > 0) parts.push(`${formatTokens(cell.tokens)} tokens`);
-  if (cell.runs > 0) parts.push(`${cell.runs.toLocaleString('en-US')} runs`);
+  if (cell.runs > 0) parts.push(`${cell.runs.toLocaleString('en-US')} tasks`);
   if (cell.toolCalls > 0) parts.push(`${cell.toolCalls.toLocaleString('en-US')} tool calls`);
   return `${cell.label}: ${parts.join(', ')}`;
 }

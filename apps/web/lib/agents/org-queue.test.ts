@@ -84,7 +84,7 @@ describe('the organization queue', () => {
     expect(result).toEqual({
       halted: [id(11), id(12)],
       refused: [
-        { runId: id(13), error: 'This run already succeeded.' },
+        { runId: id(13), error: 'This task already succeeded.' },
         { runId: id(12), error: 'Not found.' },
         { runId: 'nope', error: 'Not found.' },
       ],

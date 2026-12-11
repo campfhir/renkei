@@ -18,11 +18,17 @@ import { RunTimeline, StatusPill } from '../../../../../agents/run-timeline';
 import RunActivitySection from '../../../../../agents/run-activity';
 import { renderRunDebugMarkdown } from '@/lib/agents/run-debug';
 import { isRunSettled } from '@/lib/agents/run-labels';
+import { taskSource } from '@/lib/bots/task-words';
 import type { RunDetail } from '@/lib/agents/runs-view';
 import ForceHaltButton from './force-halt-button';
 import { clientLogger } from '@/lib/client-logger';
 
-export default function AdminRunLive({ agentId, runId, agentName, initialRun }: {
+export default function AdminRunLive({
+  agentId,
+  runId,
+  agentName,
+  initialRun,
+}: {
   agentId: string;
   runId: string;
   agentName: string;
@@ -50,20 +56,18 @@ export default function AdminRunLive({ agentId, runId, agentName, initialRun }: 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <BackLink href={`/admin/agents/${agentId}/runs`} label="Runs" />
-        <h1 className="text-xl font-bold">Run</h1>
+        <BackLink href={`/admin/agents/${agentId}/runs`} label="Tasks" />
+        <h1 className="text-xl font-bold">Task</h1>
         <StatusPill status={run.status} />
         <span className="text-sm text-gray-500">
-          via {run.triggerKind} · <LocalTime at={run.createdAt} />
+          {taskSource(run.triggerKind)} · <LocalTime at={run.createdAt} />
         </span>
         {/* Offered on every run. The content inside is already redacted at
             the query seam for this audience — a succeeded run's attempts and
             trigger input are withheld — so the button being present is not
             the same as its contents being readable. */}
         <CopyDebugButton text={renderRunDebugMarkdown(agentName, run)} />
-        {!isRunSettled(run.status) ? (
-          <ForceHaltButton agentId={agentId} runId={runId} />
-        ) : null}
+        {!isRunSettled(run.status) ? <ForceHaltButton agentId={agentId} runId={runId} /> : null}
       </div>
       {run.error ? (
         <p className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">

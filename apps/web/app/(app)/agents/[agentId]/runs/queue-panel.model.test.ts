@@ -53,7 +53,7 @@ describe('the Queue panel', () => {
     );
     expect(panel.verdict).toBe('held');
     expect(panel.headline).toBe(
-      'Run aaaaaaaa is holding the queue: its worker stopped renewing it 9 d ago (47 deliveries so far). The queue will reclaim it, or give up after its last try.'
+      'Task aaaaaaaa is holding the queue: its worker stopped renewing it 9 d ago (47 deliveries so far). The queue will reclaim it, or give up after its last try.'
     );
     expect(panel.head?.error).toBe('key service unavailable');
     expect(panel.behind).toBe('2');
@@ -67,7 +67,7 @@ describe('the Queue panel', () => {
       50
     );
     expect(panel.verdict).toBe('moving');
-    expect(panel.headline).toBe('Run aaaaaaaa is being worked on now (1 delivery).');
+    expect(panel.headline).toBe('Task aaaaaaaa is being worked on now (1 delivery).');
   });
 
   it('a head waiting out a backoff is retrying, and says when', () => {
@@ -79,7 +79,7 @@ describe('the Queue panel', () => {
     );
     expect(panel.verdict).toBe('retrying');
     expect(panel.headline).toBe(
-      'Run aaaaaaaa failed and is tried again in 2 min (2 deliveries so far).'
+      'Task aaaaaaaa failed and is tried again in 2 min (2 deliveries so far).'
     );
     expect(panel.head?.error).toBe('model overloaded');
   });
@@ -102,7 +102,7 @@ describe('the Queue panel', () => {
       NOW,
       50
     );
-    expect(panel).toMatchObject({ verdict: 'moving', headline: 'Run aaaaaaaa is next.' });
+    expect(panel).toMatchObject({ verdict: 'moving', headline: 'Task aaaaaaaa is next.' });
   });
 
   it('says there are more behind when the read was cut off at its limit', () => {
@@ -127,7 +127,7 @@ describe('the Queue panel', () => {
       NOW,
       50
     );
-    expect(panel.head?.text).toBe('Run aaaaaaaa is next.');
+    expect(panel.head?.text).toBe('Task aaaaaaaa is next.');
     expect(panel.batches.map((line) => line.text)).toEqual([
       'A change batch (bbbbbbbb) is being made (1 delivery).',
     ]);
@@ -159,7 +159,7 @@ describe('the Queue panel', () => {
     expect(panel.gaveUp).toEqual([
       {
         runId: 'cccccccc-3333',
-        text: 'Gave up on run cccccccc after 3 deliveries, 2 h ago.',
+        text: 'Gave up on task cccccccc after 3 deliveries, 2 h ago.',
         error: 'key service unavailable',
       },
     ]);

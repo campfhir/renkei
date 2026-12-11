@@ -86,7 +86,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const shortId = (id: string | null) => (id ? id.slice(0, 8) : 'a job');
 
 function headLine(job: QueueJob, nowMs: number): { verdict: QueueVerdict; line: QueueLine } {
-  const run = `Run ${shortId(job.runId)}`;
+  const run = `Task ${shortId(job.runId)}`;
   const tries = plural(job.attempts, 'delivery', 'deliveries');
   const error = job.lastError;
   if (job.status === 'processing') {
@@ -157,7 +157,7 @@ export function queuePanel(
     .slice(0, 5)
     .map((job) => ({
       runId: job.runId,
-      text: `Gave up on ${job.type === 'actions' ? 'a change batch of run' : 'run'} ${shortId(job.runId)} after ${plural(job.attempts, 'delivery', 'deliveries')}, ${span(nowMs - Date.parse(job.deadAt))} ago.`,
+      text: `Gave up on ${job.type === 'actions' ? 'a change batch of task' : 'task'} ${shortId(job.runId)} after ${plural(job.attempts, 'delivery', 'deliveries')}, ${span(nowMs - Date.parse(job.deadAt))} ago.`,
       error: job.lastError,
     }));
   const batches = jobs

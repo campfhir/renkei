@@ -28,6 +28,7 @@ import HaltButton from '../halt-button';
 import { isStuckRun } from '@/lib/agents/stuck';
 import { renderRunDebugMarkdown } from '@/lib/agents/run-debug';
 import { isRunSettled } from '@/lib/agents/run-labels';
+import { taskSource } from '@/lib/bots/task-words';
 import type { OwnerRunPageData } from '@/lib/agents/run-page-data';
 import { clientLogger } from '@/lib/client-logger';
 
@@ -85,11 +86,11 @@ export default function RunLive({
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <BackLink href={`/agents/${agentId}/runs`} label={`Runs of “${agentName}”`} />
-        <h1 className="text-xl font-bold">Run</h1>
+        <BackLink href={`/agents/${agentId}/runs`} label={`Everything “${agentName}” looked at`} />
+        <h1 className="text-xl font-bold">Task</h1>
         <StatusPill status={run.status} errorKind={run.errorKind} />
         <span className="text-sm text-gray-500">
-          via {run.triggerKind} · <LocalTime at={run.createdAt} />
+          {taskSource(run.triggerKind)} · <LocalTime at={run.createdAt} />
         </span>
         {/* Offered on EVERY run, not only failed ones. An agent that
             "misbehaved" has usually succeeded at doing the wrong thing, and
@@ -106,7 +107,7 @@ export default function RunLive({
                 asked: past two hours queued or running, offer to close it
                 out directly (run-halt.ts). */}
             {isStuckRun(run, loadedAt) ? (
-              <HaltButton agentId={agentId} runId={runId} label="Halt stuck run" />
+              <HaltButton agentId={agentId} runId={runId} label="Halt stuck task" />
             ) : null}
           </>
         ) : (

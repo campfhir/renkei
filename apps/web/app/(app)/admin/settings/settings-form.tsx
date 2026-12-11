@@ -293,7 +293,7 @@ export function SettingsForm({
           </Row>
           <Row
             label="Require a BAA-covered model for PHI connectors"
-            hint="When on, a chat turn or bot run that can reach Mirth, OnBase or file-share tools must run on a model whose Data handling (Bot models) records a BAA; otherwise it is refused with the reason. Does not change what the model does with the data — it keeps PHI off models you have no agreement for."
+            hint="When on, a chat turn or bot task that can reach Mirth, OnBase or file-share tools must run on a model whose Data handling (Bot models) records a BAA; otherwise it is refused with the reason. Does not change what the model does with the data — it keeps PHI off models you have no agreement for."
           >
             <Toggle
               on={values.phiConnectorsRequireCoveredModel}
@@ -305,38 +305,38 @@ export function SettingsForm({
 
         <Section title="Bots">
           <Row
-            label="Max runs per day"
-            hint="Org-wide ceiling on bot runs started per day — the runaway-trigger brake."
+            label="Max tasks per day"
+            hint="Org-wide ceiling on bot tasks started per day — the brake on a watch that runs away."
           >
             {numberInput('agentMaxRunsPerDay', '1–10,000')}
           </Row>
           <Row
-            label="Active minutes per run"
-            hint="The most time one bot run may spend working — with the model and its own tool calls (default 30). Time spent waiting on a person to accept changes or answer a question, and carrying out accepted changes, is not counted. A run that reaches it ends unfinished."
+            label="Active minutes per task"
+            hint="The most time one bot task may spend working — with the model and its own tool calls (default 30). Time spent waiting on a person to accept changes or answer a question, and carrying out accepted changes, is not counted. A task that reaches it ends unfinished."
           >
             {numberInput('agentRunTimeoutMinutes', '1–120')}
           </Row>
           <Row
-            label="Tool calls per run"
-            hint="The most tool calls one bot run may make (default 150) — every lookup it makes, and every change it proposes. The bot spends them as it judges best, retries included, and is told what is left."
+            label="Tool calls per task"
+            hint="The most tool calls one bot task may make (default 150) — every lookup it makes, and every change it proposes. The bot spends them as it judges best, retries included, and is told what is left."
           >
             {numberInput('agentRunToolCallBudget', '1–1000')}
           </Row>
           <Row
             label="Max chain depth"
-            hint="How many bots may trigger each other in a chain before the platform refuses."
+            hint="How many bots may start each other in a chain before the platform refuses."
           >
             {numberInput('agentMaxChainDepth', '1–10')}
           </Row>
           <Row
             label="A person must accept bot changes on"
-            hint="Bots never change anything themselves: they propose changes that are carried out once accepted. A bot can be set to accept its own proposals automatically — this names the runs where a person must accept them anyway. The default covers runs an event or webhook started — the content they act on came from outside. Sending mail, merging a pull request, deleting or sharing a document and directory writes always wait for a person, whatever this says."
+            hint="Bots never change anything themselves: they propose changes that are carried out once accepted. A bot can be set to accept its own proposals automatically — this names the tasks where a person must accept them anyway. The default covers tasks started by something a bot watches or by another system — the content they act on came from outside. Sending mail, merging a pull request, deleting or sharing a document and directory writes always wait for a person, whatever this says."
           >
             {actApprovalSelect()}
           </Row>
           <Row
             label="Max approval wait (days)"
-            hint="Ceiling on how long proposed changes or a question may wait for the owner before they are treated as declined or unanswered. A bot may ask for a shorter wait; this clamps it, runs already waiting included."
+            hint="Ceiling on how long proposed changes or a question may wait for the owner before they are treated as declined or unanswered. A bot may ask for a shorter wait; this clamps it, tasks already waiting included."
           >
             {numberInput('agentApprovalMaxWaitDays', '1–90')}
           </Row>
@@ -384,7 +384,7 @@ export function SettingsForm({
           </Row>
           <Row
             label="Usage ledger retention (days)"
-            hint="How long the record behind 'My usage' is kept: one row per bot run (status, timing, cost; on failure the step and a short message) and one per model call (token counts). Default a year — longer than run history on purpose, so usage stays readable after the runs are pruned."
+            hint="How long the record behind 'My usage' is kept: one row per bot task (status, timing, cost; on failure the step and a short message) and one per model call (token counts). Default a year — longer than task history on purpose, so usage stays readable after the tasks are pruned."
           >
             {numberInput('agentUsageRetentionDays', '1–1,825')}
           </Row>

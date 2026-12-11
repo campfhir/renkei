@@ -69,7 +69,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     id: 'agents',
     label: 'Bots',
     icon: 'agent',
-    blurb: 'Run limits, and who accepts a bot’s changes',
+    blurb: 'Task limits, and who accepts a bot’s changes',
     parts: ['Bots', 'Notifications'],
     also: [],
   },

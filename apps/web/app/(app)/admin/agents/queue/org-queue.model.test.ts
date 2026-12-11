@@ -52,7 +52,7 @@ describe('the organization queue rows', () => {
       age: '3 h in queue',
       stuck: true,
     });
-    expect(running).toMatchObject({ age: 'running 12 min', stuck: false });
+    expect(running).toMatchObject({ age: 'working 12 min', stuck: false });
     // A run waiting on a person is never stuck, however long.
     expect(waiting).toMatchObject({ age: 'waiting 3 d', stuck: false });
   });
@@ -78,7 +78,7 @@ describe('the tabs', () => {
         { status: 'queued', count: 9 },
         { status: 'running', count: 1 },
       ]).map((tab) => tab.label)
-    ).toEqual(['All 10', 'Queued 9', 'Running 1', 'Waiting 0']);
+    ).toEqual(['All 10', 'Up next 9', 'Working 1', 'Waiting 0']);
   });
 
   it('accept only live statuses from the URL', () => {
@@ -154,12 +154,12 @@ describe('halting from the queue view', () => {
       {
         type: 'haltAnswered',
         halted: ['r1', 'r3'],
-        refused: [{ runId: 'r2', error: 'This run already succeeded.' }],
+        refused: [{ runId: 'r2', error: 'This task already succeeded.' }],
       },
     ]);
     expect(state.halted).toEqual(['r1', 'r3']);
     expect(state.selected).toEqual(['r2']);
-    expect(state.error).toBe('Run r2 was not halted: This run already succeeded.');
+    expect(state.error).toBe('Task r2 was not halted: This task already succeeded.');
   });
 
   it('a halt the server refused keeps the selection and says why', () => {
@@ -246,7 +246,7 @@ describe('selecting', () => {
       selecting: false,
       allMatching: false,
       selected: [],
-      done: 'Halted 450 runs.',
+      done: 'Halted 450 tasks.',
     });
   });
 

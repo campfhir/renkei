@@ -66,7 +66,7 @@ export function span(ms: number): string {
 function ageOf(run: OrgQueueRun, nowMs: number): string {
   const since = (iso: string | null) => nowMs - Date.parse(iso ?? run.createdAt);
   if (run.status === 'queued') return `${span(since(run.resumedAt))} in queue`;
-  if (run.status === 'running') return `running ${span(since(run.startedAt))}`;
+  if (run.status === 'running') return `working ${span(since(run.startedAt))}`;
   return `waiting ${span(since(run.createdAt))}`;
 }
 
@@ -86,7 +86,27 @@ export function queueRows(runs: readonly OrgQueueRun[], nowMs: number): OrgQueue
   }));
 }
 
-/** The tabs' labels with their counts: "All 12", "Queued 9", … */
+function sentenceCase(words: string): string {
+  return `${words[0].toUpperCase()}${words.slice(1)}`;
+}
+
+/**
+ * A tab in the words the rest of the app uses for a bot's work: a queued
+ * run is up next and a running one is working. Waiting stays plain here:
+ * the operator is not the one it waits for.
+ */
+export function liveTabWords(tab: string): string {
+  switch (tab) {
+    case 'queued':
+      return 'up next';
+    case 'running':
+      return 'working';
+    default:
+      return tab;
+  }
+}
+
+/** The tabs' labels with their counts: "All 12", "Up next 9", … */
 export function tabLabels(
   counts: readonly { status: string; count: number }[]
 ): { value: LiveTab | undefined; label: string }[] {
@@ -96,7 +116,7 @@ export function tabLabels(
     { value: undefined, label: `All ${total}` },
     ...LIVE_TABS.map((tab) => ({
       value: tab,
-      label: `${tab[0].toUpperCase()}${tab.slice(1)} ${of(tab)}`,
+      label: `${sentenceCase(liveTabWords(tab))} ${of(tab)}`,
     })),
   ];
 }
@@ -227,7 +247,7 @@ export function orgQueueReducer(state: OrgQueueState, action: OrgQueueAction): O
         selected: [],
         done:
           action.remaining === 0
-            ? `Halted ${halted} ${halted === 1 ? 'run' : 'runs'}.`
+            ? `Halted ${halted} ${halted === 1 ? 'task' : 'tasks'}.`
             : `Halted ${halted}; ${action.remaining} could not be halted.`,
       };
     }
@@ -257,8 +277,8 @@ export function orgQueueReducer(state: OrgQueueState, action: OrgQueueAction): O
           action.refused.length === 0
             ? null
             : action.refused.length === 1
-              ? `Run ${action.refused[0].runId.slice(0, 8)} was not halted: ${action.refused[0].error}`
-              : `${action.refused.length} runs were not halted (they had already finished, or are gone).`,
+              ? `Task ${action.refused[0].runId.slice(0, 8)} was not halted: ${action.refused[0].error}`
+              : `${action.refused.length} tasks were not halted (they had already finished, or are gone).`,
       };
     }
     case 'haltFailed':

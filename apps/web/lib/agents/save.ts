@@ -92,7 +92,7 @@ export async function saveAgent(
       outcome: 'invalid',
       issues: foreign.map((index) => ({
         path: `triggers.${index}`,
-        message: 'Choose one of your own bots to trigger this one.',
+        message: 'Choose one of your own bots for this one to start after.',
       })),
     };
   }
@@ -180,7 +180,7 @@ export async function saveAgent(
           {
             path: 'triggers',
             message:
-              'Only the bot’s owner can add an API trigger: its key keeps working after access is removed.',
+              'Only the bot’s owner can add a way in for another system: its key keeps working after access is removed.',
           },
         ],
       };

@@ -155,19 +155,19 @@ export function pauseOutcomeWording(
   const ended = record.reason === 'run-ended' || record.reason === 'agent-disabled';
   const comment = isString(record.comment) ? record.comment : '';
   if (kind === 'question') {
-    if (status === 'answered') return 'You answered — the run continued.';
+    if (status === 'answered') return 'You answered — the task continued.';
     return ended
-      ? 'The run ended before anyone answered.'
-      : 'Nobody answered in time — the run treated it as unanswered.';
+      ? 'The task ended before anyone answered.'
+      : 'Nobody answered in time — the task treated it as unanswered.';
   }
   if (status === 'approved') {
     return comment
       ? `You accepted: ${comment}`
-      : 'You accepted — the actions were carried out and the run continued.';
+      : 'You accepted — the actions were carried out and the task continued.';
   }
   if (status === 'declined') return comment ? `You declined: ${comment}` : 'You declined.';
   return ended
-    ? 'The run ended before anyone decided.'
+    ? 'The task ended before anyone decided.'
     : 'Nobody decided in time — none of the actions were made.';
 }
 

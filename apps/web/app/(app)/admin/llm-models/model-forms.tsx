@@ -744,7 +744,7 @@ export default function ModelForms() {
               <p className={hintClass}>
                 {isImage
                   ? 'An image generation model cannot be tested here: the check sends a chat completion, which it rejects. Ask a chat to draw something to try it.'
-                  : 'Sends one real chat completion with these settings — the same check a bot run would make.'}
+                  : 'Sends one real chat completion with these settings — the same check a bot’s task would make.'}
               </p>
               {testError ? (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">{testError}</p>

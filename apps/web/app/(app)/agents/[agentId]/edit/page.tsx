@@ -50,8 +50,8 @@ export default async function EditAgentPage({
           )}
         </div>
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Changes apply to future runs — anything already running keeps the instructions it started
-          with.
+          Changes apply to future tasks — anything it is working on keeps the instructions it
+          started with.
         </p>
       </div>
       <AgentBuilder

@@ -74,8 +74,6 @@ export interface PermissionsState {
   stored: { tools: string[]; allowedActions: string[] };
   /** Where each catalog tool stands on screen, by name. */
   levels: Record<string, ToolLevel>;
-  /** Tools the bot has that its owner no longer does, turned off by the person. */
-  dropped: string[];
   /** The connectors opened to their kinds, by key. */
   openConnectors: string[];
   /** The kinds opened to their tools, by `GroupNode.key`. */
@@ -90,8 +88,6 @@ export type PermissionsAction =
   | { type: 'presetChosen'; connector: string; preset: Preset }
   | { type: 'groupSet'; group: string; level: ToolLevel }
   | { type: 'toolSet'; name: string; level: ToolLevel }
-  /** A tool the owner no longer has: turned off, or put back as it was. */
-  | { type: 'unavailableSet'; name: string; keep: boolean }
   | { type: 'connectorToggled'; connector: string }
   | { type: 'groupToggled'; group: string }
   | { type: 'searchChanged'; value: string }
@@ -137,16 +133,14 @@ export interface ConnectorNode {
   groups: GroupNode[];
 }
 
-export interface UnavailableRow {
-  name: string;
-  /** False once the person has turned it off. */
-  kept: boolean;
-}
-
 export interface PermissionsTree {
   connectors: ConnectorNode[];
-  /** The bot's tools that are not in its owner's catalog any more. */
-  unavailable: UnavailableRow[];
+  /**
+   * The bot's tools that are not in its owner's catalog any more, by name.
+   * They cannot work, and the server refuses a save that still names one,
+   * so every save leaves them out; nothing here is the person's to set.
+   */
+  unavailable: string[];
   /**
    * True while the search box says something: only matching tools are
    * listed, every level is open, and only single tools can be set — a
@@ -217,7 +211,6 @@ export function initPermissions(props: PermissionsProps): PermissionsState {
     lockedTools: props.lockedTools,
     stored,
     levels: storedLevels(props.catalog, stored, props.lockedTools),
-    dropped: [],
     openConnectors: [],
     openGroups: [],
     search: '',
@@ -326,10 +319,6 @@ export function permissionsReducer(
         state.catalog.filter((tool) => tool.name === action.name),
         () => action.level
       );
-    case 'unavailableSet': {
-      const dropped = state.dropped.filter((name) => name !== action.name);
-      return { ...state, dropped: action.keep ? dropped : [...dropped, action.name] };
-    }
     case 'connectorToggled':
       return { ...state, openConnectors: toggled(state.openConnectors, action.connector) };
     case 'groupToggled':
@@ -340,7 +329,6 @@ export function permissionsReducer(
       return {
         ...state,
         levels: storedLevels(state.catalog, state.stored, state.lockedTools),
-        dropped: [],
         issues: [],
       };
     case 'saveSent':
@@ -351,7 +339,6 @@ export function permissionsReducer(
         ...state,
         stored,
         levels: storedLevels(state.catalog, stored, state.lockedTools),
-        dropped: [],
         saving: false,
         issues: [],
       };
@@ -505,20 +492,23 @@ export function permissionTree(state: PermissionsState): PermissionsTree {
 
   return {
     connectors,
-    unavailable: unavailableNames(state)
-      .filter((name) => !searching || name.toLowerCase().includes(query))
-      .map((name) => ({ name, kept: !state.dropped.includes(name) })),
+    unavailable: unavailableNames(state).filter(
+      (name) => !searching || name.toLowerCase().includes(query)
+    ),
     searching,
   };
 }
 
-/** How many tools stand somewhere other than where the server has them. */
+/**
+ * How many tools stand somewhere other than where the server has them.
+ * A tool the owner no longer has is not one of them: it goes with the next
+ * save, and does not by itself give the person something to save.
+ */
 export function changeCount(state: PermissionsState): number {
   const locked = new Set(state.lockedTools);
-  const moved = state.catalog.filter(
+  return state.catalog.filter(
     (tool) => levelOf(state, tool) !== storedLevel(tool, state.stored, locked)
   ).length;
-  return moved + state.dropped.length;
 }
 
 /** "1 change", "12 changes" — the bar's own words. */
@@ -530,26 +520,23 @@ export function changesLine(state: PermissionsState): string {
 /**
  * The bot's tools as a save would store them: those it keeps in the order
  * it had them, then the ones just turned on in the catalog's order. A tool
- * its owner no longer has stays unless the person turned it off.
+ * its owner no longer has is left out: it cannot work, and the server
+ * refuses a save that names one.
  */
 function toolsToSave(state: PermissionsState): string[] {
   const on = new Set(
     state.catalog.filter((tool) => levelOf(state, tool) !== 'off').map((tool) => tool.name)
   );
-  const gone = new Set(unavailableNames(state).filter((name) => !state.dropped.includes(name)));
-  const kept = state.stored.tools.filter((name) => on.has(name) || gone.has(name));
+  const kept = state.stored.tools.filter((name) => on.has(name));
   const had = new Set(kept);
   return [...kept, ...[...on].filter((name) => !had.has(name))];
 }
 
 function allowedToSave(state: PermissionsState): string[] {
-  const gone = new Set(unavailableNames(state).filter((name) => !state.dropped.includes(name)));
-  return [
-    ...state.catalog
-      .filter((tool) => tool.kind === 'act' && levelOf(state, tool) === 'allowed')
-      .map((tool) => tool.name),
-    ...state.stored.allowedActions.filter((name) => gone.has(name)),
-  ].sort();
+  return state.catalog
+    .filter((tool) => tool.kind === 'act' && levelOf(state, tool) === 'allowed')
+    .map((tool) => tool.name)
+    .sort();
 }
 
 /** How many tools the bot would have after a save. */

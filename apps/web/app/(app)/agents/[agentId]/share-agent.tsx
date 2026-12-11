@@ -150,7 +150,7 @@ function PeopleWithAccess({ agentId }: { agentId: string }) {
     <div className="mt-4 border-t border-gray-200 pt-4 text-sm dark:border-gray-800">
       <h3 className="font-semibold">People with access</h3>
       <p className="mt-1 text-gray-600 dark:text-gray-400">
-        Give a colleague your own view of this bot for troubleshooting — full run details and
+        Give a colleague your own view of this bot for troubleshooting — full task details and
         editing included. You&apos;ll be notified when they change it (switch that off under
         Preferences → Notifications), and every change lands in the audit trail.
       </p>

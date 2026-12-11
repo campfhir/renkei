@@ -85,7 +85,7 @@ export async function haltRunsAsOperator(
     else {
       result.refused.push({
         runId,
-        error: `This run already ${outcome.status === 'canceled' ? 'was canceled' : outcome.status}.`,
+        error: `This task already ${outcome.status === 'canceled' ? 'was canceled' : outcome.status}.`,
       });
     }
   }

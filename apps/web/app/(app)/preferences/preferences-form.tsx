@@ -111,9 +111,9 @@ interface AgentOption {
 
 /** The four run/edit events, all `{app, email, webex}`, all in one table. */
 const RUN_EVENTS = [
-  ['runStarted', 'A run starts', 'Frequent, and rarely the interesting part.'],
-  ['runFinished', 'A run finishes', null],
-  ['runFailed', 'A run fails', null],
+  ['runStarted', 'A task starts', 'Frequent, and rarely the interesting part.'],
+  ['runFinished', 'A task finishes', null],
+  ['runFailed', 'A task fails', null],
   [
     'agentEditedByOthers',
     'Someone edits a shared bot of yours',
@@ -195,7 +195,7 @@ const PAUSE_EVENTS = [
 function AlwaysPill(): ReactNode {
   return (
     <span
-      title="A waiting run needs this card — it can't be turned off here."
+      title="A waiting task needs this card — it can't be turned off here."
       className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-300"
     >
       <svg
@@ -451,7 +451,7 @@ export default function PreferencesForm({
 
         <section id="notify-runs" className={`${cardClass('none')} scroll-mt-28`}>
           <div className="p-4 pb-3">
-            <h3 className="font-semibold">Runs</h3>
+            <h3 className="font-semibold">Bot tasks</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
               When a bot of yours starts and stops — and when someone you shared one with changes
               it. Outlook and WebEx are unlikely choices here, but they&rsquo;re yours to make.
@@ -736,7 +736,7 @@ export default function PreferencesForm({
           <div className="p-4 pb-3">
             <h3 className="font-semibold">Approvals &amp; questions</h3>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-              A run pauses until you decide — the card in Renkei is always on. Choose whether it
+              A task pauses until you decide — the card in Renkei is always on. Choose whether it
               also pages you by Outlook or WebEx while it waits.
             </p>
           </div>

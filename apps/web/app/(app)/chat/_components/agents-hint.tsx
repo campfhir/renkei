@@ -37,7 +37,7 @@ export default function AgentsHint({
   if (hint.kind === 'none') {
     return (
       <p className="mt-4 text-xs" data-agents-hint="none">
-        Have work that runs on its own — triaging a queue, checking access, chasing tickets?{' '}
+        Have work that could go on without you — triaging a queue, checking access, chasing tickets?{' '}
         <Link href="/agents/new" className="text-indigo-600 hover:underline dark:text-indigo-400">
           Make a bot
         </Link>{' '}

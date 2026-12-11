@@ -80,7 +80,7 @@ export default async function AdminAgentsPage(): Promise<React.ReactNode> {
           Bot queue →
         </Link>{' '}
         <span className="text-gray-600 dark:text-gray-400">
-          every unfinished run across the organization, to see and clear a backlog
+          every unfinished task across the organization, to see and clear a backlog
         </span>
       </p>
 

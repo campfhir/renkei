@@ -33,7 +33,7 @@ export const agentsPages: CrawlPage[] = [
   {
     path: '/admin/agents/[agentId]/runs',
     stage: async (stage) => `/admin/agents/${(await agentWithRun(stage)).agentId}/runs`,
-    expectText: 'via manual',
+    expectText: 'Started by hand',
   },
   {
     path: '/admin/agents/[agentId]/runs/[runId]',
@@ -41,6 +41,6 @@ export const agentsPages: CrawlPage[] = [
       const { agentId, runId } = await agentWithRun(stage);
       return `/admin/agents/${agentId}/runs/${runId}`;
     },
-    expectText: 'Succeeded',
+    expectText: 'Done',
   },
 ];

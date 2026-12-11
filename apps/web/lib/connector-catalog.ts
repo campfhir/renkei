@@ -627,7 +627,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     // store — the key exists so the identifier stays consistent.
     configKey: 'agents',
     label: 'Renkei bots',
-    summary: 'Read, draft and update your own bots — definitions, runs, knowledge, memory.',
+    summary: 'Read, draft and update your own bots — definitions, tasks, knowledge, memory.',
     toolPrefix: 'agent_*',
     category: 'renkei',
     keywords: ['automation', 'runs', 'workflows'],

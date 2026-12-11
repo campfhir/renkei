@@ -29,7 +29,7 @@ export type RunBuckets = UsageBuckets;
 
 const SORTS: { key: OversightSortKey; label: string }[] = [
   { key: 'name', label: 'Name' },
-  { key: 'runs', label: 'Runs' },
+  { key: 'runs', label: 'Tasks' },
   { key: 'failures', label: 'Failures' },
   { key: 'tokensIn', label: 'Tokens in' },
   { key: 'tokensOut', label: 'Tokens out' },
@@ -107,7 +107,7 @@ export default function OversightCards({
         <p className="mt-2 text-2xl font-semibold tabular-nums">
           {number(totals[bucket])}
           <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
-            run{totals[bucket] === 1 ? '' : 's'} across all bots
+            task{totals[bucket] === 1 ? '' : 's'} across all bots
             {failureTotals[bucket] > 0 ? (
               <>
                 {' · '}
@@ -174,15 +174,15 @@ export default function OversightCards({
                   {' · '}
                   {agent.lastRunAt ? (
                     <>
-                      Last run <LocalTime at={agent.lastRunAt} />
+                      Last task <LocalTime at={agent.lastRunAt} />
                     </>
                   ) : (
-                    'Never run'
+                    'No tasks yet'
                   )}
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                   <CountStat
-                    label={`runs · ${label}`}
+                    label={`tasks · ${label}`}
                     value={runsByAgent[agent.id]?.[bucket] ?? 0}
                   />
                   <CountStat

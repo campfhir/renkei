@@ -452,47 +452,43 @@ describe('tools the owner no longer has', () => {
       allowedActions: ['zoom_old_act'],
     });
 
-  it('are listed apart and kept exactly as they were by a save', () => {
-    const state = run([{ type: 'toolSet', name: 'jira_search', level: 'allowed' }], withGone());
-    expect(permissionTree(state).unavailable).toEqual([
-      { name: 'zoom_old_read', kept: true },
-      { name: 'zoom_old_act', kept: true },
-    ]);
-    const body = saveBody(state, AGENT);
-    expect(body.tools).toEqual([
-      'zoom_old_read',
-      'outlook_search_mail',
-      'zoom_old_act',
-      'jira_search',
-    ]);
-    expect(body.allowedActions).toEqual(['zoom_old_act']);
+  it('are listed apart, by name', () => {
+    expect(permissionTree(withGone()).unavailable).toEqual(['zoom_old_read', 'zoom_old_act']);
   });
 
-  it('go only when the person turns them off, which is a change like any other', () => {
-    const state = run([{ type: 'unavailableSet', name: 'zoom_old_act', keep: false }], withGone());
+  it('do not by themselves give the person anything to save', () => {
+    const state = withGone();
+    expect(changeCount(state)).toBe(0);
+    expect(canSave(state)).toBe(false);
+  });
+
+  it('are left out of the next save, with what they ran without asking', () => {
+    const state = run([{ type: 'toolSet', name: 'jira_search', level: 'allowed' }], withGone());
     expect(changesLine(state)).toBe('1 change');
-    expect(permissionTree(state).unavailable[1]).toEqual({ name: 'zoom_old_act', kept: false });
     const body = saveBody(state, AGENT);
-    expect(body.tools).toEqual(['zoom_old_read', 'outlook_search_mail']);
+    expect(body.tools).toEqual(['outlook_search_mail', 'jira_search']);
     expect(body.allowedActions).toEqual([]);
   });
 
-  it('can be put back before saving', () => {
+  it('are gone from the list once that save is stored', () => {
+    const edited = run([{ type: 'toolSet', name: 'jira_search', level: 'allowed' }], withGone());
+    const body = saveBody(edited, AGENT);
     const state = run(
       [
-        { type: 'unavailableSet', name: 'zoom_old_act', keep: false },
-        { type: 'unavailableSet', name: 'zoom_old_act', keep: true },
+        { type: 'saveSent' },
+        { type: 'saved', tools: body.tools, allowedActions: body.allowedActions },
       ],
-      withGone()
+      edited
     );
+    expect(permissionTree(state).unavailable).toEqual([]);
     expect(changeCount(state)).toBe(0);
   });
 
-  it('count toward the most a bot can have', () => {
+  it('do not count toward the most a bot can have', () => {
     const state = start({
       tools: Array.from({ length: MAX_AGENT_TOOLS + 1 }, (_, index) => `gone_${index}`),
     });
-    expect(overCapMessage(state)).toContain('this would be 61');
+    expect(overCapMessage(state)).toBeNull();
   });
 });
 

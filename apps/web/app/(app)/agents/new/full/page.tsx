@@ -28,7 +28,7 @@ export default async function NewAgentFullPage(): Promise<React.ReactNode> {
         <h1 className="mb-1 text-xl font-bold">New bot — all the settings</h1>
         <p className="text-sm text-gray-600 dark:text-gray-400">
           Tell the bot what to achieve and give it the tools it needs — it works out the steps on
-          each run, and every change it wants to make waits for your go-ahead.{' '}
+          each task, and every change it wants to make waits for your go-ahead.{' '}
           <Link href="/agents/new" className="text-blue-600 hover:underline dark:text-blue-400">
             Use the short form instead
           </Link>

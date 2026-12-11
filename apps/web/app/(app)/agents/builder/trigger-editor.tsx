@@ -100,7 +100,7 @@ export function TriggerChooser({
           onClick={() => onChoose({ kind: 'api', inputs: [] })}
           className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:border-blue-500 dark:border-gray-700"
         >
-          From an API call
+          When another system sends it something
         </button>
       </div>
     </div>
@@ -125,7 +125,7 @@ export function TriggerEditor({
   return (
     <div className="space-y-3">
       <p className="flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-        <span>This trigger gives your steps:</span>
+        <span>This watch gives the bot:</span>
         {providesOf(draft).map((label) => (
           <span
             key={label}
@@ -143,7 +143,7 @@ export function TriggerEditor({
       {draft.kind === 'event' ? (
         <>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            {triggerEventById(draft.eventId)?.description ?? 'Runs when this event happens.'}
+            {triggerEventById(draft.eventId)?.description ?? 'Starts when this happens.'}
           </p>
           <TriggerFilterPanel
             eventId={draft.eventId}
@@ -156,7 +156,7 @@ export function TriggerEditor({
       {draft.kind === 'agent' ? (
         <div>
           <label className="mb-1 block text-sm font-medium" htmlFor="trigger-agent">
-            Runs after which bot?
+            Starts after which bot?
           </label>
           <select
             id="trigger-agent"

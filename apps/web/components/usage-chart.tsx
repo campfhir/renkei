@@ -12,7 +12,7 @@ export type UsageSeries = 'tokens' | 'runs' | 'tools';
 
 export const USAGE_SERIES: { key: UsageSeries; label: string }[] = [
   { key: 'tokens', label: 'Tokens' },
-  { key: 'runs', label: 'Bot runs' },
+  { key: 'runs', label: 'Bot tasks' },
   { key: 'tools', label: 'Tool calls' },
 ];
 
@@ -50,7 +50,7 @@ function legendFor(series: UsageSeries): { label: string; className: string }[] 
     return TOKEN_SEGMENTS.map(({ label, className }) => ({ label, className }));
   if (series === 'runs')
     return [
-      { label: 'Succeeded', className: 'bg-blue-500' },
+      { label: 'Done', className: 'bg-blue-500' },
       { label: 'Failed', className: 'bg-red-500' },
     ];
   return [
@@ -75,7 +75,7 @@ function segmentsOf(bucket: OrgBucket, series: UsageSeries): Segment[] {
   if (series === 'runs') {
     return [
       {
-        label: 'Succeeded',
+        label: 'Done',
         value: Math.max(0, bucket.runs - bucket.failures),
         className: 'bg-blue-500',
       },

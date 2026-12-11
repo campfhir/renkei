@@ -524,7 +524,7 @@ export default function NotificationsList({
                               className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800"
                             >
                               <Icon path={ICONS.play} className="h-4 w-4" />
-                              Show run
+                              Show task
                             </Link>
                           ) : null}
                           <button

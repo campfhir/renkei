@@ -69,7 +69,7 @@ export function reviewReasonWording(reason: string | null): string | null {
     case 'high-risk':
       return 'Needed a person: it includes a high-risk action.';
     case 'policy':
-      return 'Needed a person: your organization requires it for this run.';
+      return 'Needed a person: your organization requires it for this task.';
     default:
       return null;
   }
@@ -99,7 +99,7 @@ export function runTimesLine(
   return (
     `${turns} turn${turns === 1 ? '' : 's'} · active time ${formatDurationMs(run.activeMs)}` +
     (wallMs !== null ? ` · wall time ${formatDurationMs(wallMs)}` : '') +
-    ' — time spent waiting on you is not counted against the run.'
+    ' — time spent waiting on you is not counted against the task.'
   );
 }
 

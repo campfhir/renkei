@@ -86,7 +86,7 @@ async function stageAgent(page: Page): Promise<string> {
   await runAgent(page.request, agentId);
   await expect(async () => {
     await page.goto(`/agents/${agentId}/runs`);
-    await expect(page.getByText('Succeeded', { exact: true }).first()).toBeVisible({
+    await expect(page.getByText('Done', { exact: true }).first()).toBeVisible({
       timeout: 2_000,
     });
   }).toPass({ timeout: 45_000 });

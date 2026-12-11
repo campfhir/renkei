@@ -43,7 +43,7 @@ export const initialOutlookPrefs: OutlookPrefsState = { prefs: null, busy: false
 
 export function noticeFor(on: boolean): string {
   return on
-    ? 'New mail will start waking bots with an "An email arrives" trigger within a few minutes. ' +
+    ? 'New mail will start waking bots that watch “An email arrives” within a few minutes. ' +
         'Nothing is indexed.'
     : 'New mail no longer wakes your bots.';
 }

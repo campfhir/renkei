@@ -139,7 +139,7 @@ function PersonCard({ subject, person }: { subject: string; person: PersonProfil
                         ran <LocalTime at={agent.lastRunAt} format="date" />
                       </>
                     ) : (
-                      'never run'
+                      'no tasks yet'
                     )}
                   </span>
                 </li>
@@ -505,7 +505,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
               : 'By total tokens spent over the period.'
           }
           rows={report.topAgents}
-          empty="No bot has run in this period."
+          empty="No bot had a task in this period."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -521,9 +521,9 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
 
         <Leaderboard<EfficientAgentRow>
           heading="Most efficient bots"
-          hint="Tool calls per 1,000 tokens, among succeeded runs — real work per token, not just cheap runs."
+          hint="Tool calls per 1,000 tokens, among tasks that got done — real work per token, not just cheap tasks."
           rows={report.efficientAgents}
-          empty="No bot has 3 or more succeeded runs in this period yet."
+          empty="No bot has 3 or more done tasks in this period yet."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -571,7 +571,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         ) : (
           <>
             &ldquo;Active users&rdquo; counts anyone who spent at least one token — in a chat, a
-            project, or a bot run — during the period, against everyone who has ever signed in to
+            project, or a bot's task — during the period, against everyone who has ever signed in to
             this organization.
           </>
         )}

@@ -43,8 +43,8 @@ export default function RunsSearch({
       type="search"
       value={value}
       onChange={(event) => setValue(event.target.value)}
-      placeholder="Search runs — trigger text, error, or a run id"
-      aria-label="Search runs"
+      placeholder="Search — what started it, an error, or a task id"
+      aria-label="Search tasks"
       {...searchAnchor}
       className={`${fieldClass()} sm:max-w-xs`}
     />

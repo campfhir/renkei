@@ -642,7 +642,7 @@ export function allowedActionsNote(policy: ActApprovalPolicy): string {
     case 'off':
       return base;
     case 'externally_triggered':
-      return `${base} Runs started by an email, a message or an API call still wait for you — your organization requires it.`;
+      return `${base} Tasks started by an email, a message or an API call still wait for you — your organization requires it.`;
   }
 }
 

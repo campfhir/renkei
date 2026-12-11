@@ -320,7 +320,7 @@ export function AgentBuilder({
   const editorPanels = (
     <>
       {selection?.type === 'new-trigger' ? (
-        <EditorPanel title="Add a trigger" onClose={() => dispatch({ type: 'panelClosed' })}>
+        <EditorPanel title="Add a watch" onClose={() => dispatch({ type: 'panelClosed' })}>
           <TriggerChooser
             otherAgents={otherAgents}
             onChoose={(draftTrigger) => dispatch({ type: 'triggerChosen', draft: draftTrigger })}
@@ -334,7 +334,7 @@ export function AgentBuilder({
           onClose={() => dispatch({ type: 'panelClosed' })}
           headerAction={
             <RemoveButton
-              label="Remove trigger"
+              label="Remove watch"
               onClick={() => dispatch({ type: 'triggerRemoved' })}
             />
           }
@@ -523,10 +523,10 @@ export function AgentBuilder({
               {prosePanel}
 
               <section
-                aria-label="Run limits"
+                aria-label="Task limits"
                 className="rounded-md border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
               >
-                Each run: up to <strong>{runLimits.toolCalls} tool calls</strong> and{' '}
+                Each task: up to <strong>{runLimits.toolCalls} tool calls</strong> and{' '}
                 <strong>{runLimits.minutes} minutes</strong> of active time — waiting on you doesn’t
                 count. The bot stops as soon as its goal is met.
               </section>
@@ -725,7 +725,7 @@ export function AgentBuilder({
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
               Tell the bot what to achieve and how you’d go about it. It decides the exact calls on
-              each run, and tries another way when something fails.
+              each task, and tries another way when something fails.
             </p>
             <div className="mt-3 gap-4 xl:flex">
               <textarea
@@ -781,7 +781,7 @@ export function AgentBuilder({
                 {triggerValues.length > 0 ? (
                   <div className="border-t border-gray-100 pt-2 dark:border-gray-800">
                     <p className="font-semibold text-gray-500 dark:text-gray-400">
-                      Each run is handed
+                      Each task is handed
                     </p>
                     <ul className="mt-1 space-y-0.5">
                       {triggerValues.map((value) => (

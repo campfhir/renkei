@@ -117,8 +117,8 @@ test('the bots page shows who is waiting for you and who is working, and opens t
     await expect(runRow).toContainText('Waiting');
     // A filtered tab still shows its pager, even with one page: the range,
     // and both buttons switched off.
-    const runsPages = page.getByRole('navigation', { name: 'Runs pages' });
-    await expect(runsPages).toContainText('Runs 1–1');
+    const runsPages = page.getByRole('navigation', { name: 'History pages' });
+    await expect(runsPages).toContainText('1–1');
     await expect(runsPages.getByRole('link')).toHaveCount(0);
     await runRow.getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/agents/${askingId}/runs/${runId}$`));

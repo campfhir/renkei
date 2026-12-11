@@ -659,7 +659,7 @@ describe('the switches', () => {
       /^Your organization requires a person to accept every/
     );
     expect(allowedActionsNote('externally_triggered')).toMatch(
-      /Runs started by an email, a message or an API call still wait for you/
+      /Tasks started by an email, a message or an API call still wait for you/
     );
   });
 

@@ -51,13 +51,13 @@ export default async function AdminAgentDetailPage({
           href={`/admin/agents/${agent.id}/runs`}
           className="ml-auto text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
         >
-          Run history
+          Task history
         </Link>
       </div>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
         Owner: {agent.ownerEmail ?? agent.ownerSubject}
         {' · '}
-        Last run: {agent.lastRunAt ? <LocalTime at={agent.lastRunAt} /> : <span>never</span>}
+        Last task: {agent.lastRunAt ? <LocalTime at={agent.lastRunAt} /> : <span>never</span>}
       </p>
 
       {agent.description ? (

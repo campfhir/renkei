@@ -65,7 +65,7 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
 
     // The chart is the surface-stacked one, with a switch for each series.
     const chart = main.locator('figure').filter({
-      has: page.getByRole('button', { name: 'Bot runs', exact: true }),
+      has: page.getByRole('button', { name: 'Bot tasks', exact: true }),
     });
     await expect(chart.getByText('Chat projects')).toBeVisible();
     await expect(chart.getByRole('button', { name: 'Tokens', exact: true })).toHaveAttribute(

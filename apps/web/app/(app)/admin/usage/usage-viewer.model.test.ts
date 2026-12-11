@@ -253,7 +253,7 @@ describe('organization usage: what the page shows', () => {
     expect(tile(r, 'Active days')).toEqual({
       label: 'Active days',
       value: '2 / 3',
-      hint: 'days with a token, a run or a tool call',
+      hint: 'days with a token, a task or a tool call',
     });
   });
 

@@ -85,7 +85,9 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await expect(page.getByRole('heading', { name: 'New bot — all the settings' })).toBeVisible();
   const instructionsBox = page.getByRole('textbox', { name: 'Instructions' });
   await expect(instructionsBox).toHaveValue(/## Goal/);
-  await expect(page.getByLabel('Run limits').filter({ visible: true })).toContainText('tool calls');
+  await expect(page.getByLabel('Task limits').filter({ visible: true })).toContainText(
+    'tool calls'
+  );
   await shot(page, testInfo, '01-new');
 
   await page.getByLabel('Name it').fill(name);
@@ -192,7 +194,7 @@ test('a staged batch: the run page and the card, accepted', async ({
 
     // The run page, rendered on the real server, shows the batch waiting.
     await page.goto(`/agents/${agentId}/runs/${runId}`);
-    await expect(page.getByRole('heading', { name: 'Run' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Task', exact: true })).toBeVisible();
     await expect(page.getByTestId('turn-heading').first()).toHaveText('Turn 1');
     await expect(page.getByTestId('staged-batch').first()).toContainText('Proposed 2 changes');
     await expect(page.getByText('Waiting for your go-ahead.').first()).toBeVisible();

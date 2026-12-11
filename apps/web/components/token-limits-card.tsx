@@ -85,8 +85,8 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
               role="status"
               className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300"
             >
-              You have reached a token limit. New chat turns and bot runs wait until it resets; an
-              operator can grant a boost.
+              You have reached a token limit. New chat turns and bots’ tasks wait until it resets;
+              an operator can grant a boost.
             </p>
           )}
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -144,8 +144,8 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
             </div>
           )}
           <p className="mt-3 text-xs text-gray-500">
-            Counts your chats and your bots together, input and output tokens. A turn or run already
-            going always finishes.
+            Counts your chats and your bots together, input and output tokens. A turn or task
+            already going always finishes.
           </p>
         </>
       )}

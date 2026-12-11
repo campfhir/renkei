@@ -58,7 +58,7 @@ test('Start a task now runs the bot to the end, and its page shows the finished 
       await page.reload();
       await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    await expect(page.getByText('Succeeded', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Done', { exact: true }).first()).toBeVisible();
     await page.screenshot({
       path: path.join(RESULTS, 'screens', testInfo.project.name, 'agent-run-01-finished.png'),
       fullPage: true,

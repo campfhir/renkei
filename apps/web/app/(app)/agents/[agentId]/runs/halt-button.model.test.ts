@@ -20,10 +20,10 @@ describe('the Halt button', () => {
   it('confirming sends it, and says how many were halted', () => {
     const state = fold({ type: 'press' }, { type: 'confirm' }, { type: 'halted', count: 3 });
     expect(state).toEqual({ phase: 'done', count: 3 });
-    expect(haltOutcome(state, false)).toBe('Halted 3 stuck runs.');
+    expect(haltOutcome(state, false)).toBe('Halted 3 stuck tasks.');
     expect(
       haltOutcome(fold({ type: 'press' }, { type: 'confirm' }, { type: 'halted', count: 1 }), false)
-    ).toBe('Halted 1 stuck run.');
+    ).toBe('Halted 1 stuck task.');
   });
 
   it('a press while it is working, or a confirm without asking, does nothing', () => {
@@ -47,12 +47,12 @@ describe('the Halt button', () => {
 
   it('says plainly when there was nothing left to halt', () => {
     const none = fold({ type: 'press' }, { type: 'confirm' }, { type: 'halted', count: 0 });
-    expect(haltOutcome(none, false)).toBe('No stuck runs left to halt.');
+    expect(haltOutcome(none, false)).toBe('No stuck tasks left to halt.');
     expect(haltOutcome(none, true)).toBe('Nothing left to halt.');
   });
 
   it('asks about one run, or about every stuck one', () => {
-    expect(haltQuestion(true)).toMatch(/^Halt this run\?/);
-    expect(haltQuestion(false)).toMatch(/every run stuck for over two hours/);
+    expect(haltQuestion(true)).toMatch(/^Halt this task\?/);
+    expect(haltQuestion(false)).toMatch(/every task stuck for over two hours/);
   });
 });

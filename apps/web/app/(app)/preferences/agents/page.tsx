@@ -35,7 +35,7 @@ export default async function AgentsPreferencesPage(): Promise<React.ReactNode> 
         <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
           {policy === 'all'
             ? 'Your organization has a person accept every bot’s actions, whatever a bot is allowed.'
-            : 'Your organization also makes every run started by an event or a webhook wait for you.'}{' '}
+            : 'Your organization also makes every task started by something a bot watches or by another system wait for you.'}{' '}
           Tools it locks as high risk always wait.
         </p>
       ) : null}

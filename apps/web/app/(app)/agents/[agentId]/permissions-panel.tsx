@@ -391,36 +391,15 @@ export default function PermissionsPanel({
               No longer available
             </h3>
             <p className={`text-xs ${muted}`}>
-              The bot has these, but the account they need is not connected any more. They are kept
-              as they are; a save is refused while any of them is on, so turn them off or connect
-              the account again.
+              {canEdit
+                ? 'These are no longer available to this bot’s owner and will be removed when you save.'
+                : 'These are no longer available to this bot’s owner.'}
             </p>
           </div>
           <ul className="divide-y divide-gray-100 border-t border-gray-200 dark:divide-gray-900 dark:border-gray-800">
-            {tree.unavailable.map((row) => (
-              <li key={row.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <code className={`font-mono text-xs break-all ${muted}`}>{row.name}</code>
-                {canEdit ? (
-                  <div className="w-full shrink-0 sm:w-36">
-                    <Select
-                      uiSize="sm"
-                      aria-label={row.name}
-                      value={row.kept ? 'keep' : 'off'}
-                      onChange={(event) =>
-                        dispatch({
-                          type: 'unavailableSet',
-                          name: row.name,
-                          keep: event.target.value === 'keep',
-                        })
-                      }
-                    >
-                      <option value="keep">Keep as it is</option>
-                      <option value="off">Off</option>
-                    </Select>
-                  </div>
-                ) : (
-                  <Badge tone="neutral">Kept</Badge>
-                )}
+            {tree.unavailable.map((name) => (
+              <li key={name} className="py-2">
+                <code className={`font-mono text-xs break-all ${muted}`}>{name}</code>
               </li>
             ))}
           </ul>

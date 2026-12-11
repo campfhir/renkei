@@ -192,7 +192,7 @@ export default function ImprovePanel({
         </button>
         {optimization?.finishedAt ? (
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            last run {new Date(optimization.finishedAt).toLocaleString()}
+            last analyzed {new Date(optimization.finishedAt).toLocaleString()}
           </span>
         ) : null}
       </div>
@@ -201,7 +201,7 @@ export default function ImprovePanel({
 
       {inFlight ? (
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-          Reading the last {optimization?.request.windowDays ?? 30} days of runs and asking the
+          Reading the last {optimization?.request.windowDays ?? 30} days of tasks and asking the
           model. This can take a minute or two; you can leave the page.
         </p>
       ) : null}
@@ -221,9 +221,9 @@ export default function ImprovePanel({
         <div className="mt-3 space-y-3">
           <p className="break-words text-sm text-gray-900 dark:text-gray-100">{report.summary}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Based on {report.evidence.runs} run{report.evidence.runs === 1 ? '' : 's'} (
+            Based on {report.evidence.runs} task{report.evidence.runs === 1 ? '' : 's'} (
             {report.evidence.failures} failed) over {report.evidence.windowDays} days, averaging{' '}
-            {formatTokens(report.evidence.tokensPerRun)} tokens per run. The analysis itself cost{' '}
+            {formatTokens(report.evidence.tokensPerRun)} tokens per task. The analysis itself cost{' '}
             {formatTokens(analysisTokens)} tokens.
           </p>
 

@@ -675,7 +675,7 @@ test('the Tokens chart shows images by colour beside chat and bots, hour by hour
   await shot(page, testInfo, 'usage-tokens-chart-images-hourly.png');
 
   // The other series are untouched by images.
-  await main.getByRole('button', { name: 'Bot runs', exact: true }).click();
+  await main.getByRole('button', { name: 'Bot tasks', exact: true }).click();
   await expect(main.locator('[title*="Images"]')).toHaveCount(0);
 
   // My usage charts the same buckets, read for this person alone: today's

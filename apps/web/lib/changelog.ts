@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-11',
     entries: [
       {
+        kind: 'added',
+        title: 'Bots work like teammates: message one, add it to a chat, and let it hand work on',
+        detail:
+          'The Bots page is now your team: each bot has a face, a line on what it is doing, and a Message button that opens a chat with it. What a bot does is called a task, and a task is Up next, Working, Waiting or Done; what used to be a trigger is a watch, and something a watch brought in that needed nothing no longer fills the list. Any chat can have bots in it: add one from the top of the chat or with @, and it answers under its own name. If nobody is named, the chat can look through your bots, suggest the one that fits and ask before bringing it in. A bot can hand part of a task to another bot in the chat, or to one you listed under Works with. A new bot starts from a short form (a name and its job), with the full builder a press away, and What it may do sets its permissions by connector, then by group, then tool by tool.',
+      },
+      {
         kind: 'changed',
         title: 'Agents are now called bots, and a bot can be on with no trigger',
         detail:

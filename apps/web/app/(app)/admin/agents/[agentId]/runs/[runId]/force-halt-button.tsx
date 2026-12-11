@@ -21,7 +21,7 @@ export default function ForceHaltButton({ agentId, runId }: { agentId: string; r
     if (busy) return;
     if (
       !window.confirm(
-        'Force halt this run? Only use this when it is genuinely stuck — it stops the run immediately, even if a worker still appears to be processing it.'
+        'Force halt this task? Only use this when it is genuinely stuck — it stops the task immediately, even if a worker still appears to be processing it.'
       )
     ) {
       return;
@@ -46,7 +46,7 @@ export default function ForceHaltButton({ agentId, runId }: { agentId: string; r
         type="button"
         onClick={() => void forceHalt()}
         disabled={busy || pending}
-        title="Force this run to a stop — for a run that is genuinely stuck and won't cancel on its own"
+        title="Force this task to a stop — for a task that is genuinely stuck and won't cancel on its own"
         className={buttonClass('danger', 'sm')}
       >
         {busy || pending ? 'Halting…' : 'Force halt'}

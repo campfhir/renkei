@@ -28,7 +28,7 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Read mail',
     hint:
       'outlook_list_messages, outlook_get_message, outlook_search_messages, ' +
-      'outlook_list_mail_folders, and the "An email arrives" bot trigger',
+      'outlook_list_mail_folders, and bots that watch “An email arrives”',
     userHint: 'Read your email, including message contents, attachments and folders.',
     group: 'mail',
     defaultChecked: true,

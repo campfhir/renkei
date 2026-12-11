@@ -20,6 +20,7 @@ import HaltButton from './halt-button';
 import { StatusPill } from '../../run-timeline';
 import RunsSearch from '../../runs-search';
 import { statusNote } from '@/lib/agents/run-labels';
+import { taskSource } from '@/lib/bots/task-words';
 import LocalTime from '@/components/local-time';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { pageFromParam, pageQuery, pageWindow, runsPageHref } from './runs-page.model';
@@ -84,8 +85,11 @@ export default async function AgentRunsPage({
     <div className="mx-auto max-w-3xl">
       <div className="mb-1 flex items-center gap-2">
         <BackLink href={`/agents/${agentId}`} label={`“${agent.name}”`} />
-        <h1 className="min-w-0 truncate text-xl font-bold">Runs of “{agent.name}”</h1>
+        <h1 className="min-w-0 truncate text-xl font-bold">Everything “{agent.name}” looked at</h1>
       </div>
+      <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+        Every task, and everything that came in from what it watches and needed nothing.
+      </p>
       <CoachTarget name="runs-filters" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         {[
           { label: 'All', value: undefined },
@@ -114,23 +118,23 @@ export default async function AgentRunsPage({
           className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
         >
           <span>
-            Runs have been stuck for over two hours (the oldest for {ageWords(oldestStuck)}). A
-            cancel never reaches a stuck run; halting closes them out.
+            Tasks have been stuck for over two hours (the oldest for {ageWords(oldestStuck)}). A
+            cancel never reaches a stuck task; halting closes them out.
           </span>
-          <HaltButton agentId={agentId} label="Halt stuck runs" />
+          <HaltButton agentId={agentId} label="Halt stuck tasks" />
         </div>
       ) : null}
       <QueuePanel agentId={agentId} panel={panel} />
       <DataFrame
-        label="Runs"
+        label="Everything it looked at"
         empty={
           runs.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
               {page > 1
-                ? 'No runs on this page.'
+                ? 'Nothing on this page.'
                 : query || filter
-                  ? 'No runs match.'
-                  : 'No runs yet.'}
+                  ? 'Nothing matches.'
+                  : 'It has not looked at anything yet.'}
             </p>
           ) : undefined
         }
@@ -140,7 +144,7 @@ export default async function AgentRunsPage({
               <>
                 <Th>Started</Th>
                 <Th>Status</Th>
-                <Th className="w-28">Trigger</Th>
+                <Th className="w-44">How it started</Th>
                 <Th className="w-24 text-right">Duration</Th>
               </>
             }
@@ -169,7 +173,7 @@ export default async function AgentRunsPage({
                   ) : null}
                 </td>
                 <td className="truncate px-3 py-2 text-gray-600 dark:text-gray-400">
-                  {run.triggerKind}
+                  {taskSource(run.triggerKind)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-gray-600 tabular-nums dark:text-gray-400">
                   {run.durationMs !== null ? `${(run.durationMs / 1000).toFixed(1)}s` : '—'}
@@ -191,7 +195,7 @@ export default async function AgentRunsPage({
                 <StatusPill status={run.status} errorKind={run.errorKind} />
               </span>
               <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                via {run.triggerKind}
+                {taskSource(run.triggerKind)}
                 {run.durationMs !== null ? ` · ${(run.durationMs / 1000).toFixed(1)}s` : ''}
                 {statusNote(run.status, run.errorKind) ? (
                   <span className="text-red-600 dark:text-red-400">
@@ -205,7 +209,7 @@ export default async function AgentRunsPage({
         ))}
         footer={
           <Pager
-            label="Runs pages"
+            label="History pages"
             range={paging.range ?? (page > 1 ? `Page ${page}` : null)}
             previousHref={paging.hasPrevious ? pageHref(page - 1) : null}
             nextHref={paging.hasNext ? pageHref(page + 1) : null}

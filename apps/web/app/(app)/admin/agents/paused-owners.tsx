@@ -22,12 +22,12 @@ export default function PausedOwners({
       </h2>
       {owners.length === 0 ? (
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Everyone with an enabled bot can run it right now.
+          Everyone with a bot switched on has it working right now.
         </p>
       ) : (
         <>
           <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
-            These people have bots switched on that cannot run while they are away. A person fixes
+            These people have bots switched on that cannot work while they are away. A person fixes
             it by opening the app on a device that holds their key; nothing an operator can press
             does it for them.
           </p>
@@ -58,7 +58,7 @@ export default function PausedOwners({
                     <dd>{owner.agents}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs uppercase tracking-wide">Parked runs</dt>
+                    <dt className="text-xs uppercase tracking-wide">Parked tasks</dt>
                     <dd>
                       {owner.parkedRuns > 0 ? (
                         <Link

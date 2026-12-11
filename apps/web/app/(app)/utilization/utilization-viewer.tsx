@@ -61,10 +61,10 @@ function AgentTable({ agents }: { agents: AgentUtilizationRow[] }) {
         <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900">
           <tr>
             <th className="px-3 py-2 font-medium">Bot</th>
-            <th className="px-3 py-2 text-right font-medium">Runs</th>
+            <th className="px-3 py-2 text-right font-medium">Tasks</th>
             <th className="px-3 py-2 text-right font-medium">Failed</th>
             <th className="px-3 py-2 text-right font-medium">Tokens</th>
-            <th className="px-3 py-2 text-right font-medium">Per run</th>
+            <th className="px-3 py-2 text-right font-medium">Per task</th>
             <th className="px-3 py-2 font-medium">Last failure</th>
             <th className="px-3 py-2 font-medium" aria-label="Actions" />
           </tr>
@@ -178,7 +178,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           Tools
         </Link>
         <p className="w-full text-sm text-gray-500 dark:text-gray-400">
-          Everything done as you: the tokens your bots and your chats spend, bot runs, and every
+          Everything done as you: the tokens your bots and your chats spend, bots' tasks, and every
           tool call made under your account — from a chat client, the chat here, or by a bot acting
           for you. Counts only, never content.
         </p>
@@ -223,7 +223,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           }
         />
         <Stat
-          label="Bot runs"
+          label="Bot tasks"
           value={totals.runs.toLocaleString('en-US')}
           hint={
             totals.failures > 0
@@ -245,9 +245,9 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           }
         />
         <Stat
-          label="Tokens per run"
+          label="Tokens per task"
           value={perRun > 0 ? formatTokens(perRun) : '—'}
-          hint="Average across every run in the period"
+          hint="Average across every task in the period"
         />
       </section>
 
@@ -332,7 +332,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           heading="Top bots"
           hint="Your bots by total tokens spent over the period."
           rows={report.topAgents}
-          empty="None of your bots have run in this period."
+          empty="None of your bots had a task in this period."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -347,9 +347,9 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
         />
         <Leaderboard<EfficientAgentRow>
           heading="Most efficient bots"
-          hint="Your bots' tool calls per 1,000 tokens, among succeeded runs — real work per token, not just cheap runs."
+          hint="Your bots' tool calls per 1,000 tokens, among tasks that got done — real work per token, not just cheap tasks."
           rows={report.efficientAgents}
-          empty="None of your bots have 3 or more succeeded runs in this period yet."
+          empty="None of your bots have 3 or more done tasks in this period yet."
           keyOf={(row) => row.agentId}
           labelOf={(row) => (
             <Link
@@ -361,7 +361,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
           )}
           valueOf={(row) => row.efficiency}
           formatValue={(row) =>
-            `${row.efficiency.toFixed(1)} / 1k · ${formatTokens(row.tokensPerRun)}/run`
+            `${row.efficiency.toFixed(1)} / 1k · ${formatTokens(row.tokensPerRun)}/task`
           }
           barClassName="bg-emerald-500"
         />
@@ -478,7 +478,7 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
         )}
         <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
           Days are calendar days in {report.timeZone}; a bar shows one{' '}
-          {activePeriod && activePeriod.days <= 1 ? "hour's" : "day's"} runs with that{' '}
+          {activePeriod && activePeriod.days <= 1 ? "hour's" : "day's"} tasks with that{' '}
           {activePeriod && activePeriod.days <= 1 ? 'hour' : 'day'}&rsquo;s tool calls and tokens.
         </p>
       </section>

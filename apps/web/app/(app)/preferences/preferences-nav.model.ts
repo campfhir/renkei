@@ -138,7 +138,7 @@ export function isSectionList(pathname: string): boolean {
  * the card's element id (preferences-form.tsx), so a link scrolls to it.
  */
 export const NOTIFICATION_CARDS: readonly { id: string; label: string }[] = [
-  { id: 'notify-runs', label: 'Runs' },
+  { id: 'notify-runs', label: 'Bot tasks' },
   { id: 'notify-batch-jobs', label: 'Batch jobs' },
   { id: 'notify-deployments', label: 'Deployments' },
   { id: 'notify-sharing', label: 'Sharing' },

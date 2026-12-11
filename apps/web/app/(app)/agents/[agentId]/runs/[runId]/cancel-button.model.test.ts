@@ -33,7 +33,7 @@ describe('the Cancel button', () => {
       { type: 'refused', error: 'This run already succeeded.' }
     );
     expect(state).toEqual({ phase: 'idle', error: 'This run already succeeded.' });
-    expect(cancelLabel(state)).toBe('✕ Cancel run');
+    expect(cancelLabel(state)).toBe('✕ Cancel task');
     expect(canPress(state)).toBe(true);
   });
 });

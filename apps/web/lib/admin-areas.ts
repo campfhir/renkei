@@ -111,7 +111,7 @@ export function adminSections(): AdminSection[] {
           href: `${admin}/agents`,
           icon: 'agent',
           label: 'Bot oversight',
-          detail: 'Every bot in the organization, its runs, and the ones that need a hand.',
+          detail: 'Every bot in the organization, its tasks, and the ones that need a hand.',
         },
         {
           href: `${admin}/calendars`,

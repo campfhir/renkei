@@ -986,7 +986,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_question_answer',
     {
-      title: 'Bots · Act — Answer a paused run',
+      title: 'Bots · Act — Answer a paused task',
       description:
         'Answer one of the question cards from agent_questions_list. The run resumes where ' +
         'it paused, with your answer as the result of its question — nothing it had worked ' +
@@ -1071,7 +1071,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_runs_list',
     {
-      title: 'Bots · Read — Recent runs of a bot',
+      title: 'Bots · Read — Recent tasks of a bot',
       description:
         "One of your bots' (or one shared with you) recent runs: status (including " +
         "'waiting' for staged changes or a question), " +
@@ -1152,7 +1152,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_get',
     {
-      title: 'Bots · Read — One run in full',
+      title: 'Bots · Read — One task in full',
       description:
         'The full debugging view of one run of one of your bots (or one shared with you) — ' +
         'the instructions it ran with, what it touched (reads and changes), the batches it ' +
@@ -1306,7 +1306,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_cancel',
     {
-      title: 'Bots · Act — Stop a run',
+      title: 'Bots · Act — Stop a task',
       description:
         'Stop a run of one of your bots (or one shared with you) that has not finished — ' +
         'queued, waiting on you, or actively running. A queued run is canceled at once (it has ' +
@@ -1374,7 +1374,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_halt',
     {
-      title: 'Bots · Act — Halt stuck runs',
+      title: 'Bots · Act — Halt stuck tasks',
       description:
         'Halt runs that are stuck: queued or running for over two hours, which a cancel never ' +
         'reaches (a cancel only asks, and a stuck run has no worker to ask). Halting closes the ' +
@@ -1457,7 +1457,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_resume',
     {
-      title: 'Bots · Act — Resume a failed run where it stopped',
+      title: 'Bots · Act — Resume a failed task where it stopped',
       description:
         'Pick a FAILED run of one of your bots (or one shared with you) back up where it ' +
         'stopped — the same run and conversation, with everything it had already found, and ' +
@@ -1556,7 +1556,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   server.registerTool(
     'agent_run_now',
     {
-      title: 'Bots · Act — Run a bot now',
+      title: 'Bots · Act — Start a task for a bot now',
       description:
         'Start a bot of yours (or one shared with you) immediately, without waiting for its ' +
         'next scheduled time — the "run it now" you would otherwise get by editing the schedule ' +

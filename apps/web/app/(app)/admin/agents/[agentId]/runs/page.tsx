@@ -7,6 +7,7 @@ import { getAgentForAdmin, isRunStatus, listRunsForAdmin } from '@/lib/agents/ru
 import { StatusPill } from '../../../../agents/run-timeline';
 import RunsSearch from '../../../../agents/runs-search';
 import { statusLabel, statusNote } from '@/lib/agents/run-labels';
+import { taskSource } from '@/lib/bots/task-words';
 import LocalTime from '@/components/local-time';
 
 /** The status tabs the pages offer; 'queued' stays reachable via All. */
@@ -48,7 +49,7 @@ export default async function AdminAgentRunsPage({
     <div className="max-w-3xl">
       <div className="mb-4 flex items-center gap-2">
         <BackLink href={`/admin/agents`} label="Bot oversight" />
-        <h1 className="min-w-0 truncate text-xl font-bold">Runs of “{agent.name}”</h1>
+        <h1 className="min-w-0 truncate text-xl font-bold">Everything “{agent.name}” looked at</h1>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         {[
@@ -73,7 +74,7 @@ export default async function AdminAgentRunsPage({
       </div>
       {runs.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          {query || filter ? 'No runs match.' : 'No runs recorded.'}
+          {query || filter ? 'Nothing matches.' : 'Nothing recorded.'}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -85,7 +86,9 @@ export default async function AdminAgentRunsPage({
               >
                 <span className="flex items-center gap-2">
                   <StatusPill status={run.status} errorKind={run.errorKind} />
-                  <span className="text-gray-600 dark:text-gray-400">via {run.triggerKind}</span>
+                  <span className="text-gray-600 dark:text-gray-400">
+                    {taskSource(run.triggerKind)}
+                  </span>
                   {statusNote(run.status, run.errorKind) ? (
                     <span className="text-xs text-red-600 dark:text-red-400">
                       {statusNote(run.status, run.errorKind)}
@@ -102,8 +105,8 @@ export default async function AdminAgentRunsPage({
       )}
       {runs.length === 50 ? (
         <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-          Showing the newest 50 matching runs — narrow with the search or a status tab to reach
-          older ones.
+          Showing the newest 50 that match — narrow with the search or a status tab to reach older
+          ones.
         </p>
       ) : null}
     </div>

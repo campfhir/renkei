@@ -153,7 +153,7 @@ export function statTiles(report: OrgUsageReport): StatTile[] {
           value: `${count(active.active)} / ${count(active.total)}`,
           hint:
             active.active > 0
-              ? `${hourly ? 'hours' : 'days'} with a token, a run or a tool call`
+              ? `${hourly ? 'hours' : 'days'} with a token, a task or a tool call`
               : `nothing in this period`,
         }
       : {

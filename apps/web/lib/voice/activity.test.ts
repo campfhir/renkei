@@ -15,6 +15,15 @@ describe('spokenActivity', () => {
     expect(spokenActivity('jsm_ops_list_alerts')).toBe('Listing Jira operations alerts');
   });
 
+  it('says a bot’s work as tasks, never as runs', () => {
+    expect(spokenActivity('agent_run_now')).toBe('Starting a task for a bot');
+    expect(spokenActivity('agent_runs_list')).toBe('Looking through a bot’s tasks');
+    expect(spokenActivity('chat_ask_agent')).toBe('Asking a bot');
+    expect(spokenActivity('chat_add_bot')).toBe('Adding a bot to the chat');
+    expect(spokenAsk('agent_run_resume')).toBe('pick a task back up');
+    expect(spokenAsk('agent_run_cancel')).toBe('cancel a task');
+  });
+
   it('drops the preview and confirm suffixes', () => {
     expect(spokenActivity('jira_create_issue_preview')).toBe('Creating Jira issue');
   });

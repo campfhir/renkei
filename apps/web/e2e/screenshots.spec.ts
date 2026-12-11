@@ -143,7 +143,7 @@ base.beforeAll(async ({}, testInfo) => {
   });
   expect(accepted.ok(), await accepted.text()).toBe(true);
   await expect
-    .poll(async () => (await runPage(richId, richRunId)).includes('Succeeded'), {
+    .poll(async () => (await runPage(richId, richRunId)).includes('Done'), {
       timeout: 60_000,
     })
     .toBe(true);
@@ -293,7 +293,7 @@ test('bot overview — invocations open', async ({ page, sweep }, testInfo) => {
 test('runs list', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}/runs`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText('Succeeded', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Done', { exact: true }).first()).toBeVisible();
   await shot(page, testInfo, 'runs-list');
 });
 
@@ -537,6 +537,6 @@ test('builder — trigger editor with header remove', async ({ page, sweep }, te
   // Trigger cards are named by their own summary text, so anchor on the
   // "gives:" line every one of them carries and let the click bubble.
   await page.getByText('gives:').first().click();
-  await expect(page.getByRole('button', { name: 'Remove trigger' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove watch' })).toBeVisible();
   await shot(page, testInfo, 'builder-trigger-editor', { fullPage: false });
 });

@@ -91,7 +91,7 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
   return (
     <div>
       <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
-        Reference notes this bot reads at the start of every run — policies, contacts, standing
+        Reference notes this bot reads at the start of every task — policies, contacts, standing
         instructions. The bot can add its own with the knowledge tools.
       </p>
 

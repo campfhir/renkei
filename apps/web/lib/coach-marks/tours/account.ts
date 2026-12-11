@@ -16,7 +16,7 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
       {
         id: 'what',
         title: 'What your bots did',
-        body: 'A run that finished or failed, a ticket filed, a message sent, a chat or bot shared with you: the things that changed something, not every step along the way. Each card links to what it is about.',
+        body: 'A bot’s task that finished or failed, a ticket filed, a message sent, a chat or bot shared with you: the things that changed something, not every step along the way. Each card links to what it is about.',
       },
       {
         id: 'choose',
@@ -159,7 +159,7 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
     area: 'Your account',
     version: 1,
     title: 'My usage',
-    description: 'Your tokens, runs and tool calls over time.',
+    description: 'Your tokens, your bots’ tasks and tool calls over time.',
     startPath: '/utilization',
     autoStart: true,
     requires: ['utilization-period'],
@@ -177,7 +177,7 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         title: 'What it adds up to',
         target: 'utilization-stats',
         placement: 'bottom',
-        body: 'Tokens spent, bot runs, tool calls, and tokens per run — the number to watch when a bot grows expensive.',
+        body: 'Tokens spent, bots’ tasks, tool calls, and tokens per task — the number to watch when a bot grows expensive.',
       },
     ],
   },

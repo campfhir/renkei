@@ -183,7 +183,7 @@ describe('an Outlook mail call', () => {
 describe('a decided card', () => {
   it('an accepted approval says so, with the person’s note when they left one', () => {
     expect(pauseOutcomeWording('approval', 'approved', {})).toBe(
-      'You accepted — the actions were carried out and the run continued.'
+      'You accepted — the actions were carried out and the task continued.'
     );
     expect(pauseOutcomeWording('approval', 'approved', { comment: 'use OPS' })).toBe(
       'You accepted: use OPS'
@@ -199,10 +199,10 @@ describe('a decided card', () => {
 
   it('an approval nobody decided says whether the run ended or the wait ran out', () => {
     expect(pauseOutcomeWording('approval', 'expired', { reason: 'run-ended' })).toBe(
-      'The run ended before anyone decided.'
+      'The task ended before anyone decided.'
     );
     expect(pauseOutcomeWording('approval', 'expired', { reason: 'agent-disabled' })).toBe(
-      'The run ended before anyone decided.'
+      'The task ended before anyone decided.'
     );
     expect(pauseOutcomeWording('approval', 'expired', {})).toBe(
       'Nobody decided in time — none of the actions were made.'
@@ -211,13 +211,13 @@ describe('a decided card', () => {
 
   it('a question reads answered, ended, or unanswered', () => {
     expect(pauseOutcomeWording('question', 'answered', {})).toBe(
-      'You answered — the run continued.'
+      'You answered — the task continued.'
     );
     expect(pauseOutcomeWording('question', 'expired', { reason: 'run-ended' })).toBe(
-      'The run ended before anyone answered.'
+      'The task ended before anyone answered.'
     );
     expect(pauseOutcomeWording('question', 'expired', {})).toBe(
-      'Nobody answered in time — the run treated it as unanswered.'
+      'Nobody answered in time — the task treated it as unanswered.'
     );
   });
 });

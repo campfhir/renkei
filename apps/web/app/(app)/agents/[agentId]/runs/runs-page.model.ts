@@ -29,7 +29,7 @@ export interface RunsPageWindow<T> {
   page: number;
   hasPrevious: boolean;
   hasNext: boolean;
-  /** "Runs 51–100", or null when the page is empty. */
+  /** "51–100", or null when the page is empty. */
   range: string | null;
 }
 
@@ -42,7 +42,7 @@ export function pageWindow<T>(fetched: readonly T[], page: number): RunsPageWind
     page,
     hasPrevious: page > 1,
     hasNext: fetched.length > PAGE_SIZE,
-    range: rows.length > 0 ? `Runs ${first}–${first + rows.length - 1}` : null,
+    range: rows.length > 0 ? `${first}–${first + rows.length - 1}` : null,
   };
 }
 

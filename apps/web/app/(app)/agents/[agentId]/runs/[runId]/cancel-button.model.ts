@@ -35,7 +35,7 @@ export function cancelReducer(state: CancelState, action: CancelAction): CancelS
 export function cancelLabel(state: CancelState): string {
   switch (state.phase) {
     case 'idle':
-      return '✕ Cancel run';
+      return '✕ Cancel task';
     case 'canceled':
       return 'Canceled';
     default:
