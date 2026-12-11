@@ -171,7 +171,7 @@ function Job({ agent }: { agent: StoredAgent }) {
   if (agent.description) return <span title={agent.description}>{agent.description}</span>;
   return (
     <span className="italic text-gray-400 dark:text-gray-500">
-      We couldn&apos;t write a summary — check the organization&apos;s bot models, then save again.
+      No summary of its job yet. One is written when it is saved.
     </span>
   );
 }
