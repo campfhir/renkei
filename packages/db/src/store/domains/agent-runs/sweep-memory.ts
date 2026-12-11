@@ -15,6 +15,12 @@ export function deleteRunRows(tables: MemoryTables, runIds: readonly string[]): 
   const ids = new Set(runIds);
   tables.delete('agent_run_steps', (r) => ids.has(r.run_id));
   tables.delete('chat_agent_asks', (r) => ids.has(r.run_id));
+  // An ask another run handed on outlives that run.
+  tables.update(
+    'chat_agent_asks',
+    (r) => r.asked_by_run_id !== null && ids.has(r.asked_by_run_id),
+    { asked_by_run_id: null }
+  );
   tables.delete('agent_action_batches', (r) => ids.has(r.run_id));
   tables.delete('actionable_items', (r) => r.run_id !== null && ids.has(r.run_id));
   tables.delete('agent_notifications', (r) => r.run_id !== null && ids.has(r.run_id));

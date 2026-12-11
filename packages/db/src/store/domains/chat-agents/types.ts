@@ -1,18 +1,25 @@
 /**
- * Agents in chat (migration 195): the tasks a chat handed one of the
- * person's agents (`chat_agent_asks` — one agent run each, tied to the
- * `chat_ask_agent` call that started it), and the agents a chat project
- * names as its team (`chat_project_agents`). Who may ask which agent is
+ * Agents in chat (migrations 195 and 226): the tasks a chat handed one of
+ * the person's agents (`chat_agent_asks` — one agent run each, tied to the
+ * call in the thread that started it, or to the run of another agent in
+ * the chat that handed it on), the agents that were added to a chat
+ * (`chat_members`), and the agents a chat project names as its team
+ * (`chat_project_agents`). Who may ask or add which agent is
  * apps/web/lib/chat/agent-asks.ts's decision, not the store's.
  */
 
 export interface ChatAgentAskRecord {
   runId: string;
   chatId: string;
-  /** The chat_ask_agent call in the thread that started the run. */
+  /**
+   * The call in the thread that started the run. An ask another agent
+   * handed on has no call: it carries a made-up id, unique in its chat.
+   */
   toolUseId: string;
   agentId: string;
   askedBy: string;
+  /** The run of the agent that handed this task on, or null when a call in the thread did. */
+  askedByRunId: string | null;
   createdAt: Date;
 }
 
@@ -22,6 +29,16 @@ export interface NewChatAgentAsk {
   toolUseId: string;
   agentId: string;
   askedBy: string;
+  /** See ChatAgentAskRecord.askedByRunId; omitted is null. */
+  askedByRunId?: string | null;
+}
+
+/** An agent that was added to a chat. */
+export interface ChatMemberRecord {
+  chatId: string;
+  agentId: string;
+  addedBy: string;
+  createdAt: Date;
 }
 
 export interface ChatProjectAgentRecord {
@@ -41,6 +58,14 @@ export interface ChatAgentStore {
   /** The ask one call in a chat's thread made, or null. */
   findAskByCall(chatId: string, toolUseId: string): Promise<ChatAgentAskRecord | null>;
 
+  /** The asks an agent's run handed on to others, oldest first (ties by run id). */
+  listHandoffs(askedByRunId: string): Promise<ChatAgentAskRecord[]>;
+  /** The agents in a chat, in the order they were added (ties by agent id). */
+  listMembers(chatId: string): Promise<ChatMemberRecord[]>;
+  /** Add an agent to a chat; false when it is already in it. */
+  addMember(chatId: string, agentId: string, addedBy: string): Promise<boolean>;
+  /** Take an agent out of a chat; false when it was not in it. */
+  removeMember(chatId: string, agentId: string): Promise<boolean>;
   /** A project's team, in the order they were added (ties by agent id). */
   listProjectAgents(projectId: string): Promise<ChatProjectAgentRecord[]>;
   /** Put an agent on a project's team; false when it is already there. */

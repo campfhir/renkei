@@ -43,6 +43,12 @@ export interface AgentRecord {
    * whole; empty is every one its owner is connected to.
    */
   connectorInstances: string[];
+  /**
+   * The other agents this one works with, by id: a run is told who they
+   * are and may hand one a task. An id whose agent is gone is skipped by
+   * whoever reads the list.
+   */
+  teammates: string[];
   createdAt: Date;
   updatedAt: Date;
   triggers: AgentTriggerRecord[];
@@ -61,6 +67,8 @@ export interface AgentDefinitionValues {
   allowedActions: string[];
   /** See AgentRecord.connectorInstances; omitted is none named. */
   connectorInstances?: string[];
+  /** See AgentRecord.teammates; omitted is none. */
+  teammates?: string[];
 }
 
 /** What a trigger reconcile does to an agent's rows, decided by the caller. */
@@ -323,6 +331,7 @@ export interface AgentRunSettingsRecord {
   canAskQuestions: boolean;
   allowedActions: string[];
   connectorInstances: string[];
+  teammates: string[];
 }
 
 /** A chained agent to start after another finishes, with its definition. */

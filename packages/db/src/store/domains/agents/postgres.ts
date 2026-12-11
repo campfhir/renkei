@@ -554,6 +554,7 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           'can_ask_questions',
           'allowed_actions',
           'connector_instances',
+          'teammates',
         ])
         .where('id', '=', agentId)
         .executeTakeFirst();
@@ -565,6 +566,7 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
             canAskQuestions: row.can_ask_questions,
             allowedActions: actionNames(row.allowed_actions),
             connectorInstances: actionNames(row.connector_instances),
+            teammates: actionNames(row.teammates),
           }
         : null;
     },

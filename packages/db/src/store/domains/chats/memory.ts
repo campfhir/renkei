@@ -13,6 +13,7 @@ function deleteChatRows(tables: MemoryTables, chatIds: Set<string>): void {
   for (const table of [
     'chat_agent_asks',
     'chat_drafts',
+    'chat_members',
     'chat_messages',
     'chat_presence',
     'chat_queued_sends',

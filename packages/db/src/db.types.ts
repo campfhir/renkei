@@ -302,6 +302,7 @@ export interface Agents {
   owner_subject: string;
   review_notes: Json | null;
   steps_version: Generated<number>;
+  teammates: Generated<Json>;
   tools: Generated<Json>;
   updated_at: Generated<Timestamp>;
 }
@@ -564,10 +565,18 @@ export interface SandboxSizeRequests {
 export interface ChatAgentAsks {
   agent_id: string;
   asked_by: string;
+  asked_by_run_id: string | null;
   chat_id: string;
   created_at: Generated<Timestamp>;
   run_id: string;
   tool_use_id: string;
+}
+
+export interface ChatMembers {
+  added_by: string;
+  agent_id: string;
+  chat_id: string;
+  created_at: Generated<Timestamp>;
 }
 
 export interface ChatDrafts {
@@ -2076,6 +2085,7 @@ export interface DB {
   briefing_digests: BriefingDigests;
   briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
+  chat_members: ChatMembers;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;
   chat_drafts: ChatDrafts;

@@ -134,6 +134,7 @@ const definition = {
   canAskQuestions: true,
   allowedActions: ['b'],
   connectorInstances: ['mirth:test', 'mirth:dev'],
+  teammates: [id(2), id(1), id(2)],
 };
 
 /** An agent record without its write-time timestamps (defaults are now()). */

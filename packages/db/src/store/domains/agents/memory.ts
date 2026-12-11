@@ -28,6 +28,7 @@ function deleteAgentRows(tables: MemoryTables, agentId: string): void {
     'agent_optimizations',
     'agent_run_log',
     'chat_agent_asks',
+    'chat_members',
     'chat_project_agents',
   ] as const) {
     tables.delete(table, ofAgent);
@@ -154,6 +155,7 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
         tools: toJson(agent.tools),
         allowed_actions: toJson([...new Set(agent.allowedActions)].sort()),
         connector_instances: toJson([...new Set(agent.connectorInstances ?? [])].sort()),
+        teammates: toJson([...new Set(agent.teammates ?? [])].sort()),
         // The switch allowed actions replaced (migration 199); kept as stored.
         auto_accept_actions: false,
         description: null,
@@ -177,6 +179,7 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
         tools: toJson(values.tools),
         allowed_actions: toJson([...new Set(values.allowedActions)].sort()),
         connector_instances: toJson([...new Set(values.connectorInstances ?? [])].sort()),
+        teammates: toJson([...new Set(values.teammates ?? [])].sort()),
         steps_version: row.steps_version + 1,
         ...(markDescriptionStale ? { description_status: 'stale' } : {}),
         updated_at: new Date(),
@@ -519,6 +522,7 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
             canAskQuestions: row.can_ask_questions,
             allowedActions: actionNames(row.allowed_actions),
             connectorInstances: actionNames(row.connector_instances),
+            teammates: actionNames(row.teammates),
           }
         : null;
     },
