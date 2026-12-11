@@ -556,6 +556,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
               canAskQuestions: agent.canAskQuestions,
               allowedActions: agent.allowedActions,
               connectorInstances: agent.connectorInstances,
+              teammates: agent.teammates,
               llmModelId: agent.llmModelId,
             }),
           },
@@ -2308,6 +2309,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // Chosen in the builder, never by a model: an edit here carries the
       // agent's own through (the callers below hand it in).
       connectorInstances: Array.isArray(args.connectorInstances) ? args.connectorInstances : [],
+      // The same for the bots it works with: its owner names them.
+      teammates: Array.isArray(args.teammates) ? args.teammates : [],
     });
   }
 
@@ -2699,6 +2702,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           canAskQuestions: given('canAskQuestions') ? args.canAskQuestions : agent.canAskQuestions,
           allowedActions: given('allowedActions') ? args.allowedActions : agent.allowedActions,
           connectorInstances,
+          teammates: agent.teammates,
         },
         enabled
       );
@@ -2815,7 +2819,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       // stays on (the owner armed it knowingly) unless keepEnabled:false.
       const enabled = agent.enabled && args.keepEnabled !== false;
       const parsed = parseDefinition(
-        { ...args, connectorInstances: agent.connectorInstances },
+        { ...args, connectorInstances: agent.connectorInstances, teammates: agent.teammates },
         enabled
       );
       if ('error' in parsed) return errText(parsed.error);

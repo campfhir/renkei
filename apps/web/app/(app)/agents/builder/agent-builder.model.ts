@@ -62,6 +62,8 @@ export interface BuilderState {
   allowedActions: string[];
   /** The servers and orgs it is kept to, by connector key; empty is every one. */
   connectorInstances: string[];
+  /** The owner's other bots it works with, by id; chosen on its page, carried through here. */
+  teammates: string[];
   selection: Selection | null;
   saving: boolean;
   /** What the server refused the last save with; shown instead of the local check. */
@@ -159,6 +161,7 @@ export function initBuilder(existing?: StoredAgent): BuilderState {
     canAskQuestions: existing?.canAskQuestions ?? false,
     allowedActions: existing?.allowedActions ?? [],
     connectorInstances: existing?.connectorInstances ?? [],
+    teammates: existing?.teammates ?? [],
     selection: null,
     saving: false,
     serverIssues: [],
@@ -427,6 +430,7 @@ export function agentDraftOf(state: BuilderState): AgentDraft {
     canAskQuestions: state.canAskQuestions,
     allowedActions: state.allowedActions,
     connectorInstances: state.connectorInstances,
+    teammates: state.teammates,
   };
 }
 
@@ -517,6 +521,7 @@ export function saveRequestOf(state: BuilderState): {
       canAskQuestions: state.canAskQuestions,
       allowedActions: state.allowedActions,
       connectorInstances: state.connectorInstances,
+      teammates: state.teammates,
       // Every save is content the owner may have changed — the summary is
       // rewritten in the background (see the PUT route).
       refreshDescription: true,

@@ -97,6 +97,19 @@ export async function saveAgent(
     };
   }
 
+  // A teammate is told what this bot is working on and can be handed part
+  // of it, on its own owner's accounts: only the owner's own bots, and
+  // never itself.
+  const strangers = (normalized.teammates ?? []).filter(
+    (id) => !ownIds.has(id) || id === options.agentId
+  );
+  if (strangers.length > 0) {
+    return {
+      outcome: 'invalid',
+      issues: [{ path: 'teammates', message: 'A bot can only work with your own other bots.' }],
+    };
+  }
+
   if (options.dryRun) {
     if (options.agentId !== undefined) {
       const existing = await getAgent(owner, options.agentId);
@@ -114,6 +127,7 @@ export async function saveAgent(
     canAskQuestions: normalized.canAskQuestions,
     allowedActions: normalized.allowedActions,
     connectorInstances: normalized.connectorInstances ?? [],
+    teammates: normalized.teammates ?? [],
   };
   const nameTaken: SaveAgentResult = {
     outcome: 'invalid',

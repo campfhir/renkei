@@ -164,6 +164,14 @@ export interface AgentDraft {
    * left whole; absent or empty is every one its owner is connected to.
    */
   connectorInstances?: string[];
+  /**
+   * The owner's other bots this one works with, by id: the ones it is told
+   * about at the start of a task and may hand part of the task to. Naming
+   * them is the owner's consent — a bot never reaches one it was not given.
+   * Absent or empty is none: it works alone unless a chat puts it beside
+   * others.
+   */
+  teammates?: string[];
 }
 
 export interface ValidationIssue {
@@ -199,6 +207,7 @@ export function normalizeAgentDraft(draft: AgentDraft): AgentDraft {
     connectorInstances: [
       ...new Set((draft.connectorInstances ?? []).map((key) => key.trim()).filter(Boolean)),
     ].sort(),
+    teammates: [...new Set((draft.teammates ?? []).map((id) => id.trim()).filter(Boolean))].sort(),
   };
 }
 

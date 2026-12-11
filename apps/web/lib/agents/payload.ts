@@ -23,6 +23,7 @@ export function parseAgentPayload(
     canAskQuestions?: unknown;
     allowedActions?: unknown;
     connectorInstances?: unknown;
+    teammates?: unknown;
     /** Before per-action allowing: true meant every action. Read as all of its tools. */
     autoAcceptActions?: unknown;
     refreshDescription?: unknown;
@@ -84,6 +85,9 @@ export function parseAgentPayload(
   const connectorInstances = Array.isArray(payload.connectorInstances)
     ? payload.connectorInstances.filter((key): key is string => typeof key === 'string')
     : [];
+  const teammates = Array.isArray(payload.teammates)
+    ? payload.teammates.filter((id): id is string => typeof id === 'string')
+    : [];
 
   return {
     input: {
@@ -97,6 +101,7 @@ export function parseAgentPayload(
       canAskQuestions,
       allowedActions,
       connectorInstances,
+      teammates,
     },
     draft: {
       name: payload.name,
@@ -109,6 +114,7 @@ export function parseAgentPayload(
       canAskQuestions,
       allowedActions,
       connectorInstances,
+      teammates,
     },
     // The builder's Save sets this: an explicit save rewrites the summary
     // unconditionally, because the person is about to be shown it for

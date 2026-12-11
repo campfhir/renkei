@@ -33,6 +33,10 @@ function savePayloadOf(agent: StoredAgent, enabled: boolean) {
     guardrails: agent.guardrails,
     canAskQuestions: agent.canAskQuestions,
     allowedActions: agent.allowedActions,
+    // Everything the save replaces goes back as it was: a field left out
+    // is saved as empty, and the switch would quietly take it away.
+    connectorInstances: agent.connectorInstances,
+    teammates: agent.teammates,
   };
 }
 
