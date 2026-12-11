@@ -10,6 +10,7 @@ import {
   canSave,
   changeCount,
   changesLine,
+  exactConnector,
   initPermissions,
   offeredToBot,
   overCapMessage,
@@ -18,6 +19,10 @@ import {
   policyNote,
   refusalLines,
   saveBody,
+  suggestedConnectors,
+  watchesOf,
+  MAX_SUGGESTIONS,
+  type BotJob,
   type CatalogTool,
   type PermissionsAction,
   type PermissionsProps,
@@ -43,8 +48,18 @@ const CATALOG: CatalogTool[] = [
   tool('jira_create_issue', 'act', 'Create an issue', 'jira'),
 ];
 
+/** A bot whose job says nothing that points at a connector. */
+const NO_JOB: BotJob = { instructions: '## Goal\n\nBe helpful.', description: null, watches: [] };
+
 const start = (more: Partial<PermissionsProps> = {}): PermissionsState =>
-  initPermissions({ catalog: CATALOG, tools: [], allowedActions: [], lockedTools: [], ...more });
+  initPermissions({
+    catalog: CATALOG,
+    tools: [],
+    allowedActions: [],
+    lockedTools: [],
+    job: NO_JOB,
+    ...more,
+  });
 
 const run = (actions: PermissionsAction[], from: PermissionsState = start()) =>
   actions.reduce(permissionsReducer, from);
@@ -90,7 +105,7 @@ const AGENT: StoredAgent = {
 };
 
 describe('what the tab lists', () => {
-  it('lists one row per connector by name, with how much of it is on', () => {
+  it('lists one card per connector by name, with how much of it is on', () => {
     const state = start({ tools: ['outlook_search_mail', 'jira_search'] });
     const tree = permissionTree(state);
     expect(tree.connectors.map((node) => node.label)).toEqual(['Jira', 'Outlook']);
@@ -492,24 +507,134 @@ describe('tools the owner no longer has', () => {
   });
 });
 
-describe('opening and searching', () => {
-  it('starts with everything shut, and opens a connector, then a kind, on its own', () => {
-    expect(connector(start(), 'microsoft').open).toBe(false);
-    const state = run([
-      { type: 'connectorToggled', connector: 'microsoft' },
-      { type: 'groupToggled', group: 'microsoft:email' },
+/** Six connectors, as a person with a lot connected has them. */
+const MANY: CatalogTool[] = [
+  ...CATALOG,
+  tool('zoom_list_recordings', 'read', 'List recordings', 'zoom'),
+  tool('salesforce_query', 'read', 'Run a query', 'salesforce'),
+  tool('github_create_issue', 'act', 'Create an issue', 'github'),
+  tool('confluence_search', 'read', 'Search pages', 'atlassian-confluence'),
+];
+
+describe('the order of the cards', () => {
+  it('puts the connectors the bot uses first, then the rest, each by name', () => {
+    const state = start({ catalog: MANY, tools: ['zoom_list_recordings', 'jira_search'] });
+    expect(permissionTree(state).connectors.map((node) => node.label)).toEqual([
+      'Jira',
+      'Zoom',
+      'Confluence',
+      'GitHub',
+      'Outlook',
+      'Salesforce',
     ]);
-    expect(connector(state, 'microsoft').open).toBe(true);
-    expect(connector(state, 'jira').open).toBe(false);
-    expect(group(state, 'microsoft:email').open).toBe(true);
-    expect(group(state, 'microsoft:read').open).toBe(false);
-    expect(
-      connector(run([{ type: 'connectorToggled', connector: 'microsoft' }], state), 'microsoft')
-        .open
-    ).toBe(false);
   });
 
-  it('a search lists only the tools whose name matches, opened, across connectors', () => {
+  it('does not move a card while its change is only waiting, and moves it once saved', () => {
+    const before = start({ catalog: MANY, tools: ['jira_search'] });
+    const waiting = run(
+      [{ type: 'presetChosen', connector: 'salesforce', preset: 'look' }],
+      before
+    );
+    const labels = (state: PermissionsState) =>
+      permissionTree(state).connectors.map((node) => node.label);
+    expect(labels(waiting)).toEqual(labels(before));
+    const saved = run(
+      [
+        { type: 'saveSent' },
+        {
+          type: 'saved',
+          tools: saveBody(waiting, AGENT).tools,
+          allowedActions: saveBody(waiting, AGENT).allowedActions,
+        },
+      ],
+      waiting
+    );
+    expect(labels(saved).slice(0, 2)).toEqual(['Jira', 'Salesforce']);
+  });
+
+  it('keeps tools of no connector last among the ones in use, and last among the rest', () => {
+    const catalog = [...CATALOG, tool('mystery', 'read', null, null)];
+    const labels = (tools: string[]) =>
+      permissionTree(start({ catalog, tools })).connectors.map((node) => node.label);
+    expect(labels(['mystery', 'jira_search'])).toEqual(['Jira', 'Other', 'Outlook']);
+    expect(labels(['jira_search'])).toEqual(['Jira', 'Outlook', 'Other']);
+  });
+});
+
+describe('being more exact about one connector', () => {
+  it('starts with no dialog open', () => {
+    expect(exactConnector(start())).toBeNull();
+    expect(permissionTree(start()).connectors.some((node) => node.open)).toBe(false);
+  });
+
+  it('opens that connector alone, with every kind and its tools shut', () => {
+    const state = run([{ type: 'exactOpened', connector: 'microsoft' }]);
+    expect(connector(state, 'microsoft').open).toBe(true);
+    expect(connector(state, 'jira').open).toBe(false);
+    const exact = exactConnector(state);
+    expect(exact?.label).toBe('Outlook');
+    expect(exact?.groups.map((node) => node.title)).toEqual([
+      'Look things up',
+      'Emails',
+      'Meetings',
+    ]);
+    expect(exact?.groups.some((node) => node.open)).toBe(false);
+  });
+
+  it('opens a kind to its tools on its own', () => {
+    const state = run([
+      { type: 'exactOpened', connector: 'microsoft' },
+      { type: 'groupToggled', group: 'microsoft:email' },
+    ]);
+    const open = (from: PermissionsState) =>
+      exactConnector(from)
+        ?.groups.filter((node) => node.open)
+        .map((node) => node.key);
+    expect(open(state)).toEqual(['microsoft:email']);
+    expect(open(run([{ type: 'groupToggled', group: 'microsoft:email' }], state))).toEqual([]);
+  });
+
+  it('shows a choice made in the dialog on the card behind it, and in the bar', () => {
+    const state = run([
+      { type: 'exactOpened', connector: 'microsoft' },
+      { type: 'groupSet', group: 'microsoft:email', level: 'ask' },
+    ]);
+    expect(exactConnector(state)?.preset).toBe('custom');
+    expect(connector(state, 'microsoft').countLine).toBe('3 of 6 things it can do');
+    expect(changesLine(state)).toBe('3 changes');
+  });
+
+  it('closing it keeps what was chosen there', () => {
+    const state = run([
+      { type: 'exactOpened', connector: 'microsoft' },
+      { type: 'toolSet', name: 'outlook_send_mail', level: 'allowed' },
+      { type: 'exactClosed' },
+    ]);
+    expect(exactConnector(state)).toBeNull();
+    expect(connector(state, 'microsoft').open).toBe(false);
+    expect(changeCount(state)).toBe(1);
+  });
+
+  it('opening another closes the first: one dialog at a time', () => {
+    const state = run([
+      { type: 'exactOpened', connector: 'microsoft' },
+      { type: 'exactOpened', connector: 'jira' },
+    ]);
+    expect(exactConnector(state)?.label).toBe('Jira');
+    expect(connector(state, 'microsoft').open).toBe(false);
+  });
+
+  it('shows all of the connector, whatever the search box says', () => {
+    const state = run([
+      { type: 'searchChanged', value: 'outlook' },
+      { type: 'exactOpened', connector: 'microsoft' },
+    ]);
+    expect(exactConnector(state)?.groups.flatMap((node) => node.tools)).toHaveLength(6);
+  });
+});
+
+describe('searching', () => {
+  it('lists only the tools whose name matches, opened inside their cards, across connectors', () => {
     const state = run([{ type: 'searchChanged', value: '  SEARCH ' }]);
     const tree = permissionTree(state);
     expect(tree.searching).toBe(true);
@@ -519,16 +644,203 @@ describe('opening and searching', () => {
       )
     ).toEqual(['jira_search', 'outlook_search_mail']);
     expect(
-      tree.connectors.every((node) => node.open && node.groups.every((entry) => entry.open))
+      tree.connectors.every((node) => node.inline && node.groups.every((entry) => entry.open))
     ).toBe(true);
   });
 
-  it('a search does not change what the counts say', () => {
+  it('lists a tool whose wire name matches, though its title does not', () => {
+    const state = run([{ type: 'searchChanged', value: 'salesforce_q' }], start({ catalog: MANY }));
+    const [found] = permissionTree(state).connectors;
+    expect(found?.inline).toBe(true);
+    expect(found?.groups.flatMap((node) => node.tools.map((t) => t.title))).toEqual([
+      'Run a query',
+    ]);
+  });
+
+  it('leaves out the connectors with nothing that matches', () => {
+    const state = run([{ type: 'searchChanged', value: 'recordings' }], start({ catalog: MANY }));
+    expect(permissionTree(state).connectors.map((node) => node.label)).toEqual(['Zoom']);
+  });
+
+  it('finds a connector by its own name, and draws it as the card it always is', () => {
+    const state = run([{ type: 'searchChanged', value: 'sales' }], start({ catalog: MANY }));
+    const found = permissionTree(state).connectors;
+    expect(found.map((node) => node.label)).toEqual(['Salesforce']);
+    expect(found[0]?.inline).toBe(false);
+    expect(found[0]?.presets.map((entry) => entry.preset)).toEqual(['off', 'look']);
+  });
+
+  it('finds nothing for a word no connector or tool has', () => {
+    const tree = permissionTree(run([{ type: 'searchChanged', value: 'zzz' }]));
+    expect(tree.connectors).toEqual([]);
+    expect(tree.searching).toBe(true);
+  });
+
+  it('does not change what the counts say', () => {
     const state = run(
       [{ type: 'searchChanged', value: 'send' }],
       start({ tools: ['outlook_get_message'] })
     );
     expect(connector(state, 'microsoft').countLine).toBe('1 of 6 things it can do');
+  });
+
+  it('shows every card again, none listing its tools, once the box is cleared', () => {
+    const state = run([
+      { type: 'searchChanged', value: 'send' },
+      { type: 'searchChanged', value: '' },
+    ]);
+    const tree = permissionTree(state);
+    expect(tree.searching).toBe(false);
+    expect(tree.connectors.map((node) => node.inline)).toEqual([false, false]);
+  });
+});
+
+describe('suggested for this bot', () => {
+  const job = (more: Partial<BotJob>): BotJob => ({ ...NO_JOB, ...more });
+  const suggested = (state: PermissionsState) =>
+    suggestedConnectors(state).map((entry) => [entry.label, entry.reason]);
+
+  it('suggests nothing when its job points at no connector', () => {
+    expect(suggestedConnectors(start({ catalog: MANY }))).toEqual([]);
+  });
+
+  it('suggests a connector its instructions name, in any case', () => {
+    const state = start({
+      catalog: MANY,
+      job: job({ instructions: 'File a JIRA issue for each request.' }),
+    });
+    expect(suggested(state)).toEqual([['Jira', 'Its job mentions Jira']]);
+  });
+
+  it('reads its description as well as its instructions', () => {
+    const state = start({
+      catalog: MANY,
+      job: job({ description: 'Keeps Salesforce accounts tidy.' }),
+    });
+    expect(suggested(state)).toEqual([['Salesforce', 'Its job mentions Salesforce']]);
+  });
+
+  it('wants the name as a word of its own, not inside another', () => {
+    const state = start({
+      catalog: MANY,
+      job: job({ instructions: 'Summarise each call (zoom), not zoomify.' }),
+    });
+    expect(suggested(state)).toEqual([['Zoom', 'Its job mentions Zoom']]);
+    expect(suggested(start({ catalog: MANY, job: job({ instructions: 'Use zoomify.' }) }))).toEqual(
+      []
+    );
+  });
+
+  it('suggests the mail connector for a job that talks about the inbox', () => {
+    const state = start({ job: job({ instructions: 'Sort my inbox every morning.' }) });
+    expect(suggested(state)).toEqual([['Outlook', 'Its job mentions “inbox”']]);
+  });
+
+  it('takes no hint from a word several connectors answer to', () => {
+    // "meetings" is Outlook's and Zoom's alike.
+    const state = start({ catalog: MANY, job: job({ instructions: 'Prepare my meetings.' }) });
+    expect(suggested(state)).toEqual([]);
+  });
+
+  it('suggests the connector one of its watches comes from, and says which watch', () => {
+    const watches = watchesOf([
+      { draft: { kind: 'event', eventId: 'microsoft/mail.received' } },
+      { draft: { kind: 'agent', callerAgentId: 'agent-2' } },
+    ]);
+    expect(watches).toEqual([{ connector: 'microsoft', label: 'An email arrives' }]);
+    const state = start({ job: job({ watches }) });
+    expect(suggested(state)).toEqual([['Outlook', 'It watches for when an email arrives']]);
+  });
+
+  it('gives the watch as the reason where the instructions name it too, and lists watched ones first', () => {
+    const state = start({
+      catalog: MANY,
+      job: job({
+        instructions: 'Read Outlook, then update GitHub and Confluence.',
+        watches: [{ connector: 'microsoft', label: 'An email arrives' }],
+      }),
+    });
+    expect(suggested(state)).toEqual([
+      ['Outlook', 'It watches for when an email arrives'],
+      ['Confluence', 'Its job mentions Confluence'],
+      ['GitHub', 'Its job mentions GitHub'],
+    ]);
+  });
+
+  it('does not suggest one the bot already uses, however little of it', () => {
+    const state = start({
+      catalog: MANY,
+      tools: ['jira_search'],
+      job: job({ instructions: 'Use Jira and Zoom.' }),
+    });
+    expect(suggested(state)).toEqual([['Zoom', 'Its job mentions Zoom']]);
+  });
+
+  it('suggests only what its owner has connected', () => {
+    const state = start({ job: job({ instructions: 'Post to Salesforce.' }) });
+    expect(suggested(state)).toEqual([]);
+  });
+
+  it(`suggests at most ${MAX_SUGGESTIONS}`, () => {
+    const state = start({
+      catalog: MANY,
+      job: job({ instructions: 'Jira, Zoom, Salesforce, GitHub, Confluence and Outlook.' }),
+    });
+    expect(suggestedConnectors(state).map((entry) => entry.label)).toEqual([
+      'Confluence',
+      'GitHub',
+      'Jira',
+      'Outlook',
+    ]);
+  });
+
+  it('one press chooses the first choice after Off its control offers', () => {
+    const state = start({
+      catalog: MANY,
+      job: job({ instructions: 'Jira and GitHub.' }),
+    });
+    expect(
+      suggestedConnectors(state).map((entry) => [entry.label, entry.preset, entry.presetLabel])
+    ).toEqual([
+      // GitHub here has nothing to look up, so its first choice asks.
+      ['GitHub', 'look-ask', 'Ask before changing'],
+      ['Jira', 'look', 'Look only'],
+    ]);
+  });
+
+  it('the press turns the connector on, and the bar appears with it', () => {
+    const before = start({ catalog: MANY, job: job({ instructions: 'Triage Jira.' }) });
+    const [offer] = suggestedConnectors(before);
+    if (!offer) throw new Error('nothing suggested');
+    expect(changeCount(before)).toBe(0);
+    const state = run(
+      [{ type: 'presetChosen', connector: offer.key, preset: offer.preset }],
+      before
+    );
+    expect(connector(state, 'jira').preset).toBe('look');
+    expect(changesLine(state)).toBe('1 change');
+    expect(canSave(state)).toBe(true);
+    expect(saveBody(state, AGENT).tools).toContain('jira_search');
+  });
+
+  it('stays, marked on, until the save is stored, and is gone after', () => {
+    const before = start({ catalog: MANY, job: job({ instructions: 'Triage Jira.' }) });
+    const pressed = run([{ type: 'presetChosen', connector: 'jira', preset: 'look' }], before);
+    expect(suggestedConnectors(pressed).map((entry) => [entry.label, entry.on])).toEqual([
+      ['Jira', true],
+    ]);
+    const saved = run([{ type: 'saved', tools: ['jira_search'], allowedActions: [] }], pressed);
+    expect(suggestedConnectors(saved)).toEqual([]);
+  });
+
+  it('Discard takes the press back', () => {
+    const before = start({ catalog: MANY, job: job({ instructions: 'Triage Jira.' }) });
+    const state = run(
+      [{ type: 'presetChosen', connector: 'jira', preset: 'look' }, { type: 'discarded' }],
+      before
+    );
+    expect(suggestedConnectors(state).map((entry) => entry.on)).toEqual([false]);
+    expect(changeCount(state)).toBe(0);
   });
 });
 

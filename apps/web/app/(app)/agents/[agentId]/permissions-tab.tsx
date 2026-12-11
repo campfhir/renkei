@@ -12,13 +12,17 @@
  * The organization's two rules ride along: the tools it locks, which
  * always ask, and when a person must accept a bot's changes whatever the
  * bot is allowed (the same settings the builder reads — builder-data.ts).
+ *
+ * What the bot is for goes too — its instructions, its description and
+ * what it watches — so the panel can put the connectors its job calls
+ * for above the rest (`suggestedConnectors`).
  */
 
 import { DEFAULT_ORG_SETTINGS, getOrgSettings } from '@renkei/settings';
 import { getAgentWithOwner, type StoredAgent } from '@/lib/agents/store';
 import { listAvailableTools } from '@/lib/mcp-tools/tool-catalog';
 import PermissionsPanel from './permissions-panel';
-import { offeredToBot } from './permissions.model';
+import { offeredToBot, watchesOf, type BotJob } from './permissions.model';
 
 export default async function PermissionsTab({
   agent,
@@ -37,11 +41,17 @@ export default async function PermissionsTab({
     getOrgSettings(),
   ]);
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
+  const job: BotJob = {
+    instructions: agent.instructions,
+    description: agent.description,
+    watches: watchesOf(agent.triggers),
+  };
 
   return (
     <PermissionsPanel
       agent={agent}
       catalog={offeredToBot(tools)}
+      job={job}
       lockedTools={org.lockedHighRiskTools}
       actApprovalPolicy={org.agentActStepsRequireApproval}
       canEdit={canEdit}

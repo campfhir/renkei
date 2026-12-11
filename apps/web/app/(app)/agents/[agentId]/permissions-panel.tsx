@@ -6,15 +6,23 @@
  * and a single tool — so most people make four choices in place of
  * thirty and the few who want to be exact still can.
  *
- * Each connector is a card with one choice for all of it. "Be more exact"
- * opens its kinds ("Look things up", "Emails", "Meetings"), each with its
- * own choice, and "Show the tools" opens a kind to its tools. Nothing is
- * saved per press: one choice at the top moves many tools, so the edits
- * wait in a bar at the foot of the page ("6 changes · Save · Discard").
+ * There can be dozens of connectors, so they are a grid of cards, two
+ * across where the tab's column has the room and one on a phone, the ones
+ * the bot uses first. A card has one choice for all of its connector.
+ * "Be more exact" opens that connector in a dialog over the grid — its
+ * kinds ("Look things up", "Emails", "Meetings"), each with its own
+ * choice, and "Show the tools" under a kind — so opening one never pushes
+ * the other cards about. Above the grid, "Suggested for this bot" offers
+ * the connectors its job calls for and it cannot use yet, one press each.
  *
- * What a choice sets, what each row reads, the count of changes, the cap
- * and the request are permissions.model.ts's, tested beside it. This file
- * draws the tree, makes the one call and dispatches its answer.
+ * Nothing is saved per press: one choice at the top moves many tools, so
+ * the edits wait in a bar at the foot of the page ("6 changes · Save ·
+ * Discard"). A suggestion's press is such an edit too.
+ *
+ * What a choice sets, what each card reads, their order, what is
+ * suggested and why, the count of changes, the cap and the request are
+ * permissions.model.ts's, tested beside it. This file draws the grid,
+ * makes the one call and dispatches its answer.
  */
 
 import { useMemo, useReducer } from 'react';
@@ -29,6 +37,7 @@ import {
   insetClass,
 } from '@renkei/ui';
 import ConnectorIcon from '@/components/connector-icon';
+import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';
 import type { StoredAgent } from '@/lib/agents/store';
 import { sendJsonFull } from '@/lib/fetch-json';
@@ -39,6 +48,7 @@ import {
   canSave,
   changeCount,
   changesLine,
+  exactConnector,
   initPermissions,
   overCapMessage,
   permissionTree,
@@ -46,13 +56,16 @@ import {
   policyNote,
   refusalLines,
   saveBody,
+  suggestedConnectors,
   type ActApprovalPolicy,
+  type BotJob,
   type CatalogTool,
   type ConnectorNode,
   type GroupLevel,
   type GroupNode,
   type PermissionsAction,
   type Preset,
+  type Suggestion,
   type ToolLevel,
   type ToolNode,
 } from './permissions.model';
@@ -155,7 +168,7 @@ function GroupRows({
 }) {
   const listId = `permission-tools-${group.key}`;
   return (
-    <div className="border-t border-gray-200 py-3 sm:pl-10 dark:border-gray-800">
+    <div className="border-t border-gray-200 py-3 dark:border-gray-800">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-48">
           <h4 className="text-sm font-semibold">{group.title}</h4>
@@ -201,104 +214,216 @@ function GroupRows({
   );
 }
 
+function ConnectorMark({ connector }: { connector: { key: string; label: string } }) {
+  return (
+    <span className="flex h-7 w-7 shrink-0 items-center justify-center" aria-hidden="true">
+      {connector.key === OTHER_CONNECTOR ? (
+        <Icon path={ICONS.tool} className="h-5 w-5 text-gray-500" />
+      ) : (
+        <ConnectorIcon
+          capabilityKey={connector.key}
+          label={connector.label}
+          size={20}
+          maxWidth={28}
+        />
+      )}
+    </span>
+  );
+}
+
+/** The one choice for all of a connector; a badge for a person who can only look. */
+function PresetControl({
+  label,
+  connector,
+  editable,
+  dispatch,
+}: {
+  /** What the choice is called for a screen reader; the card and the dialog each have one. */
+  label: string;
+  connector: ConnectorNode;
+  editable: boolean;
+  dispatch: (action: PermissionsAction) => void;
+}) {
+  const shown = connector.presets.find((entry) => entry.preset === connector.preset);
+  if (!editable) {
+    return <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>;
+  }
+  return (
+    <Select
+      uiSize="sm"
+      aria-label={label}
+      value={connector.preset}
+      onChange={(event) => {
+        const chosen = connector.presets.find((entry) => entry.preset === event.target.value);
+        if (chosen) {
+          dispatch({ type: 'presetChosen', connector: connector.key, preset: chosen.preset });
+        }
+      }}
+    >
+      {connector.presets.map((entry) => (
+        <option key={entry.preset} value={entry.preset}>
+          {entry.label}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/**
+ * One connector in the grid: its mark, its name, how much of it is on,
+ * the one choice and the way in to being exact. While a search has found
+ * tools of its own they are listed inside it, and the card takes the
+ * whole row to have the room.
+ */
 function ConnectorCard({
   connector,
   editable,
-  searching,
   dispatch,
 }: {
   connector: ConnectorNode;
   editable: boolean;
-  searching: boolean;
   dispatch: (action: PermissionsAction) => void;
 }) {
-  const groupsId = `permission-kinds-${connector.key}`;
-  const shown = connector.presets.find((entry) => entry.preset === connector.preset);
   return (
-    <section aria-label={connector.label} className={`${cardClass('none')} px-4`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center" aria-hidden="true">
-          {connector.key === OTHER_CONNECTOR ? (
-            <Icon path={ICONS.tool} className="h-5 w-5 text-gray-500" />
-          ) : (
-            <ConnectorIcon
-              capabilityKey={connector.key}
-              label={connector.label}
-              size={20}
-              maxWidth={28}
-            />
-          )}
-        </span>
-        <div className="min-w-0 flex-1 basis-48">
-          <h3 className="font-semibold">{connector.label}</h3>
-          <div className={`text-xs ${muted}`}>
-            {connector.countLine}
-            {searching ? null : (
-              <>
-                {' · '}
-                <button
-                  type="button"
-                  aria-expanded={connector.open}
-                  aria-controls={groupsId}
-                  aria-label={
-                    connector.open
-                      ? `Close ${connector.label}`
-                      : `Be more exact about ${connector.label}`
-                  }
-                  onClick={() => dispatch({ type: 'connectorToggled', connector: connector.key })}
-                  className={expander}
-                >
-                  {connector.open ? 'Close' : 'Be more exact'}
-                </button>
-              </>
-            )}
+    <section
+      aria-label={connector.label}
+      className={`${cardClass('none')} min-w-0 px-4 ${connector.inline ? '@xl:col-span-2' : ''}`}
+    >
+      <div className="space-y-3 py-3">
+        <div className="flex items-start gap-3">
+          <ConnectorMark connector={connector} />
+          <div className="min-w-0 flex-1">
+            <h3 className="font-semibold break-words">{connector.label}</h3>
+            <div className={`text-xs ${muted}`}>{connector.countLine}</div>
           </div>
+          {/* A search that hides some of its tools leaves the card only saying where it stands. */}
+          {connector.inline || !editable ? (
+            <PresetControl label="" connector={connector} editable={false} dispatch={dispatch} />
+          ) : null}
         </div>
-        {editable && !searching ? (
-          <div className="w-full shrink-0 sm:w-64">
-            <Select
-              uiSize="sm"
-              aria-label={`What it may do with ${connector.label}`}
-              value={connector.preset}
-              onChange={(event) => {
-                const chosen = connector.presets.find(
-                  (entry) => entry.preset === event.target.value
-                );
-                if (chosen) {
-                  dispatch({
-                    type: 'presetChosen',
-                    connector: connector.key,
-                    preset: chosen.preset,
-                  });
-                }
-              }}
+        {connector.inline ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            {editable ? (
+              <div className="min-w-0 flex-1 basis-44">
+                <PresetControl
+                  label={`What it may do with ${connector.label}`}
+                  connector={connector}
+                  editable
+                  dispatch={dispatch}
+                />
+              </div>
+            ) : null}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`Be more exact about ${connector.label}`}
+              onClick={() => dispatch({ type: 'exactOpened', connector: connector.key })}
+              className={`text-xs ${expander}`}
             >
-              {connector.presets.map((entry) => (
-                <option key={entry.preset} value={entry.preset}>
-                  {entry.label}
-                </option>
-              ))}
-            </Select>
+              {editable ? 'Be more exact' : 'See each one'}
+            </button>
           </div>
-        ) : (
-          <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>
         )}
       </div>
-      {connector.open ? (
-        <div id={groupsId}>
-          {connector.groups.map((group) => (
+      {connector.inline
+        ? connector.groups.map((group) => (
             <GroupRows
               key={group.key}
               connector={connector}
               group={group}
               editable={editable}
-              searching={searching}
+              searching
               dispatch={dispatch}
             />
-          ))}
-        </div>
-      ) : null}
+          ))
+        : null}
     </section>
+  );
+}
+
+/**
+ * A connector opened to be exact about: the one choice for all of it
+ * again, then each kind with its own, and a kind's tools under it. All of
+ * the connector, whatever the search box says.
+ */
+function ExactDialog({
+  connector,
+  editable,
+  dispatch,
+}: {
+  connector: ConnectorNode;
+  editable: boolean;
+  dispatch: (action: PermissionsAction) => void;
+}) {
+  const close = () => dispatch({ type: 'exactClosed' });
+  return (
+    <Modal title={connector.label} subtitle={connector.countLine} size="lg" onClose={close}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+        <div className={`min-w-0 flex-1 basis-48 text-sm ${muted}`}>
+          {editable ? 'One choice for all of it, or one for each kind of thing below.' : null}
+        </div>
+        <div className={editable ? 'w-full shrink-0 sm:w-64' : 'shrink-0'}>
+          <PresetControl
+            label={`All of ${connector.label}`}
+            connector={connector}
+            editable={editable}
+            dispatch={dispatch}
+          />
+        </div>
+      </div>
+      {connector.groups.map((group) => (
+        <GroupRows
+          key={group.key}
+          connector={connector}
+          group={group}
+          editable={editable}
+          searching={false}
+          dispatch={dispatch}
+        />
+      ))}
+      <div className="flex justify-end border-t border-gray-200 pt-3 dark:border-gray-800">
+        <Button variant="secondary" onClick={close}>
+          Done
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** One suggested connector: why, and the press that turns it on. */
+function SuggestionCard({
+  suggestion,
+  dispatch,
+}: {
+  suggestion: Suggestion;
+  dispatch: (action: PermissionsAction) => void;
+}) {
+  return (
+    <li className={`flex min-w-0 items-center gap-3 px-3 py-2 ${insetClass()}`}>
+      <ConnectorMark connector={suggestion} />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium break-words">{suggestion.label}</div>
+        <div className={`text-xs ${muted}`}>{suggestion.reason}</div>
+      </div>
+      {suggestion.on ? (
+        <Badge tone="green">{suggestion.presetLabel}</Badge>
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={`Turn on ${suggestion.label}: ${suggestion.presetLabel}`}
+          onClick={() =>
+            dispatch({
+              type: 'presetChosen',
+              connector: suggestion.key,
+              preset: suggestion.preset,
+            })
+          }
+        >
+          Turn on
+        </Button>
+      )}
+    </li>
   );
 }
 
@@ -311,6 +436,7 @@ function presetTone(preset: Preset): 'neutral' | 'green' | 'amber' | 'blue' {
 export default function PermissionsPanel({
   agent,
   catalog,
+  job,
   lockedTools,
   actApprovalPolicy,
   canEdit,
@@ -318,17 +444,25 @@ export default function PermissionsPanel({
   agent: StoredAgent;
   /** What the bot's owner could give it (`offeredToBot`). */
   catalog: CatalogTool[];
+  /** What the bot is for: what the suggestions above the grid are read from. */
+  job: BotJob;
   lockedTools: string[];
   actApprovalPolicy: ActApprovalPolicy;
   canEdit: boolean;
 }) {
   const [state, dispatch] = useReducer(
     permissionsReducer,
-    { catalog, tools: agent.tools, allowedActions: agent.allowedActions, lockedTools },
+    { catalog, tools: agent.tools, allowedActions: agent.allowedActions, lockedTools, job },
     initPermissions
   );
   const { refresh, pending } = useRefresh();
   const tree = useMemo(() => permissionTree(state), [state]);
+  const exact = useMemo(() => exactConnector(state), [state]);
+  // An offer to change the bot is for who may, and not in the middle of a search.
+  const suggestions = useMemo(
+    () => (canEdit && !tree.searching ? suggestedConnectors(state) : []),
+    [canEdit, tree.searching, state]
+  );
   const overCap = overCapMessage(state);
   const note = policyNote(actApprovalPolicy);
   const nothingToShow = tree.connectors.length === 0 && tree.unavailable.length === 0;
@@ -346,7 +480,7 @@ export default function PermissionsPanel({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="@container space-y-3">
       <div>
         <h2 className="text-lg font-semibold">What this bot may do</h2>
         <p className={`mt-0.5 text-sm ${muted}`}>
@@ -361,7 +495,7 @@ export default function PermissionsPanel({
       <Input
         type="search"
         aria-label="Find a tool by name"
-        placeholder="Find a tool by name"
+        placeholder="Find a connector or a tool by name"
         value={state.search}
         onChange={(event) => dispatch({ type: 'searchChanged', value: event.target.value })}
       />
@@ -369,20 +503,42 @@ export default function PermissionsPanel({
       {nothingToShow ? (
         <p className={`${cardClass()} text-sm ${muted}`}>
           {tree.searching
-            ? 'No tool has that in its name.'
+            ? 'No connector or tool has that in its name.'
             : 'Nothing is connected yet, so there is nothing for this bot to use.'}
         </p>
       ) : null}
 
-      {tree.connectors.map((connector) => (
-        <ConnectorCard
-          key={connector.key}
-          connector={connector}
-          editable={canEdit}
-          searching={tree.searching}
-          dispatch={dispatch}
-        />
-      ))}
+      {suggestions.length > 0 ? (
+        <section aria-labelledby="permissions-suggested" className={cardClass()}>
+          <h3 id="permissions-suggested" className="text-sm font-semibold">
+            Suggested for this bot
+          </h3>
+          <p className={`text-xs ${muted}`}>
+            Its job calls for these and it cannot use them yet. Turning one on waits for Save like
+            any other change.
+          </p>
+          <ul className="mt-3 grid grid-cols-1 gap-2 @xl:grid-cols-2">
+            {suggestions.map((suggestion) => (
+              <SuggestionCard key={suggestion.key} suggestion={suggestion} dispatch={dispatch} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {tree.connectors.length > 0 ? (
+        <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+          {tree.connectors.map((connector) => (
+            <ConnectorCard
+              key={connector.key}
+              connector={connector}
+              editable={canEdit}
+              dispatch={dispatch}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {exact ? <ExactDialog connector={exact} editable={canEdit} dispatch={dispatch} /> : null}
 
       {tree.unavailable.length > 0 ? (
         <section aria-labelledby="permissions-unavailable" className={`${cardClass('none')} px-4`}>

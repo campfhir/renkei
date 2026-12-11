@@ -26,14 +26,25 @@
  * choice sets, how many changes are waiting, when a save is refused before
  * it is sent, and the request itself are decided here and tested in
  * permissions.model.test.ts.
+ *
+ * With dozens of connectors the tab is a grid of cards, the ones the bot
+ * uses first, and being exact about one happens in a dialog over the grid
+ * (`exact` names whose). Above the grid sit the connectors the bot's job
+ * calls for and it cannot use yet (`suggestedConnectors`): its
+ * instructions name one, or one of its watches comes from it.
  */
 
-import { MAX_AGENT_TOOLS, friendlyToolName } from '@renkei/agents';
+import {
+  MAX_AGENT_TOOLS,
+  friendlyToolName,
+  triggerEventById,
+  type TriggerDraft,
+} from '@renkei/agents';
 import { isRecord, isString } from '@renkei/guards';
 import { ACT_OUTCOMES } from '@renkei/tool-outcomes';
 import { savePayloadOf, type AgentSaveBody } from '@/lib/agents/save-payload';
 import type { StoredAgent } from '@/lib/agents/store';
-import { connectorEntryFor } from '@/lib/connector-catalog';
+import { CONNECTOR_CATALOG, connectorEntryFor } from '@/lib/connector-catalog';
 
 export type ToolLevel = 'off' | 'ask' | 'allowed';
 
@@ -55,6 +66,24 @@ export interface CatalogTool {
   title: string | null;
 }
 
+/** Something the bot watches, by the connector it comes from. */
+export interface BotWatch {
+  /** The connector's catalog key. */
+  connector: string;
+  /** The watch as its catalog names it: "An email arrives". */
+  label: string;
+}
+
+/**
+ * What the bot is for, as far as this screen reads it: the words its
+ * owner wrote and what it watches. Only `suggestedConnectors` looks.
+ */
+export interface BotJob {
+  instructions: string;
+  description: string | null;
+  watches: BotWatch[];
+}
+
 /** What the tab hands the panel. */
 export interface PermissionsProps {
   /** The tools the bot's OWNER could give it (`offeredToBot`). */
@@ -65,17 +94,19 @@ export interface PermissionsProps {
   allowedActions: string[];
   /** The organization's locked tools: they always ask. */
   lockedTools: string[];
+  job: BotJob;
 }
 
 export interface PermissionsState {
   catalog: CatalogTool[];
   lockedTools: string[];
+  job: BotJob;
   /** What the server holds: every count of changes is against this. */
   stored: { tools: string[]; allowedActions: string[] };
   /** Where each catalog tool stands on screen, by name. */
   levels: Record<string, ToolLevel>;
-  /** The connectors opened to their kinds, by key. */
-  openConnectors: string[];
+  /** The connector whose kinds and tools are open in the dialog, by key; null when none is. */
+  exact: string | null;
   /** The kinds opened to their tools, by `GroupNode.key`. */
   openGroups: string[];
   search: string;
@@ -88,7 +119,9 @@ export type PermissionsAction =
   | { type: 'presetChosen'; connector: string; preset: Preset }
   | { type: 'groupSet'; group: string; level: ToolLevel }
   | { type: 'toolSet'; name: string; level: ToolLevel }
-  | { type: 'connectorToggled'; connector: string }
+  /** "Be more exact" on a card: its kinds and tools open in a dialog. */
+  | { type: 'exactOpened'; connector: string }
+  | { type: 'exactClosed' }
   | { type: 'groupToggled'; group: string }
   | { type: 'searchChanged'; value: string }
   | { type: 'discarded' }
@@ -129,8 +162,28 @@ export interface ConnectorNode {
   presets: { preset: Preset; label: string }[];
   /** "12 of 30 things it can do" */
   countLine: string;
+  /** Its dialog is the one that is open. */
   open: boolean;
+  /**
+   * True while a search found tools of its own: they are drawn inside its
+   * card, which then only says where the whole connector stands. A
+   * connector the search found by its own name is drawn as it always is.
+   */
+  inline: boolean;
   groups: GroupNode[];
+}
+
+/** A connector the bot's job calls for and it cannot use yet. */
+export interface Suggestion {
+  key: string;
+  label: string;
+  /** One line on why: "Its job mentions Jira", "It watches for when an email arrives". */
+  reason: string;
+  /** What the one press chooses: the first choice after Off its control offers. */
+  preset: Preset;
+  presetLabel: string;
+  /** Turned on since, and waiting in the bar: the press has been made. */
+  on: boolean;
 }
 
 export interface PermissionsTree {
@@ -142,12 +195,17 @@ export interface PermissionsTree {
    */
   unavailable: string[];
   /**
-   * True while the search box says something: only matching tools are
-   * listed, every level is open, and only single tools can be set — a
-   * choice for a whole kind would also set the tools the search hides.
+   * True while the search box says something: only the connectors it
+   * finds are listed, by their name or by a tool's. Where it found tools
+   * they are listed in the card with every level open, and only single
+   * tools can be set there — a choice for a whole kind would also set the
+   * tools the search hides.
    */
   searching: boolean;
 }
+
+/** The most connectors suggested at once: a nudge, not a second list. */
+export const MAX_SUGGESTIONS = 4;
 
 /** The key tools of no known connector are grouped under. */
 export const OTHER_CONNECTOR = 'other';
@@ -210,8 +268,9 @@ export function initPermissions(props: PermissionsProps): PermissionsState {
     catalog: props.catalog,
     lockedTools: props.lockedTools,
     stored,
+    job: props.job,
     levels: storedLevels(props.catalog, stored, props.lockedTools),
-    openConnectors: [],
+    exact: null,
     openGroups: [],
     search: '',
     saving: false,
@@ -319,8 +378,10 @@ export function permissionsReducer(
         state.catalog.filter((tool) => tool.name === action.name),
         () => action.level
       );
-    case 'connectorToggled':
-      return { ...state, openConnectors: toggled(state.openConnectors, action.connector) };
+    case 'exactOpened':
+      return { ...state, exact: action.connector };
+    case 'exactClosed':
+      return { ...state, exact: null };
     case 'groupToggled':
       return { ...state, openGroups: toggled(state.openGroups, action.group) };
     case 'searchChanged':
@@ -406,89 +467,120 @@ function unavailableNames(state: PermissionsState): string[] {
   return state.stored.tools.filter((name) => !known.has(name));
 }
 
-/**
- * Everything the panel draws: connectors by name (tools of no connector
- * last), under each its kinds — what it looks up first, then each kind of
- * thing it changes in the catalog's order, "Other changes" last — and
- * under each kind its tools by title.
- */
-export function permissionTree(state: PermissionsState): PermissionsTree {
-  const query = state.search.trim().toLowerCase();
-  const searching = query.length > 0;
-  const locked = new Set(state.lockedTools);
-  const shows = (tool: CatalogTool) =>
-    !searching ||
-    toolTitle(tool).toLowerCase().includes(query) ||
-    tool.name.toLowerCase().includes(query);
-
+/** The owner's catalog, connector by connector, in the order it first names each. */
+function toolsByConnector(state: PermissionsState): Map<string, CatalogTool[]> {
   const byConnector = new Map<string, CatalogTool[]>();
   for (const tool of state.catalog) {
     const key = connectorOf(tool);
     byConnector.set(key, [...(byConnector.get(key) ?? []), tool]);
   }
+  return byConnector;
+}
 
-  const connectors = [...byConnector.entries()]
-    .map(([key, tools]): ConnectorNode => {
-      const byGroup = new Map<string, CatalogTool[]>();
-      for (const tool of tools) {
-        const id = groupIdOf(tool);
-        byGroup.set(id, [...(byGroup.get(id) ?? []), tool]);
-      }
-      const place = (id: string) => (id === READ_GROUP ? 0 : id === OTHER_CHANGES ? 2 : 1);
-      const groups = [...byGroup.entries()]
-        // Stable: kinds of thing keep the order the catalog first names them in.
-        .sort(([left], [right]) => place(left) - place(right))
-        .map(([id, members]): GroupNode => {
-          const groupKey = `${key}:${id}`;
-          const on = members.filter((tool) => levelOf(state, tool) !== 'off').length;
-          const kind = id === READ_GROUP ? 'read' : 'act';
-          return {
-            key: groupKey,
-            title: groupTitle(id),
-            kind,
-            level: sharedLevel(members.map((tool) => levelOf(state, tool))),
-            options: kind === 'read' ? ['off', 'allowed'] : ['off', 'ask', 'allowed'],
-            countLine: `${on} of ${members.length} on`,
-            open: searching || state.openGroups.includes(groupKey),
-            tools: members
-              .filter(shows)
-              .map((tool) => ({
-                name: tool.name,
-                title: toolTitle(tool),
-                kind: tool.kind,
-                level: levelOf(state, tool),
-                options:
-                  tool.kind === 'read'
-                    ? (['off', 'allowed'] satisfies ToolLevel[])
-                    : locked.has(tool.name)
-                      ? (['off', 'ask'] satisfies ToolLevel[])
-                      : (['off', 'ask', 'allowed'] satisfies ToolLevel[]),
-                locked: tool.kind === 'act' && locked.has(tool.name),
-              }))
-              .sort(
-                (left, right) => byText(left.title, right.title) || byText(left.name, right.name)
-              ),
-          };
-        })
-        .filter((group) => group.tools.length > 0);
-      const preset = presetOf(state, tools);
-      const on = tools.filter((tool) => levelOf(state, tool) !== 'off').length;
+/**
+ * One connector as it is drawn: its kinds — what it looks up first, then
+ * each kind of thing it changes in the catalog's order, "Other changes"
+ * last — and under each kind its tools by title. `shows` is null for all
+ * of it, or what a search lets through; a kind left with no tool is gone.
+ */
+function connectorNode(
+  state: PermissionsState,
+  key: string,
+  tools: readonly CatalogTool[],
+  shows: ((tool: CatalogTool) => boolean) | null
+): ConnectorNode {
+  const locked = new Set(state.lockedTools);
+  const byGroup = new Map<string, CatalogTool[]>();
+  for (const tool of tools) {
+    const id = groupIdOf(tool);
+    byGroup.set(id, [...(byGroup.get(id) ?? []), tool]);
+  }
+  const place = (id: string) => (id === READ_GROUP ? 0 : id === OTHER_CHANGES ? 2 : 1);
+  const groups = [...byGroup.entries()]
+    // Stable: kinds of thing keep the order the catalog first names them in.
+    .sort(([left], [right]) => place(left) - place(right))
+    .map(([id, members]): GroupNode => {
+      const groupKey = `${key}:${id}`;
+      const on = members.filter((tool) => levelOf(state, tool) !== 'off').length;
+      const kind = id === READ_GROUP ? 'read' : 'act';
       return {
-        key,
-        label: connectorLabel(key),
-        preset,
-        presets: presetChoices(tools, preset),
-        countLine: `${on} of ${tools.length} ${tools.length === 1 ? 'thing' : 'things'} it can do`,
-        open: searching || state.openConnectors.includes(key),
-        groups,
+        key: groupKey,
+        title: groupTitle(id),
+        kind,
+        level: sharedLevel(members.map((tool) => levelOf(state, tool))),
+        options: kind === 'read' ? ['off', 'allowed'] : ['off', 'ask', 'allowed'],
+        countLine: `${on} of ${members.length} on`,
+        open: shows !== null || state.openGroups.includes(groupKey),
+        tools: members
+          .filter((tool) => shows === null || shows(tool))
+          .map((tool) => ({
+            name: tool.name,
+            title: toolTitle(tool),
+            kind: tool.kind,
+            level: levelOf(state, tool),
+            options:
+              tool.kind === 'read'
+                ? (['off', 'allowed'] satisfies ToolLevel[])
+                : locked.has(tool.name)
+                  ? (['off', 'ask'] satisfies ToolLevel[])
+                  : (['off', 'ask', 'allowed'] satisfies ToolLevel[]),
+            locked: tool.kind === 'act' && locked.has(tool.name),
+          }))
+          .sort((left, right) => byText(left.title, right.title) || byText(left.name, right.name)),
       };
     })
-    .filter((connector) => connector.groups.length > 0)
+    .filter((group) => group.tools.length > 0);
+  const preset = presetOf(state, tools);
+  const on = tools.filter((tool) => levelOf(state, tool) !== 'off').length;
+  return {
+    key,
+    label: connectorLabel(key),
+    preset,
+    presets: presetChoices(tools, preset),
+    countLine: `${on} of ${tools.length} ${tools.length === 1 ? 'thing' : 'things'} it can do`,
+    open: state.exact === key,
+    inline: shows !== null,
+    groups,
+  };
+}
+
+/**
+ * Everything the panel draws: one card per connector, the ones the bot
+ * uses first and then the rest, each by name (tools of no connector last
+ * of theirs). "Uses" is what the server holds, not what is on screen: a
+ * card does not jump up the page under the hand that just changed it; it
+ * moves once the change is saved.
+ *
+ * A search keeps the connectors whose name has the text in it, as the
+ * cards they always are, and those with a tool that has, with those tools
+ * listed in the card.
+ */
+export function permissionTree(state: PermissionsState): PermissionsTree {
+  const query = state.search.trim().toLowerCase();
+  const searching = query.length > 0;
+  const shows = (tool: CatalogTool) =>
+    toolTitle(tool).toLowerCase().includes(query) || tool.name.toLowerCase().includes(query);
+  const has = new Set(state.stored.tools);
+
+  const connectors = [...toolsByConnector(state).entries()]
+    .map(([key, tools]) => {
+      // Found by its own name, a connector is the whole card it always is:
+      // nearly every tool of Jira has "jira" in its name, and listing them
+      // all is not what somebody typing "jira" is after.
+      const named = searching && connectorLabel(key).toLowerCase().includes(query);
+      return {
+        node: connectorNode(state, key, tools, searching && !named ? shows : null),
+        used: tools.some((tool) => has.has(tool.name)),
+      };
+    })
+    .filter(({ node }) => node.groups.length > 0)
     .sort(
       (left, right) =>
-        Number(left.key === OTHER_CONNECTOR) - Number(right.key === OTHER_CONNECTOR) ||
-        byText(left.label, right.label)
-    );
+        Number(right.used) - Number(left.used) ||
+        Number(left.node.key === OTHER_CONNECTOR) - Number(right.node.key === OTHER_CONNECTOR) ||
+        byText(left.node.label, right.node.label)
+    )
+    .map(({ node }) => node);
 
   return {
     connectors,
@@ -497,6 +589,118 @@ export function permissionTree(state: PermissionsState): PermissionsTree {
     ),
     searching,
   };
+}
+
+/**
+ * The connector the dialog is open on, whole: every kind and every tool,
+ * whatever the search box says, so a choice for a kind there hides
+ * nothing it sets. Null while no dialog is open.
+ */
+export function exactConnector(state: PermissionsState): ConnectorNode | null {
+  if (state.exact === null) return null;
+  const tools = toolsByConnector(state).get(state.exact);
+  return tools ? connectorNode(state, state.exact, tools, null) : null;
+}
+
+/** What the bot watches that comes from a connector, read off its stored watches. */
+export function watchesOf(triggers: readonly { draft: TriggerDraft }[]): BotWatch[] {
+  return triggers.flatMap(({ draft }) => {
+    const event = draft.kind === 'event' ? triggerEventById(draft.eventId) : undefined;
+    return event ? [{ connector: event.connector, label: event.label }] : [];
+  });
+}
+
+/**
+ * The words that mean one connector and no other: a search word the
+ * catalog lists for it alone ("inbox" for Outlook, "tickets" for Jira).
+ * "meetings" is Outlook's and Zoom's, so it points at neither. Only for
+ * what a person connects themselves: the words listed for Renkei's own
+ * surfaces ("bot", "status", "history") turn up in any bot's instructions.
+ */
+const DISTINCT_WORDS: ReadonlyMap<string, readonly string[]> = (() => {
+  const listed = new Map<string, number>();
+  for (const entry of CONNECTOR_CATALOG) {
+    for (const word of new Set(entry.keywords)) listed.set(word, (listed.get(word) ?? 0) + 1);
+  }
+  return new Map(
+    CONNECTOR_CATALOG.filter((entry) => entry.userConnectable).map((entry) => [
+      entry.capabilityKey,
+      entry.keywords.filter((word) => listed.get(word) === 1),
+    ])
+  );
+})();
+
+/** Whether `text` says `term` as a word of its own, in any case: "Jira", not "jirafe". */
+function mentions(text: string, term: string): boolean {
+  const words = term
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (words.join('') === '') return false;
+  const edge = '[^\\p{L}\\p{N}]';
+  return new RegExp(`(^|${edge})${words.join('\\s+')}($|${edge})`, 'iu').test(text);
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/**
+ * The connectors to offer above the grid: ones the bot cannot use at all
+ * as it is stored, and that its job calls for. No model is asked; the
+ * reasons are ones a person can check against the page:
+ *
+ *   - one of its watches comes from the connector;
+ *   - its instructions or description say the connector's name;
+ *   - or say a word that means that connector alone.
+ *
+ * In that order, strongest first, each by name, and no more than
+ * `MAX_SUGGESTIONS`. One the person has turned on since stays, marked
+ * `on`, until the save is stored: a suggestion that vanished under the
+ * press would leave them looking for where it went.
+ */
+export function suggestedConnectors(state: PermissionsState): Suggestion[] {
+  const has = new Set(state.stored.tools);
+  const text = `${state.job.description ?? ''}\n${state.job.instructions}`;
+  const found: { rank: number; suggestion: Suggestion }[] = [];
+
+  for (const [key, tools] of toolsByConnector(state)) {
+    if (key === OTHER_CONNECTOR || tools.some((tool) => has.has(tool.name))) continue;
+    const label = connectorLabel(key);
+    const first = presetChoices(tools, 'off').find((entry) => entry.preset !== 'off');
+    if (!first) continue;
+
+    const watch = state.job.watches.find((entry) => entry.connector === key);
+    const word = (DISTINCT_WORDS.get(key) ?? []).find((entry) => mentions(text, entry));
+    const why = watch
+      ? { rank: 0, reason: `It watches for when ${lowerFirst(watch.label)}` }
+      : mentions(text, label)
+        ? { rank: 1, reason: `Its job mentions ${label}` }
+        : word
+          ? { rank: 2, reason: `Its job mentions “${word}”` }
+          : null;
+    if (!why) continue;
+
+    found.push({
+      rank: why.rank,
+      suggestion: {
+        key,
+        label,
+        reason: why.reason,
+        preset: first.preset,
+        presetLabel: first.label,
+        on: presetOf(state, tools) !== 'off',
+      },
+    });
+  }
+
+  return found
+    .sort(
+      (left, right) =>
+        left.rank - right.rank || byText(left.suggestion.label, right.suggestion.label)
+    )
+    .slice(0, MAX_SUGGESTIONS)
+    .map((entry) => entry.suggestion);
 }
 
 /**
