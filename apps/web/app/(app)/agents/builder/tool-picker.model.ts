@@ -88,9 +88,13 @@ export function toolCount(selected: readonly string[]): { text: string; over: bo
 
 /** A group's heading: an MCP server reads as one, with how many of it are picked. */
 export function groupHeading(group: Pick<ToolGroup, 'connector' | 'picked'>): string {
+  // A connector is named by its key, except the app's own bots, whose key
+  // still says what they were called before.
   const name = group.connector.startsWith('mcp-')
     ? `${group.connector.slice(4)} (MCP server)`
-    : group.connector;
+    : group.connector === 'agents'
+      ? 'bots'
+      : group.connector;
   return group.picked > 0 ? `${name} · ${group.picked} selected` : name;
 }
 

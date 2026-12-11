@@ -247,7 +247,7 @@ export default async function AgentOverviewPage({
               </ul>
             ) : (
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                No triggers — runs only when started by hand.
+                No triggers. It works when you ask it in a chat, or start it by hand.
               </p>
             )}
           </CoachTarget>

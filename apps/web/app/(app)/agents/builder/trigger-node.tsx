@@ -83,10 +83,13 @@ export function TriggerList({
   return (
     <section className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-900">
       <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-        <span aria-hidden="true">⚡</span> When should it run?
+        <span aria-hidden="true">⚡</span> Should it start on its own?
       </h2>
       {triggers.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Nothing starts this bot yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Not yet, and it does not have to: once it is on, you ask it in a chat with @. Add a
+          trigger to have it start on a schedule or when something happens.
+        </p>
       ) : (
         <ul className="space-y-1.5">
           {triggers.map((trigger, index) => (

@@ -57,7 +57,7 @@ it('tells the connectors apart', async () => {
   // Printed once so a change in what a connector offers shows in review.
   expect(Object.keys(counts).sort()).toMatchInlineSnapshot(`
     [
-      "bots",
+      "agents",
       "atlassian-bitbucket",
       "atlassian-confluence",
       "batch-jobs",

@@ -173,8 +173,8 @@ export function AgentsList({
   if (agents.length === 0 && shared.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-        No bots yet. Draft your first one — describe steps in plain words, pick a trigger, and
-        review before turning it on.
+        No bots yet. Draft your first one: say in plain words what it does, review it, and turn it
+        on. Then ask it in a chat with @, or give it a trigger to start on its own.
       </p>
     );
   }

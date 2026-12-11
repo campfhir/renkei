@@ -56,7 +56,7 @@ describe('What runs in the background (Outlook)', () => {
       { type: 'saved', on: true }
     );
     expect(state.notice).toBe(noticeFor(true));
-    expect(state.notice).toMatch(/start waking agents/);
+    expect(state.notice).toMatch(/start waking bots/);
     expect(state.notice).toMatch(/Nothing is indexed/);
     expect(toggleEnabled(state)).toBe(true);
   });

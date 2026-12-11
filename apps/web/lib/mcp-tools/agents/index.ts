@@ -470,7 +470,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
 
       const lines: string[] = [];
       if (agents.length > 0) {
-        lines.push(`${agents.length} agent(s) of yours:`);
+        lines.push(`${agents.length} bot(s) of yours:`);
         for (const agent of agents) {
           const triggers = agent.triggers
             .map((trigger) => triggerSummary(trigger.draft))
@@ -485,7 +485,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         }
       }
       if (shared.length > 0) {
-        lines.push('', `${shared.length} agent(s) shared with you:`);
+        lines.push('', `${shared.length} bot(s) shared with you:`);
         for (const listing of shared) {
           const agent = listing.agent;
           const triggers = agent.triggers
@@ -2314,7 +2314,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   /** The trigger list as a caller can act on it next: id, what it does, on/off. */
   function triggerLines(triggers: TriggerPayload[]): string[] {
     if (triggers.length === 0) {
-      return ['Triggers: none — this bot runs only when started by hand.'];
+      return ['Triggers: none — this bot works when asked in a chat or started by hand.'];
     }
     return [
       'Triggers:',

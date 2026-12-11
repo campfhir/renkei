@@ -190,7 +190,7 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
     agents:
       state.agentsAllowing === 0
         ? 'Every bot’s changes wait for you'
-        : `${plural(state.agentsAllowing, 'agent')} ${state.agentsAllowing === 1 ? 'runs' : 'run'} some actions without asking`,
+        : `${plural(state.agentsAllowing, 'bot')} ${state.agentsAllowing === 1 ? 'runs' : 'run'} some actions without asking`,
     code:
       state.codeChanges === 0
         ? 'Auto mode asks before anything outside the checkout'

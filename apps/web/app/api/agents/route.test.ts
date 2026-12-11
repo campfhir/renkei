@@ -144,11 +144,12 @@ describe('POST /api/agents (Save on a new bot)', () => {
     expect((await list.json()).agents).toEqual([]);
   });
 
-  it('refuses turning a bot on with no trigger', async () => {
+  it('turns a bot on with no trigger: it is there to be asked in a chat', async () => {
     const response = await POST(request('POST', saveBody({ enabled: true })));
-    expect(response.status).toBe(422);
-    expect((await response.json()).issues).toEqual([
-      { path: 'triggers', message: 'Add at least one trigger before turning the bot on.' },
+    expect(response.status).toBe(201);
+    const list = await LIST(request('GET', undefined));
+    expect((await list.json()).agents).toEqual([
+      expect.objectContaining({ enabled: true, triggers: [] }),
     ]);
   });
 });

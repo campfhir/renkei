@@ -77,9 +77,9 @@ describe('validateAgentDraft', () => {
     expect(issues.map((issue) => issue.path)).toEqual(['tools']);
   });
 
-  it('needs a trigger before the bot can be on', () => {
+  it('can be on with no trigger: it is asked in a chat, and starts nothing by itself', () => {
     const issues = validateAgentDraft(normalizeAgentDraft({ ...draft, enabled: true }), tools);
-    expect(issues.map((issue) => issue.path)).toEqual(['triggers']);
+    expect(issues).toEqual([]);
   });
 });
 

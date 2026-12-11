@@ -1516,9 +1516,9 @@ describe('sharing — a grantee reaches a bot someone else shared with them', ()
 
     const text = (await handlers.get('agent_list')!({})).content[0]?.text ?? '';
 
-    expect(text).toContain('1 agent(s) of yours:');
+    expect(text).toContain('1 bot(s) of yours:');
     expect(text).toContain('Triage');
-    expect(text).toContain('1 agent(s) shared with you:');
+    expect(text).toContain('1 bot(s) shared with you:');
     expect(text).toContain('Renewals');
     expect(text).toContain('shared by Owner Person');
   });
@@ -1940,9 +1940,7 @@ describe("token usage — the dashboards' numbers, over MCP", () => {
     const result = await handlers.get('agent_usage_get')!({});
 
     const text = result.content[0]?.text ?? '';
-    expect(text).toContain(
-      'Token usage of 3 agent(s) · this month: 1,000 in (300 cached) · 100 out'
-    );
+    expect(text).toContain('Token usage of 3 bot(s) · this month: 1,000 in (300 cached) · 100 out');
     expect(text.indexOf('Theirs (shared by Owner)')).toBeLessThan(text.indexOf('- Triage:'));
     expect(text.indexOf('- Triage:')).toBeLessThan(text.indexOf('- Digest:'));
     expect(text).toContain('- Digest: 0 in · 0 out\n  agentId: agent-2');

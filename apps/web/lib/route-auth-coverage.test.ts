@@ -154,6 +154,7 @@ const PUBLIC: Record<string, string> = {
  */
 const REDIRECT_ONLY: Record<string, string> = {
   '(app)/home/page.tsx': 'redirects to /',
+  '(app)/library/page.tsx': 'redirects to /knowledge, the first of the Library’s pages',
   '(app)/admin/grants/page.tsx': 'redirects to /admin/access',
   '(app)/code/[projectId]/pipelines/page.tsx': 'redirects to /code/[projectId]/environments',
   '(app)/code/[projectId]/actions/page.tsx': 'redirects to /code/[projectId]/environments',

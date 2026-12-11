@@ -53,7 +53,7 @@ export function modelRemovedHeadline(input: {
     input.codePreference ? 'your preferred code project model' : null,
     input.projects > 0 ? count(input.projects, 'project') : null,
     input.chats > 0 ? count(input.chats, 'chat') : null,
-    input.agents > 0 ? count(input.agents, 'agent') : null,
+    input.agents > 0 ? count(input.agents, 'bot') : null,
   ].filter((part) => part !== null);
   const now = input.replacementLabel
     ? `"${input.replacementLabel}"`

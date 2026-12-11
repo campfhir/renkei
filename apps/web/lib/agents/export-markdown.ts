@@ -52,7 +52,7 @@ export function agentMarkdown(agent: AgentExportInput): string {
       ? agent.triggers.map(
           (trigger) => `- ${triggerSummary(trigger.draft)}${trigger.enabled ? '' : ' (off)'}`
         )
-      : ['- none (runs only when started by hand)']),
+      : ['- none (works when asked in a chat or started by hand)']),
     '',
     '## Tools',
     '',

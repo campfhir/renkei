@@ -561,16 +561,14 @@ describe('triggers', () => {
     expect(state.selection).toBeNull();
   });
 
-  it('an existing bot that is on cannot lose its last trigger and still save', () => {
+  it('an existing bot that is on can lose its last trigger and still save', () => {
     const state = fold(
       [{ type: 'triggerOpened', index: 0 }, { type: 'triggerRemoved' }],
       initBuilder(storedAgent())
     );
     const issues = issuesOf(state);
-    expect(issuesAt(issues, 'triggers')).toEqual([
-      'Add at least one trigger before turning the bot on.',
-    ]);
-    expect(saveSummary(state, issues)).toBe('1 thing to fix before saving');
+    expect(issuesAt(issues, 'triggers')).toEqual([]);
+    expect(saveSummary(state, issues)).toBe('This bot is on.');
   });
 });
 

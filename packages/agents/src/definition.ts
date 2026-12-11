@@ -133,7 +133,11 @@ export interface AgentDraft {
   instructions: string;
   tools: string[];
   triggers: TriggerDraft[];
-  /** Wanting the agent on; enabling requires at least one trigger. */
+  /**
+   * Wanting the agent on. No trigger is needed for that: an agent that is
+   * on with none starts nothing by itself, and is asked in a chat or run
+   * by hand.
+   */
   enabled: boolean;
   /** Org-configured model override; null = org default. */
   llmModelId: string | null;
@@ -264,12 +268,6 @@ export function validateAgentDraft(
       message: issue.message,
     }))
   );
-  if (draft.enabled && draft.triggers.length === 0) {
-    issues.push({
-      path: 'triggers',
-      message: 'Add at least one trigger before turning the bot on.',
-    });
-  }
   return issues;
 }
 

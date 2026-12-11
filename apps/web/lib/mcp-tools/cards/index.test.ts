@@ -229,7 +229,7 @@ describe('card_list tells an approval apart from a note', () => {
     await seed([approval]);
     const text = (await handle(registerAll({}), 'card_list')({})).content[0]?.text ?? '';
 
-    expect(text).toContain('— approval · suggested · from bots');
+    expect(text).toContain('— approval · suggested · from agents');
     expect(text).toContain(`Paused run ${RUN} of bot "Refund triage" (${AGENT})`);
     expect(text).toContain('decide it with agent_approval_decide');
   });

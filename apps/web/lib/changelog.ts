@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-11',
+    entries: [
+      {
+        kind: 'changed',
+        title: 'Agents are now called bots, and a bot can be on with no trigger',
+        detail:
+          'Everywhere the app said agent it now says bot: the menu, pages, buttons and notices. Nothing else about them has changed, and their addresses are the same. A bot no longer needs a trigger before you can turn it on: one with none starts nothing by itself and works when you ask it in a chat with @. Add a trigger when you want it to start on a schedule or when something happens.',
+      },
+    ],
+  },
+  {
     date: '2026-12-10',
     entries: [
       {
