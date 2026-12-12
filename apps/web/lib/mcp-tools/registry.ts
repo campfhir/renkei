@@ -304,9 +304,11 @@ export { narrowedScopes };
 export async function resolveConnectorAvailability(
   subject: string,
   /** Who a shared bot's task is for, when not `subject` (a run token's `askedBy`). */
-  askedBy: string | null = null
+  askedBy: string | null = null,
+  /** The servers, orgs and accounts the caller's token is kept to; absent = every one. */
+  only?: readonly string[]
 ): Promise<ConnectorAvailability> {
-  const work = { subject, askedBy };
+  const work = { subject, askedBy, only };
   // The knowledge connector is provisioned org-wide when an embedding
   // provider is configured — its capabilities register only then.
   const knowledgeAvailable = (await resolveEmbeddingProvider()) !== null;

@@ -280,7 +280,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // a caller with no Jira but a Microsoft grant gets their real (Jira-less)
     // tool set below, same relaxation the tool catalog applies. Shared with
     // the tools page so the list it shows is the list this route registers.
-    const availability = await resolveConnectorAvailability(subject, askedBy);
+    const availability = await resolveConnectorAvailability(subject, askedBy, connectorInstances);
     // The Jira account the call rides on: the caller's own, else the
     // organization's account for Jira where an admin opened one to them
     // (and, for a shared bot's task, to whoever asked).

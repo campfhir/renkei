@@ -1,9 +1,12 @@
 import {
+  accountKey,
   accountsOpenTo,
   audienceLine,
   ceilingAllowsChanges,
   chooseAccount,
+  keptToAccounts,
   mayUse,
+  mostCapableFirst,
   type AccountAccess,
 } from './rules';
 
@@ -43,40 +46,44 @@ describe('which account a person’s work goes through', () => {
     account({ id: 'wiki', product: 'confluence', name: 'Wiki', subjects: ['ada'] }),
   ];
 
-  it('is the first by name of those open to them, so it does not move between tasks', () => {
-    expect(chooseAccount(accounts, 'jira', ada)?.id).toBe('reader');
+  it('is one that may make changes before one that only reads, and does not move between tasks', () => {
+    expect(chooseAccount(accounts, 'jira', [ada])?.id).toBe('writer');
     expect(accountsOpenTo(accounts, 'jira', ada).map((one) => one.id)).toEqual([
       'reader',
       'writer',
     ]);
   });
 
-  it('is the one a bot named, when that one is open to the person', () => {
-    expect(chooseAccount(accounts, 'jira', ada, ['writer'])?.id).toBe('writer');
+  it('is the one a bot is kept to, when that one is open to the person', () => {
+    expect(chooseAccount(accounts, 'jira', [ada], ['jira:reader'])?.id).toBe('reader');
   });
 
   it('is never one closed to the person, even when a bot names it', () => {
-    expect(chooseAccount(accounts, 'jira', ada, ['sales'])?.id).toBe('reader');
-    expect(chooseAccount(accounts, 'jira', { subject: 'linus', groups: [] }, ['writer'])).toBe(
-      null
-    );
+    expect(chooseAccount(accounts, 'jira', [ada], ['jira:sales'])).toBe(null);
+    expect(chooseAccount(accounts, 'jira', [{ subject: 'linus', groups: [] }])).toBe(null);
+  });
+
+  it('is open to whoever asked a shared bot as well as to its owner', () => {
+    const grace = { subject: 'grace', groups: ['Support'] };
+    expect(chooseAccount(accounts, 'jira', [ada, grace])?.id).toBe('writer');
+    expect(chooseAccount(accounts, 'jira', [ada, { subject: 'linus', groups: [] }])).toBe(null);
   });
 
   it('is never one whose service account has not been signed in', () => {
     const pending = [
       account({ id: 'new', subjects: ['ada'], provider: null, providerAccountId: null }),
     ];
-    expect(chooseAccount(pending, 'jira', ada)).toBe(null);
+    expect(chooseAccount(pending, 'jira', [ada])).toBe(null);
   });
 
   it('keeps to the product, and to the Salesforce org asked for', () => {
-    expect(chooseAccount(accounts, 'confluence', ada)?.id).toBe('wiki');
-    expect(chooseAccount(accounts, 'jsm', ada)).toBe(null);
+    expect(chooseAccount(accounts, 'confluence', [ada])?.id).toBe('wiki');
+    expect(chooseAccount(accounts, 'jsm', [ada])).toBe(null);
     const orgs = [
       account({ id: 'uat', product: 'salesforce', connectorKey: 'uat', subjects: ['ada'] }),
       account({ id: 'prod', product: 'salesforce', connectorKey: 'production', subjects: ['ada'] }),
     ];
-    expect(chooseAccount(orgs, 'salesforce', ada, [], 'production')?.id).toBe('prod');
+    expect(chooseAccount(orgs, 'salesforce', [ada], undefined, 'production')?.id).toBe('prod');
   });
 });
 
@@ -101,5 +108,32 @@ describe('the line saying who an account is open to', () => {
     expect(audienceLine({ subjects: ['a', 'b', 'c'], groups: ['G'] }, name)).toBe(
       'A, B and 2 more'
     );
+  });
+});
+
+describe('the accounts a bot is kept to', () => {
+  const reader = account({ id: 'reader' });
+  const writer = account({ id: 'writer', ceiling: 'write' });
+  const both = [reader, writer];
+
+  it('is every one until its owner names some of the product', () => {
+    expect(keptToAccounts(both, 'jira', undefined)).toEqual(both);
+    expect(keptToAccounts(both, 'jira', ['mirth:test', 'atlassian-confluence:reader'])).toEqual(
+      both
+    );
+  });
+
+  it('is only those named, once one is', () => {
+    expect(accountKey('jira', 'reader')).toBe('jira:reader');
+    expect(keptToAccounts(both, 'jira', ['jira:reader'])).toEqual([reader]);
+  });
+
+  it('goes through one that may make changes before one that only reads', () => {
+    expect(mostCapableFirst(both)).toEqual([writer, reader]);
+    expect(mostCapableFirst([reader])).toEqual([reader]);
+  });
+
+  it('never falls back to one it was kept away from when the named one is gone', () => {
+    expect(keptToAccounts([writer], 'jira', ['jira:reader'])).toEqual([]);
   });
 });

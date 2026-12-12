@@ -8,8 +8,13 @@
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN } from '@renkei/provider-grants';
-import { connectionFor, organizationConnectionFor, readsOnly } from './connection';
-import { ORGANIZATION_GRANT_SUBJECT } from './rules';
+import {
+  accountChoicesFor,
+  connectionFor,
+  organizationConnectionFor,
+  readsOnly,
+} from './connection';
+import { ORGANIZATION_GRANT_SUBJECT, accountKey } from './rules';
 
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 
@@ -123,7 +128,7 @@ maybe('the connection a person’s work goes through', () => {
     expect(forBo).toBeUndefined();
   });
 
-  it('with several open, the first by name open to both is the one', async () => {
+  it('with several open, it is one open to both that can do the most', async () => {
     await person('ada');
     await person('cy');
     await account('A reader', { subjects: ['ada'] }, 'read', 'reader');
@@ -131,7 +136,28 @@ maybe('the connection a person’s work goes through', () => {
 
     const own = await organizationConnectionFor('jira', { subject: 'ada' });
     const asked = await organizationConnectionFor('jira', { subject: 'ada', askedBy: 'cy' });
-    expect(own?.organization?.name).toBe('A reader');
+    expect(own?.organization?.name).toBe('B writer');
     expect(asked?.organization?.name).toBe('B writer');
+  });
+
+  it('a bot kept to one account goes through that one, and the builder is offered both', async () => {
+    await person('ada');
+    const reader = await account('A reader', { subjects: ['ada'] }, 'read', 'reader');
+    await account('B writer', { subjects: ['ada'] }, 'write', 'writer');
+
+    const kept = await organizationConnectionFor('jira', {
+      subject: 'ada',
+      only: [accountKey('jira', reader)],
+    });
+    expect(kept?.organization?.name).toBe('A reader');
+    expect(readsOnly(kept)).toBe(true);
+    expect((await accountChoicesFor('ada')).jira.map((choice) => choice.label)).toEqual([
+      'A reader (organization account, read only)',
+      'B writer (organization account, may make changes)',
+    ]);
+
+    // Once they connect Jira themselves there is nothing to choose: their own is used.
+    await grant('ada-jira', 'ada');
+    expect(await accountChoicesFor('ada')).toEqual({});
   });
 });

@@ -17,8 +17,12 @@ import { grantRow } from '@/lib/mcp-tools/grant-row';
 import { PROVIDER_OF_PRODUCT } from './accounts';
 import {
   ORGANIZATION_GRANT_SUBJECT,
+  CEILING_CHOICES,
+  CONNECTOR_OF_PRODUCT,
+  CONNECTABLE_PRODUCTS,
+  accountKey,
   accountsOpenTo,
-  mayUse,
+  chooseAccount,
   type AccountUser,
   type OrganizationAccountCeiling,
   type OrganizationAccountProduct,
@@ -29,6 +33,8 @@ export interface WorkFor {
   subject: string;
   /** The person a shared bot's task is for (a run token's `askedBy`); absent for the owner's own. */
   askedBy?: string | null;
+  /** The servers, orgs and accounts the bot is kept to (a run token's list); absent = every one. */
+  only?: readonly string[];
 }
 
 /** A grant's row as the tool surface reads it (lib/mcp-tools/grant-row.ts). */
@@ -59,9 +65,9 @@ export async function organizationConnectionFor(
   const accounts = await store.organizationAccounts.listForProduct(product);
   if (accounts.length === 0) return undefined;
 
-  const open = accountsOpenTo(accounts, product, await userOf(work.subject));
-  const asker = work.askedBy && work.askedBy !== work.subject ? await userOf(work.askedBy) : null;
-  const account = open.find((candidate) => asker === null || mayUse(candidate, asker));
+  const users = [await userOf(work.subject)];
+  if (work.askedBy && work.askedBy !== work.subject) users.push(await userOf(work.askedBy));
+  const account = chooseAccount(accounts, product, users, work.only);
   if (!account) return undefined;
 
   const grants = await store.providerGrants.listForSubject(ORGANIZATION_GRANT_SUBJECT, {
@@ -92,4 +98,37 @@ export async function connectionFor(
 /** Whether nothing that changes something may go through this connection. */
 export function readsOnly(connection: ProductConnection | undefined): boolean {
   return connection?.organization?.ceiling === 'read';
+}
+
+/**
+ * The organization's accounts a person's bot could go through, by
+ * connector, for the builder's choice of which to keep it to: those open
+ * to them, of the products they have not connected themselves (their own
+ * connection is used there, and there is nothing to choose).
+ */
+export async function accountChoicesFor(
+  subject: string
+): Promise<Record<string, { key: string; label: string }[]>> {
+  const store = getDataStore();
+  const user = await userOf(subject);
+  const choices: Record<string, { key: string; label: string }[]> = {};
+  for (const product of CONNECTABLE_PRODUCTS) {
+    if (await grantRow(PROVIDER_OF_PRODUCT[product], subject)) continue;
+    const open = accountsOpenTo(
+      await store.organizationAccounts.listForProduct(product),
+      product,
+      user
+    );
+    if (open.length === 0) continue;
+    choices[CONNECTOR_OF_PRODUCT[product]] = open.map((account) => ({
+      key: accountKey(product, account.id),
+      label: `${account.name} (organization account, ${ceilingWords(account.ceiling)})`,
+    }));
+  }
+  return choices;
+}
+
+function ceilingWords(ceiling: OrganizationAccountCeiling): string {
+  const choice = CEILING_CHOICES.find((candidate) => candidate.value === ceiling);
+  return (choice?.label ?? ceiling).toLowerCase();
 }

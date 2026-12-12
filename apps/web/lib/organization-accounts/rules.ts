@@ -16,9 +16,10 @@
  *     something, `write` leaves the bot's own permissions to decide.
  *
  * A product may have several accounts, so one can read while another may
- * change things. With more than one open to a person, a bot's own choice
- * wins when it is one of them; otherwise the first by name, so the answer
- * does not move from one task to the next.
+ * change things. A bot's owner can keep it to some of them; of those left
+ * open to the work, it goes through one that may make changes before one
+ * that only reads, then the first by name, so the answer does not move
+ * from one task to the next.
  */
 
 import type {
@@ -138,20 +139,55 @@ export function accountsOpenTo<T extends AccountAccess>(
     );
 }
 
+/** The connector whose tools go through an account of each product, as the tool list names it. */
+export const CONNECTOR_OF_PRODUCT: Record<OrganizationAccountProduct, string> = {
+  jira: 'jira',
+  jsm: 'jsm',
+  confluence: 'atlassian-confluence',
+  salesforce: 'salesforce',
+};
+
 /**
- * The account a person's work goes through for a product they have not
- * connected themselves: the one a bot named when it is open to them,
- * else the first by name; null when none is.
+ * An account as one of several of its connector, the way a bot's servers
+ * and orgs are named (lib/connectors/instance-keys.ts): `jira:<account id>`.
+ * A bot's owner unticks the ones it should keep away from.
  */
-export function chooseAccount<T extends AccountAccess>(
+export function accountKey(product: OrganizationAccountProduct, accountId: string): string {
+  return `${CONNECTOR_OF_PRODUCT[product]}:${accountId}`;
+}
+
+/**
+ * The accounts of a product a bot is kept to. `only` is the bot's list of
+ * servers, orgs and accounts, read product by product like the rest of
+ * it: with an account of this product named, only those named; with none
+ * named, every one. A named account that is gone leaves the bot with the
+ * others it named, or with none — never with one it was kept away from.
+ */
+export function keptToAccounts<T extends Pick<AccountAccess, 'id'>>(
   accounts: readonly T[],
   product: OrganizationAccountProduct,
-  user: AccountUser,
-  preferred: readonly string[] = [],
-  connectorKey: string | null = null
-): T | null {
-  const open = accountsOpenTo(accounts, product, user, connectorKey);
-  return open.find((account) => preferred.includes(account.id)) ?? open[0] ?? null;
+  only: readonly string[] | undefined
+): T[] {
+  const prefix = `${CONNECTOR_OF_PRODUCT[product]}:`;
+  const named = (only ?? []).filter((key) => key.startsWith(prefix));
+  if (named.length === 0) return [...accounts];
+  return accounts.filter((account) => named.includes(accountKey(product, account.id)));
+}
+
+/**
+ * Of several accounts open to a piece of work, the one it goes through:
+ * one that may make changes before one that only reads, then by name. A
+ * person on both lists is allowed the changes, and the tools a bot is
+ * built from are listed from the same choice; a bot that should only
+ * read is kept to the read-only account by its owner.
+ */
+export function mostCapableFirst<T extends Pick<AccountAccess, 'ceiling'>>(
+  accounts: readonly T[]
+): T[] {
+  return [
+    ...accounts.filter((account) => ceilingAllowsChanges(account.ceiling)),
+    ...accounts.filter((account) => !ceilingAllowsChanges(account.ceiling)),
+  ];
 }
 
 /** Whether a tool that changes something may be offered through an account. */
@@ -170,4 +206,25 @@ export function audienceLine(
   if (all.length === 0) return 'Nobody yet';
   if (all.length <= 3) return all.join(', ');
   return `${all.slice(0, 2).join(', ')} and ${all.length - 2} more`;
+}
+
+/**
+ * The account a piece of work goes through for a product its person has
+ * not connected themselves, or null: open to everyone the work is for
+ * (the person the bot works as and, for a shared bot's task, whoever
+ * asked), among those the bot is kept to, the most capable first.
+ */
+export function chooseAccount<T extends AccountAccess>(
+  accounts: readonly T[],
+  product: OrganizationAccountProduct,
+  users: readonly AccountUser[],
+  only?: readonly string[],
+  connectorKey: string | null = null
+): T | null {
+  const [first, ...rest] = users;
+  if (!first) return null;
+  const open = accountsOpenTo(accounts, product, first, connectorKey).filter((account) =>
+    rest.every((user) => mayUse(account, user))
+  );
+  return mostCapableFirst(keptToAccounts(open, product, only))[0] ?? null;
 }

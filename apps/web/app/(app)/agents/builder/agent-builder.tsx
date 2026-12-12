@@ -785,10 +785,11 @@ export function AgentBuilder({
 
           {serverChoices.length > 0 && (
             <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-              <h2 className="text-sm font-semibold">Servers and orgs</h2>
+              <h2 className="text-sm font-semibold">Servers, orgs and accounts</h2>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Its tools can reach every one you are connected to. Untick one to keep this bot away
-                from it.
+                Its tools can reach every one open to you. Untick one to keep this bot away from it.
+                Of the organization&rsquo;s accounts for a product, it works through the one left
+                ticked that can do the most.
               </p>
               <div className="mt-3 space-y-3">
                 {serverChoices.map((choice) => (

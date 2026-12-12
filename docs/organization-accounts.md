@@ -42,8 +42,12 @@ For Jira, Jira Service Management and Confluence:
 
 1. **The person's own connection, when they have one.** An organization
    account is never used in place of it.
-2. **Otherwise an organization account open to them**, the first by name
-   when several are.
+2. **Otherwise an organization account open to them.** When several are,
+   one that may make changes before one that only reads, then by name. A
+   bot's owner can keep the bot to some of them in the builder ("Servers,
+   orgs and accounts"): a bot that should only read is kept to the
+   read-only account. The choice is stored with the bot's servers and
+   orgs (`agents.connector_instances`, as `jira:<account id>`).
 3. **Otherwise nothing**: the product's tools are not offered.
 
 The person is whoever the bot works as: its owner, or in a chat the person
@@ -93,8 +97,6 @@ another account is signed in as the same one.
 
 ## Not built yet
 
-- A bot choosing among several accounts open to its owner (the first by
-  name is used).
 - Salesforce accounts (the sign-in through an org's connected app).
 - Restrictions finer than the ceiling (which tools, which projects).
 - Changing the organization's key by hand.

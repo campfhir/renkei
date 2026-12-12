@@ -272,7 +272,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     await hydrated(page);
     const servers = page
       .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'Servers and orgs' }) });
+      .filter({ has: page.getByRole('heading', { name: 'Servers, orgs and accounts' }) });
     await expect(servers.getByRole('checkbox', { name: /Production/ })).toBeChecked();
     await servers.getByRole('checkbox', { name: /UAT/ }).uncheck();
     await shot(page, testInfo, 'salesforce-03c-agent-one-org');
