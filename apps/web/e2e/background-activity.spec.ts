@@ -214,8 +214,10 @@ test.describe('background activity', () => {
       const stopped = page.waitForResponse(
         (response) => response.url().includes('/subagents/') && response.url().endsWith('/stop')
       );
+      // The two start side by side, so which is listed first is not fixed:
+      // the row is found by its task.
       await agents
-        .nth(0)
+        .filter({ hasText: '#1 Find every caller of parseConfig' })
         .getByRole('button', { name: /^Stop the helper bot on #1/ })
         .click();
       expect((await stopped).ok()).toBe(true);
