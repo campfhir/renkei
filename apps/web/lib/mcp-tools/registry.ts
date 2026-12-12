@@ -18,11 +18,19 @@
 
 import { getDataStore } from '@renkei/db';
 import { grantRow } from './grant-row';
+import {
+  connectionFor,
+  organizationConnectionFor,
+  readsOnly,
+  type ProductConnection,
+  type WorkFor,
+} from '@/lib/organization-accounts/connection';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { CapabilityProjection } from '@renkei/capability-registry';
 import {
   WEBEX_USER,
-  ATLASSIAN_CONFLUENCE,
+  ATLASSIAN,
+  ATLASSIAN_JSM,
   ATLASSIAN_BITBUCKET,
   ATLASSIAN_ADMIN,
   ATLASSIAN_ADMIN_TOKEN,
@@ -217,6 +225,23 @@ export interface ConnectorAvailability {
    * earlier (mcp-servers/remote.ts); nothing here dials a server.
    */
   mcpServers: McpServerRegistration[];
+  /**
+   * The Atlassian products this caller reaches through one of the
+   * organization's accounts, having connected none of their own
+   * (lib/organization-accounts/connection.ts). Absent = every connection
+   * is the caller's own.
+   */
+  organization?: {
+    jira?: ProductConnection;
+    jsm?: ProductConnection;
+    confluence?: ProductConnection;
+  };
+  /**
+   * Connectors whose account allows reading only (an organization account
+   * with a read-only ceiling): nothing that changes something registers
+   * for them, whatever else the caller is allowed.
+   */
+  readOnlyConnectors?: string[];
 }
 
 /**
@@ -277,8 +302,11 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
 export { narrowedScopes };
 
 export async function resolveConnectorAvailability(
-  subject: string
+  subject: string,
+  /** Who a shared bot's task is for, when not `subject` (a run token's `askedBy`). */
+  askedBy: string | null = null
 ): Promise<ConnectorAvailability> {
+  const work = { subject, askedBy };
   // The knowledge connector is provisioned org-wide when an embedding
   // provider is configured — its capabilities register only then.
   const knowledgeAvailable = (await resolveEmbeddingProvider()) !== null;
@@ -357,7 +385,10 @@ export async function resolveConnectorAvailability(
   // rule as WebEx/Microsoft — Confluence resolves its own access token
   // fresh per call (see confluence/client.ts), so only availability and
   // scopes are needed here.
-  const confluenceGrantRow = await grantRow(ATLASSIAN_CONFLUENCE, subject);
+  // The grant is the caller's own, or the organization's account for
+  // Confluence where they have none and an admin opened one to them.
+  const confluenceConnection = await connectionFor('confluence', work);
+  const confluenceGrantRow = confluenceConnection?.row;
   const confluenceAvailable = confluenceGrantRow !== undefined;
   const confluenceScopes = confluenceGrantRow
     ? (confluenceGrantRow.granted_scopes ?? confluenceGrantRow.requested_scopes)
@@ -542,6 +573,41 @@ export async function resolveConnectorAvailability(
     sandboxAvailable,
     webSearchAvailable,
     mcpServers,
+    ...(await organizationStandIns(work, confluenceConnection)),
+  };
+}
+
+/**
+ * Where the organization's accounts stand in for this caller: Jira and
+ * Service Management when the caller has connected neither themselves,
+ * and Confluence as resolved above. Service Management's tools run on the
+ * Jira connection where there is no connection of their own, so they
+ * read only when that one does.
+ */
+async function organizationStandIns(
+  work: WorkFor,
+  confluence: ProductConnection | undefined
+): Promise<Pick<ConnectorAvailability, 'organization' | 'readOnlyConnectors'>> {
+  const [ownJira, ownJsm] = await Promise.all([
+    grantRow(ATLASSIAN, work.subject),
+    grantRow(ATLASSIAN_JSM, work.subject),
+  ]);
+  const jira = ownJira ? undefined : await organizationConnectionFor('jira', work);
+  const jsm = ownJsm ? undefined : await organizationConnectionFor('jsm', work);
+  const organization = {
+    ...(jira ? { jira } : {}),
+    ...(jsm ? { jsm } : {}),
+    ...(confluence?.organization ? { confluence } : {}),
+  };
+  if (Object.keys(organization).length === 0) return {};
+  const jsmReadsOnly = jsm ? readsOnly(jsm) : !ownJsm && readsOnly(jira);
+  return {
+    organization,
+    readOnlyConnectors: [
+      ...(readsOnly(jira) ? [JIRA_CONNECTOR] : []),
+      ...(jsmReadsOnly ? [JSM_CONNECTOR] : []),
+      ...(readsOnly(confluence) ? [CONFLUENCE_MCP_CONNECTOR] : []),
+    ],
   };
 }
 

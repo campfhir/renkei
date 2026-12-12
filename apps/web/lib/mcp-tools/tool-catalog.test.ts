@@ -55,6 +55,8 @@ jest.mock('@renkei/db', () => ({
   // provider_grants — availability is the exposure aggregate the data
   // store answers.
   getDataStore: () => ({
+    // The organization holds no accounts here: every connection is the caller's own.
+    organizationAccounts: { listForProduct: async () => [] },
     // The caller's grants, as the data store answers them: one per provider.
     providerGrants: {
       listForSubject: async (subject: string, options: { provider?: string } = {}) => {

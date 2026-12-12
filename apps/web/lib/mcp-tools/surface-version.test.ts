@@ -22,7 +22,7 @@ describe('toolSurfaceVersion', () => {
         { subject: 's1', email: 's1@x.test', updated_at: new Date('2099-08-01T00:00:00Z') },
       ],
     });
-    await expect(toolSurfaceVersion('s1')).resolves.toBe('20990828234306.647000');
+    await expect(toolSurfaceVersion('s1')).resolves.toBe('20990828234306.647000+0');
   });
 
   it('moves when one of the caller’s own rows changes, and ignores someone else’s', async () => {
@@ -32,7 +32,7 @@ describe('toolSurfaceVersion', () => {
         { subject: 's2', email: 's2@x.test', updated_at: new Date('2099-09-01T00:00:00Z') },
       ],
     });
-    await expect(toolSurfaceVersion('s1')).resolves.toBe('20990801000000.000000');
+    await expect(toolSurfaceVersion('s1')).resolves.toBe('20990801000000.000000+0');
   });
 
   it('is a constant when nothing has a timestamp yet', async () => {

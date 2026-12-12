@@ -40,6 +40,8 @@
  *   - `identities`       — the caller's email, captured by search_knowledge's closure
  *   - `mcp_servers`      — which remote MCP servers exist and how to reach them
  *   - `mcp_user_tool_lists` — this caller's cached tools for each of them
+ *   - `organization_accounts` — the organization's service accounts, who may
+ *     use each and its ceiling, with the grants they are signed in on
  *
  * Tenant-wide tables are read tenant-wide on purpose: a share added for
  * anyone, or a setting changed by an admin, should retire every cached

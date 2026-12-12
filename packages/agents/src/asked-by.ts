@@ -39,6 +39,21 @@ export type AskerStanding =
   | 'ask'
   | 'allow';
 
+/**
+ * The person a task is for, when that is somebody other than the bot's
+ * owner: they started it by hand or from a chat. Null for the owner's own
+ * tasks and for a schedule, an event or another bot.
+ */
+export function otherAsker(run: {
+  triggerKind: string;
+  triggeredBySubject: string | null;
+  ownerSubject: string;
+}): string | null {
+  const byPerson = run.triggerKind === 'manual' || run.triggerKind === 'chat';
+  if (!byPerson || run.triggeredBySubject === null) return null;
+  return run.triggeredBySubject === run.ownerSubject ? null : run.triggeredBySubject;
+}
+
 export function askerStanding(input: {
   /** A person other than the owner started this task by hand or from a chat. */
   startedByOther: boolean;

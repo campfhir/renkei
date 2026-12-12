@@ -255,6 +255,7 @@ export const EXPECTED_MIGRATIONS = [
   '229-agent-share-kinds',
   '230-organization-key',
   '231-organization-accounts',
+  '232-run-token-asked-by',
 ];
 
 export interface MigrationStatus {

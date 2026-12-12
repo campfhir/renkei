@@ -38,17 +38,32 @@ access never becomes everyone's by accident.
 
 ## Which connection a task uses
 
+For Jira, Jira Service Management and Confluence:
+
 1. **The person's own connection, when they have one.** An organization
    account is never used in place of it.
-2. **Otherwise an organization account open to them**: the one the bot
-   names when it is open to that person, else the first by name.
+2. **Otherwise an organization account open to them**, the first by name
+   when several are.
 3. **Otherwise nothing**: the product's tools are not offered.
 
-The person is whoever the task is for. A bot shared with someone who is
-not on an account's list does not use that account for their tasks,
-whoever owns the bot — otherwise sharing a bot would be a way around the
-list. The ceiling holds for the same reason: a bot cannot do through the
-organization's account what the admin did not allow through it.
+The person is whoever the bot works as: its owner, or in a chat the person
+chatting. When a colleague asks a bot that was shared with them, the
+account must be open to **both** the owner and the colleague — otherwise
+sharing a bot would be a way around the list, and a bot's owner could
+have it do for a colleague what the owner may not do themselves. The run's
+token says who the task is for (`oauth_access_tokens.asked_by`,
+`otherAsker` in `packages/agents/src/asked-by.ts`).
+
+The ceiling holds for the same reason. Through a read-only account no
+tool that changes something is offered at all, previews included — the
+bot does not see them, so it cannot stage a change for someone to approve
+either. Service Management's tools run on the Jira connection when it has
+none of its own, and are read only when that one is.
+
+All of it is decided where the tool list is built, the same way for the
+MCP endpoint and for the lists the app shows
+(`resolveConnectorAvailability`, `lib/mcp-tools/registry.ts`): the pages
+and the endpoint cannot disagree about what a person has.
 
 ## How it is kept
 
@@ -68,6 +83,8 @@ another account is signed in as the same one.
 - `packages/db/src/store/domains/organization-accounts/` — the store.
 - `apps/web/lib/organization-accounts/rules.ts` — who may use an account,
   which one is chosen, what the ceiling allows; pure, with its tests.
+- `apps/web/lib/organization-accounts/connection.ts` — the rows behind
+  those rules: a person's own grant first, else the account open to them.
 - `apps/web/lib/organization-accounts/accounts.ts` — what the console's
   routes do (`app/api/admin/organization-accounts/`).
 - `app/(app)/admin/organization-accounts/accounts.model.ts` — the page.
@@ -76,8 +93,11 @@ another account is signed in as the same one.
 
 ## Not built yet
 
-- The tool surface does not use an account yet: steps 2 and 3 above are
-  the rule the store and `rules.ts` are ready for.
+- A bot choosing among several accounts open to its owner (the first by
+  name is used).
 - Salesforce accounts (the sign-in through an org's connected app).
 - Restrictions finer than the ceiling (which tools, which projects).
 - Changing the organization's key by hand.
+- The Connectors page does not say yet that a product is reached through
+  the organization's account, and Jira's approval-field and site lookups
+  outside the tool list still ask for a person's own connection.

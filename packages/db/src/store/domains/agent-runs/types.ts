@@ -599,6 +599,9 @@ export interface AgentRunBatchStateRecord {
   runStatus: string;
   runCancelRequestedAt: Date | null;
   agentName: string;
+  /** What started the batch's run, and who when a person did. */
+  runTriggerKind: string;
+  runTriggeredBySubject: string | null;
 }
 
 /** A run's card for one turn (source 'agents', suggested, no evidence). */

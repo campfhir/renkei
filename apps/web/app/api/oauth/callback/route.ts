@@ -1106,6 +1106,8 @@ async function handleOrganizationAccountCallback(
     return back('not-stored');
   }
   await store.organizationAccounts.setGrant(account.id, provider, serviceAccountId);
+  // The account is usable from now: everyone it is open to has more tools.
+  invalidateToolCatalogCache();
 
   logger.info('{actor} signed in the service account of {label} as "{atlassianUser}"', {
     component: 'auth/oauth',

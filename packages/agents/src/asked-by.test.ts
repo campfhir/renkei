@@ -1,12 +1,23 @@
 import {
   askerMayChange,
   askerStanding,
+  otherAsker,
   outsideFor,
   ownerDecidesFor,
   readOnlyAskerText,
 } from './asked-by';
 
 describe('who asked, and what the bot may change for them', () => {
+  it('a task is for somebody else only when another person started it by hand or from a chat', () => {
+    const run = { ownerSubject: 'ada', triggeredBySubject: 'bo', triggerKind: 'chat' };
+    expect(otherAsker(run)).toBe('bo');
+    expect(otherAsker({ ...run, triggerKind: 'manual' })).toBe('bo');
+    expect(otherAsker({ ...run, triggeredBySubject: 'ada' })).toBeNull();
+    expect(otherAsker({ ...run, triggeredBySubject: null })).toBeNull();
+    expect(otherAsker({ ...run, triggerKind: 'schedule' })).toBeNull();
+    expect(otherAsker({ ...run, triggerKind: 'agent' })).toBeNull();
+  });
+
   it('the owner, a schedule or an event gets the bot’s own rules', () => {
     const standing = askerStanding({ startedByOther: false, share: null });
     expect(standing).toBe('owner');

@@ -227,7 +227,13 @@ export function batchStateFromRow(
     | 'comment'
     | 'waiting_until'
     | 'updated_at'
-  > & { run_status: string; cancel_requested_at: Date | null; agent_name: string }
+  > & {
+    run_status: string;
+    cancel_requested_at: Date | null;
+    agent_name: string;
+    trigger_kind: string;
+    triggered_by_subject: string | null;
+  }
 ): AgentRunBatchStateRecord {
   return {
     id: row.id,
@@ -244,6 +250,8 @@ export function batchStateFromRow(
     runStatus: row.run_status,
     runCancelRequestedAt: row.cancel_requested_at,
     agentName: row.agent_name,
+    runTriggerKind: row.trigger_kind,
+    runTriggeredBySubject: row.triggered_by_subject,
   };
 }
 

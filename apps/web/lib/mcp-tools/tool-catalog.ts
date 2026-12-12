@@ -31,6 +31,7 @@ import type { WidgetKind } from '@renkei/mcp-client';
 import { grantRow } from './grant-row';
 import { getOrgSettings } from '@renkei/settings';
 import { buildProjection } from '@/lib/mcp-tools/projection';
+import type { ProductConnection } from '@/lib/organization-accounts/connection';
 import { resolveAudience } from '@/lib/connectors/audience';
 import { ATLASSIAN, ATLASSIAN_JSM } from '@renkei/provider-grants';
 import { logger } from '@/lib/logger';
@@ -167,6 +168,18 @@ async function jiraScopesFor(
   };
 }
 
+/** An organization account's grant in the shape the two readers above answer in. */
+function scopesOf(
+  connection: ProductConnection | undefined
+): { connected: true; scopes: string[]; accountId: string } | undefined {
+  if (!connection) return undefined;
+  return {
+    connected: true,
+    scopes: connection.row.granted_scopes ?? connection.row.requested_scopes,
+    accountId: connection.row.provider_account_id,
+  };
+}
+
 /**
  * The caller's grant on the second Atlassian app ("Renkei JSM"), scopes only.
  *
@@ -258,8 +271,6 @@ export async function listAvailableTools(
   const cached = catalogCache.get(key);
   if (!options.fresh && cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const [jira, jsm] = await Promise.all([jiraScopesFor(subject), jsmGrantScopesFor(subject)]);
-
   const settingsResult = await getOrgSettings();
   if (!settingsResult.ok) return [];
   const settings = settingsResult.val;
@@ -268,6 +279,11 @@ export async function listAvailableTools(
     resolveConnectorAvailability(subject),
     resolveAudience(subject),
   ]);
+  // The caller's own Jira and Service Management grants, or the
+  // organization's accounts standing in for them, as the endpoint serves.
+  const [ownJira, ownJsm] = await Promise.all([jiraScopesFor(subject), jsmGrantScopesFor(subject)]);
+  const jira = ownJira.connected ? ownJira : (scopesOf(availability.organization?.jira) ?? ownJira);
+  const jsm = ownJsm ?? scopesOf(availability.organization?.jsm) ?? null;
   const projection = buildProjection({ settings, availability, roles, audience });
 
   const context: MCPToolContext = {
@@ -284,6 +300,7 @@ export async function listAvailableTools(
     graphScopes: availability.microsoftAvailable ? availability.graphScopes : undefined,
     zoomScopes: availability.zoomAvailable ? availability.zoomScopes : undefined,
     confluenceScopes: availability.confluenceAvailable ? availability.confluenceScopes : undefined,
+    confluenceOrganizationAccountId: availability.organization?.confluence?.row.provider_account_id,
     jiraAdminScopes: availability.jiraAdminAvailable ? availability.jiraAdminScopes : undefined,
     jiraAdminTokenAvailable: availability.jiraAdminTokenAvailable,
     entraDeveloperScopes: availability.entraDeveloperAvailable

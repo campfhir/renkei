@@ -956,6 +956,8 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           'b.updated_at',
           'r.status as run_status',
           'r.cancel_requested_at',
+          'r.trigger_kind',
+          'r.triggered_by_subject',
           'a.name as agent_name',
         ])
         .where('b.id', '=', batchId)

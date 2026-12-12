@@ -6,9 +6,15 @@ export function postgresToolSurface(db: () => Kysely<DB>): ToolSurfaceStore {
   return {
     async version(subject) {
       const row = await sql<{ version: string | null }>`
-        SELECT to_char(MAX(t), 'YYYYMMDDHH24MISS.US') AS version FROM (
+        SELECT to_char(MAX(t), 'YYYYMMDDHH24MISS.US')
+          || '+' || (SELECT COUNT(*) FROM organization_accounts) AS version FROM (
           SELECT MAX(updated_at) AS t FROM provider_grants
             WHERE subject = ${subject}
+          UNION ALL
+          SELECT MAX(updated_at) FROM provider_grants
+            WHERE subject = 'org:accounts'
+          UNION ALL
+          SELECT MAX(updated_at) FROM organization_accounts
           UNION ALL
           SELECT MAX(updated_at) FROM settings
           UNION ALL

@@ -1,0 +1,95 @@
+/**
+ * The connection a person's work goes through for one product: their own
+ * when they have connected it, else an organization account open to them
+ * (rules.ts has the rules; this reads the rows and asks them).
+ *
+ * Scopes only, read through the data store: nothing here opens a token,
+ * so a page that lists tools can ask as freely as the MCP endpoint does.
+ *
+ * Fails CLOSED. A person whose groups cannot be read is in no group, and
+ * an account whose grant row is missing is not connected: both land on
+ * "no organization account", never on one that was not meant for them.
+ */
+
+import { getDataStore } from '@renkei/db';
+import { idpGroupsFor } from '@/lib/identity';
+import { grantRow } from '@/lib/mcp-tools/grant-row';
+import { PROVIDER_OF_PRODUCT } from './accounts';
+import {
+  ORGANIZATION_GRANT_SUBJECT,
+  accountsOpenTo,
+  mayUse,
+  type AccountUser,
+  type OrganizationAccountCeiling,
+  type OrganizationAccountProduct,
+} from './rules';
+
+/** Whose work it is: the person the bot works as, and who asked when that is somebody else. */
+export interface WorkFor {
+  subject: string;
+  /** The person a shared bot's task is for (a run token's `askedBy`); absent for the owner's own. */
+  askedBy?: string | null;
+}
+
+/** A grant's row as the tool surface reads it (lib/mcp-tools/grant-row.ts). */
+type GrantRow = NonNullable<Awaited<ReturnType<typeof grantRow>>>;
+
+export interface ProductConnection {
+  row: GrantRow;
+  /** The organization account the work goes through, or null when the connection is the person's own. */
+  organization: { id: string; name: string; ceiling: OrganizationAccountCeiling } | null;
+}
+
+async function userOf(subject: string): Promise<AccountUser> {
+  const groups = await idpGroupsFor(subject);
+  return { subject, groups: groups.ok ? groups.val : [] };
+}
+
+/**
+ * The organization account of a product open to this work, with its
+ * grant's row: open to the person the bot works as and, for a task
+ * somebody else asked for, to that person too — a bot shared with a
+ * colleague is no way around an account's list.
+ */
+export async function organizationConnectionFor(
+  product: OrganizationAccountProduct,
+  work: WorkFor
+): Promise<ProductConnection | undefined> {
+  const store = getDataStore();
+  const accounts = await store.organizationAccounts.listForProduct(product);
+  if (accounts.length === 0) return undefined;
+
+  const open = accountsOpenTo(accounts, product, await userOf(work.subject));
+  const asker = work.askedBy && work.askedBy !== work.subject ? await userOf(work.askedBy) : null;
+  const account = open.find((candidate) => asker === null || mayUse(candidate, asker));
+  if (!account) return undefined;
+
+  const grants = await store.providerGrants.listForSubject(ORGANIZATION_GRANT_SUBJECT, {
+    provider: PROVIDER_OF_PRODUCT[product],
+  });
+  const grant = grants.find((candidate) => candidate.accountId === account.providerAccountId);
+  if (!grant) return undefined;
+  return {
+    row: {
+      provider_account_id: grant.accountId,
+      requested_scopes: grant.requestedScopes,
+      granted_scopes: grant.grantedScopes,
+    },
+    organization: { id: account.id, name: account.name, ceiling: account.ceiling },
+  };
+}
+
+/** A person's own connection first; the organization's account only when they have none. */
+export async function connectionFor(
+  product: OrganizationAccountProduct,
+  work: WorkFor
+): Promise<ProductConnection | undefined> {
+  const own = await grantRow(PROVIDER_OF_PRODUCT[product], work.subject);
+  if (own) return { row: own, organization: null };
+  return organizationConnectionFor(product, work);
+}
+
+/** Whether nothing that changes something may go through this connection. */
+export function readsOnly(connection: ProductConnection | undefined): boolean {
+  return connection?.organization?.ceiling === 'read';
+}

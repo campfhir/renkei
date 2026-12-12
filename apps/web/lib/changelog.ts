@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Organization accounts for Jira, Jira Service Management and Confluence',
+        detail:
+          "An admin can add a service account for a product under Organization → Organization accounts, choose who can use it and whether bots may change things through it or only read, and sign it in once. A person who has not connected the product themselves then works through that account; a person's own connection always comes first, and a bot shared with a colleague uses the account only when the colleague may use it too.",
+      },
+      {
+        kind: 'added',
         title: 'Share a bot so someone can ask it, without handing them the keys',
         detail:
           'Sharing a bot now asks what the other person can do. "Ask it" lets them message your bot and bring it into their chats without seeing its instructions, what it knows or your tasks; "Manage it" is the full view you could share before. For someone who can ask, you also choose what happens when they ask for something that changes data: don\'t allow it, ask you first, or allow it. Either way the bot does the work as you. A bot shared with you this way shows among your own bots, and when something it prepared is waiting, your chat says whose approval it is waiting for. The Shared with tab was redrawn: each person is a row with Change and Remove.',

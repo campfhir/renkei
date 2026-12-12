@@ -15,6 +15,8 @@ export interface OAuthAccessTokenRecord {
   sandboxScope: string | null;
   /** The only servers and orgs the token may reach, by connector key (migration 215); null = every one. */
   connectorInstances: string[] | null;
+  /** Who a run token's task is for when not `subject` (migration 232); null otherwise. */
+  askedBy: string | null;
   expiresAt: Date;
 }
 

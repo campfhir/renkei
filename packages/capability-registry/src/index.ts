@@ -79,6 +79,13 @@ export interface UserCapabilitySelection {
    * for a connector in `restrictedConnectors` — it cannot widen anything.
    */
   allowedConnectors?: readonly string[];
+  /**
+   * Connectors this caller reaches through an account whose holder allows
+   * reading only — the organization's service account with a read-only
+   * ceiling. No 'act' capability of such a connector is exposed, whatever
+   * else the caller is allowed: the ceiling is the account's, not theirs.
+   */
+  readOnlyConnectors?: readonly string[];
 }
 
 /** An org policy with everything enabled — the single-org deployment default. */
@@ -108,10 +115,12 @@ export function createProjection(
   const roles = new Set(user.roles ?? []);
   const restricted = new Set(org.restrictedConnectors);
   const allowed = new Set(user.allowedConnectors ?? []);
+  const readOnlyConnectors = new Set(user.readOnlyConnectors ?? []);
 
   return {
     allows(capability: CapabilityDescriptor): boolean {
       if (org.readOnly && capability.kind === 'act') return false;
+      if (readOnlyConnectors.has(capability.connector) && capability.kind === 'act') return false;
       if (disabledConnectors.has(capability.connector)) return false;
       if (disabledCapabilities.has(capability.id)) return false;
       if (capability.requiredRole && !roles.has(capability.requiredRole)) return false;

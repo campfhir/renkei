@@ -57,4 +57,25 @@ export const toolSurfaceScenarios: Scenario<DataStore>[] = [
       await store.toolSurface.version('bob'),
     ],
   },
+  {
+    method: 'toolSurface.version',
+    name: 'moves for everyone with the organization’s accounts and their sign-ins, and counts the accounts so a removal moves it too',
+    fixture: {
+      provider_grants: [grant('robot', 'org:accounts', at(20))],
+      settings: [{ key: 'k', value: 1, updated_at: at(2) }],
+      organization_accounts: [
+        {
+          id: '00000000-0000-4000-8000-0000000000a1',
+          product: 'jira',
+          name: 'Service desk robot',
+          created_by: 'ann',
+          updated_at: at(12),
+        },
+      ],
+    },
+    run: async (store) => [
+      await store.toolSurface.version('ann'),
+      await store.toolSurface.version('bob'),
+    ],
+  },
 ];

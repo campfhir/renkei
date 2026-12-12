@@ -112,6 +112,12 @@ export interface MCPToolContext {
    */
   confluenceScopes?: string[];
   /**
+   * The organization account Confluence calls go out on, by its provider
+   * account id, when the caller has not connected Confluence themselves
+   * (lib/organization-accounts/connection.ts). Absent = the caller's own.
+   */
+  confluenceOrganizationAccountId?: string;
+  /**
    * Same, for the caller's grant on the fourth Atlassian app ("Renkei
    * Bitbucket") — computed as requested ∩ granted (or bare requested when
    * granted is unknown), the Zoom arrangement: Bitbucket fixes scopes on

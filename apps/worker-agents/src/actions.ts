@@ -28,6 +28,7 @@ import type { Json } from '@renkei/db';
 import {
   ACTION_RESULT_CHARS,
   clipActionResult,
+  otherAsker,
   parseStoredActions,
   parseStoredResults,
   type ActionResult,
@@ -186,6 +187,13 @@ export function createActionsHandler(deps: ActionsDeps) {
         ttlSeconds: TOKEN_TTL_SECONDS,
         tools: [...new Set([...actions.map((action) => action.tool), ...NOTIFIER_TOOLS])],
         ...(keptTo.length > 0 ? { connectorInstances: keptTo } : {}),
+        // Who the task was for: the gateway offers an organization's
+        // account to this token only if that person may use it too.
+        askedBy: otherAsker({
+          triggerKind: batch.runTriggerKind,
+          triggeredBySubject: batch.runTriggeredBySubject,
+          ownerSubject: batch.ownerSubject,
+        }),
       });
       try {
         const mcp = createClient(token, deps.webBaseUrl, batch.runId);

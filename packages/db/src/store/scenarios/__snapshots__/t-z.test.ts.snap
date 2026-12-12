@@ -275,10 +275,17 @@ exports[`scenarios: t-z tokenLimits.spentSince: input plus output per model from
 ]
 `;
 
+exports[`scenarios: t-z toolSurface.version: moves for everyone with the organization’s accounts and their sign-ins, and counts the accounts so a removal moves it too 1`] = `
+[
+  "20260101002000.000000+1",
+  "20260101002000.000000+1",
+]
+`;
+
 exports[`scenarios: t-z toolSurface.version: moves when a person changes the connectors they added, and for no other preference 1`] = `
 [
-  "20260101000900.000000",
-  "20260101000200.000000",
+  "20260101000900.000000+0",
+  "20260101000200.000000+0",
 ]
 `;
 
@@ -286,9 +293,9 @@ exports[`scenarios: t-z toolSurface.version: nothing stamped is null 1`] = `null
 
 exports[`scenarios: t-z toolSurface.version: the newest of own and org-wide rows; another person’s rows are ignored 1`] = `
 [
-  "20260101000400.007000",
-  "20260101005000.000000",
-  "20260101000200.000000",
+  "20260101000400.007000+0",
+  "20260101005000.000000+0",
+  "20260101000200.000000+0",
 ]
 `;
 

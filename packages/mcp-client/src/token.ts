@@ -81,6 +81,14 @@ export async function mintRunToken(params: {
    * the person can reach.
    */
   connectorInstances?: readonly string[];
+  /**
+   * Who the task is for, when a person other than `subject` (the bot's
+   * owner) started it (migration 232). The gateway then offers an
+   * organization's connector account only if that person may use it too,
+   * so sharing a bot is no way around an account's list. Omitted = the
+   * owner's own task, a schedule or an event.
+   */
+  askedBy?: string | null;
 }): Promise<string> {
   const clientId = await ensureAgentRunnerClient();
   const token = generateSecret(32);
@@ -100,6 +108,7 @@ export async function mintRunToken(params: {
     connectorInstances: params.connectorInstances
       ? [...new Set(params.connectorInstances)].sort()
       : null,
+    askedBy: params.askedBy ?? null,
     expiresAt: new Date(Date.now() + params.ttlSeconds * 1000),
   });
   return token;

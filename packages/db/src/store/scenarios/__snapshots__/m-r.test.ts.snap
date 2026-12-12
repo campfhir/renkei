@@ -2681,6 +2681,7 @@ exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application o
   {
     "agentId": null,
     "application": "jira",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2699,6 +2700,7 @@ exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application o
   {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2716,6 +2718,7 @@ exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application o
   {
     "agentId": null,
     "application": "jira",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2741,6 +2744,7 @@ exports[`scenarios: m-r oauthTokens.insertAccessToken: readable after 1`] = `
   "read": {
     "agentId": null,
     "application": "widget",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2826,6 +2830,7 @@ exports[`scenarios: m-r oauthTokens.rotateRefreshToken: rotation takes the newes
   "token": {
     "agentId": null,
     "application": "jira",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -6061,6 +6066,7 @@ exports[`scenarios: m-r runTokens.delete: by digest only 1`] = `
   {
     "agentId": null,
     "application": "widget",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6082,6 +6088,7 @@ exports[`scenarios: m-r runTokens.ensureClient: creates once; an existing client
 {
   "agentId": null,
   "application": "agent",
+  "askedBy": null,
   "clientId": "agent-runner",
   "connectorInstances": null,
   "expiresAt": {
@@ -6104,6 +6111,7 @@ exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 
   {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6121,6 +6129,7 @@ exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 
   {
     "agentId": null,
     "application": "widget",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6141,9 +6150,29 @@ exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 
 
 exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
 {
+  "asked": {
+    "agentId": null,
+    "application": "agent",
+    "askedBy": "subject-colleague",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-asked",
+    "toolNames": [
+      "a",
+      "b",
+    ],
+  },
   "plain": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6162,6 +6191,7 @@ exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
   "roles": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6182,6 +6212,7 @@ exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
   "scoped": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6200,6 +6231,7 @@ exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
   "servers": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": [
       "mirth:test",

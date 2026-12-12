@@ -119,11 +119,14 @@ async function resolveJiraGrant(
  * the logs to say why.
  */
 async function resolveJsmGrant(
-  subject: string
+  subject: string,
+  /** The organization's account for Service Management, when the caller has no grant of their own. */
+  organizationAccountId: string | null
 ): Promise<{ auth: AuthedFetch; cloudId: string; accountId: string; scopes?: string[] } | null> {
-  const [row] = await getDataStore().providerGrants.listForSubject(subject, {
+  const [own] = await getDataStore().providerGrants.listForSubject(subject, {
     provider: ATLASSIAN_JSM,
   });
+  const row = own ?? (organizationAccountId ? { accountId: organizationAccountId } : undefined);
   if (!row) return null;
 
   const failed = async (reason: string): Promise<null> => {
@@ -261,7 +264,10 @@ const handler = async (request: NextRequest): Promise<Response> => {
     const instancesKey = connectorInstances
       ? createHash('sha256').update(connectorInstances.join('\n')).digest('hex').slice(0, 16)
       : 'all';
-    const cacheKey = `${subject}:${tokenRecord.application}:${agentId ?? 'none'}:${roles.join(',')}:${allowListKey}:${instancesKey}:${sandboxScope}:${surfaceVersion}`;
+    // Who a shared bot's task is for (migration 232) decides which of the
+    // organization's accounts it may go through, so it shapes the handler.
+    const askedBy = tokenRecord.askedBy;
+    const cacheKey = `${subject}:${tokenRecord.application}:${agentId ?? 'none'}:${roles.join(',')}:${allowListKey}:${instancesKey}:${sandboxScope}:${askedBy ?? ''}:${surfaceVersion}`;
 
     // This caller's own Jira grant. A grant with a NULL subject predates per-user
     // ownership and is deliberately not matched: we cannot prove it belongs to
@@ -274,7 +280,12 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // a caller with no Jira but a Microsoft grant gets their real (Jira-less)
     // tool set below, same relaxation the tool catalog applies. Shared with
     // the tools page so the list it shows is the list this route registers.
-    const availability = await resolveConnectorAvailability(subject);
+    const availability = await resolveConnectorAvailability(subject, askedBy);
+    // The Jira account the call rides on: the caller's own, else the
+    // organization's account for Jira where an admin opened one to them
+    // (and, for a shared bot's task, to whoever asked).
+    const jiraAccountId =
+      grants[0]?.accountId ?? availability.organization?.jira?.row.provider_account_id ?? null;
     const anyOtherConnector =
       availability.knowledgeAvailable ||
       availability.webexAvailable ||
@@ -307,7 +318,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // only a code host connected — which this list does not name — got the
     // pointer instead, and every card's Save failed as "tool not found".
     if (
-      grants.length === 0 &&
+      jiraAccountId === null &&
       !anyOtherConnector &&
       tokenRecord.application !== 'agent' &&
       !widgetCaller
@@ -360,8 +371,8 @@ const handler = async (request: NextRequest): Promise<Response> => {
     }
 
     let grant: JiraGrantContext | null = null;
-    if (grants.length > 0) {
-      const resolved = await resolveJiraGrant(subject, grants[0].accountId);
+    if (jiraAccountId !== null) {
+      const resolved = await resolveJiraGrant(subject, jiraAccountId);
       if (resolved === 'failed') {
         return new Response(JSON.stringify({ error: 'Failed to retrieve Jira grant' }), {
           status: 500,
@@ -382,7 +393,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
       }
       grant = resolved;
     }
-    const accountId = grant ? grants[0].accountId : '';
+    const accountId = grant ? grant.accountId : '';
 
     // Org policy (read-only mode, limits) comes from the database per tenant.
     const settingsResult = await getOrgSettings();
@@ -449,7 +460,10 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // The second Atlassian app's grant ("Renkei JSM": JSM + Ops scopes) —
     // JSM/Ops tools run on this grant when it exists; absent, they fall back
     // to the main grant, the pre-split single-app shape.
-    const jsmGrant = await resolveJsmGrant(subject);
+    const jsmGrant = await resolveJsmGrant(
+      subject,
+      availability.organization?.jsm?.row.provider_account_id ?? null
+    );
 
     // cacheKey (identity plus a version derived from the rows the tool
     // surface is built from) was captured above, before availability/settings/
@@ -523,6 +537,8 @@ const handler = async (request: NextRequest): Promise<Response> => {
               graphScopes: microsoftAvailable ? graphScopes : undefined,
               zoomScopes: zoomAvailable ? zoomScopes : undefined,
               confluenceScopes: confluenceAvailable ? confluenceScopes : undefined,
+              confluenceOrganizationAccountId:
+                availability.organization?.confluence?.row.provider_account_id,
               jiraAdminScopes: jiraAdminAvailable ? jiraAdminScopes : undefined,
               jiraAdminTokenAvailable: availability.jiraAdminTokenAvailable,
               entraDeveloperScopes: entraDeveloperAvailable ? entraDeveloperScopes : undefined,

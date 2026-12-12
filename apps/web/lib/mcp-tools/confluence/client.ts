@@ -58,10 +58,11 @@ export async function resolveConfluenceAccess(
 ): Promise<ConfluenceAccess | string> {
   if (!context.subject) return 'No signed-in subject on this MCP session.';
 
-  const ref = {
-    provider: ATLASSIAN_CONFLUENCE,
-    subject: context.subject,
-  };
+  // The caller's own grant, or the organization's account where the
+  // surface was built on one (the caller has connected none themselves).
+  const ref = context.confluenceOrganizationAccountId
+    ? { provider: ATLASSIAN_CONFLUENCE, accountId: context.confluenceOrganizationAccountId }
+    : { provider: ATLASSIAN_CONFLUENCE, subject: context.subject };
   const described = await delegateGrants().describe(ref);
   if (!described.ok) {
     return described.err.type === 'GRANT_UNREADABLE' || described.err.type === 'DELEGATE_ERROR'

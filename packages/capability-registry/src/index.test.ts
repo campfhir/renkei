@@ -36,6 +36,14 @@ describe('projectCapabilities', () => {
     expect(ids(projected)).toEqual(['jira_search_issues', 'get_thread']);
   });
 
+  it('a connector reached through a read-only account loses its acting capabilities alone', () => {
+    const projected = projectCapabilities(DECLARED, OPEN_ORG_POLICY, {
+      ...EVERYTHING,
+      readOnlyConnectors: ['jira'],
+    });
+    expect(ids(projected)).toEqual(ids(DECLARED).filter((id) => id !== 'jira_create_issue'));
+  });
+
   it('a disabled connector exposes nothing, regardless of user choices', () => {
     const projected = projectCapabilities(
       DECLARED,

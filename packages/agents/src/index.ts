@@ -104,6 +104,7 @@ export {
   ownerDecidesFor,
   readOnlyAskerText,
   type AskerStanding,
+  otherAsker,
   type ShareAccess,
   type ShareChanges,
 } from './asked-by';

@@ -47,6 +47,7 @@ import {
   ownerDecidesFor,
   readOnlyAskerText,
   type AskerStanding,
+  otherAsker,
   batchReportForAgent,
   friendlyToolName,
   isExternallyTriggered,
@@ -831,6 +832,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       ttlSeconds: tokenTtl,
       tools: [...new Set([...definition.tools, ...NOTIFIER_TOOLS])],
       connectorInstances,
+      askedBy: otherAsker(run),
     });
     const minted = [probeToken];
     try {
@@ -870,6 +872,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           ...(context.knowledgeText ? [KNOWLEDGE_TOOL] : []),
         ],
         connectorInstances,
+        askedBy: otherAsker(run),
       });
       minted.push(agentToken);
       const mcp = createClient(agentToken, deps.webBaseUrl, run.id);
@@ -2771,12 +2774,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
    * it may only look things up for them.
    */
   async function askerOf(run: RunRow): Promise<{ standing: AskerStanding; rule: string | null }> {
-    const other =
-      (run.triggerKind === 'manual' || run.triggerKind === 'chat') &&
-      run.triggeredBySubject !== null &&
-      run.triggeredBySubject !== run.ownerSubject
-        ? run.triggeredBySubject
-        : null;
+    const other = otherAsker(run);
     if (!other) return { standing: 'owner', rule: null };
     const grant = await store().agents.findActiveGrant(run.agentId, other);
     const standing = askerStanding({

@@ -7,14 +7,22 @@
  * end — the page on the real server, the sign-in through the
  * organization's Jira app and back, and the page on a phone.
  *
- * Accounts are organization-wide: this one carries the test's own tag
- * and is removed through the page again.
+ * The second test is what the account is for: a colleague who has not
+ * connected Jira asks their chat for a comment, and the bot prepares it
+ * through the organization's account — until the admin makes the account
+ * read only, and the same ask is offered nothing that changes anything.
+ *
+ * Accounts are organization-wide: each carries the test's own tag and is
+ * removed again.
  */
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
+import { createChat, send } from './support/chat';
 import { registerJira } from './support/connectors';
+import { createPerson, signIn } from './support/person';
 import { hydrated } from './support/settle';
+import { addStubModel, removeModel, scripted } from './support/stub-model';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -74,5 +82,81 @@ test('an admin adds an organization account, signs it in, and removes it @smoke'
     await row.getByRole('button', { name: `Remove ${name}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(row).toHaveCount(0);
+  }
+});
+
+test('a colleague with no Jira of their own works through the account, up to its ceiling', async ({
+  page,
+  browser,
+  request,
+  person: _person,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  await registerJira(page.request);
+  const colleague = await createPerson(request);
+  const modelId = await addStubModel(page.request, tag);
+
+  // The admin adds the account for the colleague alone and signs it in.
+  const created = await page.request.post('/api/admin/organization-accounts', {
+    data: {
+      product: 'jira',
+      name: `Robot ${tag}`,
+      ceiling: 'write',
+      subjects: [colleague.subject],
+      groups: [],
+    },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const accountId: unknown = (await created.json()).account?.id;
+  expect(typeof accountId).toBe('string');
+
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    await page.goto(`/api/admin/organization-accounts/${accountId}/authorize`);
+    await page.waitForURL(/\/admin\/organization-accounts$/, { timeout: 60_000 });
+
+    await signIn(context, colleague);
+    const theirs = await context.newPage();
+    /** The colleague asks a new chat for a comment; the reply, as text. */
+    const ask = async (): Promise<string> => {
+      const chatId = await createChat(theirs.request, {
+        llmModelId: modelId,
+        toolConfig: { connectors: ['jira'] },
+      });
+      const view = await send(
+        theirs.request,
+        chatId,
+        scripted('Tell PROJ-12 it looks good.', [
+          {
+            text: 'Here is a preview.',
+            tools: [
+              {
+                name: 'jira_add_comment_preview',
+                input: { issueKey: 'PROJ-12', comment: 'Looks good to me.' },
+              },
+            ],
+          },
+          { text: 'Waiting on your decision.' },
+        ]),
+        modelId,
+        { allow: true, timeout: 120_000 }
+      );
+      return JSON.stringify(view.messages);
+    };
+
+    // May make changes: the comment is prepared, on the organization's account.
+    expect(await ask()).toContain('previewId');
+
+    // Read only: the same ask is offered nothing that changes anything.
+    const narrowed = await page.request.patch(`/api/admin/organization-accounts/${accountId}`, {
+      data: { ceiling: 'read' },
+    });
+    expect(narrowed.ok(), await narrowed.text()).toBe(true);
+    expect(await ask()).not.toContain('previewId');
+  } finally {
+    await context.close();
+    await page.request.delete(`/api/admin/organization-accounts/${accountId}`);
+    await removeModel(page.request, modelId);
   }
 });

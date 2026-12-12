@@ -1401,6 +1401,7 @@ export interface MirthInstances {
 export interface OauthAccessTokens {
   agent_id: string | null;
   application: Generated<string>;
+  asked_by: string | null;
   client_id: string;
   connector_instances: string[] | null;
   created_at: Generated<Timestamp>;
