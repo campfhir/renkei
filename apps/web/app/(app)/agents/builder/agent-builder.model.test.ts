@@ -14,6 +14,7 @@ import {
   draftRequestOf,
   draftStatus,
   hasRealInstructions,
+  offersEventWatches,
   hasSection,
   initBuilder,
   instanceChoices,
@@ -235,6 +236,21 @@ describe('Save', () => {
     expect(request.body.triggers).toEqual([
       { id: 'trigger-1', draft: API_TRIGGER, enabled: true, keyHint: 'ab12', lastError: null },
     ]);
+  });
+
+  it("the organization's bot is offered no watch on what happens to a person, and takes none", () => {
+    const mail: TriggerDraft = { kind: 'event', eventId: 'microsoft/mail.received' };
+    const mine = initBuilderFor({});
+    expect(offersEventWatches(mine)).toBe(true);
+    expect(fold([{ type: 'triggerChosen', draft: mail }], mine).triggers).toHaveLength(1);
+
+    const organizations = initBuilderFor({ organization: true });
+    expect(offersEventWatches(organizations)).toBe(false);
+    expect(fold([{ type: 'triggerChosen', draft: mail }], organizations)).toBe(organizations);
+    // The other ways to start it are still its to take.
+    expect(
+      fold([{ type: 'triggerChosen', draft: API_TRIGGER }], organizations).triggers
+    ).toHaveLength(1);
   });
 
   it('a bot an admin makes for the organization says so when it is made, and never again', () => {

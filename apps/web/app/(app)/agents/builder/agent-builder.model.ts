@@ -305,6 +305,7 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
     case 'panelClosed':
       return { ...state, selection: null };
     case 'triggerChosen':
+      if (action.draft.kind === 'event' && !offersEventWatches(state)) return state;
       return {
         ...state,
         triggers: [...state.triggers, { draft: action.draft, enabled: true }],
@@ -600,6 +601,17 @@ export function draftStatus(state: Pick<BuilderState, 'draftSeconds' | 'draftMod
 /** What each run is handed by the agent's triggers — what the instructions can refer to. */
 export function triggerValuesOf(state: BuilderState): { name: string; description: string }[] {
   return triggerVariableDescriptors(state.triggers.map((trigger) => trigger.draft));
+}
+
+/**
+ * Whether the bot may start when something happens to a person: a mail
+ * arriving, a message, a meeting ending. Every event there is so far is one
+ * person's, and a bot the organization owns has no person behind it, so it
+ * is offered none; it still starts on a schedule, after another bot, or
+ * when another system sends it something.
+ */
+export function offersEventWatches(state: BuilderState): boolean {
+  return !state.organization;
 }
 
 /** The trigger whose editor is open, if one is. */

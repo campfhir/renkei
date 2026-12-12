@@ -59,6 +59,7 @@ import {
   saveLabel,
   saveRequestOf,
   saveSummary as saveSummaryOf,
+  offersEventWatches,
   selectedTriggerOf,
   shownIssues,
   triggerValuesOf,
@@ -326,6 +327,7 @@ export function AgentBuilder({
         <EditorPanel title="Add a watch" onClose={() => dispatch({ type: 'panelClosed' })}>
           <TriggerChooser
             otherAgents={otherAgents}
+            events={offersEventWatches(state)}
             onChoose={(draftTrigger) => dispatch({ type: 'triggerChosen', draft: draftTrigger })}
           />
         </EditorPanel>
@@ -824,6 +826,7 @@ export function AgentBuilder({
           <TriggerList
             triggers={triggers}
             otherAgents={otherAgents}
+            events={offersEventWatches(state)}
             selectedIndex={selection?.type === 'trigger' ? selection.index : null}
             issues={issuesAt('triggers')}
             onSelect={(index) => dispatch({ type: 'triggerOpened', index })}

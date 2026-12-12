@@ -66,6 +66,7 @@ export function summaryOf(draft: TriggerDraft, otherAgents: AgentChoice[]): stri
 export function TriggerList({
   triggers,
   otherAgents,
+  events,
   selectedIndex,
   issues,
   onSelect,
@@ -73,6 +74,8 @@ export function TriggerList({
 }: {
   triggers: BuilderTrigger[];
   otherAgents: AgentChoice[];
+  /** The bot may watch what happens to a person: not one the organization owns. */
+  events: boolean;
   /** Which trigger row is open in the editor panel, if any. */
   selectedIndex: number | null;
   issues: string[];
@@ -88,7 +91,10 @@ export function TriggerList({
       {triggers.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Nothing yet, and it does not have to: once it is on, you message it or ask it in a chat
-          with @. Add a watch to have it start on a schedule or when something happens.
+          with @. Add a watch to have it start{' '}
+          {events
+            ? 'on a schedule or when something happens.'
+            : 'on a schedule or when another system sends it something.'}
         </p>
       ) : (
         <ul className="space-y-1.5">

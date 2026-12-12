@@ -163,3 +163,17 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     await removeModel(page.request, modelId);
   }
 });
+
+test('the organization’s bot is offered a schedule to start on, and nothing that happens to a person', async ({
+  page,
+  person: _person,
+}) => {
+  // Which bot is offered what is agent-builder.model.test.ts's; this is
+  // the builder an admin opens, on the real server, showing it.
+  await page.goto('/agents/new/full?organization=1');
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Add a watch' }).click();
+  await expect(page.getByRole('button', { name: 'On a schedule' })).toBeVisible();
+  await expect(page.getByText('When something happens')).toHaveCount(0);
+});

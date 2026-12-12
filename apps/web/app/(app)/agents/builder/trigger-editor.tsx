@@ -36,31 +36,40 @@ function defaultTimezone(): string {
 /** Chooser mode — pick what kind of trigger to attach. */
 export function TriggerChooser({
   otherAgents,
+  events,
   onChoose,
 }: {
   otherAgents: AgentChoice[];
+  /** Offer the events of the catalog: not to a bot the organization owns. */
+  events: boolean;
   onChoose: (draft: TriggerDraft) => void;
 }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        When something happens
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {TRIGGER_EVENT_CATALOG.map((event) => (
-          <button
-            key={event.id}
-            type="button"
-            onClick={() => onChoose({ kind: 'event', eventId: event.id })}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-left text-sm hover:border-blue-500 dark:border-gray-700"
-            title={event.description}
-          >
-            {event.label}
-          </button>
-        ))}
-      </div>
-      <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        Other ways
+      {events ? (
+        <>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            When something happens
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {TRIGGER_EVENT_CATALOG.map((event) => (
+              <button
+                key={event.id}
+                type="button"
+                onClick={() => onChoose({ kind: 'event', eventId: event.id })}
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-left text-sm hover:border-blue-500 dark:border-gray-700"
+                title={event.description}
+              >
+                {event.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <p
+        className={`mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 ${events ? 'mt-4' : ''}`}
+      >
+        {events ? 'Other ways' : 'When it starts'}
       </p>
       <div className="flex flex-wrap gap-2">
         <button
