@@ -64,6 +64,14 @@ func Folder(ctx context.Context, root string, changed func()) error {
 		}
 		add(root)
 		var settle <-chan time.Time
+		// noted takes one change: a new folder is watched from now on, and
+		// the burst settles Settle after its last change.
+		noted := func(event fsnotify.Event) {
+			if event.Has(fsnotify.Create) {
+				add(event.Name)
+			}
+			settle = time.After(Settle)
+		}
 		for {
 			select {
 			case <-ctx.Done():
@@ -72,16 +80,26 @@ func Folder(ctx context.Context, root string, changed func()) error {
 				if !ok {
 					return
 				}
-				// A new folder is watched from now on.
-				if event.Has(fsnotify.Create) {
-					add(event.Name)
-				}
-				settle = time.After(Settle)
+				noted(event)
 			case _, ok := <-watcher.Errors:
 				if !ok {
 					return
 				}
 			case <-settle:
+				// A change already waiting is part of the burst. When this
+				// loop falls behind (a busy machine), it and the settled
+				// timer are ready at once and select takes either: telling
+				// then would tell the burst before its last change, and
+				// again after it.
+				select {
+				case event, ok := <-watcher.Events:
+					if !ok {
+						return
+					}
+					noted(event)
+					continue
+				default:
+				}
 				settle = nil
 				changed()
 			}
