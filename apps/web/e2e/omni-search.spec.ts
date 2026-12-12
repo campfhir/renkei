@@ -69,15 +69,19 @@ test('on a phone the top bar folds search into a magnifier that opens a full fie
   const search = page.getByRole('searchbox', { name: 'Search Renkei' });
   const results = page.getByRole('listbox', { name: 'Results' });
 
-  // The logo and name are gone; the field is folded into the magnifier.
-  await expect(page.getByRole('link', { name: 'Renkei' })).toBeHidden();
+  // The mark still leads home; its name is gone and the field is folded
+  // into the magnifier.
+  const home = page.getByRole('banner').getByRole('link', { name: 'Renkei' });
+  await expect(home).toBeVisible();
+  await expect(home.getByText('Renkei')).toBeHidden();
   await expect(search).toBeHidden();
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(search).toBeFocused();
 
-  // Open, the field takes the space the logo and magnifier left.
+  // Open, the field takes the space the name and magnifier left, beside
+  // the mark: room for a few words between its icon and its close button.
   const box = await search.boundingBox();
-  expect(box?.width ?? 0, `field width ${box?.width}`).toBeGreaterThan(180);
+  expect(box?.width ?? 0, `field width ${box?.width}`).toBeGreaterThan(140);
   const fits = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth + 1
   );
