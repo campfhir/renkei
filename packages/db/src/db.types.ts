@@ -210,6 +210,8 @@ export interface AgentRunCounters {
 
 export interface AgentRunLog {
   agent_id: string;
+  asked_by_agent_id: string | null;
+  asked_by_subject: string | null;
   attempts: Generated<number>;
   created_at: Generated<Timestamp>;
   error: string | null;

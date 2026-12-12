@@ -618,6 +618,209 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
         .execute();
     },
 
+    async botTotals(agentId, window) {
+      const [tokens, runs, calls] = await Promise.all([
+        db()
+          .selectFrom('llm_calls')
+          .select(({ fn }) => [
+            fn.sum<string>('input_tokens').as('input_tokens'),
+            fn.sum<string>('output_tokens').as('output_tokens'),
+          ])
+          .where('agent_id', '=', agentId)
+          .where(inSpan('created_at', window))
+          .executeTakeFirst(),
+        db()
+          .selectFrom('agent_run_log')
+          .select([
+            sql<string>`count(*)`.as('runs'),
+            sql<string>`count(*) FILTER (WHERE status = 'failed')`.as('failures'),
+          ])
+          .where('agent_id', '=', agentId)
+          .where(inSpan('created_at', window))
+          .executeTakeFirst(),
+        db()
+          .selectFrom('tool_calls')
+          .select([
+            sql<string>`count(*)`.as('calls'),
+            sql<string>`count(*) FILTER (WHERE status <> 'ok')`.as('errors'),
+          ])
+          .where('agent_id', '=', agentId)
+          .where(inSpan('started_at', window))
+          .executeTakeFirst(),
+      ]);
+      return {
+        inputTokens: Number(tokens?.input_tokens ?? 0),
+        outputTokens: Number(tokens?.output_tokens ?? 0),
+        // A bot's tokens are never a chat's.
+        chatInputTokens: 0,
+        chatOutputTokens: 0,
+        runs: Number(runs?.runs ?? 0),
+        failures: Number(runs?.failures ?? 0),
+        toolCalls: Number(calls?.calls ?? 0),
+        toolErrors: Number(calls?.errors ?? 0),
+      };
+    },
+
+    async botSeries(agentId, window, granularity) {
+      const { timeZone } = window;
+      const [tokenRows, runRows, callRows] = await Promise.all([
+        db()
+          .selectFrom('llm_calls')
+          .select(({ fn }) => [
+            localBucketOf('created_at', timeZone, granularity).as('day'),
+            fn.sum<string>('input_tokens').as('input_tokens'),
+            fn.sum<string>('output_tokens').as('output_tokens'),
+          ])
+          .where('agent_id', '=', agentId)
+          .where(inSpan('created_at', window))
+          .groupBy(sql`day`)
+          .execute(),
+        db()
+          .selectFrom('agent_run_log')
+          .select([
+            localBucketOf('created_at', timeZone, granularity).as('day'),
+            sql<string>`count(*)`.as('runs'),
+            sql<string>`count(*) FILTER (WHERE status = 'failed')`.as('failures'),
+          ])
+          .where('agent_id', '=', agentId)
+          .where(inSpan('created_at', window))
+          .groupBy(sql`day`)
+          .execute(),
+        db()
+          .selectFrom('tool_calls')
+          .select([
+            localBucketOf('started_at', timeZone, granularity).as('day'),
+            sql<string>`count(*)`.as('calls'),
+            sql<string>`count(*) FILTER (WHERE status <> 'ok')`.as('errors'),
+          ])
+          .where('agent_id', '=', agentId)
+          .where(inSpan('started_at', window))
+          .groupBy(sql`day`)
+          .execute(),
+      ]);
+      const byDay = new Map<string, UtilizationDay>();
+      const dayOf = (day: string): UtilizationDay => {
+        const existing = byDay.get(day);
+        if (existing) return existing;
+        const fresh = emptyUtilizationDay(day);
+        byDay.set(day, fresh);
+        return fresh;
+      };
+      for (const row of tokenRows) {
+        const point = dayOf(row.day);
+        point.inputTokens += Number(row.input_tokens ?? 0);
+        point.outputTokens += Number(row.output_tokens ?? 0);
+      }
+      for (const row of runRows) {
+        const point = dayOf(row.day);
+        point.runs += Number(row.runs ?? 0);
+        point.failures += Number(row.failures ?? 0);
+      }
+      for (const row of callRows) {
+        const point = dayOf(row.day);
+        point.toolCalls += Number(row.calls ?? 0);
+        point.toolErrors += Number(row.errors ?? 0);
+      }
+      return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day));
+    },
+
+    async botTopTools(agentId, window, limit) {
+      const rows = await db()
+        .selectFrom('tool_calls')
+        .select([
+          'tool',
+          'connector',
+          sql<string>`count(*)`.as('calls'),
+          sql<string>`count(*) FILTER (WHERE status <> 'ok')`.as('errors'),
+        ])
+        .where('agent_id', '=', agentId)
+        .where(inSpan('started_at', window))
+        .groupBy(['tool', 'connector'])
+        .orderBy(sql`count(*)`, 'desc')
+        .orderBy('tool')
+        .orderBy('connector')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        tool: row.tool,
+        connector: row.connector,
+        calls: Number(row.calls),
+        errors: Number(row.errors),
+      }));
+    },
+
+    async botTokensByModel(agentId, window, limit) {
+      const rows = await sql<{
+        provider: string | null;
+        model: string | null;
+        input_tokens: string;
+        output_tokens: string;
+        cached_input_tokens: string;
+        calls: string;
+      }>`
+        SELECT provider, model,
+               COALESCE(SUM(input_tokens), 0) AS input_tokens,
+               COALESCE(SUM(output_tokens), 0) AS output_tokens,
+               COALESCE(SUM(cache_read_input_tokens), 0) AS cached_input_tokens,
+               COUNT(*) AS calls
+        FROM llm_calls
+        WHERE ${inSpan('created_at', window)}
+          AND agent_id = ${agentId}
+        GROUP BY provider, model
+        ORDER BY SUM(input_tokens) + SUM(output_tokens) DESC, provider, model
+        LIMIT ${limit}
+      `.execute(db());
+      return rows.rows.map((row) => ({
+        provider: row.provider,
+        model: row.model,
+        inputTokens: Number(row.input_tokens ?? 0),
+        outputTokens: Number(row.output_tokens ?? 0),
+        cachedInputTokens: Number(row.cached_input_tokens ?? 0),
+        calls: Number(row.calls ?? 0),
+      }));
+    },
+
+    async botAskers(agentId, window) {
+      // A task somebody asked for is theirs whatever carried the ask (a
+      // message, a tool, a rerun); only one nobody asked for is told apart
+      // by what started it.
+      const rows = await sql<{
+        asked_by_subject: string | null;
+        asked_by_agent_id: string | null;
+        kind: string | null;
+        tasks: string;
+        failures: string;
+        input_tokens: string;
+        output_tokens: string;
+        last_at: Date;
+      }>`
+        SELECT asked_by_subject,
+               CASE WHEN asked_by_subject IS NULL THEN asked_by_agent_id END AS asked_by_agent_id,
+               CASE WHEN asked_by_subject IS NULL AND asked_by_agent_id IS NULL
+                    THEN trigger_kind END AS kind,
+               COUNT(*) AS tasks,
+               COUNT(*) FILTER (WHERE status = 'failed') AS failures,
+               COALESCE(SUM(input_tokens), 0) AS input_tokens,
+               COALESCE(SUM(output_tokens), 0) AS output_tokens,
+               MAX(created_at) AS last_at
+        FROM agent_run_log
+        WHERE agent_id = ${agentId}
+          AND ${inSpan('created_at', window)}
+        GROUP BY 1, 2, 3
+        ORDER BY COUNT(*) DESC, 1 NULLS LAST, 2 NULLS LAST, 3 NULLS LAST
+      `.execute(db());
+      return rows.rows.map((row) => ({
+        askedBySubject: row.asked_by_subject,
+        askedByAgentId: row.asked_by_agent_id,
+        triggerKind: row.kind,
+        tasks: Number(row.tasks),
+        failures: Number(row.failures),
+        inputTokens: Number(row.input_tokens ?? 0),
+        outputTokens: Number(row.output_tokens ?? 0),
+        lastAt: row.last_at.toISOString(),
+      }));
+    },
+
     async personTotals(subject, window) {
       const [tokens, runs, calls] = await Promise.all([
         db()

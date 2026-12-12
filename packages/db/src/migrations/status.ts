@@ -257,6 +257,7 @@ export const EXPECTED_MIGRATIONS = [
   '231-organization-accounts',
   '232-run-token-asked-by',
   '233-organization-bot-audience',
+  '234-run-log-asked-by',
 ];
 
 export interface MigrationStatus {

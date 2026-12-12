@@ -206,6 +206,22 @@ export interface UtilizationTotals {
   toolErrors: number;
 }
 
+/** One source of a bot's tasks over a window (usage.botAskers). */
+export interface BotAskerRow {
+  /** The person who asked; null when a bot or nobody did. */
+  askedBySubject: string | null;
+  /** The bot that handed the tasks on; null when a person or nobody did. */
+  askedByAgentId: string | null;
+  /** What started the tasks nobody asked for (`event`, `schedule`, `api`, …); null otherwise. */
+  triggerKind: string | null;
+  tasks: number;
+  failures: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** When the newest of them started (ISO). */
+  lastAt: string;
+}
+
 export interface UtilizationDay {
   day: string;
   inputTokens: number;
@@ -285,6 +301,25 @@ export interface UsageStore {
   recordVoice(usage: NewVoiceUsage): Promise<void>;
   /** Add one row to the token ledger (llm_calls), dated now. */
   recordLlmCall(call: NewLlmCallUsage): Promise<void>;
+  /** One bot's totals across the three ledgers, whoever it worked for. */
+  botTotals(agentId: string, window: UsageWindow): Promise<UtilizationTotals>;
+  /** One bot's series, ascending by bucket key. */
+  botSeries(
+    agentId: string,
+    window: UsageWindow,
+    granularity: UsageGranularity
+  ): Promise<UtilizationDay[]>;
+  /** The tools one bot called, most calls first (ties by tool, then connector). */
+  botTopTools(agentId: string, window: UsageWindow, limit: number): Promise<OrgToolRow[]>;
+  /** The models one bot called, largest first (ties by provider, then model; nulls last). */
+  botTokensByModel(agentId: string, window: UsageWindow, limit: number): Promise<ModelTokenRow[]>;
+  /**
+   * Who gave one bot its tasks in the window: a row per person who asked,
+   * per bot that handed it one, and per kind of start nobody asked for
+   * (a watch, the clock, another system). Most tasks first; ties by
+   * person, then bot, then kind (nulls last).
+   */
+  botAskers(agentId: string, window: UsageWindow): Promise<BotAskerRow[]>;
   /** One person's totals across the three ledgers. */
   personTotals(subject: string, window: UsageWindow): Promise<UtilizationTotals>;
   /** One person's series, ascending by bucket key. */

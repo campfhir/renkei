@@ -1140,6 +1140,8 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         ownerSubject: 'ann',
         triggerKind: 'manual',
         status: 'queued',
+        askedBySubject: 'bob',
+        askedByAgentId: null,
       });
       const row = await store.agentRuns.findRunLog(id(62));
       return { row: row && { ...row, createdAt: null } };

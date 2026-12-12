@@ -1439,6 +1439,8 @@ exports[`scenarios: agents agentRuns.findRunLog: the row as stored; a run with n
 [
   {
     "agentId": "00000000-0000-4000-8000-b00000000001",
+    "askedByAgentId": null,
+    "askedBySubject": null,
     "attempts": 0,
     "createdAt": {
       "$date": "2026-01-01T00:01:00.000Z",
@@ -2262,6 +2264,8 @@ exports[`scenarios: agents agentRuns.logRunCreated: a queued log row; recordOutc
 {
   "row": {
     "agentId": "00000000-0000-4000-8000-b00000000001",
+    "askedByAgentId": null,
+    "askedBySubject": "bob",
     "attempts": 0,
     "createdAt": null,
     "error": null,
@@ -2283,6 +2287,8 @@ exports[`scenarios: agents agentRuns.markLogQueued: the log row reads queued aga
 [
   {
     "agentId": "00000000-0000-4000-8000-b00000000001",
+    "askedByAgentId": null,
+    "askedBySubject": null,
     "attempts": 0,
     "createdAt": {
       "$date": "2026-01-01T00:01:00.000Z",
@@ -2620,6 +2626,8 @@ exports[`scenarios: agents agentRuns.recordOutcome: spend summed from the attemp
 {
   "done": {
     "agentId": "00000000-0000-4000-8000-b00000000001",
+    "askedByAgentId": null,
+    "askedBySubject": null,
     "attempts": 0,
     "createdAt": {
       "$date": "2026-01-01T00:03:00.000Z",
@@ -2638,6 +2646,8 @@ exports[`scenarios: agents agentRuns.recordOutcome: spend summed from the attemp
   },
   "failed": {
     "agentId": "00000000-0000-4000-8000-b00000000001",
+    "askedByAgentId": null,
+    "askedBySubject": null,
     "attempts": 3,
     "createdAt": {
       "$date": "2026-01-01T00:01:00.000Z",
