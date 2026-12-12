@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import {
@@ -67,20 +68,57 @@ describe('sheetFromXlsx', () => {
 });
 
 describe('workbook decompression budget', () => {
+  /**
+   * Rewrites the uncompressed size every entry declares, in its local
+   * header and in the central directory, leaving the data as it is.
+   */
+  const declareUncompressedSize = (zip: Uint8Array, size: number) => {
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    // jszip writes no archive comment, so the end record is the last 22 bytes.
+    const end = zip.length - 22;
+    expect(view.getUint32(end, true)).toBe(0x06054b50);
+    let entry = view.getUint32(end + 16, true);
+    for (let i = 0; i < view.getUint16(end + 10, true); i++) {
+      expect(view.getUint32(entry, true)).toBe(0x02014b50);
+      view.setUint32(entry + 24, size, true);
+      view.setUint32(view.getUint32(entry + 42, true) + 22, size, true);
+      entry +=
+        46 +
+        view.getUint16(entry + 28, true) +
+        view.getUint16(entry + 30, true) +
+        view.getUint16(entry + 32, true);
+    }
+  };
+
   const zipOf = async (files: Record<string, string | Buffer>) => {
     const zip = new JSZip();
     for (const [name, data] of Object.entries(files)) zip.file(name, data);
     return new Uint8Array(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
   };
 
-  it('refuses a bomb-shaped archive: a few KiB that inflate past the budget', async () => {
-    const chunk = Buffer.alloc(64 * 1024 * 1024, 0);
-    const bomb = await zipOf({ a: chunk, b: chunk, c: chunk, d: chunk });
-    expect(bomb.length).toBeLessThan(1024 * 1024);
-    expect(4 * chunk.length).toBeGreaterThan(MAX_XLSX_UNCOMPRESSED_BYTES);
-    await expect(assertWorkbookWithinBudget(bomb)).rejects.toThrow(/budget|compresses/);
-    await expect(sheetFromXlsx(bomb)).rejects.toThrow();
-  }, 60_000);
+  it('refuses an archive whose entries inflate past the budget together, none of them implausibly', async () => {
+    // What the check reads is the size each entry's headers declare, so a
+    // bomb is an archive that declares more than it carries. Four entries
+    // of 100 KiB that cannot be compressed each claim 60 MiB: about 600 to
+    // 1, under the ratio, so it is the 240 MiB they add up to that is refused.
+    const claimed = 60 * 1024 * 1024;
+    const bomb = await zipOf({
+      a: randomBytes(100 * 1024),
+      b: randomBytes(100 * 1024),
+      c: randomBytes(100 * 1024),
+      d: randomBytes(100 * 1024),
+    });
+    declareUncompressedSize(bomb, claimed);
+    expect(4 * claimed).toBeGreaterThan(MAX_XLSX_UNCOMPRESSED_BYTES);
+    await expect(assertWorkbookWithinBudget(bomb)).rejects.toThrow(/budget/);
+    await expect(sheetFromXlsx(bomb)).rejects.toThrow(/budget/);
+  });
+
+  it('lets entries through that stay under the budget together', async () => {
+    const fits = await zipOf({ a: randomBytes(100 * 1024), b: randomBytes(100 * 1024) });
+    declareUncompressedSize(fits, 60 * 1024 * 1024);
+    await expect(assertWorkbookWithinBudget(fits)).resolves.toBeUndefined();
+  });
 
   it('refuses a single entry with an absurd ratio', async () => {
     // Zeros deflate about 1028 to 1 from a few MiB up, so 4 MiB is past
