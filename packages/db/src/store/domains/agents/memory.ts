@@ -2,7 +2,15 @@ import { like, orderBy, page } from '../../memory/order';
 import { parseJson, toJson, type MemoryTables, type Row } from '../../memory/tables';
 import { deleteRunRows } from '../agent-runs/sweep-memory';
 import { jsonField } from './json';
-import { actionNames, agentFromRow, definitionColumns, escapeLike, triggerFromRow } from './record';
+import {
+  actionNames,
+  agentFromRow,
+  definitionColumns,
+  escapeLike,
+  grantAccess,
+  grantChanges,
+  triggerFromRow,
+} from './record';
 import { memoryAgentSweeps } from './sweep-memory';
 import type { AgentAdminRecord, AgentStore } from './types';
 
@@ -279,7 +287,13 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
           r.agent_id === id && r.grantee_subject === granteeSubject && unexpired(r.expires_at, now)
       );
       return row
-        ? { id: row.id, ownerSubject: row.owner_subject, expiresAt: row.expires_at }
+        ? {
+            id: row.id,
+            ownerSubject: row.owner_subject,
+            expiresAt: row.expires_at,
+            access: grantAccess(row.access),
+            changes: grantChanges(row.changes),
+          }
         : null;
     },
     async upsertGrant(grant) {
@@ -291,10 +305,12 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
           owner_subject: grant.ownerSubject,
           grantee_subject: grant.granteeSubject,
           expires_at: grant.expiresAt,
+          access: grant.access,
+          changes: grant.changes,
           created_at: new Date(),
         },
         ['agent_id', 'grantee_subject'],
-        { expires_at: grant.expiresAt }
+        { expires_at: grant.expiresAt, access: grant.access, changes: grant.changes }
       );
     },
     async listGrants(agentId) {
@@ -311,6 +327,8 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
           granteeName: who?.display_name ?? null,
           granteeEmail: who?.email ?? null,
           expiresAt: row.expires_at,
+          access: grantAccess(row.access),
+          changes: grantChanges(row.changes),
           createdAt: row.created_at,
         };
       });
@@ -341,6 +359,8 @@ export function memoryAgents(tables: MemoryTables): AgentStore {
           ownerName: owner?.display_name ?? null,
           ownerEmail: owner?.email ?? null,
           expiresAt: row.expires_at,
+          access: grantAccess(row.access),
+          changes: grantChanges(row.changes),
         };
       });
     },

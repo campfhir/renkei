@@ -16,6 +16,9 @@
  *   says why.
  * - Delete is the owner's alone, and asks first: it takes the bot's task
  *   history with it.
+ * - A bot shared so the viewer can only ask it has Message and nothing
+ *   else: no menu, no page of its own, and no word on what its owner has
+ *   it doing — only whether it is off.
  * - One thing at a time: while a request for a bot is out, that bot's menu
  *   and buttons wait for the answer.
  *
@@ -88,6 +91,8 @@ export function messageHref(agentId: string): string {
 
 /** Why "Message" is greyed on a bot that is off. */
 export const MESSAGE_OFF_REASON = 'This bot is off. Turn it on to message it.';
+/** The same, on a bot that is someone else's to turn on. */
+export const MESSAGE_OFF_ASKER_REASON = 'This bot is off. Its owner can turn it on.';
 
 /* ───────────────────────── What a card offers ───────────────────────── */
 
@@ -103,6 +108,8 @@ export interface CardBot {
   enabled: boolean;
   /** Someone else's bot the viewer holds access to. */
   shared: boolean;
+  /** Shared so the viewer can ask it, and no more: nothing of it is theirs to start, edit or switch. */
+  askOnly?: boolean;
   /** The kind of each of its watches. */
   watchKinds: readonly string[];
 }
@@ -114,6 +121,7 @@ export function canStartTask(watchKinds: readonly string[]): boolean {
 
 /** The card's menu, top to bottom. */
 export function menuEntries(bot: CardBot): MenuEntry[] {
+  if (bot.askOnly) return [];
   const entries: (MenuEntry | null)[] = [
     canStartTask(bot.watchKinds) ? { action: 'start', label: 'Start a task now' } : null,
     { action: 'edit', label: 'Edit' },

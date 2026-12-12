@@ -48,12 +48,15 @@ export default async function AgentsPage({
       enabled: agent.enabled,
       shared: false,
     })),
-    ...shared.map((listing) => ({
-      id: listing.agent.id,
-      name: listing.agent.name,
-      enabled: listing.agent.enabled,
-      shared: true,
-    })),
+    // A bot the viewer can only ask shows none of its owner's tasks.
+    ...shared
+      .filter((listing) => listing.access === 'manage')
+      .map((listing) => ({
+        id: listing.agent.id,
+        name: listing.agent.name,
+        enabled: listing.agent.enabled,
+        shared: true,
+      })),
   ];
   const liveCounts = await listLiveRunCounts(overviewAgents.map((agent) => agent.id));
   const overview = overviewOf(overviewAgents, liveCounts, Date.now());
@@ -133,6 +136,7 @@ export default async function AgentsPage({
             shared={cards.shared.map((listing) => ({
               agent: listing.agent,
               sharedBy: listing.ownerName || listing.ownerEmail || 'a colleague',
+              askOnly: listing.access === 'ask',
               expiresAt: listing.expiresAt,
             }))}
           />

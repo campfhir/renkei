@@ -1,24 +1,37 @@
 /**
- * Named-person access to someone else's agent (migration 064) — the data
- * layer for troubleshooting shares, and the ONE resolver every agent
- * surface asks "may this viewer see this agent, and as whom?".
+ * Sharing a bot with a named person (migrations 064 and 228): the data
+ * layer, and the resolvers every bot surface asks "who is this viewer to
+ * this bot?".
+ *
+ * There are two kinds of share, chosen per person:
+ *   - "Can ask it" ('ask'): the person may message the bot and bring it
+ *     into their chats. They do not see its instructions, what it knows
+ *     or its owner's tasks, and cannot change it. With it the owner says
+ *     what their asking may lead to ('changes'): nothing ('deny'), a
+ *     change that waits for the owner ('ask'), or whatever the bot is
+ *     allowed ('allow'). The worker's engine keeps that rule
+ *     (@renkei/agents asked-by.ts).
+ *   - "Can manage it" ('manage'): the person sees the bot exactly as the
+ *     owner does, task details unredacted, editing allowed.
  *
  * The rules, in one place:
- *   - The owner always resolves, grant or not.
- *   - A non-owner resolves only through an unexpired grant row, and then
- *     sees the agent exactly as the owner does (run details unredacted,
- *     edit allowed) — that is the point of the feature.
- *   - Grant management (create / list / revoke) is owner-only,
+ *   - The owner always resolves, share or not.
+ *   - resolveAgentAccess admits the owner and a person who can manage:
+ *     it is what the bot's pages and its routes ask, and they all show
+ *     or change what only those two may.
+ *   - resolveAgentUse admits anyone who may hand the bot a task: the
+ *     owner and both kinds of share. It is what the chat asks.
+ *   - Managing shares (create / list / remove) is the owner's alone,
  *     enforced structurally: every mutation is keyed by the owner's
- *     subject, so someone else's grant row resolves to "not found".
+ *     subject, so someone else's row resolves to "not found".
  *
- * Expired rows keep granting NOTHING but stay listed in the owner's
- * sharing modal, marked lapsed, until the owner deletes them — an expiry
- * that silently vanished would read as "I never shared this".
+ * Expired rows give NOTHING but stay listed in the owner's sharing
+ * list, marked lapsed, until the owner removes them — an expiry that
+ * silently vanished would read as "I never shared this".
  */
 
 import { randomUUID } from 'node:crypto';
-import { getDataStore } from '@renkei/db';
+import { getDataStore, type AgentGrantAccess, type AgentGrantChanges } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
 import { getAgent, getAgentWithOwner, type StoredAgent } from './store';
 
@@ -26,8 +39,13 @@ export interface AgentAccess {
   agent: StoredAgent;
   ownerSubject: string;
   viewerIsOwner: boolean;
-  /** The unexpired grant that admitted a non-owner; null for the owner. */
-  grant: { id: string; expiresAt: string | null } | null;
+  /** The unexpired share that admitted a non-owner; null for the owner. */
+  grant: {
+    id: string;
+    expiresAt: string | null;
+    access: AgentGrantAccess;
+    changes: AgentGrantChanges;
+  } | null;
 }
 
 /** One row of the owner's "who has access" list. */
@@ -36,6 +54,10 @@ export interface AgentAccessGrantView {
   granteeSubject: string;
   granteeName: string | null;
   granteeEmail: string | null;
+  /** Can ask it, or can manage it. */
+  access: AgentGrantAccess;
+  /** For a person who can ask: what their asking may change. */
+  changes: AgentGrantChanges;
   expiresAt: string | null;
   expired: boolean;
   createdAt: string;
@@ -47,17 +69,19 @@ export interface SharedAgentListing {
   ownerSubject: string;
   ownerName: string | null;
   ownerEmail: string | null;
+  access: AgentGrantAccess;
   expiresAt: string | null;
 }
 
 const grantIso = (value: Date | null): string | null => (value ? value.toISOString() : null);
 
 /**
- * Who is this viewer to this agent? Owner, grantee, or nobody (null —
- * which callers surface as 404, never 403, matching the structural-
- * ownership rule everywhere else).
+ * Who is this viewer to this bot, for handing it a task? The owner, a
+ * person it is shared with in either way, or nobody (null — which
+ * callers surface as 404, never 403, matching the structural-ownership
+ * rule everywhere else).
  */
-export async function resolveAgentAccess(
+export async function resolveAgentUse(
   viewerSubject: string,
   agentId: string
 ): Promise<AgentAccess | null> {
@@ -74,28 +98,54 @@ export async function resolveAgentAccess(
     agent: found.agent,
     ownerSubject: found.ownerSubject,
     viewerIsOwner: false,
-    grant: { id: grant.id, expiresAt: grantIso(grant.expiresAt) },
+    grant: {
+      id: grant.id,
+      expiresAt: grantIso(grant.expiresAt),
+      access: grant.access,
+      changes: grant.changes,
+    },
   };
 }
 
 /**
- * The bare "does an unexpired grant admit this viewer" check, for routes
- * that already hold the agent row and only need the yes/no (the invoke and
- * rerun paths). Everything else wants resolveAgentAccess.
+ * Who is this viewer to this bot, for seeing and changing it as its owner
+ * does? The owner or a person who can manage it; a person who can only
+ * ask it is nobody here.
  */
-export async function hasActiveGrant(agentId: string, viewerSubject: string): Promise<boolean> {
-  if (!isUuid(agentId)) return false;
-  return (await getDataStore().agents.findActiveGrant(agentId, viewerSubject)) !== null;
+export async function resolveAgentAccess(
+  viewerSubject: string,
+  agentId: string
+): Promise<AgentAccess | null> {
+  const use = await resolveAgentUse(viewerSubject, agentId);
+  return use && (use.viewerIsOwner || use.grant?.access === 'manage') ? use : null;
 }
 
 /**
- * Owner grants (or re-grants — the row is upserted, so sharing again just
- * refreshes the expiry) access to one person.
+ * The bare "may this viewer manage it through a share" check, for routes
+ * that already hold the bot's row and only need the yes/no (starting a
+ * task by hand, running one again). Everything else wants
+ * resolveAgentAccess.
+ */
+export async function hasActiveGrant(agentId: string, viewerSubject: string): Promise<boolean> {
+  if (!isUuid(agentId)) return false;
+  const grant = await getDataStore().agents.findActiveGrant(agentId, viewerSubject);
+  return grant?.access === 'manage';
+}
+
+/**
+ * The owner shares the bot with one person, or changes how: the row is
+ * one per person, so sharing again rewrites its kind, its rule and its
+ * expiry.
  */
 export async function grantAgentAccess(
   ownerSubject: string,
   agentId: string,
-  input: { granteeSubject: string; expiresAt: Date | null }
+  input: {
+    granteeSubject: string;
+    expiresAt: Date | null;
+    access: AgentGrantAccess;
+    changes: AgentGrantChanges;
+  }
 ): Promise<'OK' | 'NOT_FOUND' | 'SELF'> {
   if (input.granteeSubject === ownerSubject) return 'SELF';
   const owned = await getAgent(ownerSubject, agentId);
@@ -106,6 +156,8 @@ export async function grantAgentAccess(
     ownerSubject,
     granteeSubject: input.granteeSubject,
     expiresAt: input.expiresAt,
+    access: input.access,
+    changes: input.changes,
   });
   return 'OK';
 }
@@ -124,6 +176,8 @@ export async function listAgentAccessGrants(
     granteeSubject: row.granteeSubject,
     granteeName: row.granteeName,
     granteeEmail: row.granteeEmail,
+    access: row.access,
+    changes: row.changes,
     expiresAt: grantIso(row.expiresAt),
     expired: row.expiresAt !== null && row.expiresAt.getTime() <= now,
     createdAt: row.createdAt.toISOString(),
@@ -147,9 +201,31 @@ export async function countActiveAgentGrants(agentId: string): Promise<number> {
 }
 
 /**
- * The agents other people shared with this viewer — the "Shared with you"
- * group on the agents screen. Only unexpired grants appear; a lapsed share
- * simply drops out of the viewer's list.
+ * A bot as a person who can only ask it may have it: its name, its job and
+ * whether it is on. How it is set up — instructions, rules, tools, what
+ * it watches, who it works with — is its owner's and is left out.
+ */
+function asAskerSees(agent: StoredAgent): StoredAgent {
+  return {
+    ...agent,
+    instructions: '',
+    reviewNotes: null,
+    tools: [],
+    llmModelId: null,
+    guardrails: null,
+    allowedActions: [],
+    connectorInstances: [],
+    teammates: [],
+    triggers: [],
+  };
+}
+
+/**
+ * The bots other people shared with this viewer, in either way — the
+ * "Shared with you" group on the bots screen and the bots a chat may ask.
+ * Only unexpired shares appear; a lapsed one simply drops out of the
+ * viewer's list. `access` says which kind: a caller that shows or changes
+ * what only a manager may keeps to listAgentsManagedBy.
  */
 export async function listAgentsSharedWith(granteeSubject: string): Promise<SharedAgentListing[]> {
   const rows = await getDataStore().agents.listSharedWith(granteeSubject);
@@ -158,12 +234,20 @@ export async function listAgentsSharedWith(granteeSubject: string): Promise<Shar
     const found = await getAgentWithOwner(row.agentId);
     if (!found) continue;
     listings.push({
-      agent: found.agent,
+      agent: row.access === 'manage' ? found.agent : asAskerSees(found.agent),
       ownerSubject: row.ownerSubject,
       ownerName: row.ownerName,
       ownerEmail: row.ownerEmail,
+      access: row.access,
       expiresAt: grantIso(row.expiresAt),
     });
   }
   return listings;
+}
+
+/** The bots shared with this viewer that they can manage, not only ask. */
+export async function listAgentsManagedBy(granteeSubject: string): Promise<SharedAgentListing[]> {
+  return (await listAgentsSharedWith(granteeSubject)).filter(
+    (listing) => listing.access === 'manage'
+  );
 }

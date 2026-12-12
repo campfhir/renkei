@@ -77,7 +77,7 @@ session.subject`. Org agents are the exception: any operator sees them.
   viewer does not control, and listing them without the ability to inspect
   what they do would be worse than not listing them.
 
-The existing agent share-token flow (`share-agent.tsx`) is unaffected and
+The existing agent sharing (`shared-with-tab.tsx`) is unaffected and
 should stay off org agents in the first cut — a shareable link to an agent
 running on org credentials is a separate decision.
 

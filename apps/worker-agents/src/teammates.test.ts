@@ -125,6 +125,8 @@ describe('a bot’s teammates', () => {
       granteeSubject: ADA,
       ownerSubject: GRACE,
       expiresAt: null,
+      access: 'ask',
+      changes: 'ask',
     });
     const { run } = await askedInChat(triage, [triage, shared]);
     const [mate] = (await loadRunTeam(run, [])).teammates;

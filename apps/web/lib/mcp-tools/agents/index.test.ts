@@ -14,7 +14,7 @@ jest.mock('@/lib/agents/store', () => ({ listAgents: jest.fn() }));
 jest.mock('@/lib/connectors/connected-instances', () => ({ connectedInstances: jest.fn() }));
 jest.mock('@/lib/agents/access-grants', () => ({
   resolveAgentAccess: jest.fn(),
-  listAgentsSharedWith: jest.fn(async () => []),
+  listAgentsManagedBy: jest.fn(async () => []),
 }));
 jest.mock('@/lib/identity', () => ({
   getIdentityEmail: jest.fn(async () => ({ ok: true, val: 'alice@example.com' })),
@@ -117,7 +117,7 @@ const { getDataStore: mockGetDataStore } = jest.requireMock<{
 const storeMock = jest.requireMock<{ listAgents: jest.Mock }>('@/lib/agents/store');
 const accessGrantsMock = jest.requireMock<{
   resolveAgentAccess: jest.Mock;
-  listAgentsSharedWith: jest.Mock;
+  listAgentsManagedBy: jest.Mock;
 }>('@/lib/agents/access-grants');
 const identityMock = jest.requireMock<{ getIdentityEmail: jest.Mock }>('@/lib/identity');
 const instancesMock = jest.requireMock<{ connectedInstances: jest.Mock }>(
@@ -287,7 +287,7 @@ beforeEach(() => {
   usageMock.getAgentToolUsage.mockResolvedValue([]);
   accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(AGENT));
   instancesMock.connectedInstances.mockResolvedValue(new Map());
-  accessGrantsMock.listAgentsSharedWith.mockResolvedValue([]);
+  accessGrantsMock.listAgentsManagedBy.mockResolvedValue([]);
   identityMock.getIdentityEmail.mockResolvedValue({ ok: true, val: 'alice@example.com' });
 });
 
@@ -1504,7 +1504,7 @@ describe('sharing — a grantee reaches a bot someone else shared with them', ()
 
   it('agent_list lists bots shared with the caller, separately from their own', async () => {
     storeMock.listAgents.mockResolvedValue([AGENT]);
-    accessGrantsMock.listAgentsSharedWith.mockResolvedValue([
+    accessGrantsMock.listAgentsManagedBy.mockResolvedValue([
       {
         agent: { ...AGENT, id: 'agent-2', name: 'Renewals' },
         ownerSubject: 'auth0|owner',
@@ -1922,7 +1922,7 @@ describe("token usage — the dashboards' numbers, over MCP", () => {
       { ...AGENT, id: 'agent-1', name: 'Triage' },
       { ...AGENT, id: 'agent-2', name: 'Digest' },
     ]);
-    accessGrantsMock.listAgentsSharedWith.mockResolvedValue([
+    accessGrantsMock.listAgentsManagedBy.mockResolvedValue([
       {
         agent: { ...AGENT, id: 'agent-3', name: 'Theirs' },
         ownerSubject: 'auth0|owner',

@@ -87,8 +87,8 @@ export interface AgentAskView {
   status: string;
   /** What the agent answered, once it has (markdown). */
   reply: string | null;
-  /** The run's page, for whoever may open it (its owner and grantees). */
-  runPath: string;
+  /** The task's page, for a viewer who may open it (its owner and whoever manages the bot); null for anyone else. */
+  runPath: string | null;
   askedAt: string;
   finishedAt: string | null;
   /**
@@ -103,11 +103,17 @@ export function askIsLive(phase: AskPhase): boolean {
   return phase === 'queued' || phase === 'working' || phase === 'waiting';
 }
 
-/** A run's status and error kind, as the card's phase and its line. */
+/**
+ * A run's status and error kind, as the card's phase and its line.
+ * `owner` is who a waiting task waits for, as the viewer would say it:
+ * "you" for the bot's owner, the owner's name for anyone else. Without
+ * it the line says only that a person is needed.
+ */
 export function askPhaseOf(
   status: string,
   errorKind: string | null,
-  agentName: string
+  agentName: string,
+  owner: string | null = null
 ): { phase: AskPhase; status: string } {
   switch (status) {
     case 'queued':
@@ -119,15 +125,19 @@ export function askPhaseOf(
       if (errorKind === 'awaiting-teammate') {
         return { phase: 'working', status: `${agentName} is waiting for a teammate’s answer` };
       }
-      return errorKind === 'needs-sign-in'
-        ? {
-            phase: 'waiting',
-            status: `Paused until ${agentName}’s owner signs in again`,
-          }
-        : {
-            phase: 'waiting',
-            status: `Waiting for a person to approve or answer ${agentName}`,
-          };
+      if (errorKind === 'needs-sign-in') {
+        return {
+          phase: 'waiting',
+          status:
+            owner === 'you'
+              ? `Paused until you sign in again`
+              : `Paused until ${owner ?? `${agentName}’s owner`} signs in again`,
+        };
+      }
+      return {
+        phase: 'waiting',
+        status: `Waiting for ${owner ?? 'a person'} to approve or answer ${agentName}`,
+      };
     case 'succeeded':
       return { phase: 'replied', status: `${agentName} replied` };
     case 'stopped':

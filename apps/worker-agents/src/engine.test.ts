@@ -220,6 +220,8 @@ maybe('bot run engine', () => {
       autoAccept?: boolean;
       canAsk?: boolean;
       triggerKind?: 'manual' | 'event' | 'schedule' | 'api';
+      /** Started by a colleague the owner shares the bot with, on this share. */
+      sharedWith?: { access: 'ask' | 'manage'; changes: 'deny' | 'ask' | 'allow' };
     } = {}
   ): Promise<{ runId: string; agentId: string }> {
     const definition: AgentDefinition = {
@@ -240,6 +242,17 @@ maybe('bot run engine', () => {
       canAskQuestions: options.canAsk === true,
       allowedActions: options.autoAccept === true ? definition.tools : [],
     });
+    const colleague = options.sharedWith ? `colleague-${randomUUID()}` : null;
+    if (colleague && options.sharedWith) {
+      await store.agents.upsertGrant({
+        id: randomUUID(),
+        agentId,
+        ownerSubject: subject,
+        granteeSubject: colleague,
+        expiresAt: null,
+        ...options.sharedWith,
+      });
+    }
     const runId = randomUUID();
     await store.agentRuns.createQueued({
       id: runId,
@@ -247,7 +260,7 @@ maybe('bot run engine', () => {
       ownerSubject: subject,
       triggerId: null,
       triggerKind: options.triggerKind ?? 'manual',
-      triggeredBySubject: null,
+      triggeredBySubject: colleague,
       parentRunId: null,
       lineage: [],
       definitionSnapshot: definition,
@@ -562,6 +575,57 @@ maybe('bot run engine', () => {
     );
     await harness(externalLlm).handler({ payload: { runId: external.runId } });
     expect((await batchOf(external.runId)).reviewReason).toBe('policy');
+  });
+
+  it('a colleague’s asking leads to what the owner chose for them: nothing, a change that waits, or the bot’s own rules', async () => {
+    const comment = () =>
+      call('stage_actions', {
+        summary: 'Comment',
+        actions: [{ tool: 'jira_add_comment', args: { body: 'x' }, reason: 'r' }],
+      });
+
+    // "Don't allow": the bot is offered nothing that changes anything, and is told why.
+    const denied = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'ask', changes: 'deny' },
+    });
+    const deniedLlm = stubLlm(() => finish('done'));
+    await harness(deniedLlm).handler({ payload: { runId: denied.runId } });
+    const offered = deniedLlm.requests[0].tools?.map((tool) => tool.name) ?? [];
+    expect(offered).not.toContain('stage_actions');
+    expect(offered).toContain('jira_search_issues');
+    expect(deniedLlm.requests[0].system).toContain('you cannot make changes for');
+    expect((await runOf(denied.runId)).status).toBe('succeeded');
+
+    // "Ask me first": an action the bot runs without asking still waits for its owner.
+    const asked = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'ask', changes: 'ask' },
+    });
+    await harness(stubLlm(comment)).handler({ payload: { runId: asked.runId } });
+    expect({ ...(await batchOf(asked.runId)) }).toMatchObject({
+      status: 'proposed',
+      reviewReason: 'owner',
+    });
+    expect(await pendingCardOf(asked.runId)).not.toBeNull();
+
+    // "Allow": as if the owner had asked.
+    const allowed = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'ask', changes: 'allow' },
+    });
+    const allowedHarness = harness(stubLlm(comment));
+    await allowedHarness.handler({ payload: { runId: allowed.runId } });
+    expect(await pendingCardOf(allowed.runId)).toBeNull();
+    expect(allowedHarness.producer.take('actions')).toHaveLength(1);
+
+    // A person who can manage it starts a task from outside, as before.
+    const managed = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'manage', changes: 'ask' },
+    });
+    await harness(stubLlm(comment)).handler({ payload: { runId: managed.runId } });
+    expect((await batchOf(managed.runId)).reviewReason).toBe('policy');
   });
 
   it('reports a declined batch, and a batch that stopped at its first failure', async () => {

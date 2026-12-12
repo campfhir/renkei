@@ -172,12 +172,14 @@ export default function AgentAskCard({
                         {handoff.busy ? <Spinner size={3} /> : null}
                         {handoff.line}
                       </span>
-                      <Link
-                        href={handoff.runPath}
-                        className="text-xs text-gray-500 hover:text-gray-800 hover:underline dark:hover:text-gray-200"
-                      >
-                        View task
-                      </Link>
+                      {handoff.runPath ? (
+                        <Link
+                          href={handoff.runPath}
+                          className="text-xs text-gray-500 hover:text-gray-800 hover:underline dark:hover:text-gray-200"
+                        >
+                          View task
+                        </Link>
+                      ) : null}
                     </p>
                     {handoff.reply ? (
                       <div className="mt-0.5">

@@ -97,7 +97,7 @@ import { callerFields, keywordsFieldSchema, type MCPToolContext } from '../commo
 import { listAgents, type TriggerPayload } from '@/lib/agents/store';
 import {
   resolveAgentAccess,
-  listAgentsSharedWith,
+  listAgentsManagedBy,
   type AgentAccess,
 } from '@/lib/agents/access-grants';
 import { getIdentityEmail } from '@/lib/identity';
@@ -462,7 +462,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
 
       const [agents, shared] = await Promise.all([
         listAgents(context.subject),
-        listAgentsSharedWith(context.subject),
+        listAgentsManagedBy(context.subject),
       ]);
       if (agents.length === 0 && shared.length === 0) {
         return textResult('You have no bots yet, and none have been shared with you.');
@@ -1259,7 +1259,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         // ledger only ever fills in numbers for ids already resolved.
         const [own, shared, byAgent] = await Promise.all([
           listAgents(context.subject),
-          listAgentsSharedWith(context.subject),
+          listAgentsManagedBy(context.subject),
           getTokenUsageByAgent(),
         ]);
         if (own.length === 0 && shared.length === 0) {

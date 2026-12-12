@@ -5,6 +5,8 @@ import {
   agentFromRow,
   definitionColumns,
   escapeLike,
+  grantAccess,
+  grantChanges,
   isNameTaken,
   triggerFromRow,
 } from './record';
@@ -262,13 +264,19 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
     async findActiveGrant(agentId, granteeSubject) {
       const row = await db()
         .selectFrom('agent_access_grants')
-        .select(['id', 'owner_subject', 'expires_at'])
+        .select(['id', 'owner_subject', 'expires_at', 'access', 'changes'])
         .where('agent_id', '=', agentId)
         .where('grantee_subject', '=', granteeSubject)
         .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', active)]))
         .executeTakeFirst();
       return row
-        ? { id: row.id, ownerSubject: row.owner_subject, expiresAt: row.expires_at }
+        ? {
+            id: row.id,
+            ownerSubject: row.owner_subject,
+            expiresAt: row.expires_at,
+            access: grantAccess(row.access),
+            changes: grantChanges(row.changes),
+          }
         : null;
     },
     async upsertGrant(grant) {
@@ -280,9 +288,15 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           owner_subject: grant.ownerSubject,
           grantee_subject: grant.granteeSubject,
           expires_at: grant.expiresAt,
+          access: grant.access,
+          changes: grant.changes,
         })
         .onConflict((oc) =>
-          oc.columns(['agent_id', 'grantee_subject']).doUpdateSet({ expires_at: grant.expiresAt })
+          oc.columns(['agent_id', 'grantee_subject']).doUpdateSet({
+            expires_at: grant.expiresAt,
+            access: grant.access,
+            changes: grant.changes,
+          })
         )
         .execute();
     },
@@ -296,6 +310,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           'agent_access_grants.id as id',
           'agent_access_grants.grantee_subject as grantee_subject',
           'agent_access_grants.expires_at as expires_at',
+          'agent_access_grants.access as access',
+          'agent_access_grants.changes as changes',
           'agent_access_grants.created_at as created_at',
           'identities.display_name as display_name',
           'identities.email as email',
@@ -310,6 +326,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         granteeName: row.display_name,
         granteeEmail: row.email,
         expiresAt: row.expires_at,
+        access: grantAccess(row.access),
+        changes: grantChanges(row.changes),
         createdAt: row.created_at,
       }));
     },
@@ -333,6 +351,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           'agent_access_grants.agent_id as agent_id',
           'agent_access_grants.owner_subject as owner_subject',
           'agent_access_grants.expires_at as expires_at',
+          'agent_access_grants.access as access',
+          'agent_access_grants.changes as changes',
           'identities.display_name as owner_name',
           'identities.email as owner_email',
         ])
@@ -347,6 +367,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         ownerName: row.owner_name,
         ownerEmail: row.owner_email,
         expiresAt: row.expires_at,
+        access: grantAccess(row.access),
+        changes: grantChanges(row.changes),
       }));
     },
     async countActiveGrants(agentId) {

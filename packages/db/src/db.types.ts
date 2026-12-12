@@ -76,7 +76,9 @@ export interface AdmanagerInstances {
 }
 
 export interface AgentAccessGrants {
+  access: Generated<string>;
   agent_id: string;
+  changes: Generated<string>;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp | null;
   grantee_subject: string;

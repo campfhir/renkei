@@ -17,6 +17,10 @@
  *   - 'all': every batch waits for a person.
  *   - 'off': auto-accept is always honored.
  *
+ * Above the agent's own allowances sits what its owner said of the person
+ * who asked (asked-by.ts): a task from someone the bot is shared with on
+ * "ask me first" waits for the owner whatever the agent is allowed.
+ *
  * Beneath the setting sit the organization's locked high-risk tools
  * (@renkei/settings' lockedHighRiskTools, which operators edit): a batch
  * holding one waits for a person whatever the agent is allowed. The caller
@@ -58,12 +62,18 @@ export interface ActApprovalInput {
   isAllowed: (tool: string) => boolean;
   policy: ActApprovalPolicy;
   externallyTriggered: boolean;
+  /**
+   * The task was asked by a person the owner shares the bot with on "ask
+   * me first" (asked-by.ts): every change waits for the owner, whatever
+   * the bot is allowed.
+   */
+  ownerDecides?: boolean;
 }
 
 /** Null when the batch may be accepted without a person; otherwise why it waits. */
 export function actApprovalReason(input: ActApprovalInput): ActApprovalReason | null {
   if (input.tools.some(input.isLocked)) return 'high-risk';
-  if (!input.tools.every(input.isAllowed)) return 'owner';
+  if (input.ownerDecides || !input.tools.every(input.isAllowed)) return 'owner';
   if (input.policy === 'all') return 'policy';
   if (input.policy === 'externally_triggered' && input.externallyTriggered) return 'policy';
   return null;

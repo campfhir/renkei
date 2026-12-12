@@ -97,6 +97,16 @@ export {
   type ActApprovalReason,
   type ToolKindHint,
 } from './act-approval';
+export {
+  askerMayChange,
+  askerStanding,
+  outsideFor,
+  ownerDecidesFor,
+  readOnlyAskerText,
+  type AskerStanding,
+  type ShareAccess,
+  type ShareChanges,
+} from './asked-by';
 export { UNTRUSTED_RULE, UNTRUSTED_TAG, unfenceUntrusted, untrustedBlock } from './untrusted';
 export {
   computeNextRun,

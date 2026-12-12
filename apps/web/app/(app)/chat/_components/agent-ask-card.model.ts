@@ -68,7 +68,8 @@ export interface HandoffView {
   busy: boolean;
   tone: 'neutral' | 'waiting' | 'done' | 'failed';
   reply: string | null;
-  runPath: string;
+  /** Null for a viewer who may not open the task. */
+  runPath: string | null;
 }
 
 export interface AgentAskCardView {

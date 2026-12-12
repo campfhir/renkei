@@ -108,6 +108,10 @@ describe('a card’s menu', () => {
     expect(canStartTask(['event', 'schedule'])).toBe(true);
   });
 
+  it('offers nothing but Message on a bot you can only ask', () => {
+    expect(labels({ enabled: true, shared: true, askOnly: true, watchKinds: [] })).toEqual([]);
+  });
+
   it('leaves Delete to the owner: a bot shared with you has none', () => {
     expect(labels({ enabled: true, shared: true, watchKinds: [] })).toEqual([
       'Start a task now',

@@ -65,6 +65,8 @@ const fixture = {
       owner_subject: 'bob',
       grantee_subject: 'ann',
       expires_at: null,
+      access: 'ask',
+      changes: 'allow',
       created_at: at(5),
     },
     {
@@ -73,6 +75,8 @@ const fixture = {
       owner_subject: 'carol',
       grantee_subject: 'ann',
       expires_at: FAR,
+      access: 'ask',
+      changes: 'deny',
       created_at: at(6),
     },
     {
@@ -81,6 +85,8 @@ const fixture = {
       owner_subject: 'ann',
       grantee_subject: 'bob',
       expires_at: PAST,
+      access: 'manage',
+      changes: 'ask',
       created_at: at(7),
     },
     {
@@ -89,6 +95,8 @@ const fixture = {
       owner_subject: 'ann',
       grantee_subject: 'carol',
       expires_at: FAR,
+      access: 'manage',
+      changes: 'ask',
       created_at: at(7),
     },
     {
@@ -97,6 +105,8 @@ const fixture = {
       owner_subject: 'ann',
       grantee_subject: 'dan',
       expires_at: null,
+      access: 'manage',
+      changes: 'ask',
       created_at: at(4),
     },
   ],
@@ -511,7 +521,7 @@ export const agentScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agents.upsertGrant',
-    name: 'grants, then refreshes the expiry on a second share',
+    name: 'grants, then rewrites the expiry, the kind and the rule on a second share',
     fixture,
     run: async (store) => {
       await store.agents.upsertGrant({
@@ -520,6 +530,8 @@ export const agentScenarios: Scenario<DataStore>[] = [
         ownerSubject: 'ann',
         granteeSubject: 'bob',
         expiresAt: null,
+        access: 'ask',
+        changes: 'deny',
       });
       await store.agents.upsertGrant({
         id: id(27),
@@ -527,6 +539,8 @@ export const agentScenarios: Scenario<DataStore>[] = [
         ownerSubject: 'ann',
         granteeSubject: 'bob',
         expiresAt: new Date(FAR),
+        access: 'ask',
+        changes: 'allow',
       });
       return [await store.agents.listGrants(id(2)), await store.agents.listGrants(id(1))].map(
         (list) =>

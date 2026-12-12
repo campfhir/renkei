@@ -33,7 +33,7 @@ import { agentJobsQueue } from '@renkei/queue';
 import { agentDefinitionOf } from '@renkei/agents';
 import { createAgentRun } from '@renkei/agents/runs';
 import { listAgents } from '@/lib/agents/store';
-import { listAgentsSharedWith, resolveAgentAccess } from '@/lib/agents/access-grants';
+import { listAgentsSharedWith, resolveAgentUse } from '@/lib/agents/access-grants';
 import { getRunForOwner } from '@/lib/agents/runs-view';
 import { getIdentityDisplay } from '@/lib/identity';
 import { logger } from '@/lib/logger';
@@ -126,9 +126,7 @@ export async function askAgent(input: {
       message: `That task is ${message.length.toLocaleString()} characters; keep it under ${ASK_TASK_MAX_CHARS.toLocaleString()} — summarize, and leave out what the bot can look up itself.`,
     };
   }
-  const access = isUuid(input.agentId)
-    ? await resolveAgentAccess(input.subject, input.agentId)
-    : null;
+  const access = isUuid(input.agentId) ? await resolveAgentUse(input.subject, input.agentId) : null;
   if (!access) {
     return {
       ok: false,
@@ -226,6 +224,8 @@ const HANDBACK_CALL = 'handback:';
  */
 export async function readAsk(
   ask: ChatAgentAskRecord,
+  /** Who is looking: a waiting task names its owner to them, and only who may open the task gets its page. */
+  viewer: string,
   withHandoffs = true,
   /** For a hand-off: the bot that handed the task over. */
   handedBy: string | null = null
@@ -235,7 +235,17 @@ export async function readAsk(
   if (!found) return null;
   const run = await getRunForOwner(found.ownerSubject, ask.agentId, ask.runId);
   if (!run) return null;
-  const read = askPhaseOf(run.status, run.errorKind, found.name);
+  const viewerIsOwner = found.ownerSubject === viewer;
+  const owner = viewerIsOwner ? null : await getIdentityDisplay(found.ownerSubject);
+  const read = askPhaseOf(
+    run.status,
+    run.errorKind,
+    found.name,
+    viewerIsOwner ? 'you' : (owner?.displayName ?? owner?.email ?? null)
+  );
+  // The task's page is the owner's view of it: theirs, and a manager's.
+  const mayOpen =
+    viewerIsOwner || (await store.agents.findActiveGrant(ask.agentId, viewer))?.access === 'manage';
   const phase = read.phase;
   // A hand-off whose answer went back to the bot that asked (the worker
   // keeps it under a `handback:` call) says who it answered.
@@ -247,7 +257,7 @@ export async function readAsk(
     ? (
         await Promise.all(
           (await store.chatAgents.listHandoffs(ask.runId)).map((handoff) =>
-            readAsk(handoff, false, found.name)
+            readAsk(handoff, viewer, false, found.name)
           )
         )
       ).flatMap((view) => (view ? [view] : []))
@@ -259,7 +269,7 @@ export async function readAsk(
     phase,
     status,
     reply: replyOfAttempts(run.attempts),
-    runPath: `/agents/${ask.agentId}/runs/${ask.runId}`,
+    runPath: mayOpen ? `/agents/${ask.agentId}/runs/${ask.runId}` : null,
     askedAt: ask.createdAt.toISOString(),
     finishedAt: run.finishedAt,
     handoffs,
@@ -269,10 +279,11 @@ export async function readAsk(
 /** The ask a call in this chat's thread made, read; null when there is none. */
 export async function readAskByCall(
   chatId: string,
-  toolUseId: string
+  toolUseId: string,
+  viewer: string
 ): Promise<AgentAskView | null> {
   const ask = await getDataStore().chatAgents.findAskByCall(chatId, toolUseId);
-  return ask ? readAsk(ask) : null;
+  return ask ? readAsk(ask, viewer) : null;
 }
 
 /** What `agentId` was asked and answered earlier in this chat, oldest first, for a new ask. */
@@ -335,7 +346,7 @@ export async function agentAsksBrief(input: {
       asks
         .filter((ask) => ask.askedByRunId === null)
         .slice(-BRIEF_ASKS)
-        .map((ask) => readAsk(ask))
+        .map((ask) => readAsk(ask, input.subject))
     )
   ).flatMap((view) => (view ? [view] : []));
   if (agents.length === 0 && views.length === 0) return null;
@@ -406,7 +417,7 @@ export async function listChatMembers(subject: string, chatId: string): Promise<
     if (!agent) continue;
     const [owner, access] = await Promise.all([
       getIdentityDisplay(agent.ownerSubject),
-      resolveAgentAccess(subject, agent.id),
+      resolveAgentUse(subject, agent.id),
     ]);
     members.push({
       agentId: agent.id,
@@ -439,7 +450,7 @@ export async function addChatMember(
   chat: { id: string; title: string | null },
   agentId: string
 ): Promise<MemberChange> {
-  const access = isUuid(agentId) ? await resolveAgentAccess(subject, agentId) : null;
+  const access = isUuid(agentId) ? await resolveAgentUse(subject, agentId) : null;
   if (!access) return { ok: false, status: 404, message: 'No such bot' };
   const added = await getDataStore().chatAgents.addMember(chat.id, agentId, subject);
   if (!added) {
@@ -492,7 +503,7 @@ export async function listProjectTeam(
     if (!agent) continue;
     const [owner, access] = await Promise.all([
       getIdentityDisplay(agent.ownerSubject),
-      resolveAgentAccess(subject, agent.id),
+      resolveAgentUse(subject, agent.id),
     ]);
     team.push({
       agentId: agent.id,
@@ -516,7 +527,7 @@ export async function addToProjectTeam(
   projectId: string,
   agentId: string
 ): Promise<TeamChange> {
-  const access = isUuid(agentId) ? await resolveAgentAccess(subject, agentId) : null;
+  const access = isUuid(agentId) ? await resolveAgentUse(subject, agentId) : null;
   if (!access) return { ok: false, status: 404, message: 'No such bot' };
   const added = await getDataStore().chatAgents.addProjectAgent(projectId, agentId, subject);
   if (!added) {

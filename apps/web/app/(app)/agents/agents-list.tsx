@@ -39,6 +39,7 @@ import {
   useMenu,
 } from '@renkei/ui';
 import {
+  MESSAGE_OFF_ASKER_REASON,
   MESSAGE_OFF_REASON,
   cardStatus,
   init,
@@ -59,6 +60,8 @@ import {
 export interface SharedAgentCard {
   agent: StoredAgent;
   sharedBy: string;
+  /** The viewer can ask it and no more (agents-list.model.ts). */
+  askOnly: boolean;
   expiresAt: string | null;
 }
 
@@ -260,6 +263,7 @@ export function AgentsList({
   }
 
   const renderCard = (agent: StoredAgent, sharedInfo?: SharedAgentCard) => {
+    const askOnly = sharedInfo?.askOnly === true;
     const status = cardStatus(agent.enabled, live[agent.id]);
     const busy = isBusy(state, agent.id) || pending;
     const started = startedFor(state, agent.id);
@@ -272,6 +276,7 @@ export function AgentsList({
     const entries = menuEntries({
       enabled: agent.enabled,
       shared: sharedInfo !== undefined,
+      askOnly,
       watchKinds: agent.triggers.map((trigger) => trigger.draft.kind),
     });
     const messageClass = `${buttonClass('primary')} inline-flex w-full items-center justify-center gap-2`;
@@ -280,30 +285,45 @@ export function AgentsList({
         <div className="flex items-start gap-3">
           <BotFace id={agent.id} name={agent.name} size="lg" />
           <div className="min-w-0 flex-1">
-            <Link
-              href={`/agents/${agent.id}`}
-              title={agent.name}
-              className="block truncate text-sm font-semibold hover:underline"
-            >
-              {agent.name}
-            </Link>
+            {askOnly ? (
+              <p title={agent.name} className="truncate text-sm font-semibold">
+                {agent.name}
+              </p>
+            ) : (
+              <Link
+                href={`/agents/${agent.id}`}
+                title={agent.name}
+                className="block truncate text-sm font-semibold hover:underline"
+              >
+                {agent.name}
+              </Link>
+            )}
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
-                {statusWord(status)}
-              </span>
+              {askOnly && agent.enabled ? (
+                'You can ask it'
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`}
+                  />
+                  {statusWord(status)}
+                </span>
+              )}
               {sharedInfo ? null : <AccessCountBadge agentId={agent.id} />}
             </p>
           </div>
-          <CardMenu
-            agent={agent}
-            entries={entries}
-            open={state.menuFor === agent.id}
-            disabled={busy}
-            onToggle={() => dispatch({ type: 'menuToggled', agentId: agent.id })}
-            onClose={closeMenu}
-            onAction={(action) => act(agent, action)}
-          />
+          {entries.length === 0 ? null : (
+            <CardMenu
+              agent={agent}
+              entries={entries}
+              open={state.menuFor === agent.id}
+              disabled={busy}
+              onToggle={() => dispatch({ type: 'menuToggled', agentId: agent.id })}
+              onClose={closeMenu}
+              onAction={(action) => act(agent, action)}
+            />
+          )}
         </div>
 
         {sharedInfo ? (
@@ -322,9 +342,11 @@ export function AgentsList({
           <Job agent={agent} />
         </p>
 
-        <p title={watches} className="mt-2 truncate text-xs text-gray-500 dark:text-gray-400">
-          {watches}
-        </p>
+        {askOnly ? null : (
+          <p title={watches} className="mt-2 truncate text-xs text-gray-500 dark:text-gray-400">
+            {watches}
+          </p>
+        )}
 
         {started ? (
           <p role="status" className="mt-2 text-xs text-blue-700 dark:text-blue-400">
@@ -349,7 +371,7 @@ export function AgentsList({
             <span
               role="link"
               aria-disabled="true"
-              title={MESSAGE_OFF_REASON}
+              title={askOnly ? MESSAGE_OFF_ASKER_REASON : MESSAGE_OFF_REASON}
               className={`${messageClass} cursor-not-allowed opacity-50`}
             >
               <Icon path={ICONS.chat} className="h-4 w-4" />

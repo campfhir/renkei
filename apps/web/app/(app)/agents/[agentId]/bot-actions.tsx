@@ -6,16 +6,16 @@
  * Run now), Share for its owner, and Copy as Markdown.
  *
  * A row that leads somewhere closes the menu, and what it led to is drawn
- * beside the button, not in the menu: the link to the task that started,
- * the sharing dialog. Copy stays open so its row can say "Copied".
+ * beside the button, not in the menu: the link to the task that started.
+ * Share goes to the bot's Shared with tab. Copy stays open so its row can say "Copied".
  */
 
 import { useCallback, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { MenuItem, buttonClass, menuClass, useMenu } from '@renkei/ui';
+import { MenuItem, buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 import CopyMarkdownButton from './copy-markdown-button';
-import { ShareAgentModal } from './share-agent';
 import { StartTaskOutcome, useStartTask } from './run-now-button';
 
 export default function BotActions({
@@ -35,7 +35,6 @@ export default function BotActions({
   canShare: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
   useMenu(open, root, close);
@@ -79,16 +78,16 @@ export default function BotActions({
               </MenuItem>
             ) : null}
             {canShare ? (
-              <MenuItem
-                onClick={() => {
-                  close();
-                  setSharing(true);
-                }}
-                className="whitespace-nowrap text-sm"
+              // Sharing has a tab of its own; the row takes the person there.
+              <Link
+                role="menuitem"
+                href={`/agents/${agentId}?tab=shared`}
+                onClick={close}
+                className={`${menuItemClass()} flex w-full items-center gap-2 whitespace-nowrap text-sm`}
               >
                 <Icon path={ICONS.share} className="h-4 w-4 text-gray-400" />
                 Share
-              </MenuItem>
+              </Link>
             ) : null}
             <CopyMarkdownButton markdown={markdown} />
           </div>
@@ -100,7 +99,6 @@ export default function BotActions({
           Starting…
         </span>
       ) : null}
-      {sharing ? <ShareAgentModal agentId={agentId} onClose={() => setSharing(false)} /> : null}
     </div>
   );
 }

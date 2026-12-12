@@ -75,4 +75,17 @@ describe('actApprovalReason', () => {
       })
     ).toBe('high-risk');
   });
+
+  it('waits for the owner on a task asked by someone shared with on "ask me first", even an allowed action', () => {
+    expect(
+      actApprovalReason({
+        tools: ['jira_add_comment'],
+        isLocked,
+        isAllowed: allowed('jira_add_comment'),
+        policy: 'off',
+        externallyTriggered: false,
+        ownerDecides: true,
+      })
+    ).toBe('owner');
+  });
 });

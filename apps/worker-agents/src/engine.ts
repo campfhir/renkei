@@ -41,6 +41,12 @@ import {
   APPROVAL_DEFAULT_TIMEOUT_HOURS,
   BUILTIN_VARIABLES,
   actApprovalReason,
+  askerMayChange,
+  askerStanding,
+  outsideFor,
+  ownerDecidesFor,
+  readOnlyAskerText,
+  type AskerStanding,
   batchReportForAgent,
   friendlyToolName,
   isExternallyTriggered,
@@ -836,14 +842,22 @@ export function createAgentRunHandler(deps: EngineDeps) {
         const info = toolsByName.get(name);
         return info ? [info] : [];
       });
+      // Who asked, and what the owner lets their asking lead to (asked-by.ts).
+      const asker = await askerOf(run);
       const readTools = selected.filter((tool) => tool.kind === 'read');
       // Unknown reads as act — the capability gate's own conservative call.
-      const actTools = selected.filter((tool) => tool.kind !== 'read');
+      // None at all for a person the owner lets ask but not change anything.
+      const actTools = askerMayChange(asker.standing)
+        ? selected.filter((tool) => tool.kind !== 'read')
+        : [];
       const missing = definition.tools.filter((name) => !toolsByName.has(name));
 
       const context = await loadRunContext(run.agentId);
       // Who this run may hand part of its task to (teammates.ts).
-      const team = await loadRunTeam(run, agentRow.teammates);
+      // Nobody, for a person it may only look things up for: a teammate
+      // could change what this bot may not.
+      const loadedTeam = await loadRunTeam(run, agentRow.teammates);
+      const team = askerMayChange(asker.standing) ? loadedTeam : { ...loadedTeam, teammates: [] };
       // The MODEL's token: read tools only. However the conversation goes,
       // nothing the agent calls can change a system — the gateway does not
       // register an act tool for this token at all.
@@ -925,14 +939,17 @@ export function createAgentRunHandler(deps: EngineDeps) {
         definition,
         agentName: agentRow.name,
         agent,
-        guardrails: agentRow.guardrails ?? '',
+        guardrails: [agentRow.guardrails ?? '', asker.rule ?? '']
+          .filter((text) => text.trim().length > 0)
+          .join('\n\n'),
         canAsk,
         // The actions this agent runs without asking its owner, read live:
         // a batch holding anything else waits, as does one with a tool the
         // organization locks (act-approval.ts).
         allowedActions: new Set(agentRow.allowedActions),
         lockedTools: new Set(settings.lockedHighRiskTools),
-        externallyTriggered: await runIsExternallyTriggered(run),
+        externallyTriggered: outsideFor(asker.standing) ?? (await runIsExternallyTriggered(run)),
+        ownerDecides: ownerDecidesFor(asker.standing),
         actPolicy: settings.agentActStepsRequireApproval,
         approvalWaitCapHours: settings.agentApprovalMaxWaitDays * 24,
         limits,
@@ -968,6 +985,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     /** The organization's locked high-risk tools: a batch holding one always waits. */
     lockedTools: ReadonlySet<string>;
     externallyTriggered: boolean;
+    /** Every change waits for the owner: the asker is shared with on "ask me first". */
+    ownerDecides: boolean;
     actPolicy: 'externally_triggered' | 'all' | 'off';
     approvalWaitCapHours: number;
     limits: RunLimits;
@@ -2199,6 +2218,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         isAllowed: (tool) => this.input.allowedActions.has(tool),
         policy: this.input.actPolicy,
         externallyTriggered: this.input.externallyTriggered,
+        ownerDecides: this.input.ownerDecides,
       });
       const timeoutHours = argsOf(use.input).timeoutHours;
       const waitHours = Math.min(
@@ -2741,6 +2761,40 @@ export function createAgentRunHandler(deps: EngineDeps) {
       );
     }
     return { memoryText, knowledgeText };
+  }
+
+  /**
+   * Who a run's task came from, as the bot's permissions see them: the
+   * owner (or nobody in particular), or another person, with the share
+   * the owner gave them read live — a share taken away mid-task counts
+   * from the next thing the bot does. `rule` is what the bot is told when
+   * it may only look things up for them.
+   */
+  async function askerOf(run: RunRow): Promise<{ standing: AskerStanding; rule: string | null }> {
+    const other =
+      (run.triggerKind === 'manual' || run.triggerKind === 'chat') &&
+      run.triggeredBySubject !== null &&
+      run.triggeredBySubject !== run.ownerSubject
+        ? run.triggeredBySubject
+        : null;
+    if (!other) return { standing: 'owner', rule: null };
+    const grant = await store().agents.findActiveGrant(run.agentId, other);
+    const standing = askerStanding({
+      startedByOther: true,
+      share: grant ? { access: grant.access, changes: grant.changes } : null,
+    });
+    if (askerMayChange(standing)) return { standing, rule: null };
+    const [asker, owner] = await Promise.all([
+      store().identities.get(other),
+      store().identities.get(run.ownerSubject),
+    ]);
+    return {
+      standing,
+      rule: readOnlyAskerText(
+        asker?.displayName ?? asker?.email ?? 'a colleague',
+        owner?.displayName ?? owner?.email ?? 'your owner'
+      ),
+    };
   }
 
   /**

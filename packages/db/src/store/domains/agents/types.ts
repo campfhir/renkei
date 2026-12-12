@@ -95,11 +95,26 @@ export interface AgentTriggerChanges {
   remove: string[];
 }
 
+/**
+ * What a grant lets its person do: 'manage' is the owner's own view,
+ * editing included; 'ask' is messaging the agent and no more.
+ */
+export type AgentGrantAccess = 'ask' | 'manage';
+
+/**
+ * What the agent does with a change a task started by an 'ask' person
+ * calls for: never makes it, waits for its owner, or goes by its own
+ * permissions as if its owner had asked.
+ */
+export type AgentGrantChanges = 'deny' | 'ask' | 'allow';
+
 /** An unexpired grant that admits a viewer. */
 export interface AgentActiveGrantRecord {
   id: string;
   ownerSubject: string;
   expiresAt: Date | null;
+  access: AgentGrantAccess;
+  changes: AgentGrantChanges;
 }
 
 /** One row of the owner's sharing list, joined to the grantee's identity. */
@@ -109,6 +124,8 @@ export interface AgentGrantRecord {
   granteeName: string | null;
   granteeEmail: string | null;
   expiresAt: Date | null;
+  access: AgentGrantAccess;
+  changes: AgentGrantChanges;
   createdAt: Date;
 }
 
@@ -119,6 +136,8 @@ export interface AgentSharedWithRecord {
   ownerName: string | null;
   ownerEmail: string | null;
   expiresAt: Date | null;
+  access: AgentGrantAccess;
+  changes: AgentGrantChanges;
 }
 
 /** One agent as the operator's oversight pages list it. */
@@ -213,13 +232,15 @@ export interface AgentStore extends AgentSweepStore {
 
   /** The grant admitting `granteeSubject` to the agent, if it has not expired. */
   findActiveGrant(agentId: string, granteeSubject: string): Promise<AgentActiveGrantRecord | null>;
-  /** Grant, or refresh the expiry of an existing grant to the same person. */
+  /** Grant, or rewrite an existing grant to the same person: its expiry, its kind, its rule on changes. */
   upsertGrant(grant: {
     id: string;
     agentId: string;
     ownerSubject: string;
     granteeSubject: string;
     expiresAt: Date | null;
+    access: AgentGrantAccess;
+    changes: AgentGrantChanges;
   }): Promise<void>;
   /** Every grant on the agent, expired ones included, oldest first (ties by id). */
   listGrants(agentId: string): Promise<AgentGrantRecord[]>;

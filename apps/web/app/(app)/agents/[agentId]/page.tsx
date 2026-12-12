@@ -5,7 +5,8 @@ import { redirect, notFound } from 'next/navigation';
 import { getOrgSettings } from '@renkei/settings';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import { resolveAgentAccess } from '@/lib/agents/access-grants';
+import { resolveAgentAccess, resolveAgentUse } from '@/lib/agents/access-grants';
+import { messageHref } from '../agents-list.model';
 import { getIdentityDisplay } from '@/lib/identity';
 import { RUN_STATUSES, listLiveRunCounts, listRunsForOwner } from '@/lib/agents/runs-view';
 import { listAgents } from '@/lib/agents/store';
@@ -117,7 +118,11 @@ export default async function AgentOverviewPage({
   // (that is what the grant is for); only the sharing controls and who it
   // works with stay the owner's own.
   const access = await resolveAgentAccess(session.subject, agentId);
-  if (!access) notFound();
+  if (!access) {
+    // A person who can ask it has no page of it to see; the way in is to message it.
+    if (await resolveAgentUse(session.subject, agentId)) redirect(messageHref(agentId));
+    notFound();
+  }
   const agent = access.agent;
   const isOwner = access.viewerIsOwner;
 

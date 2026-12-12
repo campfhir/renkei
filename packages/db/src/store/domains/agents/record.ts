@@ -1,6 +1,22 @@
 import type { Selectable } from 'kysely';
 import type { AgentTriggers, Agents } from '../../../db.types';
-import type { AgentDefinitionValues, AgentRecord, AgentTriggerRecord } from './types';
+import type {
+  AgentDefinitionValues,
+  AgentGrantAccess,
+  AgentGrantChanges,
+  AgentRecord,
+  AgentTriggerRecord,
+} from './types';
+
+/** A grant's `access` column as its type; anything else reads as the narrower kind. */
+export function grantAccess(value: string): AgentGrantAccess {
+  return value === 'manage' ? 'manage' : 'ask';
+}
+
+/** A grant's `changes` column as its type; anything else reads as waiting for the owner. */
+export function grantChanges(value: string): AgentGrantChanges {
+  return value === 'deny' || value === 'allow' ? value : 'ask';
+}
 
 export function triggerFromRow(row: Selectable<AgentTriggers>): AgentTriggerRecord {
   return {

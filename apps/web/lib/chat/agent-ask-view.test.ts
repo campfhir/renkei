@@ -36,6 +36,21 @@ describe('where a task handed to a bot stands', () => {
     );
   });
 
+  it('a waiting task names who it waits for: the owner by name, or "you" to the owner', () => {
+    expect(askPhaseOf('waiting', null, 'Triage', 'Ada Lovelace').status).toBe(
+      'Waiting for Ada Lovelace to approve or answer Triage'
+    );
+    expect(askPhaseOf('waiting', null, 'Triage', 'you').status).toBe(
+      'Waiting for you to approve or answer Triage'
+    );
+    expect(askPhaseOf('waiting', 'needs-sign-in', 'Triage', 'Ada Lovelace').status).toBe(
+      'Paused until Ada Lovelace signs in again'
+    );
+    expect(askPhaseOf('waiting', 'needs-sign-in', 'Triage', 'you').status).toBe(
+      'Paused until you sign in again'
+    );
+  });
+
   it('nothing to do, a failure and a stop each read as themselves', () => {
     expect(askPhaseOf('stopped', null, 'Triage').phase).toBe('nothing');
     expect(askPhaseOf('failed', 'model', 'Triage').phase).toBe('failed');

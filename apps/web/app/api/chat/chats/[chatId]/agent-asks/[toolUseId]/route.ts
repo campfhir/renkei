@@ -20,7 +20,7 @@ export async function GET(
   const { session } = ready.context;
   const access = await resolveChatAccess(session.subject, chatId);
   if (!access) return jsonError(404, 'not-found', 'No such chat');
-  const ask = await readAskByCall(chatId, toolUseId);
+  const ask = await readAskByCall(chatId, toolUseId, session.subject);
   if (!ask) return jsonError(404, 'not-found', 'No bot was asked by that call');
   return NextResponse.json({ ask });
 }
