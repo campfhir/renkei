@@ -47,8 +47,8 @@ actually run it — don't just write the spec and assume it passes. A rule
 ("Save is off until both fields say something") goes in the model test,
 not a press.
 
-The whole suite, in three shards, gates every pull request and merge
-queue entry as `e2e (memory store)` (`.github/workflows/ci.yml`); nothing
+The whole suite, by area, gates every pull request and merge queue entry
+as `e2e (memory store)` (`.github/workflows/ci.yml`); nothing
 that can fail runs after a change reaches main, which only releases
 ("CI and releases", below). The tests tagged `@smoke` in their title
 (`pnpm --filter renkei e2e:smoke`), one critical path per area and the
@@ -74,9 +74,11 @@ screenshot, a phone-width pass); its form's rules are
   build, one server per worker, as `CI=1 npx playwright test` does
   locally: CI builds once (`pnpm e2e:build`, with the servers'
   environment from `e2e/server-env.ts`) and runs the whole suite on that
-  build in three `--shard=i/3` jobs (`E2E_PREBUILT=1` starts `.next` as
-  it is), which `e2e (memory store)` — the check's name from before —
-  requires. The suite runs Playwright's full
+  build in one job per area (`e2e/areas.ts`: vendors, code, cli,
+  platform; `E2E_AREA=<area>` runs one, the larger as `--shard`s;
+  `E2E_PREBUILT=1` starts `.next` as it is), which `e2e (memory store)`
+  — the check's name from before — requires. A new spec is platform's
+  unless `e2e/areas.ts` names it. The suite runs Playwright's full
   Chromium build headless (`channel: 'chromium'`), never its headless
   shell, which routes a redirected navigation past `page.route` and
   denies notifications. On a box whose Chromium doesn't match
@@ -380,9 +382,11 @@ are always set. The helpers never throw and cache for five minutes.
 # CI and releases
 
 Everything that can fail runs on the pull request and again in the merge
-queue (`merge_group`), on the change as it will land: lint, typecheck, the
-unit tests on Postgres, the whole browser suite, the data store contract,
-the audit, CodeQL, and every image built, smoke-started and scanned. A
+queue (`merge_group`), on the change as it will land: lint, the type
+checks and unit tests on Postgres in groups side by side
+(`scripts/test-groups.mjs`: web, db, vendors, cli, platform), the whole
+browser suite by area, the audit, CodeQL, and every image built,
+smoke-started and scanned. Every group and area runs on every change. A
 push to main runs none of it. Main releases: `release` tags the merge with
 the next version and `publish` builds and pushes every image with it.
 

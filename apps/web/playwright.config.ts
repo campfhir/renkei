@@ -25,6 +25,8 @@
  * already in `.next` (CI builds once and hands it to each `--shard`).
  */
 
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import {
   APP_BASE_URL,
@@ -36,6 +38,7 @@ import {
   SANDBOX_STUB_URL,
 } from './e2e/constants';
 import { appServerEnv, e2eDatabaseName } from './e2e/server-env';
+import { areaFilter, areaOf, missingSpecs, parseArea } from './e2e/areas';
 
 // A Chromium other than the one this Playwright version downloads (a
 // sandbox's preinstalled browser): name it, and every project uses it.
@@ -51,13 +54,19 @@ const launchOptions = executablePath ? { executablePath, args: ['--no-sandbox'] 
 // The full build in headless mode behaves as the Chrome people run.
 const channel = executablePath ? undefined : 'chromium';
 
+// The screenshot gallery (screenshots.spec.ts) asserts what each page
+// shows in every run, but takes its pictures, and walks the dark theme
+// too, only when asked: `E2E_SCREENS=1`, a review run like the tours.
+// No picture is compared with anything, so in CI they were only kept.
+const SCREENS = Boolean(process.env.E2E_SCREENS);
+
 // The specs desktop-dark runs. Every other spec runs once, in light: its
 // behaviour does not depend on the theme. These either look at the theme
-// (the screenshot gallery, GitHub's mark inverted on dark) or take their
-// phone-width paths in one of the two projects, so both halves need both.
+// (GitHub's mark inverted on dark) or take their phone-width paths in one
+// of the two projects, so both halves need both.
 const DARK_SPECS = [
   // The theme itself.
-  'screenshots.spec.ts',
+  ...(SCREENS ? ['screenshots.spec.ts'] : []),
   'connector-logos.spec.ts',
   // One project walks the phone-width path, the other the desktop one.
   'code.spec.ts',
@@ -75,6 +84,18 @@ const TOURS = Boolean(process.env.E2E_TOURS);
 // The before/after capture of the high-use screens (ab-screens.spec.ts) is
 // the same: a review run, started with `E2E_AB=before` or `E2E_AB=after`.
 const AB = Boolean(process.env.E2E_AB);
+
+// One area of the suite (e2e/areas.ts), as CI runs it; unset, all of them.
+const AREA = parseArea(process.env.E2E_AREA);
+const missing = missingSpecs(readdirSync(path.join(import.meta.dirname, 'e2e')));
+if (missing.length > 0) {
+  throw new Error(`e2e/areas.ts names specs with no file: ${missing.join(', ')}`);
+}
+const STANDALONE = [
+  ...(TOURS ? [] : ['coach-marks-walk.spec.ts']),
+  ...(AB ? [] : ['ab-screens.spec.ts']),
+];
+const area = AREA ? areaFilter(AREA) : {};
 
 /**
  * How long a look may take is a fact about what answers it, so it is said
@@ -123,10 +144,8 @@ const TEST_TIMEOUT = DEV_SERVER ? 180_000 : 60_000;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: [
-    ...(TOURS ? [] : ['coach-marks-walk.spec.ts']),
-    ...(AB ? [] : ['ab-screens.spec.ts']),
-  ],
+  testIgnore: [...STANDALONE, ...(area.testIgnore ? [area.testIgnore] : [])],
+  ...(area.testMatch ? { testMatch: area.testMatch } : {}),
   outputDir: 'test-results',
   // Fails the run when an app server asked for a host off this machine
   // (e2e/outbound-guard.mjs writes each one down).
@@ -166,7 +185,7 @@ export default defineConfig({
     },
     {
       name: 'desktop-dark',
-      testMatch: DARK_SPECS,
+      testMatch: DARK_SPECS.filter((spec) => !AREA || areaOf(spec) === AREA),
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },

@@ -32,12 +32,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Lint and typecheck in one job, the unit tests in another, side by side:
-  # run one after the other they took over eight minutes, and every docker
-  # job waits on them. `checks` below gathers the two under the one name
-  # the docker jobs need.
-  typecheck:
-    name: lint and typecheck
+  # Lint on its own; the type checks and unit tests in groups, side by
+  # side (scripts/test-groups.mjs): the web app, the data store, the
+  # vendors' connectors and workers, the renkei command, and the platform
+  # (every other package). Each group type-checks and tests only its own
+  # packages, so no runner holds all of it and a failure names its kind
+  # of code. Every group runs on every change. `checks` below gathers
+  # them under the one name the docker jobs need.
+  lint:
+    name: lint
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
@@ -56,13 +59,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-  unit-tests:
-    name: unit tests
+  unit:
+    name: unit (${{ matrix.group }})
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [web, db, vendors, platform, cli]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -73,9 +77,9 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # The renkei command (apps/cli) is Go: its tests are part of `pnpm test`,
-      # and the browser suite builds it to run it.
+      # The renkei command (apps/cli) is Go: `go vet` and `go test`.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.group == 'cli'
         with:
           go-version-file: apps/cli/go.mod
           cache: false
@@ -85,6 +89,7 @@ jobs:
       # migrated template (packages/db/src/testing). Started before the
       # install so it is up by the time the tests ask.
       - name: Start the test database
+        if: matrix.group != 'cli'
         run: node scripts/test-db.mjs up
 
       - name: Install dependencies
@@ -94,23 +99,31 @@ jobs:
       # sandbox image (docker/Dockerfile) installs it; its tests run the
       # real binary against a real checkout, and the runner has none.
       - name: Install ripgrep
+        if: matrix.group == 'platform'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep
 
-      - name: Test
-        run: pnpm test
+      - name: Typecheck
+        env:
+          GROUP: ${{ matrix.group }}
+        run: node scripts/test-groups.mjs "$GROUP" typecheck
 
-  # The unit checks under one name: lint, typecheck and the unit tests all
-  # passed (a skipped or cancelled job fails it).
+      - name: Test
+        env:
+          GROUP: ${{ matrix.group }}
+        run: node scripts/test-groups.mjs "$GROUP" test
+
+  # The unit checks under one name: lint and every group's type check and
+  # tests passed (a skipped or cancelled job fails it).
   checks:
-    needs: [typecheck, unit-tests]
+    needs: [lint, unit]
     if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Lint, typecheck and unit tests passed
         env:
-          TYPECHECK: ${{ needs.typecheck.result }}
-          TESTS: ${{ needs.unit-tests.result }}
-        run: test "$TYPECHECK" = success && test "$TESTS" = success
+          LINT: ${{ needs.lint.result }}
+          UNIT: ${{ needs.unit.result }}
+        run: test "$LINT" = success && test "$UNIT" = success
 
   # The renkei command for every platform it is offered for (apps/cli/build.sh:
   # Linux, macOS and Windows, x86-64 and ARM64), kept as the run's artifact.
@@ -145,8 +158,8 @@ jobs:
   # (renkei_e2e_w<i> on the RAM-disk test Postgres, scripts/test-db.mjs), its
   # delegate and workers in-process, beside the sandbox, MCP and model stubs.
   # Built once here with the suite's environment (apps/web/e2e/server-env.ts),
-  # then started (E2E_PREBUILT) by each of the three shards of the suite
-  # instead of building again.
+  # then started (E2E_PREBUILT) by each job of the suite instead of
+  # building again.
   #
   # Behaviour is gated by the unit tests in `checks` (a screen's rules live in
   # its *.model.ts, tested beside it: AGENTS.md, "UI models"); the whole
@@ -170,15 +183,16 @@ jobs:
 
       # No Turbopack build cache (next.config.ts): this runner never keeps
       # .next/cache for a later build, and the pack below leaves it out.
-      # The type check stays on: it is the one full `next build` check of
-      # the route types before the images are built.
+      # No type check either: `unit (web)` runs it (next typegen and tsc,
+      # route types included) beside this build.
       - name: Build the web app for the suite
         env:
           RENKEI_BUILD_CACHE: 'off'
+          RENKEI_BUILD_TYPECHECK: 'off'
         run: pnpm --filter renkei e2e:build
 
       # A tarball, so the links .next/node_modules holds into the pnpm store
-      # survive the trip; each shard installs the same lockfile they point at.
+      # survive the trip; each job installs the same lockfile they point at.
       - name: Pack the build
         run: tar -cf web-build.tar -C apps/web --exclude=.next/cache .next
 
@@ -189,17 +203,27 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The full browser suite, on every pull request and in the merge queue:
-  # three shards on the one build. (The @smoke tier, `pnpm --filter renkei
-  # e2e:smoke`, stays a quick local run; CI runs it as part of the whole.)
-  e2e-shard:
-    name: e2e shard ${{ matrix.shard }}/3
+  # The full browser suite, on every pull request and in the merge queue,
+  # by area (apps/web/e2e/areas.ts): the vendors' connectors, code
+  # projects, the renkei command, and the platform. The larger areas run
+  # as Playwright shards, so each job takes about as long as the others.
+  # (The @smoke tier, `pnpm --filter renkei e2e:smoke`, stays a quick
+  # local run; CI runs it as part of the whole.)
+  e2e:
+    name: e2e (${{ matrix.area }}${{ matrix.shards > 1 && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     needs: e2e-build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        include:
+          - { area: vendors, shard: 1, shards: 1 }
+          - { area: code, shard: 1, shards: 2 }
+          - { area: code, shard: 2, shards: 2 }
+          - { area: cli, shard: 1, shards: 1 }
+          - { area: platform, shard: 1, shards: 3 }
+          - { area: platform, shard: 2, shards: 3 }
+          - { area: platform, shard: 3, shards: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -210,9 +234,9 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # The renkei command (apps/cli) is Go: its tests are part of `pnpm test`,
-      # and the browser suite builds it to run it.
+      # The renkei command (apps/cli) is Go: cli.spec.ts builds it to run it.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.area == 'cli'
         with:
           go-version-file: apps/cli/go.mod
           cache: false
@@ -232,37 +256,39 @@ jobs:
       - name: Unpack the build
         run: tar -xf web-build.tar -C apps/web
 
-      - name: Browser suite (shard ${{ matrix.shard }} of 3)
+      - name: Browser suite (${{ matrix.area }}, shard ${{ matrix.shard }} of ${{ matrix.shards }})
         env:
           E2E_PREBUILT: '1'
-          SHARD: ${{ matrix.shard }}/3
+          E2E_AREA: ${{ matrix.area }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: pnpm --filter renkei exec playwright test --shard="$SHARD"
 
-      # A failed shard's traces and screenshots (retain-on-failure in
+      # A failed job's traces and screenshots (retain-on-failure in
       # playwright.config.ts) and its HTML report, to open with
       # `npx playwright show-trace` / `show-report`.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: e2e-results-shard-${{ matrix.shard }}
+          name: e2e-results-${{ matrix.area }}-${{ matrix.shard }}
           path: |
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
           retention-days: 7
 
-  # The one browser check to require: every shard passed (a skipped or
-  # cancelled shard, or a failed build, fails it). Its name stays as branch
-  # protection knows it, from when the suite ran on the in-memory store.
+  # The one browser check to require: every job of the suite passed (a
+  # skipped or cancelled one, or a failed build, fails it). Its name stays
+  # as branch protection knows it, from when the suite ran on the
+  # in-memory store.
   e2e-memory:
     name: e2e (memory store)
-    needs: e2e-shard
+    needs: e2e
     if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - name: Every shard passed
+      - name: Every job of the suite passed
         env:
-          RESULT: ${{ needs.e2e-shard.result }}
+          RESULT: ${{ needs.e2e.result }}
         run: test "$RESULT" = success
 
   # No service in docker-compose.yaml may carry a secret it is not meant to
@@ -315,6 +341,9 @@ jobs:
 
       - name: Release version tests
         run: node --test scripts/release-version.test.mjs
+
+      - name: Test group tests
+        run: node --test scripts/test-groups.test.mjs
 
       - name: Changelog check
         env:

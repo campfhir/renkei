@@ -56,6 +56,9 @@ export default [
       'scripts/test-db.mjs',
       'scripts/release-version.mjs',
       'scripts/release-version.test.mjs',
+      // The unit test groups CI runs side by side, and its test.
+      'scripts/test-groups.mjs',
+      'scripts/test-groups.test.mjs',
       // The local ESLint rules themselves — plain ESM consumed by this config,
       // outside every tsconfig project, same category as the scripts above.
       'scripts/eslint-rules/**',

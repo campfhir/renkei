@@ -14,12 +14,12 @@ changes") holds the rules; this is how it was done and what moved.
 
 ## The tiers
 
-| Tier                  | What it shows                                                          | Where                                                 | Gates a merge                      |
-| --------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------- |
-| Model tests           | What a screen does with each input and answer                          | `*.model.test.ts` beside the component                | yes (`checks`)                     |
-| Route and store tests | What the server answers, stores and refuses                            | `app/api/**/route.test.ts`, `lib/**`, store scenarios | yes (`checks`)                     |
-| Browser smoke         | The app renders, routes and keeps one path per area working end to end | `e2e/*.spec.ts`, tests tagged `@smoke`                | yes (`e2e (memory store)`)         |
-| Full browser suite    | Everything else in `e2e/`: layout, screenshots, more paths end to end  | `e2e/*.spec.ts`                                       | yes (`e2e (memory store)`)         |
+| Tier                  | What it shows                                                          | Where                                                 | Gates a merge              |
+| --------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------- |
+| Model tests           | What a screen does with each input and answer                          | `*.model.test.ts` beside the component                | yes (`checks`)             |
+| Route and store tests | What the server answers, stores and refuses                            | `app/api/**/route.test.ts`, `lib/**`, store scenarios | yes (`checks`)             |
+| Browser smoke         | The app renders, routes and keeps one path per area working end to end | `e2e/*.spec.ts`, tests tagged `@smoke`                | yes (`e2e (memory store)`) |
+| Full browser suite    | Everything else in `e2e/`: layout, screenshots, more paths end to end  | `e2e/*.spec.ts`                                       | yes (`e2e (memory store)`) |
 
 The cost difference is the point: the web app's `pnpm test` runs 6,400
 tests in about 36 seconds (under 6 ms each); the browser suite spends about
@@ -109,9 +109,10 @@ model's.
 ## Decisions to revisit
 
 - **Branch protection** must require `checks` and `e2e (memory store)`
-  (every shard of the full suite passed; the name is from when the suite
-  ran on the in-memory store). `checks` gathers `lint and typecheck` and `unit
-  tests`, which run side by side, so requiring it requires both.
+  (every job of the full suite passed, one per area of `e2e/areas.ts`;
+  the name is from when the suite ran on the in-memory store). `checks`
+  gathers `lint` and the `unit (<group>)` jobs (`scripts/test-groups.mjs`),
+  which run side by side, so requiring it requires all of them.
 - **Component tests with a DOM** (jsdom and Testing Library) are not
   adopted: a model test covers the rules without one, and what a model
   cannot show is mostly what jsdom cannot either (layout, real focus,
