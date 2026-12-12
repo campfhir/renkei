@@ -25,7 +25,7 @@ function Line({ agentId, line }: { agentId: string; line: QueueLine }) {
           href={`/agents/${agentId}/runs/${line.runId}`}
           className="text-xs text-blue-700 hover:underline dark:text-blue-400"
         >
-          Open run
+          Open task
         </Link>
       ) : null}
       {line.error ? (
@@ -54,7 +54,7 @@ export default function QueuePanel({
       <summary className="cursor-pointer font-medium">
         Queue
         <span className="ml-2 font-normal text-gray-600 dark:text-gray-400">
-          {panel.head ? `${panel.behind} waiting behind it` : 'nothing queued'}
+          {panel.head ? `${panel.behind} waiting behind it` : 'nothing up next'}
           {panel.gaveUp.length > 0 ? ` · ${panel.gaveUp.length} given up on this week` : ''}
         </span>
       </summary>

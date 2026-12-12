@@ -98,7 +98,7 @@ const handle = (handlers: Map<string, Handler>, name: string) => {
   return handler;
 };
 
-test('card_create stamps owner, kind info, and agent provenance', async () => {
+test('card_create stamps owner, kind info, and bot provenance', async () => {
   await seed();
   const handlers = registerAll({ agent: { agentId: AGENT } });
 
@@ -125,7 +125,7 @@ test('card_create stamps owner, kind info, and agent provenance', async () => {
   expect(await db.store.actionableItems.findVisible('auth0|bob', id)).toBeNull();
 });
 
-test('a user call (no agent context) stamps source mcp and no agent id', async () => {
+test('a user call (no bot context) stamps source mcp and no bot id', async () => {
   await seed();
   const handlers = registerAll({});
   const result = await handle(handlers, 'card_create')({ title: 'T', summary: 'S' });
@@ -220,7 +220,7 @@ describe('card_list tells an approval apart from a note', () => {
     const text = (await handle(registerAll({}), 'card_list')({})).content[0]?.text ?? '';
 
     expect(text).toContain('— approval · suggested · from agents');
-    expect(text).toContain(`Paused run ${RUN} of agent "Refund triage" (${AGENT})`);
+    expect(text).toContain(`Paused run ${RUN} of bot "Refund triage" (${AGENT})`);
     expect(text).toContain('decide it with agent_approval_decide');
   });
 

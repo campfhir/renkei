@@ -499,7 +499,7 @@ export function readBuildingBlockProposal(
 
 export function assistantError(kind: LlmErrorKind): string {
   if (kind === 'auth')
-    return 'The model rejected the organization’s API key; an admin can check it under Agent models.';
+    return 'The model rejected the organization’s API key; an admin can check it under Bot models.';
   if (kind === 'rate_limit' || kind === 'overloaded')
     return 'The model is rate-limiting right now; try again in a minute.';
   if (kind === 'timeout' || kind === 'network')

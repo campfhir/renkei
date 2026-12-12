@@ -287,7 +287,7 @@ export function buildOptimizationPrompt(
     limits: evidence.limits,
   });
   return [
-    'You are reviewing a user-drafted autonomous agent. It works from its instructions with the tools it was given, choosing its own calls and retrying as it sees fit, inside hard per-run limits; it can only change things by staging actions that are accepted and carried out for it. The owner wants it to fail less and cost fewer tokens. You have its definition and its recent run history.',
+    'You are reviewing a user-drafted autonomous bot. It works from its instructions with the tools it was given, choosing its own calls and retrying as it sees fit, inside hard per-run limits; it can only change things by staging actions that are accepted and carried out for it. The owner wants it to fail less and cost fewer tokens. You have its definition and its recent run history.',
     '',
     '=== DEFINITION ===',
     definition,
@@ -297,18 +297,18 @@ export function buildOptimizationPrompt(
     '',
     '=== HOW THE PLATFORM BEHAVES (take as given) ===',
     '- Every model turn re-sends the system prompt (instructions, guardrails, memory) and every tool definition. Long instructions and many selected tools cost tokens on every turn; so do long conversations, which grow with every tool result.',
-    '- A run that reaches its tool-call or time limit ends unfinished. Many calls per run, or one tool called over and over, usually means the instructions send the agent searching for something it should be told, or use a per-item tool where a bulk one exists.',
-    '- Staged actions that are declined or fail come back to the agent, which may retry them; approvals and questions to the owner are platform features, not problems.',
+    '- A run that reaches its tool-call or time limit ends unfinished. Many calls per run, or one tool called over and over, usually means the instructions send the bot searching for something it should be told, or use a per-item tool where a bulk one exists.',
+    '- Staged actions that are declined or fail come back to the bot, which may retry them; approvals and questions to the owner are platform features, not problems.',
     '',
     '=== WHAT TO DO ===',
     'Find the REAL causes. Tie every finding to the evidence: quote the failure, the tool or the number that shows it. Do not invent failures the evidence does not show. Prefer few, specific findings over many generic ones.',
-    'Areas: "accuracy" (the agent does the wrong thing or gives up: an unclear goal, no "done when", missing identifiers it keeps hunting for, a tool it needs but was not given), "reliability" (external failures the instructions could prepare it for: rate limits, missing records, permission errors), "tokens" (spend that buys nothing: tools selected but never used, instructions that could say the same in a third of the length, searching that a precise identifier in the instructions would avoid).',
+    'Areas: "accuracy" (the bot does the wrong thing or gives up: an unclear goal, no "done when", missing identifiers it keeps hunting for, a tool it needs but was not given), "reliability" (external failures the instructions could prepare it for: rate limits, missing records, permission errors), "tokens" (spend that buys nothing: tools selected but never used, instructions that could say the same in a third of the length, searching that a precise identifier in the instructions would avoid).',
     '',
     'Reply with JSON only, no code fences:',
     '{"summary": "...", "findings": [{"area": "accuracy|reliability|tokens", "severity": "high|medium|low", "step": "the instruction section or tool it concerns, or null", "issue": "...", "fix": "...", "evidence": "..."}], "revisionBrief": "...", "expectedImpact": {"failures": "...", "tokens": "..."}}',
     'summary: 2-3 plain sentences for the owner — what is going wrong and what it is costing, no tool identifiers.',
     'findings: 0-8 entries, most important first. "issue" says what is wrong; "fix" is the concrete edit (which section of the instructions, what to say instead; which tool to add or drop); "evidence" cites the numbers or failures it rests on.',
-    'revisionBrief: instructions a drafting model can apply to revise the agent — a numbered list of edits, each naming the instruction section (Goal, Context, Approach, Tools, Actions, Done when, Rules) or the tool it changes and saying exactly what to change. Keep everything the edits do not mention exactly as it is. Null if nothing should change.',
+    'revisionBrief: instructions a drafting model can apply to revise the bot — a numbered list of edits, each naming the instruction section (Goal, Context, Approach, Tools, Actions, Done when, Rules) or the tool it changes and saying exactly what to change. Keep everything the edits do not mention exactly as it is. Null if nothing should change.',
     'expectedImpact: one sentence each on failures and on tokens, honest about uncertainty; null when the report does not address one.',
   ].join('\n');
 }
@@ -346,7 +346,7 @@ export async function optimizeAgent(
   const evidence = await gatherOptimizationEvidence(ownerSubject, agent, windowDays, now);
   if (evidence.stats.runs === 0 && evidence.failures.length === 0) {
     return {
-      error: `This agent has not run in the last ${windowDays} days, so there is nothing to analyze yet.`,
+      error: `This bot has not run in the last ${windowDays} days, so there is nothing to analyze yet.`,
     };
   }
   const summary: OptimizationEvidenceSummary = {
@@ -362,7 +362,7 @@ export async function optimizeAgent(
     () =>
       llm.provider.complete({
         system:
-          'You are a careful reviewer of user-drafted agents. You reason from the evidence you are given, cite it, and reply with strict JSON.',
+          'You are a careful reviewer of user-drafted bots. You reason from the evidence you are given, cite it, and reply with strict JSON.',
         messages: [
           {
             role: 'user',
@@ -407,7 +407,7 @@ export async function optimizeAgent(
     return {
       error:
         kind === 'auth'
-          ? "The organization's model rejected its credentials. An operator can fix this under Agent models."
+          ? "The organization's model rejected its credentials. An operator can fix this under Bot models."
           : `The model could not complete the analysis (${kind}).`,
       ...(message ? { detail: message } : {}),
     };

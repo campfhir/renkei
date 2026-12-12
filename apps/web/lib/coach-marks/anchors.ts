@@ -16,9 +16,9 @@ export const COACH_ANCHORS = [
   'nav-menu-button',
   /** The search box in the top bar (Ctrl/⌘ K). */
   'nav-search',
-  /** The Workspace group in the menu column. */
+  /** The places in the menu column: Home, New chat, Agents, Library, Projects, Code. */
   'nav-workspace',
-  /** The Chat group in the menu column. */
+  /** The person's recent chats in the menu column. */
   'nav-chat',
   /** The avatar button that opens the account menu. */
   'nav-account',
@@ -47,7 +47,7 @@ export const COACH_ANCHORS = [
   /** The Organization page's grid of console areas. */
   'admin-sections',
 
-  // The agent builder (agents/new, agents/[id]/edit).
+  // The agent builder (agents/new/full, agents/[id]/edit).
   /** The name field. */
   'builder-name',
   /** The instructions editor. */

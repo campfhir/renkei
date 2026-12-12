@@ -255,7 +255,7 @@ describe('parseNotificationPrefs', () => {
       });
     });
 
-    it('drops an agent id whose entry has nothing usable', () => {
+    it('drops a bot id whose entry has nothing usable', () => {
       const parsed = parseNotificationPrefs({
         agentOverrides: {
           'agent-1': { bogusKey: 'nope' },
@@ -273,7 +273,7 @@ describe('parseNotificationPrefs', () => {
 });
 
 describe('effectiveDelivery / effectivePauseDelivery', () => {
-  it('falls back to the general preference when there is no agent id', () => {
+  it('falls back to the general preference when there is no bot id', () => {
     const p = prefs({
       agentOverrides: { 'agent-1': { runFailed: delivery({ email: true }) } },
     });
@@ -281,7 +281,7 @@ describe('effectiveDelivery / effectivePauseDelivery', () => {
     expect(effectiveDelivery(p, undefined, 'runFailed')).toEqual(p.runFailed);
   });
 
-  it('falls back to the general preference when the agent has no override for this key', () => {
+  it('falls back to the general preference when the bot has no override for this key', () => {
     const p = prefs({
       agentOverrides: { 'agent-1': { runFinished: delivery({ email: true }) } },
     });
@@ -289,7 +289,7 @@ describe('effectiveDelivery / effectivePauseDelivery', () => {
     expect(effectiveDelivery(p, 'agent-2', 'runFinished')).toEqual(p.runFinished);
   });
 
-  it('uses the agent override when one is set for this key', () => {
+  it('uses the bot override when one is set for this key', () => {
     const override = delivery({ app: false, email: true, webex: true });
     const p = prefs({ agentOverrides: { 'agent-1': { runFailed: override } } });
     expect(effectiveDelivery(p, 'agent-1', 'runFailed')).toEqual(override);

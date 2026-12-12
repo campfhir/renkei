@@ -35,7 +35,7 @@ describe('actApprovalReason', () => {
     isAllowed: allowed('jira_add_comment'),
   };
 
-  it('waits for the owner when any action is not one the agent may run without asking', () => {
+  it('waits for the owner when any action is not one the bot may run without asking', () => {
     for (const policy of ['off', 'all', 'externally_triggered'] as const) {
       expect(
         actApprovalReason({
@@ -64,7 +64,7 @@ describe('actApprovalReason', () => {
     expect(actApprovalReason({ ...base, policy: 'off', externallyTriggered: true })).toBeNull();
   });
 
-  it('holds a batch with a tool the organization locks, even one the agent is allowed', () => {
+  it('holds a batch with a tool the organization locks, even one the bot is allowed', () => {
     expect(
       actApprovalReason({
         tools: ['jira_add_comment', 'outlook_send_mail'],
@@ -74,5 +74,18 @@ describe('actApprovalReason', () => {
         externallyTriggered: false,
       })
     ).toBe('high-risk');
+  });
+
+  it('waits for the owner on a task asked by someone shared with on "ask me first", even an allowed action', () => {
+    expect(
+      actApprovalReason({
+        tools: ['jira_add_comment'],
+        isLocked,
+        isAllowed: allowed('jira_add_comment'),
+        policy: 'off',
+        externallyTriggered: false,
+        ownerDecides: true,
+      })
+    ).toBe('owner');
   });
 });

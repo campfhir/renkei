@@ -174,7 +174,7 @@ describe('a call for a scope', () => {
     expect(await orchestrator.authenticate(ann.sandboxId, ann.key)).toBeNull();
   });
 
-  it('gives a person, an agent and a project each a sandbox of their own, and the same one on the next call', async () => {
+  it('gives a person, a bot and a project each a sandbox of their own, and the same one on the next call', async () => {
     const { orchestrator, provider, data } = setup();
     const person = await orchestrator.ensure('ann');
     const agent = await orchestrator.ensure('agent:a1');
@@ -760,7 +760,7 @@ describe('whom a sandbox serves', () => {
     expect(Orchestrator.servedBy(row!)).toEqual(['code-project:p1', 'ann', 'bob']);
   });
 
-  it('an agent’s sandbox serves the person the agent acts as, once a caller names them', async () => {
+  it('a bot’s sandbox serves the person the bot acts as, once a caller names them', async () => {
     const { orchestrator, data } = setup();
     await orchestrator.ensure('agent:a1');
     expect(Orchestrator.servedBy((await data.sandboxes.live('agent:a1'))!)).toEqual([]);

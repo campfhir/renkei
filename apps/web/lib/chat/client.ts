@@ -28,7 +28,7 @@ import type { VoiceAvailability } from '@/lib/voice/availability';
 import type { WidgetModelContextOutcome } from './widget-tools';
 import type { ChatTaskView, TaskWaitView } from './tasks/graph';
 import type { TurnView } from './views';
-import type { AgentAskView, AskableAgent, ProjectTeamMember } from './agent-ask-view';
+import type { AgentAskView, AskableAgent, ChatMember, ProjectTeamMember } from './agent-ask-view';
 
 const base = () => `/api/chat`;
 
@@ -159,9 +159,27 @@ export const chatClient = {
 
   /** The chat projects a chat can be moved into. */
   /** The agents this person may ask from a chat; `projectId` puts its team first. */
-  askableAgents: (projectId: string | null) =>
-    getJson<{ agents: AskableAgent[] }>(
-      `${base()}/agents${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`
+  askableAgents: (projectId: string | null, chatId: string | null = null) => {
+    const query = new URLSearchParams();
+    if (projectId) query.set('projectId', projectId);
+    if (chatId) query.set('chatId', chatId);
+    const search = query.toString();
+    return getJson<{ agents: AskableAgent[] }>(`${base()}/agents${search ? `?${search}` : ''}`);
+  },
+
+  /** The bots in a chat. */
+  chatMembers: (chatId: string) =>
+    getJson<{ members: ChatMember[] }>(`${base()}/chats/${chatId}/members`),
+
+  addChatMember: (chatId: string, agentId: string) =>
+    sendJsonFull<{ members: ChatMember[] }>(`${base()}/chats/${chatId}/members`, 'POST', {
+      agentId,
+    }),
+
+  removeChatMember: (chatId: string, agentId: string) =>
+    sendJsonFull<{ members: ChatMember[] }>(
+      `${base()}/chats/${chatId}/members/${agentId}`,
+      'DELETE'
     ),
 
   /** What the agent a chat_ask_agent call asked is doing, and its reply once it has one. */

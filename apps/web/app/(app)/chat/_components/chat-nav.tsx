@@ -97,7 +97,7 @@ export function ChatList({ data }: { data: ChatSidebarData }) {
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col border-t border-gray-200 pt-2 dark:border-gray-800">
+    <div className="relative flex min-h-0 flex-1 flex-col pt-2">
       {/* On the top heading's row, above the list, so it is there while the history scrolls. */}
       <div className="absolute top-2 right-2 z-20 rounded-md bg-white dark:bg-gray-950">
         <StateFilter states={states} onChange={setStates} counts={counts} />

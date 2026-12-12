@@ -127,7 +127,7 @@ export function WebSearchForm() {
       }
     >
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        Public-web search for models and agents, through an Azure OpenAI deployment&apos;s built-in{' '}
+        Public-web search for models and bots, through an Azure OpenAI deployment&apos;s built-in{' '}
         <code className="font-mono text-xs">web_search</code> tool (Grounding with Bing) on the
         Responses API. One org-wide key; every <code className="font-mono text-xs">web_search</code>{' '}
         call is billed as a Bing search, and the query text leaves the Azure compliance boundary.

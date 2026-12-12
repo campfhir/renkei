@@ -49,7 +49,7 @@ test('a new chat in a project starts from the project’s toolset, not the perso
     page.getByRole('button', { name: 'Tools', exact: true }).click()
   );
   const dialog = page.getByRole('dialog', { name: 'Tools' });
-  await expect(page.getByRole('checkbox', { name: /Renkei agents/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Renkei bots/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Renkei cards/ })).not.toBeChecked();
 
   await reviewShot(page, {
@@ -74,7 +74,7 @@ test('a new chat in a project starts from the project’s toolset, not the perso
   // renders, its footer on screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Tools', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /Renkei agents/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Renkei bots/ })).toBeChecked();
   await expect(footer.getByRole('button', { name: 'Done' })).toBeInViewport();
   await reviewShot(page, {
     path: path.join(SCREENS, testInfo.project.name, 'project-tools-popover-02-mobile.png'),

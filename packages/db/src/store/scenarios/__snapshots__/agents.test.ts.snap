@@ -738,10 +738,10 @@ exports[`scenarios: agents agentRuns.countLiveForOrg: live runs of the whole org
 ]
 `;
 
-exports[`scenarios: agents agentRuns.createQueued: a queued row with its snapshot and depth 1`] = `
+exports[`scenarios: agents agentRuns.createQueued: a queued row with its snapshot, depth and title; no title given is none 1`] = `
 {
   "inProgress": {
-    "id": "00000000-0000-4000-8000-b00000000070",
+    "id": "00000000-0000-4000-8000-b00000000071",
     "status": "queued",
   },
   "resume": {
@@ -749,6 +749,10 @@ exports[`scenarios: agents agentRuns.createQueued: a queued row with its snapsho
     "errorKind": null,
     "status": "queued",
   },
+  "titles": [
+    "Look into ABC-1",
+    null,
+  ],
 }
 `;
 
@@ -871,6 +875,8 @@ exports[`scenarios: agents agentRuns.findBatchState: the batch with its run's st
     },
     "runId": "00000000-0000-4000-8000-b00000000013",
     "runStatus": "waiting",
+    "runTriggerKind": "manual",
+    "runTriggeredBySubject": null,
     "status": "proposed",
     "updatedAt": {
       "$date": "2026-01-01T00:09:00.000Z",
@@ -897,6 +903,8 @@ exports[`scenarios: agents agentRuns.findBatchState: the batch with its run's st
     "runCancelRequestedAt": null,
     "runId": "00000000-0000-4000-8000-b00000000011",
     "runStatus": "running",
+    "runTriggerKind": "agent",
+    "runTriggeredBySubject": null,
     "status": "executing",
     "updatedAt": {
       "$date": "2026-01-01T00:10:00.000Z",
@@ -947,11 +955,13 @@ exports[`scenarios: agents agentRuns.findChainLink: trigger kind, parent and lin
       "00000000-0000-4000-8000-b00000000001",
       "older",
     ],
+    "ownerSubject": "ann",
     "parentRunId": "00000000-0000-4000-8000-b00000000012",
     "triggerKind": "agent",
   },
   {
     "lineage": [],
+    "ownerSubject": "ann",
     "parentRunId": null,
     "triggerKind": "event",
   },
@@ -1069,6 +1079,7 @@ exports[`scenarios: agents agentRuns.findDetail: owner sees content; admin only 
         "toolCallCount": 0,
       },
     ],
+    "title": null,
     "triggerKind": "manual",
   },
   {
@@ -1112,6 +1123,7 @@ exports[`scenarios: agents agentRuns.findDetail: owner sees content; admin only 
         "toolCallCount": 0,
       },
     ],
+    "title": null,
     "triggerKind": "manual",
   },
   {
@@ -1152,6 +1164,7 @@ exports[`scenarios: agents agentRuns.findDetail: owner sees content; admin only 
         "toolCallCount": 0,
       },
     ],
+    "title": null,
     "triggerKind": "manual",
   },
   {
@@ -1262,6 +1275,7 @@ exports[`scenarios: agents agentRuns.findDetail: owner sees content; admin only 
         "toolCallCount": 0,
       },
     ],
+    "title": null,
     "triggerKind": "manual",
   },
   null,
@@ -1298,6 +1312,7 @@ exports[`scenarios: agents agentRuns.findForExecution: the executor columns, act
       "$date": "2026-01-01T00:02:00.000Z",
     },
     "status": "running",
+    "title": null,
     "triggerKind": "agent",
     "triggeredBySubject": null,
     "waitingUntil": null,
@@ -1320,6 +1335,7 @@ exports[`scenarios: agents agentRuns.findForExecution: the executor columns, act
     "resumedAt": null,
     "startedAt": null,
     "status": "waiting",
+    "title": null,
     "triggerKind": "manual",
     "triggeredBySubject": null,
     "waitingUntil": {
@@ -1379,6 +1395,7 @@ exports[`scenarios: agents agentRuns.findRestartSource: scoped to agent and owne
       "subject": "Quarterly Report",
     },
     "status": "succeeded",
+    "title": null,
     "triggerId": null,
     "triggerKind": "manual",
   },
@@ -1386,6 +1403,7 @@ exports[`scenarios: agents agentRuns.findRestartSource: scoped to agent and owne
     "id": "00000000-0000-4000-8000-b00000000013",
     "initialState": null,
     "status": "waiting",
+    "title": "Chase the invoice",
     "triggerId": null,
     "triggerKind": "schedule",
   },
@@ -1634,6 +1652,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       },
       "startedAt": null,
       "status": "failed",
+      "title": null,
       "triggerKind": "manual",
     },
     {
@@ -1649,6 +1668,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       "resumedAt": null,
       "startedAt": null,
       "status": "waiting",
+      "title": "Chase the invoice",
       "triggerKind": "schedule",
     },
     {
@@ -1668,6 +1688,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
         "$date": "2026-01-01T00:01:00.000Z",
       },
       "status": "succeeded",
+      "title": null,
       "triggerKind": "manual",
     },
   ],
@@ -1685,6 +1706,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       "resumedAt": null,
       "startedAt": null,
       "status": "queued",
+      "title": null,
       "triggerKind": "event",
     },
     {
@@ -1702,6 +1724,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       },
       "startedAt": null,
       "status": "failed",
+      "title": null,
       "triggerKind": "manual",
     },
     {
@@ -1717,6 +1740,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       "resumedAt": null,
       "startedAt": null,
       "status": "waiting",
+      "title": "Chase the invoice",
       "triggerKind": "schedule",
     },
     {
@@ -1736,6 +1760,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
         "$date": "2026-01-01T00:01:00.000Z",
       },
       "status": "succeeded",
+      "title": null,
       "triggerKind": "manual",
     },
   ],
@@ -1753,6 +1778,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       "resumedAt": null,
       "startedAt": null,
       "status": "queued",
+      "title": null,
       "triggerKind": "event",
     },
     {
@@ -1770,6 +1796,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       },
       "startedAt": null,
       "status": "failed",
+      "title": null,
       "triggerKind": "manual",
     },
   ],
@@ -1789,6 +1816,7 @@ exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scope
       },
       "startedAt": null,
       "status": "failed",
+      "title": null,
       "triggerKind": "manual",
     },
   ],
@@ -1814,7 +1842,7 @@ exports[`scenarios: agents agentRuns.list: paging: an offset skips that many row
 ]
 `;
 
-exports[`scenarios: agents agentRuns.list: search: error, trigger kind, input (admin: failed only), escaped wildcards, id 1`] = `
+exports[`scenarios: agents agentRuns.list: search: title, error, trigger kind, input (admin: failed only), escaped wildcards, id 1`] = `
 [
   [
     "00000000-0000-4000-8000-b00000000012",
@@ -1838,6 +1866,12 @@ exports[`scenarios: agents agentRuns.list: search: error, trigger kind, input (a
   ],
   [
     "00000000-0000-4000-8000-b00000000014",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000013",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000013",
   ],
 ]
 `;
@@ -1923,6 +1957,7 @@ exports[`scenarios: agents agentRuns.listLiveForOrg: live runs of every agent, o
       },
       "startedAt": null,
       "status": "waiting",
+      "title": null,
       "triggerKind": "manual",
     },
     {
@@ -1941,6 +1976,7 @@ exports[`scenarios: agents agentRuns.listLiveForOrg: live runs of every agent, o
         "$date": "2026-01-01T00:05:00.000Z",
       },
       "status": "running",
+      "title": "Book the room",
       "triggerKind": "manual",
     },
     {
@@ -1959,6 +1995,7 @@ exports[`scenarios: agents agentRuns.listLiveForOrg: live runs of every agent, o
       "resumedAt": null,
       "startedAt": null,
       "status": "queued",
+      "title": null,
       "triggerKind": "manual",
     },
     {
@@ -1975,6 +2012,7 @@ exports[`scenarios: agents agentRuns.listLiveForOrg: live runs of every agent, o
       "resumedAt": null,
       "startedAt": null,
       "status": "queued",
+      "title": null,
       "triggerKind": "schedule",
     },
   ],
@@ -2280,6 +2318,28 @@ exports[`scenarios: agents agentRuns.markResumed: failed runs only, once 1`] = `
     "status": "running",
   },
 ]
+`;
+
+exports[`scenarios: agents agentRuns.nameIfUnnamed: a run with no title takes one, once; a named run keeps its own; a missing run is false 1`] = `
+{
+  "answers": [
+    true,
+    false,
+    false,
+    false,
+  ],
+  "titles": [
+    [
+      "00000000-0000-4000-8000-b00000000011",
+      "Wrote the report",
+    ],
+    [
+      "00000000-0000-4000-8000-b00000000012",
+      "Filed the expense claim",
+    ],
+  ],
+  "untouched": null,
+}
 `;
 
 exports[`scenarios: agents agentRuns.openTurn: a running row at iteration 0; the same attempt twice is refused 1`] = `
@@ -2641,6 +2701,7 @@ exports[`scenarios: agents agentRuns.requeueWaiting: the owner's runs parked on 
       "resumedAt": null,
       "startedAt": null,
       "status": "failed",
+      "title": null,
       "triggerKind": "manual",
     },
     {
@@ -2656,6 +2717,7 @@ exports[`scenarios: agents agentRuns.requeueWaiting: the owner's runs parked on 
       "resumedAt": null,
       "startedAt": null,
       "status": "waiting",
+      "title": null,
       "triggerKind": "manual",
     },
     {
@@ -2671,6 +2733,7 @@ exports[`scenarios: agents agentRuns.requeueWaiting: the owner's runs parked on 
       "resumedAt": null,
       "startedAt": null,
       "status": "queued",
+      "title": null,
       "triggerKind": "manual",
     },
   ],
@@ -2771,6 +2834,8 @@ exports[`scenarios: agents agentRuns.stageBatch: proposed and auto-accepted batc
       "runCancelRequestedAt": null,
       "runId": "00000000-0000-4000-8000-b00000000012",
       "runStatus": "succeeded",
+      "runTriggerKind": "event",
+      "runTriggeredBySubject": null,
       "status": "proposed",
       "waitingUntil": {
         "$date": "2026-01-01T02:00:00.000Z",
@@ -2796,6 +2861,8 @@ exports[`scenarios: agents agentRuns.stageBatch: proposed and auto-accepted batc
       "runCancelRequestedAt": null,
       "runId": "00000000-0000-4000-8000-b00000000012",
       "runStatus": "succeeded",
+      "runTriggerKind": "event",
+      "runTriggeredBySubject": null,
       "status": "accepted",
       "waitingUntil": null,
     },
@@ -2804,15 +2871,17 @@ exports[`scenarios: agents agentRuns.stageBatch: proposed and auto-accepted batc
 }
 `;
 
-exports[`scenarios: agents agentRuns.summarizeLive: per agent and live status: count and oldest; finished runs and other agents left out 1`] = `
+exports[`scenarios: agents agentRuns.summarizeLive: per agent and live status: count, oldest and its name (ties by id); a wait on a teammate counts as running; finished runs and other agents left out 1`] = `
 [
   [
     {
       "agentId": "00000000-0000-4000-8000-b00000000001",
-      "count": 3,
+      "count": 4,
       "oldestCreatedAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
+      "oldestTitle": "Send the digest",
+      "oldestTriggerKind": "chat",
       "status": "queued",
     },
     {
@@ -2821,6 +2890,18 @@ exports[`scenarios: agents agentRuns.summarizeLive: per agent and live status: c
       "oldestCreatedAt": {
         "$date": "2026-01-01T00:02:00.000Z",
       },
+      "oldestTitle": null,
+      "oldestTriggerKind": "manual",
+      "status": "running",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000002",
+      "count": 1,
+      "oldestCreatedAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "oldestTitle": null,
+      "oldestTriggerKind": "manual",
       "status": "running",
     },
     {
@@ -2829,6 +2910,8 @@ exports[`scenarios: agents agentRuns.summarizeLive: per agent and live status: c
       "oldestCreatedAt": {
         "$date": "2026-01-01T00:06:00.000Z",
       },
+      "oldestTitle": "Book the room",
+      "oldestTriggerKind": "manual",
       "status": "waiting",
     },
   ],
@@ -2868,6 +2951,7 @@ exports[`scenarios: agents agentRuns.updateExecution: only the fields given are 
         "$date": "2026-01-01T00:02:00.000Z",
       },
       "status": "waiting",
+      "title": null,
       "triggerKind": "agent",
       "triggeredBySubject": null,
       "waitingUntil": {
@@ -2893,6 +2977,7 @@ exports[`scenarios: agents agentRuns.updateExecution: only the fields given are 
       "resumedAt": null,
       "startedAt": null,
       "status": "succeeded",
+      "title": "Filed the expense claim",
       "triggerKind": "event",
       "triggeredBySubject": null,
       "waitingUntil": null,
@@ -2920,6 +3005,7 @@ exports[`scenarios: agents agentRuns.updateExecution: only the fields given are 
         "$date": "2026-01-01T00:40:00.000Z",
       },
       "status": "running",
+      "title": null,
       "triggerKind": "manual",
       "triggeredBySubject": null,
       "waitingUntil": {
@@ -4446,6 +4532,10 @@ exports[`scenarios: agents agents.create: creates stale at revision 1; a taken n
     "ownerSubject": "ann",
     "reviewNotes": null,
     "stepsVersion": 1,
+    "teammates": [
+      "00000000-0000-4000-8000-a00000000001",
+      "00000000-0000-4000-8000-a00000000002",
+    ],
     "tools": [
       "a",
       "b",
@@ -4580,6 +4670,7 @@ exports[`scenarios: agents agents.find: by id, owner-scoped when asked; unknown 
       },
     ],
     "stepsVersion": 1,
+    "teammates": [],
     "tools": [
       "jira_search",
       "tool_1",
@@ -4650,16 +4741,31 @@ exports[`scenarios: agents agents.find: by id, owner-scoped when asked; unknown 
 exports[`scenarios: agents agents.findActiveGrant: unexpired grants only; the owner needs none 1`] = `
 [
   {
+    "access": "ask",
+    "changes": "allow",
     "expiresAt": null,
     "id": "00000000-0000-4000-8000-a00000000021",
     "ownerSubject": "bob",
   },
   {
+    "access": "ask",
+    "changes": "deny",
     "expiresAt": {
       "$date": "2099-01-01T00:00:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000022",
     "ownerSubject": "carol",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agents.findAudience: nobody until it is said; another owner's agent and a missing one are null 1`] = `
+[
+  {
+    "groups": [],
+    "subjects": [],
   },
   null,
   null,
@@ -4708,6 +4814,7 @@ exports[`scenarios: agents agents.findRunSettings: the switches as stored, defau
     "enabled": true,
     "guardrails": "never email",
     "name": "alpha",
+    "teammates": [],
   },
   {
     "allowedActions": [],
@@ -4716,6 +4823,7 @@ exports[`scenarios: agents agents.findRunSettings: the switches as stored, defau
     "enabled": false,
     "guardrails": null,
     "name": "Beta",
+    "teammates": [],
   },
   null,
 ]
@@ -4742,6 +4850,7 @@ exports[`scenarios: agents agents.list: newest first, ties by id, with triggers 
       "ownerSubject": "ann",
       "reviewNotes": null,
       "stepsVersion": 1,
+      "teammates": [],
       "tools": [
         "jira_search",
         "tool_2",
@@ -4769,6 +4878,7 @@ exports[`scenarios: agents agents.list: newest first, ties by id, with triggers 
       "ownerSubject": "ann",
       "reviewNotes": null,
       "stepsVersion": 1,
+      "teammates": [],
       "tools": [
         "jira_search",
         "tool_3",
@@ -4800,6 +4910,7 @@ exports[`scenarios: agents agents.list: newest first, ties by id, with triggers 
         },
       ],
       "stepsVersion": 1,
+      "teammates": [],
       "tools": [
         "jira_search",
         "tool_1",
@@ -5086,6 +5197,8 @@ exports[`scenarios: agents agents.listGrants: oldest first with identities, expi
 [
   [
     {
+      "access": "manage",
+      "changes": "ask",
       "createdAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
@@ -5096,6 +5209,8 @@ exports[`scenarios: agents agents.listGrants: oldest first with identities, expi
       "id": "00000000-0000-4000-8000-a00000000025",
     },
     {
+      "access": "manage",
+      "changes": "ask",
       "createdAt": {
         "$date": "2026-01-01T00:07:00.000Z",
       },
@@ -5108,6 +5223,8 @@ exports[`scenarios: agents agents.listGrants: oldest first with identities, expi
       "id": "00000000-0000-4000-8000-a00000000023",
     },
     {
+      "access": "manage",
+      "changes": "ask",
       "createdAt": {
         "$date": "2026-01-01T00:07:00.000Z",
       },
@@ -5197,6 +5314,22 @@ exports[`scenarios: agents agents.listNoteChunks: members of this agent with thi
 ]
 `;
 
+exports[`scenarios: agents agents.listOpenTo: an owner's agents a person is named on or reaches through a group, by name; nobody else's 1`] = `
+[
+  [
+    "alpha",
+    "gamma",
+  ],
+  [
+    "gamma",
+  ],
+  [
+    "beta",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: agents agents.listPlaintextMemory: unsealed rows of every agent by id, paged after an id 1`] = `
 [
   [
@@ -5266,7 +5399,9 @@ exports[`scenarios: agents agents.listSharedWith: unexpired, newest first, with 
 [
   [
     {
+      "access": "ask",
       "agentId": "00000000-0000-4000-8000-a00000000005",
+      "changes": "deny",
       "expiresAt": {
         "$date": "2099-01-01T00:00:00.000Z",
       },
@@ -5275,7 +5410,9 @@ exports[`scenarios: agents agents.listSharedWith: unexpired, newest first, with 
       "ownerSubject": "carol",
     },
     {
+      "access": "ask",
       "agentId": "00000000-0000-4000-8000-a00000000004",
+      "changes": "allow",
       "expiresAt": null,
       "ownerEmail": "bob@example.test",
       "ownerName": null,
@@ -5285,7 +5422,9 @@ exports[`scenarios: agents agents.listSharedWith: unexpired, newest first, with 
   [],
   [
     {
+      "access": "manage",
       "agentId": "00000000-0000-4000-8000-a00000000001",
+      "changes": "ask",
       "expiresAt": {
         "$date": "2099-01-01T00:00:00.000Z",
       },
@@ -5680,6 +5819,23 @@ exports[`scenarios: agents agents.saveMemorySummary: replaces the one summary in
 }
 `;
 
+exports[`scenarios: agents agents.setAudience: one owner's agent, stored sorted and once each; another owner's is false and untouched 1`] = `
+[
+  true,
+  false,
+  {
+    "groups": [
+      "billing",
+      "support",
+    ],
+    "subjects": [
+      "bob",
+      "dee",
+    ],
+  },
+]
+`;
+
 exports[`scenarios: agents agents.setEnabled: any owner's agent, by id; a missing one is null; a read after shows it 1`] = `
 {
   "after": [
@@ -5788,6 +5944,10 @@ exports[`scenarios: agents agents.update: bumps the revision; stale optional; no
         },
       ],
       "stepsVersion": 2,
+      "teammates": [
+        "00000000-0000-4000-8000-a00000000001",
+        "00000000-0000-4000-8000-a00000000002",
+      ],
       "tools": [
         "a",
         "b",
@@ -5814,6 +5974,10 @@ exports[`scenarios: agents agents.update: bumps the revision; stale optional; no
       "ownerSubject": "ann",
       "reviewNotes": null,
       "stepsVersion": 2,
+      "teammates": [
+        "00000000-0000-4000-8000-a00000000001",
+        "00000000-0000-4000-8000-a00000000002",
+      ],
       "tools": [
         "a",
         "b",
@@ -5835,6 +5999,7 @@ exports[`scenarios: agents agents.update: bumps the revision; stale optional; no
       "ownerSubject": "ann",
       "reviewNotes": null,
       "stepsVersion": 1,
+      "teammates": [],
       "tools": [
         "jira_search",
         "tool_3",
@@ -5845,10 +6010,12 @@ exports[`scenarios: agents agents.update: bumps the revision; stale optional; no
 }
 `;
 
-exports[`scenarios: agents agents.upsertGrant: grants, then refreshes the expiry on a second share 1`] = `
+exports[`scenarios: agents agents.upsertGrant: grants, then rewrites the expiry, the kind and the rule on a second share 1`] = `
 [
   [
     {
+      "access": "ask",
+      "changes": "deny",
       "expiresAt": null,
       "granteeEmail": "bob@example.test",
       "granteeName": null,
@@ -5858,6 +6025,8 @@ exports[`scenarios: agents agents.upsertGrant: grants, then refreshes the expiry
   ],
   [
     {
+      "access": "manage",
+      "changes": "ask",
       "createdAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
@@ -5868,6 +6037,8 @@ exports[`scenarios: agents agents.upsertGrant: grants, then refreshes the expiry
       "id": "00000000-0000-4000-8000-a00000000025",
     },
     {
+      "access": "ask",
+      "changes": "allow",
       "createdAt": {
         "$date": "2026-01-01T00:07:00.000Z",
       },
@@ -5880,6 +6051,8 @@ exports[`scenarios: agents agents.upsertGrant: grants, then refreshes the expiry
       "id": "00000000-0000-4000-8000-a00000000023",
     },
     {
+      "access": "manage",
+      "changes": "ask",
       "createdAt": {
         "$date": "2026-01-01T00:07:00.000Z",
       },

@@ -16,7 +16,7 @@ export const CATEGORIES = [
     key: 'mail' as const,
     label: 'Mail',
     hint:
-      'New mail can wake your agents through the "An email arrives" trigger. Messages are read ' +
+      'New mail can wake your bots through the "An email arrives" trigger. Messages are read ' +
       'live as you and are never indexed.',
   },
 ];
@@ -43,9 +43,9 @@ export const initialOutlookPrefs: OutlookPrefsState = { prefs: null, busy: false
 
 export function noticeFor(on: boolean): string {
   return on
-    ? 'New mail will start waking agents with an "An email arrives" trigger within a few minutes. ' +
+    ? 'New mail will start waking bots that watch “An email arrives” within a few minutes. ' +
         'Nothing is indexed.'
-    : 'New mail no longer wakes your agents.';
+    : 'New mail no longer wakes your bots.';
 }
 
 /** The saved choice from GET /api/microsoft/indexing, or null when the answer has none. */

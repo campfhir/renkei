@@ -12,7 +12,7 @@ export type UsageSeries = 'tokens' | 'runs' | 'tools';
 
 export const USAGE_SERIES: { key: UsageSeries; label: string }[] = [
   { key: 'tokens', label: 'Tokens' },
-  { key: 'runs', label: 'Agent runs' },
+  { key: 'runs', label: 'Bot tasks' },
   { key: 'tools', label: 'Tool calls' },
 ];
 
@@ -30,7 +30,7 @@ const TOKEN_SEGMENTS: {
   { key: 'chatTokens', label: 'Chat', className: 'bg-blue-500' },
   { key: 'chatProjectTokens', label: 'Chat projects', className: 'bg-teal-500' },
   { key: 'codeProjectTokens', label: 'Code projects', className: 'bg-amber-500' },
-  { key: 'agentTokens', label: 'Agents', className: 'bg-purple-500' },
+  { key: 'agentTokens', label: 'Bots', className: 'bg-purple-500' },
   // Pink, distinct from the Agents purple; the breakdown's Images row and the leaderboard match.
   { key: 'imageTokens', label: 'Images', className: 'bg-pink-500' },
   // Summaries and picture descriptions the model wrote; green, apart from the rest.
@@ -50,7 +50,7 @@ function legendFor(series: UsageSeries): { label: string; className: string }[] 
     return TOKEN_SEGMENTS.map(({ label, className }) => ({ label, className }));
   if (series === 'runs')
     return [
-      { label: 'Succeeded', className: 'bg-blue-500' },
+      { label: 'Done', className: 'bg-blue-500' },
       { label: 'Failed', className: 'bg-red-500' },
     ];
   return [
@@ -75,7 +75,7 @@ function segmentsOf(bucket: OrgBucket, series: UsageSeries): Segment[] {
   if (series === 'runs') {
     return [
       {
-        label: 'Succeeded',
+        label: 'Done',
         value: Math.max(0, bucket.runs - bucket.failures),
         className: 'bg-blue-500',
       },

@@ -1,10 +1,11 @@
 /**
- * Paging the Agents page, ten at a time: the "In flight" overview
- * (?inflight=) and the agent cards (?page=) page independently, each link
- * keeping the other's place. Pure; the page has every agent in hand
- * already, so a page is a slice, and a page past the end shows the last.
+ * Paging the bots page, ten at a time: "Working now" (?inflight=, the
+ * name the link has always had) and the bot cards (?page=) page
+ * independently, each link keeping the other's place. Pure; the page has
+ * every bot in hand already, so a page is a slice, and a page past the
+ * end shows the last.
  *
- * The cards page as one list — the viewer's own agents, then the ones
+ * The cards page as one list — the viewer's own bots, then the ones
  * shared with them — so the "Shared with you" heading shows on whichever
  * page reaches it.
  */
@@ -45,7 +46,7 @@ export function listPage<T>(
 }
 
 /**
- * Page `requested` of the cards: own agents first, then shared ones, cut
+ * Page `requested` of the cards: own bots first, then shared ones, cut
  * where the page falls — `agents` and `shared` are what this page holds of
  * each.
  */
@@ -65,7 +66,7 @@ export function cardsPage<A, S>(
 }
 
 /**
- * A link to the Agents page at these two pages (page 1 left out of the
+ * A link to the bots page at these two pages (page 1 left out of the
  * URL), landing at `hash` when given, e.g. the cards' anchor.
  */
 export function agentsPageHref(

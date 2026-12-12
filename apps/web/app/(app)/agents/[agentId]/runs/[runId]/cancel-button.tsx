@@ -38,7 +38,7 @@ export default function CancelButton({ agentId, runId }: { agentId: string; runI
         type="button"
         onClick={() => void cancel()}
         disabled={!canPress(state) || pending}
-        title="Stop this run — it will not go any further"
+        title="Stop this task — it will not go any further"
         className={buttonClass('danger', 'sm')}
       >
         {cancelLabel(state)}

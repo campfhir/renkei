@@ -94,7 +94,7 @@ describe('rendering helpers', () => {
     ).toBe('nothing to process');
   });
 
-  it('names the source as the kind of job for a batch, and the agent otherwise', () => {
+  it('names the source as the kind of job for a batch, and the bot otherwise', () => {
     expect(notificationSourceLabel({ kind: 'batch_finished', agentName: null, meta })).toBe(
       'Batch job · Document OCR pipeline'
     );
@@ -102,10 +102,10 @@ describe('rendering helpers', () => {
       'Batch job'
     );
     expect(notificationSourceLabel({ kind: 'run_finished', agentName: 'Sweeper' })).toBe('Sweeper');
-    expect(notificationSourceLabel({ kind: 'act', agentName: null })).toBe('An agent');
+    expect(notificationSourceLabel({ kind: 'act', agentName: null })).toBe('A bot');
   });
 
-  it('names Deployments for a deployment or an application’s health, which no agent is behind', () => {
+  it('names Deployments for a deployment or an application’s health, which no bot is behind', () => {
     expect(notificationSourceLabel({ kind: 'deployment_failed', agentName: null })).toBe(
       'Deployments'
     );

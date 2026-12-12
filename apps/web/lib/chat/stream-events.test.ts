@@ -80,6 +80,27 @@ describe('applyStreamEvent', () => {
     });
   });
 
+  it('gives a tool call its arguments wherever its opening block was streamed', () => {
+    // A dialect with no block positions streams the call at a slot of its
+    // own; the assembled reply then closes it at another.
+    const final = { type: 'tool_use' as const, id: 't', name: 'x', input: { a: 1 } };
+    const state = reduce([
+      start('a', 2),
+      { type: 'block_start', messageId: 'a', index: 0, block: { type: 'text', text: 'Hi' } },
+      {
+        type: 'block_start',
+        messageId: 'a',
+        index: 100,
+        block: { type: 'tool_use', id: 't', name: 'x', input: {} },
+      },
+      { type: 'input_json_delta', messageId: 'a', index: 100, partialJson: '{"a":1}' },
+      { type: 'block_stop', messageId: 'a', index: 1, block: final },
+    ]);
+    const calls = state.messages[0].blocks.filter((block) => block?.type === 'tool_use');
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call).toEqual(final);
+  });
+
   it('keeps the partial JSON, not a lying empty input, when the turn ends before block_stop', () => {
     // A timeout/error/cancel ends the message while a tool call's
     // arguments are still streaming — turn-runner.ts's finalize() emits
@@ -338,7 +359,7 @@ describe('tool permission events', () => {
 });
 
 describe('subagent_progress', () => {
-  it('keeps each sub-agent’s latest state by its delegating call, through a snapshot, until a truncate', () => {
+  it('keeps each helper bot’s latest state by its delegating call, through a snapshot, until a truncate', () => {
     const { applyStreamEvent: apply, initialThreadState: initial } =
       jest.requireActual<typeof import('./stream-events')>('./stream-events');
     let state = initial([], null);

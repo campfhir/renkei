@@ -38,7 +38,7 @@ function fakeMcp(toolNames: string[]): {
 
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 
-maybe('agent notifications', () => {
+maybe('bot notifications', () => {
   jest.setTimeout(20_000);
 
   // Each test notifies a fresh person, so every one starts from an empty
@@ -357,7 +357,7 @@ maybe('agent notifications', () => {
     expect(calls).toHaveLength(0); // But nothing goes out by either channel here.
   });
 
-  it('lets an agent override reach email/WebEx even when the general preference is off', async () => {
+  it('lets a bot override reach email/WebEx even when the general preference is off', async () => {
     const { mcp, toolsByName, calls } = fakeMcp(['outlook_send_mail', 'webex_note_to_self']);
     const notifierWithMcp = createNotifier({
       subject,

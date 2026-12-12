@@ -9,7 +9,7 @@
 
 import type { SubagentRunView } from '@/lib/chat/subagent-runs';
 
-const NOT_RECORDED = 'No such sub-agent run';
+const NOT_RECORDED = 'No such helper bot run';
 
 export interface SubagentModalState {
   run: SubagentRunView | null;
@@ -65,8 +65,8 @@ export function subagentModalReducer(
         queued: false,
         error:
           action.message === NOT_RECORDED
-            ? 'This sub-agent’s run was not recorded — it ran before runs were kept, or its turn was removed.'
-            : (action.message ?? 'The sub-agent’s run could not be read.'),
+            ? 'This helper bot’s run was not recorded — it ran before runs were kept, or its turn was removed.'
+            : (action.message ?? 'The helper bot’s run could not be read.'),
       };
     case 'stopPressed':
       return canStop(state, true) ? { ...state, stop: 'stopping', stopError: null } : state;
@@ -94,7 +94,7 @@ export function canStop(state: SubagentModalState, isOwner: boolean): boolean {
 
 /** What the Stop button says. */
 export function stopLabel(state: SubagentModalState): string {
-  return state.stop === 'idle' ? 'Stop sub-agent' : 'Stopping…';
+  return state.stop === 'idle' ? 'Stop helper bot' : 'Stopping…';
 }
 
 export function statusWord(run: Pick<SubagentRunView, 'status'>): string {

@@ -97,6 +97,30 @@ export {
   type ActApprovalReason,
   type ToolKindHint,
 } from './act-approval';
+export {
+  askerMayChange,
+  askerStanding,
+  outsideFor,
+  ownerDecidesFor,
+  readOnlyAskerText,
+  type AskerStanding,
+  otherAsker,
+  type ShareAccess,
+  type ShareChanges,
+} from './asked-by';
+export {
+  ORGANIZATION_BOT_SUBJECT,
+  deciderOf,
+  isOpenTo,
+  isOrganizationBot,
+  keepsItsOwnNotes,
+  mayHandTo,
+  personAskedFor,
+  spenderOf,
+  type BotAsker,
+  type BotAudience,
+  type RunOwnership,
+} from './organization-bot';
 export { UNTRUSTED_RULE, UNTRUSTED_TAG, unfenceUntrusted, untrustedBlock } from './untrusted';
 export {
   computeNextRun,
@@ -194,6 +218,13 @@ export {
   askedQuestionsOf,
   type AskedQuestions,
 } from './ask-questions';
+
+export {
+  TASK_TITLE_MAX_CHARS,
+  cleanTaskTitle,
+  taskTitleOf,
+  type TaskTitleInput,
+} from './task-title';
 
 export {
   RUN_COMPACTION_SYSTEM,

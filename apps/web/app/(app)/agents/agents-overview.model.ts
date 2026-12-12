@@ -1,17 +1,26 @@
 /**
- * The agents page's "In flight" overview: for every agent the viewer can
- * see, what it has queued, running and waiting right now, and whether any
- * of it looks stuck. A pure projection of the agents and their live-run
- * counts (runs-view.ts listLiveRunCounts); the page passes the clock in.
+ * What the bots page says about work under way: for every bot the viewer
+ * can see, what it has up next, is working on and has waiting right now,
+ * and whether any of it looks stuck. From that come the page's two top
+ * pieces: the "Waiting for you" strip (one line per bot with a task that
+ * waits on a person's go-ahead) and "Working now" (only the bots with
+ * something live, the ones needing attention first). A bot with one task
+ * in a state says that task by name when it has one ("Working on “Reply
+ * to Acme”"); with several, or one nothing has named, it counts them. A
+ * pure projection of
+ * the bots and their live-run counts (runs-view.ts listLiveRunCounts); the
+ * page passes the clock in.
  *
- * Stuck means a run has sat queued or running longer than STUCK_AFTER_MS —
- * the stuck-run janitor's horizon (worker-agents/maintenance.ts): a healthy
- * agent's run has started and finished well inside it. A waiting run is
- * not stuck, it is waiting on the owner (an approval or a question), so it
- * reads "needs you" instead.
+ * Stuck means a task has sat up next or being worked on longer than
+ * STUCK_AFTER_MS — the stuck-run janitor's horizon
+ * (worker-agents/maintenance.ts): a healthy bot's task has started and
+ * finished well inside it. A waiting task is not stuck, it is waiting on
+ * a person (an approval or a question), so it reads "waiting for you"
+ * instead.
  */
 
 import type { LiveRunCount } from '@/lib/agents/runs-view';
+import { taskCount } from '@/lib/bots/task-words';
 
 // The same horizon halting a run uses (lib/agents/stuck.ts).
 import { STUCK_AFTER_MS } from '@/lib/agents/stuck';
@@ -36,21 +45,42 @@ export interface OverviewRow {
   running: number;
   waiting: number;
   state: OverviewState;
-  /** What it has in flight, in words: "3 queued · 1 running", or "Nothing in flight". */
-  inFlight: string;
-  /** How long the oldest live run has existed ("2 d"), or null when idle. */
+  /**
+   * What it is doing, in words: "Working on 1 task · 2 up next", or
+   * "Free" when it has nothing live.
+   */
+  doing: string;
+  /** The name of its one waiting task, when it has exactly one and it is named. */
+  waitingName: string | null;
+  /** How long its oldest live task has existed ("2 d"), or null when idle. */
   oldestAge: string | null;
-  /** The runs list to open, filtered to what the state is about. */
+  /** The task list to open, filtered to what the state is about. */
+  href: string;
+}
+
+/** One line of the "Waiting for you" strip: a bot and what it waits for. */
+export interface WaitingLine {
+  agentId: string;
+  name: string;
+  /**
+   * What follows the name: "needs your go-ahead on 2 tasks", or on the
+   * one task by name, "needs your go-ahead on “Chase the invoice”".
+   */
+  needs: string;
+  /** The bot's waiting tasks. */
   href: string;
 }
 
 export interface Overview {
+  /** Every bot, the ones needing attention first. */
   rows: OverviewRow[];
-  /** Agents with something stuck. */
+  /** Only the bots with something live: what "Working now" lists. */
+  working: OverviewRow[];
+  /** Bots with something stuck. */
   stuck: number;
-  /** Agents with a run waiting on the viewer. */
+  /** Bots with a task waiting on the viewer. */
   needsYou: number;
-  /** Live runs across every agent. */
+  /** Live tasks across every bot. */
   live: number;
 }
 
@@ -65,6 +95,15 @@ export function ageWords(ms: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 48) return `${hours} h`;
   return `${Math.floor(hours / 24)} d`;
+}
+
+/**
+ * The name of the one task these counts stand for: only when there is
+ * exactly one (the oldest is then that one) and something has named it.
+ */
+function onlyTaskName(count: LiveRunCount | undefined): string | null {
+  if (!count || count.count !== 1) return null;
+  return count.oldestTitle?.trim() || null;
 }
 
 function rowFor(agent: OverviewAgent, counts: LiveRunCount[], nowMs: number): OverviewRow {
@@ -86,17 +125,19 @@ function rowFor(agent: OverviewAgent, counts: LiveRunCount[], nowMs: number): Ov
           ? 'busy'
           : 'idle';
 
+  // What it is on first, then what is behind that, then what waits on a person.
+  const runningName = onlyTaskName(running);
   const parts = [
-    queued ? `${queued.count} queued` : null,
-    running ? `${running.count} running` : null,
-    waiting ? `${waiting.count} waiting` : null,
+    running ? `Working on ${runningName ? `“${runningName}”` : taskCount(running.count)}` : null,
+    queued ? `${queued.count} up next` : null,
+    waiting ? `${waiting.count} waiting for you` : null,
   ].filter((part): part is string => part !== null);
 
   const ages = [ageOf(queued), ageOf(running), ageOf(waiting)].filter(
     (age): age is number => age !== null
   );
   const runs = `/agents/${agent.id}/runs`;
-  // Open the runs behind the state: the stuck ones (the Stuck quick filter,
+  // Open the tasks behind the state: the stuck ones (the Stuck quick filter,
   // run-views.ts), or the waiting ones.
   const href =
     state === 'stuck'
@@ -114,15 +155,17 @@ function rowFor(agent: OverviewAgent, counts: LiveRunCount[], nowMs: number): Ov
     running: running?.count ?? 0,
     waiting: waiting?.count ?? 0,
     state,
-    inFlight: parts.length > 0 ? parts.join(' · ') : 'Nothing in flight',
+    doing: parts.length > 0 ? parts.join(' · ') : 'Free',
+    waitingName: onlyTaskName(waiting),
     oldestAge: ages.length > 0 ? ageWords(Math.max(...ages)) : null,
     href,
   };
 }
 
 /**
- * One row per agent, the ones needing attention first — stuck, then
+ * One row per bot, the ones needing attention first — stuck, then
  * waiting on the viewer, then busy, then idle — and by name within each.
+ * `working` is the same rows without the idle ones.
  */
 export function overviewOf(
   agents: readonly OverviewAgent[],
@@ -145,19 +188,43 @@ export function overviewOf(
     );
   return {
     rows,
+    working: rows.filter((row) => row.state !== 'idle'),
     stuck: rows.filter((row) => row.state === 'stuck').length,
     needsYou: rows.filter((row) => row.state === 'needs-you').length,
     live: rows.reduce((sum, row) => sum + row.queued + row.running + row.waiting, 0),
   };
 }
 
-/** The line under the heading: what needs attention, or that nothing does. */
+/**
+ * The line beside "Working now": how much is under way and what needs
+ * attention, or that nobody is working.
+ */
 export function overviewHeadline(overview: Overview): string {
-  if (overview.live === 0) return 'Nothing in flight right now.';
+  if (overview.live === 0) return 'Nobody is working on anything right now.';
   const parts = [
-    overview.stuck > 0 ? `${overview.stuck} stuck` : null,
-    overview.needsYou > 0 ? `${overview.needsYou} waiting on you` : null,
+    overview.stuck > 0 ? `${overview.stuck} ${overview.stuck === 1 ? 'bot' : 'bots'} stuck` : null,
+    overview.needsYou > 0 ? `${overview.needsYou} waiting for you` : null,
   ].filter((part): part is string => part !== null);
-  const runs = `${overview.live} run${overview.live === 1 ? '' : 's'} in flight`;
-  return parts.length > 0 ? `${runs} — ${parts.join(', ')}.` : `${runs}.`;
+  const tasks = `${taskCount(overview.live)} under way`;
+  return parts.length > 0 ? `${tasks} — ${parts.join(', ')}.` : `${tasks}.`;
+}
+
+/**
+ * The "Waiting for you" strip: one line per bot that has a task waiting
+ * on a go-ahead, in the overview's order, each opening that bot's waiting
+ * tasks. A stuck bot with a task waiting is on it too: being stuck does
+ * not answer the question it asked. Empty when nothing waits, and the
+ * page then draws no strip at all.
+ */
+export function waitingLines(overview: Overview): WaitingLine[] {
+  return overview.rows
+    .filter((row) => row.waiting > 0)
+    .map((row) => ({
+      agentId: row.agentId,
+      name: row.name,
+      needs: `needs your go-ahead on ${
+        row.waitingName ? `“${row.waitingName}”` : taskCount(row.waiting)
+      }`,
+      href: `/agents/${row.agentId}/runs?status=waiting`,
+    }));
 }

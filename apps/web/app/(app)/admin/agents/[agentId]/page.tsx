@@ -45,20 +45,20 @@ export default async function AdminAgentDetailPage({
   return (
     <div className="max-w-3xl">
       <div className="mb-1 flex flex-wrap items-center gap-3">
-        <BackLink href={`/admin/agents`} label="Agent oversight" />
+        <BackLink href={`/admin/agents`} label="Bot oversight" />
         <h1 className="text-xl font-bold">{agent.name}</h1>
         <AdminAgentToggle agentId={agent.id} enabled={agent.enabled} />
         <Link
           href={`/admin/agents/${agent.id}/runs`}
           className="ml-auto text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
         >
-          Run history
+          Task history
         </Link>
       </div>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
         Owner: {agent.ownerEmail ?? agent.ownerSubject}
         {' · '}
-        Last run: {agent.lastRunAt ? <LocalTime at={agent.lastRunAt} /> : <span>never</span>}
+        Last task: {agent.lastRunAt ? <LocalTime at={agent.lastRunAt} /> : <span>never</span>}
       </p>
 
       {agent.description ? (

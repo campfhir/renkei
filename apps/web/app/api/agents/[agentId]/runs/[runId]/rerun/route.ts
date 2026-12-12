@@ -92,7 +92,7 @@ export async function POST(
     if (inProgress) {
       return NextResponse.json(
         {
-          error: `A run of this agent is already ${inProgress.status}.`,
+          error: `A run of this bot is already ${inProgress.status}.`,
           code: 'already-in-progress',
           runId: inProgress.id,
           status: inProgress.status,
@@ -123,6 +123,8 @@ export async function POST(
       triggerKind: 'manual',
       triggeredBySubject: session.subject,
       ...(initialState ? { initialState } : {}),
+      // The same task again keeps its name, whoever or whatever gave it.
+      ...(run.title ? { title: run.title } : {}),
     },
     { log: (message, meta) => logger.debug(message, meta) }
   );
@@ -131,7 +133,7 @@ export async function POST(
       created.err.type === 'DAILY_RUN_CAP'
         ? 'This organization has reached its daily run limit.'
         : created.err.type === 'TOKEN_LIMIT'
-          ? (created.err.message ?? "This agent's owner has reached their token limit.")
+          ? (created.err.message ?? "This bot's owner has reached their token limit.")
           : created.err.type === 'QUEUE_ERROR'
             ? 'The run could not be queued — try again shortly.'
             : 'The run could not be started.';

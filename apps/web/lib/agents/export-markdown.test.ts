@@ -45,7 +45,7 @@ describe('agentMarkdown', () => {
     );
   });
 
-  it('drops the guardrails block when the agent has none', () => {
+  it('drops the guardrails block when the bot has none', () => {
     expect(agentMarkdown({ ...agent, guardrails: null })).not.toContain('Standing guardrails');
   });
 });

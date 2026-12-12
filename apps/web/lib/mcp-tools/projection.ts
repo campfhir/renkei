@@ -47,6 +47,8 @@ export function buildProjection(input: {
       hiddenCapabilities: [],
       roles: input.roles,
       allowedConnectors: input.audience.allowedConnectors,
+      // An organization account's ceiling: reading only, where it says so.
+      readOnlyConnectors: input.availability.readOnlyConnectors ?? [],
     }
   );
 }

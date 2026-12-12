@@ -39,7 +39,7 @@ export default async function AuditPage(): Promise<React.ReactNode> {
     <div className="max-w-3xl">
       <h1 className="mb-1 text-xl font-bold">Audit</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-        Platform actions in this organization: sign-ins, connector changes and agent changes. Tool
+        Platform actions in this organization: sign-ins, connector changes and bot changes. Tool
         usage lives on the Tools page. Showing the latest {events.length} events.
       </p>
 
@@ -48,7 +48,7 @@ export default async function AuditPage(): Promise<React.ReactNode> {
           <div
             className={`${cardClass('lg')} text-center text-sm text-gray-600 dark:text-gray-400`}
           >
-            Nothing yet — events appear as people sign in, connect accounts and build agents.
+            Nothing yet — events appear as people sign in, connect accounts and build bots.
           </div>
         ) : (
           <AuditList events={events} />

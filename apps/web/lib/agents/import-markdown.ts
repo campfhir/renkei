@@ -28,7 +28,7 @@ export function extractAgentDefinition(
       error:
         'No definition block found. Import takes a document exported by "Copy as Markdown" — ' +
         'it ends with a ```json renkei-agent fenced block. For plain prose, draft a new ' +
-        'agent from the description instead.',
+        'bot from the description instead.',
     };
   }
   // The LAST block wins: the exporter writes exactly one, at the end, and

@@ -27,17 +27,17 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
       },
       {
         id: 'workspace',
-        title: 'The workspace',
+        title: 'Where you work',
         target: 'nav-workspace',
         placement: 'right',
-        body: 'Agents are step-by-step helpers you draft yourself. Knowledge searches what Renkei has indexed for you, and Files browses the shares you have connected.',
+        body: 'Bots are step-by-step helpers you draft yourself. The Library holds what Renkei can read for you: Knowledge to search, Artifacts you upload or chats make, and Files on the shares you have connected.',
       },
       {
         id: 'chat',
-        title: 'Chat with your tools',
+        title: 'Your chats',
         target: 'nav-chat',
         placement: 'right',
-        body: 'Start a chat to ask questions and get things done across your connectors. Projects group chats, prompt libraries hold reusable prompts, and Memory keeps what the assistant has learned about you.',
+        body: 'New chat starts one, and your recent chats are listed here. Projects group chats; prompt libraries and Memory, what the assistant has learned about you, are behind your avatar.',
       },
       {
         id: 'account',

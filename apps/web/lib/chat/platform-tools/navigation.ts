@@ -40,9 +40,9 @@ export const APP_PAGES: readonly AppPage[] = [
     keywords: 'dashboard start feed inbox',
   },
   {
-    title: 'Agents',
+    title: 'Bots',
     href: '/agents',
-    about: 'The agents this person owns or can use.',
+    about: 'The bots this person owns or can use.',
     keywords: 'automation runs schedule',
   },
   {
@@ -131,7 +131,7 @@ export const APP_PAGES: readonly AppPage[] = [
     title: 'Preferences',
     href: '/preferences',
     about:
-      'Appearance, voice, models, chats, tool permissions, high-risk tools for agents and code projects, notifications, security and your data — one section each.',
+      'Appearance, voice, models, chats, tool permissions, high-risk tools for bots and code projects, notifications, security and your data — one section each.',
     keywords: 'settings options theme',
   },
   {

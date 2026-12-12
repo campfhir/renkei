@@ -22,9 +22,12 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 // Mirrors @renkei/settings' ACT_APPROVAL_POLICIES, kept local for the same
 // reason; the labels are this page's words for each value.
 export const ACT_APPROVAL_POLICIES = [
-  { value: 'externally_triggered', label: 'Runs started by an event or webhook' },
-  { value: 'all', label: 'Every run' },
-  { value: 'off', label: 'No run (auto-accept is always honored)' },
+  {
+    value: 'externally_triggered',
+    label: 'Tasks started by something a bot watches or by another system',
+  },
+  { value: 'all', label: 'Every task' },
+  { value: 'off', label: 'No task (auto-accept is always honored)' },
 ] as const;
 export type ActApprovalPolicy = (typeof ACT_APPROVAL_POLICIES)[number]['value'];
 

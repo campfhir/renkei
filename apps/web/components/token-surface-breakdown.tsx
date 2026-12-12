@@ -13,7 +13,7 @@ const SURFACES: { key: keyof OrgTokenTotals; label: string; className: string }[
   { key: 'chat', label: 'Chat', className: 'bg-blue-500' },
   { key: 'chatProjects', label: 'Chat projects', className: 'bg-teal-500' },
   { key: 'codeProjects', label: 'Code projects', className: 'bg-amber-500' },
-  { key: 'agents', label: 'Agents', className: 'bg-purple-500' },
+  { key: 'agents', label: 'Bots', className: 'bg-purple-500' },
   // What image generation models billed; pink — distinct from the Agents purple — like the Images leaderboard and chart segment.
   { key: 'images', label: 'Images', className: 'bg-pink-500' },
   // What the model billed to summarize uploaded files and describe their pictures; green, distinct from the rest.

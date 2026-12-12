@@ -94,7 +94,7 @@ export function keySectionReducer(
         busy: false,
         failure:
           action.need === 'extend'
-            ? 'This device does not hold your key, so it cannot extend your agents.'
+            ? 'This device does not hold your key, so it cannot extend your bots.'
             : 'This device does not hold your key, so it cannot share it.',
       };
     case 'sent':
@@ -105,14 +105,14 @@ export function keySectionReducer(
       return {
         ...state,
         busy: false,
-        notice: `Your agents can run until ${whenText(new Date(action.now + action.days * DAY_MS).toISOString())}. Signing in extends this.`,
+        notice: `Your bots can run until ${whenText(new Date(action.now + action.days * DAY_MS).toISOString())}. Signing in extends this.`,
       };
     case 'pause-answered':
       return action.answer.ok
         ? {
             ...state,
             busy: false,
-            notice: 'Your agents are paused. They run again after your next sign-in.',
+            notice: 'Your bots are paused. They run again after your next sign-in.',
           }
         : { ...state, busy: false, failure: action.answer.failure.error };
     case 'rotate-asked':
@@ -159,8 +159,8 @@ export function automationOn(status: KeyStatusView): boolean {
 /** The line under "Your agents". */
 export function automationText(status: KeyStatusView): string {
   return automationOn(status)
-    ? `Your agents can run until ${whenText(status.automationUntil)}. Signing in extends this.`
-    : 'Your agents are paused until your next sign-in.';
+    ? `Your bots can run until ${whenText(status.automationUntil)}. Signing in extends this.`
+    : 'Your bots are paused until your next sign-in.';
 }
 
 /** The window can change unless something is in flight or this device is known not to hold the key. */

@@ -145,7 +145,7 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
           </p>
 
           <div className="mt-4 space-y-1 text-sm" data-testid="encryption-key-automation">
-            <p className="font-medium">Your agents</p>
+            <p className="font-medium">Your bots</p>
             <p className="text-gray-600 dark:text-gray-400" data-testid="encryption-key-state">
               {automationText(status)}
             </p>
@@ -174,7 +174,7 @@ export default function EncryptionKeySection({ initial }: { initial: KeyStatusVi
                   data-testid="encryption-key-pause"
                   onClick={() => void pauseAutomation()}
                 >
-                  Pause my agents now
+                  Pause my bots now
                 </button>
               ) : null}
             </div>

@@ -148,7 +148,7 @@ async function callerOf(context: UsageContext) {
   return {
     ...actorFields(actor),
     ...(agent ? agentFields(agent) : {}),
-    caller: agent ? `agent "${agent.agentName}" of ${agent.owner.label}` : actor.label,
+    caller: agent ? `bot "${agent.agentName}" of ${agent.owner.label}` : actor.label,
   };
 }
 

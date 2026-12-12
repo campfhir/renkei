@@ -46,8 +46,8 @@ export type TriggerPatchResult =
 /** The ids a caller could have meant, so a typo answers itself. */
 function knownIds(triggers: TriggerPayload[]): string {
   const named = triggers.filter((trigger) => trigger.id !== undefined);
-  if (named.length === 0) return 'this agent has no triggers yet';
-  return `this agent's triggers are ${named
+  if (named.length === 0) return 'this bot has no triggers yet';
+  return `this bot's triggers are ${named
     .map((trigger) => `"${trigger.id}" (${trigger.draft.kind})`)
     .join(', ')}`;
 }

@@ -31,7 +31,7 @@ export async function POST(
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (!access.viewerIsOwner) {
-    return NextResponse.json({ error: 'Only the owner can revise this agent.' }, { status: 403 });
+    return NextResponse.json({ error: 'Only the owner can revise this bot.' }, { status: 403 });
   }
   const agent = access.agent;
 
@@ -54,7 +54,7 @@ export async function POST(
   }
 
   const text = [
-    `Revise this agent to fix the problems below. Keep every part of the instructions the edits do not mention exactly as it is.`,
+    `Revise this bot to fix the problems below. Keep every part of the instructions the edits do not mention exactly as it is.`,
     '',
     brief,
   ].join('\n');

@@ -76,7 +76,7 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
       {limits.exempt ? (
         <p className="text-sm text-gray-600 dark:text-gray-400">
           No token limit applies to you. You have used {formatTokens(limits.week.used)} this week
-          and {formatTokens(limits.month.used)} this month, your agents included.
+          and {formatTokens(limits.month.used)} this month, your bots included.
         </p>
       ) : (
         <>
@@ -85,8 +85,8 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
               role="status"
               className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300"
             >
-              You have reached a token limit. New chat turns and agent runs wait until it resets; an
-              operator can grant a boost.
+              You have reached a token limit. New chat turns and bots’ tasks wait until it resets;
+              an operator can grant a boost.
             </p>
           )}
           <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -144,7 +144,7 @@ export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) 
             </div>
           )}
           <p className="mt-3 text-xs text-gray-500">
-            Counts your chats and your agents together, input and output tokens. A turn or run
+            Counts your chats and your bots together, input and output tokens. A turn or task
             already going always finishes.
           </p>
         </>

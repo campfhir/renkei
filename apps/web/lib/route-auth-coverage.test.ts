@@ -60,10 +60,10 @@ const NON_SESSION_AUTH: Record<string, string> = {
   'api/logs/register/route.ts': 'same LOG_SHIP_API_KEY bearer gate (trust on first use)',
   'api/mcp/[transport]/route.ts': 'MCP access-token bearer (resolveAccessToken)',
   'api/agents/draft/[draftId]/run/route.ts':
-    'agent-worker bearer (resolveAccessToken, application "agent"); the token names the ' +
+    'agent-worker bearer (resolveAccessToken, application "bot"); the token names the ' +
     'subject the draft is built for, and the row is read under that subject',
   'api/agents/optimize/[optimizationId]/run/route.ts':
-    'agent-worker bearer (resolveAccessToken, application "agent"); the token names the ' +
+    'agent-worker bearer (resolveAccessToken, application "bot"); the token names the ' +
     'owner whose run history the analysis may read, and the row is read under that subject',
   'api/mcp/oauth/token/route.ts': 'OAuth token endpoint: client secret + PKCE code_verifier',
   'api/cli/sign-ins/[signInId]/claim/route.ts':
@@ -155,6 +155,7 @@ const PUBLIC: Record<string, string> = {
  */
 const REDIRECT_ONLY: Record<string, string> = {
   '(app)/home/page.tsx': 'redirects to /',
+  '(app)/library/page.tsx': 'redirects to /knowledge, the first of the Library’s pages',
   '(app)/admin/grants/page.tsx': 'redirects to /admin/access',
   '(app)/code/[projectId]/pipelines/page.tsx': 'redirects to /code/[projectId]/environments',
   '(app)/code/[projectId]/actions/page.tsx': 'redirects to /code/[projectId]/environments',

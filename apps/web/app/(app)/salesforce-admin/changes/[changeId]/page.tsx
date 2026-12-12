@@ -179,8 +179,8 @@ export default async function SalesforceAdminChangePage({
           {requesterName}
           {change.agentId
             ? agentName
-              ? `, through ${isOwner ? 'your' : 'their'} agent “${agentName}”`
-              : `, through ${isOwner ? 'one of your agents' : 'an agent'}`
+              ? `, through ${isOwner ? 'your' : 'their'} bot “${agentName}”`
+              : `, through ${isOwner ? 'one of your bots' : 'a bot'}`
             : ''}
           .
         </p>

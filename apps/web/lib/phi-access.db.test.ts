@@ -24,7 +24,7 @@ maybe('phi_access_events', () => {
     await closeDataStore();
   });
 
-  it("records a person's read with ids only, and an agent's with the run it belongs to", async () => {
+  it("records a person's read with ids only, and a bot's with the run it belongs to", async () => {
     const runId = randomUUID();
     const agentId = randomUUID();
     expect(

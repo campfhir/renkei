@@ -28,6 +28,9 @@ import type { Json } from '@renkei/db';
 import {
   ACTION_RESULT_CHARS,
   clipActionResult,
+  otherAsker,
+  deciderOf,
+  personAskedFor,
   parseStoredActions,
   parseStoredResults,
   type ActionResult,
@@ -180,19 +183,27 @@ export function createActionsHandler(deps: ActionsDeps) {
       // before its owner narrowed them is refused like any other call.
       const keptTo =
         (await store().agents.findRunSettings(batch.agentId))?.connectorInstances ?? [];
+      const asked = {
+        ownerSubject: batch.ownerSubject,
+        triggeredBySubject: batch.runTriggeredBySubject,
+      };
       const token = await mint({
         subject: batch.ownerSubject,
         agentId: batch.agentId,
         ttlSeconds: TOKEN_TTL_SECONDS,
         tools: [...new Set([...actions.map((action) => action.tool), ...NOTIFIER_TOOLS])],
         ...(keptTo.length > 0 ? { connectorInstances: keptTo } : {}),
+        // Who the task was for: the gateway offers an organization's
+        // account to this token only if that person may use it too.
+        askedBy:
+          personAskedFor(asked) ?? otherAsker({ ...asked, triggerKind: batch.runTriggerKind }),
       });
       try {
         const mcp = createClient(token, deps.webBaseUrl, batch.runId);
         await mcp.initialize();
         const toolsByName = new Map((await mcp.listTools()).map((tool) => [tool.name, tool]));
         const notifier = await notifierFor({
-          subject: batch.ownerSubject,
+          subject: deciderOf(asked),
           agentId: batch.agentId,
           agentName: batch.agentName,
           runId: batch.runId,
@@ -224,7 +235,7 @@ export function createActionsHandler(deps: ActionsDeps) {
             results.push({
               tool: action.tool,
               outcome: 'failed',
-              text: `The tool "${action.tool}" is not available to the agent's owner right now.`,
+              text: `The tool "${action.tool}" is not available to the bot's owner right now.`,
               durationMs: 0,
             });
             await saveResults();

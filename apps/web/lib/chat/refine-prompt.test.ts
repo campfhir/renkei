@@ -241,7 +241,7 @@ describe('the pass', () => {
   it('points an operator at the model settings when the credentials are refused', async () => {
     complete.mockResolvedValueOnce({ ok: false, err: { type: 'auth', message: 'no' } });
     const outcome = await refinePrompt('alice', INPUT, null);
-    expect(outcome.ok === false && outcome.error).toMatch(/Agent models/);
+    expect(outcome.ok === false && outcome.error).toMatch(/Bot models/);
   });
 
   it('says so when the reply cannot be read', async () => {

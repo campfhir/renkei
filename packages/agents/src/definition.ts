@@ -33,18 +33,18 @@ import { validateTriggerDrafts, type TriggerDraft } from './triggers';
  * prompt asks the model to fill in.
  */
 export const INSTRUCTION_SECTIONS: readonly { heading: string; asks: string }[] = [
-  { heading: 'Goal', asks: 'What outcome this agent exists to produce, in one or two sentences.' },
+  { heading: 'Goal', asks: 'What outcome this bot exists to produce, in one or two sentences.' },
   {
     heading: 'Context',
     asks:
-      'What the agent starts from — what triggers it and what that input contains — and any ' +
+      'What the bot starts from — what triggers it and what that input contains — and any ' +
       'background it needs (who is involved, which systems are the source of truth).',
   },
   {
     heading: 'Approach',
     asks:
       'The suggested way to get there as a short numbered list. A guide, not a script: the ' +
-      'agent may reorder, skip or retry as the situation calls for.',
+      'bot may reorder, skip or retry as the situation calls for.',
   },
   {
     heading: 'Tools',
@@ -53,12 +53,12 @@ export const INSTRUCTION_SECTIONS: readonly { heading: string; asks: string }[] 
   {
     heading: 'Actions',
     asks:
-      'The changes the agent may propose (tickets, messages, updates) and what each should ' +
+      'The changes the bot may propose (tickets, messages, updates) and what each should ' +
       'contain. These are staged for acceptance, never made directly.',
   },
   {
     heading: 'Done when',
-    asks: 'How the agent knows the goal is met — and when there is nothing to do at all.',
+    asks: 'How the bot knows the goal is met — and when there is nothing to do at all.',
   },
   {
     heading: 'Rules',
@@ -133,7 +133,11 @@ export interface AgentDraft {
   instructions: string;
   tools: string[];
   triggers: TriggerDraft[];
-  /** Wanting the agent on; enabling requires at least one trigger. */
+  /**
+   * Wanting the agent on. No trigger is needed for that: an agent that is
+   * on with none starts nothing by itself, and is asked in a chat or run
+   * by hand.
+   */
   enabled: boolean;
   /** Org-configured model override; null = org default. */
   llmModelId: string | null;
@@ -142,7 +146,12 @@ export interface AgentDraft {
    * binding over the instructions where the two conflict. Null = none.
    */
   guardrails: string | null;
-  /** Unlocks the free `ask_person` tool: the agent may pause to ask its owner. */
+  /**
+   * Whether the agent may pause to ask its owner (the free `ask_person`
+   * tool). Every bot may: this was a choice once, is stored as true by
+   * every save, and is read by nothing. It stays for the rows and files
+   * that still carry it.
+   */
   canAskQuestions: boolean;
   /**
    * The actions (act tool names, from `tools`) a staged batch may carry
@@ -160,6 +169,14 @@ export interface AgentDraft {
    * left whole; absent or empty is every one its owner is connected to.
    */
   connectorInstances?: string[];
+  /**
+   * The owner's other bots this one works with, by id: the ones it is told
+   * about at the start of a task and may hand part of the task to. Naming
+   * them is the owner's consent — a bot never reaches one it was not given.
+   * Absent or empty is none: it works alone unless a chat puts it beside
+   * others.
+   */
+  teammates?: string[];
 }
 
 export interface ValidationIssue {
@@ -185,7 +202,8 @@ export function normalizeAgentDraft(draft: AgentDraft): AgentDraft {
     instructions: draft.instructions.trimEnd(),
     tools: [...new Set(draft.tools.map((tool) => tool.trim()).filter(Boolean))],
     guardrails,
-    canAskQuestions: draft.canAskQuestions === true,
+    // Every bot may ask: nothing switches it off any more (see `AgentDraft`).
+    canAskQuestions: true,
     // Only tools the agent has: an allowed action it was later stripped of means nothing.
     allowedActions: [
       ...new Set((draft.allowedActions ?? []).map((tool) => tool.trim()).filter(Boolean)),
@@ -195,6 +213,7 @@ export function normalizeAgentDraft(draft: AgentDraft): AgentDraft {
     connectorInstances: [
       ...new Set((draft.connectorInstances ?? []).map((key) => key.trim()).filter(Boolean)),
     ].sort(),
+    teammates: [...new Set((draft.teammates ?? []).map((id) => id.trim()).filter(Boolean))].sort(),
   };
 }
 
@@ -214,7 +233,7 @@ export function validateAgentDraft(
   const available = new Map(tools.map((tool) => [tool.name, tool]));
 
   if (draft.name.trim().length === 0) {
-    issues.push({ path: 'name', message: 'Give the agent a name.' });
+    issues.push({ path: 'name', message: 'Give the bot a name.' });
   }
   if (draft.name.trim().length > 200) {
     issues.push({ path: 'name', message: 'Keep the name under 200 characters.' });
@@ -222,7 +241,7 @@ export function validateAgentDraft(
   if (!instructionsHaveContent(draft.instructions)) {
     issues.push({
       path: 'instructions',
-      message: 'Write the instructions — what the agent should achieve and how.',
+      message: 'Write the instructions — what the bot should achieve and how.',
     });
   }
   if (draft.instructions.length > MAX_INSTRUCTIONS_CHARS) {
@@ -248,12 +267,12 @@ export function validateAgentDraft(
     if (!tool) {
       issues.push({
         path: `tools.${index}`,
-        message: `The tool "${name}" is not available to this agent's owner — remove it or connect the account it needs.`,
+        message: `The tool "${name}" is not available to this bot's owner — remove it or connect the account it needs.`,
       });
     } else if (tool.appOnly) {
       issues.push({
         path: `tools.${index}`,
-        message: `The tool "${name}" only works inside the app and cannot be given to an agent.`,
+        message: `The tool "${name}" only works inside the app and cannot be given to a bot.`,
       });
     }
   });
@@ -264,12 +283,6 @@ export function validateAgentDraft(
       message: issue.message,
     }))
   );
-  if (draft.enabled && draft.triggers.length === 0) {
-    issues.push({
-      path: 'triggers',
-      message: 'Add at least one trigger before turning the agent on.',
-    });
-  }
   return issues;
 }
 

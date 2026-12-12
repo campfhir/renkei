@@ -50,7 +50,7 @@ import {
   draftRequestOf,
   draftStatus,
   hasSection,
-  initBuilder,
+  initBuilderFor,
   instructionIssuesOf,
   issuesAt as issuesAtOf,
   isUsableDraft,
@@ -59,6 +59,7 @@ import {
   saveLabel,
   saveRequestOf,
   saveSummary as saveSummaryOf,
+  offersEventWatches,
   selectedTriggerOf,
   shownIssues,
   triggerValuesOf,
@@ -85,6 +86,8 @@ export interface AgentBuilderProps {
   lockedTools: string[];
   /** Present in edit mode. */
   existing?: StoredAgent;
+  /** The bot is, or will be, the organization's own (an admin's page). */
+  organization?: boolean;
 }
 
 /** The zone a drafted schedule with none stated is read in: the person's own. */
@@ -102,13 +105,14 @@ export function AgentBuilder({
   actApprovalPolicy,
   lockedTools,
   existing,
+  organization,
 }: AgentBuilderProps) {
   const router = useRouter();
   // The builder's tour targets (lib/coach-marks/tours/workspace.ts).
   const nameAnchor = useCoachAnchor('builder-name');
   const canvasAnchor = useCoachAnchor('builder-canvas');
   const saveAnchor = useCoachAnchor('builder-save');
-  const [state, dispatch] = useReducer(builderReducer, existing, initBuilder);
+  const [state, dispatch] = useReducer(builderReducer, { existing, organization }, initBuilderFor);
   const {
     agentId,
     enabled,
@@ -320,9 +324,10 @@ export function AgentBuilder({
   const editorPanels = (
     <>
       {selection?.type === 'new-trigger' ? (
-        <EditorPanel title="Add a trigger" onClose={() => dispatch({ type: 'panelClosed' })}>
+        <EditorPanel title="Add a watch" onClose={() => dispatch({ type: 'panelClosed' })}>
           <TriggerChooser
             otherAgents={otherAgents}
+            events={offersEventWatches(state)}
             onChoose={(draftTrigger) => dispatch({ type: 'triggerChosen', draft: draftTrigger })}
           />
         </EditorPanel>
@@ -334,7 +339,7 @@ export function AgentBuilder({
           onClose={() => dispatch({ type: 'panelClosed' })}
           headerAction={
             <RemoveButton
-              label="Remove trigger"
+              label="Remove watch"
               onClick={() => dispatch({ type: 'triggerRemoved' })}
             />
           }
@@ -384,14 +389,14 @@ export function AgentBuilder({
           <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
             {existing
               ? 'Describe the change in your own words — the instructions and tools are revised to match; you review before saving.'
-              : 'Say what you want the agent to do — we’ll write the instructions and pick the tools from the ones you have. You review and adjust everything before saving.'}
+              : 'Say what you want the bot to do — we’ll write the instructions and pick the tools from the ones you have. You review and adjust everything before saving.'}
           </p>
           <textarea
             value={prose}
             onChange={(event) => dispatch({ type: 'proseChanged', value: event.target.value })}
             rows={4}
             maxLength={8000}
-            aria-label="Describe the agent"
+            aria-label="Describe the bot"
             placeholder="e.g. When someone emails me about a broken login, find or file the Jira ticket, comment with what they said, and reply to them with the ticket number."
             className={`${plainFieldClass()} mt-2`}
           />
@@ -523,38 +528,17 @@ export function AgentBuilder({
               {prosePanel}
 
               <section
-                aria-label="Run limits"
+                aria-label="Task limits"
                 className="rounded-md border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
               >
-                Each run: up to <strong>{runLimits.toolCalls} tool calls</strong> and{' '}
+                Each task: up to <strong>{runLimits.toolCalls} tool calls</strong> and{' '}
                 <strong>{runLimits.minutes} minutes</strong> of active time — waiting on you doesn’t
-                count. The agent stops as soon as its goal is met.
+                count. The bot stops as soon as its goal is met.
               </section>
 
               <div className="space-y-3">
-                <div className="flex items-start gap-2">
-                  <input
-                    id="agent-can-ask-questions"
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={canAskQuestions}
-                    onChange={(event) =>
-                      dispatch({
-                        type: 'flagChanged',
-                        flag: 'canAskQuestions',
-                        value: event.target.checked,
-                      })
-                    }
-                  />
-                  <label htmlFor="agent-can-ask-questions" className="text-sm">
-                    <span className="font-medium">Can ask me questions</span>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      The agent may pause and ask you something instead of guessing. Its clock stops
-                      while it waits.
-                    </p>
-                  </label>
-                </div>
-                <fieldset>
+                {/* A fieldset is as wide as its longest row unless told otherwise. */}
+                <fieldset className="min-w-0">
                   <legend className="text-sm font-medium">Runs without asking</legend>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {allowedActionsNote(actApprovalPolicy)}
@@ -724,8 +708,8 @@ export function AgentBuilder({
               </span>
             </div>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              Tell the agent what to achieve and how you’d go about it. It decides the exact calls
-              on each run, and tries another way when something fails.
+              Tell the bot what to achieve and how you’d go about it. It decides the exact calls on
+              each task, and tries another way when something fails.
             </p>
             <div className="mt-3 gap-4 xl:flex">
               <textarea
@@ -781,7 +765,7 @@ export function AgentBuilder({
                 {triggerValues.length > 0 ? (
                   <div className="border-t border-gray-100 pt-2 dark:border-gray-800">
                     <p className="font-semibold text-gray-500 dark:text-gray-400">
-                      Each run is handed
+                      Each task is handed
                     </p>
                     <ul className="mt-1 space-y-0.5">
                       {triggerValues.map((value) => (
@@ -806,10 +790,11 @@ export function AgentBuilder({
 
           {serverChoices.length > 0 && (
             <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-              <h2 className="text-sm font-semibold">Servers and orgs</h2>
+              <h2 className="text-sm font-semibold">Servers, orgs and accounts</h2>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Its tools can reach every one you are connected to. Untick one to keep this agent
-                away from it.
+                Its tools can reach every one open to you. Untick one to keep this bot away from it.
+                Of the organization&rsquo;s accounts for a product, it works through the one left
+                ticked that can do the most.
               </p>
               <div className="mt-3 space-y-3">
                 {serverChoices.map((choice) => (
@@ -841,6 +826,7 @@ export function AgentBuilder({
           <TriggerList
             triggers={triggers}
             otherAgents={otherAgents}
+            events={offersEventWatches(state)}
             selectedIndex={selection?.type === 'trigger' ? selection.index : null}
             issues={issuesAt('triggers')}
             onSelect={(index) => dispatch({ type: 'triggerOpened', index })}

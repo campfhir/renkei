@@ -20,7 +20,7 @@ function describe(event: AuditEventRow): string {
   const details = event.details ?? {};
   const byAdmin = details.byAdmin === true;
   const connector = grantProviderLabel(event.targetLabel ?? '');
-  const agent = event.targetLabel ?? 'an agent';
+  const agent = event.targetLabel ?? 'a bot';
 
   switch (event.action) {
     case 'user.signed_in':
@@ -34,15 +34,15 @@ function describe(event: AuditEventRow): string {
         ? `disconnected ${connector} for ${typeof details.account === 'string' ? details.account : 'a user'}`
         : `disconnected ${connector}`;
     case 'agent.created':
-      return `created agent “${agent}”`;
+      return `created bot “${agent}”`;
     case 'agent.updated':
-      return `edited agent “${agent}”`;
+      return `edited bot “${agent}”`;
     case 'agent.enabled':
-      return `turned on agent “${agent}”`;
+      return `turned on bot “${agent}”`;
     case 'agent.disabled':
-      return byAdmin ? `turned off agent “${agent}” (admin action)` : `turned off agent “${agent}”`;
+      return byAdmin ? `turned off bot “${agent}” (admin action)` : `turned off bot “${agent}”`;
     case 'agent.deleted':
-      return `deleted agent “${agent}”`;
+      return `deleted bot “${agent}”`;
     case 'sanitizer.script_saved':
       return `saved sanitizer script “${event.targetLabel ?? 'unnamed'}”`;
     case 'sanitizer.script_deleted':

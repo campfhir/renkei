@@ -36,31 +36,40 @@ function defaultTimezone(): string {
 /** Chooser mode — pick what kind of trigger to attach. */
 export function TriggerChooser({
   otherAgents,
+  events,
   onChoose,
 }: {
   otherAgents: AgentChoice[];
+  /** Offer the events of the catalog: not to a bot the organization owns. */
+  events: boolean;
   onChoose: (draft: TriggerDraft) => void;
 }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        When something happens
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {TRIGGER_EVENT_CATALOG.map((event) => (
-          <button
-            key={event.id}
-            type="button"
-            onClick={() => onChoose({ kind: 'event', eventId: event.id })}
-            className="rounded-md border border-gray-300 px-3 py-1.5 text-left text-sm hover:border-blue-500 dark:border-gray-700"
-            title={event.description}
-          >
-            {event.label}
-          </button>
-        ))}
-      </div>
-      <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        Other ways
+      {events ? (
+        <>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            When something happens
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {TRIGGER_EVENT_CATALOG.map((event) => (
+              <button
+                key={event.id}
+                type="button"
+                onClick={() => onChoose({ kind: 'event', eventId: event.id })}
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-left text-sm hover:border-blue-500 dark:border-gray-700"
+                title={event.description}
+              >
+                {event.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <p
+        className={`mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 ${events ? 'mt-4' : ''}`}
+      >
+        {events ? 'Other ways' : 'When it starts'}
       </p>
       <div className="flex flex-wrap gap-2">
         <button
@@ -78,7 +87,7 @@ export function TriggerChooser({
         </button>
         {otherAgents.length > 0 ? (
           <select
-            aria-label="After another agent"
+            aria-label="After another bot"
             className={inputClass}
             value=""
             onChange={(event) => {
@@ -87,7 +96,7 @@ export function TriggerChooser({
               }
             }}
           >
-            <option value="">After another agent…</option>
+            <option value="">After another bot…</option>
             {otherAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>
                 {agent.name}
@@ -100,7 +109,7 @@ export function TriggerChooser({
           onClick={() => onChoose({ kind: 'api', inputs: [] })}
           className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:border-blue-500 dark:border-gray-700"
         >
-          From an API call
+          When another system sends it something
         </button>
       </div>
     </div>
@@ -125,7 +134,7 @@ export function TriggerEditor({
   return (
     <div className="space-y-3">
       <p className="flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-        <span>This trigger gives your steps:</span>
+        <span>This watch gives the bot:</span>
         {providesOf(draft).map((label) => (
           <span
             key={label}
@@ -143,7 +152,7 @@ export function TriggerEditor({
       {draft.kind === 'event' ? (
         <>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            {triggerEventById(draft.eventId)?.description ?? 'Runs when this event happens.'}
+            {triggerEventById(draft.eventId)?.description ?? 'Starts when this happens.'}
           </p>
           <TriggerFilterPanel
             eventId={draft.eventId}
@@ -156,7 +165,7 @@ export function TriggerEditor({
       {draft.kind === 'agent' ? (
         <div>
           <label className="mb-1 block text-sm font-medium" htmlFor="trigger-agent">
-            Runs after which agent?
+            Starts after which bot?
           </label>
           <select
             id="trigger-agent"

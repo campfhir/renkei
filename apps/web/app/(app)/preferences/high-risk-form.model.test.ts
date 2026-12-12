@@ -44,7 +44,7 @@ const LOCKED = ['outlook_send_mail', 'github_merge_pull_request'];
 const fold = (state: HighRiskFormState, ...actions: HighRiskFormAction[]) =>
   actions.reduce(highRiskFormReducer, state);
 
-describe('Preferences › Agents: my high-risk tools', () => {
+describe('Preferences › Bots: my high-risk tools', () => {
   const start = () => initHighRiskForm({ kind: 'agents', locked: LOCKED });
 
   it("shows the organization's locked tools on and nothing else, with Save off", () => {

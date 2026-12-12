@@ -26,7 +26,7 @@ maybe('token usage by model and by run', () => {
     await getDataStore().agents.create({
       id: agentId,
       ownerSubject: subject,
-      name: 'Usage agent',
+      name: 'Usage bot',
       instructions: '',
       tools: [],
       llmModelId: null,
@@ -105,7 +105,7 @@ maybe('token usage by model and by run', () => {
     expect(unrecorded?.output.today).toBeGreaterThanOrEqual(3);
   });
 
-  it('narrows to one agent, leaving the chat out', async () => {
+  it('narrows to one bot, leaving the chat out', async () => {
     const rows = await getTokenUsageByModel(agentId, new Date());
     expect(rows.map((row) => [row.model, row.input.allTime])).toEqual([
       [bigModel, 1_200],

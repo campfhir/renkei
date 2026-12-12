@@ -95,7 +95,7 @@ describe('briefing sweep', () => {
     expect(row?.nextRunAt?.toISOString()).toBe('2026-12-09T13:00:00.000Z');
   });
 
-  it('briefs someone who never signs in but whose agents run', async () => {
+  it('briefs someone who never signs in but whose bots run', async () => {
     const subject = await person();
     await recordLlmCall({
       subject,

@@ -658,9 +658,9 @@ export function ScheduleEditor({
             <span>On a blackout date:</span>
             {(
               [
-                ['after', 'run the next clear day'],
-                ['before', 'run the previous clear day'],
-                ['skip', 'skip the run'],
+                ['after', 'start on the next clear day'],
+                ['before', 'start on the previous clear day'],
+                ['skip', 'skip that day'],
               ] as const
             ).map(([policy, label]) => (
               <label key={policy} className="flex items-center gap-1">
@@ -680,13 +680,13 @@ export function ScheduleEditor({
       <p className="text-xs text-gray-600 dark:text-gray-400">
         {preview ? (
           <>
-            Next run: <strong>{formatInZone(preview.next)}</strong> ({value.timezone})
+            Next task: <strong>{formatInZone(preview.next)}</strong> ({value.timezone})
             {preview.shiftedFrom ? (
               <> — shifted from {formatInZone(preview.shiftedFrom)} by a blackout</>
             ) : null}
           </>
         ) : (
-          'No upcoming run — check the rules and blackout dates.'
+          'No upcoming task — check the rules and blackout dates.'
         )}
       </p>
     </div>

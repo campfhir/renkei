@@ -146,7 +146,7 @@ function context(extra: Partial<LocalToolContext>): LocalToolContext {
 }
 
 describe('chat_delegate', () => {
-  it('is read-only itself, with its own budget past the sub-agent wall clock', () => {
+  it('is read-only itself, with its own budget past the helper bot wall clock', () => {
     const tool = chatDelegateTool({ surface: surface(null), localTools: [readAttachment] });
     expect(tool?.def.name).toBe(CHAT_DELEGATE_TOOL);
     expect(tool?.readOnly).toBe(true);
@@ -228,7 +228,7 @@ describe('chat_delegate', () => {
     );
     expect(result.isError).toBe(false);
     const text = result.content[0]?.text ?? '';
-    expect(text).toContain('Sub-agent done — 2 model calls, 2 tool calls');
+    expect(text).toContain('Helper bot done — 2 model calls, 2 tool calls');
     expect(text).toContain('OPS-41 is in progress');
     expect(text).not.toContain('result of jira_get_issue');
     expect(text).not.toContain('attachment a1');
@@ -257,7 +257,7 @@ describe('chat_delegate', () => {
     expect(calls).toHaveLength(2);
     expect(fake.requests[2]).toEqual([]);
     const text = result.content[0]?.text ?? '';
-    expect(text).toContain('Sub-agent done — 3 model calls, 2 tool calls');
+    expect(text).toContain('Helper bot done — 3 model calls, 2 tool calls');
     expect(text).toContain('OPS-3 not reached');
   });
 
@@ -284,9 +284,9 @@ describe('chat_delegate', () => {
     // Each refusal reached the sub-agent as an error result — and never the chat.
     expect(fake.handed[1]).toHaveLength(3);
     for (const handed of fake.handed[1] ?? []) {
-      expect(handed).toContain('not available to a sub-agent');
+      expect(handed).toContain('not available to a helper bot');
     }
-    expect(result.content[0]?.text).not.toContain('not available to a sub-agent');
+    expect(result.content[0]?.text).not.toContain('not available to a helper bot');
   });
 
   it('finds more connector reads through its own find_tools, callable on the next call', async () => {

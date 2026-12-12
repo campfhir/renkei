@@ -18,11 +18,11 @@ export default async function AdminLlmModelsPage(): Promise<React.ReactNode> {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-1 text-xl font-bold">Agent models</h1>
+      <h1 className="mb-1 text-xl font-bold">Bot models</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-        The models user-drafted agents run on, with your organization&apos;s own API keys. Agents
-        use the default model unless their owner picks another from this list. Without at least one
-        enabled model, agents cannot run and no saved-agent summaries are generated.
+        The models user-drafted bots run on, with your organization&apos;s own API keys. Bots use
+        the default model unless their owner picks another from this list. Without at least one
+        enabled model, bots cannot run and no saved-bot summaries are generated.
       </p>
       <ModelForms />
     </div>

@@ -9,9 +9,7 @@ import { NextResponse } from 'next/server';
 import { listIdentities } from '@/lib/identity';
 import { chatRequestContext } from '@/lib/chat/route-support';
 
-export async function GET(
-  request: NextRequest
-): Promise<Response> {
+export async function GET(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
   const people = await listIdentities();

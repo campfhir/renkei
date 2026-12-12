@@ -75,9 +75,9 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
       },
       {
         id: 'agents',
-        label: 'Agents',
+        label: 'Bots',
         icon: 'agent',
-        blurb: 'What each agent runs without asking',
+        blurb: 'What each bot runs without asking',
       },
       {
         id: 'code',
@@ -138,13 +138,13 @@ export function isSectionList(pathname: string): boolean {
  * the card's element id (preferences-form.tsx), so a link scrolls to it.
  */
 export const NOTIFICATION_CARDS: readonly { id: string; label: string }[] = [
-  { id: 'notify-runs', label: 'Runs' },
+  { id: 'notify-runs', label: 'Bot tasks' },
   { id: 'notify-batch-jobs', label: 'Batch jobs' },
   { id: 'notify-deployments', label: 'Deployments' },
   { id: 'notify-sharing', label: 'Sharing' },
   { id: 'notify-approvals', label: 'Approvals & questions' },
-  { id: 'notify-overrides', label: 'Agent overrides' },
-  { id: 'notify-acts', label: 'Things your agents do' },
+  { id: 'notify-overrides', label: 'Bot overrides' },
+  { id: 'notify-acts', label: 'Things your bots do' },
   { id: 'notify-popups', label: 'Pop-ups' },
   { id: 'notify-browser', label: 'Browser notifications' },
 ];
@@ -189,8 +189,8 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
             .join(', '),
     agents:
       state.agentsAllowing === 0
-        ? 'Every agent’s changes wait for you'
-        : `${plural(state.agentsAllowing, 'agent')} ${state.agentsAllowing === 1 ? 'runs' : 'run'} some actions without asking`,
+        ? 'Every bot’s changes wait for you'
+        : `${plural(state.agentsAllowing, 'bot')} ${state.agentsAllowing === 1 ? 'runs' : 'run'} some actions without asking`,
     code:
       state.codeChanges === 0
         ? 'Auto mode asks before anything outside the checkout'

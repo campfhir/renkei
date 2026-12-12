@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'added',
+        title: 'Bots the organization owns',
+        detail:
+          "An admin can now make a bot that belongs to the organization rather than to a person (Bots → New bot for the organization). Any admin can change it, and its Shared with tab says who it is open to: people by name, and groups. Those people can message it and bring it into their chats, and it shows among their bots. It works for whoever asked: through the organization's connector accounts that are open to them, on their token limit, and a change it prepares waits for them. On a schedule it works for nobody: its tokens count for the organization alone and any admin approves its changes. It has no mailbox, calendar or messages of anybody's, cannot be started by an event, and never puts a person's bot to work unless that person's bot asked it first. What it keeps is sealed under the organization's key, so with no admin signed in for a while it pauses until one signs in.",
+      },
+      {
+        kind: 'added',
+        title: 'Organization accounts for Jira, Jira Service Management, Confluence and Salesforce',
+        detail:
+          "An admin can add a service account for a product under Organization → Organization accounts, choose who can use it and whether bots may change things through it or only read, and sign it in once. A person who has not connected the product themselves then works through that account; a person's own connection always comes first, and a bot shared with a colleague uses the account only when the colleague may use it too. Where several accounts are open to you, a bot's builder lets you keep the bot to some of them. A Salesforce account is an account of one org.",
+      },
+      {
+        kind: 'added',
+        title: 'Share a bot so someone can ask it, without handing them the keys',
+        detail:
+          'Sharing a bot now asks what the other person can do. "Ask it" lets them message your bot and bring it into their chats without seeing its instructions, what it knows or your tasks; "Manage it" is the full view you could share before. For someone who can ask, you also choose what happens when they ask for something that changes data: don\'t allow it, ask you first, or allow it. Either way the bot does the work as you. A bot shared with you this way shows among your own bots, and when something it prepared is waiting, your chat says whose approval it is waiting for. The Shared with tab was redrawn: each person is a row with Change and Remove.',
+      },
+      {
         kind: 'fixed',
         title: 'A reused MCP sign-in code revokes its tokens',
         detail:
@@ -60,6 +78,37 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-11',
     entries: [
       {
+        kind: 'changed',
+        title: "A bot's usage has a tab of its own, and every bot may ask you a question",
+        detail:
+          "A bot's page has a Usage tab: how many tasks it has done today, this week and so on, with a link to every task, and what they took in tokens and tool calls. These used to sit folded under What it may do. A bot may now always pause to ask you a question; the Can ask me questions box is gone from the editor, and bots that had it off can ask too.",
+      },
+      {
+        kind: 'changed',
+        title: "Renkei's own tools are no longer listed as a bot's connectors",
+        detail:
+          'Every bot can now leave you a card on Home, read what Renkei remembers about you and work with files, without anything to switch on; these no longer appear under What it may do. Browsing the web is the one capability you decide, with a switch under Can also. The tools that edit bots, read the activity log, run bulk document jobs and show deployments are no longer offered to a bot; one that still holds them lists them as going with its next save.',
+      },
+      {
+        kind: 'changed',
+        title:
+          "Tasks have names, a bot can wait for a teammate's answer, and what a bot may do is the connectors you add to it",
+        detail:
+          "A task now has a name you can read: what you asked in the chat, the email's subject or the meeting's topic where there is one, and otherwise a few words the bot writes when it finishes. A bot handing part of a task to a teammate now says who the answer is for: you, or itself, in which case it waits for the answer and carries on with it. What it may do lists what the bot has access to and nothing else, each connector as a card, two to a row on a wide screen and one on a phone. Add a connector gives it another, with the ones its job calls for suggested first. A connector is added so the bot can modify things on its own; press its card to choose Read only, Ask to modify or Automatically modify for all of it, to set a single kind of thing or tool apart, or to remove it.",
+      },
+      {
+        kind: 'added',
+        title: 'Bots work like teammates: message one, add it to a chat, and let it hand work on',
+        detail:
+          'The Bots page is now your team: each bot has a face, a line on what it is doing, and a Message button that opens a chat with it. What a bot does is called a task, and a task is Up next, Working, Waiting or Done; what used to be a trigger is a watch, and something a watch brought in that needed nothing no longer fills the list. Any chat can have bots in it: add one from the top of the chat or with @, and it answers under its own name. If nobody is named, the chat can look through your bots, suggest the one that fits and ask before bringing it in. A bot can hand part of a task to another bot in the chat, or to one you listed under Works with. A new bot starts from a short form (a name and its job), with the full builder a press away, and What it may do sets its permissions by connector, then by group, then tool by tool.',
+      },
+      {
+        kind: 'changed',
+        title: 'Agents are now called bots, and a bot can be on with no trigger',
+        detail:
+          'Everywhere the app said agent it now says bot: the menu, pages, buttons and notices. Nothing else about them has changed, and their addresses are the same. A bot no longer needs a trigger before you can turn it on: one with none starts nothing by itself and works when you ask it in a chat with @. Add a trigger when you want it to start on a schedule or when something happens.',
+      },
+      {
         kind: 'fixed',
         title: 'Jira, Confluence, Service Management and Bitbucket tools are all offered again',
         detail:
@@ -70,6 +119,12 @@ export const CHANGELOG: ChangelogRelease[] = [
   {
     date: '2026-12-10',
     entries: [
+      {
+        kind: 'changed',
+        title: 'A shorter menu, with Knowledge, Artifacts and Files together as Library',
+        detail:
+          'The menu is now one short list: Home, New chat, Agents, Library, Projects and Code, over your recent chats. The Renkei mark in the top bar leads home on a phone too. Library is Knowledge, Artifacts and Files in one place, a press apart. Prompt libraries, Memory and Fabric moved behind your avatar, and an operator sees Changes in the menu only while something waits for approval.',
+      },
       {
         kind: 'fixed',
         title: 'Claude Fable 5.2 chats keep working after Claude looks up a tool',

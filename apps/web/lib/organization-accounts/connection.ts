@@ -1,0 +1,149 @@
+/**
+ * The connection a person's work goes through for one product: their own
+ * when they have connected it, else an organization account open to them
+ * (rules.ts has the rules; this reads the rows and asks them).
+ *
+ * Scopes only, read through the data store: nothing here opens a token,
+ * so a page that lists tools can ask as freely as the MCP endpoint does.
+ *
+ * Fails CLOSED. A person whose groups cannot be read is in no group, and
+ * an account whose grant row is missing is not connected: both land on
+ * "no organization account", never on one that was not meant for them.
+ */
+
+import { isOrganizationBot } from '@renkei/agents';
+import { getDataStore } from '@renkei/db';
+import { idpGroupsFor } from '@/lib/identity';
+import { grantRow } from '@/lib/mcp-tools/grant-row';
+import { PROVIDER_OF_PRODUCT } from './accounts';
+import {
+  ORGANIZATION_GRANT_SUBJECT,
+  CEILING_CHOICES,
+  CONNECTOR_OF_PRODUCT,
+  CONNECTABLE_PRODUCTS,
+  accountKey,
+  accountsOpenTo,
+  chooseAccount,
+  type AccountUser,
+  type OrganizationAccountCeiling,
+  type OrganizationAccountProduct,
+} from './rules';
+
+/** Whose work it is: the person the bot works as, and who asked when that is somebody else. */
+export interface WorkFor {
+  subject: string;
+  /** The person a shared bot's task is for (a run token's `askedBy`); absent for the owner's own. */
+  askedBy?: string | null;
+  /** The servers, orgs and accounts the bot is kept to (a run token's list); absent = every one. */
+  only?: readonly string[];
+}
+
+/** A grant's row as the tool surface reads it (lib/mcp-tools/grant-row.ts). */
+type GrantRow = NonNullable<Awaited<ReturnType<typeof grantRow>>>;
+
+export interface ProductConnection {
+  row: GrantRow;
+  /** The organization account the work goes through, or null when the connection is the person's own. */
+  organization: { id: string; name: string; ceiling: OrganizationAccountCeiling } | null;
+}
+
+async function userOf(subject: string): Promise<AccountUser> {
+  if (isOrganizationBot(subject)) return { subject, groups: [], organization: true };
+  const groups = await idpGroupsFor(subject);
+  return { subject, groups: groups.ok ? groups.val : [] };
+}
+
+/**
+ * Everyone the work is for: the person the bot works as, then whoever
+ * asked when that is somebody else. A bot the organization owns works as
+ * nobody: for the person who asked it alone, and with nobody asking, for
+ * the organization itself (rules.ts, `organization`).
+ */
+export async function usersOf(work: WorkFor): Promise<AccountUser[]> {
+  if (isOrganizationBot(work.subject) && work.askedBy) return [await userOf(work.askedBy)];
+  const users = [await userOf(work.subject)];
+  if (work.askedBy && work.askedBy !== work.subject) users.push(await userOf(work.askedBy));
+  return users;
+}
+
+/**
+ * The organization account of a product open to this work, with its
+ * grant's row: open to the person the bot works as and, for a task
+ * somebody else asked for, to that person too — a bot shared with a
+ * colleague is no way around an account's list.
+ */
+export async function organizationConnectionFor(
+  product: OrganizationAccountProduct,
+  work: WorkFor
+): Promise<ProductConnection | undefined> {
+  const store = getDataStore();
+  const accounts = await store.organizationAccounts.listForProduct(product);
+  if (accounts.length === 0) return undefined;
+
+  const users = await usersOf(work);
+  const account = chooseAccount(accounts, product, users, work.only);
+  if (!account) return undefined;
+
+  const grants = await store.providerGrants.listForSubject(ORGANIZATION_GRANT_SUBJECT, {
+    provider: PROVIDER_OF_PRODUCT[product],
+  });
+  const grant = grants.find((candidate) => candidate.accountId === account.providerAccountId);
+  if (!grant) return undefined;
+  return {
+    row: {
+      provider_account_id: grant.accountId,
+      requested_scopes: grant.requestedScopes,
+      granted_scopes: grant.grantedScopes,
+    },
+    organization: { id: account.id, name: account.name, ceiling: account.ceiling },
+  };
+}
+
+/** A person's own connection first; the organization's account only when they have none. */
+export async function connectionFor(
+  product: OrganizationAccountProduct,
+  work: WorkFor
+): Promise<ProductConnection | undefined> {
+  const own = await grantRow(PROVIDER_OF_PRODUCT[product], work.subject);
+  if (own) return { row: own, organization: null };
+  return organizationConnectionFor(product, work);
+}
+
+/** Whether nothing that changes something may go through this connection. */
+export function readsOnly(connection: ProductConnection | undefined): boolean {
+  return connection?.organization?.ceiling === 'read';
+}
+
+/**
+ * The organization's accounts a person's bot could go through, by
+ * connector, for the builder's choice of which to keep it to: those open
+ * to them, of the products they have not connected themselves (their own
+ * connection is used there, and there is nothing to choose).
+ */
+export async function accountChoicesFor(
+  subject: string
+): Promise<Record<string, { key: string; label: string }[]>> {
+  const store = getDataStore();
+  const user = await userOf(subject);
+  const choices: Record<string, { key: string; label: string }[]> = {};
+  // Salesforce is chosen org by org, with the bot's other servers and orgs.
+  for (const product of CONNECTABLE_PRODUCTS.filter((one) => one !== 'salesforce')) {
+    if (await grantRow(PROVIDER_OF_PRODUCT[product], subject)) continue;
+    const open = accountsOpenTo(
+      await store.organizationAccounts.listForProduct(product),
+      product,
+      user
+    );
+    if (open.length === 0) continue;
+    choices[CONNECTOR_OF_PRODUCT[product]] = open.map((account) => ({
+      key: accountKey(product, account.id),
+      label: `${account.name} (organization account, ${ceilingWords(account.ceiling)})`,
+    }));
+  }
+  return choices;
+}
+
+function ceilingWords(ceiling: OrganizationAccountCeiling): string {
+  const choice = CEILING_CHOICES.find((candidate) => candidate.value === ceiling);
+  return (choice?.label ?? ceiling).toLowerCase();
+}

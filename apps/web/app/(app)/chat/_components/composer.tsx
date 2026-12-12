@@ -43,6 +43,7 @@ import PromptFormDialog from './prompt-form-dialog';
 import { parsePromptVariables } from '@/lib/chat/prompt-variables';
 import { usePathCompletions, type PathCompletionScope } from './path-autocomplete';
 import { useAgentMention, type AddressRequest } from './agent-mention';
+import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import { addressedText } from './agent-mention.model';
 import { VoiceWaveIcon, type WaveAccent } from './voice-wave';
 import { useDraftSync } from './use-draft-sync';
@@ -238,6 +239,8 @@ export default function Composer({
    */
   agents?: {
     projectId: string | null;
+    /** The bot this chat is a conversation with, if it is one (chat-members.model.ts). */
+    conversationWith?: AskableAgent | null;
     addressRequest: AddressRequest | null;
     /** Address the message to this agent once the list shows the person may ask it. */
     preferAgentId?: string | null;
@@ -272,6 +275,8 @@ export default function Composer({
   const mention = useAgentMention({
     enabled: agents !== null && pathCompletions === null,
     projectId: agents?.projectId ?? null,
+    chatId,
+    conversationWith: agents?.conversationWith ?? null,
     textareaRef,
     text,
     setText,

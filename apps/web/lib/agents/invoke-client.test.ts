@@ -30,7 +30,7 @@ describe('invokeAgentRun', () => {
 
   it('turns an already-in-progress 409 into needs-confirm, not error', async () => {
     mockFetch(409, {
-      error: 'A run of this agent is already running.',
+      error: 'A run of this bot is already running.',
       code: 'already-in-progress',
       runId: 'run-1',
       status: 'running',
@@ -38,14 +38,14 @@ describe('invokeAgentRun', () => {
     const result = await invokeAgentRun('agent-1');
     expect(result).toEqual({
       kind: 'needs-confirm',
-      message: 'A run of this agent is already running.',
+      message: 'A run of this bot is already running.',
     });
   });
 
   it('leaves every other failure as a plain error', async () => {
-    mockFetch(409, { error: 'This agent is turned off.' });
+    mockFetch(409, { error: 'This bot is turned off.' });
     const result = await invokeAgentRun('agent-1');
-    expect(result).toEqual({ kind: 'error', message: 'This agent is turned off.' });
+    expect(result).toEqual({ kind: 'error', message: 'This bot is turned off.' });
   });
 
   it('sends confirm:true on the retry, so the same in-progress run is not asked about twice', async () => {
@@ -66,13 +66,13 @@ describe('rerunAgentRun', () => {
 
   it('turns an already-in-progress 409 into needs-confirm here too', async () => {
     mockFetch(409, {
-      error: 'A run of this agent is already queued.',
+      error: 'A run of this bot is already queued.',
       code: 'already-in-progress',
     });
     const result = await rerunAgentRun('agent-1', 'run-1');
     expect(result).toEqual({
       kind: 'needs-confirm',
-      message: 'A run of this agent is already queued.',
+      message: 'A run of this bot is already queued.',
     });
   });
 });

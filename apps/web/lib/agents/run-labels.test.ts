@@ -8,12 +8,12 @@ import { statusLabel, errorSummary, outcomeCodeLabel, statusNote, statusTone } f
 
 describe('statusLabel', () => {
   it.each([
-    ['queued', 'Queued'],
-    ['running', 'Running'],
-    ['succeeded', 'Succeeded'],
+    ['queued', 'Up next'],
+    ['running', 'Working'],
+    ['succeeded', 'Done'],
     ['failed', 'Failed'],
     ['canceled', 'Canceled'],
-    ['stopped', 'Skipped'],
+    ['stopped', 'Nothing to do'],
   ])('titles %s', (raw, label) => {
     expect(statusLabel(raw)).toBe(label);
   });
@@ -33,7 +33,7 @@ describe('errorSummary', () => {
   });
 
   it.each([
-    ['agent_failed', 'The agent could not reach its goal'],
+    ['agent_failed', 'The bot could not reach its goal'],
     ['config', 'Setup problem'],
     ['timeout', 'Used its active time'],
     ['budget', 'Used its tool-call budget'],
@@ -83,5 +83,10 @@ describe('a run halted while stuck', () => {
   it('a failure still gets its reason under the pill, and a clean run nothing', () => {
     expect(statusNote('failed', 'timeout')).toBe('Used its active time');
     expect(statusNote('succeeded', null)).toBeNull();
+  });
+
+  it('a task waiting on a teammate says so, not that it waits for you', () => {
+    expect(statusLabel('waiting', 'awaiting-teammate')).toBe('Waiting for a teammate');
+    expect(statusLabel('waiting')).toBe('Waiting for you');
   });
 });

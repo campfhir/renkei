@@ -67,7 +67,7 @@ export default async function SalesforceAdminChangesPage(): Promise<React.ReactN
             {operator && change.subject !== session.subject
               ? ` by ${people.get(change.subject) ?? change.subject}`
               : ''}
-            {change.agentId ? ' through an agent' : ''}
+            {change.agentId ? ' through a bot' : ''}
           </span>
           {(change.status === 'queued' || change.status === 'applying') && change.step ? (
             <span className="block text-xs text-blue-700 dark:text-blue-300">{change.step}</span>
@@ -87,7 +87,7 @@ export default async function SalesforceAdminChangesPage(): Promise<React.ReactN
       <h1 className="mb-1 min-w-0 truncate text-xl font-bold">Salesforce admin changes</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         {operator
-          ? 'Changes to your Salesforce orgs’ setup, proposed in chat, by an AI app connected to Renkei, by agents, or asked for in words by people who cannot approve them. Salesforce validates each proposal with a deploy that changes nothing; nothing reaches the org until an operator approves it here. Approved changes deploy in the background, so you can leave and come back.'
+          ? 'Changes to your Salesforce orgs’ setup, proposed in chat, by an AI app connected to Renkei, by bots, or asked for in words by people who cannot approve them. Salesforce validates each proposal with a deploy that changes nothing; nothing reaches the org until an operator approves it here. Approved changes deploy in the background, so you can leave and come back.'
           : 'Changes to your Salesforce orgs’ setup that you asked for. An operator reviews each one and, if they approve it, deploys it; you are notified when it is decided and when it finishes.'}
       </p>
 

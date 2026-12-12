@@ -85,7 +85,7 @@ export async function POST(
     return jsonError(
       409,
       'no-model',
-      'No model is set up for the organization; an admin adds one under Agent models.'
+      'No model is set up for the organization; an admin adds one under Bot models.'
     );
   }
   const llm = resolved.val;

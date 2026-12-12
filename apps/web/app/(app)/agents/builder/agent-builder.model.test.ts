@@ -14,6 +14,7 @@ import {
   draftRequestOf,
   draftStatus,
   hasRealInstructions,
+  offersEventWatches,
   hasSection,
   initBuilder,
   instanceChoices,
@@ -28,6 +29,7 @@ import {
   shownIssues,
   type BuilderAction,
   type BuilderState,
+  initBuilderFor,
 } from './agent-builder.model';
 
 function tool(name: string, overrides: Partial<ToolDescriptor> = {}): ToolDescriptor {
@@ -50,11 +52,11 @@ const TOOLS = [tool('agent_list'), tool('agent_get'), tool('card_create', { kind
 const INSTRUCTIONS = [
   '## Goal',
   '',
-  'Each morning, find the agents nobody has run lately and list them.',
+  'Each morning, find the bots nobody has run lately and list them.',
   '',
   '## Done when',
   '',
-  'Every idle agent is listed — or there were none.',
+  'Every idle bot is listed — or there were none.',
 ].join('\n');
 
 const API_TRIGGER: TriggerDraft = { kind: 'api', inputs: [] };
@@ -66,7 +68,7 @@ function fold(actions: BuilderAction[], from: BuilderState = initBuilder()): Bui
 function written(from: BuilderState = initBuilder()): BuilderState {
   return fold(
     [
-      { type: 'nameChanged', value: 'Idle agents digest' },
+      { type: 'nameChanged', value: 'Idle bots digest' },
       { type: 'instructionsChanged', value: INSTRUCTIONS },
     ],
     from
@@ -89,6 +91,7 @@ function storedAgent(overrides: Partial<StoredAgent> = {}): StoredAgent {
     canAskQuestions: false,
     allowedActions: [],
     connectorInstances: [],
+    teammates: [],
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
     triggers: [
@@ -108,7 +111,7 @@ function storedAgent(overrides: Partial<StoredAgent> = {}): StoredAgent {
 
 const issuesOf = (state: BuilderState) => clientIssuesOf(state, TOOLS);
 
-describe('a new agent', () => {
+describe('a new bot', () => {
   it('starts from the section skeleton, with the describe box open and Save off', () => {
     const state = initBuilder();
     expect(state.instructions).toBe(instructionsSkeleton());
@@ -136,7 +139,7 @@ describe('a new agent', () => {
     const state = fold([{ type: 'instructionsChanged', value: '## Goal\n\n## Rules\n' }]);
     expect(hasRealInstructions(state)).toBe(true);
     expect(instructionIssuesOf(state, issuesOf(state))).toEqual([
-      'Write the instructions — what the agent should achieve and how.',
+      'Write the instructions — what the bot should achieve and how.',
     ]);
   });
 
@@ -146,7 +149,7 @@ describe('a new agent', () => {
     expect(issues).toEqual([]);
     expect(canSave(state, issues)).toBe(true);
     expect(saveSummary(state, issues)).toBe(
-      'Saved agents start turned off — you review, then turn them on.'
+      'Saved bots start turned off — you review, then turn them on.'
     );
   });
 
@@ -180,7 +183,7 @@ describe('tools', () => {
 });
 
 describe('Save', () => {
-  it('creates a new agent straight away, sending everything the builder holds', () => {
+  it('creates a new bot straight away, sending everything the builder holds', () => {
     const state = fold(
       [
         { type: 'toolsChanged', tools: ['agent_list', 'agent_get'] },
@@ -195,7 +198,7 @@ describe('Save', () => {
       url: '/api/agents',
       method: 'POST',
       body: {
-        name: 'Idle agents digest',
+        name: 'Idle bots digest',
         instructions: INSTRUCTIONS,
         tools: ['agent_list', 'agent_get'],
         triggers: [{ draft: API_TRIGGER, enabled: true }],
@@ -206,12 +209,13 @@ describe('Save', () => {
         canAskQuestions: true,
         allowedActions: [],
         connectorInstances: [],
+        teammates: [],
         refreshDescription: true,
       },
     });
   });
 
-  it('on an existing agent asks first, then updates it in place, keeping it on as it was', () => {
+  it('on an existing bot asks first, then updates it in place, keeping it on as it was', () => {
     const editing = initBuilder(storedAgent());
     expect(saveLabel(editing)).toBe('Update');
     expect(saveAsksFirst(editing)).toBe(true);
@@ -232,6 +236,30 @@ describe('Save', () => {
     expect(request.body.triggers).toEqual([
       { id: 'trigger-1', draft: API_TRIGGER, enabled: true, keyHint: 'ab12', lastError: null },
     ]);
+  });
+
+  it("the organization's bot is offered no watch on what happens to a person, and takes none", () => {
+    const mail: TriggerDraft = { kind: 'event', eventId: 'microsoft/mail.received' };
+    const mine = initBuilderFor({});
+    expect(offersEventWatches(mine)).toBe(true);
+    expect(fold([{ type: 'triggerChosen', draft: mail }], mine).triggers).toHaveLength(1);
+
+    const organizations = initBuilderFor({ organization: true });
+    expect(offersEventWatches(organizations)).toBe(false);
+    expect(fold([{ type: 'triggerChosen', draft: mail }], organizations)).toBe(organizations);
+    // The other ways to start it are still its to take.
+    expect(
+      fold([{ type: 'triggerChosen', draft: API_TRIGGER }], organizations).triggers
+    ).toHaveLength(1);
+  });
+
+  it('a bot an admin makes for the organization says so when it is made, and never again', () => {
+    const making = written(initBuilderFor({ organization: true }));
+    expect(saveRequestOf(making).body).toMatchObject({ organization: true });
+    const mine = written(initBuilderFor({}));
+    expect(saveRequestOf(mine).body).not.toHaveProperty('organization');
+    const editing = fold([{ type: 'saved', response: { agentId: 'agent-1' } }], making);
+    expect(saveRequestOf(editing).body).not.toHaveProperty('organization');
   });
 
   it('shows what the server refused in place of the local check, and closes the confirm stage', () => {
@@ -271,7 +299,7 @@ describe('Save', () => {
 
   it('a failed save says why and lets the person try again', () => {
     const failed = fold([{ type: 'saveSent' }, { type: 'saveFailed', error: null }], written());
-    expect(failed.saveError).toBe('The agent could not be saved.');
+    expect(failed.saveError).toBe('The bot could not be saved.');
     expect(canSave(failed, issuesOf(failed))).toBe(true);
     const again = builderReducer(failed, { type: 'saveSent' });
     expect(again.saveError).toBeNull();
@@ -309,22 +337,22 @@ describe('Save', () => {
   });
 });
 
-describe('describing the agent and drafting it', () => {
+describe('describing the bot and drafting it', () => {
   it('offers drafting once there are ten characters to go on, and not while one runs', () => {
     expect(canDraft(fold([{ type: 'proseChanged', value: '  too short ' }]))).toBe(false);
-    const ready = fold([{ type: 'proseChanged', value: 'List the idle agents.' }]);
+    const ready = fold([{ type: 'proseChanged', value: 'List the idle bots.' }]);
     expect(canDraft(ready)).toBe(true);
     expect(canDraft(builderReducer(ready, { type: 'draftStarted', mode: 'create' }))).toBe(false);
   });
 
   it('a first draft sends no current instructions and asks for triggers', () => {
     const state = fold([
-      { type: 'proseChanged', value: 'Every morning, list the agents nobody has run lately.' },
+      { type: 'proseChanged', value: 'Every morning, list the bots nobody has run lately.' },
     ]);
     expect(draftRequestOf(state)).toEqual({
       revising: false,
       body: {
-        text: 'Every morning, list the agents nobody has run lately.',
+        text: 'Every morning, list the bots nobody has run lately.',
         guardrails: null,
         current: null,
         suggestTriggers: true,
@@ -363,10 +391,10 @@ describe('describing the agent and drafting it', () => {
         type: 'draftArrived',
         localTimezone: 'Europe/Berlin',
         result: {
-          name: 'Idle agents digest',
+          name: 'Idle bots digest',
           instructions: INSTRUCTIONS,
           tools: ['agent_list', 7],
-          questions: ['Which agents should it look at?'],
+          questions: ['Which bots should it look at?'],
           canAskQuestions: true,
           notes: ['Left out “slack_post”: it is not one of your tools.'],
           guardrails: 'Never email anyone.',
@@ -377,10 +405,10 @@ describe('describing the agent and drafting it', () => {
       drafting: false,
       draftId: null,
       drafted: true,
-      name: 'Idle agents digest',
+      name: 'Idle bots digest',
       instructions: INSTRUCTIONS,
       tools: ['agent_list'],
-      draftQuestions: ['Which agents should it look at?'],
+      draftQuestions: ['Which bots should it look at?'],
       draftNotes: ['Left out “slack_post”: it is not one of your tools.'],
       canAskQuestions: true,
       guardrails: 'Never email anyone.',
@@ -388,7 +416,7 @@ describe('describing the agent and drafting it', () => {
     expect(draftButtonLabel(state)).toBe('Draft again');
   });
 
-  it('a draft never renames the agent, replaces guardrails or triggers, or turns questions off', () => {
+  it('a draft never renames the bot, replaces guardrails or triggers, or turns questions off', () => {
     const start = fold([
       { type: 'nameChanged', value: 'My name' },
       { type: 'guardrailsChanged', value: 'Mine.' },
@@ -561,16 +589,14 @@ describe('triggers', () => {
     expect(state.selection).toBeNull();
   });
 
-  it('an existing agent that is on cannot lose its last trigger and still save', () => {
+  it('an existing bot that is on can lose its last trigger and still save', () => {
     const state = fold(
       [{ type: 'triggerOpened', index: 0 }, { type: 'triggerRemoved' }],
       initBuilder(storedAgent())
     );
     const issues = issuesOf(state);
-    expect(issuesAt(issues, 'triggers')).toEqual([
-      'Add at least one trigger before turning the agent on.',
-    ]);
-    expect(saveSummary(state, issues)).toBe('1 thing to fix before saving');
+    expect(issuesAt(issues, 'triggers')).toEqual([]);
+    expect(saveSummary(state, issues)).toBe('This bot is on.');
   });
 });
 
@@ -618,7 +644,7 @@ describe('worth checking', () => {
 });
 
 describe('the switches', () => {
-  it('a new agent starts with questions off and nothing running without asking; the draft carries what is set', () => {
+  it('a new bot starts with questions off and nothing running without asking; the draft carries what is set', () => {
     const state = fold([
       { type: 'toolsChanged', tools: ['agent_list', 'jira_add_comment'] },
       { type: 'actionAllowed', tool: 'jira_add_comment', allowed: true },
@@ -659,7 +685,7 @@ describe('the switches', () => {
       /^Your organization requires a person to accept every/
     );
     expect(allowedActionsNote('externally_triggered')).toMatch(
-      /Runs started by an email, a message or an API call still wait for you/
+      /Tasks started by an email, a message or an API call still wait for you/
     );
   });
 
@@ -671,7 +697,7 @@ describe('the switches', () => {
   });
 });
 
-describe('the servers and orgs an agent is kept to', () => {
+describe('the servers and orgs a bot is kept to', () => {
   const catalog = [
     { name: 'mirth_list_channels', connector: 'mirth' },
     { name: 'jira_search', connector: 'jira' },
@@ -699,7 +725,7 @@ describe('the servers and orgs an agent is kept to', () => {
     ).toEqual(['mirth']);
   });
 
-  it('has every server on for a new agent, and Save names none', () => {
+  it('has every server on for a new bot, and Save names none', () => {
     const state = withTools(['mirth_list_channels']);
     expect(
       instanceChoices(state, catalog, instances)[0].servers.map((server) => server.on)
@@ -707,7 +733,7 @@ describe('the servers and orgs an agent is kept to', () => {
     expect(saveRequestOf(state).body.connectorInstances).toEqual([]);
   });
 
-  it('unticking production keeps the agent to test, and Save sends that', () => {
+  it('unticking production keeps the bot to test, and Save sends that', () => {
     const state = builderReducer(withTools(['mirth_list_channels']), {
       type: 'instanceToggled',
       all: ['mirth:prod', 'mirth:test'],

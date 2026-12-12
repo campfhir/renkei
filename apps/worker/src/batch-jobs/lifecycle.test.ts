@@ -152,7 +152,7 @@ describe('announceBatchFinished', () => {
     });
   });
 
-  it('still publishes for agents when the owner wants no notification at all', async () => {
+  it('still publishes for bots when the owner wants no notification at all', async () => {
     getNotificationPrefs.mockResolvedValue(
       prefs({ batchFinished: { app: false, email: false, webex: false } })
     );
@@ -239,7 +239,7 @@ describe('announceBatchFinished', () => {
 });
 
 describe('announceBatchStarted', () => {
-  it('is off by default in the feed, but the agent event still goes out', async () => {
+  it('is off by default in the feed, but the bot event still goes out', async () => {
     await announceBatchStarted(batch({ status: 'discovering', total: null }));
     expect(publishDomainEvent.mock.calls[0][0]).toMatchObject({
       type: 'job.started',

@@ -20,6 +20,8 @@ import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { contentEncryptionKey, revealContent } from '@renkei/crypto';
 import { AGENT_NOTE_SCOPE } from '@renkei/agents/memory';
+import { isOrganizationBot, ORGANIZATION_BOT_SUBJECT } from '@renkei/agents';
+import { getIdentityEmail } from '@/lib/identity';
 import {
   resolveEmbeddingProvider,
   ingestObjectChunks,
@@ -112,6 +114,22 @@ export async function listAgentNotes(agentId: string): Promise<AgentNote[]> {
     });
   }
   return [...notes.values()].sort((a, b) => (b.sourceAt ?? '').localeCompare(a.sourceAt ?? ''));
+}
+
+/**
+ * The owner segment a bot's notes are filed under: its owner's recorded
+ * email, or null when none is on record.
+ *
+ * A bot the organization owns has no person behind it and so no email.
+ * Its notes are filed under the organization's own subject instead, which
+ * is no one's email: the note verifier admits a ref only to the person
+ * whose email opens it, so these notes are in nobody's personal search
+ * and reach a run the one way a bot's notes do, by the bot's id.
+ */
+export async function noteOwnerOf(ownerSubject: string): Promise<string | null> {
+  if (isOrganizationBot(ownerSubject)) return ORGANIZATION_BOT_SUBJECT;
+  const email = await getIdentityEmail(ownerSubject);
+  return email.ok ? email.val : null;
 }
 
 /**

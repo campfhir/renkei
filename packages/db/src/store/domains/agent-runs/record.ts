@@ -26,6 +26,7 @@ export function summaryFromRow(row: {
   id: string;
   agent_id: string;
   status: string;
+  title: string | null;
   trigger_kind: string;
   error_kind: string | null;
   error: string | null;
@@ -39,6 +40,7 @@ export function summaryFromRow(row: {
     id: row.id,
     agentId: row.agent_id,
     status: row.status,
+    title: row.title ?? null,
     triggerKind: row.trigger_kind,
     errorKind: row.error_kind,
     error: row.error,
@@ -97,6 +99,7 @@ export function newRunValues(run: AgentRunNewInput) {
     definition_snapshot: JSON.stringify(run.definitionSnapshot),
     llm_model_id: run.llmModelId,
     initial_state: run.initialState ? JSON.stringify(run.initialState) : null,
+    title: run.title ?? null,
     status: 'queued',
   };
 }
@@ -137,6 +140,7 @@ export function executionFromRow(
     | 'resume_guidance'
     | 'resume_failure'
     | 'error_kind'
+    | 'title'
     | 'trigger_kind'
     | 'triggered_by_subject'
     | 'parent_run_id'
@@ -158,6 +162,7 @@ export function executionFromRow(
     resumeGuidance: row.resume_guidance,
     resumeFailure: row.resume_failure,
     errorKind: row.error_kind,
+    title: row.title ?? null,
     triggerKind: row.trigger_kind,
     triggeredBySubject: row.triggered_by_subject,
     parentRunId: row.parent_run_id,
@@ -222,7 +227,13 @@ export function batchStateFromRow(
     | 'comment'
     | 'waiting_until'
     | 'updated_at'
-  > & { run_status: string; cancel_requested_at: Date | null; agent_name: string }
+  > & {
+    run_status: string;
+    cancel_requested_at: Date | null;
+    agent_name: string;
+    trigger_kind: string;
+    triggered_by_subject: string | null;
+  }
 ): AgentRunBatchStateRecord {
   return {
     id: row.id,
@@ -239,6 +250,8 @@ export function batchStateFromRow(
     runStatus: row.run_status,
     runCancelRequestedAt: row.cancel_requested_at,
     agentName: row.agent_name,
+    runTriggerKind: row.trigger_kind,
+    runTriggeredBySubject: row.triggered_by_subject,
   };
 }
 

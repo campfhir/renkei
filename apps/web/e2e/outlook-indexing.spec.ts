@@ -46,7 +46,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-test('Outlook opt-in: Mail wakes agents, saved for real', async ({
+test('Outlook opt-in: Mail wakes bots, saved for real', async ({
   browser,
   page,
   request,
@@ -96,7 +96,7 @@ test('Outlook opt-in: Mail wakes agents, saved for real', async ({
 
   // Opt into the trigger feed: the real PUT, its notice, and a reload reading it back.
   await mail.check();
-  await expect(prefs.getByText(/start waking agents/)).toBeVisible({ timeout: 30_000 });
+  await expect(prefs.getByText(/start waking bots/)).toBeVisible({ timeout: 30_000 });
   await shot(page, testInfo, 'outlook-indexing-02-mail-on');
   await page.reload();
   await withDetails(page, card);

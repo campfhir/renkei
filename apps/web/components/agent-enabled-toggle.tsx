@@ -14,27 +14,11 @@
  */
 
 import { useState } from 'react';
+import { Switch } from '@renkei/ui';
 import { useRefresh } from '@/lib/use-refresh';
 import type { StoredAgent } from '@/lib/agents/store';
 import { sendJsonFull } from '@/lib/fetch-json';
-
-function savePayloadOf(agent: StoredAgent, enabled: boolean) {
-  return {
-    name: agent.name,
-    instructions: agent.instructions,
-    tools: agent.tools,
-    triggers: agent.triggers.map((trigger) => ({
-      id: trigger.id,
-      draft: trigger.draft,
-      enabled: trigger.enabled,
-    })),
-    enabled,
-    llmModelId: agent.llmModelId,
-    guardrails: agent.guardrails,
-    canAskQuestions: agent.canAskQuestions,
-    allowedActions: agent.allowedActions,
-  };
-}
+import { savePayloadOf } from '@/lib/agents/save-payload';
 
 export default function AgentEnabledToggle({
   agent,
@@ -51,7 +35,7 @@ export default function AgentEnabledToggle({
     const result = await sendJsonFull(
       `/api/agents/${agent.id}`,
       'PUT',
-      savePayloadOf(agent, !agent.enabled)
+      savePayloadOf(agent, { enabled: !agent.enabled })
     );
     setBusy(false);
     if (result.error) onError?.(result.error);
@@ -59,24 +43,12 @@ export default function AgentEnabledToggle({
   };
 
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={agent.enabled}
-      aria-label={agent.enabled ? 'Turn agent off' : 'Turn agent on'}
+    <Switch
+      checked={agent.enabled}
+      label={agent.enabled ? 'Turn bot off' : 'Turn bot on'}
       title={agent.enabled ? 'On — click to turn off' : 'Off — click to turn on'}
       disabled={busy || pending}
-      onClick={toggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-        agent.enabled ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-700'
-      }`}
-    >
-      <span
-        className={`inline-block transform rounded-full bg-white shadow transition-transform ${
-          agent.enabled ? 'translate-x-6' : 'translate-x-1'
-        }`}
-        style={{ height: '1.125rem', width: '1.125rem' }}
-      />
-    </button>
+      onChange={() => void toggle()}
+    />
   );
 }

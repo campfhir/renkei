@@ -92,7 +92,7 @@ suite runs when a change merges to main. Moved since wave 5: a chat
 project page's instructions and description, each with its own Save, and
 Refine (`project-about`), the page's tabs (`project-page`, with
 `project-tabs` its press-through) and the Move to project dialog
-(`move-chat-dialog`), with `project-instructions` their press-through. A screen not listed here still has its rules inline: it gets its model the next time those rules
+(`move-chat-dialog`), with `project-instructions` their press-through. Then the bot screens, rebuilt around a team a person messages: the bots list (`agents-list`), a bot's page and its tabs (`bot-page`), the bots it works with (`works-with`), the three levels of what it may do (`permissions`), the short New bot form (`new-bot-form`) and the bots in a chat (`chat-members`), with `agents-overview`, `agent-run` and `chat-agents` their press-throughs. A screen not listed here still has its rules inline: it gets its model the next time those rules
 change (AGENTS.md, "When you change a screen"). What is left in the
 browser suite is the smoke paths, layout and visual checks
 (`nav-shell`, `nav-chat-scroll`, `code-mobile`, `code-chat-width`,

@@ -224,7 +224,7 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
         "The Renkei card feed as YOU see it: your own cards plus the tenant's shared ones, " +
         'newest first, with cardIds. Two kinds land here and they are answered differently: ' +
         'an "info" card is a note that stays until you acknowledge it with card_dismiss, ' +
-        'while an "approval" card is an agent run PAUSED on your decision — it names the run ' +
+        'while an "approval" card is a bot run PAUSED on your decision — it names the run ' +
         'it is holding up, and agent_approval_decide is what answers it (agent_approvals_list ' +
         'shows those on their own, with the time left before each times out).',
       annotations: { readOnlyHint: true },
@@ -274,7 +274,7 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
           ...(pauseKind && row.runId
             ? [
                 `  Paused run ${row.runId}` +
-                  `${row.agentName ? ` of agent "${row.agentName}" (${row.agentId})` : ''}` +
+                  `${row.agentName ? ` of bot "${row.agentName}" (${row.agentId})` : ''}` +
                   `${row.status === 'suggested' ? ` — decide it with ${decideWith}` : ''}`,
               ]
             : []),

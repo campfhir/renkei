@@ -109,7 +109,7 @@ function activityLines(run: RunDetail): string[] {
 function definitionLines(run: RunDetail): string[] {
   if (!run.definition) return [];
   return [
-    '## Agent instructions (as snapshotted for this run)',
+    '## Bot instructions (as snapshotted for this run)',
     '',
     '```markdown',
     run.definition.instructions,
@@ -225,9 +225,10 @@ function turnLines(attempt: AttemptView, seen: SeenValues): string[] {
 export function renderRunDebugMarkdown(agentName: string, run: RunDetail): string {
   const seen = new SeenValues();
   const lines: string[] = [
-    `# Agent run debug: ${agentName}`,
+    `# Bot run debug: ${agentName}`,
     '',
     `- Run id: ${run.id}`,
+    ...(run.title ? [`- Task: ${run.title}`] : []),
     `- Status: ${statusLabel(run.status)}`,
     `- Trigger: ${run.triggerKind}`,
     `- Created: ${run.createdAt}`,

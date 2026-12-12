@@ -114,6 +114,7 @@ export type * from './domains/phi-access';
 export type * from './domains/token-limits';
 export type * from './domains/mail-bulk-jobs';
 export type * from './domains/webex-sent-messages';
+export type * from './domains/organization-accounts';
 export type * from './domains/tool-surface';
 export type * from './domains/content-watches';
 export type * from './domains/sandbox-files';

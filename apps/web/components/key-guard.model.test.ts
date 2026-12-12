@@ -138,7 +138,7 @@ describe('what a check does', () => {
     });
   });
 
-  it('renews the agents’ window once half of it has passed', () => {
+  it('renews the bots’ window once half of it has passed', () => {
     const halfGone = status({ automationUntil: new Date(NOW + 14 * DAY).toISOString() });
     expect(renewDue(halfGone, NOW)).toBe(true);
     expect(renewDue(status(), NOW)).toBe(false);

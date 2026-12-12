@@ -22,12 +22,14 @@ const askable = (id: string, name: string): AskableAgent => ({
   description: null,
   ownerName: null,
   onTeam: false,
+  inChat: false,
 });
 
-const fold = (actions: ProjectTeamAction[]) => actions.reduce(projectTeamReducer, initialProjectTeam);
+const fold = (actions: ProjectTeamAction[]) =>
+  actions.reduce(projectTeamReducer, initialProjectTeam);
 
 describe('a chat project’s team', () => {
-  it('the picker offers only agents not already on the team', () => {
+  it('the picker offers only bots not already on the team', () => {
     const state = fold([
       { type: 'teamLoaded', team: [member('a1', 'Triage')] },
       { type: 'pickerToggled' },
@@ -36,7 +38,7 @@ describe('a chat project’s team', () => {
     expect(addableAgents(state).map((a) => a.name)).toEqual(['Billing']);
   });
 
-  it('adding an agent shows the new team and closes the picker', () => {
+  it('adding a bot shows the new team and closes the picker', () => {
     const state = fold([
       { type: 'teamLoaded', team: [] },
       { type: 'pickerToggled' },
@@ -48,7 +50,7 @@ describe('a chat project’s team', () => {
     expect(state.busy).toBeNull();
   });
 
-  it('taking an agent off leaves the picker as it was', () => {
+  it('taking a bot off leaves the picker as it was', () => {
     const state = fold([
       { type: 'teamLoaded', team: [member('a1', 'Triage')] },
       { type: 'changePressed', agentId: 'a1' },
@@ -69,15 +71,15 @@ describe('a chat project’s team', () => {
     expect(state.busy).toBeNull();
   });
 
-  it('a member says whose agent it is, and when the viewer cannot ask it', () => {
-    expect(memberNote(member('a1', 'Triage'))).toBe('Your agent');
+  it('a member says whose bot it is, and when the viewer cannot ask it', () => {
+    expect(memberNote(member('a1', 'Triage'))).toBe('Your bot');
     expect(memberNote(member('a2', 'Billing', { ownerName: 'Ada', canAsk: false }))).toBe(
-      'Ada’s agent · not shared with you, so you can’t ask it'
+      'Ada’s bot · not shared with you, so you can’t ask it'
     );
   });
 
   it('an empty team tells an editor what a team is for', () => {
     expect(emptyTeamText(true)).toContain('type @ in a chat');
-    expect(emptyTeamText(false)).toBe('No agents are on this project’s team yet.');
+    expect(emptyTeamText(false)).toBe('No bots are on this project’s team yet.');
   });
 });

@@ -36,7 +36,7 @@ function describeTrigger(draft: TriggerDraft): string {
       // wording identical.
       return `on a schedule (${describeSchedule(draft)})`;
     case 'agent':
-      return 'after another agent finishes';
+      return 'after another bot finishes';
     case 'api':
       return 'when called over the API';
   }
@@ -59,11 +59,11 @@ export function buildAgentReviewPrompt(
       : 'not yet triggered by anything';
 
   return [
-    `An end user drafted this autonomous agent, named "${name}". It runs ${triggerLines}.`,
+    `An end user drafted this autonomous bot, named "${name}". It runs ${triggerLines}.`,
     '',
     ...(guardrails?.trim()
       ? [
-          'The owner wrote these STANDING GUARDRAILS — the agent must obey them at run time, and instructions that plainly conflict with them are a top-priority concern:',
+          'The owner wrote these STANDING GUARDRAILS — the bot must obey them at run time, and instructions that plainly conflict with them are a top-priority concern:',
           guardrails.trim(),
           '',
         ]
@@ -74,14 +74,14 @@ export function buildAgentReviewPrompt(
     `Tools it may use: ${definition.tools.length > 0 ? definition.tools.join(', ') : 'none'}.`,
     '',
     'How the platform behaves — take this as given, and never raise a concern the platform already prevents:',
-    '- The agent works autonomously from these instructions: it chooses which tools to call, in what order, and retries when something fails. It is not a fixed sequence of steps.',
+    '- The bot works autonomously from these instructions: it chooses which tools to call, in what order, and retries when something fails. It is not a fixed sequence of steps.',
     '- Every run has hard limits on tool calls and active time; reaching one ends the run. Do not flag missing loop limits or timeouts.',
-    '- The agent can never change anything directly: every write (create, update, send, delete) is staged and accepted by the owner or automatically, then carried out by a separate process. Do not flag the lack of an approval step.',
-    '- The agent is told what triggered the run and the owner’s name, email and today’s date.',
+    '- The bot can never change anything directly: every write (create, update, send, delete) is staged and accepted by the owner or automatically, then carried out by a separate process. Do not flag the lack of an approval step.',
+    '- The bot is told what triggered the run and the owner’s name, email and today’s date.',
     '',
     'Reply with JSON only, no code fences: {"summary": "...", "concerns": [{"issue": "...", "fix": "..."}]}.',
-    'summary: 2-3 plain sentences telling the OWNER what this agent does, no technical terms, no tool identifiers.',
-    'concerns: 0-5 REAL problems a reviewer should check: a goal with no tool that could reach it (name the missing capability), instructions that never say when the job is done, an action described with too little detail for the agent to fill in (which project, which recipient), contradictory rules, or instructions that conflict with the standing guardrails. Each carries "issue" (what is wrong, one sentence) and "fix" (the concrete edit the owner should make, one sentence — which section to add to or how to reword it). Empty array if none.',
+    'summary: 2-3 plain sentences telling the OWNER what this bot does, no technical terms, no tool identifiers.',
+    'concerns: 0-5 REAL problems a reviewer should check: a goal with no tool that could reach it (name the missing capability), instructions that never say when the job is done, an action described with too little detail for the bot to fill in (which project, which recipient), contradictory rules, or instructions that conflict with the standing guardrails. Each carries "issue" (what is wrong, one sentence) and "fix" (the concrete edit the owner should make, one sentence — which section to add to or how to reword it). Empty array if none.',
   ].join('\n');
 }
 
@@ -146,7 +146,7 @@ export async function generateAgentDescription(agent: {
       () =>
         llm.provider.complete({
           system:
-            'You summarize user-drafted agents for the person who wrote them. You reply with strict JSON.',
+            'You summarize user-drafted bots for the person who wrote them. You reply with strict JSON.',
           messages: [
             {
               role: 'user',

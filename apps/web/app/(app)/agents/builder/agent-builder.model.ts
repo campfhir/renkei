@@ -49,6 +49,11 @@ export interface SaveResponse {
 export interface BuilderState {
   /** null until the agent is first saved. */
   agentId: string | null;
+  /**
+   * The bot is the organization's, not the person's making it: an admin's
+   * choice at the start, sent with the first save and fixed from then on.
+   */
+  organization: boolean;
   /** The builder never flips this: the agents list's toggle does. */
   enabled: boolean;
   name: string;
@@ -62,6 +67,8 @@ export interface BuilderState {
   allowedActions: string[];
   /** The servers and orgs it is kept to, by connector key; empty is every one. */
   connectorInstances: string[];
+  /** The owner's other bots it works with, by id; chosen on its page, carried through here. */
+  teammates: string[];
   selection: Selection | null;
   saving: boolean;
   /** What the server refused the last save with; shown instead of the local check. */
@@ -146,9 +153,21 @@ function triggersOf(stored: StoredAgent['triggers']): BuilderTrigger[] {
 }
 
 /** A new agent starts from the section skeleton with the describe box open. */
+/** What the builder starts from: the bot being edited, or whose a new one will be. */
+export interface BuilderStart {
+  existing?: StoredAgent | undefined;
+  organization?: boolean | undefined;
+}
+
+/** The reducer's start, from the builder's props. */
+export function initBuilderFor(start: BuilderStart): BuilderState {
+  return { ...initBuilder(start.existing), organization: start.organization === true };
+}
+
 export function initBuilder(existing?: StoredAgent): BuilderState {
   return {
     agentId: existing?.id ?? null,
+    organization: false,
     enabled: existing?.enabled ?? false,
     name: existing?.name ?? '',
     instructions: existing?.instructions ?? instructionsSkeleton(),
@@ -159,6 +178,7 @@ export function initBuilder(existing?: StoredAgent): BuilderState {
     canAskQuestions: existing?.canAskQuestions ?? false,
     allowedActions: existing?.allowedActions ?? [],
     connectorInstances: existing?.connectorInstances ?? [],
+    teammates: existing?.teammates ?? [],
     selection: null,
     saving: false,
     serverIssues: [],
@@ -285,6 +305,7 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
     case 'panelClosed':
       return { ...state, selection: null };
     case 'triggerChosen':
+      if (action.draft.kind === 'event' && !offersEventWatches(state)) return state;
       return {
         ...state,
         triggers: [...state.triggers, { draft: action.draft, enabled: true }],
@@ -389,7 +410,7 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
       return {
         ...state,
         saving: false,
-        saveError: action.error ?? 'The agent could not be saved.',
+        saveError: action.error ?? 'The bot could not be saved.',
       };
     case 'saved': {
       const { response } = action;
@@ -427,6 +448,7 @@ export function agentDraftOf(state: BuilderState): AgentDraft {
     canAskQuestions: state.canAskQuestions,
     allowedActions: state.allowedActions,
     connectorInstances: state.connectorInstances,
+    teammates: state.teammates,
   };
 }
 
@@ -483,8 +505,8 @@ export function saveSummary(state: BuilderState, issues: ValidationIssue[]): str
     return `${issues.length} thing${issues.length === 1 ? '' : 's'} to fix before saving`;
   }
   return state.enabled
-    ? 'This agent is on.'
-    : 'Saved agents start turned off — you review, then turn them on.';
+    ? 'This bot is on.'
+    : 'Saved bots start turned off — you review, then turn them on.';
 }
 
 /** Where Cancel, Done and a finished save go. */
@@ -517,9 +539,12 @@ export function saveRequestOf(state: BuilderState): {
       canAskQuestions: state.canAskQuestions,
       allowedActions: state.allowedActions,
       connectorInstances: state.connectorInstances,
+      teammates: state.teammates,
       // Every save is content the owner may have changed — the summary is
       // rewritten in the background (see the PUT route).
       refreshDescription: true,
+      // Whose it is, is said once, when it is made.
+      ...(state.organization && !state.agentId ? { organization: true } : {}),
     },
   };
 }
@@ -578,6 +603,17 @@ export function triggerValuesOf(state: BuilderState): { name: string; descriptio
   return triggerVariableDescriptors(state.triggers.map((trigger) => trigger.draft));
 }
 
+/**
+ * Whether the bot may start when something happens to a person: a mail
+ * arriving, a message, a meeting ending. Every event there is so far is one
+ * person's, and a bot the organization owns has no person behind it, so it
+ * is offered none; it still starts on a schedule, after another bot, or
+ * when another system sends it something.
+ */
+export function offersEventWatches(state: BuilderState): boolean {
+  return !state.organization;
+}
+
 /** The trigger whose editor is open, if one is. */
 export function selectedTriggerOf(state: BuilderState): BuilderTrigger | null {
   return state.selection?.type === 'trigger'
@@ -630,14 +666,14 @@ export function allowedActionRows(
 /** The line under "Runs without asking": what it can and cannot skip. */
 export function allowedActionsNote(policy: ActApprovalPolicy): string {
   const base =
-    'The agent never changes anything itself: it proposes a batch, and a batch made only of the actions switched on here runs without waiting for you. Tools your organization locks always wait.';
+    'The bot never changes anything itself: it proposes a batch, and a batch made only of the actions switched on here runs without waiting for you. Tools your organization locks always wait.';
   switch (policy) {
     case 'all':
-      return `Your organization requires a person to accept every agent’s changes, so these have no effect right now. ${base}`;
+      return `Your organization requires a person to accept every bot’s changes, so these have no effect right now. ${base}`;
     case 'off':
       return base;
     case 'externally_triggered':
-      return `${base} Runs started by an email, a message or an API call still wait for you — your organization requires it.`;
+      return `${base} Tasks started by an email, a message or an API call still wait for you — your organization requires it.`;
   }
 }
 

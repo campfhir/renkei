@@ -106,6 +106,6 @@ export function phiCoveredModelRefusal(
   return (
     `This organization requires a BAA-covered model when ${connectors} tools are in reach, and ` +
     `"${llm.model}" is not recorded as covered. Pick a covered model, or an administrator can ` +
-    'record the BAA under Agent models → Data handling.'
+    'record the BAA under Bot models → Data handling.'
   );
 }

@@ -14,6 +14,8 @@
  * Zoom, GitHub, Bitbucket and OnBase tokens are opaque and record null —
  * unknown, honestly), so nothing here assumes granted equals requested.
  */
+import { PROVIDER_OF_PRODUCT, accountIdOfPending } from '@/lib/organization-accounts/accounts';
+import { ORGANIZATION_GRANT_SUBJECT, PRODUCT_LABELS } from '@/lib/organization-accounts/rules';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getAtlassianApp,
@@ -28,7 +30,7 @@ import { getEntraDeveloperApp } from '@/lib/entra-developer-app';
 import { getFabricApp } from '@/lib/fabric-app';
 import { getPowerBiApp } from '@/lib/powerbi-app';
 import { getZoomApp } from '@/lib/zoom-app';
-import { getDataStore, type ActorFields } from '@renkei/db';
+import { getDataStore, type ActorFields, type OrganizationAccountRecord } from '@renkei/db';
 import { webhookEventsQueue } from '@renkei/queue';
 import {
   ATLASSIAN,
@@ -51,7 +53,11 @@ import { ATLASSIAN_API_BASE_URL, ATLASSIAN_GATEWAY } from '@renkei/connector-atl
 import { GRAPH_BASE_URL } from '@renkei/connector-microsoft';
 import { getSalesforceConnector } from '@/lib/salesforce-app';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
-import { salesforceKindOfProvider, type SalesforceKind } from '@/lib/salesforce-kinds';
+import {
+  SALESFORCE_CRM_KIND,
+  salesforceKindOfProvider,
+  type SalesforceKind,
+} from '@/lib/salesforce-kinds';
 import {
   delegateGrants,
   grantFetch,
@@ -419,6 +425,19 @@ async function handleCallback(
     const stateExpiresAt = pendingSignIn.expiresAt;
     if (stateExpiresAt < new Date()) {
       return NextResponse.json({ error: 'State expired' }, { status: 400 });
+    }
+
+    // A service account's sign-in, started from the admin page: the same
+    // providers as a person's own connect, sealed for the organization.
+    const organizationAccountId = accountIdOfPending(pendingSignIn.connectorKey);
+    if (organizationAccountId) {
+      return handleOrganizationAccountCallback(
+        request,
+        pendingSignIn.subject,
+        code,
+        organizationAccountId,
+        pendingSignIn.codeVerifier
+      );
     }
 
     // Dispatch on the provider the authorize step recorded. Null predates
@@ -968,6 +987,296 @@ async function handleAtlassianJsmCallback(
   });
   invalidateToolCatalogCache(subject);
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+}
+
+/**
+ * A service account signed in for one of the organization's accounts
+ * (lib/organization-accounts). The exchange and the site are a person's
+ * connect over again, on the product's own app; what differs is whose the
+ * grant is and who it names:
+ *
+ * - It is sealed for the organization (`ORGANIZATION_GRANT_SUBJECT`),
+ *   under the organization's key, never for the admin who sat through the
+ *   consent screen.
+ * - The Atlassian account is the one the CODE names, or the token's own
+ *   answer — never borrowed from the admin's grants, which is where a
+ *   person's connect looks when both are closed: that would file the
+ *   admin's own Jira as the service account.
+ * - The delegate refuses an Atlassian account already connected as a
+ *   person's own (ACCOUNT_TAKEN). That is an admin who was signed in to
+ *   Atlassian as themself; they are sent back to be told so.
+ */
+async function handleOrganizationAccountCallback(
+  request: NextRequest,
+  adminSubject: string,
+  code: string,
+  organizationAccountId: string,
+  codeVerifier: string | null
+): Promise<NextResponse> {
+  const actor = await whoIs(adminSubject);
+  const store = getDataStore();
+  const account = await store.organizationAccounts.get(organizationAccountId);
+  if (!account) {
+    logger.warn(
+      '{actor} finished a service account sign-in for an organization account that no longer exists; nothing was stored',
+      { component: 'auth/oauth', ...actor, accountId: organizationAccountId }
+    );
+    return NextResponse.json({ error: 'That account was removed' }, { status: 404 });
+  }
+  const label = `the organization's ${PRODUCT_LABELS[account.product]} account "${account.name}"`;
+  const provider = PROVIDER_OF_PRODUCT[account.product];
+
+  const originResult = await getOrigin(request);
+  if (!originResult.ok) return originFailed(label, actor, originResult.err);
+  if (account.product === 'salesforce') {
+    return organizationSalesforceCallback(
+      { adminSubject, actor, label, origin: originResult.val },
+      account,
+      code,
+      codeVerifier
+    );
+  }
+  const app =
+    account.product === 'jira'
+      ? await getAtlassianApp(originResult.val)
+      : account.product === 'jsm'
+        ? await getAtlassianJsmApp(originResult.val)
+        : account.product === 'confluence'
+          ? await getAtlassianConfluenceApp(originResult.val)
+          : null;
+  if (!app) {
+    return NextResponse.json(
+      { error: `${PRODUCT_LABELS[account.product]} connector not configured` },
+      { status: 503 }
+    );
+  }
+  const back = (problem?: string): NextResponse => {
+    const url = new URL('/admin/organization-accounts', originResult.val);
+    if (problem) url.searchParams.set('problem', problem);
+    return NextResponse.redirect(url);
+  };
+
+  const connect = await exchangeAtlassianCode(label, provider, code, app.redirectUri, actor);
+  if (connect instanceof NextResponse) return connect;
+  const { handle, pending, resources } = connect;
+
+  const cloudId =
+    resources[0]?.id ??
+    cloudIdFromCodeClaims(code) ??
+    (await priorCloudId([ATLASSIAN, ATLASSIAN_JSM, ATLASSIAN_CONFLUENCE]));
+  if (!cloudId) {
+    logger.error(
+      '{actor} signed in the service account of {label}, but no site could be resolved for the token; the grant was not stored',
+      { component: 'auth/oauth', ...actor, label, accountId: account.id }
+    );
+    return back('no-site');
+  }
+  const myself = await atlassianMyself(pending, cloudId, actor);
+  const serviceAccountId = subFromCodeClaims(code) ?? myself?.accountId ?? null;
+  if (!serviceAccountId) {
+    logger.warn(
+      '{actor} signed in the service account of {label}, but the token names no Atlassian account; the grant was not stored',
+      { component: 'auth/oauth', ...actor, label, accountId: account.id, cloudId }
+    );
+    return back('no-identity');
+  }
+  const displayName = myself?.displayName || serviceAccountId;
+
+  const stored = await delegateGrants().commit({
+    provider,
+    handle,
+    subject: ORGANIZATION_GRANT_SUBJECT,
+    accountId: serviceAccountId,
+    displayName,
+    clientId: app.clientId,
+    requestedScopes: app.scopes.split(' '),
+    metadata: { cloudId, siteUrl: resources[0]?.url ?? '' },
+  });
+  if (!stored.ok) {
+    if (stored.err.type === 'ACCOUNT_TAKEN') {
+      logger.warn(
+        '{actor} was signed in to Atlassian as "{atlassianUser}", which is already connected as a person’s own, when signing in the service account of {label}; nothing was stored and they were sent back to try as the service account',
+        {
+          component: 'auth/oauth',
+          ...actor,
+          label,
+          accountId: account.id,
+          atlassianUser: displayName,
+        }
+      );
+      return back('personal-account');
+    }
+    logger.error(
+      '{actor} signed in the service account of {label}, but the grant was not stored ({reason}); they were sent back to the accounts page: {error}',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        reason: stored.err.type,
+        error: stored.err.message ?? stored.err.type,
+      }
+    );
+    return back('not-stored');
+  }
+  await store.organizationAccounts.setGrant(account.id, provider, serviceAccountId);
+  // The account is usable from now: everyone it is open to has more tools.
+  invalidateToolCatalogCache();
+
+  logger.info('{actor} signed in the service account of {label} as "{atlassianUser}"', {
+    component: 'auth/oauth',
+    ...actor,
+    label,
+    accountId: account.id,
+    atlassianUser: displayName,
+    cloudId,
+  });
+  recordAuditEvent({
+    actorSubject: adminSubject,
+    action: 'organization-account.connected',
+    targetKind: 'organization account',
+    targetLabel: account.name,
+    details: { product: account.product, connectedAs: displayName },
+  });
+  return back();
+}
+
+/**
+ * The same for an organization account of a Salesforce org: the org's own
+ * token endpoint with the PKCE verifier, the check that the login is that
+ * org's, and the grant held by the organization instead of the admin.
+ */
+async function organizationSalesforceCallback(
+  from: {
+    adminSubject: string;
+    actor: Awaited<ReturnType<typeof whoIs>>;
+    label: string;
+    origin: string;
+  },
+  account: OrganizationAccountRecord,
+  code: string,
+  codeVerifier: string | null
+): Promise<NextResponse> {
+  const { actor, label } = from;
+  const back = (problem?: string): NextResponse => {
+    const url = new URL('/admin/organization-accounts', from.origin);
+    if (problem) url.searchParams.set('problem', problem);
+    return NextResponse.redirect(url);
+  };
+  const connector = account.connectorKey
+    ? await getSalesforceConnector(from.origin, account.connectorKey, SALESFORCE_CRM_KIND)
+    : null;
+  if (!connector || !codeVerifier) {
+    logger.error(
+      '{actor} came back from Salesforce for {label}, but its org is not set up any more or the sign-in carried no PKCE verifier; nothing was stored',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        connector: account.connectorKey,
+        hadCodeVerifier: Boolean(codeVerifier),
+      }
+    );
+    return back('not-stored');
+  }
+
+  const exchanged = await delegateGrants().exchange({
+    provider: SALESFORCE_CRM_KIND.provider,
+    org: connector.key,
+    form: {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: connector.redirectUri,
+      code_verifier: codeVerifier,
+    },
+  });
+  if (!exchanged.ok) return exchangeFailed(label, actor, exchanged.err);
+  logExchanged(label, actor, exchanged.val);
+  const { handle, instanceUrl, identityUrl } = exchanged.val;
+  const identity = identityUrl ? parseIdentityUrl(identityUrl) : null;
+  if (!instanceUrl || !sameOrg(instanceUrl, connector.myDomain) || !identity) {
+    logger.warn(
+      '{actor} signed in the service account of {label}, but the login is for {tokenOrg} rather than {myDomain}, or names nobody; refused, nothing was stored',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        tokenOrg: instanceUrl ?? '(no instance_url)',
+        myDomain: connector.myDomain,
+      }
+    );
+    return back(identity ? 'other-org' : 'no-identity');
+  }
+  const orgId = to18(identity.orgId);
+  const userId = to18(identity.userId);
+  const serviceAccountId = salesforceAccountId(orgId, userId);
+
+  const pending = grantFetch({ provider: SALESFORCE_CRM_KIND.provider, pending: handle });
+  const infoResponse = await pendingGet(
+    pending,
+    `${connector.myDomain}/services/oauth2/userinfo`,
+    actor
+  );
+  const info = infoResponse.ok ? await jsonRecord(infoResponse) : null;
+  const username = typeof info?.preferred_username === 'string' ? info.preferred_username : userId;
+  const displayName = typeof info?.name === 'string' && info.name ? info.name : username;
+
+  const stored = await delegateGrants().commit({
+    provider: SALESFORCE_CRM_KIND.provider,
+    handle,
+    subject: ORGANIZATION_GRANT_SUBJECT,
+    accountId: serviceAccountId,
+    displayName,
+    clientId: connector.clientId,
+    requestedScopes: connector.ceiling,
+    metadata: {
+      orgId,
+      userId,
+      instanceUrl: connector.myDomain,
+      username,
+      connector: connector.key,
+    },
+  });
+  if (!stored.ok) {
+    logger.warn(
+      '{actor} signed in the service account of {label} as "{salesforceUser}", but the grant was not stored ({reason}); they were sent back to the accounts page',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        salesforceUser: username,
+        reason: stored.err.type,
+      }
+    );
+    return back(stored.err.type === 'ACCOUNT_TAKEN' ? 'personal-account' : 'not-stored');
+  }
+  await getDataStore().organizationAccounts.setGrant(
+    account.id,
+    SALESFORCE_CRM_KIND.provider,
+    serviceAccountId
+  );
+  // The account is usable from now: everyone it is open to has more tools.
+  invalidateToolCatalogCache();
+
+  logger.info('{actor} signed in the service account of {label} as "{salesforceUser}"', {
+    component: 'auth/oauth',
+    ...actor,
+    label,
+    accountId: account.id,
+    salesforceUser: username,
+    connector: connector.key,
+  });
+  recordAuditEvent({
+    actorSubject: from.adminSubject,
+    action: 'organization-account.connected',
+    targetKind: 'organization account',
+    targetLabel: account.name,
+    details: { product: account.product, connectedAs: displayName },
+  });
+  return back();
 }
 
 /**

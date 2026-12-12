@@ -40,35 +40,39 @@ const run = (status: SubagentRunView['status']): SubagentRunView => ({
 const after = (...actions: SubagentModalAction[]) =>
   actions.reduce(subagentModalReducer, initialSubagentModal);
 
-describe('the sub-agent modal', () => {
+describe('the helper bot modal', () => {
   it('follows a run that is still working and stops asking once it has ended', () => {
     expect(keepsAsking(after({ type: 'loaded', run: run('running') }))).toBe(true);
     expect(keepsAsking(after({ type: 'loaded', run: run('completed') }))).toBe(false);
   });
 
-  it('waits for a sub-agent whose call has not started, and says when a run was never recorded', () => {
+  it('waits for a helper bot whose call has not started, and says when a run was never recorded', () => {
     const waiting = after({
       type: 'loadFailed',
-      message: 'No such sub-agent run',
+      message: 'No such helper bot run',
       notStarted: true,
     });
     expect(waiting.queued).toBe(true);
     expect(waiting.error).toBeNull();
     expect(keepsAsking(waiting)).toBe(true);
 
-    const gone = after({ type: 'loadFailed', message: 'No such sub-agent run', notStarted: false });
+    const gone = after({
+      type: 'loadFailed',
+      message: 'No such helper bot run',
+      notStarted: false,
+    });
     expect(gone.error).toMatch(/was not recorded/);
     expect(keepsAsking(gone)).toBe(false);
     expect(after({ type: 'loadFailed', message: null, notStarted: false }).error).toBe(
-      'The sub-agent’s run could not be read.'
+      'The helper bot’s run could not be read.'
     );
   });
 
-  it('offers Stop to the owner while the sub-agent works, and to nobody once it has ended', () => {
+  it('offers Stop to the owner while the helper bot works, and to nobody once it has ended', () => {
     const working = after({ type: 'loaded', run: run('running') });
     expect(showsStop(working, true)).toBe(true);
     expect(canStop(working, true)).toBe(true);
-    expect(stopLabel(working)).toBe('Stop sub-agent');
+    expect(stopLabel(working)).toBe('Stop helper bot');
     // Someone the chat is shared with reads the run; they stop nothing.
     expect(showsStop(working, false)).toBe(false);
     for (const status of ['completed', 'failed', 'interrupted'] as const) {

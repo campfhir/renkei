@@ -171,7 +171,7 @@ describe('image usage ledger', () => {
     expect(daily.reduce((sum, row) => sum + row.imageBytes, 0)).toBe(4_500_000);
   });
 
-  it('counts the tokens image models billed as their own surface, beside chat and agents', async () => {
+  it('counts the tokens image models billed as their own surface, beside chat and bots', async () => {
     const org = await getSurfaceTokenTotals(week);
     expect(org.images).toEqual({ input: 101, output: 5160 });
     // (The chat and agent surfaces are the whole organization's, so other

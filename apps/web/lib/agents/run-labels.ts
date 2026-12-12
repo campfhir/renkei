@@ -10,15 +10,17 @@
 import { GENERIC_FAILURES, OTHER_FAILURE, CURATED_OUTCOMES } from '@/lib/mcp-tools/outcomes';
 
 const STATUS_LABELS: Record<string, string> = {
-  queued: 'Queued',
-  running: 'Running',
-  succeeded: 'Succeeded',
+  // The words a person uses for a colleague's work, not a job queue's.
+  queued: 'Up next',
+  running: 'Working',
+  succeeded: 'Done',
   failed: 'Failed',
   canceled: 'Canceled',
   // A graceful early end — a step statically configured to stop here (on
   // success or a declared skip), or a failure the owner marked benign.
   // Deliberately not a failure and not a plain success.
-  stopped: 'Skipped',
+  // To the person it looked at what came in and found no task in it.
+  stopped: 'Nothing to do',
   // Parked behind an approval card in Notifications — the run continues
   // when the owner acts (or its wait ceiling routes the timeout path).
   waiting: 'Waiting for you',
@@ -48,6 +50,8 @@ export function statusLabel(status: string, errorKind?: string | null): string {
   // A run parked for its owner's sign-in waits on nothing the owner can
   // click: say what it waits for instead of "Waiting for you".
   if (status === 'waiting' && errorKind === 'needs-sign-in') return 'Paused: sign in';
+  // Nor does one that asked a teammate and waits for its answer.
+  if (status === 'waiting' && errorKind === 'awaiting-teammate') return 'Waiting for a teammate';
   const named = canceledAs(status, errorKind);
   if (named) return named;
   return (
@@ -97,7 +101,7 @@ export function isRunSettled(status: string): boolean {
 export function errorSummary(errorKind: string): string {
   switch (errorKind) {
     case 'agent_failed':
-      return 'The agent could not reach its goal';
+      return 'The bot could not reach its goal';
     case 'step_failed':
       return 'A step failed';
     case 'config':
@@ -107,7 +111,7 @@ export function errorSummary(errorKind: string): string {
     case 'budget':
       return 'Used its tool-call budget';
     case 'converted':
-      return 'Canceled when the agent moved to instructions';
+      return 'Canceled when the bot moved to instructions';
     case 'llm_auth':
       return 'AI model sign-in problem';
     case 'llm_error':
@@ -120,6 +124,10 @@ export function errorSummary(errorKind: string): string {
     // (docs/delegate-key-design.md); their next sign-in re-queues the run.
     case 'needs-sign-in':
       return 'Paused until you sign in';
+    // Parked on the answer of a bot it handed part of the task to; the
+    // pill says so, and the run goes on when that bot has answered.
+    case 'awaiting-teammate':
+      return 'Waiting for a teammate’s answer';
     // Closed out from under a stuck run (force-halt.ts): by its owner or a
     // grantee from the run pages, or by an operator from admin oversight.
     case 'force_halted':

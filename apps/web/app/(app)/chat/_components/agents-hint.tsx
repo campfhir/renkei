@@ -37,9 +37,9 @@ export default function AgentsHint({
   if (hint.kind === 'none') {
     return (
       <p className="mt-4 text-xs" data-agents-hint="none">
-        Have work that runs on its own — triaging a queue, checking access, chasing tickets?{' '}
+        Have work that could go on without you — triaging a queue, checking access, chasing tickets?{' '}
         <Link href="/agents/new" className="text-indigo-600 hover:underline dark:text-indigo-400">
-          Make an agent
+          Make a bot
         </Link>{' '}
         and you can hand it tasks from any chat.
       </p>
@@ -48,11 +48,11 @@ export default function AgentsHint({
   return (
     <div className="mt-6 text-left" data-agents-hint="some">
       <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-        Or hand a task to one of your agents
+        Or hand a task to one of your bots
       </p>
       <p className="mt-0.5 text-xs">
-        Like messaging a colleague who knows the area: it works in the background with its own
-        tools and replies here. Type @ to pick one.
+        Like messaging a colleague who knows the area: it works in the background with its own tools
+        and replies here. Type @ to pick one.
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {hint.shown.map((agent) => (

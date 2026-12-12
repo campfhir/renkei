@@ -250,6 +250,13 @@ export const EXPECTED_MIGRATIONS = [
   '224-code-machine-files',
   '225-chat-turn-send-id',
   '226-oauth-code-spent-marker',
+  '227-chat-members-and-teammates',
+  '228-agent-run-title',
+  '229-agent-share-kinds',
+  '230-organization-key',
+  '231-organization-accounts',
+  '232-run-token-asked-by',
+  '233-organization-bot-audience',
 ];
 
 export interface MigrationStatus {

@@ -215,7 +215,7 @@ export function pillView(
   const sleepLeft = state.sleep ? countdown(state.sleep.deadlineAt, now) : null;
   const watches = state.watches.length;
   const parts = [
-    ...(agents > 0 ? [`${agents} background sub-agent${agents === 1 ? '' : 's'} working`] : []),
+    ...(agents > 0 ? [`${agents} background helper bot${agents === 1 ? '' : 's'} working`] : []),
     ...(failed > 0 ? [`${failed} failed`] : []),
     ...(sleepLeft ? [`asleep, ${sleepLeft} left`] : []),
     ...(watches > 0 ? [`watching ${watches} pull request${watches === 1 ? '' : 's'}`] : []),

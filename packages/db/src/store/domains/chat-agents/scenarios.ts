@@ -3,7 +3,14 @@ import type { DataStore } from '../../types';
 import { ANN, BOB, CHAT, PROJECT, at, chatWorld, uid } from '../chats/fixtures';
 
 const AGENT = { triage: uid(931), billing: uid(932), bobs: uid(933) };
-const RUN = { one: uid(941), two: uid(942), three: uid(943), four: uid(944) };
+const RUN = {
+  one: uid(941),
+  two: uid(942),
+  three: uid(943),
+  four: uid(944),
+  five: uid(945),
+  six: uid(946),
+};
 
 function agent(id: string, owner: string, name: string) {
   return {
@@ -19,11 +26,25 @@ function agent(id: string, owner: string, name: string) {
 }
 
 function run(id: string, agentId: string, owner: string, minute: number) {
-  return { id, agent_id: agentId, owner_subject: owner, trigger_kind: 'chat', created_at: at(minute) };
+  return {
+    id,
+    agent_id: agentId,
+    owner_subject: owner,
+    trigger_kind: 'chat',
+    created_at: at(minute),
+  };
 }
 
-function ask(runId: string, chatId: string, toolUseId: string, agentId: string, minute: number) {
+function ask(
+  runId: string,
+  chatId: string,
+  toolUseId: string,
+  agentId: string,
+  minute: number,
+  askedByRunId: string | null = null
+) {
   return {
+    asked_by_run_id: askedByRunId,
     run_id: runId,
     chat_id: chatId,
     tool_use_id: toolUseId,
@@ -45,11 +66,21 @@ const fixture = {
     run(RUN.two, AGENT.billing, ANN, 20),
     run(RUN.three, AGENT.triage, ANN, 30),
     run(RUN.four, AGENT.bobs, BOB, 40),
+    run(RUN.five, AGENT.billing, ANN, 50),
+    run(RUN.six, AGENT.billing, ANN, 50),
   ],
   chat_agent_asks: [
     ask(RUN.three, CHAT.annA, 'toolu_c', AGENT.triage, 30),
     ask(RUN.two, CHAT.annA, 'toolu_b', AGENT.billing, 20),
     ask(RUN.one, CHAT.annA, 'toolu_a', AGENT.triage, 20),
+    // Two tasks the triage run handed on to billing, in the same minute.
+    ask(RUN.six, CHAT.annA, 'handoff_f', AGENT.billing, 50, RUN.three),
+    ask(RUN.five, CHAT.annA, 'handoff_e', AGENT.billing, 50, RUN.three),
+  ],
+  chat_members: [
+    { chat_id: CHAT.annA, agent_id: AGENT.triage, added_by: ANN, created_at: at(22) },
+    { chat_id: CHAT.annA, agent_id: AGENT.billing, added_by: ANN, created_at: at(21) },
+    { chat_id: CHAT.annB, agent_id: AGENT.bobs, added_by: ANN, created_at: at(21) },
   ],
   chat_project_agents: [
     { project_id: PROJECT.annChat, agent_id: AGENT.triage, added_by: ANN, created_at: at(12) },
@@ -77,6 +108,7 @@ export const chatAgentScenarios: Scenario<DataStore>[] = [
         toolUseId: 'toolu_z',
         agentId: AGENT.bobs,
         askedBy: ANN,
+        askedByRunId: RUN.three,
       });
       return [
         timeless(await store.chatAgents.findAskByRun(RUN.four)),
@@ -109,6 +141,51 @@ export const chatAgentScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.chatAgents.findAskByCall(CHAT.annA, 'toolu_c'),
       await store.chatAgents.findAskByCall(CHAT.annB, 'toolu_c'),
+    ],
+  },
+  {
+    method: 'chatAgents.listHandoffs',
+    name: 'what a run handed on, oldest first, ties by run id; a run that handed nothing on has none',
+    fixture,
+    run: async (store) => [
+      await store.chatAgents.listHandoffs(RUN.three),
+      await store.chatAgents.listHandoffs(RUN.one),
+    ],
+  },
+  {
+    method: 'chatAgents.listMembers',
+    name: 'in the order added; each chat its own',
+    fixture,
+    run: async (store) => [
+      await store.chatAgents.listMembers(CHAT.annA),
+      await store.chatAgents.listMembers(CHAT.annB),
+      await store.chatAgents.listMembers(CHAT.catPrivate),
+    ],
+  },
+  {
+    method: 'chatAgents.addMember',
+    name: 'added once; a second add is refused and changes nothing',
+    fixture,
+    run: async (store) => {
+      const first = await store.chatAgents.addMember(CHAT.annB, AGENT.triage, ANN);
+      const again = await store.chatAgents.addMember(CHAT.annA, AGENT.triage, BOB);
+      return {
+        first,
+        again,
+        b: (await store.chatAgents.listMembers(CHAT.annB)).map(timeless),
+        a: await store.chatAgents.listMembers(CHAT.annA),
+      };
+    },
+  },
+  {
+    method: 'chatAgents.removeMember',
+    name: 'taken out of that chat only; taking it out again says so',
+    fixture,
+    run: async (store) => [
+      await store.chatAgents.removeMember(CHAT.annA, AGENT.billing),
+      await store.chatAgents.removeMember(CHAT.annA, AGENT.billing),
+      await store.chatAgents.listMembers(CHAT.annA),
+      await store.chatAgents.listMembers(CHAT.annB),
     ],
   },
   {

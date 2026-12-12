@@ -57,7 +57,7 @@ export default function InstructionsView({
         <h2 className="mb-2 text-sm font-semibold">Tools</h2>
         {tools.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            No tools — the agent can only reason over what triggered it.
+            No tools. It can only think over what it is given.
           </p>
         ) : (
           <ul className="flex flex-wrap gap-1.5">

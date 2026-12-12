@@ -76,7 +76,9 @@ export interface AdmanagerInstances {
 }
 
 export interface AgentAccessGrants {
+  access: Generated<string>;
   agent_id: string;
+  changes: Generated<string>;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp | null;
   grantee_subject: string;
@@ -253,6 +255,7 @@ export interface AgentRuns {
   resumed_by: string | null;
   started_at: Timestamp | null;
   status: Generated<string>;
+  title: string | null;
   trigger_id: string | null;
   trigger_kind: string;
   triggered_by_subject: string | null;
@@ -295,6 +298,7 @@ export interface Agents {
   enabled: Generated<boolean>;
   guardrails: string | null;
   id: string;
+  idp_groups: Generated<string[]>;
   instructions: Generated<string>;
   legacy_steps: Json | null;
   llm_model_id: string | null;
@@ -302,6 +306,8 @@ export interface Agents {
   owner_subject: string;
   review_notes: Json | null;
   steps_version: Generated<number>;
+  subjects: Generated<string[]>;
+  teammates: Generated<Json>;
   tools: Generated<Json>;
   updated_at: Generated<Timestamp>;
 }
@@ -564,10 +570,18 @@ export interface SandboxSizeRequests {
 export interface ChatAgentAsks {
   agent_id: string;
   asked_by: string;
+  asked_by_run_id: string | null;
   chat_id: string;
   created_at: Generated<Timestamp>;
   run_id: string;
   tool_use_id: string;
+}
+
+export interface ChatMembers {
+  added_by: string;
+  agent_id: string;
+  chat_id: string;
+  created_at: Generated<Timestamp>;
 }
 
 export interface ChatDrafts {
@@ -1389,6 +1403,7 @@ export interface MirthInstances {
 export interface OauthAccessTokens {
   agent_id: string | null;
   application: Generated<string>;
+  asked_by: string | null;
   client_id: string;
   connector_instances: string[] | null;
   created_at: Generated<Timestamp>;
@@ -1507,6 +1522,21 @@ export interface PrSubscriptions {
   wake_chat: Generated<boolean>;
   watch_pipelines: Generated<boolean>;
   watch_reviews: Generated<boolean>;
+}
+
+export interface OrganizationAccounts {
+  ceiling: Generated<string>;
+  connector_key: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  id: Generated<string>;
+  idp_groups: Generated<string[]>;
+  name: string;
+  product: string;
+  provider: string | null;
+  provider_account_id: string | null;
+  subjects: Generated<string[]>;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface PendingOidcSignin {
@@ -2080,6 +2110,7 @@ export interface DB {
   briefing_digests: BriefingDigests;
   briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
+  chat_members: ChatMembers;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;
   chat_drafts: ChatDrafts;
@@ -2155,6 +2186,7 @@ export interface DB {
   oauth_refresh_tokens: OauthRefreshTokens;
   oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;
+  organization_accounts: OrganizationAccounts;
   pending_oidc_signin: PendingOidcSignin;
   platform_audit_log: PlatformAuditLog;
   platform_settings: PlatformSettings;

@@ -23,6 +23,7 @@ const RUN_COLUMNS = [
   'id',
   'agent_id',
   'status',
+  'title',
   'trigger_kind',
   'error_kind',
   'error',
@@ -128,6 +129,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           eb.or([
             eb('error', 'ilike', pattern),
             eb('trigger_kind', 'ilike', pattern),
+            eb('title', 'ilike', pattern),
             audience === 'owner'
               ? eb(sql<string>`initial_state::text`, 'ilike', pattern)
               : eb(
@@ -149,25 +151,32 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
     },
     async summarizeLive(agentIds) {
       if (agentIds.length === 0) return [];
+      // Parked on a teammate's answer is the bot's own work going on.
+      const liveStatus = sql<string>`case when status = 'waiting' and error_kind = 'awaiting-teammate' then 'running' else status end`;
       const rows = await db()
         .selectFrom('agent_runs')
         .select((eb) => [
           'agent_id',
-          'status',
+          liveStatus.as('status'),
           eb.fn.countAll<string>().as('count'),
           eb.fn.min('created_at').as('oldest'),
+          // The oldest run of the group, the same one whichever store answers.
+          sql<string | null>`(array_agg(title order by created_at, id))[1]`.as('oldest_title'),
+          sql<string>`(array_agg(trigger_kind order by created_at, id))[1]`.as('oldest_kind'),
         ])
         .where('agent_id', 'in', [...agentIds])
         .where('status', 'in', [...LIVE_STATUSES])
-        .groupBy(['agent_id', 'status'])
+        .groupBy(['agent_id', liveStatus])
         .orderBy('agent_id')
-        .orderBy('status')
+        .orderBy(liveStatus)
         .execute();
       return rows.map((row) => ({
         agentId: row.agent_id,
         status: row.status,
         count: Number(row.count),
         oldestCreatedAt: new Date(row.oldest),
+        oldestTitle: row.oldest_title,
+        oldestTriggerKind: row.oldest_kind,
       }));
     },
     async listLiveForOrg({ statuses, limit, offset }) {
@@ -187,6 +196,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           'i.email',
           'r.status',
           'r.error_kind',
+          'r.title',
           'r.trigger_kind',
           'r.created_at',
           'r.started_at',
@@ -207,6 +217,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
         ownerEmail: row.email,
         status: row.status,
         errorKind: row.error_kind ?? null,
+        title: row.title,
         triggerKind: row.trigger_kind,
         createdAt: new Date(row.created_at),
         startedAt: row.started_at ? new Date(row.started_at) : null,
@@ -305,7 +316,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
     async findRestartSource({ agentId, runId, ownerSubject }) {
       const row = await db()
         .selectFrom('agent_runs')
-        .select(['id', 'status', 'initial_state', 'trigger_id', 'trigger_kind'])
+        .select(['id', 'status', 'title', 'initial_state', 'trigger_id', 'trigger_kind'])
         .where('agent_id', '=', agentId)
         .where('id', '=', runId)
         .where('owner_subject', '=', ownerSubject)
@@ -314,6 +325,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
         ? {
             id: row.id,
             status: row.status,
+            title: row.title,
             triggerKind: row.trigger_kind,
             triggerId: row.trigger_id,
             initialState: row.initial_state,
@@ -752,6 +764,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           'resume_guidance',
           'resume_failure',
           'error_kind',
+          'title',
           'trigger_kind',
           'triggered_by_subject',
           'parent_run_id',
@@ -768,6 +781,15 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
         .where('id', '=', runId)
         .execute();
     },
+    async nameIfUnnamed(runId, title) {
+      const result = await db()
+        .updateTable('agent_runs')
+        .set({ title, updated_at: sql`NOW()` })
+        .where('id', '=', runId)
+        .where('title', 'is', null)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0) > 0;
+    },
     async findCancelState(runId) {
       const row = await db()
         .selectFrom('agent_runs')
@@ -779,11 +801,16 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
     async findChainLink(runId) {
       const row = await db()
         .selectFrom('agent_runs')
-        .select(['trigger_kind', 'parent_run_id', 'lineage'])
+        .select(['trigger_kind', 'parent_run_id', 'lineage', 'owner_subject'])
         .where('id', '=', runId)
         .executeTakeFirst();
       return row
-        ? { triggerKind: row.trigger_kind, parentRunId: row.parent_run_id, lineage: row.lineage }
+        ? {
+            triggerKind: row.trigger_kind,
+            parentRunId: row.parent_run_id,
+            lineage: row.lineage,
+            ownerSubject: row.owner_subject,
+          }
         : null;
     },
     async listTurns(runId, stepId) {
@@ -934,6 +961,8 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           'b.updated_at',
           'r.status as run_status',
           'r.cancel_requested_at',
+          'r.trigger_kind',
+          'r.triggered_by_subject',
           'a.name as agent_name',
         ])
         .where('b.id', '=', batchId)

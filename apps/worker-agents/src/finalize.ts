@@ -21,11 +21,43 @@
 
 import { agentAttrs, getDataStore } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
-import { agentDefinitionOf } from '@renkei/agents';
+import { agentDefinitionOf, isOrganizationBot } from '@renkei/agents';
 import { createAgentRun } from '@renkei/agents/runs';
 import type { FinalizedRun } from './engine';
 import { logger } from './logger';
 import { notifyChatAsker } from './chat-ask-notification';
+import { AWAITING_TEAMMATE } from './teammates';
+
+/**
+ * A bot that handed part of its task to this one and is waiting for the
+ * answer (teammates.ts, the engine's hand-off pause) is woken now, however
+ * this run ended: its re-entry reads what this run wrote. A wake that is
+ * not queued is not lost: the waiting run's own deadline wakes it.
+ */
+async function wakeWaitingParent(producer: QueueProducer, run: FinalizedRun): Promise<void> {
+  const store = getDataStore();
+  const link = await store.agentRuns.findChainLink(run.runId);
+  if (!link?.parentRunId) return;
+  const parent = await store.agentRuns.findForExecution(link.parentRunId);
+  if (!parent || parent.status !== 'waiting' || parent.errorKind !== AWAITING_TEAMMATE) return;
+  const enqueued = await producer.enqueue({
+    source: `agents:${parent.agentId}`,
+    type: 'run',
+    payload: { runId: parent.id },
+    orderingKey: `agent:${parent.agentId}`,
+  });
+  if (!enqueued.ok) {
+    logger.warn(
+      'agent "{agent}" of {owner} finished the task a teammate is waiting on, but that teammate’s run was not woken; it carries on when its wait runs out',
+      {
+        component: 'worker-agents/finalize',
+        ...(await agentAttrs(run.agentId)),
+        runId: run.runId,
+        waitingRunId: parent.id,
+      }
+    );
+  }
+}
 
 export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer: QueueProducer) {
   return async function onFinalized(run: FinalizedRun): Promise<void> {
@@ -40,6 +72,7 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
     // Whoever asked from a chat hears the answer, a quiet one included:
     // it is the reply to what they asked, not a notice about the agent.
     await notifyChatAsker(run);
+    await wakeWaitingParent(agentProducer, run);
     const agent = await agentAttrs(run.agentId);
     if (run.quiet || run.status === 'stopped' || run.status === 'canceled') {
       logger.info(
@@ -53,6 +86,11 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
       );
       return;
     }
+
+    // The failure notice is mailed from the owner's own mailbox, and the
+    // organization's bot has no owner and no mailbox: whoever it worked
+    // for has the notice in their feed, and the admins see it on its page.
+    if (run.status === 'failed' && isOrganizationBot(run.ownerSubject)) return;
 
     if (run.status === 'failed') {
       const enqueued = await eventsProducer.enqueue({
@@ -109,7 +147,7 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
           parentRunId: run.runId,
           lineage: [...parentLineage, run.agentId],
           initialState: {
-            parentSummary: `The agent “${finishedAgent?.name ?? run.agentId}” finished successfully.${produced ? `\n${produced}` : ''}`,
+            parentSummary: `The bot “${finishedAgent?.name ?? run.agentId}” finished successfully.${produced ? `\n${produced}` : ''}`,
           },
         },
         { log: (message, meta) => logger.debug(message, { ...chainedAgent, ...meta }) }

@@ -13,7 +13,7 @@ import {
 
 const run = (actions: ApprovalAction[]) => actions.reduce(approvalReducer, initialApproval);
 
-it('sends the decision with the note for the agent, trimmed', () => {
+it('sends the decision with the note for the bot, trimmed', () => {
   expect(approvalRequest('approve', '  not this project — use OPS \n')).toEqual({
     decision: 'approve',
     comment: 'not this project — use OPS',

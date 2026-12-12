@@ -17,17 +17,19 @@ const ask = (patch: Partial<AgentAskView> = {}): AgentAskView => ({
   runPath: '/agents/agent-1/runs/run-1',
   askedAt: '2026-11-17T10:00:00.000Z',
   finishedAt: null,
+  handoffs: [],
   ...patch,
 });
 
-const fold = (actions: AgentAskCardAction[]) => actions.reduce(agentAskCardReducer, initialAgentAskCard);
+const fold = (actions: AgentAskCardAction[]) =>
+  actions.reduce(agentAskCardReducer, initialAgentAskCard);
 const input = { agent_id: 'agent-1', task: 'Look into INC-42 and say who owns it' };
 const done = { state: 'done' as const, input, result: { content: 'Triage has the task' } };
 
-describe('an agent’s card in the thread', () => {
+describe('a bot’s card in the thread', () => {
   it('waits for the person’s OK before anything is handed over, and does not ask the server', () => {
     const view = agentAskCardView({ state: 'waiting', input, result: null }, initialAgentAskCard);
-    expect(view.title).toBe('Ask an agent?');
+    expect(view.title).toBe('Ask a bot?');
     expect(view.task).toBe('Look into INC-42 and say who owns it');
     expect(shouldPoll('waiting', initialAgentAskCard)).toBe(false);
   });
@@ -41,11 +43,11 @@ describe('an agent’s card in the thread', () => {
       },
       initialAgentAskCard
     );
-    expect(view).toMatchObject({ title: 'The agent was not asked', tone: 'failed' });
+    expect(view).toMatchObject({ title: 'The bot was not asked', tone: 'failed' });
     expect(view.line).toContain('turned off');
   });
 
-  it('once handed over it keeps checking while the agent works', () => {
+  it('once handed over it keeps checking while the bot works', () => {
     const state = fold([{ type: 'loaded', ask: ask() }]);
     const view = agentAskCardView(done, state);
     expect(view).toMatchObject({ title: 'Triage', line: 'Triage is working on it', busy: true });
@@ -55,7 +57,10 @@ describe('an agent’s card in the thread', () => {
 
   it('a run waiting on an approval reads as waiting, and is still checked on', () => {
     const state = fold([
-      { type: 'loaded', ask: ask({ phase: 'waiting', status: 'Waiting for a person to approve or answer Triage' }) },
+      {
+        type: 'loaded',
+        ask: ask({ phase: 'waiting', status: 'Waiting for a person to approve or answer Triage' }),
+      },
     ]);
     expect(agentAskCardView(done, state).tone).toBe('waiting');
     expect(shouldPoll('done', state)).toBe(true);
@@ -63,7 +68,10 @@ describe('an agent’s card in the thread', () => {
 
   it('the reply shows under the request, checking stops, and the person can write back', () => {
     const state = fold([
-      { type: 'loaded', ask: ask({ phase: 'replied', status: 'Triage replied', reply: 'Ada owns it.' }) },
+      {
+        type: 'loaded',
+        ask: ask({ phase: 'replied', status: 'Triage replied', reply: 'Ada owns it.' }),
+      },
     ]);
     const view = agentAskCardView(done, state);
     expect(view).toMatchObject({ reply: 'Ada owns it.', tone: 'done', busy: false });
@@ -84,8 +92,61 @@ describe('an agent’s card in the thread', () => {
   });
 
   it('a run that is gone stops the checking and says so', () => {
-    const state = fold([{ type: 'loadFailed', message: 'No agent was asked', notFound: true }]);
-    expect(agentAskCardView(done, state).line).toBe('This agent’s run is no longer there to show.');
+    const state = fold([{ type: 'loadFailed', message: 'No bot was asked', notFound: true }]);
+    expect(agentAskCardView(done, state).line).toBe('This bot’s task is no longer there to show.');
     expect(shouldPoll('done', state)).toBe(false);
+  });
+
+  it('a bot the chat wants to bring in is named while the person decides', () => {
+    const view = agentAskCardView(
+      { name: 'chat_add_bot', state: 'waiting', input, result: null },
+      initialAgentAskCard,
+      'Triage'
+    );
+    expect(view).toMatchObject({ title: 'Triage', agentId: 'agent-1', tone: 'waiting' });
+    expect(view.line).toContain('Not in this chat yet');
+  });
+
+  it('a bot brought in by the call is announced as having joined', () => {
+    const state = fold([{ type: 'loaded', ask: ask() }]);
+    expect(agentAskCardView({ ...done, name: 'chat_add_bot' }, state).joined).toBe(
+      'Triage joined the chat'
+    );
+    expect(agentAskCardView({ ...done, name: 'chat_ask_agent' }, state).joined).toBeNull();
+  });
+
+  it('what it handed on to another bot shows under it, and is checked on until that bot is done too', () => {
+    const handoff = ask({
+      runId: 'run-2',
+      agentId: 'agent-2',
+      agentName: 'Scheduler',
+      status: 'Scheduler is working on it',
+      runPath: '/agents/agent-2/runs/run-2',
+    });
+    const state = fold([
+      {
+        type: 'loaded',
+        ask: ask({
+          phase: 'replied',
+          status: 'Triage replied',
+          reply: 'Done.',
+          handoffs: [handoff],
+        }),
+      },
+    ]);
+    const view = agentAskCardView(done, state);
+    expect(view.handoffs).toEqual([
+      {
+        runId: 'run-2',
+        agentId: 'agent-2',
+        name: 'Scheduler',
+        line: 'Scheduler is working on it',
+        busy: true,
+        tone: 'neutral',
+        reply: null,
+        runPath: '/agents/agent-2/runs/run-2',
+      },
+    ]);
+    expect(shouldPoll('done', state)).toBe(true);
   });
 });

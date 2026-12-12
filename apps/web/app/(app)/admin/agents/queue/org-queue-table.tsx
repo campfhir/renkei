@@ -24,6 +24,7 @@ import {
   haltSelectedLabel,
   initOrgQueue,
   isPicked,
+  liveTabWords,
   orgQueueReducer,
   selectAllLabel,
   selectAllState,
@@ -64,12 +65,12 @@ export default function OrgQueueTable({
   const all = selectAllState(state, ids);
   const bulkLabel = haltSelectedLabel(state, rows, total);
   const allLabel = selectAllLabel(state, total);
-  const scope = status ? `${status} run` : 'unfinished run';
+  const scope = status ? `tasks that are ${liveTabWords(status)}` : 'unfinished tasks';
   const router = useRouter();
 
   const halt = async (runs: { agentId: string; runId: string }[]) => {
     if (runs.length === 0) return;
-    const what = runs.length === 1 ? 'this run' : `these ${runs.length} runs`;
+    const what = runs.length === 1 ? 'this task' : `these ${runs.length} tasks`;
     if (
       !window.confirm(
         `Halt ${what}? It stops at once and its queue jobs are cleared, even if a worker still appears to be on it.`
@@ -96,7 +97,7 @@ export default function OrgQueueTable({
   const haltAll = async () => {
     if (
       !window.confirm(
-        `Halt all ${total.toLocaleString('en-US')} ${scope}s in the organization? Each stops at once and its queue jobs are cleared. This cannot be undone.`
+        `Halt all ${total.toLocaleString('en-US')} ${scope} in the organization? Each stops at once and its queue jobs are cleared. This cannot be undone.`
       )
     ) {
       return;
@@ -145,7 +146,7 @@ export default function OrgQueueTable({
     <input
       type="checkbox"
       className={className}
-      aria-label={`Select run ${row.id.slice(0, 8)} of ${row.agentName}`}
+      aria-label={`Select task ${row.id.slice(0, 8)} of ${row.agentName}`}
       checked={isPicked(state, row.id)}
       disabled={rowHalted(row)}
       onChange={() => toggle(row)}
@@ -167,7 +168,7 @@ export default function OrgQueueTable({
         <span className="shrink-0">{statusCell(row)}</span>
       </span>
       <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-        {row.owner} · {row.age} · via {row.triggerKind}
+        {row.owner} · {row.age} · {row.taskLine}
       </span>
     </span>
   );
@@ -201,7 +202,7 @@ export default function OrgQueueTable({
                 {bulkLabel}
               </button>
             ) : (
-              <span className="text-gray-500 dark:text-gray-400">Tap runs to select them.</span>
+              <span className="text-gray-500 dark:text-gray-400">Tap tasks to select them.</span>
             )}
             <button
               type="button"
@@ -215,7 +216,7 @@ export default function OrgQueueTable({
         ) : (
           <>
             <span className="hidden text-gray-500 sm:inline dark:text-gray-400">
-              Tap a run to open it, or Select runs to halt them.
+              Tap a task to open it, or Select tasks to halt them.
             </span>
             <button
               type="button"
@@ -243,7 +244,7 @@ export default function OrgQueueTable({
         </div>
       ) : null}
       <DataFrame
-        label="Live runs"
+        label="Unfinished tasks"
         breakpoint="md"
         empty={
           empty ? (
@@ -260,7 +261,7 @@ export default function OrgQueueTable({
                   <Th className="w-10">
                     <input
                       type="checkbox"
-                      aria-label="Select every run on this page"
+                      aria-label="Select every task on this page"
                       checked={all === 'all'}
                       ref={(input) => {
                         if (input) input.indeterminate = all === 'some';
@@ -269,7 +270,7 @@ export default function OrgQueueTable({
                     />
                   </Th>
                 ) : null}
-                <Th>Agent</Th>
+                <Th>Bot</Th>
                 <Th>Owner</Th>
                 <Th className="w-32">Status</Th>
                 <Th className="w-36">Time in queue</Th>
@@ -302,8 +303,8 @@ export default function OrgQueueTable({
                       {row.agentName}
                     </Link>
                   )}
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    via {row.triggerKind}
+                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+                    {row.taskLine}
                   </span>
                 </td>
                 <td className="truncate px-3 py-2 text-gray-600 dark:text-gray-400">{row.owner}</td>

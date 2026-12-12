@@ -32,6 +32,8 @@ import { checkTokenLimit, getOrgSettings, tokenLimitMessage } from '@renkei/sett
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { AgentDefinition } from './definition';
+import { cleanTaskTitle, taskTitleOf } from './task-title';
+import { isOrganizationBot, spenderOf } from './organization-bot';
 
 export interface CreateAgentRunInput {
   agentId: string;
@@ -45,6 +47,13 @@ export interface CreateAgentRunInput {
   triggeredBySubject?: string;
   /** Identifiers + small content; callers cap size before handing it over. */
   initialState?: Record<string, unknown>;
+  /**
+   * The task's name, in a few plain words; stored in the clear and shown
+   * wherever the task is listed. Left out, the name is read from what the
+   * task is started with (task-title.ts), and a task that carries nothing
+   * to name it by stays unnamed until the agent names it as it finishes.
+   */
+  title?: string;
   parentRunId?: string;
   /** Ancestor agent ids of the triggering chain (parent's lineage + parent). */
   lineage?: string[];
@@ -97,7 +106,7 @@ export async function createAgentRun(
 
   if (lineage.includes(input.agentId)) {
     return err('AGENT_CYCLE' as const, {
-      message: 'This agent already ran earlier in this chain.',
+      message: 'This bot already ran earlier in this chain.',
     });
   }
 
@@ -107,7 +116,7 @@ export async function createAgentRun(
 
   if (lineage.length >= settings.agentMaxChainDepth) {
     return err('CHAIN_TOO_DEEP' as const, {
-      message: `Agent chains stop after ${settings.agentMaxChainDepth} agents.`,
+      message: `Bot chains stop after ${settings.agentMaxChainDepth} bots.`,
     });
   }
 
@@ -130,7 +139,9 @@ export async function createAgentRun(
     'DB_ERROR' as const
   );
   if (!ownerCount.ok) return ownerCount;
-  if (ownerCount.val >= ownerCap) {
+  // The organization's bots are not one account's: together they answer
+  // to the organization's cap above, and to no owner's share of it.
+  if (ownerCount.val >= ownerCap && !isOrganizationBot(input.ownerSubject)) {
     return err('DAILY_RUN_CAP' as const, {
       message: `Runs owned by this account have reached ${ownerCap} per day.`,
     });
@@ -150,16 +161,27 @@ export async function createAgentRun(
   }
   // The owner's spend, whoever or whatever asked: an agent's tokens are its
   // owner's (llm_calls.subject), so the owner's limit is the one it runs under.
-  const block = await checkTokenLimit(input.ownerSubject, input.llmModelId);
+  // An organization's bot has no owner to spend as: its tokens are the
+  // person's who asked, and the organization's alone when nobody did
+  // (organization-bot.ts).
+  const spender = spenderOf({
+    ownerSubject: input.ownerSubject,
+    triggeredBySubject: input.triggeredBySubject ?? null,
+  });
+  const block = await checkTokenLimit(spender, input.llmModelId);
   if (block) {
     return err('TOKEN_LIMIT' as const, {
       // How much the owner has used is the owner's to see: someone else who
       // started the run (an access grantee, an API caller) is told only that
       // the limit is reached.
       message: tokenLimitMessage(block, {
-        whose: "This agent's owner has",
+        whose: isOrganizationBot(input.ownerSubject)
+          ? spender === input.ownerSubject
+            ? 'The organization has'
+            : 'You have'
+          : "This bot's owner has",
         showUsage: input.triggeredBySubject
-          ? input.triggeredBySubject === input.ownerSubject
+          ? input.triggeredBySubject === spender
           : input.triggerKind !== 'api',
       }),
     });
@@ -180,6 +202,9 @@ export async function createAgentRun(
         definitionSnapshot: input.definition,
         llmModelId: input.llmModelId,
         initialState: input.initialState ?? null,
+        title:
+          cleanTaskTitle(input.title) ??
+          taskTitleOf({ triggerKind: input.triggerKind, initialState: input.initialState }),
       }),
     'DB_ERROR' as const
   );
@@ -201,7 +226,7 @@ export async function createAgentRun(
     await wrapAsync(() => runs.deleteRun(runId), 'DB_ERROR' as const);
     return err('QUEUE_ERROR' as const);
   }
-  options.log?.('run {runId} queued for agent {agentId} ({triggerKind})', {
+  options.log?.('run {runId} queued for bot {agentId} ({triggerKind})', {
     component: 'agents/runs',
     runId,
     agentId: input.agentId,

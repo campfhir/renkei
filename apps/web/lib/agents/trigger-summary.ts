@@ -15,9 +15,9 @@ export function triggerBadge(kind: string): string {
     case 'schedule':
       return 'Scheduled';
     case 'agent':
-      return 'After an agent';
+      return 'After a bot';
     case 'api':
-      return 'API';
+      return 'Another system';
     default:
       return kind;
   }
@@ -31,8 +31,8 @@ export function triggerSummary(draft: TriggerDraft): string {
     case 'schedule':
       return describeSchedule(draft);
     case 'agent':
-      return 'After another agent finishes';
+      return 'After another bot finishes';
     case 'api':
-      return 'From an API call';
+      return 'When another system sends it something';
   }
 }

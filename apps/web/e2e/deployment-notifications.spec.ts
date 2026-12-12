@@ -50,7 +50,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-test('deployment notifications: the settings, a failing application in the feed, and the agent it wakes', async ({
+test('deployment notifications: the settings, a failing application in the feed, and the bot it wakes', async ({
   page,
   browser,
   request,
@@ -212,12 +212,13 @@ test('deployment notifications: the settings, a failing application in the feed,
     // healthy check-ins, which its filter turns away, started no run.
     await expect(async () => {
       await page.goto(`/agents/${agentId}`);
-      await expect(page.getByText('Succeeded', { exact: true }).first()).toBeVisible({
+      await expect(page.getByText('Done', { exact: true }).first()).toBeVisible({
         timeout: 3_000,
       });
     }).toPass({ timeout: 60_000 });
-    const recent = page.locator('details', { hasText: 'Recent runs' }).filter({ visible: true });
-    await expect(recent.getByText(/^(Succeeded|Queued|Running|Failed)$/)).toHaveCount(1);
+    // The Tasks tab lists what became a task: the one error, not the check-ins.
+    const tasks = page.getByRole('main').getByRole('region', { name: 'Tasks' });
+    await expect(tasks.getByText(/^(Done|Up next|Working|Failed)$/)).toHaveCount(1);
     await shot(page, testInfo, 'deployment-notifications-03-agent-run');
 
     // The notification opens the environment it is about.

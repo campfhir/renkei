@@ -43,7 +43,7 @@ export type ForceHaltRunResult =
   { outcome: 'halted' } | { outcome: 'already-final'; status: string } | { outcome: 'not-found' };
 
 /** What a halted run says — the same whoever halted it (an operator, or the owner side through run-halt.ts). */
-const HALTED_ERROR = 'Halted — the run was stuck and not making progress.';
+const HALTED_ERROR = 'Halted — the task was stuck and not making progress.';
 
 export async function forceHaltRun(input: {
   agentId: string;

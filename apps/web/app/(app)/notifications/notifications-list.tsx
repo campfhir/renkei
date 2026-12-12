@@ -257,7 +257,7 @@ export default function NotificationsList({
   if (visible.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700">
-        Nothing here. When one of your agents files a ticket or sends a message, it lands here.
+        Nothing here. When one of your bots files a ticket or sends a message, it lands here.
       </p>
     );
   }
@@ -336,7 +336,7 @@ export default function NotificationsList({
                         />
                       ) : row.kind === 'agent_edited' ? (
                         <span
-                          title="Someone edited this agent"
+                          title="Someone edited this bot"
                           className="text-amber-600 dark:text-amber-400"
                         >
                           <Icon path={ICONS.pencil} className="h-[18px] w-[18px]" />
@@ -524,7 +524,7 @@ export default function NotificationsList({
                               className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800"
                             >
                               <Icon path={ICONS.play} className="h-4 w-4" />
-                              Show run
+                              Show task
                             </Link>
                           ) : null}
                           <button
@@ -688,7 +688,7 @@ export default function NotificationsList({
           onClose={() => dispatch({ type: 'deleteCancelled' })}
         >
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            {wording.body} from your feed for good. This doesn’t undo anything the agent did.
+            {wording.body} from your feed for good. This doesn’t undo anything the bot did.
           </p>
           <div className="mt-4 flex justify-end gap-2">
             <button

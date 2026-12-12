@@ -68,11 +68,11 @@ export function registerResolveDateTool(server: McpServer, _context: MCPToolCont
         'a timezone plus a signed amount+unit (and optionally a time of day, or a snap to the ' +
         'start/end of the unit) and get back the real instant, with daylight saving and ' +
         'calendar length handled, and its day of the week — ask this rather than naming a ' +
-        'weekday yourself. Always available, whatever this chat\'s toolset — never ' +
+        "weekday yourself. Always available, whatever this chat's toolset — never " +
         'guess or hand-calculate a date, call this instead. When authoring or editing an ' +
-        'agent (agent_create, agent_update, agent_patch_steps), the reply also gives the ' +
+        'bot (agent_create, agent_update, agent_patch_steps), the reply also gives the ' +
         'exact date-chip object ({"t":"date",...}) to paste directly into a step\'s ' +
-        'instruction, a branch/loop condition, retry guidance or an ending\'s message — it ' +
+        "instruction, a branch/loop condition, retry guidance or an ending's message — it " +
         'resolves the same way, fresh, every time that run fires.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
@@ -129,7 +129,10 @@ export function registerResolveDateTool(server: McpServer, _context: MCPToolCont
       if (amount !== undefined && unit === undefined) {
         return {
           content: [
-            { type: 'text' as const, text: 'An amount needs a unit (e.g. amount: -1, unit: "day").' },
+            {
+              type: 'text' as const,
+              text: 'An amount needs a unit (e.g. amount: -1, unit: "day").',
+            },
           ],
           isError: true,
         };
@@ -166,7 +169,7 @@ export function registerResolveDateTool(server: McpServer, _context: MCPToolCont
             text: [
               `${resolved.value.iso} (UTC) — reads as ${resolved.value.local} in ${timezone}; ` +
                 `that is a ${resolved.value.weekday} there.`,
-              `Date-chip for an agent step: ${JSON.stringify(chip)}`,
+              `Date-chip for a bot step: ${JSON.stringify(chip)}`,
             ].join('\n'),
           },
         ],

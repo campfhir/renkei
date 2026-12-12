@@ -16,16 +16,16 @@ it in passing (a step in the welcome tour, say) but nothing walks through it.
 
 ## Workspace
 
-| Feature             | Where                        | Audience | Tour            | Status  |
-| ------------------- | ---------------------------- | -------- | --------------- | ------- |
-| Home                | `/[slug]`                    | everyone | `welcome`       | Covered |
-| Keyboard shortcuts  | any page; tour on `/[slug]`  | everyone | `shortcuts`     | Covered |
-| Agents list         | `/[slug]/agents`             | everyone | `agents`        | Covered |
-| Agent builder       | `/[slug]/agents/new`, `edit` | everyone | `agent-builder` | Covered |
-| Agent runs          | `/[slug]/agents/[id]/runs`   | everyone | `agent-runs`    | Covered |
-| Agent page, sharing | `/[slug]/agents/[id]`        | everyone | `agent-detail`  | Covered |
-| Knowledge search    | `/[slug]/knowledge`          | everyone | `knowledge`     | Covered |
-| Files               | `/[slug]/files`              | everyone | `files`         | Covered |
+| Feature            | Where                             | Audience | Tour            | Status  |
+| ------------------ | --------------------------------- | -------- | --------------- | ------- |
+| Home               | `/[slug]`                         | everyone | `welcome`       | Covered |
+| Keyboard shortcuts | any page; tour on `/[slug]`       | everyone | `shortcuts`     | Covered |
+| Bots list (agents) | `/[slug]/agents`                  | everyone | `agents`        | Covered |
+| Bot builder        | `/[slug]/agents/new/full`, `edit` | everyone | `agent-builder` | Covered |
+| A bot's tasks      | `/[slug]/agents/[id]/runs`        | everyone | `agent-runs`    | Covered |
+| Bot page, sharing  | `/[slug]/agents/[id]`             | everyone | `agent-detail`  | Covered |
+| Knowledge search   | `/[slug]/knowledge`               | everyone | `knowledge`     | Covered |
+| Files              | `/[slug]/files`                   | everyone | `files`         | Covered |
 
 ## Chat
 

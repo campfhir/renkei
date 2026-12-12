@@ -327,7 +327,7 @@ function QuickChat({ onClose }: { onClose: () => void }) {
           {noModels(state) ? (
             <p className="px-5 pb-3 text-sm text-gray-500">
               No model is configured for this organization yet. An administrator can add one under
-              Agent models.
+              Bot models.
             </p>
           ) : null}
         </div>

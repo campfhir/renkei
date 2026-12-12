@@ -126,11 +126,11 @@ as a silently untargeted step.
 | anchor                | element                                |
 | --------------------- | -------------------------------------- |
 | `nav-menu-button`     | the hamburger                          |
-| `nav-workspace`       | the Workspace group in the menu column |
-| `nav-chat`            | the Chat group in the menu column      |
+| `nav-workspace`       | the places in the menu column          |
+| `nav-chat`            | the recent chats in the menu column    |
 | `nav-account`         | the avatar button                      |
 | `account-tutorials`   | the Tutorials item in the account menu |
-| `home-feed`           | Home's greeting, over the briefing    |
+| `home-feed`           | Home's greeting, over the briefing     |
 | `agents-new`          | the New agent button                   |
 | `agents-import`       | the Import button                      |
 | `agents-list`         | the list of agents                     |

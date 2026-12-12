@@ -232,7 +232,7 @@ test('a first sign-in enrolls the browser, shows the key once, and keeps it on t
   const section = page.getByTestId('encryption-key').filter({ visible: true }).first();
   await expect(section.getByTestId('encryption-key-mode')).toContainText('You hold your own key');
   await expect(section.getByTestId('encryption-key-state')).toContainText(
-    'Your agents can run until'
+    'Your bots can run until'
   );
   await expect(section.getByTestId('encryption-key-device')).toContainText(
     'This browser holds your key'

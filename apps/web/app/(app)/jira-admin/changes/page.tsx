@@ -62,7 +62,7 @@ export default async function JiraAdminChangesPage(): Promise<React.ReactNode> {
             {operator && change.subject !== session.subject
               ? ` by ${people.get(change.subject) ?? change.subject}`
               : ''}
-            {change.agentId ? ' through an agent' : ''}
+            {change.agentId ? ' through a bot' : ''}
           </span>
           {(change.status === 'queued' || change.status === 'applying') && change.step ? (
             <span className="block text-xs text-blue-700 dark:text-blue-300">{change.step}</span>
@@ -87,7 +87,7 @@ export default async function JiraAdminChangesPage(): Promise<React.ReactNode> {
       </div>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         {operator
-          ? 'Changes to Jira’s configuration proposed in chat, by an AI app connected to Renkei, by agents, or asked for in words by people who cannot approve them. Nothing reaches Jira until an operator approves it here, on their own Jira Administration connection. Approved changes apply in the background, so you can leave and come back.'
+          ? 'Changes to Jira’s configuration proposed in chat, by an AI app connected to Renkei, by bots, or asked for in words by people who cannot approve them. Nothing reaches Jira until an operator approves it here, on their own Jira Administration connection. Approved changes apply in the background, so you can leave and come back.'
           : 'Changes to Jira’s configuration that you asked for. An operator reviews each one and, if they approve it, applies it; you are notified when it is decided and when it finishes.'}
       </p>
 

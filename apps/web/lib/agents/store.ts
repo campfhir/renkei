@@ -82,6 +82,8 @@ export interface StoredAgent {
   allowedActions: string[];
   /** The servers and orgs it is kept to, by connector key; empty is every one its owner has. */
   connectorInstances: string[];
+  /** The owner's other bots this one works with, by id. */
+  teammates: string[];
   createdAt: string;
   updatedAt: string;
   triggers: StoredTrigger[];
@@ -180,7 +182,7 @@ function storedTriggers(rows: AgentTriggerRecord[]): StoredTrigger[] {
   });
 }
 
-function toStored(record: AgentRecord): StoredAgent {
+export function toStored(record: AgentRecord): StoredAgent {
   const definition = agentDefinitionOf(record);
   return {
     id: record.id,
@@ -197,6 +199,7 @@ function toStored(record: AgentRecord): StoredAgent {
     canAskQuestions: record.canAskQuestions,
     allowedActions: record.allowedActions,
     connectorInstances: record.connectorInstances,
+    teammates: record.teammates,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     triggers: storedTriggers(record.triggers),
@@ -440,6 +443,8 @@ export interface SaveAgentInput {
   allowedActions: string[];
   /** Omitted is none named: every server and org its owner has. */
   connectorInstances?: string[];
+  /** Omitted is none: it works alone. */
+  teammates?: string[];
 }
 
 export async function createAgent(
@@ -468,6 +473,7 @@ function definitionOf(input: SaveAgentInput) {
     canAskQuestions: input.canAskQuestions,
     allowedActions: input.allowedActions,
     connectorInstances: input.connectorInstances ?? [],
+    teammates: input.teammates ?? [],
   };
 }
 

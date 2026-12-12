@@ -2681,6 +2681,7 @@ exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application o
   {
     "agentId": null,
     "application": "jira",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2699,6 +2700,7 @@ exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application o
   {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2716,6 +2718,7 @@ exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application o
   {
     "agentId": null,
     "application": "jira",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2741,6 +2744,7 @@ exports[`scenarios: m-r oauthTokens.insertAccessToken: readable after 1`] = `
   "read": {
     "agentId": null,
     "application": "widget",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -2826,6 +2830,7 @@ exports[`scenarios: m-r oauthTokens.rotateRefreshToken: rotation takes the newes
   "token": {
     "agentId": null,
     "application": "jira",
+    "askedBy": null,
     "clientId": "cli-a",
     "connectorInstances": null,
     "expiresAt": {
@@ -3189,6 +3194,196 @@ exports[`scenarios: m-r orgAccess.revokeGrant: the grant and its owner’s token
     "provider": "atlassian",
     "subject": "ann",
   },
+}
+`;
+
+exports[`scenarios: m-r organizationAccounts.create: starts signed out; lists are stored sorted and without repeats; a taken name is refused 1`] = `
+{
+  "created": {
+    "ceiling": "read",
+    "connectorKey": "production",
+    "createdBy": "ada",
+    "groups": [
+      "Sales",
+    ],
+    "name": "Sales robot",
+    "product": "salesforce",
+    "provider": null,
+    "providerAccountId": null,
+    "subjects": [
+      "ada",
+      "linus",
+    ],
+  },
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: m-r organizationAccounts.delete: removes one and leaves the rest 1`] = `
+{
+  "again": 0,
+  "deleted": 1,
+  "left": [
+    "Wiki reader",
+    "Reporting",
+  ],
+}
+`;
+
+exports[`scenarios: m-r organizationAccounts.get: one by id, or null 1`] = `
+[
+  {
+    "ceiling": "write",
+    "connectorKey": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "createdBy": "ada",
+    "groups": [
+      "Support",
+    ],
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "service desk",
+    "product": "jira",
+    "provider": "atlassian",
+    "providerAccountId": "svc-1",
+    "subjects": [
+      "ada",
+      "grace",
+    ],
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r organizationAccounts.list: by product, then name with case ignored 1`] = `
+[
+  {
+    "ceiling": "read",
+    "connectorKey": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "createdBy": "ada",
+    "groups": [
+      "Everyone",
+    ],
+    "id": "33333333-3333-4333-8333-333333333333",
+    "name": "Wiki reader",
+    "product": "confluence",
+    "provider": null,
+    "providerAccountId": null,
+    "subjects": [],
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+  {
+    "ceiling": "read",
+    "connectorKey": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "createdBy": "ada",
+    "groups": [],
+    "id": "22222222-2222-4222-8222-222222222222",
+    "name": "Reporting",
+    "product": "jira",
+    "provider": null,
+    "providerAccountId": null,
+    "subjects": [],
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+  {
+    "ceiling": "write",
+    "connectorKey": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "createdBy": "ada",
+    "groups": [
+      "Support",
+    ],
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "service desk",
+    "product": "jira",
+    "provider": "atlassian",
+    "providerAccountId": "svc-1",
+    "subjects": [
+      "ada",
+      "grace",
+    ],
+    "updatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: m-r organizationAccounts.listForProduct: one product’s, by name; none for a product without any 1`] = `
+{
+  "jira": [
+    "Reporting",
+    "service desk",
+  ],
+  "salesforce": [],
+}
+`;
+
+exports[`scenarios: m-r organizationAccounts.setGrant: records the sign-in, and the sign-out 1`] = `
+{
+  "afterIn": {
+    "ceiling": "read",
+    "connectorKey": null,
+    "createdBy": "ada",
+    "groups": [],
+    "name": "Reporting",
+    "product": "jira",
+    "provider": "atlassian",
+    "providerAccountId": "svc-2",
+    "subjects": [],
+  },
+  "afterOut": {
+    "ceiling": "read",
+    "connectorKey": null,
+    "createdBy": "ada",
+    "groups": [],
+    "name": "Reporting",
+    "product": "jira",
+    "provider": null,
+    "providerAccountId": null,
+    "subjects": [],
+  },
+  "signedIn": true,
+  "signedOut": true,
+}
+`;
+
+exports[`scenarios: m-r organizationAccounts.update: changes what the patch names and nothing else; false for an unknown id 1`] = `
+{
+  "after": {
+    "ceiling": "read",
+    "connectorKey": null,
+    "createdBy": "ada",
+    "groups": [
+      "Support",
+    ],
+    "name": "service desk",
+    "product": "jira",
+    "provider": "atlassian",
+    "providerAccountId": "svc-1",
+    "subjects": [
+      "linus",
+    ],
+  },
+  "changed": true,
+  "touched": true,
+  "unknown": false,
 }
 `;
 
@@ -5871,6 +6066,7 @@ exports[`scenarios: m-r runTokens.delete: by digest only 1`] = `
   {
     "agentId": null,
     "application": "widget",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -5892,6 +6088,7 @@ exports[`scenarios: m-r runTokens.ensureClient: creates once; an existing client
 {
   "agentId": null,
   "application": "agent",
+  "askedBy": null,
   "clientId": "agent-runner",
   "connectorInstances": null,
   "expiresAt": {
@@ -5914,6 +6111,7 @@ exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 
   {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -5931,6 +6129,7 @@ exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 
   {
     "agentId": null,
     "application": "widget",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -5951,9 +6150,29 @@ exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 
 
 exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
 {
+  "asked": {
+    "agentId": null,
+    "application": "agent",
+    "askedBy": "subject-colleague",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-asked",
+    "toolNames": [
+      "a",
+      "b",
+    ],
+  },
   "plain": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -5972,6 +6191,7 @@ exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
   "roles": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -5992,6 +6212,7 @@ exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
   "scoped": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": null,
     "expiresAt": {
@@ -6010,6 +6231,7 @@ exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
   "servers": {
     "agentId": null,
     "application": "agent",
+    "askedBy": null,
     "clientId": "agent-runner",
     "connectorInstances": [
       "mirth:test",

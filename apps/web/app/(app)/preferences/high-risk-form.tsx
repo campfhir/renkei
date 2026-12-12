@@ -37,8 +37,8 @@ const COPY: Record<
 > = {
   agents: {
     title: 'High-risk actions',
-    lead: 'When an agent of yours accepts its own actions, everything it stages runs without waiting for you, except the tools that are high risk here. A batch with a high-risk tool in it waits for you to accept it. Agents that don’t accept their own actions always wait.',
-    applies: 'Applies to the next batch any agent of yours stages.',
+    lead: 'When a bot of yours accepts its own actions, everything it stages runs without waiting for you, except the tools that are high risk here. A batch with a high-risk tool in it waits for you to accept it. Bots that don’t accept their own actions always wait.',
+    applies: 'Applies to the next batch any bot of yours stages.',
     switchLabel: 'High risk',
     reset: 'Clear my changes',
   },
@@ -51,7 +51,7 @@ const COPY: Record<
   },
   org: {
     title: 'Locked high-risk tools',
-    lead: 'High risk for everyone, whatever their own lists say: an agent batch holding one always waits for a person, a code project’s Auto mode still asks before one, and no chat can be told to always allow it or allow it for the whole chat. People see these switched on and cannot switch them off.',
+    lead: 'High risk for everyone, whatever their own lists say: a bot batch holding one always waits for a person, a code project’s Auto mode still asks before one, and no chat can be told to always allow it or allow it for the whole chat. People see these switched on and cannot switch them off.',
     applies: 'Applies to everyone from their next turn or staged batch.',
     switchLabel: 'Locked',
     reset: 'Undo changes',

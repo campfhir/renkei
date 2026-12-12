@@ -28,14 +28,14 @@ export default async function AgentsPreferencesPage(): Promise<React.ReactNode> 
   const locked = new Set(org.ok ? org.val.lockedHighRiskTools : []);
   return (
     <PreferencesSectionBody
-      title="Agents"
-      description="Each agent proposes its changes; the actions you let it run without asking skip the wait. Set them on the agent."
+      title="Bots"
+      description="Each bot proposes its changes; the actions you let it run without asking skip the wait. Set them on the bot."
     >
       {policy !== 'off' ? (
         <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
           {policy === 'all'
-            ? 'Your organization has a person accept every agent’s actions, whatever an agent is allowed.'
-            : 'Your organization also makes every run started by an event or a webhook wait for you.'}{' '}
+            ? 'Your organization has a person accept every bot’s actions, whatever a bot is allowed.'
+            : 'Your organization also makes every task started by something a bot watches or by another system wait for you.'}{' '}
           Tools it locks as high risk always wait.
         </p>
       ) : null}
@@ -46,7 +46,7 @@ export default async function AgentsPreferencesPage(): Promise<React.ReactNode> 
           </h3>
           {agents.length === 0 ? (
             <p className="px-4 pb-4 text-sm text-gray-600 dark:text-gray-400">
-              You have no agents yet.{' '}
+              You have no bots yet.{' '}
               <Link href="/agents/new" className="text-blue-600 hover:underline dark:text-blue-400">
                 Make one
               </Link>

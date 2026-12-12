@@ -66,13 +66,15 @@ test('runs waiting behind another show in the Queue panel, and a queued run canc
 
     // The newest is still queued behind the other two: cancel it from its page.
     await page.goto(`/agents/${agentId}/runs/${runIds[2]}`);
-    await expect(page.getByRole('main').getByText('Queued', { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByRole('main').getByText('Up next', { exact: true }).first()
+    ).toBeVisible();
     const answered = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         response.url().endsWith(`/runs/${runIds[2]}/cancel`)
     );
-    await page.getByRole('button', { name: '✕ Cancel run' }).click();
+    await page.getByRole('button', { name: '✕ Cancel task' }).click();
     // It had not started: canceled in the request itself, not at a later
     // checkpoint. The button says so for the moment before the page redraws
     // without it (cancel-button.model.test.ts) — too brief a state to look

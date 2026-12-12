@@ -127,7 +127,7 @@ export function parseStagedActions(
     if (!tool) return { error: `${at} needs a tool name.` };
     if (!stageable.has(tool)) {
       return {
-        error: `${at}: "${tool}" is not an action tool this agent can stage. Stageable tools: ${[...stageable].join(', ') || 'none'}.`,
+        error: `${at}: "${tool}" is not an action tool this bot can stage. Stageable tools: ${[...stageable].join(', ') || 'none'}.`,
       };
     }
     const args = entry.args === undefined ? {} : jsonIfString(entry.args);

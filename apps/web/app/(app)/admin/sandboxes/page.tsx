@@ -19,7 +19,7 @@ export default async function SandboxesPage(): Promise<React.ReactNode> {
     <div className="max-w-3xl">
       <h1 className="mb-1 text-xl font-bold">Sandboxes</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-        Each person, agent and project works in a sandbox of its own, made the first time it is
+        Each person, bot and project works in a sandbox of its own, made the first time it is
         needed, suspended when idle and evicted after a day unused. This is where they are made and
         what each is started with. Secrets are sealed with the deployment key and never shown again
         after saving. The sandboxes themselves are made for you; nothing here is created by hand.

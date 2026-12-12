@@ -14,7 +14,8 @@ import { NextResponse } from 'next/server';
 import { delegateClient } from '@renkei/delegate-client';
 import { agentJobsQueue } from '@renkei/queue';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { resumeRunsNeedingSignIn } from '@/lib/agents/needs-sign-in';
+import { resumeOrganizationRuns, resumeRunsNeedingSignIn } from '@/lib/agents/needs-sign-in';
+import { syncOrganizationKey } from '@/lib/keys/organization-key';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { automationDaysOfBody, sealedDelegationsOf, setAutomationDays } from '@/lib/keys/status';
 import { logger } from '@/lib/logger';
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         return jsonError(
           423,
           'delegation',
-          'Renewing your agents needs your key on this device; reload and try again.'
+          'Renewing your bots needs your key on this device; reload and try again.'
         );
       case 'SESSION_MISMATCH':
         return jsonError(403, 'session', 'This session cannot hold your key.');
@@ -76,6 +77,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     });
   }
   if (days) await setAutomationDays(session.subject, days);
+  const organizationKey = await syncOrganizationKey(session);
   await resumeRunsNeedingSignIn(agentJobsQueue().producer, session.subject);
+  await resumeOrganizationRuns(agentJobsQueue().producer, organizationKey);
   return NextResponse.json({ ok: true });
 }

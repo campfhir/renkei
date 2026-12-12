@@ -398,7 +398,7 @@ describe('a cloned workspace', () => {
     await removeWorktree(storageKey, again, null);
   });
 
-  it('starts a sub-agent’s worktree at the last commit of the chat’s own branch', async () => {
+  it('starts a helper bot’s worktree at the last commit of the chat’s own branch', async () => {
     const chat = newWorkspaceStorageKey('subjecthash');
     const sub = newWorkspaceStorageKey('subjecthash');
     const base = { baseStorageKey: storageKey, identity: null } as const;
@@ -423,7 +423,7 @@ describe('a cloned workspace', () => {
     // Its commits are its branch's alone until the chat merges them.
     await writeFile(join(workspaceDir(sub), 'from-the-sub-agent.txt'), 'x');
     git(workspaceDir(sub), 'add', '-A');
-    git(workspaceDir(sub), 'commit', '-m', 'the sub-agent’s work');
+    git(workspaceDir(sub), 'commit', '-m', 'the helper bot’s work');
     await removeWorktree(storageKey, sub, null);
     git(workspaceDir(chat), 'merge', '--no-edit', 'renkei/chat-sub-1');
     await stat(join(workspaceDir(chat), 'from-the-sub-agent.txt'));

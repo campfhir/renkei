@@ -196,7 +196,7 @@ describeDb('worker-delegate', () => {
     expect((await op('nope', {})).status).toBe(404);
   });
 
-  it('lets each caller run only its own ops: the agents key is refused a shred the web key may do', async () => {
+  it('lets each caller run only its own ops: the bots key is refused a shred the web key may do', async () => {
     const startedAt = Date.now();
     const refused = await op('keys/shred', { subject: leaver }, AGENTS_KEY);
     expect(refused.status).toBe(403);
@@ -221,6 +221,26 @@ describeDb('worker-delegate', () => {
       ])
     );
     expect(JSON.stringify(events)).not.toContain(leaver);
+  });
+
+  it('gives an admin the organization key at the web app’s word, and takes it back', async () => {
+    // The database is shared with other suites, so another admin may hold the key already.
+    const joined = await op('org-key/join', { subject: owner });
+    expect(joined.status).toBe(200);
+    expect(['created', 'joined', 'waiting']).toContain(joined.json.outcome);
+    if (joined.json.outcome !== 'waiting') {
+      expect((await op('org-key/join', { subject: owner })).json.outcome).toBe('held');
+      const status = await op('org-key/status', {});
+      expect(status.json.exists).toBe(true);
+      expect(status.json.holders).toContain(owner);
+      expect(status.json.available).toContain(owner);
+      expect(JSON.stringify(status.json)).not.toMatch(/"key"/);
+    }
+    expect((await op('org-key/join', { subject: friend }, AGENTS_KEY)).status).toBe(403);
+    expect((await op('org-key/join', { subject: `nobody-${randomUUID()}` })).status).toBe(423);
+    const left = await op('org-key/leave', { subject: owner });
+    expect(left.json.left).toBe(joined.json.outcome !== 'waiting');
+    expect((await op('org-key/status', {})).json.holders).not.toContain(owner);
   });
 
   it("binds an op to the session it names: another session of the same person, or anyone else's, is refused", async () => {
@@ -272,7 +292,7 @@ describeDb('worker-delegate', () => {
     await op('resource-key/delete', ref);
   });
 
-  it('never opens a session ring for a worker, and makes the agents worker name its run', async () => {
+  it('never opens a session ring for a worker, and makes the bots worker name its run', async () => {
     // The queue worker mints a chat note's key: wrapped under the owner's
     // automation key, since the session key is not the worker's to hold.
     const chatId = randomUUID();
@@ -874,6 +894,23 @@ describeDb('worker-delegate', () => {
         },
       });
       expect(committed.status).toBe(200);
+
+      // The same Salesforce user signed in as the organization's account
+      // would take Ada's own connection from her: refused, hers unchanged.
+      const taken = await op('grant/commit', {
+        provider: SALESFORCE,
+        handle: 'any',
+        subject: 'org:accounts',
+        accountId,
+        displayName: 'Ada Admin',
+        requestedScopes: [],
+        metadata: {},
+      });
+      expect(taken.status).toBe(409);
+      expect(errorType(taken.json)).toBe('ACCOUNT_TAKEN');
+      expect((await op('grant/describe', { provider: SALESFORCE, accountId })).json.subject).toBe(
+        owner
+      );
 
       const grant = { provider: SALESFORCE, accountId };
       const proxied = await proxy(grant, `https://${UAT}/services/data/v68.0/sobjects`);

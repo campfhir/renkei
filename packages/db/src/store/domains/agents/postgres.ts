@@ -5,6 +5,8 @@ import {
   agentFromRow,
   definitionColumns,
   escapeLike,
+  grantAccess,
+  grantChanges,
   isNameTaken,
   triggerFromRow,
 } from './record';
@@ -12,6 +14,9 @@ import { postgresAgentSweeps } from './sweep-postgres';
 import type { AgentAdminRecord, AgentStore, AgentTriggerRecord } from './types';
 
 const active = sql<Date>`NOW()`;
+
+/** A list of names as it is stored and read back: unique, in order. */
+const sorted = (values: readonly string[]): string[] => [...new Set(values)].sort();
 
 export function postgresAgents(db: () => Kysely<DB>): AgentStore {
   async function triggersOf(agentIds: string[]): Promise<Map<string, AgentTriggerRecord[]>> {
@@ -96,6 +101,45 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
       if (!row) return null;
       const triggers = await triggersOf([row.id]);
       return agentFromRow(row, triggers.get(row.id) ?? []);
+    },
+    async findAudience(ownerSubject, agentId) {
+      const row = await db()
+        .selectFrom('agents')
+        .select(['subjects', 'idp_groups'])
+        .where('owner_subject', '=', ownerSubject)
+        .where('id', '=', agentId)
+        .executeTakeFirst();
+      return row ? { subjects: sorted(row.subjects), groups: sorted(row.idp_groups) } : null;
+    },
+    async setAudience(ownerSubject, agentId, audience) {
+      const result = await db()
+        .updateTable('agents')
+        .set({
+          subjects: sorted(audience.subjects),
+          idp_groups: sorted(audience.groups),
+          updated_at: sql`NOW()`,
+        })
+        .where('owner_subject', '=', ownerSubject)
+        .where('id', '=', agentId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0) > 0;
+    },
+    async listOpenTo(ownerSubject, person) {
+      const rows = await db()
+        .selectFrom('agents')
+        .selectAll()
+        .where('owner_subject', '=', ownerSubject)
+        .where((eb) =>
+          eb.or([
+            sql<boolean>`${person.subject} = ANY(subjects)`,
+            sql<boolean>`idp_groups && ${[...person.groups]}::text[]`,
+          ])
+        )
+        .orderBy('name')
+        .orderBy('id')
+        .execute();
+      const triggers = await triggersOf(rows.map((row) => row.id));
+      return rows.map((row) => agentFromRow(row, triggers.get(row.id) ?? []));
     },
     async listNames(ownerSubject) {
       return db()
@@ -262,13 +306,19 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
     async findActiveGrant(agentId, granteeSubject) {
       const row = await db()
         .selectFrom('agent_access_grants')
-        .select(['id', 'owner_subject', 'expires_at'])
+        .select(['id', 'owner_subject', 'expires_at', 'access', 'changes'])
         .where('agent_id', '=', agentId)
         .where('grantee_subject', '=', granteeSubject)
         .where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', active)]))
         .executeTakeFirst();
       return row
-        ? { id: row.id, ownerSubject: row.owner_subject, expiresAt: row.expires_at }
+        ? {
+            id: row.id,
+            ownerSubject: row.owner_subject,
+            expiresAt: row.expires_at,
+            access: grantAccess(row.access),
+            changes: grantChanges(row.changes),
+          }
         : null;
     },
     async upsertGrant(grant) {
@@ -280,9 +330,15 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           owner_subject: grant.ownerSubject,
           grantee_subject: grant.granteeSubject,
           expires_at: grant.expiresAt,
+          access: grant.access,
+          changes: grant.changes,
         })
         .onConflict((oc) =>
-          oc.columns(['agent_id', 'grantee_subject']).doUpdateSet({ expires_at: grant.expiresAt })
+          oc.columns(['agent_id', 'grantee_subject']).doUpdateSet({
+            expires_at: grant.expiresAt,
+            access: grant.access,
+            changes: grant.changes,
+          })
         )
         .execute();
     },
@@ -296,6 +352,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           'agent_access_grants.id as id',
           'agent_access_grants.grantee_subject as grantee_subject',
           'agent_access_grants.expires_at as expires_at',
+          'agent_access_grants.access as access',
+          'agent_access_grants.changes as changes',
           'agent_access_grants.created_at as created_at',
           'identities.display_name as display_name',
           'identities.email as email',
@@ -310,6 +368,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         granteeName: row.display_name,
         granteeEmail: row.email,
         expiresAt: row.expires_at,
+        access: grantAccess(row.access),
+        changes: grantChanges(row.changes),
         createdAt: row.created_at,
       }));
     },
@@ -333,6 +393,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           'agent_access_grants.agent_id as agent_id',
           'agent_access_grants.owner_subject as owner_subject',
           'agent_access_grants.expires_at as expires_at',
+          'agent_access_grants.access as access',
+          'agent_access_grants.changes as changes',
           'identities.display_name as owner_name',
           'identities.email as owner_email',
         ])
@@ -347,6 +409,8 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
         ownerName: row.owner_name,
         ownerEmail: row.owner_email,
         expiresAt: row.expires_at,
+        access: grantAccess(row.access),
+        changes: grantChanges(row.changes),
       }));
     },
     async countActiveGrants(agentId) {
@@ -554,6 +618,7 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
           'can_ask_questions',
           'allowed_actions',
           'connector_instances',
+          'teammates',
         ])
         .where('id', '=', agentId)
         .executeTakeFirst();
@@ -565,6 +630,7 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
             canAskQuestions: row.can_ask_questions,
             allowedActions: actionNames(row.allowed_actions),
             connectorInstances: actionNames(row.connector_instances),
+            teammates: actionNames(row.teammates),
           }
         : null;
     },

@@ -179,7 +179,7 @@ describe('renderAgentsUsageText', () => {
     ]);
     expect(text).toBe(
       [
-        'Token usage of 2 agent(s) · this week: 900 in (300 cached) · 90 out',
+        'Token usage of 2 bot(s) · this week: 900 in (300 cached) · 90 out',
         '',
         '- Busy (shared by Owner): 900 in (300 cached) · 90 out',
         '  agentId: b',

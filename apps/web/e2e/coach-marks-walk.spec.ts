@@ -79,14 +79,14 @@ async function stageAgent(page: Page): Promise<string> {
   const modelId = await addStubModel(page.request, `tour-${randomUUID().slice(0, 8)}`);
   staged.push(modelId);
   const agentId = await createAgent(page.request, {
-    name: `Tour agent ${randomUUID().slice(0, 8)}`,
+    name: `Tour bot ${randomUUID().slice(0, 8)}`,
     instructions: '## Goal\n\nTriage yesterday into tickets.',
     llmModelId: modelId,
   });
   await runAgent(page.request, agentId);
   await expect(async () => {
     await page.goto(`/agents/${agentId}/runs`);
-    await expect(page.getByText('Succeeded', { exact: true }).first()).toBeVisible({
+    await expect(page.getByText('Done', { exact: true }).first()).toBeVisible({
       timeout: 2_000,
     });
   }).toPass({ timeout: 45_000 });

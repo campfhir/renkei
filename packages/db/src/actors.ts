@@ -129,6 +129,10 @@ export function agentFields(agent: AgentActor): AgentFields {
  */
 export async function describeActor(subject: string | null | undefined): Promise<Actor> {
   if (!subject) return NOBODY;
+  // What stands where a person would for the organization (`org:bots`,
+  // the owner of its bots; `org:accounts`, the holder of its connector
+  // accounts) reads as that, not as a subject nobody has.
+  if (subject.startsWith('org:')) return actorFrom(subject, 'the organization', null);
   const hit = cached(people, subject);
   if (hit) return hit;
 

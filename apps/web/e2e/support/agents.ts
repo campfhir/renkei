@@ -21,7 +21,7 @@ export interface AgentDraft {
   llmModelId?: string;
   canAskQuestions?: boolean;
   allowedActions?: string[];
-  /** Default: switched on with an API trigger, so it can be run by hand. */
+  /** Default: switched on. It needs no trigger for that: it is asked in a chat or run by hand. */
   enabled?: boolean;
   triggers?: unknown[];
 }
@@ -31,7 +31,7 @@ export async function createAgent(request: APIRequestContext, draft: AgentDraft)
   const created = await request.post('/api/agents', {
     data: {
       tools: [],
-      triggers: enabled ? [{ draft: { kind: 'api', inputs: [] }, enabled: true }] : [],
+      triggers: [],
       ...draft,
       enabled,
     },

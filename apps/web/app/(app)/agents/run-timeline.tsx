@@ -171,7 +171,7 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
     return (
       <div className="mt-1 space-y-1 text-xs">
         <p className="italic text-gray-400 dark:text-gray-500">
-          Details are shown only for runs that failed.
+          Details are shown only for tasks that failed.
         </p>
         {batches.map((batch) => (
           <BatchBlock key={batch.id} batch={batch} />
@@ -195,7 +195,7 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
       {typeof detail.opening === 'string' && detail.opening ? (
         <details>
           <summary className="cursor-pointer font-medium">
-            {turn.attempt === 1 ? 'What the run started with' : 'Note to the agent'}
+            {turn.attempt === 1 ? 'What the task started with' : 'Note to the bot'}
           </summary>
           <p className="mt-0.5 whitespace-pre-wrap break-words">{detail.opening}</p>
         </details>

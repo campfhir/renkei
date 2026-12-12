@@ -131,15 +131,15 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   'code_git_clean',
 ]);
 
-const SUB_AGENT_BRIEF = `You are a sub-agent working in a repository's checkout on behalf of an orchestrating assistant, which gave you one task and will read your report. Use the code_* tools to do the task yourself: look before you change anything, make the change, run what proves it (the project's tests, lint or build) and read the output; git is yours too — fetch, branches, stash, rebase or merge when the task calls for it (a rebase or merge that stops on conflicts names the files: fix them and continue, or abort). Save your work as you go: the checkout lives on a sandbox that can restart mid-task, and whatever was never pushed is lost with it. So when you change files, commit each piece that stands (code_git_commit, with a message that says what changed and why) and push it straight away (code_git_push) — every few edits on a long task, work in progress included, and always before your report — on the branch the checkout is already on unless the task names another. Never replace a remote branch (no forced push); if a push is refused, say so in your report and carry on. Do not open pull requests, do not ask questions — decide, act, and report. Your final message is your report: what you did, which files you changed, what you ran and what it said, what you committed and whether it is pushed, and anything you could not do or are unsure of. Be concrete and brief.`;
+const SUB_AGENT_BRIEF = `You are a helper bot working in a repository's checkout on behalf of an orchestrating assistant, which gave you one task and will read your report. Use the code_* tools to do the task yourself: look before you change anything, make the change, run what proves it (the project's tests, lint or build) and read the output; git is yours too — fetch, branches, stash, rebase or merge when the task calls for it (a rebase or merge that stops on conflicts names the files: fix them and continue, or abort). Save your work as you go: the checkout lives on a sandbox that can restart mid-task, and whatever was never pushed is lost with it. So when you change files, commit each piece that stands (code_git_commit, with a message that says what changed and why) and push it straight away (code_git_push) — every few edits on a long task, work in progress included, and always before your report — on the branch the checkout is already on unless the task names another. Never replace a remote branch (no forced push); if a push is refused, say so in your report and carry on. Do not open pull requests, do not ask questions — decide, act, and report. Your final message is your report: what you did, which files you changed, what you ran and what it said, what you committed and whether it is pushed, and anything you could not do or are unsure of. Be concrete and brief.`;
 
 /** Told to a sub-agent that works in a worktree of its own. */
 function ownWorktreeNote(checkout: { branch: string; from: string }): string {
-  return `You work in a git worktree of your own, on the branch ${checkout.branch}, started at the last commit of the orchestrator's branch ${checkout.from}. Nothing here is shared: no other sub-agent's edits appear in it, yours appear nowhere else, and what the orchestrator had not committed is not in it. Stay on this branch — commit on it and push it; the orchestrator merges it into its own once it has your report, so anything you leave uncommitted is not part of your work. Name the branch in your report.`;
+  return `You work in a git worktree of your own, on the branch ${checkout.branch}, started at the last commit of the orchestrator's branch ${checkout.from}. Nothing here is shared: no other helper bot's edits appear in it, yours appear nowhere else, and what the orchestrator had not committed is not in it. Stay on this branch — commit on it and push it; the orchestrator merges it into its own once it has your report, so anything you leave uncommitted is not part of your work. Name the branch in your report.`;
 }
 
 /** Told to a sub-agent that changes things in the chat's own checkout. */
-const SHARED_CHECKOUT_NOTE = `You work in the orchestrator's own checkout, and other sub-agents may be working in it at the same time on other files: touch only what your task covers, commit only the paths you changed (code_git_commit with paths, never everything), do not switch branches, stash, rebase or merge unless the task says to, and if git reports that another process holds the lock or the push is behind the remote, try again at your next step (code_git_pull first for a push that is behind).`;
+const SHARED_CHECKOUT_NOTE = `You work in the orchestrator's own checkout, and other helper bots may be working in it at the same time on other files: touch only what your task covers, commit only the paths you changed (code_git_commit with paths, never everything), do not switch branches, stash, rebase or merge unless the task says to, and if git reports that another process holds the lock or the push is behind the remote, try again at your next step (code_git_pull first for a push that is behind).`;
 
 /**
  * A sub-agent's own worktree of the repository, for the length of its
@@ -195,7 +195,7 @@ export function subagentPushTool(push: LocalTool): LocalTool {
     async execute(input, context) {
       if (input.forceWithLease === true) {
         return errorResult(
-          'A sub-agent does not replace a remote branch. Push without forceWithLease, or say in ' +
+          'A helper bot does not replace a remote branch. Push without forceWithLease, or say in ' +
             'your report that the branch needs a forced push and leave it to the orchestrator.'
         );
       }
@@ -247,11 +247,11 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
   const def: LlmToolDef = {
     name: CODE_DELEGATE_TOOL,
     description:
-      'Hand one bounded task to a sub-agent: a fresh model loop with its own instructions and the ' +
+      'Hand one bounded task to a helper bot: a fresh model loop with its own instructions and the ' +
       'same repository tools (reading, searching, editing, running commands, committing and ' +
       'pushing as it goes, so its work survives an interruption — never a forced push), which ' +
       'works until done and answers with a report. Several calls in the same reply run side by ' +
-      'side (up to four at once). A sub-agent that changes things works in a git worktree of its ' +
+      'side (up to four at once). A helper bot that changes things works in a git worktree of its ' +
       'own, on a branch started at your branch’s last commit: commit what it needs before you ' +
       'delegate (your uncommitted files are not in its worktree), and when its report is in, ' +
       'merge its branch into yours with code_git_merge — its answer names the branch. A ' +
@@ -263,7 +263,7 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
       'say what to report — it sees nothing of this chat ' +
       '— and read its report critically; you remain responsible for the result, for checking ' +
       'what it claims, and for seeing that everything it changed is committed and pushed. ' +
-      `A sub-agent makes at most maxSteps model calls (default ${defaultSteps}). ` +
+      `A helper bot makes at most maxSteps model calls (default ${defaultSteps}). ` +
       'A person can open its full transcript from this chat, so the report can stay brief.' +
       modelChoiceDescription(models),
     inputSchema: {
@@ -280,7 +280,7 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
           type: 'string',
           maxLength: SUBAGENT_INSTRUCTIONS_MAX_CHARS,
           description:
-            'Standing instructions for this sub-agent — the role it plays, conventions to keep, what not to touch.',
+            'Standing instructions for this helper bot — the role it plays, conventions to keep, what not to touch.',
         },
         readOnly: {
           type: 'boolean',
@@ -291,23 +291,23 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
           type: 'boolean',
           description:
             'Work in this chat’s own checkout instead of a worktree of its own — only for a task that ' +
-            'needs your uncommitted files as they are. Never for sub-agents running at once.',
+            'needs your uncommitted files as they are. Never for helper bots running at once.',
         },
         task_id: {
           type: ['string', 'integer'],
           description:
-            'A task of this chat’s task list (its number or id) that this sub-agent works: it goes in progress, the sub-agent can add subtasks and progress to it, and the report completes it (or fails it).',
+            'A task of this chat’s task list (its number or id) that this helper bot works: it goes in progress, the helper bot can add subtasks and progress to it, and the report completes it (or fails it).',
         },
         background: {
           type: 'boolean',
           description:
-            'Needs task_id. Return at once and let the sub-agent work while you carry on with your own calls; its task completes when it reports, with the branch to merge in its result. Wait for it with chat_task_wait — the chat is then free for the person to write in. Cancelling the task stops it.',
+            'Needs task_id. Return at once and let the helper bot work while you carry on with your own calls; its task completes when it reports, with the branch to merge in its result. Wait for it with chat_task_wait — the chat is then free for the person to write in. Cancelling the task stops it.',
         },
         maxSteps: {
           type: 'integer',
           minimum: 1,
           maximum: maxSteps,
-          description: `Model calls the sub-agent may make (default ${defaultSteps}).`,
+          description: `Model calls the helper bot may make (default ${defaultSteps}).`,
         },
         ...modelArgumentSchema(models),
       },
@@ -322,9 +322,9 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
     concurrent: true,
     timeoutMs: auto ? DELEGATE_AUTO_TOOL_TIMEOUT_MS : DELEGATE_TOOL_TIMEOUT_MS,
     async execute(input, context: LocalToolContext) {
-      if (!context.llm) return errorResult('Sub-agents are not available in this chat.');
+      if (!context.llm) return errorResult('Helper bots are not available in this chat.');
       const task = str(input.task).trim();
-      if (!task) return errorResult('Say what the sub-agent should do.');
+      if (!task) return errorResult('Say what the helper bot should do.');
       const picked = await pickSubagentLlm(
         context,
         str(input.model).trim(),
@@ -337,12 +337,12 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
       const background = input.background === true;
       if (background && !namesTask(input.task_id)) {
         return errorResult(
-          'A background sub-agent needs a task to report to: create one with chat_task_create and pass its number as task_id.'
+          'A background helper bot needs a task to report to: create one with chat_task_create and pass its number as task_id.'
         );
       }
       if (background && !readOnly && input.inPlace === true) {
         return errorResult(
-          'A background sub-agent that changes things works in a worktree of its own, not in this checkout, which you go on using: drop inPlace, or drop background.'
+          'A background helper bot that changes things works in a worktree of its own, not in this checkout, which you go on using: drop inPlace, or drop background.'
         );
       }
       // A sub-agent that changes things gets a worktree of its own; where
@@ -356,7 +356,7 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
         if (opened.ok) checkout = opened.checkout;
         else if (background) {
           return errorResult(
-            `A worktree could not be made for this sub-agent — ${opened.reason} Run it without background, or fix that first.`
+            `A worktree could not be made for this helper bot — ${opened.reason} Run it without background, or fix that first.`
           );
         } else unavailable = opened.reason;
       }
@@ -416,7 +416,7 @@ export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = 
           return unavailable
             ? withNote(
                 result,
-                `[This sub-agent worked in this chat’s own checkout: a worktree of its own could not be made — ${unavailable}]`
+                `[This helper bot worked in this chat’s own checkout: a worktree of its own could not be made — ${unavailable}]`
               )
             : result;
         }

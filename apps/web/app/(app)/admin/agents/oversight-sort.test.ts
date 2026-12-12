@@ -55,7 +55,7 @@ describe('sortAgentRows', () => {
     ]);
   });
 
-  it('treats an agent with no ledger rows as zero', () => {
+  it('treats a bot with no ledger rows as zero', () => {
     expect(sortAgentRows(agents, 'tokensOut', 'month', tallies).map((agent) => agent.id)).toEqual([
       'c',
       'a',

@@ -125,7 +125,7 @@ export default async function NotificationsPage({
       <AutoRefresh />
       <h1 className="mb-1 text-xl font-bold">Notifications</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-        What is waiting on your decision, what your agents and batch jobs did, and what happened to
+        What is waiting on your decision, what your bots and batch jobs did, and what happened to
         your deployments: the things that changed something, not every step they took.{' '}
         <CoachTarget name="notifications-preferences-link" as="span">
           <Link
@@ -159,7 +159,7 @@ export default async function NotificationsPage({
       {nothingWaiting ? null : <h2 className="mb-3 text-lg font-semibold">What happened</h2>}
       {cards.length === 0 ? (
         <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700">
-          Nothing yet. When one of your agents files a ticket or sends a message, it lands here.
+          Nothing yet. When one of your bots files a ticket or sends a message, it lands here.
         </p>
       ) : (
         <NotificationsList rows={cards} unreadCount={unreadCount} initialHasMore={hasMore} />

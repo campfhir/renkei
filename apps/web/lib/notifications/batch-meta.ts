@@ -124,5 +124,5 @@ export function notificationSourceLabel(row: {
   ) {
     return 'Renkei';
   }
-  return row.agentName ?? 'An agent';
+  return row.agentName ?? 'A bot';
 }

@@ -38,7 +38,7 @@ describe('projectKeyOf', () => {
 });
 
 describe('issueLinkTargets', () => {
-  it('gives a service-desk ticket both the agent and the customer view', async () => {
+  it('gives a service-desk ticket both the bot and the customer view', async () => {
     serveProject('service_desk');
     const links = await issueLinkTargets(SITE, auth, 'ENG-789');
     expect(links).toEqual([

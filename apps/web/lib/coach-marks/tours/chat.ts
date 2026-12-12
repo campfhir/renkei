@@ -165,7 +165,7 @@ export const CHAT_TOURS: CoachMarkTour[] = [
         title: 'Its settings',
         target: 'project-settings-tab',
         placement: 'auto',
-        body: 'This tab holds what is set once: the description, the agents its chats offer first, the model new chats start on, and which tools may run without asking.',
+        body: 'This tab holds what is set once: the description, the bots its chats offer first, the model new chats start on, and which tools may run without asking.',
       },
     ],
   },

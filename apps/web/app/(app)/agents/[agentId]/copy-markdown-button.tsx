@@ -4,14 +4,13 @@
  * "Copy as Markdown" — puts the agent's whole definition (built server-side
  * by lib/agents/export-markdown.ts, any steps version) on the clipboard.
  *
- * Sized like Share and Edit beside it (px-3 py-1.5 text-sm): the header row
- * reads as one strip of controls, and a button half the height of its
- * neighbours looked like a different KIND of thing.
+ * A row of the menu in the bot's header (bot-actions.tsx). The menu stays
+ * open on this press, so the row itself can say "Copied" for a moment.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
-import { buttonClass } from '@renkei/ui';
+import { MenuItem } from '@renkei/ui';
 
 export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
   const [copied, setCopied] = useState(false);
@@ -24,9 +23,8 @@ export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
   );
 
   return (
-    <button
-      type="button"
-      title="Copy this agent's whole definition — triggers, guardrails, steps — as markdown."
+    <MenuItem
+      title="Copy this bot's whole definition — what it watches, its guardrails and instructions — as markdown."
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(markdown);
@@ -44,10 +42,10 @@ export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
           URL.revokeObjectURL(url);
         }
       }}
-      className={`${buttonClass('secondary')} inline-flex items-center gap-1.5`}
+      className="whitespace-nowrap text-sm"
     >
-      <Icon path={copied ? ICONS.check : ICONS.copy} />
+      <Icon path={copied ? ICONS.check : ICONS.copy} className="h-4 w-4 text-gray-400" />
       {copied ? 'Copied' : 'Copy as Markdown'}
-    </button>
+    </MenuItem>
   );
 }

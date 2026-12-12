@@ -98,7 +98,7 @@ test('a project’s tabs: the address follows, Back returns, Settings saves', as
   await page.reload();
   await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
   await expect(main.getByLabel('Description')).toHaveValue(`For ${tag}`);
-  await expect(main.getByRole('button', { name: 'Add an agent' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Add a bot' })).toBeVisible();
   await shot(page, testInfo, 'project-settings-tab.png');
 
   // Back goes to the tab before; Chats is the address with no tab in it.

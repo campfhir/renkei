@@ -27,10 +27,10 @@ function tool(name: string, overrides: Partial<ToolDescriptor> = {}): ToolDescri
 }
 
 const AGENT_GET = tool('agent_get', {
-  title: 'Get agent',
+  title: 'Get bot',
   description: 'The exact definition, as JSON',
 });
-const AGENT_LIST = tool('agent_list', { title: 'List agents' });
+const AGENT_LIST = tool('agent_list', { title: 'List bots' });
 const CARD_CREATE = tool('card_create', { connector: 'cards', kind: 'act' });
 const JIRA = tool('jira_search', { connector: 'mcp-jira' });
 const CATALOG = [CARD_CREATE, AGENT_LIST, AGENT_GET, JIRA];
@@ -66,7 +66,7 @@ describe('the tool picker', () => {
     const found = (query: string) =>
       toolGroups(CATALOG, query, []).flatMap((group) => names(group.list));
     expect(found('agent_get')).toEqual(['agent_get']);
-    expect(found('  LIST AGENTS ')).toEqual(['agent_list']);
+    expect(found('  LIST BOTS ')).toEqual(['agent_list']);
     expect(found('exact definition')).toEqual(['agent_get']);
     expect(found('jira')).toEqual(['jira_search']);
     expect(found('nothing like it')).toEqual([]);
@@ -93,11 +93,11 @@ describe('the tool picker', () => {
 
   it('heads an MCP server’s group as one, with how many are picked', () => {
     expect(groupHeading({ connector: 'mcp-jira', picked: 0 })).toBe('jira (MCP server)');
-    expect(groupHeading({ connector: 'agents', picked: 2 })).toBe('agents · 2 selected');
+    expect(groupHeading({ connector: 'agents', picked: 2 })).toBe('bots · 2 selected');
   });
 
   it('says why the list is empty', () => {
-    expect(emptyListMessage(0)).toBe('Connect an account to give your agents tools.');
+    expect(emptyListMessage(0)).toBe('Connect an account to give your bots tools.');
     expect(emptyListMessage(4)).toBe('No tools match.');
   });
 

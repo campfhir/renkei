@@ -221,7 +221,7 @@ async function askOnce(
         code: 'model-failed',
         error:
           completion.err.type === 'auth'
-            ? "The organization's model rejected its credentials. An operator can fix this under Agent models."
+            ? "The organization's model rejected its credentials. An operator can fix this under Bot models."
             : 'The model could not refine the prompt. Try again.',
       },
     };

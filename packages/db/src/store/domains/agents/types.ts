@@ -43,6 +43,12 @@ export interface AgentRecord {
    * whole; empty is every one its owner is connected to.
    */
   connectorInstances: string[];
+  /**
+   * The other agents this one works with, by id: a run is told who they
+   * are and may hand one a task. An id whose agent is gone is skipped by
+   * whoever reads the list.
+   */
+  teammates: string[];
   createdAt: Date;
   updatedAt: Date;
   triggers: AgentTriggerRecord[];
@@ -61,6 +67,8 @@ export interface AgentDefinitionValues {
   allowedActions: string[];
   /** See AgentRecord.connectorInstances; omitted is none named. */
   connectorInstances?: string[];
+  /** See AgentRecord.teammates; omitted is none. */
+  teammates?: string[];
 }
 
 /** What a trigger reconcile does to an agent's rows, decided by the caller. */
@@ -87,11 +95,26 @@ export interface AgentTriggerChanges {
   remove: string[];
 }
 
+/**
+ * What a grant lets its person do: 'manage' is the owner's own view,
+ * editing included; 'ask' is messaging the agent and no more.
+ */
+export type AgentGrantAccess = 'ask' | 'manage';
+
+/**
+ * What the agent does with a change a task started by an 'ask' person
+ * calls for: never makes it, waits for its owner, or goes by its own
+ * permissions as if its owner had asked.
+ */
+export type AgentGrantChanges = 'deny' | 'ask' | 'allow';
+
 /** An unexpired grant that admits a viewer. */
 export interface AgentActiveGrantRecord {
   id: string;
   ownerSubject: string;
   expiresAt: Date | null;
+  access: AgentGrantAccess;
+  changes: AgentGrantChanges;
 }
 
 /** One row of the owner's sharing list, joined to the grantee's identity. */
@@ -101,6 +124,8 @@ export interface AgentGrantRecord {
   granteeName: string | null;
   granteeEmail: string | null;
   expiresAt: Date | null;
+  access: AgentGrantAccess;
+  changes: AgentGrantChanges;
   createdAt: Date;
 }
 
@@ -111,6 +136,17 @@ export interface AgentSharedWithRecord {
   ownerName: string | null;
   ownerEmail: string | null;
   expiresAt: Date | null;
+  access: AgentGrantAccess;
+  changes: AgentGrantChanges;
+}
+
+/**
+ * Who a bot the organization owns is open to (migration 233): the people
+ * named and the members of the groups named, both sorted.
+ */
+export interface AgentAudienceRecord {
+  subjects: string[];
+  groups: string[];
 }
 
 /** One agent as the operator's oversight pages list it. */
@@ -205,13 +241,15 @@ export interface AgentStore extends AgentSweepStore {
 
   /** The grant admitting `granteeSubject` to the agent, if it has not expired. */
   findActiveGrant(agentId: string, granteeSubject: string): Promise<AgentActiveGrantRecord | null>;
-  /** Grant, or refresh the expiry of an existing grant to the same person. */
+  /** Grant, or rewrite an existing grant to the same person: its expiry, its kind, its rule on changes. */
   upsertGrant(grant: {
     id: string;
     agentId: string;
     ownerSubject: string;
     granteeSubject: string;
     expiresAt: Date | null;
+    access: AgentGrantAccess;
+    changes: AgentGrantChanges;
   }): Promise<void>;
   /** Every grant on the agent, expired ones included, oldest first (ties by id). */
   listGrants(agentId: string): Promise<AgentGrantRecord[]>;
@@ -225,6 +263,23 @@ export interface AgentStore extends AgentSweepStore {
   listSharedWith(granteeSubject: string): Promise<AgentSharedWithRecord[]>;
   /** How many unexpired grants the agent has. */
   countActiveGrants(agentId: string): Promise<number>;
+
+  /** Who one owner's agent is open to, or null when that owner has no such agent. */
+  findAudience(ownerSubject: string, agentId: string): Promise<AgentAudienceRecord | null>;
+  /** Say who one owner's agent is open to; false when that owner has no such agent. */
+  setAudience(
+    ownerSubject: string,
+    agentId: string,
+    audience: AgentAudienceRecord
+  ): Promise<boolean>;
+  /**
+   * One owner's agents open to a person: named in `subjects`, or in a
+   * group the agent names. By name, then id.
+   */
+  listOpenTo(
+    ownerSubject: string,
+    person: { subject: string; groups: readonly string[] }
+  ): Promise<AgentRecord[]>;
 
   /** Every agent (or one owner's), by name then id, with the owner's email and last run. */
   listForAdmin(options: { ownerSubject: string | null }): Promise<AgentAdminRecord[]>;
@@ -323,6 +378,7 @@ export interface AgentRunSettingsRecord {
   canAskQuestions: boolean;
   allowedActions: string[];
   connectorInstances: string[];
+  teammates: string[];
 }
 
 /** A chained agent to start after another finishes, with its definition. */

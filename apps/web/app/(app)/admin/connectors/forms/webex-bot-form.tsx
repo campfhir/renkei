@@ -97,11 +97,11 @@ export function WebexBotForm() {
         >
           Bot
         </ExternalLink>{' '}
-        that leaves people their notes — digests, reminders, an agent&rsquo;s &ldquo;I did
-        this&rdquo; — as a direct message. A note a person posts to themself is theirs, so WebEx
-        marks it read as it lands and shows no badge; a message from the bot arrives unread, with
-        WebEx&rsquo;s own notification. The bot reads nothing: every read still runs as the person.
-        Without one, notes go to each person&rsquo;s own &ldquo;Note to Self&rdquo; space.
+        that leaves people their notes — digests, reminders, a bot&rsquo;s &ldquo;I did this&rdquo;
+        — as a direct message. A note a person posts to themself is theirs, so WebEx marks it read
+        as it lands and shows no badge; a message from the bot arrives unread, with WebEx&rsquo;s
+        own notification. The bot reads nothing: every read still runs as the person. Without one,
+        notes go to each person&rsquo;s own &ldquo;Note to Self&rdquo; space.
       </p>
       <form onSubmit={(e) => void save(e)} className="space-y-3">
         <div>

@@ -65,6 +65,8 @@ const fixture = {
       owner_subject: 'bob',
       grantee_subject: 'ann',
       expires_at: null,
+      access: 'ask',
+      changes: 'allow',
       created_at: at(5),
     },
     {
@@ -73,6 +75,8 @@ const fixture = {
       owner_subject: 'carol',
       grantee_subject: 'ann',
       expires_at: FAR,
+      access: 'ask',
+      changes: 'deny',
       created_at: at(6),
     },
     {
@@ -81,6 +85,8 @@ const fixture = {
       owner_subject: 'ann',
       grantee_subject: 'bob',
       expires_at: PAST,
+      access: 'manage',
+      changes: 'ask',
       created_at: at(7),
     },
     {
@@ -89,6 +95,8 @@ const fixture = {
       owner_subject: 'ann',
       grantee_subject: 'carol',
       expires_at: FAR,
+      access: 'manage',
+      changes: 'ask',
       created_at: at(7),
     },
     {
@@ -97,6 +105,8 @@ const fixture = {
       owner_subject: 'ann',
       grantee_subject: 'dan',
       expires_at: null,
+      access: 'manage',
+      changes: 'ask',
       created_at: at(4),
     },
   ],
@@ -134,6 +144,7 @@ const definition = {
   canAskQuestions: true,
   allowedActions: ['b'],
   connectorInstances: ['mirth:test', 'mirth:dev'],
+  teammates: [id(2), id(1), id(2)],
 };
 
 /** An agent record without its write-time timestamps (defaults are now()). */
@@ -247,6 +258,48 @@ const eventTriggers = {
 };
 
 export const agentScenarios: Scenario<DataStore>[] = [
+  {
+    method: 'agents.setAudience',
+    name: "one owner's agent, stored sorted and once each; another owner's is false and untouched",
+    fixture,
+    run: async (store) => [
+      await store.agents.setAudience('ann', id(1), {
+        subjects: ['dee', 'bob', 'dee'],
+        groups: ['support', 'billing'],
+      }),
+      await store.agents.setAudience('bob', id(1), { subjects: ['bob'], groups: [] }),
+      await store.agents.findAudience('ann', id(1)),
+    ],
+  },
+  {
+    method: 'agents.findAudience',
+    name: "nobody until it is said; another owner's agent and a missing one are null",
+    fixture,
+    run: async (store) => [
+      await store.agents.findAudience('ann', id(1)),
+      await store.agents.findAudience('bob', id(1)),
+      await store.agents.findAudience('ann', id(99)),
+    ],
+  },
+  {
+    method: 'agents.listOpenTo',
+    name: "an owner's agents a person is named on or reaches through a group, by name; nobody else's",
+    fixture,
+    run: async (store) => {
+      await store.agents.setAudience('ann', id(3), { subjects: ['dee'], groups: [] });
+      await store.agents.setAudience('ann', id(1), { subjects: [], groups: ['support'] });
+      await store.agents.setAudience('ann', id(2), { subjects: ['eve'], groups: ['billing'] });
+      await store.agents.setAudience('bob', id(4), { subjects: ['dee'], groups: ['support'] });
+      const names = async (person: { subject: string; groups: string[] }) =>
+        (await store.agents.listOpenTo('ann', person)).map((found) => found.name);
+      return [
+        await names({ subject: 'dee', groups: ['support'] }),
+        await names({ subject: 'dee', groups: [] }),
+        await names({ subject: 'eve', groups: ['sales'] }),
+        await names({ subject: 'zed', groups: [] }),
+      ];
+    },
+  },
   {
     method: 'agents.list',
     name: 'newest first, ties by id, with triggers oldest first; own agents only',
@@ -510,7 +563,7 @@ export const agentScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agents.upsertGrant',
-    name: 'grants, then refreshes the expiry on a second share',
+    name: 'grants, then rewrites the expiry, the kind and the rule on a second share',
     fixture,
     run: async (store) => {
       await store.agents.upsertGrant({
@@ -519,6 +572,8 @@ export const agentScenarios: Scenario<DataStore>[] = [
         ownerSubject: 'ann',
         granteeSubject: 'bob',
         expiresAt: null,
+        access: 'ask',
+        changes: 'deny',
       });
       await store.agents.upsertGrant({
         id: id(27),
@@ -526,6 +581,8 @@ export const agentScenarios: Scenario<DataStore>[] = [
         ownerSubject: 'ann',
         granteeSubject: 'bob',
         expiresAt: new Date(FAR),
+        access: 'ask',
+        changes: 'allow',
       });
       return [await store.agents.listGrants(id(2)), await store.agents.listGrants(id(1))].map(
         (list) =>

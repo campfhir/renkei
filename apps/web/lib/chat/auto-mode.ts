@@ -45,14 +45,14 @@ export type TaskOutcome = 'done' | 'needs_input';
  * loop from the transcript itself.
  */
 export const AUTO_NUDGE_TEXT =
-  'Auto mode: a sub-agent was started for this task and it has not been marked complete. Carry on with it — check what remains, do the next piece, run what proves it. ' +
+  'Auto mode: a helper bot was started for this task and it has not been marked complete. Carry on with it — check what remains, do the next piece, run what proves it. ' +
   `When it is genuinely finished and verified, call ${TASK_COMPLETE_TOOL} with outcome "done" and a summary; if you truly cannot proceed without the person, call it with outcome "needs_input" and say what you need.`;
 
 /** The system prompt's brief for an auto-mode turn (request-builder.ts). */
 export const AUTO_BRIEF =
   'Auto mode is on: you are working unattended on the task the person gave you, and your tools run without asking for permission. Work it through to completion in this reply — decide rather than ask, act rather than propose, verify with the project’s own checks, and keep going after a setback. ' +
-  `${TASK_COMPLETE_TOOL} only matters once you have delegated part of the task to a sub-agent (code_delegate): once every sub-agent you started has reported and its work is verified, call it with outcome "done" and a short summary of what changed and what you ran; if you truly cannot proceed without the person (a missing credential, a choice with material consequences that the task leaves open), call it with outcome "needs_input" and say exactly what you need instead. ` +
-  `If a turn that started a sub-agent stops without calling ${TASK_COMPLETE_TOOL}, you will simply be told to continue. A reply that answers directly, or that does the work itself without delegating, needs no ${TASK_COMPLETE_TOOL} call at all — just answer normally.`;
+  `${TASK_COMPLETE_TOOL} only matters once you have delegated part of the task to a helper bot (code_delegate): once every helper bot you started has reported and its work is verified, call it with outcome "done" and a short summary of what changed and what you ran; if you truly cannot proceed without the person (a missing credential, a choice with material consequences that the task leaves open), call it with outcome "needs_input" and say exactly what you need instead. ` +
+  `If a turn that started a helper bot stops without calling ${TASK_COMPLETE_TOOL}, you will simply be told to continue. A reply that answers directly, or that does the work itself without delegating, needs no ${TASK_COMPLETE_TOOL} call at all — just answer normally.`;
 
 /** The recorded end of a task: what the model said when it called task_complete. */
 export interface TaskCompletion {
@@ -76,10 +76,10 @@ export function taskCompleteTool(): LocalTool {
     def: {
       name: TASK_COMPLETE_TOOL,
       description:
-        'Auto mode only, and only if you delegated part of this task to a sub-agent (code_delegate): ' +
-        'mark the task finished. Call it with outcome "done" once every sub-agent you started has ' +
+        'Auto mode only, and only if you delegated part of this task to a helper bot (code_delegate): ' +
+        'mark the task finished. Call it with outcome "done" once every helper bot you started has ' +
         'reported and the task is genuinely complete and verified, or "needs_input" when you cannot ' +
-        'proceed without the person — then say so in your reply. A turn that started a sub-agent and ' +
+        'proceed without the person — then say so in your reply. A turn that started a helper bot and ' +
         'ends without calling this is answered with a request to continue; a reply that never ' +
         'delegated needs no call to this at all.',
       inputSchema: {

@@ -166,7 +166,7 @@ const deploymentIdentity = [
   trigger(
     'changeId',
     'Change id',
-    'A name for this one change; the same change never wakes an agent twice.'
+    'A name for this one change; the same change never wakes a bot twice.'
   ),
   trigger(
     'projectId',
@@ -363,7 +363,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         match: 'id-equals-any',
         input: 'picker-list',
         label: 'Except these spaces',
-        hint: 'Messages in these spaces never wake this agent, whatever the other filters say.',
+        hint: 'Messages in these spaces never wake this bot, whatever the other filters say.',
         maxEntries: 25,
         invalidMessage: 'That does not look like a space id.',
         picker: 'webex-rooms',
@@ -375,7 +375,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         'senderAddresses',
         'sender',
         'Only from these people',
-        'Exact addresses of the people whose messages should wake this agent.',
+        'Exact addresses of the people whose messages should wake this bot.',
         'posted by {value}',
         'posted by any of {count} people'
       ),

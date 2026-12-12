@@ -86,7 +86,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const shortId = (id: string | null) => (id ? id.slice(0, 8) : 'a job');
 
 function headLine(job: QueueJob, nowMs: number): { verdict: QueueVerdict; line: QueueLine } {
-  const run = `Run ${shortId(job.runId)}`;
+  const run = `Task ${shortId(job.runId)}`;
   const tries = plural(job.attempts, 'delivery', 'deliveries');
   const error = job.lastError;
   if (job.status === 'processing') {
@@ -127,7 +127,7 @@ function headLine(job: QueueJob, nowMs: number): { verdict: QueueVerdict; line: 
       verdict: 'not-picked-up',
       line: {
         runId: job.runId,
-        text: `${run} is next, and no worker has picked it up in ${span(waiting)} — the agents worker is not taking jobs.`,
+        text: `${run} is next, and no worker has picked it up in ${span(waiting)} — the bots worker is not taking jobs.`,
         error,
       },
     };
@@ -157,7 +157,7 @@ export function queuePanel(
     .slice(0, 5)
     .map((job) => ({
       runId: job.runId,
-      text: `Gave up on ${job.type === 'actions' ? 'a change batch of run' : 'run'} ${shortId(job.runId)} after ${plural(job.attempts, 'delivery', 'deliveries')}, ${span(nowMs - Date.parse(job.deadAt))} ago.`,
+      text: `Gave up on ${job.type === 'actions' ? 'a change batch of task' : 'task'} ${shortId(job.runId)} after ${plural(job.attempts, 'delivery', 'deliveries')}, ${span(nowMs - Date.parse(job.deadAt))} ago.`,
       error: job.lastError,
     }));
   const batches = jobs
@@ -171,7 +171,7 @@ export function queuePanel(
   const verdict = verdictAndLine?.verdict ?? 'clear';
   return {
     verdict,
-    headline: verdictAndLine ? verdictAndLine.line.text : 'Nothing is queued for this agent.',
+    headline: verdictAndLine ? verdictAndLine.line.text : 'Nothing is queued for this bot.',
     head: verdictAndLine?.line ?? null,
     behind: jobs.length >= limit && behindCount > 0 ? `${behindCount}+` : String(behindCount),
     batches,

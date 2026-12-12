@@ -20,9 +20,18 @@ describe('runSystemPrompt', () => {
     expect(prompt).toContain('finish as soon as the goal is met');
     expect(prompt).toContain('stage_actions');
     expect(prompt).toContain('You cannot ask the owner questions');
-    expect(prompt.indexOf('Your instructions (agent “Triage”)')).toBeGreaterThan(
+    expect(prompt.indexOf('Your instructions (bot “Triage”)')).toBeGreaterThan(
       prompt.indexOf('stage_actions')
     );
+  });
+
+  it('tells a bot that keeps no memory so, and never to call remember', () => {
+    const context = { agentName: 'Service desk', instructions: '## Goal\n\nHelp.' };
+    const keeps = runSystemPrompt(limits, { canAsk: true }, context);
+    expect(keeps).toContain('call remember');
+    const keepsNothing = runSystemPrompt(limits, { canAsk: true, canRemember: false }, context);
+    expect(keepsNothing).not.toContain('call remember');
+    expect(keepsNothing).toContain('You keep nothing from one run to the next');
   });
 
   it('puts guardrails before the instructions and memory last', () => {

@@ -20,6 +20,7 @@ import { oidcDiscoveryUrl } from '@/lib/oidc-discovery';
 import { safeFetch, assertPublicHttpsUrl, BlockedUrlError } from '@/lib/safe-fetch';
 import { verifyIdTokenClaims } from '@/lib/oidc-id-token';
 import { safeReturnPath } from '@/lib/return-path';
+import { isOrganizationSubject } from '@renkei/user-keys';
 
 interface OIDCTokenResponse {
   access_token: string;
@@ -261,6 +262,18 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
       return NextResponse.json(
         { error: 'Identity provider did not return a subject claim' },
+        { status: 400 }
+      );
+    }
+    // `org:` is how the app names what the organization itself holds (a
+    // service account's grant). No person may arrive under such a name.
+    if (isOrganizationSubject(subject)) {
+      logger.error(
+        "the IdP's id_token named a subject in the form the app keeps for the organization's own accounts, so nobody was signed in; the browser saw an error",
+        { component: 'auth/oidc', subject }
+      );
+      return NextResponse.json(
+        { error: 'Identity provider returned a subject this app cannot sign in' },
         { status: 400 }
       );
     }

@@ -622,7 +622,7 @@ export function textOfResult(result: McpToolResult): string {
 export function friendlyLlmError(kind: LlmErrorKind): string {
   switch (kind) {
     case 'auth':
-      return "The organization's model key was rejected. An administrator can check it under Agent models.";
+      return "The organization's model key was rejected. An administrator can check it under Bot models.";
     case 'rate_limit':
       return 'The model provider is rate-limiting requests. Try again in a moment.';
     case 'overloaded':

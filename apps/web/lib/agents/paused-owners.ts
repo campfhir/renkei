@@ -124,11 +124,11 @@ export function agoText(iso: string | null, now: number): string {
 export function stateText(state: PausedOwnerState): string {
   switch (state) {
     case 'no-delegation':
-      return 'Paused: their key is not delegated to the key service. Their agents run again once they open the app.';
+      return 'Paused: their key is not delegated to the key service. Their bots work again once they open the app.';
     case 'session-only':
-      return 'Runs only while they are signed in: their automation window has lapsed.';
+      return 'Works only while they are signed in: their automation window has lapsed.';
     case 'not-enrolled':
-      return 'Has not set up an encryption key: their agents cannot run until they sign in and do.';
+      return 'Has not set up an encryption key: their bots cannot work until they sign in and do.';
     case 'unknown':
       return 'The key service did not answer for them.';
   }

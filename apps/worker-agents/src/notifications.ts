@@ -270,7 +270,7 @@ async function write(
       keyResult.val,
       {
         title: row.headline,
-        body: context.agentName || 'An agent',
+        body: context.agentName || 'A bot',
         tag: context.runId && row.tool ? `${context.runId}:${row.tool}` : id,
         refUrl: row.refUrl ?? null,
         notificationId: id,

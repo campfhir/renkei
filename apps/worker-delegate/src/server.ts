@@ -15,6 +15,10 @@
  *                       person's earlier rows moved, delegations stored.
  *   keys/delegate     — a later sign-in or a re-seal: fresh delegations.
  *   keys/revoke-automation, keys/rotate, keys/shred, keys/census.
+ *   org-key/join, leave, status
+ *                     — the organization's key, wrapped for each admin
+ *                       (user-keys, organization-key.ts). The web app says
+ *                       who is an admin; the key itself is never answered.
  *   resource-key/ensure, open, open-many, create, share, wrap-under,
  *   grant-automation, revoke, delete, has, holders
  *                     — a chat's or project's data key, wrapped per holder.
@@ -44,11 +48,14 @@ import {
   ensureResourceKey,
   grantAutomationAccess,
   hasResourceKey,
+  joinOrganizationKey,
+  leaveOrganizationKey,
   listResourceKeyHolders,
   liveInstances,
   openForSubject,
   openResourceKey,
   openResourceKeys,
+  organizationKeyStatus,
   pruneOrphanResourceKeys,
   revokeAutomation,
   revokeResourceKey,
@@ -343,6 +350,23 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
     },
     'keys/census': async (body, response) => {
       sendJson(response, 200, await enrollmentCensus());
+    },
+
+    // ── the organization's key ─────────────────────────────────────────────
+    'org-key/join': async (body, response) => {
+      const subject = str(body.subject);
+      if (!subject) return sendError(response, 'bad_request');
+      const joined = await joinOrganizationKey(subject);
+      if (!joined.ok) return sendError(response, joined.err.type);
+      sendJson(response, 200, { outcome: joined.val });
+    },
+    'org-key/leave': async (body, response) => {
+      const subject = str(body.subject);
+      if (!subject) return sendError(response, 'bad_request');
+      sendJson(response, 200, { left: await leaveOrganizationKey(subject) });
+    },
+    'org-key/status': async (_body, response) => {
+      sendJson(response, 200, await organizationKeyStatus());
     },
 
     // ── resource keys ──────────────────────────────────────────────────────

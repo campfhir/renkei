@@ -67,7 +67,7 @@ export async function POST(
     if (inProgress) {
       return NextResponse.json(
         {
-          error: `A run of this agent is already ${inProgress.status}.`,
+          error: `A run of this bot is already ${inProgress.status}.`,
           code: 'already-in-progress',
           runId: inProgress.id,
           status: inProgress.status,

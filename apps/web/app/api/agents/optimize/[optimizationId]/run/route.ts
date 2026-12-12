@@ -42,7 +42,7 @@ export async function POST(
     if (!agent) {
       await finishOptimization(optimizationId, {
         status: 'failed',
-        error: 'The agent no longer exists.',
+        error: 'The bot no longer exists.',
       });
       return NextResponse.json({ status: 'failed' });
     }

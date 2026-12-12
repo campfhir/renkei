@@ -48,10 +48,11 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { createAgent } from './support/agents';
-import { createChat } from './support/chat';
+import { createChat, send } from './support/chat';
+import { createPerson, signIn } from './support/person';
 import { addConnectors, showDetails, withDetails } from './support/connectors';
 import { hydrated } from './support/settle';
-import { addStubModel, removeModel } from './support/stub-model';
+import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { openToolsDialog } from './support/tools-dialog';
 import { test, expect } from './fixtures';
 import { reviewShot, SCREENS } from './support/screens';
@@ -104,6 +105,8 @@ test.afterEach(async ({ page, person: _person }, testInfo) => {
 
 test('salesforce: one connector per org — register, narrow a sandbox’s connect, connect', async ({
   page,
+  browser,
+  request,
   person: _person,
 }, testInfo) => {
   test.setTimeout(300_000);
@@ -263,7 +266,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     expect(chat.chat.toolConfig?.connectors).not.toContain('salesforce:uat');
 
     const agentId = await createAgent(page.request, {
-      name: `One org agent ${tag}`,
+      name: `One org bot ${tag}`,
       instructions: '## Goal\n\nLook up the record named in the request.',
       tools: ['salesforce_get_record'],
       enabled: false,
@@ -272,7 +275,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     await hydrated(page);
     const servers = page
       .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'Servers and orgs' }) });
+      .filter({ has: page.getByRole('heading', { name: 'Servers, orgs and accounts' }) });
     await expect(servers.getByRole('checkbox', { name: /Production/ })).toBeChecked();
     await servers.getByRole('checkbox', { name: /UAT/ }).uncheck();
     await shot(page, testInfo, 'salesforce-03c-agent-one-org');
@@ -287,6 +290,67 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
       await page.request.get(`/api/agents/${agentId}`)
     ).json();
     expect(agent.agent.connectorInstances).toEqual(['salesforce:production']);
+
+    // The organization's own account for the sandbox, read only: a
+    // colleague who has connected no Salesforce org finds UAT connected
+    // through it, with the reading capabilities alone. Another admin
+    // signs it in — this one is already connected to UAT as themself, and
+    // a person's own account is refused as the organization's.
+    const colleague = await createPerson(request);
+    const admin = await createPerson(request, { roles: ['renkei-user', 'renkei-operator'] });
+    const adminContext = await browser.newContext({ reducedMotion: 'reduce' });
+    const theirContext = await browser.newContext({ reducedMotion: 'reduce' });
+    let accountId: unknown = null;
+    try {
+      await signIn(adminContext, admin);
+      const adminPage = await adminContext.newPage();
+      const created = await adminPage.request.post('/api/admin/organization-accounts', {
+        data: {
+          product: 'salesforce',
+          connectorKey: 'uat',
+          name: `UAT robot ${tag}`,
+          ceiling: 'read',
+          subjects: [colleague.subject],
+          groups: [],
+        },
+      });
+      expect(created.ok(), await created.text()).toBe(true);
+      accountId = (await created.json()).account?.id;
+      await adminPage.goto(`/api/admin/organization-accounts/${accountId}/authorize`);
+      await adminPage.waitForURL(/\/admin\/organization-accounts$/, { timeout: 60_000 });
+      await expect(
+        adminPage
+          .getByRole('main')
+          .getByRole('listitem')
+          .filter({ hasText: `UAT robot ${tag}` })
+      ).toContainText('Signed in as');
+
+      await signIn(theirContext, colleague);
+      const theirs = await theirContext.newPage();
+      const theirChat = await createChat(theirs.request, {
+        llmModelId: modelId,
+        toolConfig: { connectors: ['salesforce'] },
+      });
+      const view = await send(
+        theirs.request,
+        theirChat,
+        scripted('Which Salesforce orgs do I have?', [
+          { text: 'Looking.', tools: [{ name: 'salesforce_list_orgs', input: {} }] },
+          { text: 'Those are your orgs.' },
+        ]),
+        modelId,
+        { allow: true, timeout: 120_000 }
+      );
+      const answer = JSON.stringify(view.messages);
+      expect(answer).toMatch(/UAT \(org: \\+"uat\\+"\)[^\n]*connected as[^\n]*may sf-records-read/);
+      expect(answer).not.toContain('sf-records-write');
+    } finally {
+      if (typeof accountId === 'string') {
+        await adminContext.request.delete(`/api/admin/organization-accounts/${accountId}`);
+      }
+      await adminContext.close();
+      await theirContext.close();
+    }
   } finally {
     await removeModel(page.request, modelId);
   }

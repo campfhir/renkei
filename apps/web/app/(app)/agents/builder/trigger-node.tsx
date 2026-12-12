@@ -30,7 +30,7 @@ export function providesOf(draft: TriggerDraft): string[] {
     case 'api':
       return draft.inputs.map((input) => input.label || input.name);
     case 'agent':
-      return ['What the other agent produced'];
+      return ['What the other bot produced'];
     case 'schedule':
       return ['The scheduled time'];
   }
@@ -56,16 +56,17 @@ export function summaryOf(draft: TriggerDraft, otherAgents: AgentChoice[]): stri
       return describeSchedule(draft);
     case 'agent': {
       const name = otherAgents.find((agent) => agent.id === draft.callerAgentId)?.name;
-      return `After “${name ?? 'another agent'}” finishes successfully`;
+      return `After “${name ?? 'another bot'}” finishes successfully`;
     }
     case 'api':
-      return 'From an API call';
+      return 'When another system sends it something';
   }
 }
 
 export function TriggerList({
   triggers,
   otherAgents,
+  events,
   selectedIndex,
   issues,
   onSelect,
@@ -73,6 +74,8 @@ export function TriggerList({
 }: {
   triggers: BuilderTrigger[];
   otherAgents: AgentChoice[];
+  /** The bot may watch what happens to a person: not one the organization owns. */
+  events: boolean;
   /** Which trigger row is open in the editor panel, if any. */
   selectedIndex: number | null;
   issues: string[];
@@ -83,10 +86,16 @@ export function TriggerList({
   return (
     <section className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-900">
       <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-        <span aria-hidden="true">⚡</span> When should it run?
+        <span aria-hidden="true">⚡</span> What it watches
       </h2>
       {triggers.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Nothing starts this agent yet.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Nothing yet, and it does not have to: once it is on, you message it or ask it in a chat
+          with @. Add a watch to have it start{' '}
+          {events
+            ? 'on a schedule or when something happens.'
+            : 'on a schedule or when another system sends it something.'}
+        </p>
       ) : (
         <ul className="space-y-1.5">
           {triggers.map((trigger, index) => (
@@ -139,7 +148,7 @@ export function TriggerList({
         className="mt-2 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
         {...triggersAnchor}
       >
-        + Add a trigger
+        + Add a watch
       </button>
       {issues.length > 0 ? (
         <ul className="mt-1 space-y-1">

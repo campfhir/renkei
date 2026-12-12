@@ -39,7 +39,7 @@ export function registerUserMemoryTools(server: McpServer, context: MCPToolConte
       description:
         'List what YOUR chats have remembered about you across every chat you own — the ' +
         'rolling summary and every entry, newest first. A project keeps separate memory of ' +
-        'its own, not included here. Read-only: an agent run cannot add to or remove this ' +
+        'its own, not included here. Read-only: a bot run cannot add to or remove this ' +
         "memory, only the person's own chats or their Memory page can.",
       annotations: { readOnlyHint: true },
       inputSchema: z.object({}),

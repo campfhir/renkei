@@ -97,6 +97,14 @@ const LABELS: Record<string, CodeToolLabel> = {
   code_salesforce_setup_pipeline: { label: 'Set up Salesforce deployment' },
   code_delegate: { label: 'Sub-agent' },
   chat_delegate: { label: 'Sub-agent' },
+  chat_list_bots: {
+    label: 'Look for a bot',
+    pending: 'Looking for a bot that could help',
+    done: 'Looked through your bots',
+    failed: 'Your bots could not be listed',
+  },
+  chat_add_bot: { label: 'Add a bot to this chat' },
+  chat_ask_agent: { label: 'Ask a bot' },
   chat_show_mockup: {
     label: 'Show mockup',
     pending: 'Drawing a mockup',

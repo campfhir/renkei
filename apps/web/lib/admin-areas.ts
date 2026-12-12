@@ -65,6 +65,13 @@ export function adminSections(): AdminSection[] {
           detail: 'Enable connectors and hold their app registrations and credentials.',
         },
         {
+          href: `${admin}/organization-accounts`,
+          icon: 'plug',
+          label: 'Organization accounts',
+          detail:
+            'Service accounts for bots whose owner has not connected a product: who can use each, and the most it can do.',
+        },
+        {
           href: `${admin}/file-shares`,
           icon: 'folder',
           label: 'File shares',
@@ -87,7 +94,7 @@ export function adminSections(): AdminSection[] {
           href: `${admin}/llm-models`,
           icon: 'sparkles',
           label: 'Models',
-          detail: 'The language models agents and the chat run on, and the default.',
+          detail: 'The language models bots and the chat run on, and the default.',
         },
         {
           href: `${admin}/storage`,
@@ -100,18 +107,18 @@ export function adminSections(): AdminSection[] {
           icon: 'package',
           label: 'Sandboxes',
           detail:
-            'Where each person’s, agent’s and project’s sandbox is made, and what it starts with.',
+            'Where each person’s, bot’s and project’s sandbox is made, and what it starts with.',
         },
       ],
     },
     {
-      label: 'Agents',
+      label: 'Bots',
       areas: [
         {
           href: `${admin}/agents`,
           icon: 'agent',
-          label: 'Agent oversight',
-          detail: 'Every agent in the organization, its runs, and the ones that need a hand.',
+          label: 'Bot oversight',
+          detail: 'Every bot in the organization, its tasks, and the ones that need a hand.',
         },
         {
           href: `${admin}/calendars`,
@@ -161,14 +168,14 @@ export function adminSections(): AdminSection[] {
           icon: 'chart',
           label: 'Organization usage',
           detail:
-            'Token spend by surface and by model; who is using it, and which agents do the most work per token. Pick a person to see their usage, groups and agents.',
+            'Token spend by surface and by model; who is using it, and which bots do the most work per token. Pick a person to see their usage, groups and bots.',
         },
         {
           href: `${admin}/token-limits`,
           icon: 'chip',
           label: 'Token limits',
           detail:
-            'How many tokens one person may spend in a week and a month, their agents included; limits on single models; who is unlimited, and boosts.',
+            'How many tokens one person may spend in a week and a month, their bots included; limits on single models; who is unlimited, and boosts.',
         },
       ],
     },

@@ -64,11 +64,11 @@ export default function WebexUserConnector({
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   Registers a webhook on your own WebEx account covering every space you&apos;re in
                   — including ones you join later. Renkei reacts to new messages in real time (for
-                  example, agents you&apos;ve given a message trigger) and indexes them into org
+                  example, bots you&apos;ve set to watch messages) and indexes them into org
                   knowledge, where a message is only ever readable by people who are currently
                   members of its space. <strong>This includes messages you send yourself</strong>,
-                  so an agent can act on something you post. Messages Renkei sent on your behalf
-                  are excluded — otherwise an agent that replies would answer itself.
+                  so a bot can act on something you post. Messages Renkei sent on your behalf are
+                  excluded — otherwise a bot that replies would answer itself.
                 </p>
               </div>
               <ToggleControl

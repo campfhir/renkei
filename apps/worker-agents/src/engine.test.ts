@@ -178,7 +178,7 @@ class CapturingProducer implements QueueProducer {
   }
 }
 
-maybe('agent run engine', () => {
+maybe('bot run engine', () => {
   jest.setTimeout(30_000);
 
   // Every suite run works under its own subject and ids, so nothing needs
@@ -220,6 +220,8 @@ maybe('agent run engine', () => {
       autoAccept?: boolean;
       canAsk?: boolean;
       triggerKind?: 'manual' | 'event' | 'schedule' | 'api';
+      /** Started by a colleague the owner shares the bot with, on this share. */
+      sharedWith?: { access: 'ask' | 'manage'; changes: 'deny' | 'ask' | 'allow' };
     } = {}
   ): Promise<{ runId: string; agentId: string }> {
     const definition: AgentDefinition = {
@@ -240,6 +242,17 @@ maybe('agent run engine', () => {
       canAskQuestions: options.canAsk === true,
       allowedActions: options.autoAccept === true ? definition.tools : [],
     });
+    const colleague = options.sharedWith ? `colleague-${randomUUID()}` : null;
+    if (colleague && options.sharedWith) {
+      await store.agents.upsertGrant({
+        id: randomUUID(),
+        agentId,
+        ownerSubject: subject,
+        granteeSubject: colleague,
+        expiresAt: null,
+        ...options.sharedWith,
+      });
+    }
     const runId = randomUUID();
     await store.agentRuns.createQueued({
       id: runId,
@@ -247,7 +260,7 @@ maybe('agent run engine', () => {
       ownerSubject: subject,
       triggerId: null,
       triggerKind: options.triggerKind ?? 'manual',
-      triggeredBySubject: null,
+      triggeredBySubject: colleague,
       parentRunId: null,
       lineage: [],
       definitionSnapshot: definition,
@@ -410,7 +423,7 @@ maybe('agent run engine', () => {
     expect(llm.requests[0].system).toContain('150 tool calls and 30 minutes of active time');
   });
 
-  it('never lets the agent call an act tool: read-only token, direct calls refused', async () => {
+  it('never lets the bot call an act tool: read-only token, direct calls refused', async () => {
     const { runId } = await seedRun();
     const llm = stubLlm((_request, n) =>
       n === 0 ? call('jira_add_comment', { issueKey: 'PROJ-42', body: 'hi' }) : finish('done')
@@ -428,7 +441,7 @@ maybe('agent run engine', () => {
     expect(h.calls).toEqual([]);
   });
 
-  it('stages a batch behind one card; on acceptance the executor runs it and the agent reads the outcome', async () => {
+  it('stages a batch behind one card; on acceptance the executor runs it and the bot reads the outcome', async () => {
     const { runId } = await seedRun({ tools: [...READS, 'jira_add_comment', 'jira_create_issue'] });
     const llm = stubLlm((request, n) => {
       if (n === 0) {
@@ -564,6 +577,57 @@ maybe('agent run engine', () => {
     expect((await batchOf(external.runId)).reviewReason).toBe('policy');
   });
 
+  it('a colleague’s asking leads to what the owner chose for them: nothing, a change that waits, or the bot’s own rules', async () => {
+    const comment = () =>
+      call('stage_actions', {
+        summary: 'Comment',
+        actions: [{ tool: 'jira_add_comment', args: { body: 'x' }, reason: 'r' }],
+      });
+
+    // "Don't allow": the bot is offered nothing that changes anything, and is told why.
+    const denied = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'ask', changes: 'deny' },
+    });
+    const deniedLlm = stubLlm(() => finish('done'));
+    await harness(deniedLlm).handler({ payload: { runId: denied.runId } });
+    const offered = deniedLlm.requests[0].tools?.map((tool) => tool.name) ?? [];
+    expect(offered).not.toContain('stage_actions');
+    expect(offered).toContain('jira_search_issues');
+    expect(deniedLlm.requests[0].system).toContain('you cannot make changes for');
+    expect((await runOf(denied.runId)).status).toBe('succeeded');
+
+    // "Ask me first": an action the bot runs without asking still waits for its owner.
+    const asked = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'ask', changes: 'ask' },
+    });
+    await harness(stubLlm(comment)).handler({ payload: { runId: asked.runId } });
+    expect({ ...(await batchOf(asked.runId)) }).toMatchObject({
+      status: 'proposed',
+      reviewReason: 'owner',
+    });
+    expect(await pendingCardOf(asked.runId)).not.toBeNull();
+
+    // "Allow": as if the owner had asked.
+    const allowed = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'ask', changes: 'allow' },
+    });
+    const allowedHarness = harness(stubLlm(comment));
+    await allowedHarness.handler({ payload: { runId: allowed.runId } });
+    expect(await pendingCardOf(allowed.runId)).toBeNull();
+    expect(allowedHarness.producer.take('actions')).toHaveLength(1);
+
+    // A person who can manage it starts a task from outside, as before.
+    const managed = await seedRun({
+      autoAccept: true,
+      sharedWith: { access: 'manage', changes: 'ask' },
+    });
+    await harness(stubLlm(comment)).handler({ payload: { runId: managed.runId } });
+    expect((await batchOf(managed.runId)).reviewReason).toBe('policy');
+  });
+
   it('reports a declined batch, and a batch that stopped at its first failure', async () => {
     const { runId } = await seedRun({ tools: [...READS, 'jira_add_comment', 'jira_create_issue'] });
     const llm = stubLlm((request, n) =>
@@ -655,9 +719,9 @@ maybe('agent run engine', () => {
     }
   });
 
-  it('hands read work to a sub-agent: its calls are billed to the parent, only its report returns', async () => {
+  it('hands read work to a helper bot: its calls are billed to the parent, only its report returns', async () => {
     const { runId } = await seedRun();
-    const isSub = (request: LlmRequest) => request.system.startsWith('You are a sub-agent');
+    const isSub = (request: LlmRequest) => request.system.startsWith('You are a helper bot');
     const llm = stubLlm((request, n) => {
       if (isSub(request)) {
         const tools = request.tools?.map((tool) => tool.name) ?? [];
@@ -691,9 +755,9 @@ maybe('agent run engine', () => {
     expect(turns[0].toolCallCount).toBe(1);
   });
 
-  it('runs sub-agents in parallel, three at a time, and no more than ten in a run', async () => {
+  it('runs helper bots in parallel, three at a time, and no more than ten in a run', async () => {
     const { runId } = await seedRun();
-    const isSub = (request: LlmRequest) => request.system.startsWith('You are a sub-agent');
+    const isSub = (request: LlmRequest) => request.system.startsWith('You are a helper bot');
     const spawnAll = (count: number): LlmResponse => ({
       content: Array.from({ length: count }, (_, i) => ({
         type: 'tool_use' as const,
@@ -736,16 +800,16 @@ maybe('agent run engine', () => {
     const parentRequests = llm.requests.filter((request) => !isSub(request));
     const lastBlocks = parentRequests[2].messages[parentRequests[2].messages.length - 1].content;
     const refused = lastBlocks.filter(
-      (block) => block.type === 'tool_result' && block.content.includes('At most 10 sub-agents')
+      (block) => block.type === 'tool_result' && block.content.includes('At most 10 helper bots')
     );
     expect(refused).toHaveLength(2);
   });
 
-  it('stops a sub-agent at the run’s budget and takes its report, with the budget deducted at use', async () => {
+  it('stops a helper bot at the run’s budget and takes its report, with the budget deducted at use', async () => {
     await setOrgSettings({ agentRunToolCallBudget: 2 });
     try {
       const { runId } = await seedRun();
-      const isSub = (request: LlmRequest) => request.system.startsWith('You are a sub-agent');
+      const isSub = (request: LlmRequest) => request.system.startsWith('You are a helper bot');
       let subTurns = 0;
       const llm = stubLlm((request, n) => {
         if (isSub(request)) {
@@ -769,7 +833,7 @@ maybe('agent run engine', () => {
       expect(h.calls).toHaveLength(2);
       const parentBack = llm.requests.filter((request) => !isSub(request))[1];
       const report = resultFor(parentBack, lastToolUseId(parentBack));
-      expect(report).toContain('Sub-agent made 2 tool calls');
+      expect(report).toContain('Helper bot made 2 tool calls');
       expect(report).toContain('third was not made');
       const subRequests = llm.requests.filter(isSub);
       const stopNote = subRequests[subRequests.length - 1].messages.at(-1)?.content.at(-1);
@@ -1003,6 +1067,21 @@ maybe('agent run engine', () => {
     expect(h.finalized[0].quiet).toBe(true);
     await h.handler({ payload: { runId } });
     expect(llm.requests).toHaveLength(1);
+  });
+
+  it('takes the name the bot gives a task as it finishes, when the task has none', async () => {
+    const { runId } = await seedRun();
+    const h = harness(stubLlm(() => finish('done', { title: '  Triaged   PROJ-42\nand more' })));
+    await h.handler({ payload: { runId } });
+    expect((await runOf(runId)).title).toBe('Triaged PROJ-42');
+  });
+
+  it('keeps the name a task already has, whatever the bot calls it', async () => {
+    const { runId } = await seedRun();
+    await getDataStore().agentRuns.nameIfUnnamed(runId, 'PROJ-42 is broken');
+    const h = harness(stubLlm(() => finish('done', { title: 'Something else' })));
+    await h.handler({ payload: { runId } });
+    expect((await runOf(runId)).title).toBe('PROJ-42 is broken');
   });
 
   it('parks a run whose owner has no key delegation', async () => {

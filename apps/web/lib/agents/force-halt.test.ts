@@ -37,7 +37,7 @@ const db = useTestDataStore();
 
 async function storeWith(status: string | null): Promise<DataStore> {
   await db.seed({
-    agents: [{ id: AGENT_ID, owner_subject: 'alice', name: 'Stuck agent' }],
+    agents: [{ id: AGENT_ID, owner_subject: 'alice', name: 'Stuck bot' }],
     agent_runs:
       status === null
         ? []

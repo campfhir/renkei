@@ -15,7 +15,7 @@ describe('the "your model changed" note', () => {
         agents: 1,
       })
     ).toBe(
-      'An administrator removed the model "Fable". "Opus" replaced it for your preferred chat model, your preferred code project model, 2 projects, 3 chats and 1 agent.'
+      'An administrator removed the model "Fable". "Opus" replaced it for your preferred chat model, your preferred code project model, 2 projects, 3 chats and 1 bot.'
     );
   });
 
@@ -32,7 +32,7 @@ describe('the "your model changed" note', () => {
         agents: 2,
       })
     ).toBe(
-      'An administrator removed the model "Fable". "Opus" replaced it for your preferred chat model and 2 agents.'
+      'An administrator removed the model "Fable". "Opus" replaced it for your preferred chat model and 2 bots.'
     );
   });
 

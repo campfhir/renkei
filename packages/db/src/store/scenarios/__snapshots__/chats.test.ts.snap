@@ -1,5 +1,42 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`scenarios: chats chatAgents.addMember: added once; a second add is refused and changes nothing 1`] = `
+{
+  "a": [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:21:00.000Z",
+      },
+    },
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:22:00.000Z",
+      },
+    },
+  ],
+  "again": false,
+  "b": [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000933",
+      "chatId": "00000000-0000-4000-8000-000000000202",
+    },
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "chatId": "00000000-0000-4000-8000-000000000202",
+    },
+  ],
+  "first": true,
+}
+`;
+
 exports[`scenarios: chats chatAgents.addProjectAgent: added once; a second add is refused and changes nothing 1`] = `
 {
   "again": false,
@@ -37,6 +74,7 @@ exports[`scenarios: chats chatAgents.findAskByCall: by chat and call id; the sam
   {
     "agentId": "00000000-0000-4000-8000-000000000931",
     "askedBy": "ann",
+    "askedByRunId": null,
     "chatId": "00000000-0000-4000-8000-000000000201",
     "createdAt": {
       "$date": "2026-01-01T00:30:00.000Z",
@@ -53,6 +91,7 @@ exports[`scenarios: chats chatAgents.findAskByRun: the ask behind a run; a run n
   {
     "agentId": "00000000-0000-4000-8000-000000000932",
     "askedBy": "ann",
+    "askedByRunId": null,
     "chatId": "00000000-0000-4000-8000-000000000201",
     "createdAt": {
       "$date": "2026-01-01T00:20:00.000Z",
@@ -70,6 +109,7 @@ exports[`scenarios: chats chatAgents.listAsks: oldest first, ties by run id; ano
     {
       "agentId": "00000000-0000-4000-8000-000000000931",
       "askedBy": "ann",
+      "askedByRunId": null,
       "chatId": "00000000-0000-4000-8000-000000000201",
       "createdAt": {
         "$date": "2026-01-01T00:20:00.000Z",
@@ -80,6 +120,7 @@ exports[`scenarios: chats chatAgents.listAsks: oldest first, ties by run id; ano
     {
       "agentId": "00000000-0000-4000-8000-000000000932",
       "askedBy": "ann",
+      "askedByRunId": null,
       "chatId": "00000000-0000-4000-8000-000000000201",
       "createdAt": {
         "$date": "2026-01-01T00:20:00.000Z",
@@ -90,12 +131,99 @@ exports[`scenarios: chats chatAgents.listAsks: oldest first, ties by run id; ano
     {
       "agentId": "00000000-0000-4000-8000-000000000931",
       "askedBy": "ann",
+      "askedByRunId": null,
       "chatId": "00000000-0000-4000-8000-000000000201",
       "createdAt": {
         "$date": "2026-01-01T00:30:00.000Z",
       },
       "runId": "00000000-0000-4000-8000-000000000943",
       "toolUseId": "toolu_c",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "askedBy": "ann",
+      "askedByRunId": "00000000-0000-4000-8000-000000000943",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000945",
+      "toolUseId": "handoff_e",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "askedBy": "ann",
+      "askedByRunId": "00000000-0000-4000-8000-000000000943",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000946",
+      "toolUseId": "handoff_f",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatAgents.listHandoffs: what a run handed on, oldest first, ties by run id; a run that handed nothing on has none 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "askedBy": "ann",
+      "askedByRunId": "00000000-0000-4000-8000-000000000943",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000945",
+      "toolUseId": "handoff_e",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "askedBy": "ann",
+      "askedByRunId": "00000000-0000-4000-8000-000000000943",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000946",
+      "toolUseId": "handoff_f",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatAgents.listMembers: in the order added; each chat its own 1`] = `
+[
+  [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:21:00.000Z",
+      },
+    },
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:22:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000933",
+      "chatId": "00000000-0000-4000-8000-000000000202",
+      "createdAt": {
+        "$date": "2026-01-01T00:21:00.000Z",
+      },
     },
   ],
   [],
@@ -131,6 +259,7 @@ exports[`scenarios: chats chatAgents.recordAsk: a recorded ask reads back by run
   {
     "agentId": "00000000-0000-4000-8000-000000000933",
     "askedBy": "ann",
+    "askedByRunId": "00000000-0000-4000-8000-000000000943",
     "chatId": "00000000-0000-4000-8000-000000000202",
     "runId": "00000000-0000-4000-8000-000000000944",
     "toolUseId": "toolu_z",
@@ -139,9 +268,37 @@ exports[`scenarios: chats chatAgents.recordAsk: a recorded ask reads back by run
     {
       "agentId": "00000000-0000-4000-8000-000000000933",
       "askedBy": "ann",
+      "askedByRunId": "00000000-0000-4000-8000-000000000943",
       "chatId": "00000000-0000-4000-8000-000000000202",
       "runId": "00000000-0000-4000-8000-000000000944",
       "toolUseId": "toolu_z",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatAgents.removeMember: taken out of that chat only; taking it out again says so 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:22:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000933",
+      "chatId": "00000000-0000-4000-8000-000000000202",
+      "createdAt": {
+        "$date": "2026-01-01T00:21:00.000Z",
+      },
     },
   ],
 ]

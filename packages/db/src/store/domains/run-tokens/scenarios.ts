@@ -85,8 +85,14 @@ export const runTokenScenarios: Scenario<DataStore>[] = [
         tokenHash: 'hash-servers',
         connectorInstances: ['mirth:test', 'salesforce:uat'],
       });
+      await store.runTokens.insert({
+        ...token,
+        tokenHash: 'hash-asked',
+        askedBy: 'subject-colleague',
+      });
       return {
         servers: await store.runTokens.find('hash-servers'),
+        asked: await store.runTokens.find('hash-asked'),
         plain: await store.runTokens.find('hash-new'),
         roles: await store.runTokens.find('hash-roles'),
         scoped: await store.runTokens.find('hash-scope'),

@@ -20,6 +20,7 @@ export interface AgentDefinitionInput {
   canAskQuestions?: boolean;
   allowedActions?: string[];
   connectorInstances?: string[];
+  teammates?: string[];
   llmModelId?: string | null;
 }
 
@@ -39,6 +40,7 @@ export function agentDefinition(agent: AgentDefinitionInput): Record<string, unk
     ...(agent.connectorInstances && agent.connectorInstances.length > 0
       ? { connectorInstances: agent.connectorInstances }
       : {}),
+    ...(agent.teammates && agent.teammates.length > 0 ? { teammates: agent.teammates } : {}),
     ...(agent.llmModelId ? { llmModelId: agent.llmModelId } : {}),
   };
 }

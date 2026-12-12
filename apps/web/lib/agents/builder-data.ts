@@ -18,6 +18,7 @@ import { listChatModels } from '@/lib/chat/models';
 import { loadCalendarOptions } from '@/lib/schedule-calendars';
 import { logger } from '@/lib/logger';
 import { connectedInstances, type ConnectedInstance } from '@/lib/connectors/connected-instances';
+import { accountChoicesFor } from '@/lib/organization-accounts/connection';
 import { whoIs } from '@/lib/log-actor';
 
 export interface BuilderData {
@@ -36,6 +37,8 @@ export interface BuilderData {
   /**
    * The servers and orgs the owner is connected to, by connector: the
    * agent can be kept to some of a connector's (connected-instances.ts).
+   * With them, the organization's accounts open to the owner for a
+   * product they have not connected themselves.
    */
   instances: Record<string, ConnectedInstance[]>;
   /**
@@ -50,9 +53,10 @@ export async function loadBuilderData(
   subject: string,
   excludeAgentId?: string
 ): Promise<BuilderData> {
-  const [tools, instances, agents, modelRows, settings, calendars] = await Promise.all([
+  const [tools, instances, accounts, agents, modelRows, settings, calendars] = await Promise.all([
     listAvailableTools(subject),
     connectedInstances(subject),
+    accountChoicesFor(subject),
     listAgents(subject),
     // An agent runs on a chat model; an image generation model cannot answer.
     listChatModels().catch(async (error: unknown) => {
@@ -82,7 +86,7 @@ export async function loadBuilderData(
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
   return {
     tools,
-    instances: Object.fromEntries(instances),
+    instances: { ...Object.fromEntries(instances), ...accounts },
     otherAgents: agents
       .filter((agent) => agent.id !== excludeAgentId)
       .map((agent) => ({ id: agent.id, name: agent.name })),

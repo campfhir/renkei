@@ -26,7 +26,7 @@ describe('targetOf', () => {
     expect(targetOf({ ...base, sandboxScope: 'chat:c1' })).not.toHaveProperty('route');
   });
 
-  it('an agent’s call is still its owner’s — their scratch space and identity — but goes by the agent’s own assignment', () => {
+  it('a bot’s call is still its owner’s — their scratch space and identity — but goes by the bot’s own assignment', () => {
     expect(targetOf({ ...base, agent: { agentId: 'agent-7' } })).toEqual({
       subject: 'auth0|alice',
       route: 'agent:agent-7',
@@ -38,7 +38,7 @@ describe('targetOf', () => {
     });
   });
 
-  it('two agents of one person go by two assignments', () => {
+  it('two bots of one person go by two assignments', () => {
     const one = targetOf({ ...base, agent: { agentId: 'agent-1' } });
     const two = targetOf({ ...base, agent: { agentId: 'agent-2' } });
     expect(typeof one === 'object' && one.route).toBe('agent:agent-1');

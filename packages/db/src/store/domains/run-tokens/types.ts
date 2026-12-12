@@ -18,13 +18,19 @@ export interface RunTokenRecord {
   sandboxScope: string | null;
   /** The only servers and orgs the token may reach, by connector key (migration 215); null = every one. */
   connectorInstances: string[] | null;
+  /** Who the task is for when that is not `subject`, the bot's owner (migration 232); null otherwise. */
+  askedBy: string | null;
   expiresAt: Date;
 }
 
-export type NewRunToken = Omit<RunTokenRecord, 'roles' | 'sandboxScope' | 'connectorInstances'> & {
+export type NewRunToken = Omit<
+  RunTokenRecord,
+  'roles' | 'sandboxScope' | 'connectorInstances' | 'askedBy'
+> & {
   roles?: string[];
   sandboxScope?: string | null;
   connectorInstances?: string[] | null;
+  askedBy?: string | null;
 };
 
 export interface RunTokenStore {
@@ -32,7 +38,7 @@ export interface RunTokenStore {
   ensureClient(client: { clientId: string; clientName: string; secretHash: string }): Promise<void>;
   /**
    * Store one token's digest; `roles` omitted stores the column default
-   * (none), `sandboxScope` or `connectorInstances` omitted stores null.
+   * (none), `sandboxScope`, `connectorInstances` or `askedBy` omitted stores null.
    */
   insert(token: NewRunToken): Promise<void>;
   /** Drop a token by its digest; returns how many went. */

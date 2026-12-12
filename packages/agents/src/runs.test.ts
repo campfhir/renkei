@@ -96,7 +96,7 @@ describe('createAgentRun under a token limit', () => {
     if (result.ok) return;
     expect(result.err.type).toBe('TOKEN_LIMIT');
     expect(result.err.message).toMatch(
-      /^This agent's owner has reached the weekly token limit \(1K of 1K\)\. It resets /
+      /^This bot's owner has reached the weekly token limit \(1K of 1K\)\. It resets /
     );
     expect(enqueued).toBe(0);
   });
@@ -119,5 +119,78 @@ describe('createAgentRun under a token limit', () => {
     await spend('ann', 500);
     const result = await start('ann');
     expect(result.ok ? null : result.err.type).toBe('TOKEN_LIMIT');
+  });
+});
+
+describe('createAgentRun names the task', () => {
+  const db = useTestDataStore();
+  const producer: QueueProducer = { enqueue: async () => ok() };
+
+  async function titleOf(
+    input: Pick<Parameters<typeof createAgentRun>[1], 'triggerKind' | 'initialState' | 'title'>
+  ) {
+    const result = await createAgentRun(producer, {
+      agentId: AGENT,
+      ownerSubject: 'ann',
+      definition: { instructions: 'Do the thing.', tools: [] },
+      llmModelId: MODEL,
+      triggerId: null,
+      ...input,
+    });
+    if (!result.ok) throw new Error(result.err.type);
+    return (await db.store.agentRuns.findForExecution(result.val.runId))?.title;
+  }
+
+  beforeEach(async () => {
+    invalidateSettingsCache();
+    // The runs name this model and agent, so both must exist.
+    await db.store.llmModels.create(MODEL, {
+      label: 'Model',
+      provider: 'openai',
+      model: 'gpt',
+      baseUrl: null,
+      settings: {},
+      encryptedSecrets: '',
+      enabled: true,
+      isDefault: false,
+    });
+    await db.store.agents.create({
+      id: AGENT,
+      ownerSubject: 'ann',
+      name: 'Names',
+      instructions: 'Do the thing.',
+      tools: [],
+      llmModelId: MODEL,
+      enabled: true,
+      guardrails: null,
+      canAskQuestions: true,
+      allowedActions: [],
+    });
+  });
+  afterEach(() => invalidateSettingsCache());
+
+  it('a task asked in a chat is named by what was asked', async () => {
+    expect(
+      await titleOf({
+        triggerKind: 'chat',
+        initialState: { message: 'Find the Acme contract\nand say when it renews.' },
+      })
+    ).toBe('Find the Acme contract');
+  });
+
+  it('a name the caller gives wins, tidied to one line', async () => {
+    expect(
+      await titleOf({
+        triggerKind: 'chat',
+        initialState: { message: 'Find the Acme contract' },
+        title: '  Acme   renewal\n',
+      })
+    ).toBe('Acme renewal');
+  });
+
+  it('a task started on a schedule has no name yet', async () => {
+    expect(
+      await titleOf({ triggerKind: 'schedule', initialState: { scheduledFor: 'now' } })
+    ).toBeNull();
   });
 });

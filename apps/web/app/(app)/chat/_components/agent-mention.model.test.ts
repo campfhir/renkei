@@ -19,6 +19,7 @@ const agent = (id: string, name: string, extra: Partial<AskableAgent> = {}): Ask
   description: null,
   ownerName: null,
   onTeam: false,
+  inChat: false,
   ...extra,
 });
 
@@ -31,11 +32,15 @@ const fold = (actions: AgentMentionAction[], from: AgentMentionState = initialAg
 
 const loaded = fold([{ type: 'agentsLoaded', agents: [triage, billing, shared] }]);
 
-describe('addressing a message to an agent from the composer', () => {
+describe('addressing a message to a bot from the composer', () => {
   it('typing @ at the start of a word opens the list, the team first, then own, then shared', () => {
     const state = fold([{ type: 'caretMoved', text: 'please @', caret: 8 }], loaded);
     expect(mentionOpen(state)).toBe(true);
-    expect(mentionOptions(state).map((a) => a.name)).toEqual(['Billing', 'Triage', 'Access reviews']);
+    expect(mentionOptions(state).map((a) => a.name)).toEqual([
+      'Billing',
+      'Triage',
+      'Access reviews',
+    ]);
   });
 
   it('what follows the @ narrows the list by name or description', () => {
@@ -48,7 +53,7 @@ describe('addressing a message to an agent from the composer', () => {
     expect(mentionOpen(state)).toBe(false);
   });
 
-  it('someone with no agents to ask types @ as an ordinary character', () => {
+  it('someone with no bots to ask types @ as an ordinary character', () => {
     const none = fold([
       { type: 'agentsLoaded', agents: [] },
       { type: 'caretMoved', text: '@', caret: 1 },
@@ -57,7 +62,7 @@ describe('addressing a message to an agent from the composer', () => {
     expect(mentionHint(none)).toBeNull();
   });
 
-  it('arrows move the highlight round the list, and Enter takes the highlighted agent', () => {
+  it('arrows move the highlight round the list, and Enter takes the highlighted bot', () => {
     const state = fold(
       [
         { type: 'caretMoved', text: '@', caret: 1 },
@@ -71,7 +76,7 @@ describe('addressing a message to an agent from the composer', () => {
     expect(activeOption(state)?.name).toBe('Access reviews');
   });
 
-  it('picking an agent puts it on the chip and takes the typed @name out of the box', () => {
+  it('picking a bot puts it on the chip and takes the typed @name out of the box', () => {
     const typing = fold([{ type: 'caretMoved', text: 'hey @tri can you', caret: 8 }], loaded);
     const after = textAfterPick('hey @tri can you', typing.mention);
     const picked = fold([{ type: 'picked', agent: triage }], typing);
@@ -95,13 +100,13 @@ describe('addressing a message to an agent from the composer', () => {
     expect(mentionOpen(again)).toBe(true);
   });
 
-  it('the Ask an agent button opens the whole list without typing', () => {
+  it('the Ask a bot button opens the whole list without typing', () => {
     const state = fold([{ type: 'browseToggled' }], loaded);
     expect(mentionOpen(state)).toBe(true);
     expect(mentionOptions(state)).toHaveLength(3);
   });
 
-  it('a message to an agent goes out with its name up front, once', () => {
+  it('a message to a bot goes out with its name up front, once', () => {
     expect(addressedText('look at INC-42', triage)).toBe('@Triage look at INC-42');
     expect(addressedText('@Triage look at INC-42', triage)).toBe('@Triage look at INC-42');
     expect(addressedText('look at INC-42', null)).toBe('look at INC-42');
@@ -110,10 +115,10 @@ describe('addressing a message to an agent from the composer', () => {
   it('after Send the next message is for the chat again', () => {
     const state = fold([{ type: 'picked', agent: triage }, { type: 'sent' }], loaded);
     expect(state.addressee).toBeNull();
-    expect(mentionHint(state)).toBe('Type @ to ask one of your agents');
+    expect(mentionHint(state)).toBe('Type @ to ask one of your bots');
   });
 
-  it('Reply on an agent’s card addresses the composer to it', () => {
+  it('Reply on a bot’s card addresses the composer to it', () => {
     expect(fold([{ type: 'addressed', agent: billing }], loaded).addressee?.id).toBe('a2');
   });
 
@@ -129,7 +134,7 @@ describe('addressing a message to an agent from the composer', () => {
   });
 });
 
-describe('what an empty chat says about agents', () => {
+describe('what an empty chat says about bots', () => {
   it('names the first few to ask, the team first, and counts the rest', () => {
     const many = [triage, billing, shared, agent('a4', 'Zed'), agent('a5', 'Yan')];
     const hint = emptyChatAgents(many);
@@ -139,8 +144,44 @@ describe('what an empty chat says about agents', () => {
     expect(hint.more).toBe(1);
   });
 
-  it('someone with no agents is told they could make one; nothing shows while loading', () => {
+  it('someone with no bots is told they could make one; nothing shows while loading', () => {
     expect(emptyChatAgents([])).toEqual({ kind: 'none' });
     expect(emptyChatAgents(null)).toEqual({ kind: 'loading' });
+  });
+});
+
+describe('a chat that is a conversation with one bot', () => {
+  const loaded = agentMentionReducer(initialAgentMention, {
+    type: 'agentsLoaded',
+    agents: [triage, billing],
+  });
+
+  it('addresses each message to that bot, again after every send', () => {
+    const first = agentMentionReducer(loaded, { type: 'conversationWith', agent: triage });
+    expect(first.addressee).toBe(triage);
+    const sent = agentMentionReducer(first, { type: 'sent' });
+    expect(sent.addressee).toBeNull();
+    expect(agentMentionReducer(sent, { type: 'conversationWith', agent: triage }).addressee).toBe(
+      triage
+    );
+  });
+
+  it('leaves a bot the person picked themselves alone', () => {
+    const picked = agentMentionReducer(loaded, { type: 'picked', agent: billing });
+    expect(agentMentionReducer(picked, { type: 'conversationWith', agent: triage }).addressee).toBe(
+      billing
+    );
+  });
+
+  it('once the person takes the chip off, messages go to the chat until they pick a bot again', () => {
+    const cleared = agentMentionReducer(
+      agentMentionReducer(loaded, { type: 'conversationWith', agent: triage }),
+      { type: 'cleared' }
+    );
+    expect(
+      agentMentionReducer(cleared, { type: 'conversationWith', agent: triage }).addressee
+    ).toBeNull();
+    const again = agentMentionReducer(cleared, { type: 'picked', agent: triage });
+    expect(again.optedOut).toBe(false);
   });
 });

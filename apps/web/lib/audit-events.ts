@@ -51,6 +51,8 @@ export type AuditAction =
   | 'agent.unshared'
   | 'agent.access_granted'
   | 'agent.access_revoked'
+  /** An admin said who one of the organization's bots is open to (details: subjects, groups). */
+  | 'agent.audience_changed'
   | 'agent.copied'
   | 'settings.updated'
   /** An operator saved an LLM model config (details: modelId, provider, model, baseUrl, keyReplaced). */
@@ -125,6 +127,23 @@ export type AuditAction =
   | 'cli.sign-in-accepted'
   | 'cli.sign-in-denied'
   | 'encryption-key.shredded'
+  /**
+   * The organization's key (user-keys, organization-key.ts): made by the
+   * first admin to sign in, given to a later admin through one who holds
+   * it, and taken from a person who is no longer an admin.
+   */
+  | 'organization-key.created'
+  | 'organization-key.joined'
+  | 'organization-key.left'
+  /**
+   * The organization's connector accounts (lib/organization-accounts): a
+   * service account added, signed in, changed (its ceiling, or who may
+   * use it) or taken away.
+   */
+  | 'organization-account.created'
+  | 'organization-account.connected'
+  | 'organization-account.changed'
+  | 'organization-account.removed'
   | 'sandbox.secret.created'
   | 'sandbox.secret.unlocked'
   | 'sandbox.secret.locked'

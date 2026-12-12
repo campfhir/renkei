@@ -224,7 +224,7 @@ describe('jira_admin_propose_option_changes', () => {
     expect(result._meta?.['renkei/act']).toEqual({ url: link });
   });
 
-  it('records the agent when an agent run proposes', async () => {
+  it('records the bot when a bot run proposes', async () => {
     await call(
       'jira_admin_propose_option_changes',
       { field: 'Source', add: ['Vendor'] },

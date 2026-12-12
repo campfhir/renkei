@@ -92,8 +92,8 @@ for (const size of WIDTHS) {
 
     // Everything sits under one Notifications heading.
     const group = main.getByRole('region', { name: 'Notifications' });
-    await expect(group.getByRole('heading', { name: 'Runs' })).toBeVisible();
-    await expect(group.getByRole('heading', { name: 'Things your agents do' })).toBeVisible();
+    await expect(group.getByRole('heading', { name: 'Bot tasks' })).toBeVisible();
+    await expect(group.getByRole('heading', { name: 'Things your bots do' })).toBeVisible();
     await expect(group.getByRole('heading', { name: 'Pop-ups' })).toBeVisible();
 
     // Each connector's kinds of action are a table of rows (one per kind,

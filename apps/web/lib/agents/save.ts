@@ -17,7 +17,10 @@ import {
   type AgentDraft,
   type ValidationIssue,
 } from '@renkei/agents';
+import { isOrganizationBot } from '@renkei/agents';
+import { listOrganizationBots } from '@/lib/agents/access-grants';
 import { listAvailableTools } from '@/lib/mcp-tools/tool-catalog';
+import { withGiven, withoutGiven } from '@/lib/agents/platform-tools';
 import {
   createAgent,
   getAgent,
@@ -62,8 +65,12 @@ export async function saveAgent(
      * owner's tool projection too — the agent runs on the owner's grants,
      * so "would this step's tool exist" is a question about the owner, not
      * about whoever is doing the troubleshooting. Callers MUST have
-     * resolved an unexpired grant before setting this. Update-only: a
-     * grant is on an existing agent, so creation never carries it.
+     * resolved an unexpired grant before setting this. A grant is on an
+     * existing agent, so a person's bot is never created with it.
+     *
+     * `org:bots` is the organization's own (organization-bots.ts): an
+     * admin creates and changes such a bot under it, and the caller must
+     * have checked that `subject` is one.
      */
     ownerSubject?: string;
   } = {}
@@ -75,15 +82,20 @@ export async function saveAgent(
   const defer = options.defer ?? ((task) => after(task));
   const owner = options.ownerSubject ?? subject;
 
-  const normalized = normalizeAgentDraft(parsed.draft);
+  // What every bot has (platform-tools.ts) is not the author's to choose:
+  // the cap on tools counts only what was chosen, and what is stored has
+  // them all, so a run finds them there.
+  const sent = normalizeAgentDraft(parsed.draft);
   const tools = await listAvailableTools(owner);
-  const issues = validateAgentDraft(normalized, tools);
+  const issues = validateAgentDraft({ ...sent, tools: withoutGiven(sent.tools) }, tools);
   if (issues.length > 0) return { outcome: 'invalid', issues };
+  const normalized = { ...sent, ...withGiven(sent, tools) };
 
   // A chained trigger hands the source agent's run output to this agent, so
   // the source must belong to the agent's owner — the source's owner never
   // consents to anyone else receiving it.
   const ownIds = new Set((await listAgentNames(owner)).map((a) => a.id));
+  const organization = isOrganizationBot(owner);
   const foreign = normalized.triggers.flatMap((trigger, index) =>
     trigger.kind === 'agent' && !ownIds.has(trigger.callerAgentId) ? [index] : []
   );
@@ -92,8 +104,52 @@ export async function saveAgent(
       outcome: 'invalid',
       issues: foreign.map((index) => ({
         path: `triggers.${index}`,
-        message: 'Choose one of your own agents to trigger this one.',
+        message: 'Choose one of your own bots for this one to start after.',
       })),
+    };
+  }
+
+  // A teammate is told what this bot is working on and can be handed part
+  // of it, on its own owner's accounts: only the owner's own bots, and
+  // never itself. A person's bot may also work with one of the
+  // organization's that is open to them; the organization's work with
+  // each other.
+  const notOwn = (normalized.teammates ?? []).filter(
+    (id) => !ownIds.has(id) || id === options.agentId
+  );
+  // Asked only when a teammate is not the owner's own: most bots name none.
+  const openToOwner =
+    organization || notOwn.length === 0
+      ? new Set<string>()
+      : new Set((await listOrganizationBots(owner)).map((listing) => listing.agent.id));
+  const strangers = notOwn.filter((id) => !openToOwner.has(id) || id === options.agentId);
+  if (strangers.length > 0) {
+    return {
+      outcome: 'invalid',
+      issues: [
+        {
+          path: 'teammates',
+          message: organization
+            ? 'A bot of the organization can only work with the organization’s other bots.'
+            : 'A bot can only work with your own other bots and the organization’s that are open to you.',
+        },
+      ],
+    };
+  }
+
+  // An event starts the bots of the person it belongs to (a new mail in
+  // their mailbox, a job they started), and the organization's bot is
+  // nobody's: no event would ever reach it.
+  if (organization && normalized.triggers.some((trigger) => trigger.kind === 'event')) {
+    return {
+      outcome: 'invalid',
+      issues: [
+        {
+          path: 'triggers',
+          message:
+            'A bot of the organization cannot be started by an event yet: an event belongs to the person whose account it happens in. Give it a schedule, or let people and other bots ask it.',
+        },
+      ],
     };
   }
 
@@ -114,20 +170,30 @@ export async function saveAgent(
     canAskQuestions: normalized.canAskQuestions,
     allowedActions: normalized.allowedActions,
     connectorInstances: normalized.connectorInstances ?? [],
+    teammates: normalized.teammates ?? [],
   };
   const nameTaken: SaveAgentResult = {
     outcome: 'invalid',
-    issues: [{ path: 'name', message: 'You already have an agent with this name.' }],
+    issues: [
+      {
+        path: 'name',
+        message: organization
+          ? 'There is already a bot with this name.'
+          : 'You already have a bot with this name.',
+      },
+    ],
   };
 
   if (options.agentId === undefined) {
-    const result = await createAgent(subject, savedInput);
+    // Only the organization's own is made for somebody other than its maker.
+    const result = await createAgent(organization ? owner : subject, savedInput);
     if (result === 'NAME_TAKEN') return nameTaken;
     recordAuditEvent({
       actorSubject: subject,
       action: 'agent.created',
       targetKind: 'agent',
       targetLabel: normalized.name,
+      ...(organization ? { details: { ownerSubject: owner } } : {}),
     });
     defer(() =>
       generateAgentDescription({
@@ -156,7 +222,7 @@ export async function saveAgent(
   // An API trigger mints a bearer key that runs the agent on the owner's
   // accounts and outlives any access grant, so only the owner adds one. A
   // grantee may keep, edit or remove the ones that exist.
-  if (owner !== subject) {
+  if (owner !== subject && !organization) {
     const apiCount = (triggers: { kind: string }[]) =>
       triggers.filter((trigger) => trigger.kind === 'api').length;
     if (apiCount(normalized.triggers) > apiCount(existing.triggers.map((t) => t.draft))) {
@@ -166,7 +232,7 @@ export async function saveAgent(
           {
             path: 'triggers',
             message:
-              'Only the agent’s owner can add an API trigger: its key keeps working after access is removed.',
+              'Only the bot’s owner can add a way in for another system: its key keeps working after access is removed.',
           },
         ],
       };
@@ -175,7 +241,9 @@ export async function saveAgent(
   // Compared NORMALIZED-to-normalized: a round-tripped save that changed
   // nothing the author can see must not read as a content change — the
   // list's on/off toggle sends the whole definition back.
-  const existingNormalized = normalizeAgentDraft({
+  // The given tools are put on the stored side as well: the first save of
+  // a bot from before every bot had them is not an edit of its author's.
+  const existingSent = normalizeAgentDraft({
     name: existing.name,
     instructions: existing.instructions,
     tools: existing.tools,
@@ -186,6 +254,7 @@ export async function saveAgent(
     canAskQuestions: existing.canAskQuestions,
     allowedActions: existing.allowedActions,
   });
+  const existingNormalized = { ...existingSent, ...withGiven(existingSent, tools) };
   const describedChanged =
     existingNormalized.name !== normalized.name ||
     existingNormalized.instructions !== normalized.instructions ||
@@ -236,7 +305,12 @@ export async function saveAgent(
       ...grantDetails,
     });
   }
-  if (owner !== subject && (describedChanged || existing.enabled !== normalized.enabled)) {
+  // The organization's bot has no owner to tell: the audit trail is the admins' record.
+  if (
+    owner !== subject &&
+    !organization &&
+    (describedChanged || existing.enabled !== normalized.enabled)
+  ) {
     notifyAgentEdited({
       ownerSubject: owner,
       actorSubject: subject,

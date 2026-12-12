@@ -38,7 +38,7 @@ describe('callerMayRun', () => {
     }
   });
 
-  it('gives the agents worker the owner check and the prune, nothing else', () => {
+  it('gives the bots worker the owner check and the prune, nothing else', () => {
     expect(callerMayRun('agents', 'keys/status')).toBe(true);
     expect(callerMayRun('agents', 'maintenance/prune-orphan-keys')).toBe(true);
     expect(callerMayRun('agents', 'keys/shred')).toBe(false);
@@ -55,6 +55,14 @@ describe('callerMayRun', () => {
   it('never lets a worker row widen into a web-only op, even if the list says so', () => {
     expect(CALLER_OPS.worker).not.toContain('keys/shred');
     expect(callerMayRun('worker', 'keys/shred')).toBe(false);
+  });
+
+  it('lets only the web app say who holds the organization key', () => {
+    expect(callerMayRun('web', 'org-key/join')).toBe(true);
+    for (const caller of ['worker', 'agents', 'sandbox']) {
+      expect(callerMayRun(caller, 'org-key/join')).toBe(false);
+      expect(callerMayRun(caller, 'org-key/leave')).toBe(false);
+    }
   });
 });
 

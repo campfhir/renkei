@@ -86,12 +86,12 @@ describe('the background activity indicator', () => {
     expect(run([{ type: 'toggled' }], state).open).toBe(false);
   });
 
-  it('counts the sub-agents working in the background', () => {
+  it('counts the helper bots working in the background', () => {
     const state = run([loaded({ agents: [agent('a'), agent('b'), agent('c')] })]);
     expect(pillView(state, NOW)).toMatchObject({ agents: 3, failed: 0, sleepLeft: null });
-    expect(pillView(state, NOW)?.label).toBe('3 background sub-agents working. Show details');
+    expect(pillView(state, NOW)?.label).toBe('3 background helper bots working. Show details');
     const one = run([loaded({ agents: [agent('a')] })]);
-    expect(pillView(one, NOW)?.label).toBe('1 background sub-agent working. Show details');
+    expect(pillView(one, NOW)?.label).toBe('1 background helper bot working. Show details');
   });
 
   it('counts a sleep down to the second, and by the hour when it is long', () => {
@@ -114,13 +114,13 @@ describe('the background activity indicator', () => {
     expect(pillView(run([loaded()]), NOW, 'latest')).toBeNull();
   });
 
-  it('shows sub-agents and a sleep together', () => {
+  it('shows helper bots and a sleep together', () => {
     const state = run([
       loaded({ agents: [agent('a'), agent('b')], sleep: { deadlineAt: WAKES, reason: null } }),
     ]);
     expect(pillView(state, NOW)).toMatchObject({ agents: 2, sleepLeft: '3:42' });
     expect(pillView(state, NOW)?.label).toBe(
-      '2 background sub-agents working, asleep, 3:42 left. Show details'
+      '2 background helper bots working, asleep, 3:42 left. Show details'
     );
   });
 
@@ -134,7 +134,7 @@ describe('the background activity indicator', () => {
     expect(run([{ type: 'closed' }], shut)).toBe(shut);
   });
 
-  it('a row says which task a sub-agent is on, how far it is and what it last reached for', () => {
+  it('a row says which task a helper bot is on, how far it is and what it last reached for', () => {
     expect(agentTitle(agent('a'))).toBe('#2 Find every caller of parseConfig');
     expect(agentTitle(agent('a', { taskNumber: null, title: 'Look into the logs' }))).toBe(
       'Look into the logs'
@@ -149,12 +149,12 @@ describe('the background activity indicator', () => {
     expect(agentLine(agent('a', { lastTool: 'jira_search' }))).toBe('Search · step 9 of 40');
   });
 
-  it('a failed sub-agent stays on the pill until the details have been opened', () => {
+  it('a failed helper bot stays on the pill until the details have been opened', () => {
     const failed = agent('f', { status: 'failed', error: 'model unavailable' });
     const state = run([loaded({ agents: [agent('a'), failed] })]);
     expect(pillView(state, NOW)).toMatchObject({ agents: 1, failed: 1 });
     expect(pillView(state, NOW)?.label).toBe(
-      '1 background sub-agent working, 1 failed. Show details'
+      '1 background helper bot working, 1 failed. Show details'
     );
     expect(agentLine(failed)).toBe('Failed: model unavailable');
     expect(agentLine({ ...failed, error: null })).toBe('Failed');
@@ -189,7 +189,7 @@ describe('the background activity indicator', () => {
     expect(pillView(ended, NOW)).toBeNull();
   });
 
-  it('Stop takes the sub-agent off the list once the server has answered; one press at a time', () => {
+  it('Stop takes the helper bot off the list once the server has answered; one press at a time', () => {
     const open = run([loaded({ agents: [agent('a'), agent('b')] }), { type: 'toggled' }]);
     const pressed = run([{ type: 'stopPressed', toolUseId: 'a' }], open);
     expect(stopping(pressed, 'a')).toBe(true);
@@ -203,7 +203,7 @@ describe('the background activity indicator', () => {
     expect(stopped.open).toBe(true);
   });
 
-  it('a refused stop keeps the sub-agent listed and says why', () => {
+  it('a refused stop keeps the helper bot listed and says why', () => {
     const pressed = run([
       loaded({ agents: [agent('a')] }),
       { type: 'toggled' },
@@ -254,7 +254,7 @@ describe('the background activity indicator', () => {
     expect(pillView(initBackground(), NOW)).toBeNull();
   });
 
-  it('keeps asking only while a sub-agent works or the chat sleeps; a quiet chat asks nothing', () => {
+  it('keeps asking only while a helper bot works or the chat sleeps; a quiet chat asks nothing', () => {
     expect(shouldPoll(run([loaded()]))).toBe(false);
     expect(shouldPoll(run([loaded({ agents: [agent('a')] })]))).toBe(true);
     expect(shouldPoll(run([loaded({ sleep: { deadlineAt: WAKES, reason: null } })]))).toBe(true);

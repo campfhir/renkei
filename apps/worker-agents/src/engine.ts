@@ -41,6 +41,18 @@ import {
   APPROVAL_DEFAULT_TIMEOUT_HOURS,
   BUILTIN_VARIABLES,
   actApprovalReason,
+  askerMayChange,
+  askerStanding,
+  outsideFor,
+  ownerDecidesFor,
+  readOnlyAskerText,
+  type AskerStanding,
+  otherAsker,
+  deciderOf,
+  isOrganizationBot,
+  keepsItsOwnNotes,
+  personAskedFor,
+  spenderOf,
   batchReportForAgent,
   friendlyToolName,
   isExternallyTriggered,
@@ -61,6 +73,7 @@ import {
   weekdayOf,
   sealedDetailOf,
   splitDetailForSealing,
+  cleanTaskTitle,
   TIME_UNITS,
   type ActionBatchStatus,
   type AgentDefinition,
@@ -82,6 +95,12 @@ import {
   MAX_SUB_AGENT_TURNS,
   SPAWN_AGENT_DEF,
   SPAWN_AGENT_TOOL,
+  HAND_TO_TEAMMATE_DEF,
+  HAND_TO_TEAMMATE_TOOL,
+  HANDED_OVER_TEXT,
+  MAX_HANDOFFS_PER_RUN,
+  handOffArgsOf,
+  teammatesText,
   SUB_AGENT_REPORT_CHARS,
   RESOLVE_TIME_DEF,
   RESOLVE_TIME_TOOL,
@@ -141,6 +160,7 @@ import {
 } from '@renkei/agents/memory';
 import { recordAgentRunOutcome, recordLlmCall } from '@renkei/agents/runs';
 import { logger, secure } from './logger';
+import { AWAITING_TEAMMATE, handToTeammate, loadRunTeam, type RunTeam } from './teammates';
 import { isRecord } from '@renkei/guards';
 
 /** The step_id every turn row carries: a run has turns, not steps. */
@@ -158,6 +178,15 @@ const TOKEN_SLACK_SECONDS = 15 * 60;
 const MAX_CHAIN_WALK = 10;
 /** Model turns in a row that call no tool before the run is ended as stuck. */
 const MAX_IDLE_TURNS = 3;
+/**
+ * How long a bot waits for the teammate it asked to answer it. Under the
+ * hour after which the approval sweep re-drives a waiting run that has no
+ * card, so a wait on a teammate ends by its own deadline first.
+ */
+const TEAMMATE_WAIT_MS = 50 * 60_000;
+/** The statuses a teammate's run ends in. */
+const TEAMMATE_ENDED = ['succeeded', 'failed', 'stopped', 'canceled'];
+
 /** What a turn opens with after a reply that called no tool. */
 const IDLE_NUDGE =
   'Use your tools to make progress, stage the changes that are needed, or call finish_run if you are done.';
@@ -189,6 +218,11 @@ export interface EngineDeps {
   webBaseUrl: string;
   /** Where accepted batches go for the action executor (actions.ts). */
   actionsProducer: QueueProducer;
+  /**
+   * Where a run one bot hands a teammate is queued (teammates.ts). Left
+   * out, the actions producer: in the worker they are the one agents queue.
+   */
+  runProducer?: QueueProducer;
   createMcpClient?: (
     token: string,
     webBaseUrl: string,
@@ -263,7 +297,9 @@ type Pause =
       message: string;
       form: FormNode[];
       timeoutHours?: number;
-    };
+    }
+  /** Waiting for the teammate's run `runId` to end; its result is the call's answer. */
+  | { kind: 'handoff'; toolUseId: string; runId: string; teammate: string };
 
 /** A turn row's detail, opened. */
 interface TurnDetail {
@@ -342,7 +378,7 @@ function clipForModel(text: string): string {
 function clipSubAgentReport(text: string): string {
   if (text.length <= SUB_AGENT_REPORT_CHARS) return text;
   const dropped = text.length - SUB_AGENT_REPORT_CHARS;
-  return `${text.slice(0, SUB_AGENT_REPORT_CHARS)}\n… [REPORT TRUNCATED: ${dropped} more characters were cut because the report was unusually long; what follows the cut is lost — give the sub-agent a narrower task if you need it]`;
+  return `${text.slice(0, SUB_AGENT_REPORT_CHARS)}\n… [REPORT TRUNCATED: ${dropped} more characters were cut because the report was unusually long; what follows the cut is lost — give the helper bot a narrower task if you need it]`;
 }
 
 function argsOf(input: unknown): Record<string, unknown> {
@@ -476,6 +512,8 @@ function finishArgsOf(input: unknown): {
   summary: string;
   result: string | null;
   quiet: boolean;
+  /** What the agent calls this task, tidied; kept only when the task has no name yet. */
+  title: string | null;
 } | null {
   const args = argsOf(input);
   const outcome = args.outcome;
@@ -490,6 +528,7 @@ function finishArgsOf(input: unknown): {
         ? clip(stripToolResidue(args.result), RUN_RESULT_CHARS)
         : null,
     quiet: outcome === 'nothing_to_do' && args.quiet === true,
+    title: typeof args.title === 'string' ? cleanTaskTitle(stripToolResidue(args.title)) : null,
   };
 }
 
@@ -652,7 +691,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
             runId,
           }
         );
-        throw new MessageReleased('the agents worker is stopping');
+        throw new MessageReleased('the bots worker is stopping');
       }
       logger.error(
         'run {runId} of agent "{agent}" of {owner} crashed in its worker; the job goes back to the queue: {error}',
@@ -684,7 +723,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     // rule tightened mid-flight bites this run's next model call.
     const agentRow = await store().agents.findRunSettings(run.agentId);
     if (!agentRow) {
-      await finalizeRun(run, 'failed', 'config', 'The agent no longer exists.', {});
+      await finalizeRun(run, 'failed', 'config', 'The bot no longer exists.', {});
       return;
     }
     // The agent and its owner, for every line this run writes.
@@ -697,44 +736,33 @@ export function createAgentRunHandler(deps: EngineDeps) {
     // The owner's key must be delegated for anything of theirs to open
     // (docs/delegate-key-design.md). Without it the run is PARKED —
     // 'waiting', error_kind 'needs-sign-in' — and the owner's next sign-in
-    // re-queues it.
-    const owner = await delegateClient().forRun(runId).keyStatus(run.ownerSubject);
-    if (!owner.ok) throw new TransientFailure('key service unavailable');
-    const delegated =
-      owner.val.enrolled &&
-      (owner.val.automationInstances.length > 0 || owner.val.sessionInstances.length > 0);
-    if (!delegated && !run.cancelRequestedAt) {
+    // re-queues it. What the organization's bot keeps is under the
+    // organization's key, which opens through any admin whose key is
+    // held: with none, it is parked the same way until an admin signs in.
+    const locked = isOrganizationBot(run.ownerSubject)
+      ? await organizationKeyPause(agentRow.name)
+      : await ownerKeyPause(runId, run.ownerSubject, agentRow.name);
+    if (locked && !run.cancelRequestedAt) {
       await store().agentRuns.updateExecution(runId, {
         status: 'waiting',
         waitingUntil: null,
         errorKind: 'needs-sign-in',
-        error: owner.val.enrolled
-          ? 'Paused: your encryption key is not available to your agents. Sign in to resume.'
-          : 'Paused: finish setting up your encryption key by signing in, then this run resumes.',
+        error: locked.error,
       });
-      logger.info(
-        'run {runId} of agent "{agent}" of {owner} is parked: the owner\'s encryption key is not delegated to the agents; it resumes when they next sign in',
-        {
-          component: 'worker-agents/engine',
-          ...agent,
-          runId,
-          enrolled: owner.val.enrolled,
-        }
-      );
+      logger.info('run {runId} of agent "{agent}" of {owner} is parked: {why}', {
+        component: 'worker-agents/engine',
+        ...agent,
+        runId,
+        why: locked.why,
+      });
       // Told once, when the run first parks — not again each time a sweep
       // re-drives it and it parks the same way. The row is the record in
       // their feed; the push it triggers is what reaches a person who is
       // not in the app, which is exactly who this is for.
       if (run.errorKind !== 'needs-sign-in') {
         await writeNotificationRow(
-          { subject: run.ownerSubject, agentId: run.agentId, agentName: agentRow.name, runId },
-          {
-            kind: 'run_paused',
-            headline: owner.val.enrolled
-              ? `“${agentRow.name}” is paused until you sign in`
-              : `“${agentRow.name}” is paused until you finish setting up your encryption key`,
-            refUrl: runPagePath(run),
-          }
+          { subject: deciderOf(run), agentId: run.agentId, agentName: agentRow.name, runId },
+          { kind: 'run_paused', headline: locked.headline, refUrl: runPagePath(run) }
         );
       }
       return;
@@ -798,6 +826,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       ttlSeconds: tokenTtl,
       tools: [...new Set([...definition.tools, ...NOTIFIER_TOOLS])],
       connectorInstances,
+      askedBy: personAskedFor(run) ?? otherAsker(run),
     });
     const minted = [probeToken];
     try {
@@ -809,12 +838,22 @@ export function createAgentRunHandler(deps: EngineDeps) {
         const info = toolsByName.get(name);
         return info ? [info] : [];
       });
+      // Who asked, and what the owner lets their asking lead to (asked-by.ts).
+      const asker = await askerOf(run);
       const readTools = selected.filter((tool) => tool.kind === 'read');
       // Unknown reads as act — the capability gate's own conservative call.
-      const actTools = selected.filter((tool) => tool.kind !== 'read');
+      // None at all for a person the owner lets ask but not change anything.
+      const actTools = askerMayChange(asker.standing)
+        ? selected.filter((tool) => tool.kind !== 'read')
+        : [];
       const missing = definition.tools.filter((name) => !toolsByName.has(name));
 
       const context = await loadRunContext(run.agentId);
+      // Who this run may hand part of its task to (teammates.ts).
+      // Nobody, for a person it may only look things up for: a teammate
+      // could change what this bot may not.
+      const loadedTeam = await loadRunTeam(run, agentRow.teammates);
+      const team = askerMayChange(asker.standing) ? loadedTeam : { ...loadedTeam, teammates: [] };
       // The MODEL's token: read tools only. However the conversation goes,
       // nothing the agent calls can change a system — the gateway does not
       // register an act tool for this token at all.
@@ -827,6 +866,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           ...(context.knowledgeText ? [KNOWLEDGE_TOOL] : []),
         ],
         connectorInstances,
+        askedBy: personAskedFor(run) ?? otherAsker(run),
       });
       minted.push(agentToken);
       const mcp = createClient(agentToken, deps.webBaseUrl, run.id);
@@ -838,7 +878,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
 
       const vars = await baseVariables(run);
       const notifier = await notifierFor({
-        subject: run.ownerSubject,
+        subject: deciderOf(run),
         agentId: run.agentId,
         agentName: agentRow.name,
         runId: run.id,
@@ -861,7 +901,11 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
       if (firstStart && run.resumedAt === null) void notifier.runStarted();
 
-      const canAsk = agentRow.canAskQuestions;
+      // Every bot may ask its owner a question; a row from when that was
+      // a choice may still say otherwise, and is not read.
+      const canAsk = true;
+      // An organization's bot keeps nothing of its own accord.
+      const canRemember = keepsItsOwnNotes(run.ownerSubject);
       const offered: LlmToolDef[] = [
         FINISH_RUN_DEF,
         ...(actTools.length > 0
@@ -875,11 +919,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
               ),
             ]
           : []),
-        REMEMBER_DEF,
+        ...(canRemember ? [REMEMBER_DEF] : []),
         RESOLVE_TIME_DEF,
         ...(canAsk ? [ASK_PERSON_DEF] : []),
         // Only worth offering when there is something to read.
         ...(callable.size > 0 ? [SPAWN_AGENT_DEF] : []),
+        ...(team.teammates.length > 0 ? [HAND_TO_TEAMMATE_DEF] : []),
         ...[...callable.values()].map((tool) => ({
           name: tool.name,
           description: tool.description,
@@ -893,14 +938,18 @@ export function createAgentRunHandler(deps: EngineDeps) {
         definition,
         agentName: agentRow.name,
         agent,
-        guardrails: agentRow.guardrails ?? '',
+        guardrails: [agentRow.guardrails ?? '', asker.rule ?? '']
+          .filter((text) => text.trim().length > 0)
+          .join('\n\n'),
         canAsk,
+        canRemember,
         // The actions this agent runs without asking its owner, read live:
         // a batch holding anything else waits, as does one with a tool the
         // organization locks (act-approval.ts).
         allowedActions: new Set(agentRow.allowedActions),
         lockedTools: new Set(settings.lockedHighRiskTools),
-        externallyTriggered: await runIsExternallyTriggered(run),
+        externallyTriggered: outsideFor(asker.standing) ?? (await runIsExternallyTriggered(run)),
+        ownerDecides: ownerDecidesFor(asker.standing),
         actPolicy: settings.agentActStepsRequireApproval,
         approvalWaitCapHours: settings.agentApprovalMaxWaitDays * 24,
         limits,
@@ -913,6 +962,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         offered,
         missing,
         context,
+        team,
         notifier,
         vars,
       });
@@ -930,11 +980,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
     agent: AgentFields;
     guardrails: string;
     canAsk: boolean;
+    canRemember: boolean;
     /** The agent's allowed actions: they run without asking its owner. */
     allowedActions: ReadonlySet<string>;
     /** The organization's locked high-risk tools: a batch holding one always waits. */
     lockedTools: ReadonlySet<string>;
     externallyTriggered: boolean;
+    /** Every change waits for the owner: the asker is shared with on "ask me first". */
+    ownerDecides: boolean;
     actPolicy: 'externally_triggered' | 'all' | 'off';
     approvalWaitCapHours: number;
     limits: RunLimits;
@@ -950,6 +1003,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
     /** Selected tools the owner no longer has — told to the agent once. */
     missing: string[];
     context: { memoryText: string; knowledgeText: string };
+    /** The bots this run may hand work to, and the chat its task came from. */
+    team: RunTeam;
     notifier: Notifier;
     vars: Record<string, string>;
   }
@@ -1189,7 +1244,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const opening = buildRunOpening({
         facts,
         triggerValues,
-        startedBy: startedByText(this.runRow.triggerKind),
+        startedBy: startedByText(this.runRow.triggerKind, 'trigger.handedBy' in triggerValues),
       }).content[0].text;
       return missing.length > 0
         ? `${opening}\n\nNot available to you this run (the owner no longer has them): ${missing.join(', ')}.`
@@ -1239,11 +1294,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     private systemPrompt(): string {
       return runSystemPrompt(
         this.input.limits,
-        { canAsk: this.input.canAsk },
+        { canAsk: this.input.canAsk, canRemember: this.input.canRemember },
         {
           agentName: this.input.agentName,
           instructions: this.input.definition.instructions,
           guardrailsText: this.input.guardrails,
+          teammatesText: teammatesText(this.input.team.teammates),
           knowledgeText: this.input.context.knowledgeText,
           memoryText: this.input.context.memoryText,
         }
@@ -1622,6 +1678,55 @@ export function createAgentRunHandler(deps: EngineDeps) {
           return 'paused';
         }
 
+        if (use.name === HAND_TO_TEAMMATE_TOOL && this.input.team.teammates.length > 0) {
+          const handOff = handOffArgsOf(use.input);
+          const made = turns.reduce(
+            (sum, turn) =>
+              sum +
+              (turn.detail.toolCalls ?? []).filter(
+                (call) => call.tool === HAND_TO_TEAMMATE_TOOL && !call.isError
+              ).length,
+            0
+          );
+          const outcome = !handOff
+            ? {
+                ok: false,
+                text: 'hand_to_teammate needs {teammate, task}: a teammate’s id and a non-empty task.',
+              }
+            : made >= MAX_HANDOFFS_PER_RUN
+              ? {
+                  ok: false,
+                  text: `At most ${MAX_HANDOFFS_PER_RUN} hand-offs per run, and they are used up — do the rest yourself or finish.`,
+                }
+              : await handToTeammate({
+                  producer: deps.runProducer ?? deps.actionsProducer,
+                  run: this.runRow,
+                  agentName: this.input.agentName,
+                  team: this.input.team,
+                  teammateId: handOff.teammate,
+                  task: handOff.task,
+                  replyTo: handOff.replyTo,
+                  toolUseId: use.id,
+                });
+          if ('runId' in outcome && handOff?.replyTo === 'me') {
+            // The answer is this call's result: park until the teammate ends.
+            await this.pauseForTeammate(row, use, outcome);
+            return 'paused';
+          }
+          await reply(
+            { type: 'tool_result', toolUseId: use.id, content: outcome.text, isError: !outcome.ok },
+            {
+              free: true,
+              tool: HAND_TO_TEAMMATE_TOOL,
+              argsPreview: clip(JSON.stringify(use.input ?? {}), PREVIEW_CHARS),
+              resultPreview: clip(outcome.text, PREVIEW_CHARS),
+              isError: !outcome.ok,
+              durationMs: 0,
+            }
+          );
+          continue;
+        }
+
         if (use.name === SPAWN_AGENT_TOOL && this.input.callable.size > 0) {
           // Run together once the turn's other calls are answered.
           spawns.push(use);
@@ -1632,7 +1737,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         if (!info) {
           const content = this.input.stageable.has(use.name)
             ? `"${use.name}" changes something, so you cannot call it directly — propose it with ${STAGE_ACTIONS_TOOL}.`
-            : `The tool "${use.name}" is not available to this agent.`;
+            : `The tool "${use.name}" is not available to this bot.`;
           await reply({ type: 'tool_result', toolUseId: use.id, content, isError: true });
           continue;
         }
@@ -1662,6 +1767,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
       if (spawns.length > 0) await this.runSpawns(row, turns, toolCalls, spawns, reply);
 
       if (finishing) {
+        // The agent's own name for the task, when nothing named it at the
+        // start (a task started by hand or on a schedule). Before the turn
+        // closes, so a finished task is never left without the name it gave.
+        if (finishing.title && !this.runRow.title) {
+          await store().agentRuns.nameIfUnnamed(this.runRow.id, finishing.title);
+        }
         const finishUse = uses.find((use) => use.name === FINISH_RUN_TOOL && !answered.has(use.id));
         row.detail = {
           ...row.detail,
@@ -1813,14 +1924,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
           if (recorded() + started >= MAX_SUB_AGENTS_PER_RUN) {
             await refuse(
               use,
-              `At most ${MAX_SUB_AGENTS_PER_RUN} sub-agents per run, and they are used up — do the rest yourself or finish.`
+              `At most ${MAX_SUB_AGENTS_PER_RUN} helper bots per run, and they are used up — do the rest yourself or finish.`
             );
             continue;
           }
           if (this.budgetLeft(turns).toolCalls <= 0) {
             await refuse(
               use,
-              'Tool budget spent — the sub-agent was not started. Work from the reports you have, or finish.'
+              'Tool budget spent — the helper bot was not started. Work from the reports you have, or finish.'
             );
             continue;
           }
@@ -1946,9 +2057,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
           // to the queue do so here: the turn re-enters and only the spawns
           // still unanswered run again.
           if (kind === 'rate_limit' || kind === 'overloaded' || kind === 'network') {
-            throw new TransientFailure(`sub-agent model ${kind}`);
+            throw new TransientFailure(`helper bot model ${kind}`);
           }
-          report = `The sub-agent's model call failed (${kind}${completion.err.message ? `: ${clip(completion.err.message, 200)}` : ''}).`;
+          report = `The helper bot's model call failed (${kind}${completion.err.message ? `: ${clip(completion.err.message, 200)}` : ''}).`;
           isError = true;
           break;
         }
@@ -2021,18 +2132,24 @@ export function createAgentRunHandler(deps: EngineDeps) {
       }
 
       if (!report) {
-        report = 'The sub-agent ended without a report.';
+        report = 'The helper bot ended without a report.';
         isError = true;
       }
       report = [
         ...notes,
-        `(Sub-agent made ${calls} tool call${calls === 1 ? '' : 's'}, counted against your budget.)`,
+        `(Helper bot made ${calls} tool call${calls === 1 ? '' : 's'}, counted against your budget.)`,
         clipSubAgentReport(report),
       ].join('\n');
       return { report, isError, durationMs: now() - startedAt };
     }
 
     private async remember(input: unknown): Promise<{ text: string; isError: boolean }> {
+      if (!this.input.canRemember) {
+        return {
+          text: 'This bot keeps no memory of its own: nothing was saved.',
+          isError: true,
+        };
+      }
       const remembered = rememberArgsOf(input);
       if (!remembered) return { text: 'remember needs {note}, a non-empty string.', isError: true };
       try {
@@ -2108,6 +2225,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         isAllowed: (tool) => this.input.allowedActions.has(tool),
         policy: this.input.actPolicy,
         externallyTriggered: this.input.externallyTriggered,
+        ownerDecides: this.input.ownerDecides,
       });
       const timeoutHours = argsOf(use.input).timeoutHours;
       const waitHours = Math.min(
@@ -2192,24 +2310,24 @@ export function createAgentRunHandler(deps: EngineDeps) {
         // A snapshot: what a person is looking at keeps showing what it
         // showed. The executor reads the BATCH row, never this.
         suggestedAction: { batchId, summary, actions },
-        ownerSubject: this.runRow.ownerSubject,
+        ownerSubject: deciderOf(this.runRow),
         agentId: this.runRow.agentId,
         runId: this.runRow.id,
         stepId: TURN_STEP_ID,
         attempt: turn,
       });
       if (!raised) return; // a racing executor raised it already
-      const heading = `Agent “${agentName}” wants your go-ahead`;
+      const heading = `Bot “${agentName}” wants your go-ahead`;
       await writeNotificationRow(
         {
-          subject: this.runRow.ownerSubject,
+          subject: deciderOf(this.runRow),
           agentId: this.runRow.agentId,
           agentName,
           runId: this.runRow.id,
         },
         { kind: 'approval', headline: heading, stepId: null, refUrl: path }
       );
-      const prefs = await getNotificationPrefs(this.runRow.ownerSubject);
+      const prefs = await getNotificationPrefs(deciderOf(this.runRow));
       const { deliverOwnerNotifications } = notificationDeliverer(
         this.input.probe,
         this.input.toolsByName
@@ -2263,6 +2381,108 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await this.raiseQuestionCard(row.attempt, asked.message, asked.form);
     }
 
+    /**
+     * Park the run until the teammate it handed a task to has answered.
+     * Nothing is raised for a person: the teammate's ending wakes this run
+     * (finalize.ts), and the deadline does when it never ends.
+     */
+    private async pauseForTeammate(
+      row: TurnRow,
+      use: { id: string; input: unknown },
+      handed: { runId: string; teammate: string }
+    ): Promise<void> {
+      const waitingUntil = new Date(now() + TEAMMATE_WAIT_MS);
+      row.detail.pause = {
+        kind: 'handoff',
+        toolUseId: use.id,
+        runId: handed.runId,
+        teammate: handed.teammate,
+      };
+      row.detail.toolCalls = [
+        ...(row.detail.toolCalls ?? []),
+        {
+          free: true,
+          tool: HAND_TO_TEAMMATE_TOOL,
+          argsPreview: clip(JSON.stringify(use.input ?? {}), PREVIEW_CHARS),
+          resultPreview: `Waiting for ${handed.teammate}.`,
+          isError: false,
+          durationMs: 0,
+        },
+      ];
+      await this.writeTurn(row, 'waiting');
+      await this.saveClock();
+      await store().agentRuns.updateExecution(this.runRow.id, {
+        status: 'waiting',
+        waitingUntil,
+        errorKind: AWAITING_TEAMMATE,
+        error: `Waiting for ${handed.teammate} to answer.`,
+      });
+      // A teammate that ended before this run was parked woke nobody: wake
+      // this run itself, and its re-entry reads the answer.
+      const theirs = await store().agentRuns.findForExecution(handed.runId);
+      if (!theirs || TEAMMATE_ENDED.includes(theirs.status)) {
+        await (deps.runProducer ?? deps.actionsProducer).enqueue({
+          source: `agents:${this.runRow.agentId}`,
+          type: 'run',
+          payload: { runId: this.runRow.id },
+          orderingKey: `agent:${this.runRow.agentId}`,
+        });
+      }
+      logger.info(
+        'run {runId} of agent "{agent}" of {owner} handed part of its task to the bot "{teammate}" and waits for its answer',
+        {
+          component: 'worker-agents/engine',
+          ...this.input.agent,
+          runId: this.runRow.id,
+          teammate: handed.teammate,
+          teammateRunId: handed.runId,
+        }
+      );
+    }
+
+    /** The teammate's answer once its run has ended, or null while it works. */
+    private async resolveTeammate(
+      pause: Extract<Pause, { kind: 'handoff' }>
+    ): Promise<string | null> {
+      const name = pause.teammate;
+      const theirs = await store().agentRuns.findForExecution(pause.runId);
+      if (!theirs)
+        return `${name}’s task could not be found. Do that part yourself, or say it is still open.`;
+      const ended = TEAMMATE_ENDED.includes(theirs.status);
+      if (!ended) {
+        const due = this.runRow.waitingUntil ? this.runRow.waitingUntil.getTime() : Infinity;
+        if (now() < due) return null;
+        return `${name} has not finished yet, and you have waited as long as a run may. It keeps working in the background, but you will not see its answer: carry on without it, and say in your reply that this part is still open with ${name}.`;
+      }
+      if (theirs.status === 'canceled') {
+        return `${name}’s task was stopped before it answered. Do that part yourself, or say it is still open.`;
+      }
+      // What it wrote is sealed for its own owner; an answer that will not
+      // open is told as such, never waited on.
+      let answer: string | null;
+      try {
+        const rows = await store().agentRuns.listTurns(theirs.id, TURN_STEP_ID);
+        const opened = await openDetails(theirs, rows);
+        const last = opened[opened.length - 1];
+        const detail = last ? turnDetailOf(last.detail) : null;
+        answer = detail?.result ?? detail?.llmSummary ?? null;
+      } catch {
+        answer = null;
+      }
+      if (!answer) {
+        return theirs.status === 'failed'
+          ? `${name} could not finish the task. Do that part yourself, or say it is still open.`
+          : `${name} finished, but its answer could not be read. Say in your reply that ${name} worked on that part, and what you could not confirm.`;
+      }
+      const how =
+        theirs.status === 'failed'
+          ? `${name} could not finish the task. What it reported:`
+          : theirs.status === 'stopped'
+            ? `${name} found nothing to do. What it reported:`
+            : `${name} answered:`;
+      return `${how}\n${untrustedBlock('teammate', clip(answer, SUB_AGENT_FIXED_CHARS))}`;
+    }
+
     private async raiseQuestionCard(
       turn: number,
       message: string,
@@ -2277,24 +2497,24 @@ export function createAgentRunHandler(deps: EngineDeps) {
         title: `${agentName} — has a question`,
         summary: clip(message, PREVIEW_CHARS),
         suggestedAction: { message, form },
-        ownerSubject: this.runRow.ownerSubject,
+        ownerSubject: deciderOf(this.runRow),
         agentId: this.runRow.agentId,
         runId: this.runRow.id,
         stepId: TURN_STEP_ID,
         attempt: turn,
       });
       if (!raised) return;
-      const heading = `Agent “${agentName}” has a question`;
+      const heading = `Bot “${agentName}” has a question`;
       await writeNotificationRow(
         {
-          subject: this.runRow.ownerSubject,
+          subject: deciderOf(this.runRow),
           agentId: this.runRow.agentId,
           agentName,
           runId: this.runRow.id,
         },
         { kind: 'question', headline: heading, stepId: null, refUrl: path }
       );
-      const prefs = await getNotificationPrefs(this.runRow.ownerSubject);
+      const prefs = await getNotificationPrefs(deciderOf(this.runRow));
       const { deliverOwnerNotifications } = notificationDeliverer(
         this.input.probe,
         this.input.toolsByName
@@ -2322,7 +2542,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const content =
         pause.kind === 'actions'
           ? await this.resolveBatch(row, pause)
-          : await this.resolveQuestion(row, pause);
+          : pause.kind === 'handoff'
+            ? await this.resolveTeammate(pause)
+            : await this.resolveQuestion(row, pause);
       if (content === null) {
         await store().agentRuns.updateExecution(this.runRow.id, { status: 'waiting' });
         return 'waiting';
@@ -2336,6 +2558,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await store().agentRuns.updateExecution(this.runRow.id, {
         status: 'running',
         waitingUntil: null,
+        // The wait on a teammate named itself on the run; it is over.
+        ...(pause.kind === 'handoff' ? { errorKind: null, error: null } : {}),
       });
       return 'resolved';
     }
@@ -2435,7 +2659,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           this.runRow,
           'failed',
           'agent_failed',
-          clip(detail.llmSummary ?? 'The agent could not reach its goal.', 2_000),
+          clip(detail.llmSummary ?? 'The bot could not reach its goal.', 2_000),
           vars
         );
       } else if (detail.finish === 'nothing_to_do') {
@@ -2444,6 +2668,53 @@ export function createAgentRunHandler(deps: EngineDeps) {
         await finalizeRun(this.runRow, 'succeeded', null, null, vars, detail.quiet === true);
       }
     }
+  }
+
+  /** Why a run cannot start for want of a key, in the words each reader gets; null when the key is there. */
+  interface KeyPause {
+    /** The run's own line, on its page. */
+    error: string;
+    /** The notice in the feed of whoever waits on it. */
+    headline: string;
+    /** The rest of the log's sentence. */
+    why: string;
+  }
+
+  async function ownerKeyPause(
+    runId: string,
+    ownerSubject: string,
+    agentName: string
+  ): Promise<KeyPause | null> {
+    const owner = await delegateClient().forRun(runId).keyStatus(ownerSubject);
+    if (!owner.ok) throw new TransientFailure('key service unavailable');
+    const delegated =
+      owner.val.enrolled &&
+      (owner.val.automationInstances.length > 0 || owner.val.sessionInstances.length > 0);
+    if (delegated) return null;
+    return {
+      error: owner.val.enrolled
+        ? 'Paused: your encryption key is not available to your bots. Sign in to resume.'
+        : 'Paused: finish setting up your encryption key by signing in, then this run resumes.',
+      headline: owner.val.enrolled
+        ? `“${agentName}” is paused until you sign in`
+        : `“${agentName}” is paused until you finish setting up your encryption key`,
+      why: owner.val.enrolled
+        ? "the owner's encryption key is not delegated to the agents; it resumes when they next sign in"
+        : 'the owner has not finished setting up an encryption key; it resumes when they sign in and do',
+    };
+  }
+
+  async function organizationKeyPause(agentName: string): Promise<KeyPause | null> {
+    const key = await delegateClient().organizationKeyStatus();
+    if (!key.ok) throw new TransientFailure('key service unavailable');
+    if (key.val.available.length > 0) return null;
+    return {
+      error: 'Paused: this bot is the organization’s, and it needs an admin to sign in.',
+      headline: `“${agentName}” is paused until an admin signs in`,
+      why: key.val.exists
+        ? "no admin's encryption key is held, so the organization's key does not open; it resumes when an admin next signs in"
+        : 'the organization has no key yet; it resumes when an admin signs in and one is made',
+    };
   }
 
   /** Model spend for one turn, on the token ledger. Best effort. */
@@ -2455,7 +2726,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   ): Promise<void> {
     if (usage.inputTokens === 0 && usage.outputTokens === 0) return;
     const ledger = await recordLlmCall({
-      subject: run.ownerSubject,
+      // An organization's bot spends as the person who asked, and as the
+      // organization alone when nobody did (organization-bot.ts).
+      subject: spenderOf(run),
       agentId: run.agentId,
       runId: run.id,
       purpose: 'run',
@@ -2547,6 +2820,37 @@ export function createAgentRunHandler(deps: EngineDeps) {
   }
 
   /**
+   * Who a run's task came from, as the bot's permissions see them: the
+   * owner (or nobody in particular), or another person, with the share
+   * the owner gave them read live — a share taken away mid-task counts
+   * from the next thing the bot does. `rule` is what the bot is told when
+   * it may only look things up for them.
+   */
+  async function askerOf(run: RunRow): Promise<{ standing: AskerStanding; rule: string | null }> {
+    // The organization's bot has no owner for a share to come from: who
+    // may ask it is its audience, and for them its own permissions apply.
+    const other = isOrganizationBot(run.ownerSubject) ? null : otherAsker(run);
+    if (!other) return { standing: 'owner', rule: null };
+    const grant = await store().agents.findActiveGrant(run.agentId, other);
+    const standing = askerStanding({
+      startedByOther: true,
+      share: grant ? { access: grant.access, changes: grant.changes } : null,
+    });
+    if (askerMayChange(standing)) return { standing, rule: null };
+    const [asker, owner] = await Promise.all([
+      store().identities.get(other),
+      store().identities.get(run.ownerSubject),
+    ]);
+    return {
+      standing,
+      rule: readOnlyAskerText(
+        asker?.displayName ?? asker?.email ?? 'a colleague',
+        owner?.displayName ?? owner?.email ?? 'your owner'
+      ),
+    };
+  }
+
+  /**
    * Whether a run started from outside the org's own hand (act-approval.ts).
    * A chained run inherits its ROOT's provenance; a chain that cannot be
    * walked reads as external — the fail-closed direction. So does a manual
@@ -2556,6 +2860,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
    * was never a decision about what a grantee asks for.
    */
   async function runIsExternallyTriggered(run: RunRow): Promise<boolean> {
+    // A person asking the organization's bot is who it works for, not an
+    // outsider on somebody's accounts: what it may run without asking is
+    // the admins' decision about exactly this.
+    if (personAskedFor(run) !== null) return false;
     if (
       (run.triggerKind === 'manual' || run.triggerKind === 'chat') &&
       run.triggeredBySubject !== null &&
@@ -2577,7 +2885,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   /** Builtins + trigger.* from initial_state. */
   async function baseVariables(run: RunRow): Promise<Record<string, string>> {
     const vars: Record<string, string> = { today: new Date(now()).toISOString().slice(0, 10) };
-    const identity = await store().identities.get(run.ownerSubject);
+    // Whose bot it is; for the organization's, the person it is working
+    // for, and nobody on a schedule.
+    const identity = await store().identities.get(deciderOf(run));
     if (identity?.displayName) vars['user.name'] = identity.displayName;
     if (identity?.email) vars['user.email'] = identity.email;
     if (isRecord(run.initialState)) {
@@ -2602,9 +2912,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   async function agentNameOf(agentId: string): Promise<string> {
     try {
       const row = await store().agents.findRunSettings(agentId);
-      return row?.name?.trim() || '(unnamed agent)';
+      return row?.name?.trim() || '(unnamed bot)';
     } catch {
-      return '(unknown agent)';
+      return '(unknown bot)';
     }
   }
 
@@ -2628,7 +2938,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     };
     if (status === 'succeeded' || status === 'failed') {
       const notifier = await notifierFor({
-        subject: run.ownerSubject,
+        subject: deciderOf(run),
         agentId: run.agentId,
         agentName,
         runId: run.id,
@@ -2689,14 +2999,17 @@ export function createAgentRunHandler(deps: EngineDeps) {
 }
 
 /** How a run's opening message says it started. */
-function startedByText(triggerKind: string): string {
+function startedByText(triggerKind: string, handedOver = false): string {
+  // A teammate handing over part of its task is a chained run too, but it
+  // is a request, not the end of another bot's work.
+  if (triggerKind === 'agent' && handedOver) return HANDED_OVER_TEXT;
   switch (triggerKind) {
     case 'event':
       return 'An event you watch for just happened';
     case 'schedule':
       return 'Your schedule started this run';
     case 'agent':
-      return 'Another agent finished and started this run';
+      return 'Another bot finished and started this run';
     case 'api':
       return 'A system called you through your API trigger';
     case 'chat':

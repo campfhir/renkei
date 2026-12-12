@@ -25,6 +25,7 @@ function run(over: Partial<OrgQueueRun>): OrgQueueRun {
     ownerSubject: 'sub-ann',
     ownerEmail: 'ann@example.test',
     status: 'queued',
+    title: null,
     triggerKind: 'schedule',
     createdAt: ago(5 * MIN),
     startedAt: null,
@@ -37,7 +38,7 @@ function run(over: Partial<OrgQueueRun>): OrgQueueRun {
 const fold = (actions: OrgQueueAction[]) => actions.reduce(orgQueueReducer, initOrgQueue());
 
 describe('the organization queue rows', () => {
-  it('say which agent, whose, and how long each run has waited', () => {
+  it('say which bot, whose, and how long each run has waited', () => {
     const [queued, running, waiting] = queueRows(
       [
         run({ id: 'q', createdAt: ago(3 * 60 * MIN) }),
@@ -52,9 +53,18 @@ describe('the organization queue rows', () => {
       age: '3 h in queue',
       stuck: true,
     });
-    expect(running).toMatchObject({ age: 'running 12 min', stuck: false });
+    expect(running).toMatchObject({ age: 'working 12 min', stuck: false });
     // A run waiting on a person is never stuck, however long.
     expect(waiting).toMatchObject({ age: 'waiting 3 d', stuck: false });
+  });
+
+  it('say a task’s name before what started it, and only what started it when it has none', () => {
+    const [named, unnamed] = queueRows(
+      [run({ id: 'n', title: 'Chase the invoice', triggerKind: 'chat' }), run({ id: 'u' })],
+      NOW
+    );
+    expect(named?.taskLine).toBe('Chase the invoice · via chat');
+    expect(unnamed?.taskLine).toBe('via schedule');
   });
 
   it('count a resumed run from its resume, and show the owner by subject when there is no email', () => {
@@ -78,7 +88,7 @@ describe('the tabs', () => {
         { status: 'queued', count: 9 },
         { status: 'running', count: 1 },
       ]).map((tab) => tab.label)
-    ).toEqual(['All 10', 'Queued 9', 'Running 1', 'Waiting 0']);
+    ).toEqual(['All 10', 'Up next 9', 'Working 1', 'Waiting 0']);
   });
 
   it('accept only live statuses from the URL', () => {
@@ -99,7 +109,7 @@ describe('halting from the queue view', () => {
   );
   const ids = rows.map((row) => row.id);
 
-  it('picks rows one by one and sends just those, with their agents', () => {
+  it('picks rows one by one and sends just those, with their bots', () => {
     const state = fold([
       { type: 'toggle', runId: 'r2', pageIds: ids },
       { type: 'toggle', runId: 'r3', pageIds: ids },
@@ -154,12 +164,12 @@ describe('halting from the queue view', () => {
       {
         type: 'haltAnswered',
         halted: ['r1', 'r3'],
-        refused: [{ runId: 'r2', error: 'This run already succeeded.' }],
+        refused: [{ runId: 'r2', error: 'This task already succeeded.' }],
       },
     ]);
     expect(state.halted).toEqual(['r1', 'r3']);
     expect(state.selected).toEqual(['r2']);
-    expect(state.error).toBe('Run r2 was not halted: This run already succeeded.');
+    expect(state.error).toBe('Task r2 was not halted: This task already succeeded.');
   });
 
   it('a halt the server refused keeps the selection and says why', () => {
@@ -246,7 +256,7 @@ describe('selecting', () => {
       selecting: false,
       allMatching: false,
       selected: [],
-      done: 'Halted 450 runs.',
+      done: 'Halted 450 tasks.',
     });
   });
 

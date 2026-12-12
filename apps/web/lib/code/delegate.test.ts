@@ -94,7 +94,7 @@ function context(extra: Partial<LocalToolContext>): LocalToolContext {
 }
 
 describe('code_delegate', () => {
-  it('runs the sub-agent to its report and records the run around it', async () => {
+  it('runs the helper bot to its report and records the run around it', async () => {
     const llm = llmOf(
       provider([
         {
@@ -136,7 +136,7 @@ describe('code_delegate', () => {
     );
     expect(result.isError).toBe(false);
     const text = result.content[0]?.text ?? '';
-    expect(text).toContain('Sub-agent done — 2 model calls, 1 tool call (code_read_file×1)');
+    expect(text).toContain('Helper bot done — 2 model calls, 1 tool call (code_read_file×1)');
     expect(text).toContain('a.ts exports one function');
     // The sub-agent's own reads never appear in what the chat receives.
     expect(text).not.toContain('contents of a.ts');
@@ -252,7 +252,7 @@ describe('code_delegate', () => {
     expect(matchSubagentModel(ROSTER, '')).toBeNull();
   });
 
-  it('declares its own timeout, well past the sub-agent wall clock', () => {
+  it('declares its own timeout, well past the helper bot wall clock', () => {
     // The orchestrator races this whole call against a per-tool timeout
     // (turn-runner.ts); code_delegate's own loop can legitimately run for
     // DELEGATE_WALL_CLOCK_MS, so the race must not fire before then.
@@ -289,7 +289,7 @@ describe('code_delegate', () => {
     }
   });
 
-  it('gives an auto-mode sub-agent four hours and a step budget to use them', () => {
+  it('gives an auto-mode helper bot four hours and a step budget to use them', () => {
     expect(DELEGATE_AUTO_WALL_CLOCK_MS).toBe(4 * 60 * 60_000);
     const auto = codeDelegateTool([], { auto: true });
     const plain = codeDelegateTool([]);
@@ -307,7 +307,7 @@ describe('code_delegate', () => {
     expect(plain.def.description).toContain(`default ${DELEGATE_DEFAULT_STEPS}`);
   });
 
-  it('runs an auto-mode sub-agent past the ordinary 45 minutes, and stops an ordinary one there', async () => {
+  it('runs an auto-mode helper bot past the ordinary 45 minutes, and stops an ordinary one there', async () => {
     jest.useFakeTimers();
     try {
       const slowTool: LocalTool = {
@@ -339,7 +339,7 @@ describe('code_delegate', () => {
         return (await promise).content[0]?.text ?? '';
       };
       expect(await run(false)).toContain('stopped: out of time');
-      expect(await run(true)).toContain('Sub-agent done');
+      expect(await run(true)).toContain('Helper bot done');
     } finally {
       jest.useRealTimers();
     }
@@ -441,7 +441,7 @@ describe('code_delegate', () => {
     expect(result.content[0]?.text).toMatch(/rejected/);
   });
 
-  it('runs without a recorder, and lets the sub-agent push its own work', async () => {
+  it('runs without a recorder, and lets the helper bot push its own work', async () => {
     pushes.length = 0;
     const llm = llmOf(
       provider([
@@ -464,7 +464,7 @@ describe('code_delegate', () => {
     expect(pushes).toEqual([{}]);
   });
 
-  it('refuses a sub-agent a forced push, and a read-only one any push', async () => {
+  it('refuses a helper bot a forced push, and a read-only one any push', async () => {
     pushes.length = 0;
     const forced = await subagentPushTool(pushTool).execute({ forceWithLease: true }, context({}));
     expect(forced.isError).toBe(true);
@@ -531,7 +531,7 @@ describe('code_delegate', () => {
       return { open, opened, closed };
     }
 
-    it('is where a sub-agent that changes things works, and is put away with its branch named', async () => {
+    it('is where a helper bot that changes things works, and is put away with its branch named', async () => {
       edits.length = 0;
       const { open, opened, closed } = fakeCheckout();
       let system = '';
@@ -553,7 +553,7 @@ describe('code_delegate', () => {
       expect(text).toContain('Merge renkei/abc-sub-d5.');
     });
 
-    it('is not made for a read-only sub-agent, nor for one asked to work in place', async () => {
+    it('is not made for a read-only helper bot, nor for one asked to work in place', async () => {
       edits.length = 0;
       const { open, opened } = fakeCheckout();
       const tool = codeDelegateTool([readTool, editIn('the chat’s checkout')], { checkout: open });
@@ -623,7 +623,7 @@ describe('code_delegate', () => {
     );
     expect(modelCalls).toBe(1);
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toBe('The sub-agent was stopped: stopped by Ann.');
+    expect(result.content[0]?.text).toBe('The helper bot was stopped: stopped by Ann.');
     expect(finished).toEqual([{ status: 'interrupted', error: 'stopped by Ann' }]);
   });
 
@@ -666,7 +666,7 @@ describe('code_delegate', () => {
     expect(codeDelegateTool([readTool]).concurrent).toBe(true);
   });
 
-  it('tells the sub-agent to commit and push as it goes', async () => {
+  it('tells the helper bot to commit and push as it goes', async () => {
     let system = '';
     const llm = llmOf({
       async complete(request) {

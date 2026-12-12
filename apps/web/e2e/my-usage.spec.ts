@@ -56,7 +56,7 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
     await expect(main.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
     await expect(main.getByText('Active days')).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Tokens by model' })).toBeVisible();
-    await expect(main.getByRole('heading', { name: 'Top agents' })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Top bots' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Top tools' })).toBeVisible();
     // My model is on the board.
     const models = main.locator('section, div').filter({
@@ -66,7 +66,7 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
 
     // The chart is the surface-stacked one, with a switch for each series.
     const chart = main.locator('figure').filter({
-      has: page.getByRole('button', { name: 'Agent runs', exact: true }),
+      has: page.getByRole('button', { name: 'Bot tasks', exact: true }),
     });
     await expect(chart.getByText('Chat projects')).toBeVisible();
     await expect(chart.getByRole('button', { name: 'Tokens', exact: true })).toHaveAttribute(

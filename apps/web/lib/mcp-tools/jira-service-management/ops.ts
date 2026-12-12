@@ -76,7 +76,7 @@ async function describeOpsFailure(response: Response): Promise<string> {
       ' If the grant is missing Ops scopes, an org admin checks them in connector setup, adds ' +
       'them to the Atlassian app, and you reconnect. If the scopes are present, this usually ' +
       'means JSM Operations is not provisioned for this site or user — the caller must be a ' +
-      'Jira Service Management agent with Operations enabled (Alerts/On-call visible in the ' +
+      'Jira Service Management bot with Operations enabled (Alerts/On-call visible in the ' +
       'JSM UI).';
   }
   return text;

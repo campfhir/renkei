@@ -98,7 +98,7 @@ beforeEach(async () => {
 });
 
 describe('GET background', () => {
-  it('answers nothing going on for a chat with no sub-agent and no sleep', async () => {
+  it('answers nothing going on for a chat with no helper bot and no sleep', async () => {
     const response = await GET(new NextRequest(url()), params());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ agents: [], sleep: null, watches: [] });

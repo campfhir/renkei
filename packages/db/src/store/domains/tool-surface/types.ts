@@ -10,8 +10,11 @@ export interface ToolSurfaceStore {
    * `mcp_user_tool_lists` (by `fetched_at`) and the connectors they added
    * (`user_preferences` under `connectors`: adding a remote MCP server that
    * needs no sign-in of theirs is what registers its tools), and every `settings`,
-   * `connector_configs`, `file_shares` and `mcp_servers` row — as
-   * `YYYYMMDDHH24MISS.US`, or null when none of them has a timestamp.
+   * `connector_configs`, `file_shares`, `mcp_servers` and
+   * `organization_accounts` row with the organization's own grants — as
+   * `YYYYMMDDHH24MISS.US`, then `+` and how many organization accounts
+   * there are (removing one moves no timestamp), or null when none of
+   * them has a timestamp.
    * Postgres formats in the session's time zone; memory in UTC (the
    * contract database's zone).
    */

@@ -103,9 +103,9 @@ export default function TriggerFilterPanel({
 
   return (
     <section className="rounded-lg border border-dashed border-gray-300 bg-gray-50/60 p-3 dark:border-gray-700 dark:bg-gray-900/40">
-      <h4 className="text-sm font-semibold">Only run when…</h4>
+      <h4 className="text-sm font-semibold">Only start when…</h4>
       <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
-        Checked before the agent starts — no model is involved, and an event these rules turn away
+        Checked before the bot starts — no model is involved, and an event these rules turn away
         costs nothing at all.
       </p>
 
@@ -264,10 +264,10 @@ export default function TriggerFilterPanel({
       <p className="mt-3 border-t border-gray-200 pt-2 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
         {summary ? (
           <>
-            Runs only <strong>{summary}</strong>.
+            Starts only <strong>{summary}</strong>.
           </>
         ) : (
-          'No filters — this runs on every one of these events.'
+          'No filters — it starts on every one of these.'
         )}
       </p>
     </section>

@@ -47,13 +47,13 @@ export function haltOutcome(state: HaltState, single: boolean): string | null {
   if (state.phase === 'failed') return state.error;
   if (state.phase !== 'done') return null;
   if (single) return state.count > 0 ? 'Halted.' : 'Nothing left to halt.';
-  if (state.count === 0) return 'No stuck runs left to halt.';
-  return `Halted ${state.count} stuck run${state.count === 1 ? '' : 's'}.`;
+  if (state.count === 0) return 'No stuck tasks left to halt.';
+  return `Halted ${state.count} stuck task${state.count === 1 ? '' : 's'}.`;
 }
 
 /** The confirmation's question. */
 export function haltQuestion(single: boolean): string {
   return single
-    ? 'Halt this run? It stops where it is and cannot be resumed.'
-    : 'Halt every run stuck for over two hours? They stop where they are and cannot be resumed.';
+    ? 'Halt this task? It stops where it is and cannot be resumed.'
+    : 'Halt every task stuck for over two hours? They stop where they are and cannot be resumed.';
 }

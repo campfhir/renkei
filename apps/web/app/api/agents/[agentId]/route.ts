@@ -85,14 +85,19 @@ export async function DELETE(
 
   // Fetched first: after the cascade there is no row left to name in the
   // audit trail, and "deleted agent <uuid>" tells an operator nothing.
-  const existing = await getAgent(session.subject, agentId);
-  const deleted = await deleteAgent(session.subject, agentId);
+  // The owner alone, which for the organization's bot is any admin.
+  const access = await resolveAgentAccess(session.subject, agentId);
+  if (!access?.viewerIsOwner) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const deleted = await deleteAgent(access.ownerSubject, agentId);
   if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'agent.deleted',
     targetKind: 'agent',
-    targetLabel: existing?.name ?? agentId,
+    targetLabel: access.agent.name,
+    ...(access.ownerSubject === session.subject
+      ? {}
+      : { details: { ownerSubject: access.ownerSubject } }),
   });
   return NextResponse.json({ deleted: true });
 }

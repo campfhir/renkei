@@ -35,8 +35,8 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test.describe('ordinary chat sub-agent', () => {
-  test('a plain chat’s sub-agent card unfolds to its report and opens its transcript', async ({
+test.describe('ordinary chat helper bot', () => {
+  test('a plain chat’s helper bot card unfolds to its report and opens its transcript', async ({
     page,
     person: _person,
   }, testInfo) => {
@@ -89,7 +89,7 @@ test.describe('ordinary chat sub-agent', () => {
 
       // ── The card unfolds to the report ──
       const subagent = main.locator('details[data-subagent]');
-      await expect(subagent).toContainText('Sub-agent reported');
+      await expect(subagent).toContainText('Helper bot reported');
       await subagent.locator('> summary').click();
       await expect(subagent.getByText('Two issues: OPS-41', { exact: false })).toBeVisible();
       await expectNoHorizontalOverflow(page);

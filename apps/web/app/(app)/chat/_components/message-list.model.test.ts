@@ -160,7 +160,7 @@ describe('the thread', () => {
     expect(isAtBottom({ scrollHeight: 400, scrollTop: 0, clientHeight: 400 })).toBe(true);
   });
 
-  it('offers a reader who scrolled up the way to the latest, and to the agent’s new message once it writes', () => {
+  it('offers a reader who scrolled up the way to the latest, and to the bot’s new message once it writes', () => {
     const before = [
       row('p1', 'prompt', [text('Ship it.')]),
       row('a1', 'assistant', [text('On it.'), use('t1', 'code_run')]),
@@ -260,7 +260,7 @@ describe('a tool call’s state', () => {
     expect(cardState(call('c1', 'chat_delegate'), context)).toBe('failed');
   });
 
-  it('keeps an earlier sub-agent card working while the turn streams, though a snapshot dropped it from the stream’s list', () => {
+  it('keeps an earlier helper bot card working while the turn streams, though a snapshot dropped it from the stream’s list', () => {
     const messages = [
       row('a1', 'assistant', [use('d1', 'chat_delegate'), use('d2', 'chat_delegate')]),
     ];
@@ -401,7 +401,7 @@ describe('a tool call’s line', () => {
     expect(toolLabel('code_grep')).toBe('Search code');
   });
 
-  it('marks memory, recall, renames, git, sub-agents and images with their own icons', () => {
+  it('marks memory, recall, renames, git, helper bots and images with their own icons', () => {
     expect(toolIconFor('chat_memory_remember')).toBe('memory');
     expect(toolIconFor('project_memory_forget')).toBe('memory');
     expect(toolIconFor('chat_recall_chats')).toBe('history');
@@ -715,11 +715,11 @@ describe('Copy', () => {
   });
 });
 
-describe('the sub-agent card', () => {
+describe('the helper bot card', () => {
   const delegate = (input: Record<string, unknown>, result: Partial<ToolResult> | null = null) =>
     call('d1', 'chat_delegate', input, result);
 
-  it('a plain chat’s sub-agent is read-only, names its model, and leads with its report once back', () => {
+  it('a plain chat’s helper bot is read-only, names its model, and leads with its report once back', () => {
     const view = subagentCardView(
       delegate(
         { task: 'Read the sprint.\nEvery issue.', model: ' Reading model ' },
@@ -730,7 +730,7 @@ describe('the sub-agent card', () => {
       null
     );
     expect(view).toMatchObject({
-      sentence: 'Sub-agent reported',
+      sentence: 'Helper bot reported',
       readOnly: true,
       model: 'Reading model',
       inline: 'Two issues: OPS-41 and OPS-44.',
@@ -739,28 +739,28 @@ describe('the sub-agent card', () => {
     });
   });
 
-  it('a background sub-agent says it was sent off, not that it reported, and names the task its report lands on', () => {
+  it('a background helper bot says it was sent off, not that it reported, and names the task its report lands on', () => {
     const view = subagentCardView(
       delegate(
         { task: 'List what merged.\nAll of it.', task_id: 2, background: true },
-        { content: 'Started a background sub-agent on #2 “Collect merged changes”.' }
+        { content: 'Started a background helper bot on #2 “Collect merged changes”.' }
       ),
       'done',
       null,
       null
     );
     expect(view).toMatchObject({
-      sentence: 'Sub-agent sent to work in the background',
+      sentence: 'Helper bot sent to work in the background',
       inline: 'on task #2 · List what merged.',
       taskRef: '#2',
       running: false,
     });
   });
 
-  it('a background sub-agent’s card follows it while the stream tells: working, then how it ended', () => {
+  it('a background helper bot’s card follows it while the stream tells: working, then how it ended', () => {
     const step = delegate(
       { task: 'List what merged.', task_id: '#2', background: true },
-      { content: 'Started a background sub-agent on #2 “Collect merged changes”.' }
+      { content: 'Started a background helper bot on #2 “Collect merged changes”.' }
     );
     const progress = (status: SubagentProgress['status']): SubagentProgress => ({
       toolUseId: 'd1',
@@ -773,14 +773,14 @@ describe('the sub-agent card', () => {
       finishedAt: status === 'running' ? null : 9,
     });
     expect(subagentCardView(step, 'done', progress('running'), '12s')).toMatchObject({
-      sentence: 'Sub-agent working in the background',
+      sentence: 'Helper bot working in the background',
       inline: 'on task #2 · Reading a file · step 3 of 15 · 12s',
     });
     const ended = (status: SubagentProgress['status']) =>
       subagentCardView(step, 'done', progress(status), null).sentence;
-    expect(ended('completed')).toBe('Background sub-agent finished');
-    expect(ended('failed')).toBe('Background sub-agent failed');
-    expect(ended('interrupted')).toBe('Background sub-agent stopped');
+    expect(ended('completed')).toBe('Background helper bot finished');
+    expect(ended('failed')).toBe('Background helper bot failed');
+    expect(ended('interrupted')).toBe('Background helper bot stopped');
     // A task named by its id, not its number, is not spelt out.
     expect(
       subagentCardView(
@@ -792,7 +792,7 @@ describe('the sub-agent card', () => {
     ).toMatchObject({ taskRef: null, inline: 'Go' });
   });
 
-  it('a code chat’s sub-agent is read-only only when its task says so', () => {
+  it('a code chat’s helper bot is read-only only when its task says so', () => {
     const code = (readOnly: boolean) =>
       subagentCardView(
         call('d1', 'code_delegate', { task: 'Go', readOnly }),
@@ -800,11 +800,11 @@ describe('the sub-agent card', () => {
         null,
         null
       );
-    expect(code(true)).toMatchObject({ readOnly: true, sentence: 'Sub-agent investigating' });
-    expect(code(false)).toMatchObject({ readOnly: false, sentence: 'Sub-agent working' });
+    expect(code(true)).toMatchObject({ readOnly: true, sentence: 'Helper bot investigating' });
+    expect(code(false)).toMatchObject({ readOnly: false, sentence: 'Helper bot working' });
   });
 
-  it('shows its task’s first line while it starts, and Follow the sub-agent while it runs', () => {
+  it('shows its task’s first line while it starts, and Follow the helper bot while it runs', () => {
     const view = subagentCardView(
       delegate({ task: '\nRead the sprint.\nAll of it.' }),
       'pending',
@@ -812,7 +812,7 @@ describe('the sub-agent card', () => {
       null
     );
     expect(view.inline).toBe('Read the sprint.');
-    expect(view.transcriptLabel).toBe('Follow the sub-agent');
+    expect(view.transcriptLabel).toBe('Follow the helper bot');
   });
 
   it('says what it is doing, how far it is and for how long while the stream says it works', () => {
@@ -873,11 +873,11 @@ describe('the sub-agent card', () => {
 
   it('says it is waiting for permission, or that it failed', () => {
     expect(subagentCardView(delegate({}), 'waiting', null, null).sentence).toBe(
-      'Waiting for permission to start a sub-agent'
+      'Waiting for permission to start a helper bot'
     );
     expect(
       subagentCardView(delegate({}, { content: 'x', isError: true }), 'failed', null, null).sentence
-    ).toBe('The sub-agent failed');
+    ).toBe('The helper bot failed');
   });
 });
 

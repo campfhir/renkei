@@ -178,7 +178,7 @@ export function renderAgentsUsageText(
     }),
     { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
   );
-  const lines = [`Token usage of ${entries.length} agent(s) · ${label}: ${tokenFigure(total)}`, ''];
+  const lines = [`Token usage of ${entries.length} bot(s) · ${label}: ${tokenFigure(total)}`, ''];
   for (const { agent, figure } of entries) {
     lines.push(
       `- ${agent.name}${agent.sharedBy ? ` (shared by ${agent.sharedBy})` : ''}: ${tokenFigure(figure)}`,

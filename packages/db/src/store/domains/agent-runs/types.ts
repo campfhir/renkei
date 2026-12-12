@@ -9,6 +9,11 @@ export interface RunSummaryRecord {
   id: string;
   agentId: string;
   status: string;
+  /**
+   * A few plain words naming the task, stored in the clear; null when
+   * nothing has named it (the screen then says how it reached the agent).
+   */
+  title: string | null;
   triggerKind: string;
   errorKind: string | null;
   error: string | null;
@@ -25,6 +30,12 @@ export interface AgentLiveRunsRecord {
   status: string;
   count: number;
   oldestCreatedAt: Date;
+  /**
+   * The oldest of them (created, then id), so a line about one task can
+   * name it: its title, null when it has none, and how it was started.
+   */
+  oldestTitle: string | null;
+  oldestTriggerKind: string;
 }
 
 /** A live run anywhere in the organization, for the operator's queue view. */
@@ -38,6 +49,8 @@ export interface OrgLiveRunRecord {
   status: string;
   /** Why a waiting run waits, when it says: `needs-sign-in` for a run parked for its owner's key. */
   errorKind: string | null;
+  /** The task's name, null when it has none. */
+  title: string | null;
   triggerKind: string;
   createdAt: Date;
   startedAt: Date | null;
@@ -129,6 +142,8 @@ export interface AgentRunNewInput {
   definitionSnapshot: unknown;
   llmModelId: string | null;
   initialState: Record<string, unknown> | null;
+  /** The task's name, already cleaned by the caller; left out or null for none. */
+  title?: string | null;
 }
 
 /** A run's durable log row (agent_run_log). */
@@ -170,8 +185,8 @@ export interface AgentRunStore extends AgentRunSweepStore {
    * `ownerSubject` narrows to the owner's runs (the owner's pages); null
    * reads every run of the agent (the operator's).
    *
-   * `q` matches, case-insensitively and literally, the error text, the
-   * trigger kind, or the trigger input's JSON text — for the admin
+   * `q` matches, case-insensitively and literally, the title, the error
+   * text, the trigger kind, or the trigger input's JSON text — for the admin
    * audience the input only on failed runs; `matchId` (a run id the
    * caller recognised in the search) matches exactly as well. Memory
    * prints the input the way jsonb does (./agents/json.ts); a number
@@ -203,16 +218,20 @@ export interface AgentRunStore extends AgentRunSweepStore {
   /**
    * The live runs (queued, running, waiting) of these agents, one row per
    * agent and status: how many, and when the oldest of them was created.
+   * A run waiting on the answer of a bot it handed work to (error kind
+   * 'awaiting-teammate') is counted as running: it waits on no person.
    * By agent id, then status; an agent with no live run has no row. For
    * the agents page's overview of what is in flight and what is stuck —
-   * content-free, so the caller's access check on the agents is enough.
+   * content-free apart from the oldest run's title, which is not sealed,
+   * so the caller's access check on the agents is enough.
    */
   summarizeLive(agentIds: readonly string[]): Promise<AgentLiveRunsRecord[]>;
   /**
    * Every live run (queued, running, waiting) in the organization, or only
    * those in `statuses`, with its agent's name and its owner: oldest first
-   * (created, then id). Content-free, for the operator's queue view; the
-   * caller checks the operator role.
+   * (created, then id). Content-free apart from the title, which is not
+   * sealed; for the operator's queue view; the caller checks the operator
+   * role.
    */
   listLiveForOrg(options: {
     statuses?: readonly string[];
@@ -246,8 +265,9 @@ export interface AgentRunStore extends AgentRunSweepStore {
     ownerSubject?: string;
   }): Promise<{ id: string; status: string; ownerSubject: string } | null>;
   /**
-   * What starting a run again from this one reads: its status, how it was
-   * triggered, and its trigger input — scoped to the agent and owner.
+   * What starting a run again from this one reads: its status, its title,
+   * how it was triggered, and its trigger input — scoped to the agent and
+   * owner.
    */
   findRestartSource(options: {
     agentId: string;
@@ -385,14 +405,22 @@ export interface AgentRunStore extends AgentRunSweepStore {
   findForExecution(runId: string): Promise<AgentRunExecutionRecord | null>;
   /** Change a run's execution state: only the fields given are written. */
   updateExecution(runId: string, patch: AgentRunExecutionPatch): Promise<void>;
+  /**
+   * Name a run that has no title yet. False when it already had one (the
+   * name it was given when it was created stays) or there is no such run.
+   */
+  nameIfUnnamed(runId: string, title: string): Promise<boolean>;
   /** Whether the run is still wanted: its status and cancel request, or null. */
   findCancelState(
     runId: string
   ): Promise<{ status: string; cancelRequestedAt: Date | null } | null>;
-  /** How the run was started and by which parent (its lineage as stored), or null. */
-  findChainLink(
-    runId: string
-  ): Promise<{ triggerKind: string; parentRunId: string | null; lineage: Json } | null>;
+  /** How the run was started and by which parent (its lineage as stored), and whose bot ran it; or null. */
+  findChainLink(runId: string): Promise<{
+    triggerKind: string;
+    parentRunId: string | null;
+    lineage: Json;
+    ownerSubject: string;
+  } | null>;
   /** The run's rows of `stepId`, by attempt (ties by id). */
   listTurns(runId: string, stepId: string): Promise<AgentRunTurnRecord[]>;
   /**
@@ -488,6 +516,8 @@ export interface AgentRunExecutionRecord {
   resumeGuidance: string | null;
   resumeFailure: string | null;
   errorKind: string | null;
+  /** The task's name, null while nothing has named it. */
+  title: string | null;
   triggerKind: string;
   /** Who pressed Run (a manual run); null for a machine start. */
   triggeredBySubject: string | null;
@@ -572,6 +602,9 @@ export interface AgentRunBatchStateRecord {
   runStatus: string;
   runCancelRequestedAt: Date | null;
   agentName: string;
+  /** What started the batch's run, and who when a person did. */
+  runTriggerKind: string;
+  runTriggeredBySubject: string | null;
 }
 
 /** A run's card for one turn (source 'agents', suggested, no evidence). */
@@ -592,6 +625,8 @@ export interface AgentRunTurnCardInput {
 export interface RunRestartSourceRecord {
   id: string;
   status: string;
+  /** The task's name, null when it has none; a task started again keeps it. */
+  title: string | null;
   triggerKind: string;
   triggerId: string | null;
   /** The trigger.* variables the run started with, as stored. */

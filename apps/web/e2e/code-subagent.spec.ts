@@ -48,7 +48,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test('a code chat’s sub-agent transcript names the model that answered', async ({
+test('a code chat’s helper bot transcript names the model that answered', async ({
   page,
   request,
   person: _person,
@@ -73,11 +73,11 @@ test('a code chat’s sub-agent transcript names the model that answered', async
   const fastModelLabel = `Stub model fast-${tag}`;
   try {
     const { chatIds } = await stageCodeProject(page.request, {
-      name: `Billing service (sub-agent ${tag})`,
+      name: `Billing service (helper bot ${tag})`,
       description: 'Invoices and the nightly jobs.',
       repository: 'acme/billing-service',
       branch: 'main',
-      chats: [`Why does the invoice job retry? (sub-agent ${tag})`],
+      chats: [`Why does the invoice job retry? (helper bot ${tag})`],
       llmModelId: modelId,
     });
     const chatId = chatIds[0];
@@ -101,7 +101,7 @@ test('a code chat’s sub-agent transcript names the model that answered', async
 
     // ── The sub-agent's card unfolds to its report ──
     const subagent = main.locator('details[data-subagent]');
-    await expect(subagent).toContainText('Sub-agent reported');
+    await expect(subagent).toContainText('Helper bot reported');
     await subagent.locator('> summary').click();
     await expect(subagent.getByText(LLM_STUB_REPLY, { exact: false })).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -144,7 +144,7 @@ test('a code chat’s sub-agent transcript names the model that answered', async
   }
 });
 
-test('a sub-agent still working is stopped from its modal, and the reply carries on', async ({
+test('a helper bot still working is stopped from its modal, and the reply carries on', async ({
   page,
   request,
   person: _person,
@@ -190,10 +190,10 @@ test('a sub-agent still working is stopped from its modal, and the reply carries
     await page.goto(`/chat/${chatId}`);
     const subagent = main.locator('details[data-subagent]');
     await subagent.locator('> summary').click();
-    await subagent.getByRole('button', { name: 'Follow the sub-agent' }).click();
+    await subagent.getByRole('button', { name: 'Follow the helper bot' }).click();
     const dialog = page.getByRole('dialog', { name: 'Sub-agent' });
     await expect(dialog).toContainText('working');
-    const stop = dialog.getByRole('button', { name: 'Stop sub-agent' });
+    const stop = dialog.getByRole('button', { name: 'Stop helper bot' });
     await expect(stop).toBeVisible();
     await shot('code-chat-subagent-stop.png');
     // Phone width: the button is still on the page, nothing overflowing.
@@ -217,7 +217,7 @@ test('a sub-agent still working is stopped from its modal, and the reply carries
     await shot('code-chat-subagent-stopped.png');
     // The orchestrator was told, and finished its reply.
     const view = await settled(page.request, chatId, { timeout: 60_000 });
-    expect(JSON.stringify(view.messages)).toContain('The sub-agent was stopped');
+    expect(JSON.stringify(view.messages)).toContain('The helper bot was stopped');
   } finally {
     await releaseStub(request, hold);
     await removeModel(page.request, modelId);

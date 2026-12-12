@@ -4,6 +4,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import KnowledgeSearch from './search';
 import KnowledgeTabs from './tabs';
+import LibraryTabs from '@/components/library-tabs';
 
 /**
  * Self-service search over what Renkei has indexed — the human-facing twin
@@ -19,6 +20,7 @@ export default async function KnowledgePage(): Promise<React.ReactNode> {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <LibraryTabs current="/knowledge" />
       <h1 className="mb-1 text-xl font-bold">Knowledge</h1>
       <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
         Semantic search over what Renkei has indexed from your connected tools. Every result is

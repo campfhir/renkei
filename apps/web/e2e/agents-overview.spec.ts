@@ -1,32 +1,35 @@
 /**
- * The agents page's "In flight" overview, end to end on the suite's app:
- * an agent whose run is parked on a question shows above the cards as
- * waiting on you, an agent that never ran shows idle, and the waiting
- * row's link opens that agent's runs — now a table — filtered to the
- * waiting run. Then the same page at phone width, where the overview is
- * cards instead of a table, without sideways scroll.
- * And the overview and the cards each paging ten at a time through the
- * URL, each pager keeping the other's place, its pager always shown and,
- * when the body is taller than the screen, stuck to the bottom of it.
+ * The bots page's top, end to end on the suite's app: a bot whose task
+ * is parked on a question shows in the "Waiting for you" strip and under
+ * "Working now", a bot that never worked is on neither and its card says
+ * Free, and the strip's link opens that bot's tasks filtered to the
+ * waiting one. A card's menu turns its bot off, and the card says so.
+ * Then the same page at phone width: one column of cards, without
+ * sideways scroll.
+ * And the bot cards paging ten at a time through the URL, while a team
+ * with nothing going gets one quiet line in place of a list.
  *
- * What each row says (stuck, needs you, ages, order) is
- * agents-overview.model.test.ts's; paging is agents-page.model.test.ts's
- * and runs-page.model.test.ts's. This walks the one path a model cannot:
- * real runs counted by the store, drawn by the server, opened by a click.
+ * What each line says (stuck, waiting, ages, order, the status word, what
+ * a card's menu offers) is agents-overview.model.test.ts's and
+ * agents-list.model.test.ts's; paging, "Working now"'s own included, is
+ * agents-page.model.test.ts's and runs-page.model.test.ts's. This walks
+ * the one path a model cannot: real tasks counted by the store, drawn by
+ * the server, opened by a click.
  *
- * Agents are the fresh person's own, so the overview holds only this
- * spec's agents; their names carry the tag because names are unique org-wide.
+ * Bots are the fresh person's own, so the page holds only this spec's
+ * bots; their names carry the tag because names are unique org-wide.
  */
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { createAgent, runAgent } from './support/agents';
+import { hydrated } from './support/settle';
 import { addStubModel, removeModel, stubScript, toolStep } from './support/stub-model';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-test('the agents page shows what each agent has in flight, and opens the runs behind it', async ({
+test('the bots page shows who is waiting for you and who is working, and opens the tasks behind it', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -54,27 +57,59 @@ test('the agents page shows what each agent has in flight, and opens the runs be
     await createAgent(page.request, { name: idle, llmModelId: modelId, instructions: 'Idle.' });
     const runId = await runAgent(page.request, askingId);
 
-    const overview = page.getByRole('region', { name: 'In flight' });
-    const askingRow = overview.getByRole('row').filter({ hasText: asking });
-    // The run reaches its question in the worker; reload until the page counts it.
+    const waiting = page.getByRole('region', { name: 'Waiting for you' });
+    const working = page.getByRole('region', { name: 'Working now' });
+    const workingRow = working.getByRole('listitem').filter({ hasText: asking });
+    // The task reaches its question in the worker; reload until the page counts it.
     await expect(async () => {
       await page.goto('/agents');
-      await expect(askingRow).toContainText('1 waiting', { timeout: 2_000 });
+      await expect(workingRow).toContainText('1 waiting for you', { timeout: 2_000 });
     }).toPass({ timeout: 45_000 });
-    await expect(askingRow).toContainText('Needs you');
-    await expect(overview).toContainText('1 run in flight — 1 waiting on you.');
-    const idleRow = overview.getByRole('row').filter({ hasText: idle });
-    await expect(idleRow).toContainText('Nothing in flight');
-    await expect(idleRow).toContainText('Idle');
-    // Needing attention sorts first: the waiting agent's row above the idle one.
-    await expect(overview.getByRole('row').nth(1)).toContainText(asking);
+    await expect(workingRow).toContainText('Waiting for you');
+    await expect(working).toContainText('1 task under way — 1 waiting for you.');
+    // Only bots with something live are listed: the idle one is not.
+    await expect(working.getByRole('listitem')).toHaveCount(1);
+    await expect(working).not.toContainText(idle);
+    await expect(waiting).toContainText(`${asking} needs your go-ahead on 1 task`);
 
-    // Above the cards, as asked: the overview comes before the agent list.
-    const overviewBox = await overview.boundingBox();
-    const cardBox = await page.getByRole('main').getByText(idle).last().boundingBox();
-    expect(overviewBox && cardBox && overviewBox.y < cardBox.y).toBe(true);
+    // The team's cards say the same in a word each.
+    const cards = page.locator('#agents-list').getByRole('listitem');
+    const askingCard = cards.filter({ hasText: asking });
+    const idleCard = cards.filter({ hasText: idle });
+    await expect(askingCard).toContainText('Waiting for you');
+    await expect(idleCard).toContainText('Free');
+    await expect(idleCard).toContainText('Only works when asked');
+    await expect(idleCard.getByRole('link', { name: 'Message' })).toHaveAttribute(
+      'href',
+      /\/chat\/new\?agent=/
+    );
 
-    await askingRow.getByRole('link', { name: asking }).click();
+    // The strip first, then who is working, then the team.
+    const top = async (box: Promise<{ y: number } | null>) => (await box)?.y ?? Number.NaN;
+    const waitingTop = await top(waiting.boundingBox());
+    const workingTop = await top(working.boundingBox());
+    const cardTop = await top(idleCard.boundingBox());
+    expect(waitingTop < workingTop && workingTop < cardTop).toBe(true);
+
+    // A card's menu turns its bot off: the save goes out, and the card says Off.
+    await hydrated(page);
+    await idleCard.getByRole('button', { name: `More for ${idle}` }).click();
+    const menu = idleCard.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Start a task now' })).toBeVisible();
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        /\/api\/agents\/[^/]+$/.test(new URL(response.url()).pathname)
+    );
+    await menu.getByRole('menuitem', { name: 'Turn off' }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(idleCard).toContainText('Off');
+    await expect(idleCard.getByRole('link', { name: 'Message' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+
+    await waiting.getByRole('link', { name: `Look at what ${asking} is waiting on` }).click();
     await expect(page).toHaveURL(new RegExp(`/agents/${askingId}/runs\\?status=waiting$`));
     const table = page.getByRole('main').getByRole('table');
     await expect(table.getByRole('columnheader', { name: 'Status' })).toBeVisible();
@@ -82,27 +117,29 @@ test('the agents page shows what each agent has in flight, and opens the runs be
     await expect(runRow).toContainText('Waiting');
     // A filtered tab still shows its pager, even with one page: the range,
     // and both buttons switched off.
-    const runsPages = page.getByRole('navigation', { name: 'Runs pages' });
-    await expect(runsPages).toContainText('Runs 1–1');
+    const runsPages = page.getByRole('navigation', { name: 'History pages' });
+    await expect(runsPages).toContainText('1–1');
     await expect(runsPages.getByRole('link')).toHaveCount(0);
     await runRow.getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/agents/${askingId}/runs/${runId}$`));
 
-    // Phone width: the overview turns from a table into cards, and nothing
-    // scrolls sideways.
+    // Phone width: the cards go to one column, the strip and the working
+    // list stay, and nothing scrolls sideways.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/agents');
-    await expect(overview.getByRole('table')).toBeHidden();
-    const askingCard = overview
-      .getByRole('list', { name: 'Agents in flight' })
-      .getByRole('listitem')
-      .filter({ hasText: asking });
-    await expect(askingCard).toContainText('1 waiting');
-    await expect(askingCard).toContainText('Needs you');
-    await expect(askingCard.getByRole('link')).toHaveAttribute(
+    await expect(workingRow).toContainText('1 waiting for you');
+    await expect(workingRow.getByRole('link')).toHaveAttribute(
       'href',
       `/agents/${askingId}/runs?status=waiting`
     );
+    const askingBox = await askingCard.boundingBox();
+    const idleBox = await idleCard.boundingBox();
+    expect(askingBox && idleBox && askingBox.x === idleBox.x).toBe(true);
+    // The card may sit under the fold on a phone: bring it up, and its
+    // button is on the screen, not off to the side.
+    const message = askingCard.getByRole('link', { name: 'Message' });
+    await message.scrollIntoViewIfNeeded();
+    await expect(message).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
@@ -111,14 +148,14 @@ test('the agents page shows what each agent has in flight, and opens the runs be
   }
 });
 
-test('the overview and the agent cards page ten at a time, each keeping the other’s place', async ({
+test('the bot cards page ten at a time, and an idle team gets one quiet line', async ({
   page,
   person: _person,
 }, testInfo) => {
   test.setTimeout(120_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  // Eleven agents, never run: all idle, so the overview orders them by
-  // name, and the eleventh starts a second page of each list.
+  // Eleven bots, never asked anything: nobody is working, and the eleventh
+  // starts a second page of cards.
   for (let n = 1; n <= 11; n += 1) {
     await createAgent(page.request, {
       name: `Paged ${String(n).padStart(2, '0')} ${tag}`,
@@ -127,64 +164,33 @@ test('the overview and the agent cards page ten at a time, each keeping the othe
   }
 
   await page.goto('/agents');
-  const overview = page.getByRole('region', { name: 'In flight' });
-  const overviewPages = page.getByRole('navigation', { name: 'In flight pages' });
+  const working = page.getByRole('region', { name: 'Working now' });
   const cardList = page.locator('#agents-list');
-  const cardPages = page.getByRole('navigation', { name: 'Agent pages' });
+  const cardPages = page.getByRole('navigation', { name: 'Bot pages' });
 
-  // A header row plus ten.
-  await expect(overview.getByRole('row')).toHaveCount(11);
-  await expect(overviewPages).toContainText('Agents 1–10 of 11');
-  await expect(cardList.getByRole('switch')).toHaveCount(10);
-  await expect(cardPages).toContainText('Agents 1–10 of 11');
+  // No list of idle bots, no strip: one line.
+  await expect(working).toContainText('Nobody is working on anything right now.');
+  await expect(working.getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
 
-  // Where the pager sits on the page (not in the viewport: clicking Next on
-  // a phone scrolls it into view first, and paging keeps that scroll).
-  const pagerTop = () =>
-    overviewPages.evaluate((nav) => nav.getBoundingClientRect().top + window.scrollY);
-  const firstPageTop = await pagerTop();
-
-  await overviewPages.getByRole('link', { name: 'Next →' }).click();
-  await expect(page).toHaveURL(/\/agents\?inflight=2$/);
-  await expect(overview.getByRole('row')).toHaveCount(2);
-  // One agent on this page, yet the table keeps its height: the pager has
-  // not moved (the blank rows padding it are hidden from assistive tech,
-  // so the row count above is still header plus one).
-  expect(await pagerTop()).toBe(firstPageTop);
-  await expect(overview.getByRole('row').nth(1)).toContainText(`Paged 11 ${tag}`);
-  await expect(overviewPages).toContainText('Agents 11–11 of 11');
-  // The cards stayed on their first page.
-  await expect(cardList.getByRole('switch')).toHaveCount(10);
+  await expect(cardList.getByRole('listitem')).toHaveCount(10);
+  await expect(cardPages).toContainText('Bots 1–10 of 11');
 
   await cardPages.getByRole('link', { name: 'Next →' }).click();
-  await expect(page).toHaveURL(/\/agents\?inflight=2&page=2#agents-list$/);
-  await expect(cardList.getByRole('switch')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/agents\?page=2#agents-list$/);
+  await expect(cardList.getByRole('listitem')).toHaveCount(1);
   // The cards keep their own order, newest first: the oldest is the one left over.
   await expect(cardList).toContainText(`Paged 01 ${tag}`);
-  // And the overview kept its second page.
-  await expect(overviewPages).toContainText('Agents 11–11 of 11');
 
   await cardPages.getByRole('link', { name: '← Previous' }).click();
-  await expect(page).toHaveURL(/\/agents\?inflight=2#agents-list$/);
-  await expect(cardList.getByRole('switch')).toHaveCount(10);
+  await expect(page).toHaveURL(/\/agents#agents-list$/);
+  await expect(cardList.getByRole('listitem')).toHaveCount(10);
 
-  // At phone width too, the overview's pager holds still between pages.
+  // At phone width the ten cards stack, and the page does not scroll sideways.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/agents');
-  const cards = overview.getByRole('list', { name: 'Agents in flight' }).getByRole('listitem');
-  await expect(overviewPages).toContainText('Agents 1–10 of 11');
-  await expect(cards).toHaveCount(10);
-  // Ten cards are taller than the frame's body: it scrolls inside itself,
-  // and the pager is stuck to the bottom of the screen rather than pushed
-  // off it.
-  const body = overview.locator('[data-table-body]');
-  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  const footerBottom = await overviewPages.evaluate((nav) => nav.getBoundingClientRect().bottom);
-  expect(footerBottom).toBeLessThanOrEqual(844);
-  const phoneFirstTop = await pagerTop();
-  await overviewPages.getByRole('link', { name: 'Next →' }).click();
-  await expect(overviewPages).toContainText('Agents 11–11 of 11');
-  // One card, its nine blank stand-ins hidden from assistive tech.
-  await expect(cards).toHaveCount(1);
-  expect(await pagerTop()).toBe(phoneFirstTop);
+  await expect(cardList.getByRole('listitem')).toHaveCount(10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true
+  );
 });

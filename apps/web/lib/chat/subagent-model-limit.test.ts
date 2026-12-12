@@ -28,7 +28,7 @@ const context = {
 
 beforeEach(() => checkTokenLimit.mockReset());
 
-describe('a sub-agent on another model', () => {
+describe('a helper bot on another model', () => {
   it('is refused when the person is over that model’s token limit, before the model is resolved', async () => {
     checkTokenLimit.mockResolvedValue({ period: 'week' });
     const resolve = jest.fn();

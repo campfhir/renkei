@@ -54,7 +54,7 @@ beforeEach(async () => {
 });
 
 describe('the organization queue', () => {
-  it('lists every live run oldest first, with its agent and owner', async () => {
+  it('lists every live run oldest first, with its bot and owner', async () => {
     const runs = await listOrgQueue({ limit: 50, offset: 0 });
     expect(
       runs.map((run) => [run.id, run.agentName, run.ownerEmail ?? run.ownerSubject, run.status])
@@ -82,7 +82,7 @@ describe('the organization queue', () => {
     expect(result).toEqual({
       halted: [id(11), id(12)],
       refused: [
-        { runId: id(13), error: 'This run already succeeded.' },
+        { runId: id(13), error: 'This task already succeeded.' },
         { runId: id(12), error: 'Not found.' },
         { runId: 'nope', error: 'Not found.' },
       ],

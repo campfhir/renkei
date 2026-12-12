@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, ICONS } from '@/components/icons';
+import BotFace from '@/components/bot-face';
 import { useFloating } from '@/lib/floating';
 import { chatClient } from '@/lib/chat/client';
 import type { AskableAgent } from '@/lib/chat/agent-ask-view';
@@ -49,6 +50,8 @@ export interface AddressRequest {
 export function useAgentMention({
   enabled,
   projectId,
+  chatId = null,
+  conversationWith = null,
   textareaRef,
   text,
   setText,
@@ -58,6 +61,10 @@ export function useAgentMention({
   /** Off in a code project's chat (its `@` completes paths) and wherever agents are not offered. */
   enabled: boolean;
   projectId: string | null;
+  /** The chat the box writes in: its own bots come first in the list. */
+  chatId?: string | null;
+  /** The bot this chat is a conversation with: each message is for it unless the chip is taken off. */
+  conversationWith?: AskableAgent | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
   setText: (text: string) => void;
@@ -85,13 +92,21 @@ export function useAgentMention({
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void chatClient.askableAgents(projectId).then((result) => {
+    void chatClient.askableAgents(projectId, chatId).then((result) => {
       if (live && result.data) dispatch({ type: 'agentsLoaded', agents: result.data.agents });
     });
     return () => {
       live = false;
     };
-  }, [enabled, projectId]);
+    // Read again when the chat's one bot changes: a reply may have brought it in.
+  }, [enabled, projectId, chatId, conversationWith?.id]);
+
+  // In a conversation with one bot the chip comes back after every send.
+  useEffect(() => {
+    if (enabled && conversationWith && !state.addressee && !state.optedOut) {
+      dispatch({ type: 'conversationWith', agent: conversationWith });
+    }
+  }, [enabled, conversationWith, state.addressee, state.optedOut]);
 
   const preferred = useRef<string | null>(null);
   useEffect(() => {
@@ -181,7 +196,7 @@ export function useAgentMention({
             ref={boxRef}
             role="listbox"
             id={listboxId}
-            aria-label="Agents you can ask"
+            aria-label="Bots you can ask"
             data-agent-mention
             style={{
               position: 'fixed',
@@ -195,11 +210,11 @@ export function useAgentMention({
             className={`${menuClass()} z-40 max-h-72 overflow-y-auto py-1 text-sm`}
           >
             <p className="px-3 pb-1 pt-0.5 text-[11px] text-gray-500">
-              Hand a task to an agent — it works in the background and replies here.
+              Hand a task to a bot — it works in the background and replies here.
             </p>
             {options.length === 0 ? (
               <p className="px-3 py-1.5 text-xs text-gray-500">
-                No agent matches “{state.mention?.query}”.
+                No bot matches “{state.mention?.query}”.
               </p>
             ) : (
               options.map((agent, index) => {
@@ -220,10 +235,7 @@ export function useAgentMention({
                         : 'text-gray-700 dark:text-gray-300'
                     }`}
                   >
-                    <Icon
-                      path={ICONS.agent}
-                      className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400"
-                    />
+                    <BotFace id={agent.id} name={agent.name} size="sm" className="mt-0.5" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{agent.name}</span>
                       {note ? (
@@ -269,9 +281,9 @@ export function useAgentMention({
           dispatch({ type: 'browseToggled' });
           textareaRef.current?.focus();
         }}
-        aria-label="Ask an agent"
+        aria-label="Ask a bot"
         aria-expanded={open}
-        title="Ask one of your agents — hand it a task and it replies here"
+        title="Ask one of your bots — hand it a task and it replies here"
         className={QUIET_BUTTON}
       >
         <Icon path={ICONS.agent} className="h-5 w-5" />

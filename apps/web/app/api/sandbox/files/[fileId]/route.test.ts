@@ -42,7 +42,7 @@ describe('opening a staged file', () => {
     expect(sbReadFile).toHaveBeenCalledWith({ subject: 'auth0|ada', scope: 'chat:c1' }, 'f1');
   });
 
-  it('reads an agent’s file under the person, on the instance the agent is served by', async () => {
+  it('reads a bot’s file under the person, on the instance the bot is served by', async () => {
     await open('?scope=chat%3Ac1&agent=a-1');
     expect(sbReadFile).toHaveBeenCalledWith(
       { subject: 'auth0|ada', scope: 'chat:c1', route: 'agent:a-1' },

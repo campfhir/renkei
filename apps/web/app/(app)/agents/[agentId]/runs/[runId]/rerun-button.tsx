@@ -55,10 +55,10 @@ export default function RerunButton({
         type="button"
         onClick={() => void rerun()}
         disabled={busy}
-        title="Start a new run on the same input, using the agent's current steps"
+        title="Start a new task on the same input, using the bot's current steps"
         className="rounded-md border border-gray-300 px-2 py-0.5 text-xs font-medium text-gray-700 hover:border-blue-500 hover:text-blue-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-400 dark:hover:text-blue-300"
       >
-        {busy ? 'Starting…' : '↻ Run again with current steps'}
+        {busy ? 'Starting…' : '↻ Do it again'}
       </button>
       {error ? <span className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
       {confirmMessage ? (

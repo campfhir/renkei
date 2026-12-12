@@ -79,6 +79,23 @@ export {
   type OpenError,
 } from './user-sealed';
 export {
+  openOrganizationKey,
+  joinOrganizationKey,
+  leaveOrganizationKey,
+  organizationKeyStatus,
+  sealForOrganization,
+  openForOrganization,
+  isOrganizationSealed,
+  ORGANIZATION_ENVELOPE_PREFIX,
+  ORGANIZATION_SUBJECT_PREFIX,
+  isOrganizationSubject,
+  type OrganizationKeyError,
+  type OrganizationKeyStatus,
+  type OpenedOrganizationKey,
+  type JoinOutcome,
+  type JoinError,
+} from './organization-key';
+export {
   legacyMasterAvailable,
   legacyManagedKek,
   legacySealForSubject,

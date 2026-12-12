@@ -110,7 +110,7 @@ export default function ActionableCards({
               href={`/agents/${item.agent_id}/runs/${item.run_id}`}
               className="text-blue-600 hover:underline dark:text-blue-400"
             >
-              View the paused run →
+              View the paused task →
             </Link>
           </p>
         ) : null}

@@ -71,16 +71,16 @@ export default function ResumeButton({
         type="button"
         onClick={() => setOpen((value) => !value)}
         disabled={busy || done}
-        title="Pick this run back up where it stopped — same run, same conversation, a fresh budget"
+        title="Pick this task back up where it stopped — same task, same conversation, a fresh budget"
         className="rounded-md border border-gray-300 px-2 py-0.5 text-xs font-medium text-gray-700 hover:border-blue-500 hover:text-blue-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-400 dark:hover:text-blue-300"
       >
-        {done ? 'Resuming…' : '↺ Resume this run'}
+        {done ? 'Resuming…' : '↺ Resume this task'}
       </button>
       {error ? <span className="text-xs text-red-600 dark:text-red-400">{error}</span> : null}
       {open && !done ? (
         <div className="basis-full rounded-lg border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-gray-900/40">
           <p className="mb-2 text-sm text-gray-700 dark:text-gray-300">
-            The agent picks up where it stopped, with everything it has found so far and a fresh
+            The bot picks up where it stopped, with everything it has found so far and a fresh
             budget of tool calls and time.
           </p>
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
@@ -111,7 +111,7 @@ export default function ResumeButton({
               disabled={busy}
               className={buttonClass('primary', 'sm')}
             >
-              {busy ? 'Resuming…' : 'Resume run'}
+              {busy ? 'Resuming…' : 'Resume task'}
             </button>
           </div>
         </div>

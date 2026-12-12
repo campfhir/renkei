@@ -69,10 +69,11 @@ export async function shareAgentsWith(
     const { agentId } = await created.json();
     const granted = await request.post(`${APP_BASE_URL}/api/agents/${agentId}/access`, {
       headers: sharer.headers,
-      data: { granteeSubject: grantee.subject },
+      // To manage it: the person opens the bot's own page from the notification.
+      data: { granteeSubject: grantee.subject, access: 'manage' },
     });
     expect(granted.status(), await granted.text()).toBe(200);
-    const headline = `${sharerName} shared the agent "${name}" with you`;
+    const headline = `${sharerName} shared the bot "${name}" with you`;
     shared.push({ agentId, headline });
     // One at a time, so the feed's order is the order shared.
     await expect

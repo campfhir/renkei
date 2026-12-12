@@ -59,6 +59,7 @@ const AGENT: StoredAgent = {
   canAskQuestions: false,
   allowedActions: [],
   connectorInstances: [],
+  teammates: [],
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',
   triggers: [],

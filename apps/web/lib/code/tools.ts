@@ -638,7 +638,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
         from,
         async close(context) {
           const notes = [
-            `The sub-agent worked in a worktree of its own on the branch ${branch}, started from ${from}. ` +
+            `The helper bot worked in a worktree of its own on the branch ${branch}, started from ${from}. ` +
               `None of its changes are in this checkout yet: bring them in with code_git_merge (action "start", ref "${branch}"), then push. ` +
               'If it committed nothing, there is nothing to merge.',
           ];
@@ -647,7 +647,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
           if (status.ok && status.val.changes) {
             const saved = await sbWorkspaceGitCommit(target, {
               id,
-              message: 'Work in progress a sub-agent left uncommitted',
+              message: 'Work in progress a helper bot left uncommitted',
               author: await authorOf(context),
             });
             if (saved.ok) {

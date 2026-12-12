@@ -71,13 +71,13 @@ export function addableAgents(state: ProjectTeamState): AskableAgent[] {
 
 /** The line under a member's name: whose it is, and whether this viewer can ask it. */
 export function memberNote(member: ProjectTeamMember): string {
-  const whose = member.ownerName === 'You' ? 'Your agent' : `${member.ownerName}’s agent`;
+  const whose = member.ownerName === 'You' ? 'Your bot' : `${member.ownerName}’s bot`;
   return member.canAsk ? whose : `${whose} · not shared with you, so you can’t ask it`;
 }
 
 /** What the card says while the team is empty. */
 export function emptyTeamText(canEdit: boolean): string {
   return canEdit
-    ? 'Add the agents that work on this project. Its chats offer them first: type @ in a chat, or let the chat suggest one, and the agent takes the task and replies in the chat.'
-    : 'No agents are on this project’s team yet.';
+    ? 'Add the bots that work on this project. Its chats offer them first: type @ in a chat, or let the chat suggest one, and the bot takes the task and replies in the chat.'
+    : 'No bots are on this project’s team yet.';
 }

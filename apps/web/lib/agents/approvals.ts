@@ -28,6 +28,8 @@
 
 import { getDataStore, type PendingCardRecord } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
+import { ORGANIZATION_BOT_SUBJECT } from '@renkei/agents';
+import { isOrganizationAdmin } from './organization-bots';
 import type { QueueProducer } from '@renkei/queue';
 import {
   MAX_QUESTION_ANSWER_CHARS,
@@ -71,9 +73,11 @@ export function batchProposalOf(suggestedAction: unknown): StagedAction[] {
  * The gate approvals waiting on this person, oldest first — the one that
  * has been waiting longest is the one about to time out.
  *
- * Owner-scoped by construction: the engine writes `owner_subject` = the
- * run's owner, so someone else's approval is not in this list and is not
- * decidable through `decideApproval` either.
+ * Scoped by construction: the engine writes `owner_subject` = whose
+ * decision it is (the run's owner; for the organization's bot the person
+ * who asked it, and `org:bots`, any admin's, when nobody did), so someone
+ * else's approval is not in this list and is not decidable through
+ * `decideApproval` either.
  */
 export async function listPendingApprovals(
   subject: string,
@@ -98,13 +102,45 @@ export async function listPendingApprovals(
   });
 }
 
-/** The undecided cards of one kind waiting on this person ('suggested' is the only undecided state). */
+/**
+ * The undecided cards of one kind waiting on this person ('suggested' is
+ * the only undecided state). An admin's include those of the
+ * organization's bots that nobody asked for (a schedule's): they wait on
+ * any admin, and whoever decides first has decided.
+ */
 async function pendingCards(
   subject: string,
   kind: 'approval' | 'question',
   options: { agentId?: string | undefined; limit?: number | undefined }
 ): Promise<PendingCardRecord[]> {
   if (options.agentId && !isUuid(options.agentId)) return [];
+  const own = await cardsOf(subject, kind, options);
+  const organization = await cardsOf(ORGANIZATION_BOT_SUBJECT, kind, options);
+  if (organization.length === 0 || !(await isOrganizationAdmin(subject))) return own;
+  const oldestFirst = [...own, ...organization].sort(
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.cardId.localeCompare(b.cardId)
+  );
+  return options.limit === undefined ? oldestFirst : oldestFirst.slice(0, options.limit);
+}
+
+/**
+ * A card this person may decide: their own, or for an admin one of the
+ * organization's. Anybody else's reads as missing.
+ */
+async function decidableCard(cardId: string, subject: string) {
+  if (!isUuid(cardId)) return null;
+  const store = getDataStore().agentRuns;
+  const own = await store.findCard(cardId, subject);
+  if (own) return own;
+  const organization = await store.findCard(cardId, ORGANIZATION_BOT_SUBJECT);
+  return organization && (await isOrganizationAdmin(subject)) ? organization : null;
+}
+
+async function cardsOf(
+  subject: string,
+  kind: 'approval' | 'question',
+  options: { agentId?: string | undefined; limit?: number | undefined }
+): Promise<PendingCardRecord[]> {
   return getDataStore().agentRuns.listPendingCards(subject, {
     kind,
     ...(options.agentId ? { agentId: options.agentId } : {}),
@@ -163,7 +199,7 @@ export async function decideApproval(
   // Owner-scoped: someone else's card reads as not-found, never as
   // forbidden — the same rule every agents read follows.
   const store = getDataStore().agentRuns;
-  const item = isUuid(input.cardId) ? await store.findCard(input.cardId, subject) : null;
+  const item = await decidableCard(input.cardId, subject);
   if (!item) return { outcome: 'not-found' };
   if (item.kind !== 'approval' || !item.runId) return { outcome: 'not-approval' };
   if (item.status !== 'suggested') return { outcome: 'already-decided', status: item.status };
@@ -256,7 +292,7 @@ export async function answerQuestion(
   input: { cardId: string; answers: unknown }
 ): Promise<AnswerQuestionResult> {
   const store = getDataStore().agentRuns;
-  const item = isUuid(input.cardId) ? await store.findCard(input.cardId, subject) : null;
+  const item = await decidableCard(input.cardId, subject);
   if (!item) return { outcome: 'not-found' };
   if (item.kind !== 'question' || !item.runId) return { outcome: 'not-question' };
   if (item.status !== 'suggested') return { outcome: 'already-decided', status: item.status };

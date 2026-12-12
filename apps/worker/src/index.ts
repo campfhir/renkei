@@ -160,7 +160,7 @@ async function main(): Promise<void> {
               createUploadSlotsSweep()
             ),
             schedulePeriodicSweep(
-              'agent trigger firings',
+              'bot trigger firings',
               'agentfirings/sweep',
               AGENT_FIRINGS_SWEEP_INTERVAL_MS,
               createAgentFiringsSweep()

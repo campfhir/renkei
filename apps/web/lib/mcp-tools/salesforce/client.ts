@@ -30,6 +30,7 @@ import { orgsOpenTo } from './open-orgs';
 import { salesforceScopeFor } from './scopes';
 import { readSalesforceMetadata } from '@renkei/provider-grants';
 import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds';
+import { withOrganizationConnections } from '@/lib/organization-accounts/salesforce';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { grantRefusalText, refusalTextOf } from '@/lib/grant-refusals';
 import { logger, secure } from '@/lib/logger';
@@ -64,6 +65,8 @@ export interface SalesforceCallContext extends CallerContext {
   subject?: string;
   /** The only orgs the caller's token may reach (MCPToolContext); absent = every one. */
   connectorInstances?: readonly string[];
+  /** Who a shared bot's task is for, when not `subject` (MCPToolContext). */
+  askedBy?: string | null;
 }
 
 /**
@@ -85,7 +88,17 @@ export async function resolveSalesforceAccess(
     { subject: context.subject, connectorInstances: context.connectorInstances },
     kind
   );
-  const connections = await listSalesforceConnections(context.subject, connectors, kind.provider);
+  const own = await listSalesforceConnections(context.subject, connectors, kind.provider);
+  // The organization's account stands in for an org the person has not
+  // connected themselves (lib/organization-accounts/salesforce.ts).
+  const connections =
+    kind.key === SALESFORCE_CRM_KIND.key
+      ? await withOrganizationConnections(
+          { subject: context.subject, askedBy: context.askedBy },
+          connectors,
+          own
+        )
+      : own;
   const choice = chooseConnection(
     connectors,
     connections,

@@ -10,7 +10,7 @@ const CHAT = '00000000-0000-4000-8000-00000000c4a7';
 
 useTestDataStore();
 
-describe('stopping a sub-agent', () => {
+describe('stopping a helper bot', () => {
   it('aborts the loop working here, and only that one', async () => {
     const mine = new AbortController();
     const other = new AbortController();

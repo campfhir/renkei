@@ -28,12 +28,12 @@ describe('the runs page window', () => {
   it('a full first page with more behind it shows 50 and offers Next but not Previous', () => {
     const window = pageWindow(runs(PAGE_SIZE + 1), 1);
     expect(window.rows).toHaveLength(PAGE_SIZE);
-    expect(window).toMatchObject({ hasPrevious: false, hasNext: true, range: 'Runs 1–50' });
+    expect(window).toMatchObject({ hasPrevious: false, hasNext: true, range: '1–50' });
   });
 
   it('the last page offers Previous only, and numbers its rows from where it starts', () => {
     const window = pageWindow(runs(7), 3);
-    expect(window).toMatchObject({ hasPrevious: true, hasNext: false, range: 'Runs 101–107' });
+    expect(window).toMatchObject({ hasPrevious: true, hasNext: false, range: '101–107' });
   });
 
   it('exactly one page of runs has no Next', () => {

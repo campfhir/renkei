@@ -63,7 +63,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     actorSubject: session.subject,
     action: 'settings.updated',
     targetKind: 'settings',
-    targetLabel: 'agent run retention',
+    targetLabel: 'bot run retention',
     details: { changed: { agentRunRetentionDays: days } },
   });
   return NextResponse.json({ agentRunRetentionDays: days });

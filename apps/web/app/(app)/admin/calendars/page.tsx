@@ -19,7 +19,7 @@ export default async function AdminCalendarsPage(): Promise<React.ReactNode> {
     <div className="max-w-3xl">
       <h1 className="mb-1 text-xl font-bold">Holiday calendars</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-        Named sets of blackout dates for agent schedules. A schedule that opts into a calendar skips
+        Named sets of blackout dates for bot schedules. A schedule that opts into a calendar skips
         or shifts runs that land on its dates, per that schedule&apos;s own policy. Changes apply
         from each schedule&apos;s next computation, not to runs already on the clock.
       </p>

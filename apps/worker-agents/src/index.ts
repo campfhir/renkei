@@ -90,7 +90,7 @@ async function main(): Promise<void> {
   const stopSweeps = [
     schedulePeriodicSweep(
       logger,
-      'agent schedules',
+      'bot schedules',
       'worker-agents/schedule',
       SCHEDULE_SWEEP_MS,
       createScheduleSweep(queue.producer)
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
     ),
     schedulePeriodicSweep(
       logger,
-      'agent run retention',
+      'bot run retention',
       'worker-agents/retention',
       RETENTION_SWEEP_MS,
       createRetentionSweep()
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     ),
     schedulePeriodicSweep(
       logger,
-      'agent notification retention',
+      'bot notification retention',
       'worker-agents/notification-retention',
       RETENTION_SWEEP_MS,
       createNotificationRetentionSweep()
@@ -146,7 +146,7 @@ async function main(): Promise<void> {
     // this is the bound on that. Idempotent like the run sweep.
     schedulePeriodicSweep(
       logger,
-      'agent usage retention',
+      'bot usage retention',
       'worker-agents/usage-retention',
       RETENTION_SWEEP_MS,
       createUsageRetentionSweep()
@@ -162,7 +162,7 @@ async function main(): Promise<void> {
     // for ever, and every by-run lookup in it slowed with it.
     schedulePeriodicSweep(
       logger,
-      'agent job retention',
+      'bot job retention',
       'worker-agents/job-retention',
       SETTLED_RETENTION_SWEEP_MS,
       createSettledRetentionSweep({
@@ -194,7 +194,7 @@ async function main(): Promise<void> {
     // prunes old ones. Both halves are idempotent.
     schedulePeriodicSweep(
       logger,
-      'agent drafts',
+      'bot drafts',
       'worker-agents/draft-sweep',
       DRAFT_SWEEP_INTERVAL_MS,
       createDraftSweep()
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
     // The optimization twin of the draft sweep — same two halves.
     schedulePeriodicSweep(
       logger,
-      'agent optimizations',
+      'bot optimizations',
       'worker-agents/optimization-sweep',
       OPTIMIZATION_SWEEP_INTERVAL_MS,
       createOptimizationSweep()

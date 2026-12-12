@@ -668,17 +668,17 @@ export default function UsageViewer({
       {report.byAgent.length > 0 && (
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
-            By agent
+            By bot
           </h2>
           <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
-            {report.scope === 'tenant' ? 'Every agent in this organization.' : 'Your own agents.'}{' '}
-            Open an agent for its full usage dashboard.
+            {report.scope === 'tenant' ? 'Every bot in this organization.' : 'Your own bots.'} Open
+            a bot for its full usage dashboard.
           </p>
           <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Agent</th>
+                  <th className="px-3 py-2 font-medium">Bot</th>
                   <th className="px-3 py-2 text-right font-medium">Calls</th>
                   <th className="px-3 py-2 text-right font-medium">Failed</th>
                   <th className="px-3 py-2 text-right font-medium">Tokens in</th>

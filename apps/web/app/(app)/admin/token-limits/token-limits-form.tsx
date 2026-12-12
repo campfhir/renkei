@@ -514,7 +514,7 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
         </div>
         <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
           {limitsAnything(view.policy)
-            ? 'What each person has used since the week and the month began, their agents included. An unlimited person is counted but never stopped; a boost adds to their limit until the period it was granted in resets.'
+            ? 'What each person has used since the week and the month began, their bots included. An unlimited person is counted but never stopped; a boost adds to their limit until the period it was granted in resets.'
             : 'No limits are set, so nobody is stopped. This is what each person has used since the week and the month began.'}
         </p>
         {state.personError && !state.boost && (

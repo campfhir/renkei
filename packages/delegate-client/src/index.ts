@@ -28,6 +28,8 @@ import type {
   RotateInput,
   SealScope,
   ShareKeyError,
+  JoinOutcome,
+  OrganizationKeyStatus,
 } from '@renkei/user-keys';
 import {
   DelegateTransport,
@@ -94,6 +96,8 @@ const KEYS_OP_ERRORS: readonly KeysOpError[] = [
 function keyOpError(error: DelegateCallError): KeyOpError {
   return KEY_OP_ERRORS.find((known) => known === error.type) ?? 'DELEGATE_ERROR';
 }
+
+const JOIN_OUTCOMES: readonly JoinOutcome[] = ['created', 'held', 'joined', 'waiting'];
 
 function keysOpError(error: DelegateCallError): KeysOpError {
   return KEYS_OP_ERRORS.find((known) => known === error.type) ?? 'DELEGATE_ERROR';
@@ -318,6 +322,39 @@ export class DelegateClient {
       held: count(answer.val.held),
       managed: count(answer.val.managed),
       own: count(answer.val.own),
+    });
+  }
+
+  // ── the organization's key ───────────────────────────────────────────────
+
+  /**
+   * An admin's sign-in: wrap the organization's key for them, making it
+   * when they are the first. `waiting` when no admin who holds it is
+   * delegated right now; their next sign-in asks again.
+   */
+  async joinOrganizationKey(subject: string): Promise<Result<JoinOutcome, KeysOpError>> {
+    const answer = await this.keys('org-key/join', { subject });
+    if (!answer.ok) return answer;
+    const outcome = JOIN_OUTCOMES.find((known) => known === answer.val.outcome);
+    return outcome ? ok(outcome) : err('DELEGATE_ERROR' as const);
+  }
+
+  /** A person who is not an admin holds no wrapping of the organization's key; true when one went. */
+  async leaveOrganizationKey(subject: string): Promise<Result<boolean, KeysOpError>> {
+    const answer = await this.keys('org-key/leave', { subject });
+    return answer.ok ? ok(answer.val.left === true) : answer;
+  }
+
+  /** Which admins hold the organization's key, and through which of them it opens now. */
+  async organizationKeyStatus(): Promise<Result<OrganizationKeyStatus, KeysOpError>> {
+    const answer = await this.keys('org-key/status', {}, READ);
+    if (!answer.ok) return answer;
+    const subjects = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+    return ok({
+      exists: answer.val.exists === true,
+      holders: subjects(answer.val.holders),
+      available: subjects(answer.val.available),
     });
   }
 

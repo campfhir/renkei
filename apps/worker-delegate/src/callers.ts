@@ -21,7 +21,8 @@
  *            is the credential.
  *
  * Never for a worker, whatever its list says: keys/enroll, keys/shred,
- * keys/rotate, keys/delegate, resource-key/share, resource-key/delete,
+ * keys/rotate, keys/delegate, org-key/join, org-key/leave (who is an admin
+ * is the web app's to say), resource-key/share, resource-key/delete,
  * grant/delete, oauth/exchange, and a write git ticket. A name that is not
  * here (a typo in DELEGATE_WORKER_API_KEYS) may run nothing.
  */
@@ -43,6 +44,8 @@ export const WEB_ONLY_OPS: ReadonlySet<string> = new Set([
   'keys/rotate',
   'keys/delegate',
   'keys/revoke-automation',
+  'org-key/join',
+  'org-key/leave',
   'resource-key/share',
   'resource-key/delete',
   'grant/delete',

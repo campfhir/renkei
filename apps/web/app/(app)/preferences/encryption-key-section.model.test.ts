@@ -82,18 +82,18 @@ describe('the section as it opens', () => {
   });
 });
 
-describe('your agents', () => {
+describe('your bots', () => {
   it('run until the window ends while a key service holds the automation key', () => {
     expect(automationOn(status())).toBe(true);
     expect(automationText(status())).toBe(
-      `Your agents can run until ${whenText('2026-07-01T12:00:00.000Z')}. Signing in extends this.`
+      `Your bots can run until ${whenText('2026-07-01T12:00:00.000Z')}. Signing in extends this.`
     );
   });
 
   it('are paused with no automation delegation or no end to the window', () => {
     for (const paused of [status({ automationInstances: [] }), status({ automationUntil: null })]) {
       expect(automationOn(paused)).toBe(false);
-      expect(automationText(paused)).toBe('Your agents are paused until your next sign-in.');
+      expect(automationText(paused)).toBe('Your bots are paused until your next sign-in.');
     }
   });
 
@@ -111,14 +111,14 @@ describe('your agents', () => {
     );
     expect(state.busy).toBe(false);
     expect(state.notice).toBe(
-      `Your agents can run until ${whenText(new Date(NOW + 7 * DAY).toISOString())}. Signing in extends this.`
+      `Your bots can run until ${whenText(new Date(NOW + 7 * DAY).toISOString())}. Signing in extends this.`
     );
   });
 
   it('a window on a device without the key is refused before anything is sent', () => {
     const state = fold([{ type: 'no-key', need: 'extend' }], without);
     expect(state.failure).toBe(
-      'This device does not hold your key, so it cannot extend your agents.'
+      'This device does not hold your key, so it cannot extend your bots.'
     );
     expect(state.busy).toBe(false);
   });
@@ -144,7 +144,7 @@ describe('your agents', () => {
   it('pausing says when they run again; a refused pause says why', () => {
     expect(
       fold([{ type: 'sent' }, { type: 'pause-answered', answer: { ok: true } }], holding).notice
-    ).toBe('Your agents are paused. They run again after your next sign-in.');
+    ).toBe('Your bots are paused. They run again after your next sign-in.');
     const refused = fold(
       [
         { type: 'sent' },

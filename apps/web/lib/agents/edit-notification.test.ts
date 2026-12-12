@@ -180,7 +180,7 @@ describe('notifyAgentEdited', () => {
     expect(String(sendNoteToSelf.mock.calls[0][0])).toContain('Sunday Sweep');
   });
 
-  it("lets the agent's own override reach a channel the general preference has off", async () => {
+  it("lets the bot's own override reach a channel the general preference has off", async () => {
     mockGetNotificationPrefs.mockResolvedValue(
       prefs(
         { app: false, email: false, webex: false },

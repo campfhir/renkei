@@ -52,7 +52,7 @@ export function agentMarkdown(agent: AgentExportInput): string {
       ? agent.triggers.map(
           (trigger) => `- ${triggerSummary(trigger.draft)}${trigger.enabled ? '' : ' (off)'}`
         )
-      : ['- none (runs only when started by hand)']),
+      : ['- none (works when asked in a chat or started by hand)']),
     '',
     '## Tools',
     '',
@@ -80,7 +80,7 @@ export function agentMarkdown(agent: AgentExportInput): string {
     '## Definition (machine-readable)',
     '',
     'The fenced block below is the exact stored definition. Paste this whole document',
-    'into Import on the agents page (or pass the JSON to agent_create) to recreate the agent.',
+    'into Import on the bots page (or pass the JSON to agent_create) to recreate the bot.',
     '',
     fencedDefinition(agent),
     '',

@@ -657,7 +657,7 @@ export function removalView(state: ModelFormsState): RemovalView | null {
           : null,
         usage.projects > 0 ? counted(usage.projects, 'project') : null,
         usage.chats > 0 ? counted(usage.chats, 'chat') : null,
-        usage.agents > 0 ? counted(usage.agents, 'agent') : null,
+        usage.agents > 0 ? counted(usage.agents, 'bot') : null,
       ].filter((part) => part !== null)
     : [];
   const people = usage ? counted(usage.people, 'person').replace('persons', 'people') : '';

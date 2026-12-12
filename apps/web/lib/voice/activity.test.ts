@@ -9,10 +9,19 @@ import { spokenActivity, spokenAsk } from './activity';
 describe('spokenActivity', () => {
   it('turns a connector tool into what it is doing, naming the connector', () => {
     expect(spokenActivity('jira_search_issues')).toBe('Searching Jira issues');
-    expect(spokenActivity('chat_delegate')).toBe('Handing a task to a sub-agent');
+    expect(spokenActivity('chat_delegate')).toBe('Handing a task to a helper bot');
     expect(spokenActivity('outlook_find_meeting_times')).toBe('Finding Outlook meeting times');
     expect(spokenActivity('confluence_create_page')).toBe('Creating Confluence page');
     expect(spokenActivity('jsm_ops_list_alerts')).toBe('Listing Jira operations alerts');
+  });
+
+  it('says a bot’s work as tasks, never as runs', () => {
+    expect(spokenActivity('agent_run_now')).toBe('Starting a task for a bot');
+    expect(spokenActivity('agent_runs_list')).toBe('Looking through a bot’s tasks');
+    expect(spokenActivity('chat_ask_agent')).toBe('Asking a bot');
+    expect(spokenActivity('chat_add_bot')).toBe('Adding a bot to the chat');
+    expect(spokenAsk('agent_run_resume')).toBe('pick a task back up');
+    expect(spokenAsk('agent_run_cancel')).toBe('cancel a task');
   });
 
   it('drops the preview and confirm suffixes', () => {

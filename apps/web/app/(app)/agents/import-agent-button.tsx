@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * "Import" beside "New agent": paste a document exported by the agent
- * page's "Copy as Markdown" and get it back as a NEW, disabled agent —
- * the definition block does the round trip, the server re-validates
- * through the same save path as every other create.
+ * "Import" beside "New bot", a quiet second way in: paste a document
+ * exported by a bot page's "Copy as Markdown" and get it back as a NEW bot
+ * that is off — the definition block does the round trip, the server
+ * re-validates through the same save path as every other create.
  */
 
 import { useState } from 'react';
@@ -58,23 +58,23 @@ export default function ImportAgentButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${buttonClass('secondary', 'lg')} shrink-0`}
+        className={`${buttonClass('quiet', 'lg')} shrink-0`}
         {...importAnchor}
       >
         Import
       </button>
       {open ? (
-        <Modal title="Import an agent" size="lg" dismissible={!busy} onClose={() => setOpen(false)}>
+        <Modal title="Import a bot" size="lg" dismissible={!busy} onClose={() => setOpen(false)}>
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Paste a document exported with “Copy as Markdown”. The definition block at its end is
-            what imports — the agent is created off, under a new name if the old one is taken, for
-            you to review and turn on.
+            what imports — the bot is created off, under a new name if the old one is taken, for you
+            to review and turn on.
           </p>
           <textarea
             value={markdown}
             onChange={(event) => setMarkdown(event.target.value)}
             rows={12}
-            placeholder="# My agent … ```json renkei-agent … ```"
+            placeholder="# My bot … ```json renkei-agent … ```"
             className="mt-3 w-full rounded-md border border-gray-300 bg-white p-2 font-mono text-xs dark:border-gray-700 dark:bg-gray-900"
           />
           {error ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}

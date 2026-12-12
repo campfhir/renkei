@@ -28,19 +28,19 @@ export const BUILTIN_VARIABLES: VariableDescriptor[] = [
   {
     name: 'user.name',
     label: 'Your name',
-    description: "The agent owner's display name.",
+    description: "The bot owner's display name.",
     source: 'builtin',
   },
   {
     name: 'user.email',
     label: 'Your email address',
-    description: "The agent owner's email address.",
+    description: "The bot owner's email address.",
     source: 'builtin',
   },
   {
     name: 'today',
     label: "Today's date",
-    description: 'The date the agent runs, e.g. 2026-08-16.',
+    description: 'The date the bot runs, e.g. 2026-08-16.',
     source: 'builtin',
   },
 ];

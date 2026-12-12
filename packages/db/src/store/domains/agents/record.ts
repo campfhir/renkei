@@ -1,6 +1,22 @@
 import type { Selectable } from 'kysely';
 import type { AgentTriggers, Agents } from '../../../db.types';
-import type { AgentDefinitionValues, AgentRecord, AgentTriggerRecord } from './types';
+import type {
+  AgentDefinitionValues,
+  AgentGrantAccess,
+  AgentGrantChanges,
+  AgentRecord,
+  AgentTriggerRecord,
+} from './types';
+
+/** A grant's `access` column as its type; anything else reads as the narrower kind. */
+export function grantAccess(value: string): AgentGrantAccess {
+  return value === 'manage' ? 'manage' : 'ask';
+}
+
+/** A grant's `changes` column as its type; anything else reads as waiting for the owner. */
+export function grantChanges(value: string): AgentGrantChanges {
+  return value === 'deny' || value === 'allow' ? value : 'ask';
+}
 
 export function triggerFromRow(row: Selectable<AgentTriggers>): AgentTriggerRecord {
   return {
@@ -35,13 +51,14 @@ export function agentFromRow(row: Selectable<Agents>, triggers: AgentTriggerReco
     canAskQuestions: row.can_ask_questions,
     allowedActions: actionNames(row.allowed_actions),
     connectorInstances: actionNames(row.connector_instances),
+    teammates: actionNames(row.teammates),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     triggers,
   };
 }
 
-/** A stored list of names (allowed actions, connector instances), whatever jsonb hands back: strings only, sorted, unique. */
+/** A stored list of names (allowed actions, connector instances, teammates' ids), whatever jsonb hands back: strings only, sorted, unique. */
 export function actionNames(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return [...new Set(raw.filter((entry): entry is string => typeof entry === 'string'))].sort();
@@ -59,6 +76,7 @@ export function definitionColumns(values: AgentDefinitionValues) {
     can_ask_questions: values.canAskQuestions,
     allowed_actions: JSON.stringify([...new Set(values.allowedActions)].sort()),
     connector_instances: JSON.stringify([...new Set(values.connectorInstances ?? [])].sort()),
+    teammates: JSON.stringify([...new Set(values.teammates ?? [])].sort()),
   };
 }
 

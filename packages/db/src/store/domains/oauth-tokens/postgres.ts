@@ -14,6 +14,7 @@ export function accessTokenFromRow(row: Selectable<OauthAccessTokens>): OAuthAcc
     toolNames: row.tool_names ?? null,
     sandboxScope: row.sandbox_scope ?? null,
     connectorInstances: row.connector_instances ?? null,
+    askedBy: row.asked_by ?? null,
     expiresAt: new Date(row.expires_at),
   };
 }

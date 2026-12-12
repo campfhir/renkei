@@ -12,10 +12,11 @@ const agent = (id: string, name: string, extra: Partial<AskableAgent> = {}): Ask
   description: null,
   ownerName: null,
   onTeam: false,
+  inChat: false,
   ...extra,
 });
 
-describe('where a task handed to an agent stands', () => {
+describe('where a task handed to a bot stands', () => {
   it('a queued, running or waiting run is live; an ended one is not', () => {
     expect(askPhaseOf('queued', null, 'Triage').phase).toBe('queued');
     expect(askPhaseOf('running', null, 'Triage')).toEqual({
@@ -35,6 +36,21 @@ describe('where a task handed to an agent stands', () => {
     );
   });
 
+  it('a waiting task names who it waits for: the owner by name, or "you" to the owner', () => {
+    expect(askPhaseOf('waiting', null, 'Triage', 'Ada Lovelace').status).toBe(
+      'Waiting for Ada Lovelace to approve or answer Triage'
+    );
+    expect(askPhaseOf('waiting', null, 'Triage', 'you').status).toBe(
+      'Waiting for you to approve or answer Triage'
+    );
+    expect(askPhaseOf('waiting', 'needs-sign-in', 'Triage', 'Ada Lovelace').status).toBe(
+      'Paused until Ada Lovelace signs in again'
+    );
+    expect(askPhaseOf('waiting', 'needs-sign-in', 'Triage', 'you').status).toBe(
+      'Paused until you sign in again'
+    );
+  });
+
   it('nothing to do, a failure and a stop each read as themselves', () => {
     expect(askPhaseOf('stopped', null, 'Triage').phase).toBe('nothing');
     expect(askPhaseOf('failed', 'model', 'Triage').phase).toBe('failed');
@@ -42,7 +58,7 @@ describe('where a task handed to an agent stands', () => {
   });
 });
 
-describe('what the agent answered', () => {
+describe('what the bot answered', () => {
   it('the finishing turn’s result, which the run was told is its reply', () => {
     expect(
       replyOfAttempts([
@@ -58,8 +74,8 @@ describe('what the agent answered', () => {
   });
 });
 
-describe('the order agents are offered in', () => {
-  it('the team in the order it was put together, then own agents, then shared, each by name', () => {
+describe('the order bots are offered in', () => {
+  it('the team in the order it was put together, then own bots, then shared, each by name', () => {
     const ordered = orderAskable([
       agent('1', 'Zed'),
       agent('2', 'Shared', { ownerName: 'Ada' }),

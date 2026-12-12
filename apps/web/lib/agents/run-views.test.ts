@@ -6,13 +6,13 @@ const NOW = Date.parse('2026-11-09T12:00:00Z');
 describe('the run list’s quick filters', () => {
   it('offers the meta statuses beside the plain ones, in tab order', () => {
     expect(RUN_VIEWS.map(runViewLabel)).toEqual([
-      'Succeeded',
+      'Done',
       'Failed',
-      'Skipped',
+      'Nothing to do',
       'Waiting for you',
       'Paused: sign in',
-      'Running',
-      'Queued',
+      'Working',
+      'Up next',
       'Stuck',
       'Canceled',
       'Halted',

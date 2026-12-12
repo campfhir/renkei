@@ -14,7 +14,8 @@ import { NextResponse } from 'next/server';
 import { delegateClient } from '@renkei/delegate-client';
 import { agentJobsQueue } from '@renkei/queue';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { resumeRunsNeedingSignIn } from '@/lib/agents/needs-sign-in';
+import { resumeOrganizationRuns, resumeRunsNeedingSignIn } from '@/lib/agents/needs-sign-in';
+import { syncOrganizationKey } from '@/lib/keys/organization-key';
 import { recordAuditEvent } from '@/lib/audit-events';
 import {
   AUTOMATION_WINDOW_DEFAULT_DAYS,
@@ -98,7 +99,9 @@ export async function POST(request: NextRequest): Promise<Response> {
     }
   }
   await setAutomationDays(session.subject, days);
+  const organizationKey = await syncOrganizationKey(session);
   await resumeRunsNeedingSignIn(agentJobsQueue().producer, session.subject);
+  await resumeOrganizationRuns(agentJobsQueue().producer, organizationKey);
   recordAuditEvent({ actorSubject: session.subject, action: 'encryption-key.enrolled' });
   return NextResponse.json({ version: enrolled.val.version, migrated: enrolled.val.migrated });
 }

@@ -98,7 +98,8 @@ export async function settleLinkedTask(
       {
         status: outcome.isError ? 'failed' : 'completed',
         result:
-          report || (outcome.isError ? 'The sub-agent failed.' : 'The sub-agent reported nothing.'),
+          report ||
+          (outcome.isError ? 'The helper bot failed.' : 'The helper bot reported nothing.'),
       },
       new Date()
     );
@@ -158,7 +159,7 @@ export function startInBackground(
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      await settleLinkedTask(context, taskId, errorResult('The sub-agent stopped unexpectedly.'));
+      await settleLinkedTask(context, taskId, errorResult('The helper bot stopped unexpectedly.'));
     })
     .catch(() => {})
     .finally(() => {
@@ -167,7 +168,7 @@ export function startInBackground(
       release();
     });
   return textResult(
-    `Started a background sub-agent on ${taskRef(linked)} “${linked.title}”. It completes the task when it reports. ` +
+    `Started a background helper bot on ${taskRef(linked)} “${linked.title}”. It completes the task when it reports. ` +
       'Carry on with other work, or call chat_task_wait to suspend until it finishes.',
     { taskId }
   );

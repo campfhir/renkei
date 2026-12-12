@@ -145,7 +145,7 @@ export function statTiles(report: OrgUsageReport): StatTile[] {
     {
       label: 'Tokens',
       value: formatTokens(totalTokens),
-      hint: `${formatTokens(tokens.agents.input + tokens.agents.output)} in agents`,
+      hint: `${formatTokens(tokens.agents.input + tokens.agents.output)} in bots`,
     },
     report.subject !== null
       ? {
@@ -153,7 +153,7 @@ export function statTiles(report: OrgUsageReport): StatTile[] {
           value: `${count(active.active)} / ${count(active.total)}`,
           hint:
             active.active > 0
-              ? `${hourly ? 'hours' : 'days'} with a token, a run or a tool call`
+              ? `${hourly ? 'hours' : 'days'} with a token, a task or a tool call`
               : `nothing in this period`,
         }
       : {
@@ -162,7 +162,7 @@ export function statTiles(report: OrgUsageReport): StatTile[] {
           hint: `${activeUserPercent(activity.activeUsers, activity.totalUsers)}% used at least one token`,
         },
     {
-      label: 'Agent runs',
+      label: 'Bot runs',
       value: count(activity.runs),
       hint:
         activity.failures > 0
@@ -208,8 +208,8 @@ export function topUsersBoard(report: Pick<OrgUsageReport, 'topUsers' | 'selecte
 export function topUsersHint(state: UsageViewerState): string {
   const { report, includeAgents } = state;
   const counts = includeAgents
-    ? 'Chat, chat-project, code-project and agent tokens combined.'
-    : 'Chat, chat-project and code-project tokens — toggle above to fold in their agents.';
+    ? 'Chat, chat-project, code-project and bot tokens combined.'
+    : 'Chat, chat-project and code-project tokens — toggle above to fold in their bots.';
   if (report.subject !== null && report.selectedUser === null) {
     return `${personName(report)} spent no tokens in this period. ${counts}`;
   }

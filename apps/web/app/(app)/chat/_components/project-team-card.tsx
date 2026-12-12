@@ -45,13 +45,13 @@ export default function ProjectTeamCard({
     dispatch({ type: 'changePressed', agentId });
     const result = await chatClient.addToProjectTeam(projectId, agentId);
     if (result.data?.team && !result.error) dispatch({ type: 'changed', team: result.data.team });
-    else dispatch({ type: 'refused', message: result.error ?? 'The agent was not added.' });
+    else dispatch({ type: 'refused', message: result.error ?? 'The bot was not added.' });
   };
   const remove = async (agentId: string) => {
     dispatch({ type: 'changePressed', agentId });
     const result = await chatClient.removeFromProjectTeam(projectId, agentId);
     if (result.data?.team && !result.error) dispatch({ type: 'changed', team: result.data.team });
-    else dispatch({ type: 'refused', message: result.error ?? 'The agent was not taken off.' });
+    else dispatch({ type: 'refused', message: result.error ?? 'The bot was not taken off.' });
   };
 
   const addable = addableAgents(state);
@@ -69,19 +69,19 @@ export default function ProjectTeamCard({
             className={`${buttonClass('secondary', 'sm')} flex items-center gap-1`}
           >
             <Icon path={ICONS.plus} className="h-3.5 w-3.5" />
-            Add an agent
+            Add a bot
           </button>
         ) : null}
       </div>
       {state.picking ? (
         <div className="mb-3 rounded-md border border-gray-200 p-2 dark:border-gray-800">
           {state.candidates === null ? (
-            <p className="text-xs text-gray-500">Loading your agents…</p>
+            <p className="text-xs text-gray-500">Loading your bots…</p>
           ) : addable.length === 0 ? (
             <p className="text-xs text-gray-500">
               {state.candidates.length === 0 ? (
                 <>
-                  You have no agents to add yet.{' '}
+                  You have no bots to add yet.{' '}
                   <Link
                     href="/agents/new"
                     className="text-indigo-600 hover:underline dark:text-indigo-400"
@@ -91,11 +91,11 @@ export default function ProjectTeamCard({
                   .
                 </>
               ) : (
-                'Every agent you can ask is already on this team.'
+                'Every bot you can ask is already on this team.'
               )}
             </p>
           ) : (
-            <ul className="space-y-1" aria-label="Agents you can add">
+            <ul className="space-y-1" aria-label="Bots you can add">
               {addable.map((agent) => (
                 <li key={agent.id} className="flex items-center gap-2 text-sm">
                   <Icon path={ICONS.agent} className="h-4 w-4 shrink-0 text-indigo-500" />
@@ -123,7 +123,7 @@ export default function ProjectTeamCard({
       {state.team === null ? null : state.team.length === 0 ? (
         <p className="text-sm text-gray-500">{emptyTeamText(canEdit)}</p>
       ) : (
-        <ul className="space-y-2" aria-label="Agents on this project">
+        <ul className="space-y-2" aria-label="Bots on this project">
           {state.team.map((member) => (
             <li key={member.agentId} className="flex items-start gap-2 text-sm">
               <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-900/60 dark:text-indigo-300">

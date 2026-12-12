@@ -22,7 +22,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
   const kind = kindOf(request.nextUrl.searchParams.get('kind'));
-  if (!kind) return jsonError(400, 'invalid-kind', "Expected kind 'agents' or 'code'");
+  if (!kind) return jsonError(400, 'invalid-kind', "Expected kind 'bots' or 'code'");
   return NextResponse.json(
     await getHighRiskPrefs(ready.context.session.subject, kind, { fresh: true })
   );
@@ -37,7 +37,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
     return jsonError(
       400,
       'invalid-high-risk',
-      "Expected kind 'agents' or 'code', marked: string[] and unmarked: string[]"
+      "Expected kind 'bots' or 'code', marked: string[] and unmarked: string[]"
     );
   }
   const written = await setHighRiskPrefs(ready.context.session.subject, kind, {

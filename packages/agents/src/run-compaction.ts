@@ -34,10 +34,10 @@ const FOLD_RESULT_CHARS = 4_000;
 const FOLD_TEXT_CHARS = 4_000;
 
 export const RUN_COMPACTION_SYSTEM = [
-  'You keep the working notes of an autonomous agent run whose conversation has grown too long',
+  'You keep the working notes of an autonomous bot run whose conversation has grown too long',
   'for its model. You are given the notes so far (possibly none) and the next stretch of the',
-  "run's transcript: the agent's own words, the tools it called with their arguments, and what",
-  'came back. Rewrite the notes so the agent can carry on from them alone, with no other record',
+  "run's transcript: the bot's own words, the tools it called with their arguments, and what",
+  'came back. Rewrite the notes so the bot can carry on from them alone, with no other record',
   'of these turns. Keep, in this order, under short headings:',
   '- Progress: what has been done toward the goal, and what is still to do (the next steps).',
   '- Facts found: every identifier, name, number, date, URL and short quote the rest of the',
@@ -77,11 +77,11 @@ function isToolUse(
 /** One turn as transcript text for the summarizer. */
 export function renderTurnForFold(turn: FoldTurn): string {
   const lines: string[] = [`## Turn ${turn.attempt}`];
-  if (turn.opening) lines.push(`Note to the agent: ${clip(turn.opening, FOLD_TEXT_CHARS)}`);
+  if (turn.opening) lines.push(`Note to the bot: ${clip(turn.opening, FOLD_TEXT_CHARS)}`);
   const results = new Map((turn.results ?? []).map((result) => [result.toolUseId, result]));
   for (const block of turn.assistant ?? []) {
     if (isText(block) && block.text.trim()) {
-      lines.push(`Agent: ${clip(block.text.trim(), FOLD_TEXT_CHARS)}`);
+      lines.push(`Bot: ${clip(block.text.trim(), FOLD_TEXT_CHARS)}`);
     } else if (isToolUse(block)) {
       lines.push(
         `Called ${block.name}(${clip(JSON.stringify(block.input ?? {}), FOLD_INPUT_CHARS)})`

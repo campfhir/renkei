@@ -19,6 +19,13 @@
  *   (worker-agents' chat-ask-notification.ts).
  * - A chat project names a team (chat_project_agents): its chats offer
  *   those agents first. Anyone may still ask any agent they could run.
+ * - A chat has members (chat_members): the bots added to it. Asking a bot
+ *   puts it in the chat; the chat's model hands work to members freely
+ *   and must ask the person before bringing in anyone else
+ *   (agent-ask-tool.ts). A bot at work may hand part of its task to
+ *   another member (worker-agents' hand-off tool); that is kept as an ask
+ *   of its own, tied to the run that handed it on, and read back under
+ *   it (readAsk's `handoffs`).
  */
 
 import { getDataStore, type ChatAgentAskRecord } from '@renkei/db';
@@ -26,19 +33,22 @@ import { agentJobsQueue } from '@renkei/queue';
 import { agentDefinitionOf } from '@renkei/agents';
 import { createAgentRun } from '@renkei/agents/runs';
 import { listAgents } from '@/lib/agents/store';
-import { listAgentsSharedWith, resolveAgentAccess } from '@/lib/agents/access-grants';
+import { listAgentsSharedWith, resolveAgentUse } from '@/lib/agents/access-grants';
 import { getRunForOwner } from '@/lib/agents/runs-view';
 import { getIdentityDisplay } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { whichAgent, whoIs, whichAgentOf } from '@/lib/log-actor';
 import { isUuid } from '@/lib/uuid';
 import {
+  CHAT_ADD_BOT_TOOL,
   CHAT_ASK_AGENT_TOOL,
+  CHAT_LIST_BOTS_TOOL,
   askPhaseOf,
   orderAskable,
   replyOfAttempts,
   type AgentAskView,
   type AskableAgent,
+  type ChatMember,
   type ProjectTeamMember,
 } from './agent-ask-view';
 
@@ -49,16 +59,22 @@ const EARLIER_MAX_CHARS = 6_000;
 /** How many earlier exchanges with the same agent a new ask carries. */
 const EARLIER_ASKS = 3;
 
-/** The agents this person may ask from a chat (in `projectId`, its team first). */
+/**
+ * The agents this person may ask from a chat: those already in `chatId`
+ * first, then `projectId`'s team, then the rest.
+ */
 export async function listAskableAgents(
   subject: string,
-  projectId: string | null
+  projectId: string | null,
+  chatId: string | null = null
 ): Promise<AskableAgent[]> {
-  const [own, shared, team] = await Promise.all([
+  const [own, shared, team, members] = await Promise.all([
     listAgents(subject),
     listAgentsSharedWith(subject),
     projectId ? getDataStore().chatAgents.listProjectAgents(projectId) : Promise.resolve([]),
+    chatId ? getDataStore().chatAgents.listMembers(chatId) : Promise.resolve([]),
   ]);
+  const inChat = new Set(members.map((member) => member.agentId));
   const teamOrder = new Map(team.map((member, index) => [member.agentId, index]));
   const askable: AskableAgent[] = [
     ...own
@@ -69,6 +85,7 @@ export async function listAskableAgents(
         description: agent.description,
         ownerName: null,
         onTeam: teamOrder.has(agent.id),
+        inChat: inChat.has(agent.id),
       })),
     ...shared
       .filter((listing) => listing.agent.enabled)
@@ -78,6 +95,7 @@ export async function listAskableAgents(
         description: listing.agent.description,
         ownerName: listing.ownerName ?? listing.ownerEmail ?? 'someone else',
         onTeam: teamOrder.has(listing.agent.id),
+        inChat: inChat.has(listing.agent.id),
       })),
   ];
   // The team in the order it was put together; orderAskable keeps it.
@@ -86,8 +104,7 @@ export async function listAskableAgents(
 }
 
 export type AskAgentOutcome =
-  | { ok: true; runId: string; agentName: string }
-  | { ok: false; message: string };
+  { ok: true; runId: string; agentName: string } | { ok: false; message: string };
 
 /**
  * Hand an agent a task from a chat: start its run and keep the ask.
@@ -102,21 +119,19 @@ export async function askAgent(input: {
   message: string;
 }): Promise<AskAgentOutcome> {
   const message = input.message.trim();
-  if (!message) return { ok: false, message: 'Say what you want the agent to do.' };
+  if (!message) return { ok: false, message: 'Say what you want the bot to do.' };
   if (message.length > ASK_TASK_MAX_CHARS) {
     return {
       ok: false,
-      message: `That task is ${message.length.toLocaleString()} characters; keep it under ${ASK_TASK_MAX_CHARS.toLocaleString()} — summarize, and leave out what the agent can look up itself.`,
+      message: `That task is ${message.length.toLocaleString()} characters; keep it under ${ASK_TASK_MAX_CHARS.toLocaleString()} — summarize, and leave out what the bot can look up itself.`,
     };
   }
-  const access = isUuid(input.agentId)
-    ? await resolveAgentAccess(input.subject, input.agentId)
-    : null;
+  const access = isUuid(input.agentId) ? await resolveAgentUse(input.subject, input.agentId) : null;
   if (!access) {
     return {
       ok: false,
       message:
-        'No agent with that id is available to this person. Use an id from the agents listed in your instructions.',
+        'No bot with that id is available to this person. Use an id from the bots listed in your instructions.',
     };
   }
   if (!access.agent.enabled) {
@@ -127,7 +142,7 @@ export async function askAgent(input: {
   }
   const store = getDataStore();
   const agent = await store.agents.find(input.agentId);
-  if (!agent) return { ok: false, message: 'That agent no longer exists.' };
+  if (!agent) return { ok: false, message: 'That bot no longer exists.' };
 
   const [person, earlier] = await Promise.all([
     getIdentityDisplay(input.subject),
@@ -199,13 +214,54 @@ export async function askAgent(input: {
   return { ok: true, runId: result.val.runId, agentName: agent.name };
 }
 
-/** One ask, read: the run's state and, once it has one, the agent's reply. */
-export async function readAsk(ask: ChatAgentAskRecord): Promise<AgentAskView | null> {
-  const found = await getDataStore().agents.find(ask.agentId);
+/** The call id the worker keeps a hand-off under when its answer goes back to the bot (worker-agents teammates.ts). */
+const HANDBACK_CALL = 'handback:';
+
+/**
+ * One ask, read: the run's state and, once it has one, the agent's reply,
+ * with what it handed on to other bots in the chat (one level: a
+ * hand-off's own hand-offs show on its own card's run, not here).
+ */
+export async function readAsk(
+  ask: ChatAgentAskRecord,
+  /** Who is looking: a waiting task names its owner to them, and only who may open the task gets its page. */
+  viewer: string,
+  withHandoffs = true,
+  /** For a hand-off: the bot that handed the task over. */
+  handedBy: string | null = null
+): Promise<AgentAskView | null> {
+  const store = getDataStore();
+  const found = await store.agents.find(ask.agentId);
   if (!found) return null;
   const run = await getRunForOwner(found.ownerSubject, ask.agentId, ask.runId);
   if (!run) return null;
-  const { phase, status } = askPhaseOf(run.status, run.errorKind, found.name);
+  const viewerIsOwner = found.ownerSubject === viewer;
+  const owner = viewerIsOwner ? null : await getIdentityDisplay(found.ownerSubject);
+  const read = askPhaseOf(
+    run.status,
+    run.errorKind,
+    found.name,
+    viewerIsOwner ? 'you' : (owner?.displayName ?? owner?.email ?? null)
+  );
+  // The task's page is the owner's view of it: theirs, and a manager's.
+  const mayOpen =
+    viewerIsOwner || (await store.agents.findActiveGrant(ask.agentId, viewer))?.access === 'manage';
+  const phase = read.phase;
+  // A hand-off whose answer went back to the bot that asked (the worker
+  // keeps it under a `handback:` call) says who it answered.
+  const status =
+    handedBy && phase === 'replied' && ask.toolUseId.startsWith(HANDBACK_CALL)
+      ? `${found.name} answered ${handedBy}`
+      : read.status;
+  const handoffs = withHandoffs
+    ? (
+        await Promise.all(
+          (await store.chatAgents.listHandoffs(ask.runId)).map((handoff) =>
+            readAsk(handoff, viewer, false, found.name)
+          )
+        )
+      ).flatMap((view) => (view ? [view] : []))
+    : [];
   return {
     runId: ask.runId,
     agentId: ask.agentId,
@@ -213,19 +269,21 @@ export async function readAsk(ask: ChatAgentAskRecord): Promise<AgentAskView | n
     phase,
     status,
     reply: replyOfAttempts(run.attempts),
-    runPath: `/agents/${ask.agentId}/runs/${ask.runId}`,
+    runPath: mayOpen ? `/agents/${ask.agentId}/runs/${ask.runId}` : null,
     askedAt: ask.createdAt.toISOString(),
     finishedAt: run.finishedAt,
+    handoffs,
   };
 }
 
 /** The ask a call in this chat's thread made, read; null when there is none. */
 export async function readAskByCall(
   chatId: string,
-  toolUseId: string
+  toolUseId: string,
+  viewer: string
 ): Promise<AgentAskView | null> {
   const ask = await getDataStore().chatAgents.findAskByCall(chatId, toolUseId);
-  return ask ? readAsk(ask) : null;
+  return ask ? readAsk(ask, viewer) : null;
 }
 
 /** What `agentId` was asked and answered earlier in this chat, oldest first, for a new ask. */
@@ -279,47 +337,157 @@ export async function agentAsksBrief(input: {
   addressedAgentId: string | null;
 }): Promise<{ brief: string; addressedAgentId: string | null } | null> {
   const [agents, asks] = await Promise.all([
-    listAskableAgents(input.subject, input.projectId),
+    listAskableAgents(input.subject, input.projectId, input.chatId),
     getDataStore().chatAgents.listAsks(input.chatId),
   ]);
-  const views = (await Promise.all(asks.slice(-BRIEF_ASKS).map(readAsk))).flatMap((view) =>
-    view ? [view] : []
-  );
+  // A bot's hand-off to a teammate is reported under the bot that made it.
+  const views = (
+    await Promise.all(
+      asks
+        .filter((ask) => ask.askedByRunId === null)
+        .slice(-BRIEF_ASKS)
+        .map((ask) => readAsk(ask, input.subject))
+    )
+  ).flatMap((view) => (view ? [view] : []));
   if (agents.length === 0 && views.length === 0) return null;
   const sections: string[] = [
-    `Agents: the person has agents — colleagues who each know an area, work in the background with their own tools and approvals, and answer when done. Hand one a task with ${CHAT_ASK_AGENT_TOOL} when the person asks you to, or when a task clearly belongs to one (suggest it first unless they asked). ` +
-      'The agent sees nothing of this chat but what you write: give it the whole task — the goal, the specifics (ids, names, dates), and what a good answer contains. After asking, tell the person in a sentence that the agent is on it; its reply appears in the chat when it finishes, so do not wait for it, poll, or invent its answer.',
+    `Bots: the person has bots — teammates who each know an area, work in the background with their own tools and approvals, and answer in this chat when done. ` +
+      `A bot that is in this chat is yours to hand work to with ${CHAT_ASK_AGENT_TOOL}: do it when the person asks, or when a task clearly belongs to that bot. ` +
+      `A bot that is not in this chat has to be added first, and the person decides that: when a task would suit one, say which bot and why in a sentence, then call ${CHAT_ADD_BOT_TOOL} with the bot and the task — the person is asked, and on their yes the bot joins and gets the task. Never add one for something you can simply answer yourself. ` +
+      `${CHAT_LIST_BOTS_TOOL} lists every bot the person could bring in and what each does; use it when none of the bots named here fits or when they ask who could help. ` +
+      'A bot sees nothing of this chat but what you write: give it the whole task — the goal, the specifics (ids, names, dates), and what a good answer contains. After handing a task over, tell the person in one short sentence that the bot is on it; its reply appears in the chat under its own name when it finishes, so do not wait for it, poll, repeat its answer, or invent it.',
   ];
-  if (agents.length > 0) {
-    const listed = agents.slice(0, BRIEF_AGENTS).map((agent) => {
-      const tags = [
-        agent.onTeam ? 'on this project’s team' : null,
-        agent.ownerName ? `shared by ${agent.ownerName}` : null,
-      ].filter(Boolean);
-      return `- ${agent.name} (id ${agent.id})${tags.length ? ` — ${tags.join(', ')}` : ''}${agent.description ? `: ${agent.description}` : ''}`;
-    });
-    sections.push(`Agents you may ask:\n${listed.join('\n')}`);
+  const line = (agent: AskableAgent) => {
+    const tags = [
+      agent.onTeam ? 'on this project’s team' : null,
+      agent.ownerName ? `shared by ${agent.ownerName}` : null,
+    ].filter(Boolean);
+    return `- ${agent.name} (id ${agent.id})${tags.length ? ` — ${tags.join(', ')}` : ''}${agent.description ? `: ${agent.description}` : ''}`;
+  };
+  const here = agents.filter((agent) => agent.inChat);
+  const elsewhere = agents.filter((agent) => !agent.inChat);
+  if (here.length > 0) {
+    sections.push(
+      `Bots in this chat (hand them work with ${CHAT_ASK_AGENT_TOOL}):\n${here.slice(0, BRIEF_AGENTS).map(line).join('\n')}`
+    );
+  }
+  if (elsewhere.length > 0) {
+    const room = Math.max(0, BRIEF_AGENTS - here.length);
+    const more = elsewhere.length - room;
+    sections.push(
+      `Bots not in this chat (suggest one, then ${CHAT_ADD_BOT_TOOL}):\n${elsewhere.slice(0, room).map(line).join('\n')}${
+        more > 0 ? `\n- …and ${more} more; ${CHAT_LIST_BOTS_TOOL} lists them all.` : ''
+      }`
+    );
   }
   const addressed = input.addressedAgentId
     ? agents.find((agent) => agent.id === input.addressedAgentId)
     : null;
   if (addressed) {
     sections.push(
-      `The person addressed their latest message to ${addressed.name} (id ${addressed.id}). Call ${CHAT_ASK_AGENT_TOOL} with that agent now, passing their request as the task — in their words, with whatever from this chat the agent needs to act on it — then confirm in one short sentence. Do not do the task yourself.`
+      `The person addressed their latest message to ${addressed.name} (id ${addressed.id}). Call ${CHAT_ASK_AGENT_TOOL} with that bot now, passing their request as the task — in their words, with whatever from this chat the bot needs to act on it — then confirm in one short sentence. Do not do the task yourself.`
     );
   }
   if (views.length > 0) {
-    const lines = views.map((view) => {
+    const report = (view: AgentAskView, indent: string): string => {
       const reply = view.reply
-        ? `\n  Reply: ${view.reply.length > BRIEF_REPLY_CHARS ? `${view.reply.slice(0, BRIEF_REPLY_CHARS)}…` : view.reply}`
+        ? `\n${indent}  Reply: ${view.reply.length > BRIEF_REPLY_CHARS ? `${view.reply.slice(0, BRIEF_REPLY_CHARS)}…` : view.reply}`
         : '';
-      return `- ${view.agentName}, asked ${view.askedAt.slice(0, 16).replace('T', ' ')} UTC: ${view.status}.${reply}`;
-    });
+      const handed = view.handoffs
+        .map(
+          (handoff) =>
+            `\n${indent}  It handed part of this to ${report(handoff, `${indent}  `).slice(2)}`
+        )
+        .join('');
+      return `- ${view.agentName}, asked ${view.askedAt.slice(0, 16).replace('T', ' ')} UTC: ${view.status}.${reply}${handed}`;
+    };
     sections.push(
-      `Agents asked in this chat (oldest first; a reply is the agent’s, written to the person, and already shown to them in the chat):\n${lines.join('\n')}`
+      `Bots asked in this chat (oldest first; a reply is the bot’s, written to the person, and already shown to them in the chat):\n${views.map((view) => report(view, '')).join('\n')}`
     );
   }
   return { brief: sections.join('\n\n'), addressedAgentId: addressed?.id ?? null };
+}
+
+/** The bots in a chat, in the order they joined, as `subject` sees them. */
+export async function listChatMembers(subject: string, chatId: string): Promise<ChatMember[]> {
+  const store = getDataStore();
+  const members: ChatMember[] = [];
+  for (const member of await store.chatAgents.listMembers(chatId)) {
+    const agent = await store.agents.find(member.agentId);
+    if (!agent) continue;
+    const [owner, access] = await Promise.all([
+      getIdentityDisplay(agent.ownerSubject),
+      resolveAgentUse(subject, agent.id),
+    ]);
+    members.push({
+      agentId: agent.id,
+      name: agent.name,
+      description: agent.description,
+      ownerName:
+        agent.ownerSubject === subject
+          ? 'You'
+          : (owner?.displayName ?? owner?.email ?? 'someone else'),
+      canAsk: access !== null && agent.enabled,
+      addedAt: member.createdAt.toISOString(),
+    });
+  }
+  return members;
+}
+
+/** Whether `agentId` is one of the bots in `chatId`. */
+export async function isChatMember(chatId: string, agentId: string): Promise<boolean> {
+  return (await getDataStore().chatAgents.listMembers(chatId)).some(
+    (member) => member.agentId === agentId
+  );
+}
+
+export type MemberChange =
+  { ok: true; agentName: string } | { ok: false; status: 404 | 409; message: string };
+
+/** Add a bot the person may ask to a chat. */
+export async function addChatMember(
+  subject: string,
+  chat: { id: string; title: string | null },
+  agentId: string
+): Promise<MemberChange> {
+  const access = isUuid(agentId) ? await resolveAgentUse(subject, agentId) : null;
+  if (!access) return { ok: false, status: 404, message: 'No such bot' };
+  const added = await getDataStore().chatAgents.addMember(chat.id, agentId, subject);
+  if (!added) {
+    return { ok: false, status: 409, message: `${access.agent.name} is already in this chat.` };
+  }
+  logger.info('{actor} added agent "{agent}" of {owner} to the chat "{chat}"', {
+    component: 'chat/agent-asks',
+    ...(await whoIs(subject)),
+    ...(await whichAgentOf({
+      agentId,
+      agentName: access.agent.name,
+      ownerSubject: access.ownerSubject,
+    })),
+    chatId: chat.id,
+    chat: chat.title || 'New chat',
+  });
+  return { ok: true, agentName: access.agent.name };
+}
+
+/** Take a bot out of a chat. What it already answered there stays in the thread. */
+export async function removeChatMember(
+  subject: string,
+  chat: { id: string; title: string | null },
+  agentId: string
+): Promise<MemberChange> {
+  if (!isUuid(agentId)) return { ok: false, status: 404, message: 'Not in this chat' };
+  const removed = await getDataStore().chatAgents.removeMember(chat.id, agentId);
+  if (!removed) return { ok: false, status: 404, message: 'Not in this chat' };
+  const names = await whichAgent(agentId);
+  logger.info('{actor} took agent "{agent}" of {owner} out of the chat "{chat}"', {
+    component: 'chat/agent-asks',
+    ...(await whoIs(subject)),
+    ...names,
+    chatId: chat.id,
+    chat: chat.title || 'New chat',
+  });
+  return { ok: true, agentName: typeof names.agent === 'string' ? names.agent : 'The bot' };
 }
 
 /** A project's team, in the order it was put together, as `subject` sees it. */
@@ -335,7 +503,7 @@ export async function listProjectTeam(
     if (!agent) continue;
     const [owner, access] = await Promise.all([
       getIdentityDisplay(agent.ownerSubject),
-      resolveAgentAccess(subject, agent.id),
+      resolveAgentUse(subject, agent.id),
     ]);
     team.push({
       agentId: agent.id,
@@ -359,8 +527,8 @@ export async function addToProjectTeam(
   projectId: string,
   agentId: string
 ): Promise<TeamChange> {
-  const access = isUuid(agentId) ? await resolveAgentAccess(subject, agentId) : null;
-  if (!access) return { ok: false, status: 404, message: 'No such agent' };
+  const access = isUuid(agentId) ? await resolveAgentUse(subject, agentId) : null;
+  if (!access) return { ok: false, status: 404, message: 'No such bot' };
   const added = await getDataStore().chatAgents.addProjectAgent(projectId, agentId, subject);
   if (!added) {
     return { ok: false, status: 409, message: `${access.agent.name} is already on this team.` };

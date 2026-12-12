@@ -41,6 +41,7 @@ import {
   MEMORY_KEEP_RECENT,
   MEMORY_INJECT_MAX_CHARS,
 } from '@renkei/agents/memory';
+import { ORGANIZATION_BOT_SUBJECT } from '@renkei/agents';
 import { createMemoryCompactionSweep } from './memory-compaction';
 
 const { resolveAgentLlm: mockResolveLlm } = jest.requireMock<{ resolveAgentLlm: jest.Mock }>(
@@ -49,7 +50,7 @@ const { resolveAgentLlm: mockResolveLlm } = jest.requireMock<{ resolveAgentLlm: 
 
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 
-maybe('agent memory', () => {
+maybe('bot memory', () => {
   jest.setTimeout(20_000);
 
   // Every test seeds a fresh agent under this run's own owner, so nothing
@@ -83,6 +84,29 @@ maybe('agent memory', () => {
     await closeDataStore();
   });
 
+  it("keeps nothing for a bot the organization owns: what one person's task taught it is not the next person's to read", async () => {
+    const id = randomUUID();
+    await getDataStore().agents.create({
+      id,
+      ownerSubject: ORGANIZATION_BOT_SUBJECT,
+      name: `mem-org-agent-${id.slice(0, 8)}`,
+      instructions: '',
+      tools: [],
+      llmModelId: null,
+      enabled: true,
+      guardrails: null,
+      canAskQuestions: false,
+      allowedActions: [],
+    });
+    expect(await appendAgentMemory({ agentId: id, content: 'Ada asked about her leave' })).toEqual({
+      inserted: false,
+    });
+    expect(await getDataStore().agents.memorySlice(id, 10)).toMatchObject({
+      summary: null,
+      entries: [],
+    });
+  });
+
   it('writes an identical entry once — a fact remembered every run is one line', async () => {
     const first = await appendAgentMemory({ agentId, content: 'replied to 123' });
     const again = await appendAgentMemory({ agentId, content: ' replied to 123 ' });
@@ -111,7 +135,7 @@ maybe('agent memory', () => {
     ]);
   });
 
-  it('keeps exactly one summary row per agent across rewrites', async () => {
+  it('keeps exactly one summary row per bot across rewrites', async () => {
     await writeAgentMemorySummary(agentId, 'first');
     await writeAgentMemorySummary(agentId, 'second');
     // The rewrite replaced the one summary rather than adding a second row.
@@ -187,7 +211,7 @@ maybe('agent memory', () => {
     expect(after.entries.map((entry) => entry.content)).toEqual(['keep me']);
   });
 
-  it("will not delete another agent's entry, even with its real id", async () => {
+  it("will not delete another bot's entry, even with its real id", async () => {
     const otherId = await seedAgent();
     await appendAgentMemory({ agentId: otherId, content: 'theirs' });
     const theirs = (await readAgentMemory(otherId)).entries[0];
@@ -235,7 +259,7 @@ maybe('agent memory', () => {
     });
   });
 
-  it('compaction folds old entries into the summary via the agent model', async () => {
+  it('compaction folds old entries into the summary via the bot model', async () => {
     const total = MEMORY_COMPACT_THRESHOLD + 10;
     for (let index = 0; index < total; index += 1) {
       await appendAgentMemory({ agentId, content: `did thing ${index}` });

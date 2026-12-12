@@ -64,7 +64,7 @@ describe('a run’s timeline', () => {
       'Needed a person: it includes a high-risk action.'
     );
     expect(reviewReasonWording('policy')).toBe(
-      'Needed a person: your organization requires it for this run.'
+      'Needed a person: your organization requires it for this task.'
     );
     expect(reviewReasonWording(null)).toBeNull();
   });
@@ -74,7 +74,7 @@ describe('a run’s timeline', () => {
     expect(finishWording('nothing_to_do')).toBe(
       'Finished — there was nothing to do for this input.'
     );
-    expect(finishWording('failed')).toBe('Gave up — the agent could not reach its goal.');
+    expect(finishWording('failed')).toBe('Gave up — the bot could not reach its goal.');
     expect(finishWording(undefined)).toBeNull();
   });
 

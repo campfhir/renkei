@@ -11,7 +11,10 @@ import { useState } from 'react';
 import { useRefresh } from '@/lib/use-refresh';
 import { sendJson } from '@/lib/fetch-json';
 
-export default function AdminAgentToggle({ agentId, enabled }: {
+export default function AdminAgentToggle({
+  agentId,
+  enabled,
+}: {
   agentId: string;
   enabled: boolean;
 }): React.ReactNode {
@@ -20,10 +23,7 @@ export default function AdminAgentToggle({ agentId, enabled }: {
   const [error, setError] = useState<string | null>(null);
 
   const toggle = async () => {
-    if (
-      enabled &&
-      !window.confirm('Turn this agent off? Its owner (or you) can turn it back on.')
-    ) {
+    if (enabled && !window.confirm('Turn this bot off? Its owner (or you) can turn it back on.')) {
       return;
     }
     setBusy(true);
@@ -43,7 +43,7 @@ export default function AdminAgentToggle({ agentId, enabled }: {
         type="button"
         role="switch"
         aria-checked={enabled}
-        aria-label={enabled ? 'Turn agent off' : 'Turn agent on'}
+        aria-label={enabled ? 'Turn bot off' : 'Turn bot on'}
         title={enabled ? 'On — click to turn off' : 'Off — click to turn on'}
         disabled={busy || pending}
         onClick={toggle}

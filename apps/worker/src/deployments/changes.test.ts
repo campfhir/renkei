@@ -239,7 +239,7 @@ describe('a person’s own settings', () => {
   });
 });
 
-describe('their agents', () => {
+describe('their bots', () => {
   it('are offered every change — even one that notifies nobody — each person’s own', async () => {
     const id = await project();
     fanOutAgentEvents.mockResolvedValueOnce({ started: ['run-1'], filtered: 0 });

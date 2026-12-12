@@ -73,7 +73,7 @@ export default function HaltButton({
           type="button"
           onClick={() => dispatch({ type: 'press' })}
           disabled={state.phase === 'busy' || pending}
-          title="Stuck for over two hours: close it out — a cancel never reaches a stuck run"
+          title="Stuck for over two hours: close it out — a cancel never reaches a stuck task"
           className={DANGER}
         >
           {state.phase === 'busy' ? 'Halting…' : label}

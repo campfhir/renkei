@@ -41,7 +41,7 @@ function card(id: string, overrides: Partial<NotificationCard> = {}): Notificati
     kind: 'agent_shared',
     connector: null,
     entity: null,
-    headline: `Sam shared the agent "${id}" with you`,
+    headline: `Sam shared the bot "${id}" with you`,
     refUrl: null,
     agentId: `agent-${id}`,
     agentName: null,
@@ -158,11 +158,11 @@ describe('the row menu', () => {
     expect(run([{ type: 'menuToggled', id: 'a' }, { type: 'menuClosed' }]).menuFor).toBeNull();
   });
 
-  it('a shared agent opens the agent in the app, and its menu says "Open agent"', () => {
+  it('a shared bot opens the bot in the app, and its menu says "Open bot"', () => {
     const links = rowLinks(card('a', { agentId: 'agent-7' }));
     expect(links.primaryInAppHref).toBe('/agents/agent-7');
     expect(links.agentHref).toBe('/agents/agent-7');
-    expect(links.inAppLabel).toBe('Open agent');
+    expect(links.inAppLabel).toBe('Open bot');
   });
 
   it('an act with a vendor link opens it as "Open <thing>", with "Show run" beside it', () => {
@@ -181,7 +181,7 @@ describe('the row menu', () => {
     expect(links.runIsPrimary).toBe(false);
   });
 
-  it('a row with no link and no agent page still opens its run, and drops "Show run"', () => {
+  it('a row with no link and no bot page still opens its run, and drops "Show run"', () => {
     const links = rowLinks(card('a', { kind: 'run_failed', agentId: 'agent-7', runId: 'run-9' }));
     expect(links.primaryInAppHref).toBe('/agents/agent-7/runs/run-9');
     expect(links.runIsPrimary).toBe(true);
@@ -235,7 +235,7 @@ describe('the whole row', () => {
 });
 
 describe('opening a row', () => {
-  it('a chat or an agent takes this tab away from the feed', () => {
+  it('a chat or a bot takes this tab away from the feed', () => {
     expect(openLeavesFeed(card('a', { kind: 'chat_reply', refUrl: '/chat/c1' }))).toBe(true);
     expect(openLeavesFeed(card('a'))).toBe(true);
   });
