@@ -23,11 +23,12 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createPerson, signIn } from './support/person';
 import { holdExclusive } from './support/org-lock';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: false,
   });

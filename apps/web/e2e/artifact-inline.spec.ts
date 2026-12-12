@@ -31,6 +31,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted, type StubStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 /** The first hit on a route compiles it (`next dev` builds lazily). */
@@ -67,7 +68,7 @@ const write = (filename: string, content: string) => ({
 });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',
@@ -206,7 +207,7 @@ test('the files a reply produced are shown as pictures of their first page, each
     // Each card on its own: the thread scrolls inside the page, so a page shot shows only the last.
     for (const [index, card] of [pdf, docx, sheet, notes, deck].entries()) {
       await card.scrollIntoViewIfNeeded();
-      await card.screenshot({
+      await reviewShot(card, {
         path: path.join(
           import.meta.dirname,
           '..',

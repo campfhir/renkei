@@ -49,6 +49,7 @@ import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat, readChat, send, settled, startTurn } from './support/chat';
 import { createPerson, type Person } from './support/person';
 import { APP_BASE_URL } from './constants';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 // The roster and the image tool are an operator's to stage.
@@ -59,7 +60,7 @@ const PROMPT = 'generate a picture of a cute polarbear [refuse 1024x1024]';
 const GIF_PROMPT = 'make a gif of a red ball rolling across the sky';
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

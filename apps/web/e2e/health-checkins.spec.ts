@@ -24,11 +24,12 @@ import {
   createCodeProject,
   prepareCodeHost,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

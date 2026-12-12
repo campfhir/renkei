@@ -22,13 +22,14 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

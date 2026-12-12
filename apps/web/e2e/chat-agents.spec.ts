@@ -21,6 +21,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
 import { createAgent } from './support/agents';
 import { createChat } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -95,7 +96,7 @@ test('@-mentioning an agent hands it the task, and its reply lands on the card @
       'href',
       new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`)
     );
-    await page.screenshot({ path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
+    await reviewShot(page, { path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
 
     // Reply addresses the composer back to the agent.
     await card.getByRole('button', { name: `Reply to ${agentName}` }).click();

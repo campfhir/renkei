@@ -23,7 +23,7 @@
  * (e2e/support/code-host.ts), its checkout cloned by a first chat turn. The
  * org limit is put back to its default, written the same by everyone, and
  * the request is denied through the admin route afterwards. Mobile is a
- * resized viewport. Screenshots land under
+ * resized viewport. Screenshots, in a review run (`E2E_SCREENS`), land under
  * test-results/screens/<project>/size-requests-*.png.
  */
 
@@ -33,6 +33,7 @@ import { expect as baseExpect, type Page, type TestInfo } from '@playwright/test
 import { test } from './fixtures';
 import { removeModel } from './support/stub-model';
 import { setUpCode, stageCodeProject } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -41,7 +42,7 @@ const GB = 1_073_741_824;
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `size-requests-${name}.png`),
     fullPage: true,
   });

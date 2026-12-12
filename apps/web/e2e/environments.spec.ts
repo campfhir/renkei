@@ -30,6 +30,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { SANDBOX_STUB_URL } from './constants';
 import { connectBitbucket, createCodeProject, prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -57,7 +58,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string, whole = true):
 
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   const fullPage = false;
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

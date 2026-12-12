@@ -24,6 +24,7 @@ import { createPerson } from './support/person';
 import { removeModel } from './support/stub-model';
 import { setUpCode, stageCodeProject } from './support/code-host';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const MIB = 1_048_576;
 
@@ -176,7 +177,7 @@ test('a stored file is put into a checkout in the background and shows in its tr
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
-    await page.screenshot({
+    await reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

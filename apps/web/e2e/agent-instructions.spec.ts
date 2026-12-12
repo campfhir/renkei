@@ -46,6 +46,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -56,7 +57,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const tagOf = (testInfo: TestInfo) => `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `agent-instructions-${name}.png`),
     fullPage: true,
   });

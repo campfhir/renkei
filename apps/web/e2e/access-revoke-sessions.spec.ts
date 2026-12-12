@@ -24,12 +24,13 @@ import { createPerson, signIn } from './support/person';
 import { authorizeUrl, exchangeCode, registerClient } from './support/mcp-client';
 import { APP_BASE_URL } from './constants';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const CALLBACK = 'http://127.0.0.1:47392/callback';
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

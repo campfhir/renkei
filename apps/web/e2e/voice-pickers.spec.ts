@@ -2,9 +2,10 @@
  * The language and voice pickers (chat/_components/voice-picker.tsx) as a
  * person sees them: closed, open, mid-search, and with a voice being
  * tried out — in the composer's speaker menu and on the Preferences page,
- * a screenshot at each step. The vendor is answered at the browser edge
- * (e2e/support/voice.ts), so the catalog is the fixture's eleven voices in
- * seven languages and a sample is a silent WAV.
+ * a screenshot at each step in a review run (`E2E_SCREENS`). The vendor
+ * is answered at the browser edge (e2e/support/voice.ts), so the catalog
+ * is the fixture's eleven voices in seven languages and a sample is a
+ * silent WAV.
  *
  * The rules moved to chat/_components/voice-picker.model.test.ts: the
  * order of the groups, what a search finds ("warm", "japan", "deutsch"),

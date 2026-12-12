@@ -24,8 +24,8 @@
  *    receipt is drawn and the decision opens a turn the model answers,
  *    with what the confirm tool answered in the model's hands and off the
  *    page (model-context.model.ts has the rule);
- *  - every kind of card draws (a gallery of one card per layout, screenshot
- *    for review) and none overflows a phone-width viewport.
+ *  - every kind of card draws (a gallery of one card per layout, a
+ *    screenshot in a review run) and none overflows a phone-width viewport.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -45,6 +45,7 @@ import {
 import { connectCodeHost, prepareCodeHost } from './support/code-host';
 import { readChat, send } from './support/chat';
 import { steady } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const COLD = { timeout: 30_000 };
@@ -304,7 +305,7 @@ async function openGalleryChat(
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, name),
     fullPage: true,
   });
@@ -438,7 +439,7 @@ test('every kind of card draws, and none overflows a phone', async ({
     await steady(page, heights);
     for (const [index, seeded] of cards.entries()) {
       await frames.nth(index).scrollIntoViewIfNeeded();
-      await frames.nth(index).screenshot({
+      await reviewShot(frames.nth(index), {
         path: path.join(
           RESULTS,
           'screens',

@@ -45,6 +45,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { addConnectors } from './support/connectors';
 import { hydrated } from './support/settle';
 import { test, expect as baseExpect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 // Forms here load, save and reload through the dev server: room for a busy machine.
 const expect = baseExpect.configure({ timeout: 15_000 });
@@ -72,7 +73,7 @@ test.afterEach(async ({ page, person: _person }) => {
 });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

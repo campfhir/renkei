@@ -30,6 +30,7 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, sendForCards, widgetUri, type ToolCard } from './support/tool-cards';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const COLD = { timeout: 30_000 };
@@ -107,7 +108,7 @@ async function openCardChat(page: Page, modelId: string, tag: string) {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, name),
     fullPage: true,
   });

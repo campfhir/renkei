@@ -199,6 +199,12 @@ screenshot, a phone-width pass); its form's rules are
   it unless `E2E_TOURS` is set). Run it when tours change:
   `pnpm --filter renkei e2e:tours`. `coach-marks.spec.ts` and
   `coach-marks-off.spec.ts` stay in the suite.
+- **Review screenshots are a review run too.** No test compares a picture,
+  so a spec saves one only through `reviewShot` (`e2e/support/screens.ts`),
+  which takes it only with `E2E_SCREENS` set:
+  `pnpm --filter renkei e2e:screens` (the gallery, `screenshots.spec.ts`,
+  then walks dark as well). A step that only frames a picture goes under
+  `if (SCREENS)`.
 - **A new page** either gets a spec that opens and drives it, or a
   `CrawlPage` entry in `e2e/crawl/<area>.ts` (the crawl is the floor for
   pages no spec opens: it renders, no error page, its data shows).

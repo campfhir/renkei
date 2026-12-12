@@ -2,7 +2,8 @@
  * Admin → Settings in a browser: the page renders on the real server, one
  * Save goes through end to end (an operator renames the organization, the
  * PUT reaches the org-settings route, "Saved." is drawn and the route
- * answers the trimmed name), the sections' screenshots in both themes, and
+ * answers the trimmed name), the sections' screenshots in both themes (in a
+ * review run, `E2E_SCREENS`), and
  * the page at a phone's width without sideways scrolling.
  *
  * Where the rest went: the form's rules (Save off until something changed,
@@ -26,6 +27,7 @@
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const DEFAULT_NAME = 'Renkei';
@@ -34,7 +36,7 @@ const DEFAULT_ARCHIVE_DAYS = 90;
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `organization-name-${name}.png`),
     fullPage: true,
   });
@@ -98,9 +100,11 @@ test('an operator names the organization', async ({ page, person: _person }, tes
     await page.goto('/admin/settings/general');
     await expect(field).toHaveValue(name);
     await shot(page, testInfo, '02-saved');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await shot(page, testInfo, '02-saved-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    if (SCREENS) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await shot(page, testInfo, '02-saved-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
 
     // ── Phone width: the page fits, the field still sits in its section ──
     await page.setViewportSize({ width: 390, height: 844 });

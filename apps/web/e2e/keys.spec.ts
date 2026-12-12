@@ -51,6 +51,7 @@ import { createPerson, signIn, type Person } from './support/person';
 import { addStubModel, removeModel } from './support/stub-model';
 import { LLM_STUB_REPLY } from './constants';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -84,7 +85,7 @@ function deviceCodeOf(publicKey: Buffer): string {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

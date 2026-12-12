@@ -19,6 +19,7 @@ import path from 'node:path';
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { addStubModel, scripted } from './stub-model';
 import { createChat, send } from './chat';
+import { reviewShot } from './screens';
 
 export const RESULTS = path.join(import.meta.dirname, '..', '..', 'test-results');
 
@@ -523,7 +524,7 @@ export async function shot(
   name: string,
   fullPage = true
 ): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage,
   });

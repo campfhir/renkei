@@ -27,6 +27,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, toolStep, releaseStub, removeModel, scripted } from './support/stub-model';
 import { settled, startTurn } from './support/chat';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The stand-in models are staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -55,7 +56,7 @@ test('a code chat’s sub-agent transcript names the model that answered', async
   test.setTimeout(180_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const shot = (name: string) =>
-    page.screenshot({
+    reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',
@@ -152,7 +153,7 @@ test('a sub-agent still working is stopped from its modal, and the reply carries
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const hold = `subagent-stop-${tag}`;
   const shot = (name: string) =>
-    page.screenshot({
+    reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

@@ -12,6 +12,7 @@
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
@@ -60,7 +61,7 @@ test('preferences: a tool found by search is saved as a default for new chats', 
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     )
   ).toBe(false);
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, 'default-tools-phone.png'),
     fullPage: true,
   });

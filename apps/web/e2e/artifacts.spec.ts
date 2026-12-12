@@ -49,6 +49,7 @@ import { LLM_STUB_PICTURE, SANDBOX_STUB_URL } from './constants';
 import { createPerson, type Person } from './support/person';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Staging turns on org-wide switches (summaries, OCR, the default model).
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -324,7 +325,7 @@ async function stage(
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

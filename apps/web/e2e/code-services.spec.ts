@@ -8,8 +8,9 @@
  * credential is added through the form — the one press through: the
  * request reaches the route and the worker, and the row is drawn with the
  * username it is pulled as and never the secret; the organization page
- * lists the area; and the page is checked at phone width. Screenshots
- * land under test-results/screens/<project>/code-services-*.png.
+ * lists the area; and the page is checked at phone width. Screenshots,
+ * in a review run (`E2E_SCREENS`), land under
+ * test-results/screens/<project>/code-services-*.png.
  *
  * Where its rules went: the shapes, when Save can be pressed, what it
  * sends, the credential kept, replaced or removed on an edit, the
@@ -25,6 +26,7 @@ import path from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -54,7 +56,7 @@ test.describe('code services', () => {
     await prepareCodeHost(request);
     const registry = registryFor(testInfo.project.name);
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

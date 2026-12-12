@@ -7,7 +7,8 @@
  * delete. Bitbucket is the stub in sandbox-stub.mjs, connected through the
  * real connect flow (e2e/support/code-host.ts). The catalog is the
  * organization's: the spec's own template is tagged and deleted again.
- * Screenshots land under test-results/screens/<project>/project-templates-*.png.
+ * Screenshots, in a review run (`E2E_SCREENS`), land under
+ * test-results/screens/<project>/project-templates-*.png.
  *
  * The rules moved out: picking a template filling Instructions (and the
  * text staying editable), what the form sends and when Save is allowed
@@ -21,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { connectBitbucket, prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The catalog's admin page is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -70,7 +72,7 @@ test.describe('code project templates', () => {
   test('picker on the new-project form, and the admin catalog', async ({ page }, testInfo) => {
     const customTemplateName = `Playwright screenshot template (${testInfo.project.name}-${randomUUID().slice(0, 6)})`;
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

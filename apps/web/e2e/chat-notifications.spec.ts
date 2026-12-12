@@ -31,9 +31,10 @@ import { test, expect } from './fixtures';
 import { createPerson } from './support/person';
 import { shareAgentsWith } from './support/share-agents';
 import { painted } from './support/settle';
+import { reviewShot } from './support/screens';
 
 async function shot(page: Page, testInfo: TestInfo, name: string, fullPage = true): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

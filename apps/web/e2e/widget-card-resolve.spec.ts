@@ -32,6 +32,7 @@ import { test, expect } from './fixtures';
 import { connectJira } from './support/connectors';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
 import { ISSUE_INPUT, preview, previewChat } from './support/preview-cards';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is an operator's to put on the roster.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -56,7 +57,7 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

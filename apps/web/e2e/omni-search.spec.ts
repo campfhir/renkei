@@ -10,6 +10,7 @@
 
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 test('top bar search: Ctrl+K focuses it, a setting is found and opened @smoke', async ({
   page,
@@ -46,7 +47,7 @@ test('top bar search: Ctrl+K focuses it, a setting is found and opened @smoke', 
   await page.keyboard.press('ArrowUp');
   await expect(results).toContainText('Nothing matches');
 
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

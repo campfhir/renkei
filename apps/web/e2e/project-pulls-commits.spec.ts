@@ -39,6 +39,7 @@ import {
   createCodeProject,
   prepareCodeHost,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
@@ -152,7 +153,7 @@ async function mockRoutes(page: Page, ids: Ids): Promise<void> {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { LLM_STUB_BASE_URL } from './constants';
+import { reviewShot } from './support/screens';
 
 const LONG = 'ref-9f2c1a7e4b8d40f1a6c3e5079bd21c8a4f6e9012345678abcdef0123456789';
 
@@ -71,7 +72,7 @@ test('knowledge panel: selection, purge, and no overflow', async ({
   );
   expect(overflow).toBe(true);
 
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

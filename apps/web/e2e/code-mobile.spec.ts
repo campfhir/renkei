@@ -1,6 +1,6 @@
 /**
- * The code project's newer pieces at phone width, each driven and
- * pictured: the project page's header with Download and its dialog;
+ * The code project's newer pieces at phone width, each driven (and, in a
+ * review run, pictured): the project page's header with Download and its dialog;
  * Add files from the title bar's "More", its picked list and live table;
  * the Uploads dialog from the indicator; the Code tab's tree with a
  * row's menu; and the composer's `@` completions over the box. Nothing
@@ -15,6 +15,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
 import { setUpCode, stageCodeProject } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
@@ -22,7 +23,7 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

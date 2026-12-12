@@ -21,11 +21,12 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { E2E_SETUP_SECRET } from './constants';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `setup-${name}.png`),
     fullPage: true,
   });

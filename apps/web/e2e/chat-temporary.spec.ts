@@ -27,6 +27,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { createChat, readChat } from './support/chat';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -37,7 +38,7 @@ const NOTICE =
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

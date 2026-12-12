@@ -20,6 +20,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, readChat } from './support/chat';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DRAFT = 'Remind me which endpoint posts refunds, and who owns it';
@@ -41,7 +42,7 @@ test.afterEach(async ({ page }) => {
 });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

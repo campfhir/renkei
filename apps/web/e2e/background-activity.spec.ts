@@ -28,6 +28,7 @@ import {
 } from './support/stub-model';
 import { createChat, settled, startTurn } from './support/chat';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -53,7 +54,7 @@ function shooter(page: Page, testInfo: TestInfo) {
         (value) => document.documentElement.setAttribute('data-theme', value),
         scheme
       );
-      await page.screenshot({
+      await reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

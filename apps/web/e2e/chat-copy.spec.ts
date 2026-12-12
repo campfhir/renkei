@@ -15,6 +15,7 @@ import path from 'node:path';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -49,7 +50,7 @@ test('chat copy: the split menu copies a reply with its tool calls to the clipbo
       'Copy with tool calls',
       'Copy with context',
     ]);
-    await page.screenshot({
+    await reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

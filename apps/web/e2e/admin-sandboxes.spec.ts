@@ -8,20 +8,22 @@
  * to end, the page on a phone, and how it looks.
  *
  * The setup is organization-wide: this spec is its only writer, runs
- * once (desktop-light, the dark theme a screenshot), and leaves it
- * switched off. The suite runs no orchestrator, so nothing reads it.
+ * once (desktop-light, the dark theme a screenshot in a review run), and
+ * leaves it switched off. The suite runs no orchestrator, so nothing
+ * reads it.
  */
 
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `admin-sandboxes-${name}.png`),
     fullPage: true,
   });
@@ -92,9 +94,11 @@ test('an operator sets up where sandboxes are made', async ({
     // Test connection answers in a sentence (here: there is no orchestrator to try it with).
     await main.getByRole('button', { name: 'Test connection' }).click();
     await expect(main.getByRole('alert')).toContainText(/runs no sandbox orchestrator/);
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await shot(page, testInfo, '03-tested-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    if (SCREENS) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await shot(page, testInfo, '03-tested-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
 
     // Docker asks for other things.
     await main.getByLabel('Provider').selectOption('docker');

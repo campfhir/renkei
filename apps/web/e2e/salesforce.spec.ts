@@ -36,7 +36,8 @@
  * Connector configs are organization-wide: the `salesforce` row is this
  * spec's alone on the server, its two orgs are removed again through the
  * route's own DELETE ?key= before and after, and the flow runs once, in
- * desktop-light, with the dark theme as an `emulateMedia` screenshot. The
+ * desktop-light, with the dark theme as an `emulateMedia` screenshot in a
+ * review run (`E2E_SCREENS`). The
  * empty list it starts from is the config's GET answered empty at the
  * browser edge.
  *
@@ -53,6 +54,7 @@ import { hydrated } from './support/settle';
 import { addStubModel, removeModel } from './support/stub-model';
 import { openToolsDialog } from './support/tools-dialog';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -62,7 +64,7 @@ const UAT = 'acme-e2e--uat.sandbox.my.salesforce.com';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -199,9 +201,11 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await uat.getByRole('checkbox', { name: /Create and update records/ }).uncheck();
   await expect(connect).not.toHaveAttribute('href', /sf-records-write/);
   await shot(page, testInfo, 'salesforce-02-narrowed');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await shot(page, testInfo, 'salesforce-02-narrowed-dark');
-  await page.emulateMedia({ colorScheme: 'light' });
+  if (SCREENS) {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot(page, testInfo, 'salesforce-02-narrowed-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
 
   // --- Connected to UAT only, through its own link; then the real disconnect. ---
   await connect.click();

@@ -7,8 +7,8 @@
  * made through the form with the repository browsed on Bitbucket, and
  * deletion. The sandbox worker AND Bitbucket are the stub in
  * sandbox-stub.mjs (the app is pointed at it for both), so nothing here
- * needs the network. Screenshots land under
- * test-results/screens/<project>/code-*.png for the eye.
+ * needs the network. Screenshots, in a review run (`E2E_SCREENS`), land
+ * under test-results/screens/<project>/code-*.png for the eye.
  *
  * Everything is the test's own person's, made the way a person makes it
  * (e2e/support/code-host.ts): Bitbucket connected through the real
@@ -36,6 +36,7 @@ import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
 import { openToolsDialog } from './support/tools-dialog';
 import { hydrated } from './support/settle';
 import { importedTheme, vsCodeTheme } from './support/code-themes';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -147,7 +148,7 @@ test.describe('code projects', () => {
     // The phone the old `mobile` project was, as a resized viewport.
     const mobile = testInfo.project.name === 'desktop-dark';
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -578,7 +579,7 @@ test.describe('code projects', () => {
     const mobile = testInfo.project.name === 'desktop-dark';
     const page = mobile ? await phonePage(browser, person) : desktop;
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -853,7 +854,7 @@ test.describe('code projects', () => {
     const mobile = testInfo.project.name === 'desktop-dark';
     const page = mobile ? await phonePage(browser, person) : desktop;
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -974,7 +975,7 @@ test.describe('code projects', () => {
 
   test('new project via a freshly created Bitbucket repository', async ({ page }, testInfo) => {
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

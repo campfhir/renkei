@@ -26,6 +26,7 @@ import {
   prepareCodeHost,
   stageCodeProject,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -69,7 +70,7 @@ test.afterEach(async ({ page }) => {
 });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({ path: path.join(SCREENS, testInfo.project.name, `${name}.png`) });
+  await reviewShot(page, { path: path.join(SCREENS, testInfo.project.name, `${name}.png`) });
 }
 
 for (const width of [1024, 1280, 1440, 1920]) {

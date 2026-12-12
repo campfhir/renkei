@@ -20,6 +20,7 @@
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { openToolsDialog } from './support/tools-dialog';
+import { reviewShot } from './support/screens';
 
 const SCREENS = path.join(import.meta.dirname, '..', 'test-results', 'screens');
 
@@ -51,7 +52,7 @@ test('a new chat in a project starts from the project’s toolset, not the perso
   await expect(page.getByRole('checkbox', { name: /Renkei agents/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Renkei cards/ })).not.toBeChecked();
 
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       SCREENS,
       testInfo.project.name,
@@ -75,7 +76,7 @@ test('a new chat in a project starts from the project’s toolset, not the perso
   await page.getByRole('button', { name: 'Tools', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Renkei agents/ })).toBeChecked();
   await expect(footer.getByRole('button', { name: 'Done' })).toBeInViewport();
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(SCREENS, testInfo.project.name, 'project-tools-popover-02-mobile.png'),
     fullPage: false,
   });

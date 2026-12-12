@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
@@ -80,7 +81,7 @@ test('connector marks: shipped SVGs load, and GitHub inverts on dark only', asyn
     const filter = await mark.evaluate((img) => getComputedStyle(img).filter);
     expect(filter, `${name}'s filter`).toBe(file === 'github' && dark ? 'invert(1)' : 'none');
   }
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, 'connector-logos.png'),
     fullPage: true,
   });
@@ -182,7 +183,7 @@ async function checkCardMarks(page: Page, testInfo: TestInfo): Promise<void> {
   // guards it.)
   expect(seen.some((heading) => heading.includes('ADManager Plus'))).toBe(true);
   expect(seen.some((heading) => heading.includes('File shares'))).toBe(true);
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, 'connectors-page-marks.png'),
     fullPage: true,
   });
