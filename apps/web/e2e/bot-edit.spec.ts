@@ -58,9 +58,7 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
   const renamed = savedBot();
   await main.getByRole('textbox', { name: 'Name' }).press('Enter');
   expect((await renamed).postDataJSON().name).toBe(`Inbox helper ${tag}`);
-  await expect(
-    main.getByRole('heading', { level: 1, name: `Inbox helper ${tag}` })
-  ).toBeVisible();
+  await expect(main.getByRole('heading', { level: 1, name: `Inbox helper ${tag}` })).toBeVisible();
 
   // 2. Watches: the clock's card, opened, given a schedule and saved.
   await main.getByRole('tab', { name: 'Watches' }).click();
@@ -80,7 +78,9 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
   await expect(clock).toContainText('Watching');
   // The About card says what it watches, whichever tab is in front.
   await expect(
-    main.getByRole('complementary', { name: 'About' }).getByRole('list', { name: 'What it watches' })
+    main
+      .getByRole('complementary', { name: 'About' })
+      .getByRole('list', { name: 'What it watches' })
   ).toContainText(/day/i);
 
   // At a phone's width the cards stack and nothing scrolls sideways.
