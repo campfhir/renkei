@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getDataStore } from '@renkei/db';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { listOrganizationAccounts } from '@/lib/organization-accounts/accounts';
+import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import AccountsClient from './accounts-client';
 
 /**
@@ -22,6 +23,7 @@ export default async function OrganizationAccountsPage({
   const { problem } = await searchParams;
   const accounts = await listOrganizationAccounts();
   const identities = await getDataStore().identities.list();
+  const orgs = (await listSalesforceConnectors()).filter((org) => org.enabled);
 
   return (
     <div className="max-w-4xl">
@@ -35,6 +37,7 @@ export default async function OrganizationAccountsPage({
         initialAccounts={accounts.map((account) => ({
           id: account.id,
           product: account.product,
+          connectorKey: account.connectorKey,
           name: account.name,
           ceiling: account.ceiling,
           subjects: account.subjects,
@@ -46,6 +49,7 @@ export default async function OrganizationAccountsPage({
           email: identity.email,
           displayName: identity.displayName,
         }))}
+        orgs={orgs.map((org) => ({ key: org.key, name: org.name }))}
         problem={problem ?? null}
       />
     </div>

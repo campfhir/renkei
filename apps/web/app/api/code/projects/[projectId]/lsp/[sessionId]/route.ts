@@ -47,15 +47,18 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
   if (!sent.ok) {
     const failure = clientFailure(sent.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/lsp',
-        subject: ready.context.session.subject,
-        projectId,
-        sessionId,
-        operation: 'sent',
-        status: failure.status,
-        error: 'message' in sent.err && sent.err.message ? sent.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/lsp',
+          subject: ready.context.session.subject,
+          projectId,
+          sessionId,
+          operation: 'sent',
+          status: failure.status,
+          error: 'message' in sent.err && sent.err.message ? sent.err.message : failure.message,
+        }
+      );
     }
     return jsonError(
       failure.status,
@@ -83,15 +86,19 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   if (!events.ok) {
     const failure = clientFailure(events.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/lsp',
-        subject: ready.context.session.subject,
-        projectId,
-        sessionId,
-        operation: 'events',
-        status: failure.status,
-        error: 'message' in events.err && events.err.message ? events.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/lsp',
+          subject: ready.context.session.subject,
+          projectId,
+          sessionId,
+          operation: 'events',
+          status: failure.status,
+          error:
+            'message' in events.err && events.err.message ? events.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'lsp', failure.message);
   }

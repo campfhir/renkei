@@ -86,15 +86,19 @@ export async function POST(
   if (!opened.ok) {
     const failure = clientFailure(opened.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/lsp',
-        subject: ready.context.session.subject,
-        projectId,
-        chatId,
-        operation: 'opened',
-        status: failure.status,
-        error: 'message' in opened.err && opened.err.message ? opened.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/lsp',
+          subject: ready.context.session.subject,
+          projectId,
+          chatId,
+          operation: 'opened',
+          status: failure.status,
+          error:
+            'message' in opened.err && opened.err.message ? opened.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'lsp', failure.message);
   }

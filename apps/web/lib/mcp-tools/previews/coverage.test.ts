@@ -45,6 +45,8 @@ const GRANT = {
 jest.mock('@renkei/db', () => ({
   // One read/write share connection with delete: the whole fileshare surface.
   getDataStore: () => ({
+    // The organization holds no accounts here: every connection is the caller's own.
+    organizationAccounts: { listForProduct: async () => [] },
     fileShares: {
       connectionExposures: async () => [{ toolAccess: 'read_write', allowDelete: true }],
     },

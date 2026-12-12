@@ -50,9 +50,9 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
-        title: 'Organization accounts for Jira, Jira Service Management and Confluence',
+        title: 'Organization accounts for Jira, Jira Service Management, Confluence and Salesforce',
         detail:
-          "An admin can add a service account for a product under Organization → Organization accounts, choose who can use it and whether bots may change things through it or only read, and sign it in once. A person who has not connected the product themselves then works through that account; a person's own connection always comes first, and a bot shared with a colleague uses the account only when the colleague may use it too.",
+          "An admin can add a service account for a product under Organization → Organization accounts, choose who can use it and whether bots may change things through it or only read, and sign it in once. A person who has not connected the product themselves then works through that account; a person's own connection always comes first, and a bot shared with a colleague uses the account only when the colleague may use it too. Where several accounts are open to you, a bot's builder lets you keep the bot to some of them. A Salesforce account is an account of one org.",
       },
       {
         kind: 'added',

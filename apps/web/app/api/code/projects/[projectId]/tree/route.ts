@@ -52,15 +52,19 @@ export async function GET(
     if (!listed.ok) {
       const failure = clientFailure(listed.err);
       if (failure.status !== 400 && failure.status !== 404) {
-        logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-          component: 'api/code/projects/tree',
-          subject: session.subject,
-          projectId,
-          chatId,
-          operation: 'listed',
-          status: failure.status,
-          error: 'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
-        });
+        logger[failure.status >= 500 ? 'error' : 'warn'](
+          'Sandbox request failed ({status}): {error}',
+          {
+            component: 'api/code/projects/tree',
+            subject: session.subject,
+            projectId,
+            chatId,
+            operation: 'listed',
+            status: failure.status,
+            error:
+              'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
+          }
+        );
       }
       return jsonError(failure.status, 'tree', failure.message);
     }

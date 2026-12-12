@@ -11,6 +11,7 @@ import type { MCPToolContext } from '../common';
 import type { SalesforceOrg } from '@renkei/connector-salesforce';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
 import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds';
+import { withOrganizationConnections } from '@/lib/organization-accounts/salesforce';
 import { errText, textResult } from './client';
 import { orgsOpenTo } from './open-orgs';
 
@@ -42,11 +43,15 @@ export function registerOrgTools(
           kind
         )
       ).filter((org) => org.enabled);
-      const connections = await listSalesforceConnections(
-        context.subject,
-        connectors,
-        kind.provider
-      );
+      const own = await listSalesforceConnections(context.subject, connectors, kind.provider);
+      const connections =
+        kind.key === SALESFORCE_CRM_KIND.key
+          ? await withOrganizationConnections(
+              { subject: context.subject, askedBy: context.askedBy },
+              connectors,
+              own
+            )
+          : own;
       if (connectors.length === 0)
         return textResult(`${kind.label} is not set up for this organization.`);
       return textResult(

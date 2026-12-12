@@ -54,15 +54,19 @@ export async function POST(
   if (!pushed.ok) {
     const failure = clientFailure(pushed.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/push',
-        subject: session.subject,
-        projectId,
-        chatId,
-        operation: 'pushed',
-        status: failure.status,
-        error: 'message' in pushed.err && pushed.err.message ? pushed.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/push',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'pushed',
+          status: failure.status,
+          error:
+            'message' in pushed.err && pushed.err.message ? pushed.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'push', failure.message);
   }

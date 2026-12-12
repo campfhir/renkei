@@ -30,30 +30,30 @@ async function operatorGate(): Promise<NextResponse | null> {
   return null;
 }
 
-export async function GET(
-  _request: NextRequest
-): Promise<NextResponse> {
+export async function GET(_request: NextRequest): Promise<NextResponse> {
   const denied = await operatorGate();
   if (denied) return denied;
   const listed = await sbImageRulesList();
   if (!listed.ok) {
     const failure = clientFailure(listed.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/admin/code-services/rules',
-        operation: 'listed',
-        status: failure.status,
-        error: 'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/admin/code-services/rules',
+          operation: 'listed',
+          status: failure.status,
+          error:
+            'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }
   return NextResponse.json({ rules: listed.val });
 }
 
-export async function POST(
-  request: NextRequest
-): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const denied = await operatorGate();
   if (denied) return denied;
   const body: unknown = await request.json().catch(() => null);
@@ -63,12 +63,15 @@ export async function POST(
   if (!set.ok) {
     const failure = clientFailure(set.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/admin/code-services/rules',
-        operation: 'set',
-        status: failure.status,
-        error: 'message' in set.err && set.err.message ? set.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/admin/code-services/rules',
+          operation: 'set',
+          status: failure.status,
+          error: 'message' in set.err && set.err.message ? set.err.message : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }

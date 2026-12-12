@@ -37,14 +37,18 @@ export async function GET(
   if (!tailed.ok) {
     const failure = clientFailure(tailed.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/code/projects/services/tail',
-        subject: ready.context.session.subject,
-        projectId,
-        operation: 'tailed',
-        status: failure.status,
-        error: 'message' in tailed.err && tailed.err.message ? tailed.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/code/projects/services/tail',
+          subject: ready.context.session.subject,
+          projectId,
+          operation: 'tailed',
+          status: failure.status,
+          error:
+            'message' in tailed.err && tailed.err.message ? tailed.err.message : failure.message,
+        }
+      );
     }
     return jsonError(failure.status, 'sandbox', failure.message);
   }

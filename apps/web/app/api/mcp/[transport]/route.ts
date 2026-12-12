@@ -537,6 +537,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
               graphScopes: microsoftAvailable ? graphScopes : undefined,
               zoomScopes: zoomAvailable ? zoomScopes : undefined,
               confluenceScopes: confluenceAvailable ? confluenceScopes : undefined,
+              askedBy,
               confluenceOrganizationAccountId:
                 availability.organization?.confluence?.row.provider_account_id,
               jiraAdminScopes: jiraAdminAvailable ? jiraAdminScopes : undefined,

@@ -118,6 +118,12 @@ export interface MCPToolContext {
    */
   confluenceOrganizationAccountId?: string;
   /**
+   * Who a shared bot's task is for, when not `subject` (a run token's
+   * `askedBy`): a tool that resolves its connection per call reads it to
+   * choose among the organization's accounts.
+   */
+  askedBy?: string | null;
+  /**
    * Same, for the caller's grant on the fourth Atlassian app ("Renkei
    * Bitbucket") — computed as requested ∩ granted (or bare requested when
    * granted is unknown), the Zoom arrangement: Bitbucket fixes scopes on

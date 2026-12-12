@@ -11,7 +11,10 @@
  * - A new account starts as the careful one: read only, open to nobody.
  * - The product is chosen when the account is added and never changes:
  *   another product is another account.
- * - Save is off until the account has a name, and while a request is out.
+ * - A Salesforce account is an account of one org, chosen with the
+ *   product; Salesforce is offered only when the organization has an org.
+ * - Save is off until the account has a name (and, for Salesforce, an
+ *   org), and while a request is out.
  * - An account nobody may use is allowed, and the list says so: it is
  *   how an admin sets one up before opening it.
  * - A saved account that is not signed in yet says so on its row, where
@@ -36,12 +39,20 @@ import {
 export interface Account {
   id: string;
   product: OrganizationAccountProduct;
+  /** The Salesforce org it is an account of; null for the other products. */
+  connectorKey: string | null;
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
   groups: string[];
   /** The service account's own name at the product; null until it is signed in. */
   connectedAs: string | null;
+}
+
+/** A Salesforce org the organization registered, for the dialog's choice and a row's line. */
+export interface SalesforceOrgChoice {
+  key: string;
+  name: string;
 }
 
 /** A person of the organization, for the picker and for naming who is on a list. */
@@ -55,6 +66,8 @@ export interface DialogState {
   /** The account being changed; null while adding one. */
   editing: string | null;
   product: OrganizationAccountProduct;
+  /** The Salesforce org picked, by key; empty until one is, and for the other products. */
+  org: string;
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
@@ -78,6 +91,7 @@ export type Action =
   | { type: 'changeOpened'; accountId: string }
   | { type: 'dialogClosed' }
   | { type: 'productPicked'; product: OrganizationAccountProduct }
+  | { type: 'orgPicked'; org: string }
   | { type: 'nameTyped'; name: string }
   | { type: 'ceilingPicked'; ceiling: OrganizationAccountCeiling }
   | { type: 'peoplePicked'; subjects: string[] }
@@ -113,6 +127,7 @@ export function reducer(state: State, action: Action): State {
         dialog: {
           editing: null,
           product: CONNECTABLE_PRODUCTS[0],
+          org: '',
           name: '',
           ceiling: 'read',
           subjects: [],
@@ -130,6 +145,7 @@ export function reducer(state: State, action: Action): State {
         dialog: {
           editing: account.id,
           product: account.product,
+          org: account.connectorKey ?? '',
           name: account.name,
           ceiling: account.ceiling,
           subjects: account.subjects,
@@ -142,7 +158,9 @@ export function reducer(state: State, action: Action): State {
     case 'dialogClosed':
       return state.dialog?.saving ? state : { ...state, dialog: null };
     case 'productPicked':
-      return state.dialog?.editing ? state : inDialog(state, { product: action.product });
+      return state.dialog?.editing ? state : inDialog(state, { product: action.product, org: '' });
+    case 'orgPicked':
+      return state.dialog?.editing ? state : inDialog(state, { org: action.org });
     case 'nameTyped':
       return inDialog(state, { name: action.name });
     case 'ceilingPicked':
@@ -187,7 +205,17 @@ export function reducer(state: State, action: Action): State {
 /* ───────────────────────── What the screen derives ───────────────────────── */
 
 export function canSave(dialog: DialogState): boolean {
+  if (dialog.product === 'salesforce' && !dialog.org) return false;
   return dialog.name.trim().length > 0 && !dialog.saving;
+}
+
+/** The products the dialog offers: Salesforce only when there is an org to be an account of. */
+export function productChoices(
+  orgs: readonly SalesforceOrgChoice[]
+): { value: OrganizationAccountProduct; label: string }[] {
+  return CONNECTABLE_PRODUCTS.filter((product) => product !== 'salesforce' || orgs.length > 0).map(
+    (product) => ({ value: product, label: PRODUCT_LABELS[product] })
+  );
 }
 
 export function dialogWords(dialog: DialogState): { title: string; save: string } {
@@ -213,7 +241,11 @@ export function requestOf(dialog: DialogState): {
     : {
         url: '/api/admin/organization-accounts',
         method: 'POST',
-        body: { product: dialog.product, ...fields },
+        body: {
+          product: dialog.product,
+          ...(dialog.product === 'salesforce' ? { connectorKey: dialog.org } : {}),
+          ...fields,
+        },
       };
 }
 
@@ -227,11 +259,17 @@ export function personLabel(person: Person): string {
 }
 
 /** The line under an account's name: its product, its ceiling, and who it is open to. */
-export function accountLine(account: Account, people: readonly Person[]): string {
+export function accountLine(
+  account: Account,
+  people: readonly Person[],
+  orgs: readonly SalesforceOrgChoice[] = []
+): string {
   const names = new Map(people.map((person) => [person.subject, personLabel(person)]));
   const ceiling = account.ceiling === 'write' ? 'May make changes' : 'Read only';
   const audience = audienceLine(account, (subject) => names.get(subject) ?? subject);
-  return `${PRODUCT_LABELS[account.product]} · ${ceiling} · ${audience}`;
+  const org = orgs.find((one) => one.key === account.connectorKey)?.name ?? account.connectorKey;
+  const product = `${PRODUCT_LABELS[account.product]}${org ? ` ${org}` : ''}`;
+  return `${product} · ${ceiling} · ${audience}`;
 }
 
 /** The accounts under the name of each product that has any, in the page's order. */
@@ -260,7 +298,9 @@ export function problemText(problem: string | null): string | null {
     case '':
       return null;
     case 'personal-account':
-      return 'You were signed in to Atlassian as an account that is already connected as someone’s own, so nothing was saved. Sign out of Atlassian, or use a private window, and sign in as the service account.';
+      return 'You were signed in to the product as an account that is already connected as someone’s own, so nothing was saved. Sign out of it there, or use a private window, and sign in as the service account.';
+    case 'other-org':
+      return 'That Salesforce login belongs to a different org than the account is for, so nothing was saved.';
     case 'no-site':
       return 'The service account does not reach any site of this product, so nothing was saved.';
     case 'no-identity':

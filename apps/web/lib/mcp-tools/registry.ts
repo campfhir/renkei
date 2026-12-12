@@ -18,6 +18,9 @@
 
 import { getDataStore } from '@renkei/db';
 import { grantRow } from './grant-row';
+import { organizationSalesforceFor } from '@/lib/organization-accounts/salesforce';
+import { SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
+import { orgsOpenTo } from '@/lib/mcp-tools/salesforce/open-orgs';
 import {
   connectionFor,
   organizationConnectionFor,
@@ -448,11 +451,20 @@ export async function resolveConnectorAvailability(
     requested_scopes: grant.requestedScopes,
     granted_scopes: grant.grantedScopes,
   }));
-  const salesforceAvailable = salesforceGrantRows.length > 0;
+  // Where the person has not connected an org themselves, the
+  // organization's account for it stands in, with the capabilities its
+  // ceiling leaves (lib/organization-accounts/salesforce.ts).
+  const organizationSalesforce = await organizationSalesforceFor(work, () =>
+    orgsOpenTo({ subject, connectorInstances: only }, SALESFORCE_CRM_KIND)
+  );
+  const salesforceAvailable = salesforceGrantRows.length > 0 || organizationSalesforce.length > 0;
   const salesforceScopes = [
-    ...new Set(
-      salesforceGrantRows.flatMap((row) => narrowedScopes(row.requested_scopes, row.granted_scopes))
-    ),
+    ...new Set([
+      ...salesforceGrantRows.flatMap((row) =>
+        narrowedScopes(row.requested_scopes, row.granted_scopes)
+      ),
+      ...organizationSalesforce.flatMap((connection) => connection.requestedScopes),
+    ]),
   ];
 
   // The Salesforce admin connector: the same shape, on its own grants.

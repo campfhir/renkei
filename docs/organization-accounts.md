@@ -38,8 +38,6 @@ access never becomes everyone's by accident.
 
 ## Which connection a task uses
 
-For Jira, Jira Service Management and Confluence:
-
 1. **The person's own connection, when they have one.** An organization
    account is never used in place of it.
 2. **Otherwise an organization account open to them.** When several are,
@@ -69,6 +67,27 @@ MCP endpoint and for the lists the app shows
 (`resolveConnectorAvailability`, `lib/mcp-tools/registry.ts`): the pages
 and the endpoint cannot disagree about what a person has.
 
+## Salesforce
+
+Salesforce is one connector per org (production, each sandbox), and an
+organization account of Salesforce is an account of one org, chosen when
+it is added. It stands where a person's own connection to that org would:
+a person connected to production themselves and to no sandbox works in
+production as themselves and in the sandbox through the organization's
+account for it (`lib/organization-accounts/salesforce.ts`).
+
+Its ceiling is said in the connection's capabilities: a read-only
+account's connection carries the reading ones alone (read records, run
+reports), so a change through it is refused by the check every Salesforce
+call already makes against its connection. A bot is kept to orgs, as
+before, not to accounts of an org; with several accounts of one org open,
+it is the one that can do the most. The admin connector (building in an
+org) is never the organization's account: those changes stay a named
+administrator's.
+
+The sign-in asks Salesforce for its login page even when the admin is
+signed in to the org, so that they sign in as the service account.
+
 ## How it is kept
 
 An account is a row in `organization_accounts` and, once signed in, a
@@ -97,7 +116,6 @@ another account is signed in as the same one.
 
 ## Not built yet
 
-- Salesforce accounts (the sign-in through an org's connected app).
 - Restrictions finer than the ceiling (which tools, which projects).
 - Changing the organization's key by hand.
 - The Connectors page does not say yet that a product is reached through

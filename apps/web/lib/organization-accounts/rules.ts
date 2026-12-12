@@ -39,15 +39,11 @@ export const ACCOUNT_PRODUCTS: readonly OrganizationAccountProduct[] = [
 ];
 
 /**
- * The products whose service account can be signed in today. Salesforce
- * is an account of one org among several and signs in through that org's
- * own app; its sign-in is not built yet.
+ * The products an account can be added for and signed in. A Salesforce
+ * account is an account of one org among several (its `connectorKey`)
+ * and signs in through that org's own app.
  */
-export const CONNECTABLE_PRODUCTS: readonly OrganizationAccountProduct[] = [
-  'jira',
-  'jsm',
-  'confluence',
-];
+export const CONNECTABLE_PRODUCTS: readonly OrganizationAccountProduct[] = ACCOUNT_PRODUCTS;
 
 /** What a person calls each product. */
 export const PRODUCT_LABELS: Record<OrganizationAccountProduct, string> = {

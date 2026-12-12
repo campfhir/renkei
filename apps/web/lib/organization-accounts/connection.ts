@@ -51,6 +51,13 @@ async function userOf(subject: string): Promise<AccountUser> {
   return { subject, groups: groups.ok ? groups.val : [] };
 }
 
+/** Everyone the work is for: the person the bot works as, then whoever asked when that is somebody else. */
+export async function usersOf(work: WorkFor): Promise<AccountUser[]> {
+  const users = [await userOf(work.subject)];
+  if (work.askedBy && work.askedBy !== work.subject) users.push(await userOf(work.askedBy));
+  return users;
+}
+
 /**
  * The organization account of a product open to this work, with its
  * grant's row: open to the person the bot works as and, for a task
@@ -65,8 +72,7 @@ export async function organizationConnectionFor(
   const accounts = await store.organizationAccounts.listForProduct(product);
   if (accounts.length === 0) return undefined;
 
-  const users = [await userOf(work.subject)];
-  if (work.askedBy && work.askedBy !== work.subject) users.push(await userOf(work.askedBy));
+  const users = await usersOf(work);
   const account = chooseAccount(accounts, product, users, work.only);
   if (!account) return undefined;
 
@@ -112,7 +118,8 @@ export async function accountChoicesFor(
   const store = getDataStore();
   const user = await userOf(subject);
   const choices: Record<string, { key: string; label: string }[]> = {};
-  for (const product of CONNECTABLE_PRODUCTS) {
+  // Salesforce is chosen org by org, with the bot's other servers and orgs.
+  for (const product of CONNECTABLE_PRODUCTS.filter((one) => one !== 'salesforce')) {
     if (await grantRow(PROVIDER_OF_PRODUCT[product], subject)) continue;
     const open = accountsOpenTo(
       await store.organizationAccounts.listForProduct(product),

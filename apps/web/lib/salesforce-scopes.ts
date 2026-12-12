@@ -85,6 +85,13 @@ export const SALESFORCE_SCOPE_OPTIONS: ScopeOption[] = [
   },
 ];
 
+/**
+ * The capabilities that change nothing in Salesforce: what is left of a
+ * connection whose holder allows reading only (an organization account
+ * with a read-only ceiling).
+ */
+export const SALESFORCE_READ_SCOPES: readonly string[] = ['sf-records-read', 'sf-reports'];
+
 export const ALL_SALESFORCE_SCOPES = [
   ...new Set(SALESFORCE_SCOPE_OPTIONS.flatMap((option) => option.scopes)),
 ];

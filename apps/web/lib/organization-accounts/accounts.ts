@@ -10,6 +10,7 @@
  * somebody signs in carrying it, as a connector's audience does.
  */
 
+import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import {
   getDataStore,
   type OrganizationAccountPatch,
@@ -125,8 +126,11 @@ export async function createOrganizationAccount(
   const groups = stringsOf(body.groups);
   if (!subjects || !groups) return refused(400, 'People and groups are lists of names.');
   const connectorKey = isString(body.connectorKey) && body.connectorKey ? body.connectorKey : null;
-  if (product === 'salesforce' && !connectorKey) {
-    return refused(400, 'Choose which Salesforce org the account is in.');
+  if (product === 'salesforce') {
+    const orgs = await listSalesforceConnectors();
+    if (!connectorKey || !orgs.some((org) => org.key === connectorKey)) {
+      return refused(400, 'Choose which Salesforce org the account is in.');
+    }
   }
   const strangers = await unknownPeople(subjects);
   if (strangers.length > 0) return refused(400, `Nobody here is known as ${strangers.join(', ')}.`);

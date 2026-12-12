@@ -30,7 +30,7 @@ import { getEntraDeveloperApp } from '@/lib/entra-developer-app';
 import { getFabricApp } from '@/lib/fabric-app';
 import { getPowerBiApp } from '@/lib/powerbi-app';
 import { getZoomApp } from '@/lib/zoom-app';
-import { getDataStore, type ActorFields } from '@renkei/db';
+import { getDataStore, type ActorFields, type OrganizationAccountRecord } from '@renkei/db';
 import { webhookEventsQueue } from '@renkei/queue';
 import {
   ATLASSIAN,
@@ -53,7 +53,11 @@ import { ATLASSIAN_API_BASE_URL, ATLASSIAN_GATEWAY } from '@renkei/connector-atl
 import { GRAPH_BASE_URL } from '@renkei/connector-microsoft';
 import { getSalesforceConnector } from '@/lib/salesforce-app';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
-import { salesforceKindOfProvider, type SalesforceKind } from '@/lib/salesforce-kinds';
+import {
+  SALESFORCE_CRM_KIND,
+  salesforceKindOfProvider,
+  type SalesforceKind,
+} from '@/lib/salesforce-kinds';
 import {
   delegateGrants,
   grantFetch,
@@ -431,7 +435,8 @@ async function handleCallback(
         request,
         pendingSignIn.subject,
         code,
-        organizationAccountId
+        organizationAccountId,
+        pendingSignIn.codeVerifier
       );
     }
 
@@ -1005,7 +1010,8 @@ async function handleOrganizationAccountCallback(
   request: NextRequest,
   adminSubject: string,
   code: string,
-  organizationAccountId: string
+  organizationAccountId: string,
+  codeVerifier: string | null
 ): Promise<NextResponse> {
   const actor = await whoIs(adminSubject);
   const store = getDataStore();
@@ -1022,6 +1028,14 @@ async function handleOrganizationAccountCallback(
 
   const originResult = await getOrigin(request);
   if (!originResult.ok) return originFailed(label, actor, originResult.err);
+  if (account.product === 'salesforce') {
+    return organizationSalesforceCallback(
+      { adminSubject, actor, label, origin: originResult.val },
+      account,
+      code,
+      codeVerifier
+    );
+  }
   const app =
     account.product === 'jira'
       ? await getAtlassianApp(originResult.val)
@@ -1119,6 +1133,144 @@ async function handleOrganizationAccountCallback(
   });
   recordAuditEvent({
     actorSubject: adminSubject,
+    action: 'organization-account.connected',
+    targetKind: 'organization account',
+    targetLabel: account.name,
+    details: { product: account.product, connectedAs: displayName },
+  });
+  return back();
+}
+
+/**
+ * The same for an organization account of a Salesforce org: the org's own
+ * token endpoint with the PKCE verifier, the check that the login is that
+ * org's, and the grant held by the organization instead of the admin.
+ */
+async function organizationSalesforceCallback(
+  from: {
+    adminSubject: string;
+    actor: Awaited<ReturnType<typeof whoIs>>;
+    label: string;
+    origin: string;
+  },
+  account: OrganizationAccountRecord,
+  code: string,
+  codeVerifier: string | null
+): Promise<NextResponse> {
+  const { actor, label } = from;
+  const back = (problem?: string): NextResponse => {
+    const url = new URL('/admin/organization-accounts', from.origin);
+    if (problem) url.searchParams.set('problem', problem);
+    return NextResponse.redirect(url);
+  };
+  const connector = account.connectorKey
+    ? await getSalesforceConnector(from.origin, account.connectorKey, SALESFORCE_CRM_KIND)
+    : null;
+  if (!connector || !codeVerifier) {
+    logger.error(
+      '{actor} came back from Salesforce for {label}, but its org is not set up any more or the sign-in carried no PKCE verifier; nothing was stored',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        connector: account.connectorKey,
+        hadCodeVerifier: Boolean(codeVerifier),
+      }
+    );
+    return back('not-stored');
+  }
+
+  const exchanged = await delegateGrants().exchange({
+    provider: SALESFORCE_CRM_KIND.provider,
+    org: connector.key,
+    form: {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: connector.redirectUri,
+      code_verifier: codeVerifier,
+    },
+  });
+  if (!exchanged.ok) return exchangeFailed(label, actor, exchanged.err);
+  logExchanged(label, actor, exchanged.val);
+  const { handle, instanceUrl, identityUrl } = exchanged.val;
+  const identity = identityUrl ? parseIdentityUrl(identityUrl) : null;
+  if (!instanceUrl || !sameOrg(instanceUrl, connector.myDomain) || !identity) {
+    logger.warn(
+      '{actor} signed in the service account of {label}, but the login is for {tokenOrg} rather than {myDomain}, or names nobody; refused, nothing was stored',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        tokenOrg: instanceUrl ?? '(no instance_url)',
+        myDomain: connector.myDomain,
+      }
+    );
+    return back(identity ? 'other-org' : 'no-identity');
+  }
+  const orgId = to18(identity.orgId);
+  const userId = to18(identity.userId);
+  const serviceAccountId = salesforceAccountId(orgId, userId);
+
+  const pending = grantFetch({ provider: SALESFORCE_CRM_KIND.provider, pending: handle });
+  const infoResponse = await pendingGet(
+    pending,
+    `${connector.myDomain}/services/oauth2/userinfo`,
+    actor
+  );
+  const info = infoResponse.ok ? await jsonRecord(infoResponse) : null;
+  const username = typeof info?.preferred_username === 'string' ? info.preferred_username : userId;
+  const displayName = typeof info?.name === 'string' && info.name ? info.name : username;
+
+  const stored = await delegateGrants().commit({
+    provider: SALESFORCE_CRM_KIND.provider,
+    handle,
+    subject: ORGANIZATION_GRANT_SUBJECT,
+    accountId: serviceAccountId,
+    displayName,
+    clientId: connector.clientId,
+    requestedScopes: connector.ceiling,
+    metadata: {
+      orgId,
+      userId,
+      instanceUrl: connector.myDomain,
+      username,
+      connector: connector.key,
+    },
+  });
+  if (!stored.ok) {
+    logger.warn(
+      '{actor} signed in the service account of {label} as "{salesforceUser}", but the grant was not stored ({reason}); they were sent back to the accounts page',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        salesforceUser: username,
+        reason: stored.err.type,
+      }
+    );
+    return back(stored.err.type === 'ACCOUNT_TAKEN' ? 'personal-account' : 'not-stored');
+  }
+  await getDataStore().organizationAccounts.setGrant(
+    account.id,
+    SALESFORCE_CRM_KIND.provider,
+    serviceAccountId
+  );
+  // The account is usable from now: everyone it is open to has more tools.
+  invalidateToolCatalogCache();
+
+  logger.info('{actor} signed in the service account of {label} as "{salesforceUser}"', {
+    component: 'auth/oauth',
+    ...actor,
+    label,
+    accountId: account.id,
+    salesforceUser: username,
+    connector: connector.key,
+  });
+  recordAuditEvent({
+    actorSubject: from.adminSubject,
     action: 'organization-account.connected',
     targetKind: 'organization account',
     targetLabel: account.name,

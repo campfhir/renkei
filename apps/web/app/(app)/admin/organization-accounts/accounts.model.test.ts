@@ -5,6 +5,7 @@ import {
   dialogWords,
   init,
   problemText,
+  productChoices,
   reducer,
   removalAsked,
   requestOf,
@@ -17,6 +18,7 @@ import {
 const desk: Account = {
   id: 'a1',
   product: 'jira',
+  connectorKey: null,
   name: 'Service desk',
   ceiling: 'write',
   subjects: ['ada'],
@@ -26,6 +28,7 @@ const desk: Account = {
 const wiki: Account = {
   id: 'a2',
   product: 'confluence',
+  connectorKey: null,
   name: 'Wiki reader',
   ceiling: 'read',
   subjects: [],
@@ -196,5 +199,45 @@ describe('coming back from a sign-in that did not take', () => {
 
   it('has a sentence for any other problem', () => {
     expect(problemText('not-stored')).toContain('could not be saved');
+  });
+});
+
+describe('an account of a Salesforce org', () => {
+  const orgs = [{ key: 'uat', name: 'UAT' }];
+
+  it('is offered only when the organization has an org to be an account of', () => {
+    expect(productChoices([]).map((choice) => choice.value)).not.toContain('salesforce');
+    expect(productChoices(orgs).map((choice) => choice.value)).toContain('salesforce');
+  });
+
+  it('cannot be saved until its org is chosen, and sends the org with the product', () => {
+    const named = after([
+      { type: 'addOpened' },
+      { type: 'productPicked', product: 'salesforce' },
+      { type: 'nameTyped', name: 'Sales robot' },
+    ]);
+    expect(named.dialog && canSave(named.dialog)).toBe(false);
+    const picked = after([{ type: 'orgPicked', org: 'uat' }], named);
+    expect(picked.dialog && canSave(picked.dialog)).toBe(true);
+    expect(picked.dialog && requestOf(picked.dialog).body).toMatchObject({
+      product: 'salesforce',
+      connectorKey: 'uat',
+    });
+  });
+
+  it('forgets the org when another product is picked', () => {
+    const state = after([
+      { type: 'addOpened' },
+      { type: 'productPicked', product: 'salesforce' },
+      { type: 'orgPicked', org: 'uat' },
+      { type: 'productPicked', product: 'jira' },
+    ]);
+    expect(state.dialog?.org).toBe('');
+    expect(state.dialog && requestOf(state.dialog).body).not.toHaveProperty('connectorKey');
+  });
+
+  it('says which org on its row', () => {
+    const sales: Account = { ...desk, id: 'a3', product: 'salesforce', connectorKey: 'uat' };
+    expect(accountLine(sales, people, orgs)).toContain('Salesforce UAT · ');
   });
 });

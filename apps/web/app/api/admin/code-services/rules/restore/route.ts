@@ -8,9 +8,7 @@ import { clientFailure, sandboxServicesEnabled, sbImageRulesRestore } from '@ren
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { logger } from '@/lib/logger';
 
-export async function POST(
-  _request: NextRequest
-): Promise<NextResponse> {
+export async function POST(_request: NextRequest): Promise<NextResponse> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -24,12 +22,18 @@ export async function POST(
   if (!restored.ok) {
     const failure = clientFailure(restored.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/admin/code-services/rules/restore',
-        operation: 'restored',
-        status: failure.status,
-        error: 'message' in restored.err && restored.err.message ? restored.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/admin/code-services/rules/restore',
+          operation: 'restored',
+          status: failure.status,
+          error:
+            'message' in restored.err && restored.err.message
+              ? restored.err.message
+              : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }

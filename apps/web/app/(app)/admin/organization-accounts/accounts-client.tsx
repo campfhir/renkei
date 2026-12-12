@@ -11,12 +11,7 @@ import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
 import Modal from '@/components/modal';
 import { sendJsonFull } from '@/lib/fetch-json';
 import { Badge, Button, Field, Input, Notice, Select, buttonClass, cardClass } from '@renkei/ui';
-import {
-  CEILING_CHOICES,
-  CONNECTABLE_PRODUCTS,
-  PRODUCT_LABELS,
-  productOf,
-} from '@/lib/organization-accounts/rules';
+import { CEILING_CHOICES, productOf } from '@/lib/organization-accounts/rules';
 import {
   accountLine,
   accountsByProduct,
@@ -24,6 +19,7 @@ import {
   dialogWords,
   init,
   personLabel,
+  productChoices,
   problemText,
   reducer,
   removalAsked,
@@ -33,6 +29,7 @@ import {
   type Action,
   type DialogState,
   type Person,
+  type SalesforceOrgChoice,
 } from './accounts.model';
 
 /** One question with a handful of answers, each with a line saying what it means. */
@@ -78,11 +75,13 @@ function Choices<T extends string>({
 function AccountDialog({
   dialog,
   people,
+  orgs,
   dispatch,
   onSave,
 }: {
   dialog: DialogState;
   people: Person[];
+  orgs: SalesforceOrgChoice[];
   dispatch: (action: Action) => void;
   onSave: () => void;
 }) {
@@ -130,15 +129,35 @@ function AccountDialog({
                   if (product) dispatch({ type: 'productPicked', product });
                 }}
               >
-                {CONNECTABLE_PRODUCTS.map((product) => (
-                  <option key={product} value={product}>
-                    {PRODUCT_LABELS[product]}
+                {productChoices(orgs).map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
         )}
+
+        {!dialog.editing && dialog.product === 'salesforce' ? (
+          <Field label="Salesforce org">
+            {(id) => (
+              <Select
+                id={id}
+                value={dialog.org}
+                disabled={dialog.saving}
+                onChange={(event) => dispatch({ type: 'orgPicked', org: event.target.value })}
+              >
+                <option value="">Choose an org</option>
+                {orgs.map((org) => (
+                  <option key={org.key} value={org.key}>
+                    {org.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : null}
 
         <Field label="Name">
           {(id) => (
@@ -214,12 +233,14 @@ function AccountDialog({
 function AccountRow({
   account,
   people,
+  orgs,
   busy,
   onChange,
   onRemove,
 }: {
   account: Account;
   people: Person[];
+  orgs: SalesforceOrgChoice[];
   busy: boolean;
   onChange: () => void;
   onRemove: () => void;
@@ -235,7 +256,9 @@ function AccountRow({
             <Badge tone="amber">Not signed in yet</Badge>
           )}
         </p>
-        <p className="text-xs text-gray-600 dark:text-gray-400">{accountLine(account, people)}</p>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          {accountLine(account, people, orgs)}
+        </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <a
@@ -271,10 +294,13 @@ function AccountRow({
 export default function AccountsClient({
   initialAccounts,
   people,
+  orgs,
   problem,
 }: {
   initialAccounts: Account[];
   people: Person[];
+  /** The organization's Salesforce orgs: an account of Salesforce is an account of one. */
+  orgs: SalesforceOrgChoice[];
   /** Why the product sent the admin back without signing in, when it did. */
   problem: string | null;
 }) {
@@ -329,6 +355,7 @@ export default function AccountsClient({
                   key={account.id}
                   account={account}
                   people={people}
+                  orgs={orgs}
                   busy={state.removeSent !== null}
                   onChange={() => dispatch({ type: 'changeOpened', accountId: account.id })}
                   onRemove={() => dispatch({ type: 'removeAsked', accountId: account.id })}
@@ -343,6 +370,7 @@ export default function AccountsClient({
         <AccountDialog
           dialog={state.dialog}
           people={people}
+          orgs={orgs}
           dispatch={dispatch}
           onSave={() => state.dialog && void save(state.dialog)}
         />
