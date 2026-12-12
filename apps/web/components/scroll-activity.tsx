@@ -28,7 +28,11 @@ export default function ScrollActivity() {
       // The page's own scroll fires with `document` as the target; the
       // attribute belongs on the element that actually paints a track.
       const element =
-        target instanceof Document ? document.documentElement : target instanceof Element ? target : null;
+        target instanceof Document
+          ? document.documentElement
+          : target instanceof Element
+            ? target
+            : null;
       if (!element) return;
       element.setAttribute('data-scrolling', '');
       const pending = timeouts.get(element);

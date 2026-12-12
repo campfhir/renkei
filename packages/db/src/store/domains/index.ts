@@ -106,6 +106,7 @@ import { ciAssistantJobs } from './ci-assistant-jobs';
 import { sealedEnvelopes } from './sealed-envelopes';
 import { legacyEnvelopes } from './legacy-envelopes';
 import { advisoryLocks } from './advisory-locks';
+import { photos } from './photos';
 import { agentTriggerFirings } from './agent-trigger-firings';
 
 export const DOMAINS = {
@@ -114,6 +115,7 @@ export const DOMAINS = {
   userPreferences,
   settings,
   coachMarks,
+  photos,
   notifications,
   salesforceChanges,
   jiraChanges,

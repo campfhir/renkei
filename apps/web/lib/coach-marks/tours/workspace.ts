@@ -100,7 +100,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
         id: 'edit',
         title: 'Change how it works',
         target: 'agent-edit',
-        placement: 'left',
+        placement: 'bottom',
         body: 'A bot is changed where it is shown. Its job is here: save a new one and its instructions are written again for it. Its name has a pencil beside it, and what it watches and what it may do are on their tabs. Changes take effect on its next task.',
       },
       {
@@ -108,14 +108,14 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
         title: 'Share it',
         target: 'agent-share',
         placement: 'bottom',
-        body: 'This tab is who else can see the bot. Give a colleague access for a while: they can read and edit it, and it still works as you, on your connections.',
+        body: 'This tab is the bot’s team: the people it is shared with and the bots it works with. Give a colleague access for a while: they can read and edit it, and it still works as you, on your connections.',
       },
       {
         id: 'run-now',
-        title: 'Start a task by hand',
+        title: 'Have it check for work',
         target: 'agent-run-now',
         placement: 'bottom',
-        body: 'This menu holds Start a task now, for when you do not want to wait for what the bot watches. The task shows up under Tasks as it happens.',
+        body: 'This menu holds Check for work now, for when you do not want to wait for what the bot watches. The task shows up under Tasks as it happens.',
       },
       {
         id: 'runs',

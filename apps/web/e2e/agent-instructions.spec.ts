@@ -10,7 +10,7 @@
  *  2. A run that staged a batch of changes, produced for real by the
  *     in-process engine driving the stand-in model (e2e/llm-stub.mjs): the
  *     run page shows the batch waiting; the card under "Needs you" lists the
- *     proposed actions — Accept claims it through the real decision route,
+ *     proposed actions — Approve claims it through the real decision route,
  *     and the executor carries the batch out.
  *  3. A question card raised the same way through ask_person: it renders
  *     each question with its evidence, fits a phone, and "Send the answers"
@@ -114,7 +114,14 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await page.getByRole('tab', { name: 'What it knows' }).click();
   const instructions = page.getByRole('region', { name: 'Instructions' });
   await expect(instructions.getByRole('heading', { name: 'Done when' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Tools' }).locator('li')).toHaveCount(1);
+  // The tool picked in the builder is on "What it may do", not repeated here.
+  await expect(page.getByRole('region', { name: 'Tools' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'What it may do' }).click();
+  await expect(page.getByRole('heading', { name: 'Has access to' })).toBeVisible();
+  await expect(page.getByText('This bot has access to nothing yet.', { exact: false })).toHaveCount(
+    0
+  );
+  await page.getByRole('tab', { name: 'What it knows' }).click();
   await shot(page, testInfo, '03-saved-overview');
 
   // Phone width: the row of tabs scrolls sideways when it must, never up
@@ -222,10 +229,40 @@ test('a staged batch: the run page and the card, accepted', async ({
     // The run page, rendered on the real server, shows the batch waiting.
     await page.goto(`/agents/${agentId}/runs/${runId}`);
     await expect(page.getByRole('heading', { name: 'Task', exact: true })).toBeVisible();
+    // What it asks is a card to decide right here: its own headline and a
+    // line per change, not the calls.
+    const ask = page.getByRole('region', { name: 'Needs your OK' });
+    await expect(ask).toContainText('Reply on two new OPS tickets.');
+    await expect(
+      ask.getByRole('list', { name: 'What it will do' }).getByRole('listitem')
+    ).toHaveCount(2);
+    await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
+    // The steps and the turns stay folded until asked for.
+    await page.getByText('How it did it').click();
+    await page.getByText('The whole conversation, turn by turn').click();
     await expect(page.getByTestId('turn-heading').first()).toHaveText('Turn 1');
     await expect(page.getByTestId('staged-batch').first()).toContainText('Proposed 2 changes');
     await expect(page.getByText('Waiting for your go-ahead.').first()).toBeVisible();
     await shot(page, testInfo, '05-run-waiting');
+
+    // The bot's Tasks tab says the same on the task's row, to decide there.
+    await page.goto(`/agents/${agentId}?tab=tasks`);
+    const row = page.getByRole('region', { name: 'Tasks' }).locator('[data-task-row="waiting"]');
+    await expect(row.getByRole('region', { name: 'Needs your OK' })).toContainText(
+      'Reply on two new OPS tickets.'
+    );
+    await expect(row.getByRole('link', { name: 'How it did it' })).toHaveAttribute(
+      'href',
+      `/agents/${agentId}/runs/${runId}`
+    );
+    await shot(page, testInfo, '05b-tasks-waiting');
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await expect(row.getByRole('button', { name: 'Approve' })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
+    await shot(page, testInfo, '05c-tasks-waiting-mobile');
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.goto(`/notifications`);
     const card = page.getByRole('article', { name: title });
@@ -238,9 +275,9 @@ test('a staged batch: the run page and the card, accepted', async ({
     await expect(proposed).toBeVisible();
     await shot(page, testInfo, '07-card-mobile');
 
-    // The one press through: Accept → the decision route → the card leaves the feed.
+    // The one press through: Approve → the decision route → the card leaves the feed.
     await card.getByRole('textbox', { name: 'Comment' }).fill('Go ahead.');
-    await card.getByRole('button', { name: 'Accept' }).click();
+    await card.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText(title)).toHaveCount(0);
     const decided = (await feedItems(page.request)).find((item) => item.title === title);
     expect(decided?.status).not.toBe('suggested');

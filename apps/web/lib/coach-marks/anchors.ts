@@ -60,9 +60,9 @@ export const COACH_ANCHORS = [
   'builder-save',
 
   // An agent's own page and its runs.
-  /** The About card, where its job is changed. */
+  /** Its job under its name, where the job is changed. */
   'agent-edit',
-  /** The Share button (the owner's). */
+  /** The Team tab, where it is shared. */
   'agent-share',
   /** Run now, beside the schedule. */
   'agent-run-now',

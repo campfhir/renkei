@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import RenkeiMark from '@/components/renkei-mark';
+import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { useNotifications } from '@/components/notification-center';
 import { badgeCount, badgeLabel, badgeText } from '@/lib/notifications/needs-you';
@@ -29,6 +30,8 @@ import { countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 interface NavProps {
   /** Display name from the identity spine, falling back to email/subject. */
+  /** The signed-in person: whose photo the account button shows. */
+  userSubject: string;
   userName: string;
   userEmail: string | null;
   isOperator: boolean;
@@ -47,14 +50,6 @@ interface NavProps {
 const NARROW = '(max-width: 1023.98px)';
 const PINNED_KEY = 'renkei:nav-pinned';
 
-/** "Ada Lovelace" → "AL"; single word or an email → its first letter. */
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  if (words.length === 1) return words[0].charAt(0).toUpperCase();
-  return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
-}
-
 /**
  * The app-wide navigation and the frame around every page: a top bar with
  * the hamburger, org name and the user; the menu itself, one list of the
@@ -68,6 +63,7 @@ function initialsOf(name: string): string {
  * the nav just does not advertise doors the user cannot open.
  */
 export default function AppNav({
+  userSubject,
   userName,
   userEmail,
   isOperator,
@@ -234,8 +230,6 @@ export default function AppNav({
     icon: ICONS[icon],
   }));
 
-  const initials = initialsOf(userName);
-
   const menu = (
     <>
       <ul className="mb-4 shrink-0 space-y-1" {...anchors['nav-workspace']}>
@@ -350,9 +344,9 @@ export default function AppNav({
               aria-haspopup="menu"
               onClick={() => setMenuOpen((o) => !o)}
               {...accountAnchor}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white ring-blue-300 hover:ring-2 dark:ring-blue-800"
+              className="flex rounded-full ring-blue-300 hover:ring-2 dark:ring-blue-800"
             >
-              {initials}
+              <PersonFace subject={userSubject} name={userName} />
             </button>
             {/*
                 Blue, not red. Red means an error everywhere else in this app

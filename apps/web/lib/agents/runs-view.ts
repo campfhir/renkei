@@ -291,6 +291,23 @@ async function openAttemptDetails<T extends { detail: Json | null }>(
   });
 }
 
+/**
+ * The last turn of each of these runs, opened as their owner, by run id:
+ * where a finished task's answer is kept (lib/bots/task-story.ts reads it
+ * out). For the owner's own list of tasks, and whoever the owner shared
+ * the bot with to manage; a run with no turn yet has no entry.
+ */
+export async function listLastTurnsForOwner(
+  ownerSubject: string,
+  runIds: readonly string[]
+): Promise<Map<string, Json | null>> {
+  const ids = runIds.filter(isUuid);
+  if (ids.length === 0) return new Map();
+  const rows = await getDataStore().agentRuns.listLastTurns(ids);
+  const opened = await openAttemptDetails(ownerSubject, rows);
+  return new Map(opened.map((row) => [row.runId, row.detail]));
+}
+
 async function runDetail(record: RunDetailRecord, audience: RunAudience): Promise<RunDetail> {
   const storedRows = record.steps;
   // THE visibility rule: content for the owner always; for an admin only

@@ -11,7 +11,9 @@
  * bot hands part of its task to another bot in the chat, for the person
  * or for itself (then it waits for the answer); the header's
  * "In this chat" dialog adds and removes a bot; a project's Team panel
- * adds and removes one; and a phone-width pass over the message.
+ * adds and removes one; a bot that needs a go-ahead asks for it on a card
+ * in the thread, and Approve there lets it finish; and a phone-width pass
+ * over the message.
  *
  * What the picker offers and in what order, what the chip and card say in
  * each state, who counts as in the chat, and the team's rules are the
@@ -337,5 +339,105 @@ test('a project’s Team panel adds one of your bots and takes it off again', as
     await expect(team.getByText('Add the bots that work on this project')).toBeVisible();
   } finally {
     await page.request.delete(`/api/agents/${agentId}`);
+  }
+});
+
+test('a bot that needs a go-ahead asks in the thread, and Approve there lets it finish', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const agentName = `Greeter ${tag}`;
+  const modelId = await addStubModel(page.request, tag);
+  // Its run prepares one change and stops for a person; approved, it finishes.
+  const agentId = await createAgent(page.request, {
+    name: agentName,
+    llmModelId: modelId,
+    tools: ['card_create'],
+    instructions: [
+      'Reply on new OPS tickets.',
+      '',
+      stubScript([
+        toolStep(
+          'stage_actions',
+          {
+            summary: 'Reply on the VPN ticket.',
+            actions: [
+              {
+                tool: 'card_create',
+                args: { title: `OPS-7 ${tag}`, summary: 'Picked up, looking now.' },
+                reason: 'OPS-7 has no reply yet.',
+              },
+            ],
+          },
+          'One ticket needs a reply.'
+        ),
+      ]),
+    ].join('\n'),
+  });
+  const task = 'Reply on the VPN ticket.';
+  try {
+    const chatId = await createChat(page.request, {
+      llmModelId: modelId,
+      title: `VPN ticket ${tag}`,
+    });
+    await page.goto(`/chat/${chatId}`);
+    await hydrated(page);
+    const main = page.getByRole('main');
+    const box = main.getByRole('textbox', { name: 'Message' });
+    await box.fill('@Gre');
+    await page
+      .getByRole('listbox', { name: 'Bots you can ask' })
+      .getByRole('option', { name: new RegExp(agentName) })
+      .click();
+    await box.fill(
+      scripted(task, [
+        toolStep('chat_ask_agent', { agent_id: agentId, task }, 'Handing this to the bot.'),
+        { text: 'The bot is on it.' },
+      ])
+    );
+    await box.press('Enter');
+
+    // The ask arrives where the person is: the bot's own headline, a line
+    // for the change, and the buttons. Nobody is sent to the task's page.
+    const card = main.locator('[data-agent-ask]');
+    const ask = card.getByRole('region', { name: 'Needs your OK' });
+    await expect(ask).toBeVisible({ timeout: 60_000 });
+    await expect(ask).toContainText('Reply on the VPN ticket.');
+    await expect(ask.getByRole('list', { name: 'What it will do' })).toContainText(
+      'OPS-7 has no reply yet.'
+    );
+    // What it will call, with the arguments it gave, is one press away.
+    await ask.getByRole('button', { name: 'Details' }).click();
+    const details = page.getByRole('dialog', { name: 'Details' });
+    await expect(details).toContainText(`OPS-7 ${tag}`);
+    await reviewShot(page, { path: shot(testInfo.project.name, 'chat-agents-05-approval.png') });
+    await page.keyboard.press('Escape');
+    await expect(details).toHaveCount(0);
+
+    const decided = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        /\/api\/actionable-items\/[^/]+\/approval$/.test(request.url())
+    );
+    await ask.getByRole('button', { name: 'Approve' }).click();
+    expect((await decided).postDataJSON()).toMatchObject({ decision: 'approve' });
+
+    // Approved, the bot carries on and answers in the same thread.
+    await expect(card.locator('[data-agent-ask-status]')).toHaveText(`${agentName} replied`, {
+      timeout: 60_000,
+    });
+    await expect(card.locator('[data-pending-ask]')).toHaveCount(0);
+
+    // A phone: the thread still fits the width.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  } finally {
+    await page.request.delete(`/api/agents/${agentId}`);
+    await removeModel(page.request, modelId);
   }
 });

@@ -5,18 +5,9 @@ import { redirect, notFound } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { resolveAgentAccess } from '@/lib/agents/access-grants';
-import {
-  QUEUE_PANEL_LIMIT,
-  listAgentQueue,
-  listLiveRunCounts,
-  listRunsForOwner,
-} from '@/lib/agents/runs-view';
-import QueuePanel from './queue-panel';
-import { queuePanel } from './queue-panel.model';
+import { listRunsForOwner } from '@/lib/agents/runs-view';
+import WhatHoldsIt from './what-holds-it';
 import { RUN_VIEWS, isRunView, runViewFilter, runViewLabel } from '@/lib/agents/run-views';
-import { STUCK_AFTER_MS } from '@/lib/agents/stuck';
-import { ageWords } from '../../agents-overview.model';
-import HaltButton from './halt-button';
 import { StatusPill } from '../../run-timeline';
 import RunsSearch from '../../runs-search';
 import { statusNote } from '@/lib/agents/run-labels';
@@ -62,16 +53,6 @@ export default async function AgentRunsPage({
   });
   const paging = pageWindow(fetched, page);
 
-  // Anything queued or running past the stuck horizon: offer to clear it.
-  const stuckSince = (await listLiveRunCounts([agentId]))
-    .filter((count) => count.status === 'queued' || count.status === 'running')
-    .map((count) => loadedAt - Date.parse(count.oldestCreatedAt))
-    .filter((age) => age > STUCK_AFTER_MS);
-  const oldestStuck = stuckSince.length > 0 ? Math.max(...stuckSince) : null;
-  // Where the agent's work is in the queue: what is at its head, and what
-  // the queue gave up on (queue-panel.model.ts).
-  const queue = await listAgentQueue(agentId);
-  const panel = queuePanel(queue.jobs, queue.dead, loadedAt, QUEUE_PANEL_LIMIT);
   const runs = paging.rows;
 
   const basePath = `/agents/${agentId}/runs`;
@@ -112,19 +93,7 @@ export default async function AgentRunsPage({
         <RunsSearch basePath={basePath} status={filter} initialQ={query ?? ''} />
       </div>
 
-      {oldestStuck !== null ? (
-        <div
-          role="alert"
-          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
-        >
-          <span>
-            Tasks have been stuck for over two hours (the oldest for {ageWords(oldestStuck)}). A
-            cancel never reaches a stuck task; halting closes them out.
-          </span>
-          <HaltButton agentId={agentId} label="Halt stuck tasks" />
-        </div>
-      ) : null}
-      <QueuePanel agentId={agentId} panel={panel} />
+      <WhatHoldsIt agentId={agentId} />
       <DataFrame
         label="Everything it looked at"
         empty={

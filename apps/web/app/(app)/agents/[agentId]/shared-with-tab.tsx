@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Shared with tab of a bot's page, its owner's only: who the bot is
+ * Sharing on a bot's Team tab, its owner's only: who the bot is
  * shared with and what each of them can do, with the dialog that shares
  * it with one more person or changes how it is shared with one who has
  * it. What the tab does is sharing.model.ts; this makes the calls and
@@ -12,6 +12,7 @@ import { useEffect, useId, useReducer } from 'react';
 import { LoadingRegion, SkeletonList } from '@/components/skeleton';
 import LocalTime from '@/components/local-time';
 import Modal from '@/components/modal';
+import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { Button, Field, Notice, Select, cardClass } from '@renkei/ui';
@@ -209,7 +210,8 @@ function ShareRow({
   const name = share.granteeName ?? share.granteeEmail ?? 'Someone';
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
-      <div className="min-w-0">
+      <PersonFace subject={share.granteeSubject} name={name} />
+      <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={share.granteeEmail ?? undefined}>
           {name}
         </p>

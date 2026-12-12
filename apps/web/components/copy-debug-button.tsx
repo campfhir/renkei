@@ -10,7 +10,14 @@
 import { useState } from 'react';
 import { buttonClass } from '@renkei/ui';
 
-export default function CopyDebugButton({ text }: { text: string }): React.ReactNode {
+export default function CopyDebugButton({
+  text,
+  label = 'Copy for debugging',
+}: {
+  text: string;
+  /** What the button says; a page for people who are not debugging says "Copy for support". */
+  label?: string;
+}): React.ReactNode {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -32,7 +39,7 @@ export default function CopyDebugButton({ text }: { text: string }): React.React
 
   return (
     <button type="button" onClick={copy} className={buttonClass('secondary', 'sm')}>
-      {copied ? 'Copied ✓' : 'Copy for debugging'}
+      {copied ? 'Copied ✓' : label}
     </button>
   );
 }

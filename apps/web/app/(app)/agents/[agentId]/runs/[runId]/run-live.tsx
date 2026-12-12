@@ -1,27 +1,34 @@
 'use client';
 
 /**
- * The run detail page, kept current by the server rather than by us asking
- * for it: one `EventSource` onto the run's stream route replaces the
- * page's initial data whenever the run row, a turn, or its pause
- * card changes, and every child here — the status pill, the pause card,
- * the debug text, the Cancel/Rerun swap, the activity feed, the timeline —
- * re-renders off that same state. No polling interval, no page reload.
+ * A task's page: what was asked, what came of it, and, behind one fold,
+ * how the bot did it (lib/bots/task-story.ts says what each of those is).
  *
- * Owns the whole content area (not just the dynamic slivers) so the
- * flex header stays one component instead of a server/client split that
- * would have to agree on layout twice.
+ * Most people open a task for the first two, so they are the page. A task
+ * waiting on a person shows what it asks as a card to decide right here
+ * (components/pending-ask.tsx). "How it did it" stays shut until asked
+ * for: its steps as plain lines, then the whole conversation turn by turn
+ * for whoever is working out why a bot did what it did, and the record to
+ * copy when asking for help.
+ *
+ * A task still under way can be stopped; one that failed can be picked
+ * back up with a word on what to do differently. There is no "do it
+ * again": a task is asked for by messaging the bot.
+ *
+ * Kept current by the server rather than by us asking for it: one
+ * `EventSource` onto the task's stream route replaces the page's data
+ * whenever the task, a turn, or its ask changes, and everything here
+ * re-renders off that same state. No polling interval, no page reload.
  */
 
 import { useEffect, useState } from 'react';
 import BackLink from '@/components/back-link';
 import LocalTime from '@/components/local-time';
 import CopyDebugButton from '@/components/copy-debug-button';
-import { BatchBlock, RunTimeline, StatusPill } from '../../../run-timeline';
-import RunActivitySection from '../../../run-activity';
-import ApprovalActions from '../../../../approval-actions';
-import QuestionActions from '../../../../question-actions';
-import RerunButton from './rerun-button';
+import PendingAskCard from '@/components/pending-ask';
+import Markdown from '@/app/(app)/chat/_components/markdown';
+import { RunTimeline, StatusPill } from '../../../run-timeline';
+import TaskStepList from '../../../task-steps';
 import ResumeButton from './resume-button';
 import CancelButton from './cancel-button';
 import HaltButton from '../halt-button';
@@ -29,8 +36,14 @@ import { isStuckRun } from '@/lib/agents/stuck';
 import { renderRunDebugMarkdown } from '@/lib/agents/run-debug';
 import { isRunSettled } from '@/lib/agents/run-labels';
 import { taskName } from '@/lib/bots/task-words';
+import { stepsLine, taskAsk, taskOutcome, taskSteps } from '@/lib/bots/task-story';
 import type { OwnerRunPageData } from '@/lib/agents/run-page-data';
 import { clientLogger } from '@/lib/client-logger';
+import { cardClass } from '@renkei/ui';
+
+/** The small heading over a card of the page. */
+const LABEL_CLASS =
+  'text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
 
 export default function RunLive({
   agentId,
@@ -79,85 +92,83 @@ export default function RunLive({
     return () => source.close();
   }, [agentId, runId, initialData.run.status]);
 
-  const { run, pauseCard, questionForm } = data;
-  // The batch an approval card waits on is the latest one still proposed.
-  const pendingBatch = [...run.batches].reverse().find((batch) => batch.status === 'proposed');
+  const { run, pending } = data;
   // The heading is the task's own name; a task nothing has named is "Task",
-  // and the small line beside it says how it reached the bot either way.
+  // and the small line under it says how it reached the bot either way.
   const named = taskName(run.title, run.triggerKind);
+  const ask = taskAsk(run);
+  const outcome = taskOutcome(run);
+  const story = taskSteps(run);
 
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <BackLink href={`/agents/${agentId}/runs`} label={`Everything “${agentName}” looked at`} />
-        <h1 className="min-w-0 break-words text-xl font-bold">
-          {named.source ? named.name : 'Task'}
-        </h1>
-        <StatusPill status={run.status} errorKind={run.errorKind} />
-        <span className="text-sm text-gray-500">
+    <div className="space-y-4">
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <BackLink href={`/agents/${agentId}?tab=tasks`} label={`“${agentName}” · Tasks`} />
+          <h1 className="min-w-0 flex-1 break-words text-xl font-bold">
+            {named.source ? named.name : 'Task'}
+          </h1>
+          <StatusPill status={run.status} errorKind={run.errorKind} />
+          {/* A task that hasn't settled can be stopped. A cancel only asks,
+              and a stuck task is never reached to be asked: past two hours
+              up next or working, offer to close it out directly
+              (run-halt.ts). */}
+          {!isRunSettled(run.status) ? (
+            <>
+              <CancelButton agentId={agentId} runId={runId} />
+              {isStuckRun(run, loadedAt) ? (
+                <HaltButton agentId={agentId} runId={runId} label="Halt stuck task" />
+              ) : null}
+            </>
+          ) : run.status === 'failed' ? (
+            // Pick THIS task back up where it stopped, keeping its
+            // conversation, with a word from the owner on how.
+            <ResumeButton agentId={agentId} runId={runId} agentName={agentName} />
+          ) : null}
+        </div>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           {named.source ?? named.name} · <LocalTime at={run.createdAt} />
-        </span>
-        {/* Offered on EVERY run, not only failed ones. An agent that
-            "misbehaved" has usually succeeded at doing the wrong thing, and
-            that is exactly the run someone needs to paste somewhere. */}
-        <CopyDebugButton text={renderRunDebugMarkdown(agentName, run)} />
-        {/* Exactly one of these two is ever offered: a run that hasn't
-            settled can be canceled; a settled one can be rerun. Never
-            both — a rerun while it is still going would put two runs on
-            the same message at once. */}
-        {!isRunSettled(run.status) ? (
-          <>
-            <CancelButton agentId={agentId} runId={runId} />
-            {/* A cancel only asks, and a stuck run is never reached to be
-                asked: past two hours queued or running, offer to close it
-                out directly (run-halt.ts). */}
-            {isStuckRun(run, loadedAt) ? (
-              <HaltButton agentId={agentId} runId={runId} label="Halt stuck task" />
-            ) : null}
-          </>
-        ) : (
-          <>
-            {/* A failed run gets a third option beside rerun: pick THIS
-                run back up where it stopped, keeping its conversation —
-                for when the instructions were fine and the run needs
-                another go, with a word from the owner on how. */}
-            {run.status === 'failed' ? (
-              <ResumeButton agentId={agentId} runId={runId} agentName={agentName} />
-            ) : null}
-            <RerunButton agentId={agentId} runId={runId} agentName={agentName} />
-          </>
-        )}
+        </p>
       </div>
-      {pauseCard ? (
-        <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50/50 p-4 dark:border-sky-900 dark:bg-sky-950/30">
-          {/* A batch states its own summary below; a question's is the question. */}
-          {pauseCard.kind === 'question' || !pendingBatch ? (
-            <p className="mb-2 whitespace-pre-wrap break-words text-sm font-medium">
-              {pauseCard.summary}
+
+      {ask.text ? (
+        <section aria-labelledby="task-asked" className={cardClass()}>
+          <h2 id="task-asked" className={LABEL_CLASS}>
+            Asked
+          </h2>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm">{ask.text}</p>
+          {ask.from || ask.chat ? (
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              {[ask.from, ask.chat ? `in the chat “${ask.chat}”` : null]
+                .filter((part) => part !== null)
+                .join(' · ')}
             </p>
           ) : null}
-          {pauseCard.kind === 'question' ? (
-            <QuestionActions itemId={pauseCard.id} form={questionForm} />
-          ) : (
-            <>
-              {pendingBatch ? (
-                <div className="mb-2 text-xs">
-                  <BatchBlock batch={pendingBatch} />
-                </div>
-              ) : null}
-              <ApprovalActions itemId={pauseCard.id} />
-            </>
-          )}
-        </div>
+        </section>
       ) : null}
-      {run.error ? (
-        <p className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-          {run.error}
-        </p>
+
+      {pending ? <PendingAskCard key={pending.cardId ?? 'waiting'} ask={pending} /> : null}
+
+      {outcome.text ? (
+        <section
+          aria-labelledby="task-outcome"
+          data-task-outcome={outcome.tone}
+          className={`${cardClass()} ${
+            outcome.tone === 'failed' ? 'border-red-200 dark:border-red-900' : ''
+          }`}
+        >
+          <h2 id="task-outcome" className={LABEL_CLASS}>
+            {outcome.heading}
+          </h2>
+          <div className="mt-2 text-sm">
+            <Markdown text={outcome.text} />
+          </div>
+        </section>
       ) : null}
+
       {run.resumeCount > 0 ? (
-        <p className="mb-4 rounded-md border border-sky-200 bg-sky-50/50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
-          Resumed {run.resumeCount === 1 ? 'once' : `${run.resumeCount} times`}
+        <p className="rounded-md border border-sky-200 bg-sky-50/50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
+          Picked back up {run.resumeCount === 1 ? 'once' : `${run.resumeCount} times`}
           {run.resumedAt ? (
             <>
               , last <LocalTime at={run.resumedAt} />
@@ -167,13 +178,48 @@ export default function RunLive({
           {run.resumeGuidance ? (
             <>
               {' '}
-              Guidance given: <span className="italic">“{run.resumeGuidance}”</span>
+              You told it: <span className="italic">“{run.resumeGuidance}”</span>
             </>
           ) : null}
         </p>
       ) : null}
-      <RunActivitySection run={run} />
-      <RunTimeline run={run} />
-    </>
+
+      {/* Open by itself only when a step broke: on a healthy task this is
+          reference material, on a broken one it is the first thing to read. */}
+      <details
+        open={story.steps.some((step) => step.state === 'failed')}
+        className={`${cardClass('none')} group`}
+      >
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-3 text-sm">
+          <span className="font-semibold">How it did it</span>
+          <span className="flex-1 text-gray-500 dark:text-gray-400">· {stepsLine(story)}</span>
+          <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
+            <span className="group-open:hidden">Show</span>
+            <span className="hidden group-open:inline">Hide</span>
+          </span>
+        </summary>
+        <div className="space-y-3 border-t border-gray-100 px-4 pb-4 dark:border-gray-800">
+          {story.steps.length > 0 || story.hidden > 0 ? <TaskStepList story={story} /> : null}
+          <details className="pt-3">
+            <summary className="cursor-pointer text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+              The whole conversation, turn by turn
+            </summary>
+            <div className="mt-3">
+              <RunTimeline run={run} />
+            </div>
+          </details>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            {/* Offered on EVERY task, not only failed ones. A bot that
+                "misbehaved" has usually succeeded at doing the wrong thing,
+                and that is exactly the task someone needs to paste somewhere. */}
+            <CopyDebugButton
+              text={renderRunDebugMarkdown(agentName, run)}
+              label="Copy for support"
+            />
+            <span>Everything on this page as text, to paste when asking for help.</span>
+          </div>
+        </div>
+      </details>
+    </div>
   );
 }

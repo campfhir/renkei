@@ -1,8 +1,7 @@
 /**
  * One bot's page (page.tsx): which tabs it has and which one the address
  * asks for, the line under the bot's name, whether Message can be pressed,
- * what the Tasks tab lists and the quiet line over it, and which
- * connectors the About card names under "Uses".
+ * and what the Tasks tab lists and the quiet line over it.
  *
  * Tasks is what the page opens on, so it is the tab the address does not
  * name. The tabs follow the project page's (project-page.model.ts): the
@@ -12,7 +11,7 @@
 
 import { isTask, lookedAtLine, taskCount } from '@/lib/bots/task-words';
 
-export type BotTab = 'tasks' | 'watches' | 'knows' | 'may' | 'usage' | 'shared';
+export type BotTab = 'tasks' | 'watches' | 'knows' | 'may' | 'usage' | 'team';
 
 export interface BotTabItem {
   id: BotTab;
@@ -25,32 +24,30 @@ const LABELS: Record<BotTab, string> = {
   knows: 'What it knows',
   may: 'What it may do',
   usage: 'Usage',
-  shared: 'Shared with',
+  team: 'Team',
 };
 
 /**
- * A bot has its tasks, what it watches, what it knows, what it may do and
- * how much it has been used. Who it is shared with is its owner's to see
- * and change, so a colleague the bot was shared with has no such tab.
+ * A bot has its tasks, what it watches, what it knows, what it may do, how
+ * much it has been used, and its team: the people it is shared with and
+ * the bots it works with. Everyone who can see the bot has every tab; what
+ * only its owner may change is left out of the tab's content, not the row.
  */
-export function botTabs(viewerIsOwner: boolean): BotTabItem[] {
-  const ids: BotTab[] = viewerIsOwner
-    ? ['tasks', 'watches', 'knows', 'may', 'usage', 'shared']
-    : ['tasks', 'watches', 'knows', 'may', 'usage'];
+export function botTabs(): BotTabItem[] {
+  const ids: BotTab[] = ['tasks', 'watches', 'knows', 'may', 'usage', 'team'];
   return ids.map((id) => ({ id, label: LABELS[id] }));
 }
 
-/**
- * Whether the About card sits beside a tab. Usage is figures and tables
- * about the period chosen, and takes the whole width for them.
- */
-export function showsAbout(tab: BotTab): boolean {
-  return tab !== 'usage';
-}
+/** What a tab was called in an address written before it was renamed. */
+const OLD_TAB_NAMES: Record<string, BotTab> = { shared: 'team' };
 
-/** The tab `?tab=` asks for; Tasks when it names none, or one this viewer lacks. */
+/**
+ * The tab `?tab=` asks for; Tasks when it names none or one there is not.
+ * An old link to "Shared with" (`?tab=shared`) opens Team, where sharing is.
+ */
 export function tabFromParam(param: string | null, tabs: BotTabItem[]): BotTab {
-  return tabs.find((tab) => tab.id === param)?.id ?? 'tasks';
+  const asked = param === null ? null : (OLD_TAB_NAMES[param] ?? param);
+  return tabs.find((tab) => tab.id === asked)?.id ?? 'tasks';
 }
 
 /**
@@ -144,7 +141,7 @@ export function messageButton(
 }
 
 /**
- * Whether "Start a task now" is offered. A bot that only ever starts from
+ * Whether "Check for work now" is offered. A bot that only ever starts from
  * something it watches expects what arrived, and started by hand it has
  * none of it: a confusing failure rather than a try-out, so the menu
  * leaves it out there.
@@ -155,7 +152,7 @@ export function canStartByHand(watchKinds: readonly string[]): boolean {
 
 /** How many of the bot's latest pieces of work the page reads to fill the Tasks tab. */
 export const RECENT_WINDOW = 50;
-/** How many tasks the tab lists before it sends the person to the full history. */
+/** How many tasks make the tab's list worth having without reading further back. */
 export const TASK_ROWS = 10;
 
 /**
@@ -170,85 +167,29 @@ export function needsOlderTasks(recent: readonly { status: string }[]): boolean 
 }
 
 export interface TasksView<Run> {
-  /** The tasks listed, newest first. */
+  /** The tasks the tab holds, newest first; it shows a handful and gives more when asked. */
   rows: Run[];
   /** How much it looked at against how much became a task, when some of it needed nothing. */
   line: string | null;
-  /** Whether there may be more tasks than the rows show. */
+  /** Whether there may be older work than the page read: the full history has it. */
   more: boolean;
 }
 
 /**
- * What the Tasks tab shows. `recent` is the bot's latest work of every
+ * What the Tasks tab holds. `recent` is the bot's latest work of every
  * kind, newest first; what needed nothing is left out of the rows and
  * counted in the quiet line instead. `latestTasks` is the latest tasks
  * alone, read when `needsOlderTasks` said the window was short of them.
+ * What the tab then shows of the rows is tasks-list.model.ts.
  */
 export function tasksView<Run extends { status: string }>(
   recent: readonly Run[],
   latestTasks: readonly Run[] | null = null
 ): TasksView<Run> {
   const inWindow = recent.filter((run) => isTask(run.status));
-  const tasks = latestTasks ?? inWindow;
   return {
-    rows: tasks.slice(0, TASK_ROWS),
+    rows: [...(latestTasks ?? inWindow)],
     line: lookedAtLine(recent.length, inWindow.length),
-    more: tasks.length > TASK_ROWS || recent.length >= RECENT_WINDOW,
+    more: recent.length >= RECENT_WINDOW,
   };
-}
-
-/** What the Tasks tab says when the bot has done no task yet. */
-export const NO_TASKS = 'No tasks yet. Message it, or give it something to watch.';
-
-/** A connector as the catalog lists it (lib/connector-catalog.ts), as far as this page reads it. */
-export interface UsesCatalogEntry {
-  label: string;
-  /** `jira_*`, or several patterns with commas between; a name with no star is one tool. */
-  toolPrefix: string;
-  /** False for Renkei's own surfaces, which a bot does not sign in to. */
-  userConnectable: boolean;
-}
-
-/** How much of a tool's name a catalog pattern claims; 0 when it does not match. */
-function claimed(tool: string, pattern: string): number {
-  if (pattern.endsWith('*')) {
-    const prefix = pattern.slice(0, -1);
-    return prefix.length > 0 && tool.startsWith(prefix) ? prefix.length : 0;
-  }
-  return tool === pattern ? pattern.length : 0;
-}
-
-/**
- * The connectors a bot's tools come from, each once, in the catalog's
- * order. A tool belongs to the connector whose prefix claims most of its
- * name (`jira_admin_*` before `jira_*`). Renkei's own surfaces are left
- * out: "Uses" names what the bot reaches outside. A tool of a server
- * someone added (`server__tool`) is named by its server, after the rest.
- */
-export function usesOf(tools: readonly string[], catalog: readonly UsesCatalogEntry[]): string[] {
-  const matched = new Set<number>();
-  const servers: string[] = [];
-  for (const tool of tools) {
-    let best = -1;
-    let bestLength = 0;
-    catalog.forEach((entry, index) => {
-      for (const pattern of entry.toolPrefix.split(',')) {
-        const length = claimed(tool, pattern.trim());
-        if (length > bestLength) {
-          best = index;
-          bestLength = length;
-        }
-      }
-    });
-    if (best >= 0) {
-      matched.add(best);
-      continue;
-    }
-    const split = tool.indexOf('__');
-    if (split > 0 && !servers.includes(tool.slice(0, split))) servers.push(tool.slice(0, split));
-  }
-  return [
-    ...catalog.filter((entry, index) => matched.has(index) && entry.userConnectable),
-    ...servers.map((label) => ({ label })),
-  ].map((entry) => entry.label);
 }

@@ -18,6 +18,7 @@
  */
 
 import { isRecord } from '@renkei/guards';
+import type { PendingAsk } from '@/lib/bots/pending-ask';
 
 export const CHAT_ASK_AGENT_TOOL = 'chat_ask_agent';
 /** Lists the bots the person could bring into the chat, and what each does. */
@@ -87,6 +88,11 @@ export interface AgentAskView {
   status: string;
   /** What the agent answered, once it has (markdown). */
   reply: string | null;
+  /**
+   * What it is waiting on a person for, while it is: the go-ahead or the
+   * question, with its card to decide when the decision is the viewer's.
+   */
+  pending: PendingAsk | null;
   /** The task's page, for a viewer who may open it (its owner and whoever manages the bot); null for anyone else. */
   runPath: string | null;
   askedAt: string;

@@ -2,17 +2,13 @@
 
 /**
  * A bot page's tabs and what is under them: the row of tabs, then the tab
- * in front beside the About card. The page (page.tsx) draws every tab's
- * content and the card on the server and hands them in; this only decides
+ * in front. The page (page.tsx) draws every tab's content on the server
+ * and hands them in; this only decides
  * which one is in front, the way the project page does
  * (chat/_components/project-view.tsx): the address says which (`?tab=`),
  * so a link, Back and a refresh all land where the person was, and the
  * arrow keys walk the row. Which tabs there are and where a key goes is
  * bot-page.model.ts.
- *
- * The About card comes first in the page so that on a phone it sits above
- * the tab's content; on a wide screen the grid puts it on the right. The
- * Usage tab has the whole width and no card beside it.
  */
 
 import { useEffect, useId, type ReactNode } from 'react';
@@ -21,7 +17,6 @@ import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { scrollToHash } from '@/lib/hash-scroll';
 import {
   botTabs,
-  showsAbout,
   tabForHash,
   tabForKey,
   tabFromParam,
@@ -30,16 +25,12 @@ import {
 } from './bot-page.model';
 
 export default function BotTabs({
-  viewerIsOwner,
-  about,
   panels,
 }: {
-  viewerIsOwner: boolean;
-  about: ReactNode;
-  /** Each tab's content. `shared` is only read for the owner. */
+  /** Each tab's content. */
   panels: Record<BotTab, ReactNode>;
 }) {
-  const tabs = botTabs(viewerIsOwner);
+  const tabs = botTabs();
   const tab = tabFromParam(useSearchParams().get('tab'), tabs);
   const tabsId = useId();
   const showTab = (next: BotTab) => {
@@ -51,17 +42,17 @@ export default function BotTabs({
   // the front, then the place into view once it is drawn.
   useEffect(() => {
     const { pathname, search, hash } = window.location;
-    const named = tabForHash(hash, botTabs(viewerIsOwner));
+    const named = tabForHash(hash, botTabs());
     if (!named || new URLSearchParams(search).has('tab')) return;
     window.history.replaceState(null, '', `${pathname}${tabQuery(named, search)}${hash}`);
-  }, [viewerIsOwner]);
+  }, []);
   useEffect(() => {
-    if (tabForHash(window.location.hash, botTabs(viewerIsOwner)) === tab) scrollToHash();
-  }, [tab, viewerIsOwner]);
+    if (tabForHash(window.location.hash, botTabs()) === tab) scrollToHash();
+  }, [tab]);
   // The tour's steps on a bot's history and on sharing point at their tabs.
   const tabAnchors: Partial<Record<BotTab, ReturnType<typeof useCoachAnchor>>> = {
     tasks: useCoachAnchor('agent-runs-card'),
-    shared: useCoachAnchor('agent-share'),
+    team: useCoachAnchor('agent-share'),
   };
 
   return (
@@ -103,28 +94,14 @@ export default function BotTabs({
         })}
       </div>
 
-      {showsAbout(tab) ? (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
-          <div className="mb-5 lg:col-start-2 lg:row-start-1 lg:mb-0">{about}</div>
-          <div
-            role="tabpanel"
-            id={`${tabsId}-panel`}
-            aria-labelledby={`${tabsId}-${tab}`}
-            className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1"
-          >
-            {panels[tab]}
-          </div>
-        </div>
-      ) : (
-        <div
-          role="tabpanel"
-          id={`${tabsId}-panel`}
-          aria-labelledby={`${tabsId}-${tab}`}
-          className="min-w-0 space-y-4"
-        >
-          {panels[tab]}
-        </div>
-      )}
+      <div
+        role="tabpanel"
+        id={`${tabsId}-panel`}
+        aria-labelledby={`${tabsId}-${tab}`}
+        className="min-w-0 space-y-4"
+      >
+        {panels[tab]}
+      </div>
     </>
   );
 }

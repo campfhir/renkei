@@ -89,7 +89,7 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     agentId = (await created.json()).agentId;
 
     // The admin's page of it says whose it is, and who it is open to: nobody yet.
-    await page.goto(`/agents/${agentId}?tab=shared`);
+    await page.goto(`/agents/${agentId}?tab=team`);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name })).toBeVisible();
     await expect(main).toContainText('the organization’s bot');
@@ -152,7 +152,7 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
 
     // On a phone the tab still fits.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/agents/${agentId}?tab=shared`);
+    await page.goto(`/agents/${agentId}?tab=team`);
     await expect(page.getByRole('main')).toContainText('Open to 1 person and everyone in 1 group.');
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth

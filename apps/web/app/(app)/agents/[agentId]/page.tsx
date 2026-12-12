@@ -1,3 +1,5 @@
+import CoachTarget from '@/components/coach-marks/anchor';
+import FaceButton from '@/components/face-button';
 import BackLink from '@/components/back-link';
 import React from 'react';
 import Link from 'next/link';
@@ -11,7 +13,13 @@ import { messageHref } from '../agents-list.model';
 import { getIdentityDisplay, listIdentities } from '@/lib/identity';
 import { isOrganizationBot } from '@renkei/agents';
 import { audienceOf } from '@/lib/agents/organization-bots';
-import { RUN_STATUSES, listLiveRunCounts, listRunsForOwner } from '@/lib/agents/runs-view';
+import {
+  RUN_STATUSES,
+  listLastTurnsForOwner,
+  listLiveRunCounts,
+  listRunsForOwner,
+} from '@/lib/agents/runs-view';
+import { listPendingAsks } from '@/lib/agents/pending-ask';
 import { listAgents } from '@/lib/agents/store';
 import { parseReviewNotes } from '@/lib/agents/notes';
 import { agentMarkdown } from '@/lib/agents/export-markdown';
@@ -36,12 +44,12 @@ import ThinksWith from './thinks-with';
 import WatchesTab from './watches-tab';
 import { init as initWatches, systemCard, watchCards, watchingSummary } from './watches.model';
 import { DEFAULT_PERIOD_KEY } from '../../utilization/window';
-import { friendlyToolName } from '@/lib/tool-name';
-import { withoutGiven } from '@/lib/agents/platform-tools';
 import ImprovePanel from './improve-panel';
 import BotActions from './bot-actions';
 import BotTabs from './bot-tabs';
 import TasksList from './tasks-list';
+import WhatHoldsIt from './runs/what-holds-it';
+import { taskRows } from './tasks-list.model';
 import WorksWith from './works-with';
 import SharedWithTab from './shared-with-tab';
 import OpenToTab from './open-to-tab';
@@ -54,11 +62,9 @@ import {
   messageButton,
   needsOlderTasks,
   tasksView,
-  usesOf,
   type BotStatusTone,
 } from './bot-page.model';
 import { latestOptimization } from '@/lib/agents/optimization-store';
-import CoachTarget from '@/components/coach-marks/anchor';
 import { badgeClass, buttonClass, cardClass } from '@renkei/ui';
 
 /** The statuses of a run that is a task (not "Nothing to do"), for reading the latest tasks alone. */
@@ -72,43 +78,18 @@ const STATUS_DOT: Record<BotStatusTone, string> = {
   free: 'bg-green-500',
 };
 
-/** A heading inside the About card, with what sits at its row's end. */
-function Fact({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}): React.ReactNode {
-  return (
-    <div className="border-t border-gray-200 py-3 dark:border-gray-800">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-gray-600 dark:text-gray-400">{title}</h3>
-        {action}
-      </div>
-      <div className="mt-1.5">{children}</div>
-    </div>
-  );
-}
-
-const QUIET_LINK = 'text-xs font-medium text-blue-600 hover:underline dark:text-blue-400';
-
 /**
  * One bot, as a teammate's page: its face, name and what it is doing now,
- * with Message as the one thing to press. Under that, its tabs: its
- * Tasks (what the page opens on), Watches (what starts it unasked), What
- * it knows (instructions, knowledge, memory), What it may do (its tools
- * and limits), Usage (what it took, and who used it) and, for its owner,
- * Shared with. The About card beside them says the things that are true
- * whichever tab is in front: its job, what it watches, which bots it works
- * with, what it uses, the model it thinks with, and whether it is on the
- * team at all.
+ * with Message as the one thing to press, and its job in a sentence or
+ * two. Under that, its tabs: its Tasks (what the page opens on), Watches
+ * (what starts it unasked), What it knows (instructions, the model it
+ * thinks with, knowledge, memory), What it may do (its tools and limits),
+ * Usage (what it took, and who used it) and Team (who it is shared with,
+ * the bots it works with, and whether it is on the team at all).
  *
  * There is no separate screen to edit a bot. Its owner changes each part
- * where it is shown: the name beside the pencil, the job in the About
- * card (which has its instructions written again), the watches on their
+ * where it is shown: the name beside the pencil, the job under its
+ * name (which has its instructions written again), the watches on their
  * tab, the instructions on What it knows, the tools on What it may do.
  *
  * Everything is read and drawn here, on the server; which tab is in front
@@ -200,11 +181,20 @@ export default async function AgentOverviewPage({
       })
     : null;
   const tasks = tasksView(recentRuns, latestTasks);
+  // Each row says what came of its task, and a waiting one what it asks:
+  // the answers are sealed with the owner's key, so they are opened here.
+  const [lastTurns, pendingAsks] = await Promise.all([
+    listLastTurnsForOwner(
+      access.ownerSubject,
+      tasks.rows.map((run) => run.id)
+    ),
+    listPendingAsks(agentId, access.ownerSubject, isOwner),
+  ]);
+  const rows = taskRows(tasks.rows, lastTurns, pendingAsks);
 
   const reviewNotes = parseReviewNotes(agent.reviewNotes);
   const status = botStatus(agent.enabled, liveCounts);
   const message = messageButton(agentId, agent.enabled);
-  const uses = usesOf(agent.tools, CONNECTOR_CATALOG);
   // The owner picks from all their other bots; anyone else is only shown
   // the ones this bot already works with.
   const otherBots = ownerBots
@@ -214,7 +204,6 @@ export default async function AgentOverviewPage({
   const followable = ownerBots
     .filter((bot) => bot.id !== agentId)
     .map((bot) => ({ id: bot.id, name: bot.name }));
-  const watchesHref = `/agents/${agentId}?tab=watches`;
   const watches = initWatches(agent.triggers);
   const watchContext = {
     connectors: [],
@@ -222,8 +211,8 @@ export default async function AgentOverviewPage({
     organization,
     catalog: CONNECTOR_CATALOG,
   };
-  // Each watch that is on, in a few words: the About card's list, and
-  // what the drafting request is told when the job is changed.
+  // Each watch that is on, in a few words: what the drafting
+  // request is told when the job is changed.
   const watchLines = watchingSummary([
     ...watchCards(watches, watchContext),
     systemCard(watches, watchContext),
@@ -246,65 +235,33 @@ export default async function AgentOverviewPage({
       toolCalls: settingsResult.ok ? settingsResult.val.agentRunToolCallBudget : 150,
     },
   });
-  const about = (
-    <aside aria-labelledby="bot-about" className={`${cardClass()} pb-1`}>
-      <h2 id="bot-about" className="mb-3 font-semibold">
-        About
-      </h2>
+  const team = (
+    <>
+      {!isOwner ? null : organization ? (
+        <OpenToTab
+          agentId={agentId}
+          audience={audience ?? { subjects: [], groups: [] }}
+          people={people}
+        />
+      ) : (
+        <SharedWithTab agentId={agentId} />
+      )}
 
-      <JobEditor agent={agent} watchLines={watchLines} canEdit={isOwner} />
-
-      <Fact
-        title="Watches"
-        action={
-          <Link href={watchesHref} className={QUIET_LINK}>
-            {isOwner ? 'Change' : 'See'}
-          </Link>
-        }
-      >
-        {watchLines.length > 0 ? (
-          <ul aria-label="What it watches" className="space-y-1.5">
-            {watchLines.map((line) => (
-              <li key={line} className="break-words text-sm text-gray-800 dark:text-gray-200">
-                {line}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Nothing yet. It only works when asked.
-          </p>
-        )}
-      </Fact>
-
-      <Fact title="Works with">
+      <section aria-labelledby="bot-works-with" className={cardClass()}>
+        <h2 id="bot-works-with" className="mb-2 text-sm font-semibold">
+          Bots it works with
+        </h2>
         <WorksWith agent={agent} others={otherBots} canEdit={isOwner} />
-      </Fact>
+      </section>
 
-      <Fact title="Uses">
-        {uses.length > 0 ? (
-          <ul aria-label="What it uses" className="flex flex-wrap gap-1.5">
-            {uses.map((label) => (
-              <li key={label} className={badgeClass()}>
-                {label}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-gray-500 dark:text-gray-400">Nothing outside Renkei.</p>
-        )}
-        <Link href={`/agents/${agentId}?tab=may`} className={`${QUIET_LINK} mt-2 inline-block`}>
-          {isOwner ? 'Change what it may do' : 'See what it may do'}
-        </Link>
-      </Fact>
-
-      <Fact title="Thinks with">
-        <ThinksWith agent={agent} models={modelChoices} canEdit={isOwner} />
-      </Fact>
-
-      <div className="flex items-center justify-between gap-3 border-t border-gray-200 py-3 dark:border-gray-800">
+      <section
+        aria-labelledby="bot-on-team"
+        className={`${cardClass()} flex items-center justify-between gap-3`}
+      >
         <div>
-          <h3 className="text-sm font-semibold">On the team</h3>
+          <h2 id="bot-on-team" className="text-sm font-semibold">
+            On the team
+          </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             Off means nobody can ask it and it starts nothing.
           </p>
@@ -316,8 +273,8 @@ export default async function AgentOverviewPage({
             {agent.enabled ? 'On' : 'Off'}
           </span>
         )}
-      </div>
-    </aside>
+      </section>
+    </>
   );
 
   const knows = (
@@ -344,22 +301,11 @@ export default async function AgentOverviewPage({
 
       <InstructionsEditor agent={agent} watchLines={watchLines} canEdit={isOwner} />
 
-      <section aria-label="Tools">
-        <h2 className="mb-2 text-sm font-semibold">Tools</h2>
-        {/* What every bot is given is not listed: it says nothing about this one. */}
-        {withoutGiven(agent.tools).length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            No tools. It can only think over what it is given.
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {withoutGiven(agent.tools).map((tool) => (
-              <li key={tool} title={tool} className={badgeClass()}>
-                {friendlyToolName(tool, null)}
-              </li>
-            ))}
-          </ul>
-        )}
+      <section aria-labelledby="bot-thinks-with" className={cardClass()}>
+        <h2 id="bot-thinks-with" className="mb-2 text-sm font-semibold">
+          Thinks with
+        </h2>
+        <ThinksWith agent={agent} models={modelChoices} canEdit={isOwner} />
       </section>
 
       <section aria-labelledby="bot-knowledge" className={cardClass()}>
@@ -420,7 +366,20 @@ export default async function AgentOverviewPage({
       <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
           <BackLink href={`/agents`} label="All bots" />
-          <BotFace id={agent.id} name={agent.name} size="lg" />
+          {isOwner ? (
+            <FaceButton
+              kind="agent"
+              id={agent.id}
+              label="Change its photo"
+              title={`A photo for ${agent.name}`}
+              endpoint={`/api/agents/${agent.id}/photo`}
+              placeholder={<BotFace id={agent.id} name={agent.name} size="lg" />}
+            >
+              <BotFace id={agent.id} name={agent.name} size="lg" />
+            </FaceButton>
+          ) : (
+            <BotFace id={agent.id} name={agent.name} size="lg" />
+          )}
           <div className="min-w-0">
             <BotName agent={agent} canEdit={isOwner} />
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-gray-600 dark:text-gray-400">
@@ -439,7 +398,7 @@ export default async function AgentOverviewPage({
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <div className="flex items-start gap-2 text-sm">
+          <div className="flex flex-wrap items-start gap-2 text-sm sm:justify-end">
             {message.href ? (
               <Link
                 href={message.href}
@@ -466,6 +425,7 @@ export default async function AgentOverviewPage({
               markdown={markdown}
               canStart={canStartByHand(agent.triggers.map((trigger) => trigger.draft.kind))}
               canShare={isOwner}
+              canDelete={isOwner}
             />
           </div>
           {message.reason ? (
@@ -476,11 +436,18 @@ export default async function AgentOverviewPage({
         </div>
       </header>
 
+      <CoachTarget name="agent-edit">
+        <JobEditor agent={agent} watchLines={watchLines} canEdit={isOwner} />
+      </CoachTarget>
+
       <BotTabs
-        viewerIsOwner={isOwner}
-        about={<CoachTarget name="agent-edit">{about}</CoachTarget>}
         panels={{
-          tasks: <TasksList agentId={agentId} view={tasks} />,
+          tasks: (
+            <>
+              <WhatHoldsIt agentId={agentId} />
+              <TasksList agentId={agentId} rows={rows} line={tasks.line} older={tasks.more} />
+            </>
+          ),
           watches: (
             <WatchesTab
               agent={agent}
@@ -493,15 +460,7 @@ export default async function AgentOverviewPage({
           knows,
           may,
           usage: <BotUsage agentId={agentId} initial={usageReport} />,
-          shared: !isOwner ? null : organization ? (
-            <OpenToTab
-              agentId={agentId}
-              audience={audience ?? { subjects: [], groups: [] }}
-              people={people}
-            />
-          ) : (
-            <SharedWithTab agentId={agentId} />
-          ),
+          team,
         }}
       />
     </div>

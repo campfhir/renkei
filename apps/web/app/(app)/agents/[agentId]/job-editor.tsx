@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Its job" in a bot's About card: the job in a sentence or two, and for
+ * "Its job" under a bot's name, over its tabs: the job in a sentence or two, and for
  * its owner an Edit that turns it into a box. Saving a new job has the
  * bot's instructions written again for it (use-rewrite.ts), so the box
  * says so before the press and the card says so after.
@@ -34,11 +34,11 @@ export default function JobEditor({
   const open = state.phase !== 'reading';
 
   return (
-    <div className="border-t border-gray-200 py-3 dark:border-gray-800">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id="bot-job" className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+    <section aria-labelledby="bot-job" className="mb-5 max-w-3xl">
+      <div className="flex items-center gap-3">
+        <h2 id="bot-job" className="text-xs font-semibold text-gray-600 dark:text-gray-400">
           Its job
-        </h3>
+        </h2>
         {canEdit && !open ? (
           <button
             type="button"
@@ -115,6 +115,6 @@ export default function JobEditor({
           </p>
         ) : null}
       </div>
-    </div>
+    </section>
   );
 }

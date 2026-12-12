@@ -50,6 +50,48 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: '“Start a task now” is “Check for work now”',
+        detail:
+          "The row in a bot's ⋯ menu that has it work without waiting for what it watches now reads Check for work now. On a phone, the line that says a task started sits under the buttons instead of pushing the ⋯ button away from Message. Saving a bot's job right after changing what it watches no longer drops the change.",
+      },
+      {
+        kind: 'added',
+        title: 'Delete a bot from its own page',
+        detail:
+          "A bot's page has Delete at the end of its ⋯ menu, for its owner. A dialog names the bot and asks before anything is deleted; its task history goes with it, and you land back on your bots.",
+      },
+      {
+        kind: 'changed',
+        title: "Stuck and queued tasks show on a bot's Tasks tab",
+        detail:
+          "A bot's Tasks tab now says when tasks have been stuck for over two hours, with the button that halts them, and shows its queue: what is up next, how many wait behind it, and what the queue gave up on. Both used to be only on the page of everything it has looked at. On an approval card, Details is now a link in the card's top corner that opens the calls it will make, with their arguments, in a dialog.",
+      },
+      {
+        kind: 'changed',
+        title: 'A task is what was asked and what came of it',
+        detail:
+          "A bot's Tasks tab says each task's outcome in a line, with filters and a search over the list, and a waiting task can be approved on its row. A task's page shows what was asked and the outcome; the steps it took are behind How it did it, with each call laid out to read. Do it again is gone: message the bot to ask again.",
+      },
+      {
+        kind: 'changed',
+        title: 'A bot asks for your OK in the chat',
+        detail:
+          "When a bot you asked in a chat needs a go-ahead or an answer, the card is in the thread: what it wants to do, in the bot's own words with a line for each change, and Approve and Decline there. Details, in the card's corner, opens the calls it will make with their arguments. When the decision is someone else's, the card says who it is waiting for.",
+      },
+      {
+        kind: 'added',
+        title: 'A photo for a bot, and one for you',
+        detail:
+          "Press a bot's face at the top of its page to give it a photo; it is shown wherever the bot is. Your own photo is under Preferences, Profile, and takes the place of your initials in the top bar and where a bot is shared with you. A photo is cropped to a square, and everyone in your organization can see it.",
+      },
+      {
+        kind: 'changed',
+        title: "A bot's page has a Team tab, and no About card",
+        detail:
+          'The card beside every tab is gone, and the tabs have the whole width. A bot\'s job is under its name. "Shared with" is now Team: the people it is shared with, the bots it works with and its on switch. The model it thinks with is on What it knows, and its tools are listed once, on What it may do.',
+      },
+      {
+        kind: 'changed',
         title: "A bot's Usage tab shows what My usage shows, and who used it",
         detail:
           "Pick a period to see the bot's tokens, tasks, tool calls and active days, its tokens by model and the tools it used most. Who used it lists the people who asked it, the bots that handed it tasks and what it started on by itself. Someone a bot is shared with sees only their own asks.",

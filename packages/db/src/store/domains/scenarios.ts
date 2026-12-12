@@ -11,6 +11,7 @@ import { agentRunScenarios } from './agent-runs/scenarios';
 import { agentUsageScenarios } from './agent-usage/scenarios';
 import { agentScenarios } from './agents/scenarios';
 import { coachMarkScenarios } from './coach-marks/scenarios';
+import { photoScenarios } from './photos/scenarios';
 import { eventLogScenarios } from './event-log/scenarios';
 import { identityScenarios } from './identities/scenarios';
 import { llmModelScenarios } from './llm-models/scenarios';
@@ -116,6 +117,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...userPreferenceScenarios,
   ...settingScenarios,
   ...coachMarkScenarios,
+  ...photoScenarios,
   ...notificationScenarios,
   ...salesforceChangeScenarios,
   ...jiraChangeScenarios,

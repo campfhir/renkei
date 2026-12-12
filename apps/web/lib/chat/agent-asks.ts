@@ -35,6 +35,7 @@ import { createAgentRun } from '@renkei/agents/runs';
 import { listAgents } from '@/lib/agents/store';
 import { listAgentsSharedWith, resolveAgentUse } from '@/lib/agents/access-grants';
 import { getRunForOwner } from '@/lib/agents/runs-view';
+import { readPendingAsk } from '@/lib/agents/pending-ask';
 import { getIdentityDisplay } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { whichAgent, whoIs, whichAgentOf } from '@/lib/log-actor';
@@ -237,12 +238,17 @@ export async function readAsk(
   if (!run) return null;
   const viewerIsOwner = found.ownerSubject === viewer;
   const owner = viewerIsOwner ? null : await getIdentityDisplay(found.ownerSubject);
-  const read = askPhaseOf(
-    run.status,
-    run.errorKind,
-    found.name,
-    viewerIsOwner ? 'you' : (owner?.displayName ?? owner?.email ?? null)
-  );
+  const ownerName = owner?.displayName ?? owner?.email ?? null;
+  const read = askPhaseOf(run.status, run.errorKind, found.name, viewerIsOwner ? 'you' : ownerName);
+  // Parked on a person: what it asks goes on the card in the thread, with
+  // its buttons when the decision is the viewer's.
+  const pending =
+    read.phase === 'waiting' && run.errorKind !== 'needs-sign-in'
+      ? await readPendingAsk(ask.runId, viewer, {
+          subject: found.ownerSubject,
+          name: ownerName ?? `${found.name}’s owner`,
+        })
+      : null;
   // The task's page is the owner's view of it: theirs, and a manager's.
   const mayOpen =
     viewerIsOwner || (await store.agents.findActiveGrant(ask.agentId, viewer))?.access === 'manage';
@@ -269,6 +275,7 @@ export async function readAsk(
     phase,
     status,
     reply: replyOfAttempts(run.attempts),
+    pending,
     runPath: mayOpen ? `/agents/${ask.agentId}/runs/${ask.runId}` : null,
     askedAt: ask.createdAt.toISOString(),
     finishedAt: run.finishedAt,

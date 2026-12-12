@@ -1,6 +1,6 @@
 /**
  * Sharing a bot, end to end in two browsers — what only a browser shows:
- * the owner's Shared with tab renders on the real server and its dialog
+ * sharing on the owner's Team tab renders on the real server and its dialog
  * sends the share that was chosen; the person it is shared with finds the
  * bot among their own, with Message and nothing else, and the bot's own
  * page takes them to messaging it; and when they ask it for something
@@ -76,7 +76,7 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
 
   try {
     // The owner: the tab starts with nobody, and the dialog starts careful.
-    await ownerPage.goto(`/agents/${agentId}?tab=shared`);
+    await ownerPage.goto(`/agents/${agentId}?tab=team`);
     const tab = ownerPage.getByRole('main').getByRole('region', { name: 'Shared with' });
     await expect(tab.getByText('Only you have this bot for now.')).toBeVisible();
     await hydrated(ownerPage);
@@ -123,8 +123,10 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     await expect(card.getByRole('link', { name: agentName })).toHaveCount(0);
 
     // Its page is its owner's: the way in is to message it.
+    // It lands on a new chat with the bot, which the app then opens as a
+    // chat of its own: wait for that one before going anywhere else.
     await page.goto(`/agents/${agentId}`);
-    await expect(page).toHaveURL(/\/chat\//);
+    await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}(\?|$)/);
 
     // Asked for a change, it prepares one, and that waits for the owner.
     const chatId = await createChat(page.request, {

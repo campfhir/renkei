@@ -23,6 +23,7 @@ export type PreferencesSectionId =
   | 'agents'
   | 'code'
   | 'notifications'
+  | 'profile'
   | 'security'
   | 'data';
 
@@ -38,6 +39,7 @@ export type PreferencesIcon =
   | 'code'
   | 'bell'
   | 'lock'
+  | 'person'
   | 'download';
 
 export interface PreferencesSection {
@@ -101,6 +103,7 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
   {
     label: 'Account',
     sections: [
+      { id: 'profile', label: 'Profile', icon: 'person', blurb: 'Your photo and name' },
       { id: 'security', label: 'Security', icon: 'lock', blurb: 'Your encryption key' },
       { id: 'data', label: 'Your data', icon: 'download', blurb: 'Export or import' },
     ],
@@ -174,6 +177,7 @@ export function sectionSummaries(state: SectionState): Record<PreferencesSection
     voice: blurb('voice'),
     models: blurb('models'),
     notifications: blurb('notifications'),
+    profile: blurb('profile'),
     security: blurb('security'),
     data: blurb('data'),
     appearance: `${theme}${state.theme.codeLineNumbers ? ' · line numbers on' : ''}`,

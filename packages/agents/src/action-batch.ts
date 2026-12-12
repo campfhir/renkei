@@ -58,7 +58,7 @@ export function clipActionResult(text: string, max: number): string {
 export interface StagedAction {
   tool: string;
   args: Record<string, unknown>;
-  /** Why this action is part of the plan — shown on the card. */
+  /** What this action does and why, in the agent's words: its line on the approval card. */
   reason: string;
 }
 

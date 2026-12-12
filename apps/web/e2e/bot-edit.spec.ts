@@ -7,7 +7,7 @@
  *  2. The Watches tab: the clock's card opened, a schedule added and
  *     saved, and the card saying it is watching; at a phone's width the
  *     cards stack and nothing scrolls sideways.
- *  3. The job, in the About card: saving a new one has the instructions
+ *  3. The job, under the bot's name: saving a new one has the instructions
  *     written again and saved. The writing is the agents worker's draft
  *     sweep, which the suite's server does not run, so the drafting
  *     routes are answered here.
@@ -76,12 +76,6 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
   expect(triggers[0]).toMatchObject({ enabled: true, draft: { kind: 'schedule' } });
   await expect(dialog).toHaveCount(0);
   await expect(clock).toContainText('Watching');
-  // The About card says what it watches, whichever tab is in front.
-  await expect(
-    main
-      .getByRole('complementary', { name: 'About' })
-      .getByRole('list', { name: 'What it watches' })
-  ).toContainText(/day/i);
 
   // At a phone's width the cards stack and nothing scrolls sideways.
   await page.setViewportSize(MOBILE_VIEWPORT);
@@ -112,7 +106,8 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
     route.fulfill({ json: { consumed: true } })
   );
 
-  const about = main.getByRole('complementary', { name: 'About' });
+  // The job sits under the bot's name, whichever tab is in front.
+  const about = main.getByRole('region', { name: 'Its job' });
   await about.getByRole('button', { name: 'Edit' }).click();
   await about
     .getByRole('textbox', { name: 'Its job' })
@@ -144,8 +139,6 @@ test('a bot’s usage says who used it', async ({ page, person: _person }, testI
 
   await page.goto(`/agents/${agentId}?tab=usage`);
   const main = page.getByRole('main');
-  // Usage has the whole width: no About card beside it.
-  await expect(main.getByRole('complementary', { name: 'About' })).toHaveCount(0);
   const usedBy = main.getByRole('region', { name: 'Who used it' });
   const mine = usedBy.getByRole('row', { name: /You/ });
   await expect(mine).toContainText('Asked it');
@@ -159,4 +152,45 @@ test('a bot’s usage says who used it', async ({ page, person: _person }, testI
     'true'
   );
   await expect(mine).toBeVisible();
+});
+
+test('a bot is deleted from its own page, after a dialog asks', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = tagOf(testInfo);
+  const name = `Short-lived ${tag}`;
+  const agentId = await createAgent(page.request, {
+    name,
+    instructions: '## Goal\n\nNothing for long.',
+  });
+
+  await page.goto(`/agents/${agentId}`);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
+  await hydrated(page);
+
+  // Delete is the last row of the page's "more" menu, and only asks.
+  await main.getByRole('button', { name: `More for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog', { name: `Delete “${name}”?` });
+  await expect(dialog).toContainText('This cannot be undone.');
+
+  // Backing out deletes nothing.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect((await page.request.get(`/api/agents/${agentId}`)).status()).toBe(200);
+
+  // Confirming deletes it and leaves the person on their bots.
+  await main.getByRole('button', { name: `More for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/agents/${agentId}`) && response.request().method() === 'DELETE'
+  );
+  await dialog.getByRole('button', { name: 'Delete bot' }).click();
+  expect((await deleted).status()).toBe(200);
+  await expect(page).toHaveURL(/\/agents$/);
+  await expect(page.getByRole('main').getByText(name)).toHaveCount(0);
+  expect((await page.request.get(`/api/agents/${agentId}`)).status()).toBe(404);
 });

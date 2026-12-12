@@ -208,6 +208,13 @@ export interface AgentRunCounters {
   runs: Generated<number>;
 }
 
+export interface AgentPhotos {
+  agent_id: string;
+  content_type: string;
+  data: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface AgentRunLog {
   agent_id: string;
   asked_by_agent_id: string | null;
@@ -1592,6 +1599,13 @@ export interface Prompts {
   updated_by_subject: string;
 }
 
+export interface PersonPhotos {
+  content_type: string;
+  data: string;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PhiAccessEvents {
   action: string;
   agent_id: string | null;
@@ -2093,6 +2107,7 @@ export interface DB {
   agent_notifications: AgentNotifications;
   agent_optimizations: AgentOptimizations;
   agent_run_counters: AgentRunCounters;
+  agent_photos: AgentPhotos;
   agent_run_log: AgentRunLog;
   agent_run_steps: AgentRunSteps;
   agent_runs: AgentRuns;
@@ -2196,6 +2211,7 @@ export interface DB {
   pr_subscriptions: PrSubscriptions;
   prompt_libraries: PromptLibraries;
   prompts: Prompts;
+  person_photos: PersonPhotos;
   phi_access_events: PhiAccessEvents;
   provider_grants: ProviderGrants;
   provider_refresh_locks: ProviderRefreshLocks;

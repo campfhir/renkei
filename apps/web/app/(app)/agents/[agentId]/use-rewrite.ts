@@ -2,7 +2,7 @@
 
 /**
  * Has a bot's instructions written again for a job and saves them: the
- * calls behind "Its job" in the About card (job-editor.tsx) and "Write
+ * calls behind "Its job" under its name (job-editor.tsx) and "Write
  * them again from its job" (instructions-editor.tsx). What each answer
  * leads to is rewrite.model.ts; this starts the drafting job, asks about
  * it until it is done, saves what it wrote, and has the page read the bot
@@ -50,6 +50,12 @@ export function useRewrite(
   // many renders, and each step has to be decided on the latest.
   const latest = useRef(state);
   latest.current = state;
+  // The bot as the page last drew it. Writing the instructions takes a
+  // while, and the save replaces the whole bot: something saved elsewhere on
+  // the page in the meantime (a schedule) has to ride along, so the save is
+  // built on the bot as it stands then, not as it stood at the press.
+  const drawn = useRef(agent);
+  drawn.current = agent;
 
   const rewrite = useCallback(
     async (job?: string) => {
@@ -103,7 +109,7 @@ export function useRewrite(
         }
       }
 
-      const body = saveBodyOf(agent, current);
+      const body = saveBodyOf(drawn.current, current);
       if (current.phase !== 'saving' || !body) return;
       const saved = await sendJsonFull(`/api/agents/${agent.id}`, 'PUT', body);
       if (saved.error) {

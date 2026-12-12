@@ -432,6 +432,13 @@ export interface AgentRunStore extends AgentRunSweepStore {
   /** The run's rows of `stepId`, by attempt (ties by id). */
   listTurns(runId: string, stepId: string): Promise<AgentRunTurnRecord[]>;
   /**
+   * The last model turn of each of these runs (its highest attempt, ties by
+   * the higher id), by run id: where a finished task's answer is kept. A
+   * run with no turn yet has no entry. The detail is as stored, sealed
+   * content and all; the caller opens it for whoever may read it.
+   */
+  listLastTurns(runIds: readonly string[]): Promise<{ runId: string; detail: Json | null }[]>;
+  /**
    * Open a turn row: running, started now, iteration 0, step index =
    * attempt. A second row for the same (run, step, iteration, attempt) is
    * refused (23505) — the tripwire against two executors of one run.
