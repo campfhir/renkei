@@ -72,6 +72,12 @@ jest.mock('@/lib/agents/agent-notes', () => ({
   createAgentNote: jest.fn(),
   updateAgentNote: jest.fn(),
   deleteAgentNote: jest.fn(),
+  // The real rule for a person's bot: the owner's recorded email.
+  noteOwnerOf: jest.fn(async (subject: string) => {
+    const identity = jest.requireMock<{ getIdentityEmail: jest.Mock }>('@/lib/identity');
+    const email = await identity.getIdentityEmail(subject);
+    return email.ok ? email.val : null;
+  }),
 }));
 jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ listAvailableTools: jest.fn() }));
 jest.mock('@/lib/agents/approvals', () => ({
