@@ -1,5 +1,5 @@
 /**
- * Deleting a chat on the memory store: its own files go, bytes first; a
+ * Deleting a chat on a test database: its own files go, bytes first; a
  * file a project holds, a person was shared or someone else owns is
  * detached and stays; one still under the chat's key that cannot be
  * moved keeps the chat in place.
@@ -16,7 +16,8 @@ jest.mock('./chat-keys', () => ({
 }));
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { deleteChat } from './store';
 
 const OWNER = 'delete-chat-owner';
@@ -55,11 +56,10 @@ function file(chatId: string, owner: string, keyKind = 'artifact') {
 }
 
 describe('deleteChat and its files', () => {
+  useTestDataStore();
   beforeEach(() => {
-    registerDataStore(createMemoryDataStore());
     deleteObject.mockClear();
   });
-  afterEach(() => resetDataStore());
 
   it('deletes its own files, bytes first, and keeps held, shared and foreign ones', async () => {
     const chat = await newChat();

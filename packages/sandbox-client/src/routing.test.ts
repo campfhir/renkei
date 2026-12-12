@@ -4,12 +4,7 @@
  * saying it is up; the shared address when no instance has registered.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   SANDBOX_INSTANCE_LIVE_MS,
   forgetSandboxEndpoint,
@@ -23,10 +18,10 @@ const T0 = Date.UTC(2026, 0, 1, 12, 0, 0);
 const A = 'http://10.0.0.1:8092';
 const B = 'http://10.0.0.2:8092';
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 async function up(id: string, address: string, at: number): Promise<void> {
-  await store.sandboxInstances.heartbeat({
+  await db.store.sandboxInstances.heartbeat({
     id,
     address,
     startedAt: new Date(T0 - 3_600_000),
@@ -49,14 +44,11 @@ beforeEach(() => {
   });
   process.env.SANDBOX_WORKER_URL = `${SHARED}/`;
   process.env.SANDBOX_WORKER_API_KEY = 'k';
-  store = createMemoryDataStore();
-  registerDataStore(store);
   resetSandboxRoutingForTests();
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
-  resetDataStore();
   delete process.env.SANDBOX_WORKER_URL;
   delete process.env.SANDBOX_WORKER_API_KEY;
 });
@@ -64,7 +56,7 @@ afterEach(() => {
 describe('before any instance has registered', () => {
   it('every call goes to the shared address, as it always did', async () => {
     expect(await sandboxEndpointFor('ann', T0)).toEqual({ url: SHARED, key: 'k' });
-    expect(await store.sandboxInstances.assignment('ann')).toBeNull();
+    expect(await db.store.sandboxInstances.assignment('ann')).toBeNull();
   });
 
   it('a sandbox that is not configured has nowhere to send anything', async () => {
@@ -110,10 +102,10 @@ describe('a caller’s instance', () => {
 
   it('two processes deciding at once agree: the second finds the first’s choice', async () => {
     // Another process assigned ann between this one's read and its write.
-    const assignment = store.sandboxInstances.assignment.bind(store.sandboxInstances);
-    jest.spyOn(store.sandboxInstances, 'assignment').mockImplementationOnce(async (subject) => {
+    const assignment = db.store.sandboxInstances.assignment.bind(db.store.sandboxInstances);
+    jest.spyOn(db.store.sandboxInstances, 'assignment').mockImplementationOnce(async (subject) => {
       const seen = await assignment(subject);
-      await store.sandboxInstances.assign({
+      await db.store.sandboxInstances.assign({
         subject,
         instanceId: 'sandbox-b',
         replacing: null,
@@ -143,7 +135,7 @@ describe('an instance that stops saying it is up', () => {
   it('loses them to an instance that is up, once it has been quiet too long', async () => {
     await up('sandbox-b', B, later);
     expect(await urlFor('ann', later)).toBe(B);
-    expect((await store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-b');
+    expect((await db.store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-b');
   });
 
   it('gets them back only by being chosen again: a moved caller stays where they were moved', async () => {
@@ -165,7 +157,7 @@ describe('an instance that stops saying it is up', () => {
   });
 
   it('a caller whose instance has no row left, and nobody up, falls back to the shared address', async () => {
-    await store.sandboxInstances.removeUnseenSince(new Date(later));
+    await db.store.sandboxInstances.removeUnseenSince(new Date(later));
     expect(await urlFor('ann', later)).toBe(SHARED);
   });
 });
@@ -202,7 +194,7 @@ describe('an instance on more networks than this process', () => {
   it('a caller whose instance stops answering for a moment is not sent to another: their calls fail there until it is back or taken for gone', async () => {
     await up('sandbox-a', A, T0);
     await up('sandbox-b', B, T0);
-    await store.sandboxInstances.assign({
+    await db.store.sandboxInstances.assign({
       subject: 'ann',
       instanceId: 'sandbox-a',
       replacing: null,
@@ -211,7 +203,7 @@ describe('an instance on more networks than this process', () => {
     // It is restarting: up by its own last word, not answering.
     unreachable = [A];
     expect(await urlFor('ann', T0 + 5_000)).toBe(A);
-    expect((await store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-a');
+    expect((await db.store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-a');
     // Back a few seconds later: the same instance, found again at once.
     unreachable = [];
     resetSandboxRoutingForTests();
@@ -220,7 +212,7 @@ describe('an instance on more networks than this process', () => {
 
   it('the only instance there is gets its callers’ calls whether or not it answers the probe', async () => {
     await up('sandbox-a', A, T0);
-    await store.sandboxInstances.assign({
+    await db.store.sandboxInstances.assign({
       subject: 'ann',
       instanceId: 'sandbox-a',
       replacing: null,
@@ -232,7 +224,7 @@ describe('an instance on more networks than this process', () => {
 
   it('once it has been quiet too long the caller is moved, as ever', async () => {
     await up('sandbox-a', A, T0);
-    await store.sandboxInstances.assign({
+    await db.store.sandboxInstances.assign({
       subject: 'ann',
       instanceId: 'sandbox-a',
       replacing: null,
@@ -249,7 +241,7 @@ describe('an instance on more networks than this process', () => {
     await up('sandbox-a', A, T0);
     await up('sandbox-b', B, T0);
     expect(await urlFor('ann', T0)).toBe(SHARED);
-    expect(await store.sandboxInstances.assignment('ann')).toBeNull();
+    expect(await db.store.sandboxInstances.assignment('ann')).toBeNull();
     expect(await sandboxEndpoints(T0)).toEqual([{ url: SHARED, key: 'k' }]);
   });
 });
@@ -260,7 +252,7 @@ describe('remembering', () => {
   });
 
   it('a caller’s instance is not looked up again for a few seconds', async () => {
-    const assignment = jest.spyOn(store.sandboxInstances, 'assignment');
+    const assignment = jest.spyOn(db.store.sandboxInstances, 'assignment');
     await urlFor('ann', T0);
     await urlFor('ann', T0 + 2_000);
     expect(assignment).toHaveBeenCalledTimes(1);
@@ -269,7 +261,7 @@ describe('remembering', () => {
   });
 
   it('a call that did not connect makes the next one look again', async () => {
-    const assignment = jest.spyOn(store.sandboxInstances, 'assignment');
+    const assignment = jest.spyOn(db.store.sandboxInstances, 'assignment');
     await urlFor('ann', T0);
     forgetSandboxEndpoint('ann');
     await urlFor('ann', T0 + 1_000);
@@ -277,15 +269,15 @@ describe('remembering', () => {
   });
 
   it('with no instance registered, the shared address is remembered too', async () => {
-    await store.sandboxInstances.removeUnseenSince(new Date(T0 + 1));
-    const assignment = jest.spyOn(store.sandboxInstances, 'assignment');
+    await db.store.sandboxInstances.removeUnseenSince(new Date(T0 + 1));
+    const assignment = jest.spyOn(db.store.sandboxInstances, 'assignment');
     expect(await urlFor('bob', T0)).toBe(SHARED);
     expect(await urlFor('bob', T0 + 2_000)).toBe(SHARED);
     expect(assignment).toHaveBeenCalledTimes(1);
   });
 
   it('assignments that cannot be read leave the shared address, not an error', async () => {
-    jest.spyOn(store.sandboxInstances, 'assignment').mockRejectedValue(new Error('db is away'));
+    jest.spyOn(db.store.sandboxInstances, 'assignment').mockRejectedValue(new Error('db is away'));
     expect(await urlFor('ann', T0)).toBe(SHARED);
   });
 });

@@ -36,6 +36,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted, type StubStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
 import { pointerReaches, steady } from './support/settle';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -98,7 +99,7 @@ interface Ids {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

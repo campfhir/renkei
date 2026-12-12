@@ -15,7 +15,7 @@ jest.mock('@renkei/agents/runs', () => ({
 jest.mock('@renkei/queue', () => ({ agentJobsQueue: jest.fn(() => ({ producer: {} })) }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -32,9 +32,10 @@ const AGENT_ID = '00000000-0000-4000-8000-000000000001';
 const RUN_ID = '00000000-0000-4000-8000-000000000002';
 
 /** The old run and its agent, as the route reads them through the data store. */
+const db = useTestDataStore();
+
 async function seedStore(triggerKind: string) {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     agents: [
       {
         id: AGENT_ID,
@@ -55,7 +56,6 @@ async function seedStore(triggerKind: string) {
       },
     ],
   });
-  registerDataStore(store);
 }
 
 function request(body: unknown): NextRequest {
@@ -64,8 +64,6 @@ function request(body: unknown): NextRequest {
     body: JSON.stringify(body),
   });
 }
-
-afterEach(() => resetDataStore());
 
 beforeEach(() => {
   jest.clearAllMocks();

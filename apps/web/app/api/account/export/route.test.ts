@@ -23,7 +23,8 @@ jest.mock('@renkei/delegate-client', () => ({
 
 import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createChat, updateChat } from '@/lib/chat/store';
 import { cipherFor } from '@/lib/chat/chat-keys';
 import { insertMessage } from '@/lib/chat/messages';
@@ -42,15 +43,14 @@ const { recordAuditEvent: mockAudit } = jest.requireMock<{ recordAuditEvent: jes
 let n = 0;
 let me = '';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   n += 1;
   me = `exporter-${n}`;
   mockGetSession.mockImplementation(async () => ({ subject: me, roles: ['renkei-user'] }));
 });
-
-afterEach(() => resetDataStore());
 
 async function chatWith(owner: string, title: string, turns: [string, string]): Promise<string> {
   const chatId = await createChat({

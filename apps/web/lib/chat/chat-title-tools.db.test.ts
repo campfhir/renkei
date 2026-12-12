@@ -87,6 +87,7 @@ maybe('chat titles', () => {
     const totals = await getDataStore().usage.personTotals(subject, {
       span: { days: 1, endOffsetDays: 0 },
       timeZone: 'UTC',
+      now: new Date(),
     });
     expect(totals).toMatchObject({
       inputTokens: 120,

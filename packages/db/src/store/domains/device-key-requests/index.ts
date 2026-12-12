@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryDeviceKeyRequests } from './memory';
 import { postgresDeviceKeyRequests } from './postgres';
 
-export const deviceKeyRequests = defineDomain({
-  postgres: postgresDeviceKeyRequests,
-  memory: memoryDeviceKeyRequests,
-});
+export const deviceKeyRequests = defineDomain({ postgres: postgresDeviceKeyRequests });
 export type * from './types';

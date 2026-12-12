@@ -14,6 +14,7 @@
  */
 
 import { resolveGraphAccess, graphGet, values, str, rec } from '../graph/client';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { resolveConfluenceAccess } from '../confluence/client';
 import { listWatches } from '../content-watches';
 import type { MCPToolContext } from '../common';
@@ -88,7 +89,7 @@ export async function collectConfluenceChanges(
   // Through the grant's fetcher: the delegate attaches the credential.
   const response = await access
     .auth(
-      `https://api.atlassian.com/ex/confluence/${access.cloudId}/wiki/rest/api/search?cql=${cql}&limit=${MAX_ITEMS_PER_SECTION}&expand=content.version,content.space`,
+      `${ATLASSIAN_GATEWAY}/confluence/${access.cloudId}/wiki/rest/api/search?cql=${cql}&limit=${MAX_ITEMS_PER_SECTION}&expand=content.version,content.space`,
       { headers: { Accept: 'application/json' } }
     )
     .catch(() => null);

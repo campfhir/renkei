@@ -15,7 +15,7 @@ jest.mock('@/lib/logger', () => ({
 
 import JSZip from 'jszip';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ARROW_MODEL_SCHEMA } from '../../../../../packages/connector-powerbi/src/dax.fixtures';
 import type { MCPToolContext } from '../common';
 import { registerPowerBiTools } from './index';
@@ -122,8 +122,9 @@ async function pbix(): Promise<Uint8Array> {
   return zip.generateAsync({ type: 'uint8array' });
 }
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   requests = [];
   powerbi = {
     'GET /groups': { status: 200, body: { value: [{ id: WS, name: 'Sales' }] } },
@@ -164,7 +165,6 @@ beforeEach(() => {
     });
   }) as unknown as typeof fetch;
 });
-afterEach(() => resetDataStore());
 
 async function tools(scopes: string[] = ALL_SCOPES): Promise<Map<string, ToolHandler>> {
   const handlers = new Map<string, ToolHandler>();

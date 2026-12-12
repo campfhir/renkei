@@ -32,11 +32,12 @@ import {
 import { createAgent } from './support/agents';
 import { createPerson, signIn } from './support/person';
 import { addStubModel } from './support/stub-model';
+import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',
@@ -157,7 +158,7 @@ test('deployment notifications: the settings, a failing application in the feed,
     expect(sent.deploymentFailed).toEqual({ app: true, email: false, webex: false });
     expect(Object.keys(sent)).not.toContain('batchFinished');
     await expect(card.getByText('Saved.')).toBeVisible();
-    await card.screenshot({
+    await reviewShot(card, {
       path: path.join(
         import.meta.dirname,
         '..',

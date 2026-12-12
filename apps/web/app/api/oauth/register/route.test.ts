@@ -5,12 +5,8 @@ jest.mock('@renkei/settings', () => ({
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type NewOAuthClient,
-} from '@renkei/db';
+import { registerDataStore, type NewOAuthClient } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 import { resetInboundLimits } from '@/lib/inbound-rate-limit';
 
@@ -18,14 +14,16 @@ const { getOrgSettings: mockGetOrgSettings } = jest.requireMock<{ getOrgSettings
   '@renkei/settings'
 );
 
+const db = useTestDataStore();
+
 /**
- * A memory data store recording every client registration, which is the
+ * The test's data store, recording every client registration, which is the
  * one write this route makes; the client also lands in the store, so the
  * success test can read it back.
  */
 function stubStore() {
   const inserted: NewOAuthClient[] = [];
-  const store = createMemoryDataStore();
+  const store = db.store;
   registerDataStore({
     ...store,
     oauthConsents: {
@@ -61,8 +59,6 @@ describe('POST /api/oauth/register (system-level)', () => {
     mockGetOrgSettings.mockReset().mockResolvedValue({ ok: true, val: { enableDcr: true } });
     resetInboundLimits();
   });
-
-  afterEach(() => resetDataStore());
 
   it("honours the organization's registration setting", async () => {
     const { inserted } = stubStore();

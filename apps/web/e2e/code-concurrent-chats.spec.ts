@@ -26,6 +26,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { toolStep, removeModel, scripted } from './support/stub-model';
 import { setUpCode, stageCodeProject } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -127,7 +128,7 @@ test.describe('code project concurrent chats', () => {
       await expect(page.getByTestId('chat-tag')).toHaveCount(0);
     }
     await expectNoHorizontalOverflow(page);
-    await page.screenshot({
+    await reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/code-chat-concurrent.png`,
     });
 
@@ -140,7 +141,7 @@ test.describe('code project concurrent chats', () => {
     await expect(list.getByRole('link', { name: ids.secondChatTitle })).toBeVisible();
     await expect(main.getByText('worktree of its own')).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await page.screenshot({
+    await reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/code-project-chats.png`,
     });
   });

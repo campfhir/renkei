@@ -13,12 +13,8 @@ jest.mock('@renkei/agents/runs', () => ({
 }));
 jest.mock('./run-jobs', () => ({ discardRunJobs: jest.fn(async () => undefined) }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type DataStore,
-} from '@renkei/db';
+import { registerDataStore, type DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { forceHaltRun } from './force-halt';
 
 const { discardRunJobs: mockDiscardRunJobs } = jest.requireMock<{ discardRunJobs: jest.Mock }>(
@@ -37,9 +33,10 @@ const input = {
   haltedBySubject: 'admin@example.com',
 };
 
+const db = useTestDataStore();
+
 async function storeWith(status: string | null): Promise<DataStore> {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     agents: [{ id: AGENT_ID, owner_subject: 'alice', name: 'Stuck agent' }],
     agent_runs:
       status === null
@@ -67,8 +64,7 @@ async function storeWith(status: string | null): Promise<DataStore> {
             },
           ],
   });
-  registerDataStore(store);
-  return store;
+  return db.store;
 }
 
 async function runOf(store: DataStore) {
@@ -81,7 +77,6 @@ async function runOf(store: DataStore) {
 }
 
 afterEach(() => {
-  resetDataStore();
   jest.clearAllMocks();
 });
 

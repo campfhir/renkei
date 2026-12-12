@@ -1,6 +1,5 @@
 import type { Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import type { MemoryTables } from '../../memory/tables';
 
 /**
  * Whether a run belongs to a person — the delegate's check that the agents
@@ -22,18 +21,6 @@ export function postgresAgentRunOwnership(db: () => Kysely<DB>): AgentRunOwnersh
         .where('owner_subject', '=', ownerSubject)
         .executeTakeFirst();
       return row !== undefined;
-    },
-  };
-}
-
-export function memoryAgentRunOwnership(tables: MemoryTables): AgentRunOwnershipStore {
-  return {
-    async isOwnedBy(runId, ownerSubject) {
-      const id = runId;
-      return (
-        tables.first('agent_runs', (r) => r.id === id && r.owner_subject === ownerSubject) !==
-        undefined
-      );
     },
   };
 }

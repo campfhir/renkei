@@ -88,5 +88,7 @@ export function authorizationCodeFromRow(
     codeChallengeMethod: row.code_challenge_method,
     roles: row.roles ?? [],
     expiresAt: new Date(row.expires_at),
+    usedAt: row.used_at ? new Date(row.used_at) : null,
+    replayedAt: row.replayed_at ? new Date(row.replayed_at) : null,
   };
 }

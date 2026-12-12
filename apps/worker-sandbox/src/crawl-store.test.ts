@@ -1,12 +1,12 @@
 /**
- * The crawl store over a registered memory data store (the differential
- * suite holds the store's two implementations to each other): content
+ * The crawl store over a test's own Postgres data store: content
  * sealed at rest, every read scoped to its subject, recipes upserted by
  * name, and the sweeps.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { CrawlRecipe } from '@renkei/connector-sandbox';
 import { createCrawlStore, type CrawlStore } from './crawl-store';
 
@@ -22,13 +22,10 @@ describe('crawl store', () => {
     maxPages: 5,
   };
 
-  beforeAll(() => {
-    registerDataStore(createMemoryDataStore());
-    store = createCrawlStore(randomBytes(32), 'test-domain');
-  });
+  useTestDataStore({ per: 'file' });
 
-  afterAll(() => {
-    resetDataStore();
+  beforeAll(() => {
+    store = createCrawlStore(randomBytes(32), 'test-domain');
   });
 
   it('seals page content, opens it for its subject only, and orders pages', async () => {

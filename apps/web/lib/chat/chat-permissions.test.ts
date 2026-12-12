@@ -1,4 +1,5 @@
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   NO_CHAT_TOOL_ANSWERS,
   parseChatToolAnswers,
@@ -7,6 +8,8 @@ import {
 } from './chat-permissions';
 
 describe('a chat’s own tool answers', () => {
+  useTestDataStore();
+
   it('reads what was stored; a name on both lists is blocked', () => {
     expect(parseChatToolAnswers(null)).toEqual(NO_CHAT_TOOL_ANSWERS);
     expect(
@@ -40,37 +43,32 @@ describe('a chat’s own tool answers', () => {
   });
 
   it('is kept on that chat alone', async () => {
-    registerDataStore(createMemoryDataStore());
-    try {
-      const make = () =>
-        getDataStore().chats.create({
-          ownerSubject: 'ann',
-          projectId: null,
-          llmModelId: null,
-          toolConfig: null,
-          thinkingEnabled: false,
-          autoMode: false,
-        });
-      const [one, two] = [await make(), await make()];
-      expect(await rememberChatToolAnswer(one, 'jira_create_issue', 'allow')).not.toBeNull();
-      expect(await rememberChatToolAnswer(one, 'outlook_send_mail', 'deny')).toEqual({
-        allow: ['jira_create_issue'],
-        deny: ['outlook_send_mail'],
-        ask: [],
+    const make = () =>
+      getDataStore().chats.create({
+        ownerSubject: 'ann',
+        projectId: null,
+        llmModelId: null,
+        toolConfig: null,
+        thinkingEnabled: false,
+        autoMode: false,
       });
-      expect(parseChatToolAnswers((await getDataStore().chats.get(one))?.toolPermissions)).toEqual({
-        allow: ['jira_create_issue'],
-        deny: ['outlook_send_mail'],
-        ask: [],
-      });
-      expect((await getDataStore().chats.get(two))?.toolPermissions).toBeNull();
-      expect(await rememberChatToolAnswer(one, 'not a tool', 'allow')).toBeNull();
-      // Taking both back leaves the chat with nothing stored.
-      await rememberChatToolAnswer(one, 'jira_create_issue', 'clear');
-      await rememberChatToolAnswer(one, 'outlook_send_mail', 'clear');
-      expect((await getDataStore().chats.get(one))?.toolPermissions).toBeNull();
-    } finally {
-      resetDataStore();
-    }
+    const [one, two] = [await make(), await make()];
+    expect(await rememberChatToolAnswer(one, 'jira_create_issue', 'allow')).not.toBeNull();
+    expect(await rememberChatToolAnswer(one, 'outlook_send_mail', 'deny')).toEqual({
+      allow: ['jira_create_issue'],
+      deny: ['outlook_send_mail'],
+      ask: [],
+    });
+    expect(parseChatToolAnswers((await getDataStore().chats.get(one))?.toolPermissions)).toEqual({
+      allow: ['jira_create_issue'],
+      deny: ['outlook_send_mail'],
+      ask: [],
+    });
+    expect((await getDataStore().chats.get(two))?.toolPermissions).toBeNull();
+    expect(await rememberChatToolAnswer(one, 'not a tool', 'allow')).toBeNull();
+    // Taking both back leaves the chat with nothing stored.
+    await rememberChatToolAnswer(one, 'jira_create_issue', 'clear');
+    await rememberChatToolAnswer(one, 'outlook_send_mail', 'clear');
+    expect((await getDataStore().chats.get(one))?.toolPermissions).toBeNull();
   });
 });

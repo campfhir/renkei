@@ -23,6 +23,7 @@
  * ops.ts, no test-only rewriting of what the code under test actually built.
  */
 
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { jiraFetch } from '../common';
 import type { MCPToolContext } from '../common';
 import { authFailure } from '../auth-support';
@@ -66,7 +67,7 @@ export interface JsmOpsAuth {
  */
 export function oauthJsmOpsAuth(context: MCPToolContext): JsmOpsAuth {
   const base = context.cloudId
-    ? `https://api.atlassian.com/ex/jira/${context.cloudId}/jsm/ops/api/v1`
+    ? `${ATLASSIAN_GATEWAY}/jira/${context.cloudId}/jsm/ops/api/v1`
     : null;
   // undefined = a grant recorded before scopes were, which registers (and
   // therefore must run) EVERY tool — see withScopeGate. null here means the

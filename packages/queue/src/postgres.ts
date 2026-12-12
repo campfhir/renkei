@@ -96,8 +96,7 @@ function queueError(error: unknown) {
 
 /**
  * A queue on the data store's queue tables. Named for Postgres, which
- * carries it in production (the store's claim is FOR UPDATE SKIP LOCKED);
- * on the memory data store the same calls run in-process.
+ * carries it (the store's claim is FOR UPDATE SKIP LOCKED).
  */
 export function createPostgresQueue(config: PostgresQueueConfig): Queue {
   // The store is resolved per call, never at construction: building a queue

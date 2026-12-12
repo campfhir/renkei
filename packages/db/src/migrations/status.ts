@@ -249,6 +249,7 @@ export const EXPECTED_MIGRATIONS = [
   '223-code-machine-sends-queue',
   '224-code-machine-files',
   '225-chat-turn-send-id',
+  '226-oauth-code-spent-marker',
 ];
 
 export interface MigrationStatus {

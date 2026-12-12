@@ -7,7 +7,7 @@
  *     organization-wide, so they are switched on and left on, never off;
  *   - the person's own Bitbucket connection, through the real connect
  *     flow: GET /api/atlassian-bitbucket/authorize, which on the
- *     in-memory app consents at once (fake OAuth,
+ *     suite's app consents at once (fake OAuth,
  *     @renkei/provider-grants' fake-oauth.ts) and lands on
  *     /api/oauth/callback, where the grant is stored as production stores
  *     it; the repository APIs the token is then used on are the sandbox
@@ -23,7 +23,7 @@
  */
 
 import type { APIRequestContext, Page } from '@playwright/test';
-import { MEMORY_BASE_URL } from '../constants';
+import { APP_BASE_URL } from '../constants';
 import { createPerson } from './person';
 import { addStubModel } from './stub-model';
 
@@ -87,7 +87,7 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
   });
   const headers = operator.headers;
   await ok(
-    await request.put(`${MEMORY_BASE_URL}/api/admin/org-settings`, {
+    await request.put(`${APP_BASE_URL}/api/admin/org-settings`, {
       headers,
       data: {
         sandboxBrowserEnabled: true,
@@ -100,7 +100,7 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
   );
   for (const host of Object.values(HOSTS)) {
     const current = await ok(
-      await request.get(`${MEMORY_BASE_URL}${host.admin}`, { headers }),
+      await request.get(`${APP_BASE_URL}${host.admin}`, { headers }),
       `GET ${host.admin}`
     );
     const scopes = field(current, 'scopes');
@@ -113,7 +113,7 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
       (wantsScopes !== null && host.admin.endsWith('/github') && scopes !== wantsScopes)
     ) {
       await ok(
-        await request.put(`${MEMORY_BASE_URL}${host.admin}`, {
+        await request.put(`${APP_BASE_URL}${host.admin}`, {
           headers,
           data: host.registration,
         }),
@@ -125,7 +125,7 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
 
 /**
  * Connect the page's person to a code host through its connect flow, as
- * the card's Connect link does; ends on /connectors. The in-memory app's
+ * the card's Connect link does; ends on /connectors. The suite's
  * fake consent sends the browser straight back to the callback, and every
  * person is their own fake account.
  */
@@ -225,7 +225,7 @@ export async function askAndWait(
       );
       continue;
     }
-    // The memory store answers in a millisecond: ask again soon.
+    // The server answers in a few milliseconds: ask again soon.
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`the turn in chat ${chatId} did not finish in ${timeoutMs}ms`);

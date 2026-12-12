@@ -4,7 +4,7 @@
  * block; a taken key refused.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   createBlock,
   deleteBlock,
@@ -32,7 +32,7 @@ const definition = {
 const payload = (overrides: Partial<BlockPayload> = {}): BlockPayload => {
   const parsed = parseBlockPayload(
     {
-      key: 'deploy-systemd',
+      key: 'restart-service',
       name: 'Deploy with systemd',
       kind: 'deploy',
       definition,
@@ -44,16 +44,22 @@ const payload = (overrides: Partial<BlockPayload> = {}): BlockPayload => {
   return parsed;
 };
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
+
+/**
+ * This test's block in the catalogue: the migrations put the starter blocks
+ * there first (183-ci-blocks and those after), and the key above is not one
+ * of theirs.
+ */
+const ours = async () => (await listBlocks()).filter((b) => b.key === 'restart-service');
 
 describe('a block’s life', () => {
   it('starts as a draft, publishes as v1, and lists what it needs', async () => {
     const created = await createBlock(payload(), 'ada@example.com');
     if (!created.ok) throw new Error('not created');
-    expect(await listBlocks()).toMatchObject([
+    expect(await ours()).toMatchObject([
       {
-        key: 'deploy-systemd',
+        key: 'restart-service',
         kind: 'deploy',
         latestVersion: 0,
         hasDraft: true,
@@ -112,7 +118,7 @@ describe('a block’s life', () => {
     expect(await createBlock(payload(), 'ada@example.com')).toEqual({ ok: false, error: 'taken' });
     if (!created.ok) throw new Error('not created');
     expect(await deleteBlock(created.id)).toEqual({ name: 'Deploy with systemd' });
-    expect(await listBlocks()).toEqual([]);
+    expect(await ours()).toEqual([]);
   });
 });
 

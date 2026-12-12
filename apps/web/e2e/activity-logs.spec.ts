@@ -4,7 +4,7 @@
  *
  * Who sees which lines — a person without a grant sees their own activity
  * (lines tagged with their subject) rather than a refusal, and nobody
- * else's — is app/(app)/logs/actions.test.ts on the memory store, and what
+ * else's — is app/(app)/logs/actions.test.ts on Postgres, and what
  * /api/logs/client accepts is its route test. Kept here: a request that
  * fails in the browser is reported to /api/logs/client with the status and
  * the server's reason, end to end, and the page at phone width.

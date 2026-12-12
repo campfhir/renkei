@@ -1,6 +1,6 @@
 /**
  * An admin deciding a request for a larger checkout
- * (POST /api/admin/sandbox-size-requests/:id), on the memory store: an
+ * (POST /api/admin/sandbox-size-requests/:id), on a test database: an
  * approval raises that project's limit only (to what the admin approved),
  * a denial keeps the limit and carries the note, and a request already
  * decided is refused. These were sandbox-size-requests.spec.ts's approve
@@ -11,7 +11,8 @@ jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renke
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getWorkspaceLimitBytes, invalidateSettingsCache } from '@renkei/settings';
 import { createSizeRequest, latestSizeRequest, listSizeRequests } from '@/lib/code/size-requests';
 import { codeProjectTarget } from '@/lib/code/scope';
@@ -24,15 +25,15 @@ const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mo
 const GB = 1_073_741_824;
 const MEMBER = 'member@example.com';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   mockCheckAccess.mockResolvedValue({ subject: 'operator@example.com' });
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

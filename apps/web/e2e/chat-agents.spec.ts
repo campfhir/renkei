@@ -1,5 +1,5 @@
 /**
- * Agents in chat, end to end on the in-memory app: the person picks one
+ * Agents in chat, end to end on the suite's app: the person picks one
  * of their agents with `@` in a chat's composer, the message goes out
  * addressed to it (the turn request names the agent), the chat hands it
  * the task (`chat_ask_agent`, scripted on the stand-in model) without a
@@ -21,6 +21,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
 import { createAgent } from './support/agents';
 import { createChat } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -95,7 +96,7 @@ test('@-mentioning an agent hands it the task, and its reply lands on the card @
       'href',
       new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`)
     );
-    await page.screenshot({ path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
+    await reviewShot(page, { path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
 
     // Reply addresses the composer back to the agent.
     await card.getByRole('button', { name: `Reply to ${agentName}` }).click();

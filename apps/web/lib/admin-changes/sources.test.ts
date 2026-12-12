@@ -1,6 +1,6 @@
 /**
- * Every admin connector's change requests as one list, on the memory store:
- * an operator's rows are everyone's from both connectors, newest first,
+ * Every admin connector's change requests as one list, on a database of the
+ * test's own: an operator's rows are everyone's from both connectors, newest first,
  * each pointing at its own review page; anyone else's are their own; the
  * filter narrows to one connector; and the menu's count adds up what
  * waits, leaving out what was decided.
@@ -10,18 +10,12 @@ jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import * as salesforce from '@/lib/salesforce-admin/change-requests';
 import * as jira from '@/lib/jira-admin/change-requests';
 import { countChangesAwaitingReview, isChangeSource, listChangeRows } from './sources';
 
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
-});
-
-afterAll(() => {
-  resetDataStore();
-});
+useTestDataStore();
 
 const salesforceProposal = (subject: string, title: string) =>
   salesforce.createChangeRequest({

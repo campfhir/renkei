@@ -1,23 +1,17 @@
 /**
- * The admin change queues over the data store, on the memory
- * implementation (the Postgres side is packages/db's differential suite and
- * the *.db.test.ts files beside these modules): a Salesforce request is its
- * owner's until an operator looks, counts per org only while it is pending
- * and unexpired, and is claimed once; a Jira proposal tells every operator
- * but its requester; a space template's name is taken once per site; and a
- * Salesforce grant reads as a connection without opening a token.
+ * The admin change queues over the data store, on a database of the test's
+ * own: a Salesforce request is its owner's until an operator looks, counts
+ * per org only while it is pending and unexpired, and is claimed once; a
+ * Jira proposal tells every operator but its requester; a space template's
+ * name is taken once per site; and a Salesforce grant reads as a connection
+ * without opening a token.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import * as salesforce from '@/lib/salesforce-admin/change-requests';
 import * as jira from '@/lib/jira-admin/change-requests';
 import {
@@ -29,16 +23,7 @@ import {
 import { EMPTY_POLICY } from '@renkei/connector-salesforce';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
 
-let store: MemoryDataStore;
-
-beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
-afterAll(() => {
-  resetDataStore();
-});
+const db = useTestDataStore();
 
 const proposal = (subject: string, connectorKey = 'uat') =>
   salesforce.createChangeRequest({
@@ -94,9 +79,18 @@ describe('Salesforce change requests', () => {
   });
 
   it('reads an expired request as expired, and leaves it out of the counts', async () => {
-    const change = await proposal('ann');
-    store.tables.update('salesforce_admin_change_requests', (row) => row.id === change.id, {
-      expires_at: new Date(Date.now() - 1000),
+    // Stored with a lifetime already over, as one left past its expiry is.
+    const change = await db.store.salesforceChanges.create({
+      subject: 'ann',
+      agentId: null,
+      connectorKey: 'uat',
+      orgId: '00D000000000062EAA',
+      instanceUrl: 'https://acme--uat.sandbox.my.salesforce.com',
+      kind: 'fields',
+      title: 'Site Visit: add Outcome',
+      reason: 'outcomes',
+      payload: { files: { 'package.xml': '<Package/>' } },
+      ttlHours: -1,
     });
     const stored = await salesforce.getChangeRequestById(change.id);
     expect(stored && salesforce.stateOf(stored)).toBe('expired');
@@ -108,7 +102,7 @@ describe('Salesforce change requests', () => {
 describe('Jira change requests', () => {
   it('tell every operator but the requester that one is waiting', async () => {
     const expires = new Date(Date.now() + 3_600_000);
-    await store.seed({
+    await db.seed({
       sessions: [
         {
           id: crypto.randomUUID(),
@@ -134,14 +128,14 @@ describe('Jira change requests', () => {
     expect(jira.requestDescription(change.payload)).toBe('Source needs Vendor');
     expect(await jira.countAwaitingReview()).toBe(1);
 
-    let feed = await store.notifications.list('ada', { limit: 5 });
+    let feed = await db.store.notifications.list('ada', { limit: 5 });
     for (let attempt = 0; feed.length === 0 && attempt < 50; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
-      feed = await store.notifications.list('ada', { limit: 5 });
+      feed = await db.store.notifications.list('ada', { limit: 5 });
     }
     expect(feed.map((n) => n.refUrl)).toEqual([`/jira-admin/changes/${change.id}`]);
-    expect(await store.notifications.list('grace', { limit: 5 })).toEqual([]);
-    expect(await store.notifications.list('bob', { limit: 5 })).toEqual([]);
+    expect(await db.store.notifications.list('grace', { limit: 5 })).toEqual([]);
+    expect(await db.store.notifications.list('bob', { limit: 5 })).toEqual([]);
   });
 });
 
@@ -185,7 +179,7 @@ describe('Jira space templates', () => {
 
 describe('Salesforce connections', () => {
   it('reads a person’s grants for a provider, naming the connector they are to', async () => {
-    await store.seed({
+    await db.seed({
       provider_grants: [
         {
           provider: 'salesforce-admin',

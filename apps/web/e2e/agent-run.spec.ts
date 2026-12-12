@@ -1,8 +1,8 @@
 /**
- * An agent run, end to end on the in-memory app: the agent created through
+ * An agent run, end to end on the suite's app: the agent created through
  * the agent builder's own route (POST /api/agents), "Run now" pressed on
- * its overview, and the run carried out by the agents worker the memory
- * server runs in-process (lib/memory-workers.ts) — claimed the moment the
+ * its overview, and the run carried out by the agents worker the
+ * suite's server runs in-process (lib/embedded-workers.ts) — claimed the moment the
  * button enqueued it, its one model call answered by the stand-in model
  * (e2e/llm-stub.mjs) — until its page shows it finished, with the
  * summary the model gave.
@@ -17,6 +17,7 @@ import path from 'node:path';
 import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, removeModel } from './support/stub-model';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
@@ -56,7 +57,7 @@ test('Run now runs the agent to the end, and its page shows the finished run @sm
       await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await expect(page.getByText('Succeeded', { exact: true }).first()).toBeVisible();
-    await page.screenshot({
+    await reviewShot(page, {
       path: path.join(RESULTS, 'screens', testInfo.project.name, 'agent-run-01-finished.png'),
       fullPage: true,
     });

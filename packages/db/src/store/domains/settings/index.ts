@@ -1,6 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memorySettings } from './memory';
 import { postgresSettings } from './postgres';
 
-export const settings = defineDomain({ postgres: postgresSettings, memory: memorySettings });
+export const settings = defineDomain({ postgres: postgresSettings });
 export type * from './types';

@@ -11,6 +11,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { ATLASSIAN } from '@renkei/provider-grants';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { jsonError } from '@/lib/chat/route-support';
 import { codeProjectContext } from '@/lib/code/route-access';
 import { resolveChatAccess } from '@/lib/chat/access';
@@ -44,7 +45,7 @@ async function lookupJira(subject: string, key: string): Promise<JiraCard | null
   if (typeof access === 'string') return null;
   try {
     const response = await jiraFetch(
-      `https://api.atlassian.com/ex/jira/${access.cloudId}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,status`,
+      `${ATLASSIAN_GATEWAY}/jira/${access.cloudId}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,status`,
       access.auth
     );
     if (!response.ok) return null;

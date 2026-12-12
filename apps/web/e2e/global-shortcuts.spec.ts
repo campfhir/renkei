@@ -40,6 +40,7 @@ import { createPerson, signIn } from './support/person';
 import { holdShared } from './support/org-lock';
 import { painted, settled } from './support/settle';
 import { askAndWait, createChat } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // Control+Alt+Shift+, goes to the operator console.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -47,7 +48,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
   });
 }

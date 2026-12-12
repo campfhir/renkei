@@ -2,8 +2,8 @@
  * A chat written the way the app writes one — created, renamed and asked
  * a question through the chat's own routes, the reply streamed by the
  * stand-in model (e2e/llm-stub.mjs) and sealed under the chat's key by the
- * turn engine — opens in the browser through the delegate the memory
- * server runs in-process: the person is really enrolled, their session
+ * turn engine — opens in the browser through the delegate the
+ * suite's server runs in-process: the person is really enrolled, their session
  * really delegated, and the page reads the question and the reply in the
  * clear.
  *

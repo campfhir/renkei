@@ -11,7 +11,8 @@
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore, toJson } from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -33,14 +34,16 @@ function grant(
     encrypted_access_token: 'sealed-access',
     encrypted_refresh_token: 'sealed-refresh',
     expires_at: new Date(Date.now() + 60_000),
-    metadata: toJson(metadata),
+    metadata,
   };
 }
 
-/** A memory store holding these grants; returns how often grants were listed. */
+const db = useTestDataStore();
+
+/** The test's database holding these grants; returns how often grants were listed. */
 async function withGrants(rows: ReturnType<typeof grant>[]) {
-  const store = createMemoryDataStore();
-  await store.seed({ provider_grants: rows });
+  const store = db.store;
+  await db.seed({ provider_grants: rows });
   const lookups: { subject: string; provider?: string }[] = [];
   registerDataStore({
     ...store,
@@ -75,9 +78,6 @@ describe('GET /api/mcp/status', () => {
   beforeEach(() => {
     mockGetSession.mockReset();
   });
-  afterAll(() => {
-    resetDataStore();
-  });
 
   it('rejects a caller with no session, before any lookup', async () => {
     mockGetSession.mockResolvedValue(null);
@@ -93,7 +93,7 @@ describe('GET /api/mcp/status', () => {
 
   it('returns a fixed message with a reference, never the exception text', async () => {
     mockGetSession.mockResolvedValue(session('user-a@example.com'));
-    const store = createMemoryDataStore();
+    const store = db.store;
     registerDataStore({
       ...store,
       providerGrants: {

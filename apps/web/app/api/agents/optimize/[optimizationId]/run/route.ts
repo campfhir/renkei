@@ -47,7 +47,12 @@ export async function POST(
       return NextResponse.json({ status: 'failed' });
     }
 
-    const outcome = await optimizeAgent(record.subject, agent, optimization.request.windowDays);
+    const outcome = await optimizeAgent(
+      record.subject,
+      agent,
+      optimization.request.windowDays,
+      new Date()
+    );
     if ('error' in outcome) {
       await finishOptimization(optimizationId, {
         status: 'failed',

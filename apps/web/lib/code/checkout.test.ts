@@ -33,6 +33,7 @@ import { sbWorkspaceGet } from '@renkei/sandbox-client';
 import type { OpenWakeTurn } from '@/lib/chat/tasks/wake';
 import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
 import { getChatRow } from '@/lib/chat/store';
+import { settle } from '@/lib/test-support/fake-clock';
 import { startChatWorktree, startProjectClone } from './projects';
 import {
   checkoutWakeText,
@@ -92,6 +93,14 @@ const tree = workspace('ready', { id: 'wt-1', parentId: 'ws-1', branch: 'renkei/
 beforeEach(() => {
   jest.clearAllMocks();
   resetCheckoutRegistryForTests();
+  // A clone is polled every two seconds. The clock is fake, and a
+  // preparation that waits on the clone is settled by moving it from poll
+  // to poll.
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('startCheckoutPreparation', () => {
@@ -101,11 +110,11 @@ describe('startCheckoutPreparation', () => {
     clone.mockResolvedValue({ ok: true, val: workspace('cloning') });
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValue({ ok: true, val: tree });
-    const outcome = await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' });
+    const outcome = await settle(startCheckoutPreparation({ chatId: 'c1', subject: 'alice' }));
     expect(clone).toHaveBeenCalledTimes(1);
     expect(worktree).toHaveBeenCalledTimes(1);
     expect(outcome).toMatchObject({ ok: true, cloned: true, worktree: { id: 'wt-1' } });
-  }, 10_000);
+  });
 
   it('clones again when the base reads ready and the worker no longer has its files', async () => {
     // A sandbox restarted without the project's files: the base row still says ready.
@@ -121,12 +130,12 @@ describe('startCheckoutPreparation', () => {
         val: workspace('ready', { id: 'wt-2', parentId: 'ws-2' }),
       });
     clone.mockResolvedValue({ ok: true, val: workspace('cloning', { id: 'ws-2' }) });
-    const outcome = await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' });
+    const outcome = await settle(startCheckoutPreparation({ chatId: 'c1', subject: 'alice' }));
     expect(clone).toHaveBeenCalledTimes(1);
     expect(worktree).toHaveBeenCalledTimes(2);
     expect(worktree.mock.calls[1]![2]).toMatchObject({ id: 'ws-2' });
     expect(outcome).toMatchObject({ ok: true, cloned: true, worktree: { id: 'wt-2' } });
-  }, 10_000);
+  });
 
   it('a sandbox that cannot be reached is not a reason to clone again', async () => {
     chatRow.mockResolvedValue(chat());
@@ -151,10 +160,10 @@ describe('startCheckoutPreparation', () => {
       ok: true,
       val: workspace('ready', { id: 'wt-2', parentId: 'ws-2' }),
     });
-    const outcome = await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' });
+    const outcome = await settle(startCheckoutPreparation({ chatId: 'c1', subject: 'alice' }));
     expect(clone).toHaveBeenCalledTimes(1);
     expect(outcome).toMatchObject({ ok: true, cloned: true, worktree: { id: 'wt-2' } });
-  }, 10_000);
+  });
 
   it('a worktree that fails for another reason is not a reason to clone again', async () => {
     chatRow.mockResolvedValue(chat());
@@ -211,7 +220,7 @@ describe('startCheckoutPreparation', () => {
     // The turn arrives while the clone runs and leaves a wake.
     registerCheckoutWake({ chatId: 'c1', session: { subject: 'alice', roles: ['renkei-user'] } });
     expect(hasCheckoutWake('c1')).toBe(true);
-    await prepared;
+    await settle(prepared);
     expect(open).toHaveBeenCalledWith({
       session: { subject: 'alice', roles: ['renkei-user'] },
       chatId: 'c1',
@@ -219,7 +228,7 @@ describe('startCheckoutPreparation', () => {
     });
     expect(open.mock.calls[0]![0].text).toContain('renkei/c1');
     expect(hasCheckoutWake('c1')).toBe(false);
-  }, 10_000);
+  });
 
   it('tries the wake again while the chat is mid-turn, and says so when the clone failed', async () => {
     chatRow.mockResolvedValue(chat());
@@ -237,12 +246,9 @@ describe('startCheckoutPreparation', () => {
       wakes: new Map([['c1', { subject: 'alice', roles: [] }]]),
       readyUntil: new Map(),
     };
-    const outcome = await startCheckoutPreparation({
-      chatId: 'c1',
-      subject: 'alice',
-      open,
-      retryMs: 1,
-    });
+    const outcome = await settle(
+      startCheckoutPreparation({ chatId: 'c1', subject: 'alice', open, retryMs: 1 })
+    );
     expect(outcome).toMatchObject({ ok: false, message: 'no such repo' });
     expect(open).toHaveBeenCalledTimes(2);
     expect(open.mock.calls[1]![0].text).toContain('Checkout not ready');

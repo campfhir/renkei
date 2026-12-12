@@ -1,5 +1,5 @@
 /**
- * What a question card's "Send the answers" reaches, on the memory store:
+ * What a question card's "Send the answers" reaches, on a test database:
  * the answers stored as sent (a skipped question absent, "Something else"
  * kept with what was written), the run woken; a form the answers do not
  * satisfy is a 422 whose issues the card marks under each control; a lost
@@ -13,14 +13,8 @@ jest.mock('@renkei/queue', () => ({ agentJobsQueue: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { askedQuestionsOf } from '@renkei/agents';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  toJson,
-  type NewRow,
-  type TableRows,
-} from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore, type SeedRows } from '@renkei/db/testing';
 import { POST } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -53,8 +47,8 @@ if (!asked.ok) throw new Error(asked.error);
 
 const created = new Date('2026-10-20T09:00:00.000Z');
 
-function fixture(): TableRows {
-  const card: NewRow<'actionable_items'> = {
+function fixture(): SeedRows {
+  const card = {
     id: CARD,
     owner_subject: 'alice',
     source: 'agent',
@@ -63,10 +57,10 @@ function fixture(): TableRows {
     summary: asked.ok ? asked.message : '',
     run_id: RUN,
     created_by_agent_id: AGENT,
-    suggested_action: toJson({
+    suggested_action: {
       message: asked.ok ? asked.message : '',
       form: asked.ok ? asked.form : [],
-    }),
+    },
     evidence: {},
     status: 'suggested',
     result: null,
@@ -122,7 +116,7 @@ function fixture(): TableRows {
   };
 }
 
-const store = createMemoryDataStore();
+const db = useTestDataStore();
 const enqueue = jest.fn();
 
 function send(answers: unknown): Promise<Response> {
@@ -136,19 +130,15 @@ function send(answers: unknown): Promise<Response> {
 }
 
 function storedCard() {
-  return store.tables.first('actionable_items', (row) => row.id === CARD);
+  return getDataStore().actionableItems.findVisible('alice', CARD);
 }
 
 beforeEach(async () => {
-  store.reset();
-  await store.seed(fixture());
-  registerDataStore(store);
+  await db.seed(fixture());
   mockGetSession.mockResolvedValue({ subject: 'alice' });
   enqueue.mockReset().mockResolvedValue({ ok: true });
   mockQueue.mockReturnValue({ producer: { enqueue } });
 });
-
-afterAll(() => resetDataStore());
 
 describe('POST /api/actionable-items/:id/question', () => {
   it('stores the answers as sent — a skipped question absent — and wakes the run', async () => {
@@ -158,8 +148,8 @@ describe('POST /api/actionable-items/:id/question', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'answered' });
-    expect(storedCard()?.status).toBe('answered');
-    expect(storedCard()?.result).toEqual({
+    expect((await storedCard())?.status).toBe('answered');
+    expect((await storedCard())?.result).toEqual({
       answers: {
         q1: 'Something else: A new CIO-41 issue for the Azure cutover',
         anything_else: 'Kelvin owns the SFTP piece.',
@@ -178,7 +168,7 @@ describe('POST /api/actionable-items/:id/question', () => {
       error: 'Some answers need another look.',
       issues: [expect.objectContaining({ name: 'q1', message: 'Say what it is.' })],
     });
-    expect(storedCard()?.status).toBe('suggested');
+    expect((await storedCard())?.status).toBe('suggested');
   });
 
   it('a saved answer whose run could not be woken is a 502 with a warning', async () => {
@@ -189,7 +179,7 @@ describe('POST /api/actionable-items/:id/question', () => {
       status: 'answered',
       warning: 'Your answer is saved; the run will resume automatically shortly.',
     });
-    expect(storedCard()?.status).toBe('answered');
+    expect((await storedCard())?.status).toBe('answered');
   });
 
   it('a second answer is refused with 409', async () => {

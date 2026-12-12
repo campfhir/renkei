@@ -3,13 +3,12 @@
  * loop running in this process is aborted at once.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { stopSubagent, watchSubagentStop } from './subagent-stops';
 
 const CHAT = '00000000-0000-4000-8000-00000000c4a7';
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 describe('stopping a sub-agent', () => {
   it('aborts the loop working here, and only that one', async () => {

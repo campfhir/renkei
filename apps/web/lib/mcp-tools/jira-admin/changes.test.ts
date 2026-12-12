@@ -32,7 +32,7 @@ jest.mock('@/lib/jira-admin/change-requests', () => {
   };
 });
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { authedFetch } from '@renkei/delegate-client';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
@@ -139,13 +139,8 @@ function storedChange(overrides: Partial<ChangeRequest> = {}): ChangeRequest {
 }
 
 // Closing a replaced request notifies its requester through the data store;
-// a fresh memory store per test takes those notices.
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
-});
-afterAll(() => {
-  resetDataStore();
-});
+// a database of each test's own takes those notices.
+useTestDataStore();
 
 beforeEach(() => {
   jest.mocked(createChangeRequest).mockReset();

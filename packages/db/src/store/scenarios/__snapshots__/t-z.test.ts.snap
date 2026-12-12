@@ -1,0 +1,7923 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: t-z tokenLimits.activeBoosts: still running at the instant, oldest grant first, ties by id; one person or all 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-12T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "note": "quarter close",
+      "period": "week",
+      "subject": "ann",
+      "tokens": 5000,
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T02:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-02-01T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "note": null,
+      "period": "month",
+      "subject": "bob",
+      "tokens": 9000000000,
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T02:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-02-01T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "note": null,
+      "period": "month",
+      "subject": "ann",
+      "tokens": 700,
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T04:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-05T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "note": null,
+      "period": "week",
+      "subject": "ann",
+      "tokens": 1,
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-12T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "note": "quarter close",
+      "period": "week",
+      "subject": "ann",
+      "tokens": 5000,
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T02:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-02-01T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "note": null,
+      "period": "month",
+      "subject": "ann",
+      "tokens": 700,
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T04:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-05T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "note": null,
+      "period": "week",
+      "subject": "ann",
+      "tokens": 1,
+    },
+  ],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T02:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-02-01T00:00:00.000Z",
+      },
+      "grantedBy": "olive",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "note": null,
+      "period": "month",
+      "subject": "ann",
+      "tokens": 700,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.grantBoost: recorded and read back, the time left out 1`] = `
+[
+  {
+    "expiresAt": {
+      "$date": "2026-01-12T00:00:00.000Z",
+    },
+    "grantedBy": "olive",
+    "id": "00000000-0000-4000-8000-000000000050",
+    "note": null,
+    "period": "week",
+    "subject": "dee",
+    "tokens": 250000,
+  },
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.isExempt: only those listed 1`] = `
+[
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.listExempt: by subject 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-02T00:00:00.000Z",
+    },
+    "setBy": "olive",
+    "subject": "ann",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "setBy": "olive",
+    "subject": "cat",
+  },
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.revokeBoost: removes the one named and says whether there was one 1`] = `
+[
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+  ],
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.setExempt: adds once, keeps who set it first, and takes away 1`] = `
+[
+  {
+    "setBy": "olive",
+    "subject": "ann",
+  },
+  {
+    "setBy": "olive",
+    "subject": "bob",
+  },
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.spentBySubjectSince: everyone who spent since the instant, by subject 1`] = `
+[
+  [
+    {
+      "subject": "ann",
+      "tokens": 2405,
+    },
+    {
+      "subject": "bob",
+      "tokens": 8,
+    },
+    {
+      "subject": "cat",
+      "tokens": 550,
+    },
+  ],
+  [
+    {
+      "subject": "ann",
+      "tokens": 407,
+    },
+    {
+      "subject": "bob",
+      "tokens": 8,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z tokenLimits.spentSince: input plus output per model from the instant on, the null model last 1`] = `
+[
+  [
+    {
+      "llmModelId": "00000000-0000-4000-8000-000000000901",
+      "tokens": 143,
+    },
+    {
+      "llmModelId": "00000000-0000-4000-8000-000000000902",
+      "tokens": 220,
+    },
+    {
+      "llmModelId": null,
+      "tokens": 44,
+    },
+  ],
+  [
+    {
+      "llmModelId": "00000000-0000-4000-8000-000000000901",
+      "tokens": 33,
+    },
+    {
+      "llmModelId": "00000000-0000-4000-8000-000000000902",
+      "tokens": 220,
+    },
+    {
+      "llmModelId": null,
+      "tokens": 44,
+    },
+  ],
+  [
+    {
+      "llmModelId": "00000000-0000-4000-8000-000000000901",
+      "tokens": 2141,
+    },
+    {
+      "llmModelId": "00000000-0000-4000-8000-000000000902",
+      "tokens": 220,
+    },
+    {
+      "llmModelId": null,
+      "tokens": 44,
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: t-z toolSurface.version: moves when a person changes the connectors they added, and for no other preference 1`] = `
+[
+  "20260101000900.000000",
+  "20260101000200.000000",
+]
+`;
+
+exports[`scenarios: t-z toolSurface.version: nothing stamped is null 1`] = `null`;
+
+exports[`scenarios: t-z toolSurface.version: the newest of own and org-wide rows; another person’s rows are ignored 1`] = `
+[
+  "20260101000400.007000",
+  "20260101005000.000000",
+  "20260101000200.000000",
+]
+`;
+
+exports[`scenarios: t-z toolUsage.byAgent: stamped calls only, optionally among some agents 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000101",
+      "calls": 2,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000102",
+      "calls": 1,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000101",
+      "calls": 2,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z toolUsage.byPerson: with identity names, most calls first, ties by subject, null subject last 1`] = `
+[
+  [
+    {
+      "calls": 5,
+      "displayName": "Ann",
+      "email": "ann@example.test",
+      "errors": 1,
+      "subject": "ann",
+    },
+    {
+      "calls": 2,
+      "displayName": null,
+      "email": "bob@example.test",
+      "errors": 1,
+      "subject": "bob",
+    },
+    {
+      "calls": 1,
+      "displayName": null,
+      "email": null,
+      "errors": 1,
+      "subject": "cy",
+    },
+    {
+      "calls": 1,
+      "displayName": null,
+      "email": null,
+      "errors": 0,
+      "subject": null,
+    },
+  ],
+  [
+    {
+      "calls": 5,
+      "displayName": "Ann",
+      "email": "ann@example.test",
+      "errors": 1,
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z toolUsage.byTool: per tool and connector, most calls first, ties ordered, latency on request 1`] = `
+[
+  [
+    {
+      "calls": 4,
+      "connector": "jira",
+      "errors": 1,
+      "medianMs": 100,
+      "p95Ms": 300,
+      "tool": "jira_search",
+    },
+    {
+      "calls": 2,
+      "connector": "outlook",
+      "errors": 1,
+      "medianMs": 50,
+      "p95Ms": 70,
+      "tool": "mail_send",
+    },
+    {
+      "calls": 2,
+      "connector": "webex",
+      "errors": 1,
+      "medianMs": 70,
+      "p95Ms": 80,
+      "tool": "webex_post",
+    },
+    {
+      "calls": 1,
+      "connector": null,
+      "errors": 0,
+      "medianMs": 60,
+      "p95Ms": 60,
+      "tool": "mail_send",
+    },
+  ],
+  [
+    {
+      "calls": 3,
+      "connector": "jira",
+      "errors": 1,
+      "medianMs": 200,
+      "p95Ms": 300,
+      "tool": "jira_search",
+    },
+    {
+      "calls": 1,
+      "connector": "outlook",
+      "errors": 0,
+      "medianMs": 50,
+      "p95Ms": 50,
+      "tool": "mail_send",
+    },
+  ],
+  [
+    {
+      "calls": 4,
+      "connector": "jira",
+      "errors": 1,
+      "medianMs": null,
+      "p95Ms": null,
+      "tool": "jira_search",
+    },
+    {
+      "calls": 2,
+      "connector": "outlook",
+      "errors": 1,
+      "medianMs": null,
+      "p95Ms": null,
+      "tool": "mail_send",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z toolUsage.recentFailures: newest failures first, with names, bounded 1`] = `
+[
+  [
+    {
+      "displayName": null,
+      "durationMs": 80,
+      "email": null,
+      "errorSummary": "failed 8",
+      "startedAt": {
+        "$date": "2026-03-08T05:00:00.000Z",
+      },
+      "subject": "cy",
+    },
+    {
+      "displayName": null,
+      "durationMs": 70,
+      "email": "bob@example.test",
+      "errorSummary": "failed 5",
+      "startedAt": {
+        "$date": "2026-03-07T05:00:00.000Z",
+      },
+      "subject": "bob",
+    },
+    {
+      "displayName": "Ann",
+      "durationMs": 300,
+      "email": "ann@example.test",
+      "errorSummary": "failed 2",
+      "startedAt": {
+        "$date": "2026-03-07T02:00:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "displayName": null,
+      "durationMs": 70,
+      "email": "bob@example.test",
+      "errorSummary": "failed 5",
+      "startedAt": {
+        "$date": "2026-03-07T05:00:00.000Z",
+      },
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "displayName": "Ann",
+      "durationMs": 300,
+      "email": "ann@example.test",
+      "errorSummary": "failed 2",
+      "startedAt": {
+        "$date": "2026-03-07T02:00:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z toolUsage.recordCall: counted and listed after 1`] = `
+{
+  "agents": [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000102",
+      "calls": 1,
+    },
+  ],
+  "failures": [
+    {
+      "displayName": null,
+      "durationMs": 12,
+      "email": "bob@example.test",
+      "errorSummary": "nope",
+      "startedAt": {
+        "$date": "2026-03-10T18:00:00.000Z",
+      },
+      "subject": "bob",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: t-z toolUsage.series: local days and hours across a zone change 1`] = `
+[
+  [
+    {
+      "bucket": "2026-03-07",
+      "calls": 6,
+      "errors": 2,
+    },
+    {
+      "bucket": "2026-03-08",
+      "calls": 2,
+      "errors": 1,
+    },
+    {
+      "bucket": "2026-03-10",
+      "calls": 1,
+      "errors": 0,
+    },
+  ],
+  [
+    {
+      "bucket": "2026-03-06",
+      "calls": 4,
+      "errors": 1,
+    },
+    {
+      "bucket": "2026-03-07",
+      "calls": 3,
+      "errors": 1,
+    },
+    {
+      "bucket": "2026-03-08",
+      "calls": 1,
+      "errors": 1,
+    },
+    {
+      "bucket": "2026-03-10",
+      "calls": 1,
+      "errors": 0,
+    },
+  ],
+  [
+    {
+      "bucket": "2026-03-07T06",
+      "calls": 1,
+      "errors": 0,
+    },
+    {
+      "bucket": "2026-03-07T07",
+      "calls": 1,
+      "errors": 1,
+    },
+    {
+      "bucket": "2026-03-07T08",
+      "calls": 1,
+      "errors": 0,
+    },
+    {
+      "bucket": "2026-03-07T09",
+      "calls": 1,
+      "errors": 0,
+    },
+  ],
+  [
+    {
+      "bucket": "2026-03-07T22",
+      "calls": 1,
+      "errors": 0,
+    },
+    {
+      "bucket": "2026-03-08T00",
+      "calls": 1,
+      "errors": 1,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z toolUsage.totals: calls, errors and percentiles; nothing in range 1`] = `
+[
+  {
+    "calls": 9,
+    "errors": 3,
+    "medianMs": 80,
+    "p95Ms": 300,
+  },
+  {
+    "calls": 4,
+    "errors": 1,
+    "medianMs": 100,
+    "p95Ms": 300,
+  },
+  {
+    "calls": 6,
+    "errors": 2,
+    "medianMs": null,
+    "p95Ms": null,
+  },
+  {
+    "calls": 0,
+    "errors": 0,
+    "medianMs": null,
+    "p95Ms": null,
+  },
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.claim: by hash or owner, once; wrong proof, expired and used refused 1`] = `
+[
+  null,
+  null,
+  {
+    "accountId": "acct-ann",
+    "completedAt": true,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "completed",
+    "subject": "ann",
+  },
+  null,
+  null,
+  null,
+  {
+    "accountId": "acct-bob",
+    "completedAt": true,
+    "contentType": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "completed",
+    "subject": "bob",
+  },
+  null,
+  {
+    "accountId": "acct-ann",
+    "completedAt": false,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2001-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "ann",
+  },
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.create: inserted pending; a duplicate hash refused 1`] = `
+[
+  {
+    "accountId": "acct",
+    "completedAt": null,
+    "contentType": null,
+    "createdAt": null,
+    "destination": {
+      "path": "/",
+      "shareId": "s",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "a.txt",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "fileshare-file",
+    "maxBytes": 5,
+    "result": null,
+    "status": "pending",
+    "subject": "ann",
+  },
+  "23505",
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.create: pending after; a reused id is refused 1`] = `
+{
+  "again": "23505",
+  "read": {
+    "accountId": "acct-c",
+    "completedAt": null,
+    "contentType": "text/plain",
+    "createdAt": null,
+    "destination": {
+      "issueKey": "PROJ-1",
+    },
+    "expiresAt": {
+      "$date": "2026-01-01T00:15:00.000Z",
+    },
+    "filename": "a.txt",
+    "id": "00000000-0000-4000-8000-000000000007",
+    "kind": "jira-attachment",
+    "maxBytes": 20,
+    "result": null,
+    "status": "pending",
+    "subject": "cy",
+  },
+}
+`;
+
+exports[`scenarios: t-z uploadSlots.expireStale: pending past expiry turn expired; live, settled and others untouched 1`] = `
+{
+  "again": 0,
+  "count": 1,
+  "statuses": [
+    "pending",
+    "expired",
+    "completed",
+    "pending",
+  ],
+}
+`;
+
+exports[`scenarios: t-z uploadSlots.finish: completed or failed with the detail; others untouched 1`] = `
+[
+  {
+    "accountId": "acct-ann",
+    "completedAt": true,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": "too big",
+    "status": "failed",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-bob",
+    "completedAt": true,
+    "contentType": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": "Wrote it.",
+    "status": "completed",
+    "subject": "bob",
+  },
+  {
+    "accountId": "acct-ann",
+    "completedAt": false,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2001-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "ann",
+  },
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.get: by id whoever owns it; unknown ids 1`] = `
+[
+  {
+    "accountId": "acct-ann",
+    "completedAt": null,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-bob",
+    "completedAt": null,
+    "contentType": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.get: whole record without the hash; missing 1`] = `
+[
+  {
+    "accountId": "acct-ann",
+    "completedAt": null,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-bob",
+    "completedAt": null,
+    "contentType": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.pruneSettled: old terminal and unfinished slots go, oldest first up to the limit; pending and recent stay 1`] = `
+{
+  "afterAll": [
+    "00000000-0000-4000-8000-000000000014",
+    "00000000-0000-4000-8000-000000000015",
+  ],
+  "afterFirst": [
+    "00000000-0000-4000-8000-000000000012",
+    "00000000-0000-4000-8000-000000000013",
+    "00000000-0000-4000-8000-000000000014",
+    "00000000-0000-4000-8000-000000000015",
+    "00000000-0000-4000-8000-000000000016",
+  ],
+  "first": 1,
+  "rest": 3,
+}
+`;
+
+exports[`scenarios: t-z uploadSlots.receive: by hash, once, and then receiving; wrong hash, expired and used refused 1`] = `
+[
+  null,
+  {
+    "accountId": "acct-ann",
+    "completedAt": null,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "receiving",
+    "subject": "ann",
+  },
+  null,
+  null,
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.receiving: only while receiving and only by its hash; a size past 2 GiB reads whole 1`] = `
+[
+  {
+    "accountId": "acct-ann",
+    "completedAt": null,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "kind": "jira-attachment",
+    "maxBytes": 5000000000000,
+    "result": null,
+    "status": "receiving",
+    "subject": "ann",
+  },
+  null,
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.release: a claimed slot is pending again with the refusal and claims once more; expired and unclaimed stay 1`] = `
+[
+  true,
+  {
+    "accountId": "acct-ann",
+    "completedAt": false,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": "Locked (423).",
+    "status": "pending",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-ann",
+    "completedAt": true,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": "Locked (423).",
+    "status": "completed",
+    "subject": "ann",
+  },
+  false,
+  false,
+  false,
+  {
+    "accountId": "acct-ann",
+    "completedAt": true,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2001-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "completed",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-bob",
+    "completedAt": false,
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "issueKey": "ABC-1",
+      "nested": {
+        "n": 1,
+      },
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "report.pdf",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "jira-attachment",
+    "maxBytes": 1000,
+    "result": null,
+    "status": "pending",
+    "subject": "bob",
+  },
+]
+`;
+
+exports[`scenarios: t-z uploadSlots.setDestination: replaced as JSON; others untouched 1`] = `
+[
+  {
+    "list": [
+      1,
+      "a",
+    ],
+    "onbaseUploadId": "x",
+  },
+  {
+    "issueKey": "ABC-1",
+    "nested": {
+      "n": 1,
+    },
+  },
+]
+`;
+
+exports[`scenarios: t-z uploads.abandon: open turns abandoned once and its parts go; settled and missing refused 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000104",
+    "blobKey": "chat/test/00000000-0000-4000-8000-000000000004",
+    "chatId": "00000000-0000-4000-8000-000000000050",
+    "completedAt": false,
+    "contentType": "image/tiff",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2002-01-01T00:00:00.000Z",
+    },
+    "filename": "scan.tiff",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "keyKind": "chat",
+    "mode": "on_demand",
+    "ownerSubject": "bob",
+    "partBytes": 67108864,
+    "partCount": 49152,
+    "projectId": "00000000-0000-4000-8000-000000000060",
+    "sizeBytes": 3298534883328,
+    "status": "abandoned",
+  },
+  null,
+  null,
+  null,
+  [],
+  [
+    0,
+    7,
+    49151,
+  ],
+  null,
+]
+`;
+
+exports[`scenarios: t-z uploads.complete: open turns completed once and its parts go; settled and missing refused 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000101",
+    "blobKey": "chat/test/00000000-0000-4000-8000-000000000001",
+    "chatId": null,
+    "completedAt": true,
+    "contentType": "image/tiff",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "scan.tiff",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "keyKind": "artifact",
+    "mode": null,
+    "ownerSubject": "ann",
+    "partBytes": 67108864,
+    "partCount": 49152,
+    "projectId": null,
+    "sizeBytes": 3298534883328,
+    "status": "completed",
+  },
+  null,
+  null,
+  null,
+  null,
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000101",
+    "blobKey": "chat/test/00000000-0000-4000-8000-000000000001",
+    "chatId": null,
+    "completedAt": true,
+    "contentType": "image/tiff",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "scan.tiff",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "keyKind": "artifact",
+    "mode": null,
+    "ownerSubject": "ann",
+    "partBytes": 67108864,
+    "partCount": 49152,
+    "projectId": null,
+    "sizeBytes": 3298534883328,
+    "status": "completed",
+  },
+  [],
+  [
+    1,
+  ],
+]
+`;
+
+exports[`scenarios: t-z uploads.get: whole record, a size past 32 bits as a number; missing 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000101",
+    "blobKey": "chat/test/00000000-0000-4000-8000-000000000001",
+    "chatId": null,
+    "completedAt": null,
+    "contentType": "image/tiff",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "scan.tiff",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "keyKind": "artifact",
+    "mode": null,
+    "ownerSubject": "ann",
+    "partBytes": 67108864,
+    "partCount": 49152,
+    "projectId": null,
+    "sizeBytes": 3298534883328,
+    "status": "open",
+  },
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000104",
+    "blobKey": "chat/test/00000000-0000-4000-8000-000000000004",
+    "chatId": "00000000-0000-4000-8000-000000000050",
+    "completedAt": null,
+    "contentType": "image/tiff",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2002-01-01T00:00:00.000Z",
+    },
+    "filename": "scan.tiff",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "keyKind": "chat",
+    "mode": "on_demand",
+    "ownerSubject": "bob",
+    "partBytes": 67108864,
+    "partCount": 49152,
+    "projectId": "00000000-0000-4000-8000-000000000060",
+    "sizeBytes": 3298534883328,
+    "status": "open",
+  },
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000103",
+    "blobKey": "chat/test/00000000-0000-4000-8000-000000000003",
+    "chatId": null,
+    "completedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "contentType": "image/tiff",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "scan.tiff",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "keyKind": "artifact",
+    "mode": null,
+    "ownerSubject": "ann",
+    "partBytes": 67108864,
+    "partCount": 49152,
+    "projectId": null,
+    "sizeBytes": 3298534883328,
+    "status": "completed",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z uploads.listExpired: open and past expiry, earliest first, up to the limit; live and settled left out 1`] = `
+{
+  "afterAbandon": [
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  "all": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  "one": [
+    "00000000-0000-4000-8000-000000000002",
+  ],
+}
+`;
+
+exports[`scenarios: t-z uploads.parts: ascending, one upload’s only; none for an unknown upload 1`] = `
+[
+  [
+    0,
+    7,
+    49151,
+  ],
+  [
+    1,
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: t-z uploads.recordPart: noted once however often it is said; not on a settled or missing upload 1`] = `
+[
+  true,
+  true,
+  true,
+  [
+    0,
+    3,
+    7,
+    49151,
+  ],
+  false,
+  false,
+  false,
+  [],
+  [
+    1,
+  ],
+]
+`;
+
+exports[`scenarios: t-z uploads.reservedBytes: the declared sizes of a person’s open uploads; settled ones and other people’s hold none 1`] = `
+{
+  "afterAbandon": 3298534883328,
+  "before": 6597069766656,
+  "bob": 3298534883328,
+  "nobody": 0,
+}
+`;
+
+exports[`scenarios: t-z uploads.start: open with no parts; a reused id refused 1`] = `
+{
+  "again": "23505",
+  "parts": [],
+  "started": {
+    "artifactId": "00000000-0000-4000-8000-000000000101",
+    "blobKey": "chat/test/a",
+    "chatId": "00000000-0000-4000-8000-000000000050",
+    "completedAt": null,
+    "contentType": "text/plain",
+    "createdAt": null,
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "filename": "notes.txt",
+    "header": "cmVuYzNi",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "keyKind": "chat",
+    "mode": null,
+    "ownerSubject": "ann",
+    "partBytes": 8388608,
+    "partCount": 1,
+    "projectId": null,
+    "sizeBytes": 5,
+    "status": "open",
+  },
+}
+`;
+
+exports[`scenarios: t-z usage.activityTotals: runs, failures, calls, errors, reach 1`] = `
+[
+  {
+    "activeUsers": 3,
+    "failures": 4,
+    "runs": 10,
+    "toolCalls": 6,
+    "toolErrors": 2,
+    "totalUsers": 3,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 4,
+    "runs": 7,
+    "toolCalls": 3,
+    "toolErrors": 1,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 3,
+    "toolCalls": 2,
+    "toolErrors": 1,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 2,
+    "failures": 3,
+    "runs": 5,
+    "toolCalls": 2,
+    "toolErrors": 1,
+    "totalUsers": 3,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 3,
+    "runs": 4,
+    "toolCalls": 2,
+    "toolErrors": 1,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 1,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 1,
+    "failures": 0,
+    "runs": 1,
+    "toolCalls": 1,
+    "toolErrors": 0,
+    "totalUsers": 3,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 1,
+    "toolCalls": 1,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 3,
+    "failures": 5,
+    "runs": 11,
+    "toolCalls": 7,
+    "toolErrors": 2,
+    "totalUsers": 3,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 5,
+    "runs": 8,
+    "toolCalls": 4,
+    "toolErrors": 1,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 3,
+    "toolCalls": 2,
+    "toolErrors": 1,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 2,
+    "failures": 1,
+    "runs": 4,
+    "toolCalls": 3,
+    "toolErrors": 1,
+    "totalUsers": 3,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 1,
+    "runs": 2,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 2,
+    "toolCalls": 2,
+    "toolErrors": 1,
+    "totalUsers": 0,
+  },
+  {
+    "activeUsers": 0,
+    "failures": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+    "totalUsers": 0,
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.dailySeries: buckets by local day and hour, ascending 1`] = `
+[
+  [
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 70,
+        "chatOutputTokens": 7,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-12",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 40,
+        "chatProjectOutputTokens": 4,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 30,
+        "codeProjectOutputTokens": 3,
+        "day": "2026-03-16",
+        "documentInputTokens": 90,
+        "documentOutputTokens": 9,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 3,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 550,
+        "agentOutputTokens": 55,
+        "chatInputTokens": 70,
+        "chatOutputTokens": 7,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 400,
+        "documentOutputTokens": 40,
+        "failures": 3,
+        "imageBytes": 300,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 1,
+        "runs": 5,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 100,
+        "agentOutputTokens": 10,
+        "chatInputTokens": 70,
+        "chatOutputTokens": 7,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 5000000000,
+        "imageInputTokens": 5,
+        "imageOutputTokens": 50,
+        "images": 2,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 40,
+        "chatProjectOutputTokens": 4,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 30,
+        "codeProjectOutputTokens": 3,
+        "day": "2026-03-16",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 2,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 250,
+        "agentOutputTokens": 25,
+        "chatInputTokens": 20,
+        "chatOutputTokens": 2,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 400,
+        "documentOutputTokens": 40,
+        "failures": 3,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 4,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 100,
+        "agentOutputTokens": 10,
+        "chatInputTokens": 10,
+        "chatOutputTokens": 1,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 5000000000,
+        "imageInputTokens": 5,
+        "imageOutputTokens": 50,
+        "images": 2,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 70,
+        "chatOutputTokens": 7,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-12",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-16",
+        "documentInputTokens": 90,
+        "documentOutputTokens": 9,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 300,
+        "agentOutputTokens": 30,
+        "chatInputTokens": 50,
+        "chatOutputTokens": 5,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 300,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 1,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 60,
+        "chatOutputTokens": 6,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentInputTokens": 550,
+        "agentOutputTokens": 55,
+        "chatInputTokens": 70,
+        "chatOutputTokens": 7,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 400,
+        "documentOutputTokens": 40,
+        "failures": 3,
+        "imageBytes": 300,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 1,
+        "runs": 5,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 250,
+        "agentOutputTokens": 25,
+        "chatInputTokens": 20,
+        "chatOutputTokens": 2,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 400,
+        "documentOutputTokens": 40,
+        "failures": 3,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 4,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 300,
+        "agentOutputTokens": 30,
+        "chatInputTokens": 50,
+        "chatOutputTokens": 5,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 300,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 1,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentInputTokens": 100,
+        "agentOutputTokens": 10,
+        "chatInputTokens": 70,
+        "chatOutputTokens": 7,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 5000000000,
+        "imageInputTokens": 5,
+        "imageOutputTokens": 50,
+        "images": 2,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 100,
+        "agentOutputTokens": 10,
+        "chatInputTokens": 10,
+        "chatOutputTokens": 1,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 5000000000,
+        "imageInputTokens": 5,
+        "imageOutputTokens": 50,
+        "images": 2,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 60,
+        "chatOutputTokens": 6,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-02-26",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-09",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 150,
+        "chatOutputTokens": 15,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-11",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 40,
+        "chatProjectOutputTokens": 4,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 300,
+        "agentOutputTokens": 30,
+        "chatInputTokens": 50,
+        "chatOutputTokens": 5,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 30,
+        "codeProjectOutputTokens": 3,
+        "day": "2026-03-16",
+        "documentInputTokens": 90,
+        "documentOutputTokens": 9,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 3,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 250,
+        "agentOutputTokens": 25,
+        "chatInputTokens": 80,
+        "chatOutputTokens": 8,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 400,
+        "documentOutputTokens": 40,
+        "failures": 3,
+        "imageBytes": 300,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 1,
+        "runs": 5,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 100,
+        "agentOutputTokens": 10,
+        "chatInputTokens": 10,
+        "chatOutputTokens": 1,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 5000000000,
+        "imageInputTokens": 5,
+        "imageOutputTokens": 50,
+        "images": 2,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-02-26",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-09",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 40,
+        "chatProjectOutputTokens": 4,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 30,
+        "codeProjectOutputTokens": 3,
+        "day": "2026-03-16",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 2,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 250,
+        "agentOutputTokens": 25,
+        "chatInputTokens": 20,
+        "chatOutputTokens": 2,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 400,
+        "documentOutputTokens": 40,
+        "failures": 3,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 4,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 100,
+        "agentOutputTokens": 10,
+        "chatInputTokens": 10,
+        "chatOutputTokens": 1,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-18",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 5000000000,
+        "imageInputTokens": 5,
+        "imageOutputTokens": 50,
+        "images": 2,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 150,
+        "chatOutputTokens": 15,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-11",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 300,
+        "agentOutputTokens": 30,
+        "chatInputTokens": 50,
+        "chatOutputTokens": 5,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-16",
+        "documentInputTokens": 90,
+        "documentOutputTokens": 9,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 60,
+        "chatOutputTokens": 6,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-17",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 300,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 1,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 40,
+        "chatProjectOutputTokens": 4,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 30,
+        "codeProjectOutputTokens": 3,
+        "day": "2026-03-16",
+        "documentInputTokens": 90,
+        "documentOutputTokens": 9,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 3,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 40,
+        "chatProjectOutputTokens": 4,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 30,
+        "codeProjectOutputTokens": 3,
+        "day": "2026-03-16",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 1,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 2,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-15",
+        "documentInputTokens": 0,
+        "documentOutputTokens": 0,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "agentInputTokens": 0,
+        "agentOutputTokens": 0,
+        "chatInputTokens": 0,
+        "chatOutputTokens": 0,
+        "chatProjectInputTokens": 0,
+        "chatProjectOutputTokens": 0,
+        "codeProjectInputTokens": 0,
+        "codeProjectOutputTokens": 0,
+        "day": "2026-03-16",
+        "documentInputTokens": 90,
+        "documentOutputTokens": 9,
+        "failures": 0,
+        "imageBytes": 0,
+        "imageInputTokens": 0,
+        "imageOutputTokens": 0,
+        "images": 0,
+        "runs": 1,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+    ],
+    [],
+  ],
+  [
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 70,
+      "chatOutputTokens": 7,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-12T00",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 0,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 40,
+      "chatProjectOutputTokens": 4,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-15T12",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 1,
+      "toolCalls": 1,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 30,
+      "codeProjectOutputTokens": 3,
+      "day": "2026-03-16T12",
+      "documentInputTokens": 90,
+      "documentOutputTokens": 9,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 3,
+      "toolCalls": 2,
+      "toolErrors": 1,
+    },
+    {
+      "agentInputTokens": 300,
+      "agentOutputTokens": 30,
+      "chatInputTokens": 50,
+      "chatOutputTokens": 5,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T00",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 0,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T06",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 250,
+      "agentOutputTokens": 25,
+      "chatInputTokens": 20,
+      "chatOutputTokens": 2,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T12",
+      "documentInputTokens": 400,
+      "documentOutputTokens": 40,
+      "failures": 1,
+      "imageBytes": 300,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 1,
+      "runs": 3,
+      "toolCalls": 2,
+      "toolErrors": 1,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T18",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 60,
+      "chatOutputTokens": 6,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-18T00",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 0,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 100,
+      "agentOutputTokens": 10,
+      "chatInputTokens": 10,
+      "chatOutputTokens": 1,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-18T12",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 5000000000,
+      "imageInputTokens": 5,
+      "imageOutputTokens": 50,
+      "images": 2,
+      "runs": 1,
+      "toolCalls": 1,
+      "toolErrors": 0,
+    },
+  ],
+  [
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-02-26T07",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-09T08",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 0,
+      "toolCalls": 1,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 40,
+      "chatProjectOutputTokens": 4,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-15T08",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 0,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 30,
+      "codeProjectOutputTokens": 3,
+      "day": "2026-03-16T08",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 2,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T02",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 250,
+      "agentOutputTokens": 25,
+      "chatInputTokens": 20,
+      "chatOutputTokens": 2,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T08",
+      "documentInputTokens": 400,
+      "documentOutputTokens": 40,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 2,
+      "toolCalls": 2,
+      "toolErrors": 1,
+    },
+    {
+      "agentInputTokens": 0,
+      "agentOutputTokens": 0,
+      "chatInputTokens": 0,
+      "chatOutputTokens": 0,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-17T14",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 1,
+      "imageBytes": 0,
+      "imageInputTokens": 0,
+      "imageOutputTokens": 0,
+      "images": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "agentInputTokens": 100,
+      "agentOutputTokens": 10,
+      "chatInputTokens": 10,
+      "chatOutputTokens": 1,
+      "chatProjectInputTokens": 0,
+      "chatProjectOutputTokens": 0,
+      "codeProjectInputTokens": 0,
+      "codeProjectOutputTokens": 0,
+      "day": "2026-03-18T08",
+      "documentInputTokens": 0,
+      "documentOutputTokens": 0,
+      "failures": 0,
+      "imageBytes": 5000000000,
+      "imageInputTokens": 5,
+      "imageOutputTokens": 50,
+      "images": 2,
+      "runs": 1,
+      "toolCalls": 1,
+      "toolErrors": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.dailySeries: rows either side of a zone's midnight land on its two days 1`] = `
+[
+  [
+    [
+      "2026-02-17",
+      2,
+    ],
+    [
+      "2026-03-13",
+      12,
+    ],
+    [
+      "2026-03-16",
+      48,
+    ],
+    [
+      "2026-03-17",
+      448,
+    ],
+    [
+      "2026-03-18",
+      1536,
+    ],
+  ],
+  [
+    [
+      "2026-03-17",
+      448,
+    ],
+  ],
+  [
+    [
+      "2026-03-18",
+      1536,
+    ],
+  ],
+  [
+    [
+      "2026-03-14",
+      8,
+    ],
+    [
+      "2026-03-16",
+      16,
+    ],
+  ],
+  [
+    [
+      "2026-03-17",
+      64,
+    ],
+  ],
+  [
+    [
+      "2026-03-18",
+      1920,
+    ],
+  ],
+  [
+    [
+      "2026-03-18T00",
+      512,
+    ],
+    [
+      "2026-03-18T12",
+      1024,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.documentByKind: ocr, summary and describe 1`] = `
+[
+  [
+    {
+      "count": 1,
+      "inputTokens": 90,
+      "kind": "describe",
+      "outputTokens": 9,
+      "pages": 0,
+    },
+    {
+      "count": 1,
+      "inputTokens": 0,
+      "kind": "ocr",
+      "outputTokens": 0,
+      "pages": 12,
+    },
+    {
+      "count": 1,
+      "inputTokens": 400,
+      "kind": "summary",
+      "outputTokens": 40,
+      "pages": 0,
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "inputTokens": 0,
+      "kind": "ocr",
+      "outputTokens": 0,
+      "pages": 12,
+    },
+    {
+      "count": 1,
+      "inputTokens": 400,
+      "kind": "summary",
+      "outputTokens": 40,
+      "pages": 0,
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "inputTokens": 90,
+      "kind": "describe",
+      "outputTokens": 9,
+      "pages": 0,
+    },
+  ],
+  [],
+  [
+    {
+      "count": 1,
+      "inputTokens": 400,
+      "kind": "summary",
+      "outputTokens": 40,
+      "pages": 0,
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "inputTokens": 400,
+      "kind": "summary",
+      "outputTokens": 40,
+      "pages": 0,
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "count": 1,
+      "inputTokens": 0,
+      "kind": "ocr",
+      "outputTokens": 0,
+      "pages": 12,
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "inputTokens": 0,
+      "kind": "ocr",
+      "outputTokens": 0,
+      "pages": 12,
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "count": 1,
+      "inputTokens": 90,
+      "kind": "describe",
+      "outputTokens": 9,
+      "pages": 0,
+    },
+    {
+      "count": 1,
+      "inputTokens": 0,
+      "kind": "ocr",
+      "outputTokens": 0,
+      "pages": 12,
+    },
+    {
+      "count": 1,
+      "inputTokens": 400,
+      "kind": "summary",
+      "outputTokens": 40,
+      "pages": 0,
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "inputTokens": 0,
+      "kind": "ocr",
+      "outputTokens": 0,
+      "pages": 12,
+    },
+    {
+      "count": 1,
+      "inputTokens": 400,
+      "kind": "summary",
+      "outputTokens": 40,
+      "pages": 0,
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "inputTokens": 90,
+      "kind": "describe",
+      "outputTokens": 9,
+      "pages": 0,
+    },
+  ],
+  [],
+  [
+    {
+      "count": 1,
+      "inputTokens": 90,
+      "kind": "describe",
+      "outputTokens": 9,
+      "pages": 0,
+    },
+  ],
+  [],
+  [
+    {
+      "count": 1,
+      "inputTokens": 90,
+      "kind": "describe",
+      "outputTokens": 9,
+      "pages": 0,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z usage.failureSignatures: grouped, most frequent then newest, enabled agents only, bounded 1`] = `
+[
+  [
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "agentName": "triage",
+        "count": 2,
+        "errorKind": "tool",
+        "lastAt": "2026-03-17T18:00:00.000Z",
+        "lastError": "newer",
+        "outcomeCode": null,
+        "stepName": "Find",
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "agentName": "triage",
+        "count": 1,
+        "errorKind": "timeout",
+        "lastAt": "2026-03-16T12:00:00.000Z",
+        "lastError": "slow",
+        "outcomeCode": null,
+        "stepName": null,
+      },
+    ],
+    [],
+    [],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "agentName": "triage",
+        "count": 2,
+        "errorKind": "tool",
+        "lastAt": "2026-03-17T18:00:00.000Z",
+        "lastError": "newer",
+        "outcomeCode": null,
+        "stepName": "Find",
+      },
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "agentName": "triage",
+        "count": 2,
+        "errorKind": "tool",
+        "lastAt": "2026-03-17T18:00:00.000Z",
+        "lastError": "newer",
+        "outcomeCode": null,
+        "stepName": "Find",
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "agentName": "triage",
+        "count": 1,
+        "errorKind": "timeout",
+        "lastAt": "2026-03-16T12:00:00.000Z",
+        "lastError": "slow",
+        "outcomeCode": null,
+        "stepName": null,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000004",
+        "agentName": "alpha",
+        "count": 1,
+        "errorKind": "x",
+        "lastAt": "2026-02-26T12:00:00.000Z",
+        "lastError": "long ago",
+        "outcomeCode": null,
+        "stepName": "Old",
+      },
+    ],
+    [],
+    [],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "agentName": "triage",
+        "count": 1,
+        "errorKind": "timeout",
+        "lastAt": "2026-03-16T12:00:00.000Z",
+        "lastError": "slow",
+        "outcomeCode": null,
+        "stepName": null,
+      },
+    ],
+    [],
+    [],
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "agentName": "triage",
+      "count": 2,
+      "errorKind": "tool",
+      "lastAt": "2026-03-17T18:00:00.000Z",
+      "lastError": "newer",
+      "outcomeCode": null,
+      "stepName": "Find",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.imageBySubject: per person 1`] = `
+[
+  [
+    {
+      "bytes": 5000000000,
+      "images": 2,
+      "inputTokens": 5,
+      "outputTokens": 50,
+      "subject": "ann",
+    },
+    {
+      "bytes": 300,
+      "images": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "bytes": 300,
+      "images": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "bytes": 5000000000,
+      "images": 2,
+      "inputTokens": 5,
+      "outputTokens": 50,
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "bytes": 5000000000,
+      "images": 2,
+      "inputTokens": 5,
+      "outputTokens": 50,
+      "subject": "ann",
+    },
+    {
+      "bytes": 300,
+      "images": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "subject": "bob",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z usage.imageTotals: pictures, int8 bytes and tokens 1`] = `
+[
+  {
+    "bytes": 5000000300,
+    "images": 3,
+    "inputTokens": 5,
+    "outputTokens": 50,
+  },
+  {
+    "bytes": 5000000000,
+    "images": 2,
+    "inputTokens": 5,
+    "outputTokens": 50,
+  },
+  {
+    "bytes": 300,
+    "images": 1,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 300,
+    "images": 1,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 300,
+    "images": 1,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 5000000000,
+    "images": 2,
+    "inputTokens": 5,
+    "outputTokens": 50,
+  },
+  {
+    "bytes": 5000000000,
+    "images": 2,
+    "inputTokens": 5,
+    "outputTokens": 50,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 5000000300,
+    "images": 3,
+    "inputTokens": 5,
+    "outputTokens": 50,
+  },
+  {
+    "bytes": 5000000000,
+    "images": 2,
+    "inputTokens": 5,
+    "outputTokens": 50,
+  },
+  {
+    "bytes": 300,
+    "images": 1,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.personAgents: own agents by name, newest failure each 1`] = `
+[
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000004",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "alpha",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000002",
+      "enabled": false,
+      "failures": 1,
+      "inputTokens": 50,
+      "lastFailureAt": "2026-03-17T12:00:00.000Z",
+      "lastFailureKind": "tool",
+      "lastFailureStep": "Send",
+      "name": "digest",
+      "outputTokens": 5,
+      "runs": 1,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "enabled": true,
+      "failures": 3,
+      "inputTokens": 300,
+      "lastFailureAt": "2026-03-17T18:00:00.000Z",
+      "lastFailureKind": "tool",
+      "lastFailureStep": "Find",
+      "name": "triage",
+      "outputTokens": 30,
+      "runs": 6,
+      "toolCalls": 1,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000003",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 300,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "bob bot",
+      "outputTokens": 30,
+      "runs": 3,
+      "toolCalls": 0,
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000004",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "alpha",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000002",
+      "enabled": false,
+      "failures": 1,
+      "inputTokens": 50,
+      "lastFailureAt": "2026-03-17T12:00:00.000Z",
+      "lastFailureKind": "tool",
+      "lastFailureStep": "Send",
+      "name": "digest",
+      "outputTokens": 5,
+      "runs": 1,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "enabled": true,
+      "failures": 2,
+      "inputTokens": 200,
+      "lastFailureAt": "2026-03-17T18:00:00.000Z",
+      "lastFailureKind": "tool",
+      "lastFailureStep": "Find",
+      "name": "triage",
+      "outputTokens": 20,
+      "runs": 3,
+      "toolCalls": 1,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000003",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 300,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "bob bot",
+      "outputTokens": 30,
+      "runs": 1,
+      "toolCalls": 0,
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000004",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "alpha",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000002",
+      "enabled": false,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "digest",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 100,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "triage",
+      "outputTokens": 10,
+      "runs": 1,
+      "toolCalls": 0,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000003",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "bob bot",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000004",
+      "enabled": true,
+      "failures": 1,
+      "inputTokens": 0,
+      "lastFailureAt": "2026-02-26T12:00:00.000Z",
+      "lastFailureKind": "x",
+      "lastFailureStep": "Old",
+      "name": "alpha",
+      "outputTokens": 0,
+      "runs": 1,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000002",
+      "enabled": false,
+      "failures": 1,
+      "inputTokens": 50,
+      "lastFailureAt": "2026-03-17T12:00:00.000Z",
+      "lastFailureKind": "tool",
+      "lastFailureStep": "Send",
+      "name": "digest",
+      "outputTokens": 5,
+      "runs": 1,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "enabled": true,
+      "failures": 3,
+      "inputTokens": 300,
+      "lastFailureAt": "2026-03-17T18:00:00.000Z",
+      "lastFailureKind": "tool",
+      "lastFailureStep": "Find",
+      "name": "triage",
+      "outputTokens": 30,
+      "runs": 6,
+      "toolCalls": 1,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000003",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 300,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "bob bot",
+      "outputTokens": 30,
+      "runs": 3,
+      "toolCalls": 0,
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000004",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "alpha",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000002",
+      "enabled": false,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "digest",
+      "outputTokens": 0,
+      "runs": 0,
+      "toolCalls": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "enabled": true,
+      "failures": 1,
+      "inputTokens": 0,
+      "lastFailureAt": "2026-03-16T12:00:00.000Z",
+      "lastFailureKind": "timeout",
+      "lastFailureStep": null,
+      "name": "triage",
+      "outputTokens": 0,
+      "runs": 2,
+      "toolCalls": 0,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000003",
+      "enabled": true,
+      "failures": 0,
+      "inputTokens": 0,
+      "lastFailureAt": null,
+      "lastFailureKind": null,
+      "lastFailureStep": null,
+      "name": "bob bot",
+      "outputTokens": 0,
+      "runs": 2,
+      "toolCalls": 0,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z usage.personSeries: one person by day and hour 1`] = `
+[
+  [
+    [
+      {
+        "day": "2026-03-13",
+        "failures": 0,
+        "inputTokens": 220,
+        "outputTokens": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "day": "2026-03-16",
+        "failures": 1,
+        "inputTokens": 70,
+        "outputTokens": 7,
+        "runs": 2,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-17",
+        "failures": 3,
+        "inputTokens": 250,
+        "outputTokens": 25,
+        "runs": 4,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "day": "2026-03-18",
+        "failures": 0,
+        "inputTokens": 100,
+        "outputTokens": 10,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "day": "2026-03-15",
+        "failures": 0,
+        "inputTokens": 1,
+        "outputTokens": 1,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-16",
+        "failures": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "runs": 1,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "day": "2026-03-17",
+        "failures": 0,
+        "inputTokens": 300,
+        "outputTokens": 30,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "day": "2026-03-17",
+        "failures": 3,
+        "inputTokens": 250,
+        "outputTokens": 25,
+        "runs": 4,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+    ],
+    [
+      {
+        "day": "2026-03-17",
+        "failures": 0,
+        "inputTokens": 300,
+        "outputTokens": 30,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "day": "2026-03-18",
+        "failures": 0,
+        "inputTokens": 100,
+        "outputTokens": 10,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "day": "2026-03-13",
+        "failures": 0,
+        "inputTokens": 220,
+        "outputTokens": 0,
+        "runs": 0,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "day": "2026-02-26",
+        "failures": 1,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-09",
+        "failures": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "runs": 0,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-16",
+        "failures": 1,
+        "inputTokens": 70,
+        "outputTokens": 7,
+        "runs": 2,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-17",
+        "failures": 3,
+        "inputTokens": 250,
+        "outputTokens": 25,
+        "runs": 4,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "day": "2026-03-18",
+        "failures": 0,
+        "inputTokens": 100,
+        "outputTokens": 10,
+        "runs": 1,
+        "toolCalls": 1,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "day": "2026-03-15",
+        "failures": 0,
+        "inputTokens": 1,
+        "outputTokens": 1,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-16",
+        "failures": 0,
+        "inputTokens": 300,
+        "outputTokens": 30,
+        "runs": 1,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+      {
+        "day": "2026-03-17",
+        "failures": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "day": "2026-03-16",
+        "failures": 1,
+        "inputTokens": 70,
+        "outputTokens": 7,
+        "runs": 2,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+    ],
+    [
+      {
+        "day": "2026-03-15",
+        "failures": 0,
+        "inputTokens": 1,
+        "outputTokens": 1,
+        "runs": 1,
+        "toolCalls": 0,
+        "toolErrors": 0,
+      },
+      {
+        "day": "2026-03-16",
+        "failures": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "runs": 1,
+        "toolCalls": 2,
+        "toolErrors": 1,
+      },
+    ],
+    [],
+  ],
+  [
+    {
+      "day": "2026-03-16T12",
+      "failures": 1,
+      "inputTokens": 70,
+      "outputTokens": 7,
+      "runs": 2,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "day": "2026-03-17T06",
+      "failures": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "day": "2026-03-17T12",
+      "failures": 1,
+      "inputTokens": 250,
+      "outputTokens": 25,
+      "runs": 2,
+      "toolCalls": 2,
+      "toolErrors": 1,
+    },
+    {
+      "day": "2026-03-17T18",
+      "failures": 1,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "runs": 1,
+      "toolCalls": 0,
+      "toolErrors": 0,
+    },
+    {
+      "day": "2026-03-18T12",
+      "failures": 0,
+      "inputTokens": 100,
+      "outputTokens": 10,
+      "runs": 1,
+      "toolCalls": 1,
+      "toolErrors": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.personTotals: one person across ledgers, chat share 1`] = `
+[
+  {
+    "chatInputTokens": 220,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 220,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 70,
+    "chatOutputTokens": 7,
+    "failures": 4,
+    "inputTokens": 420,
+    "outputTokens": 42,
+    "runs": 7,
+    "toolCalls": 3,
+    "toolErrors": 1,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 301,
+    "outputTokens": 31,
+    "runs": 3,
+    "toolCalls": 2,
+    "toolErrors": 1,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 3,
+    "inputTokens": 250,
+    "outputTokens": 25,
+    "runs": 4,
+    "toolCalls": 2,
+    "toolErrors": 1,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 300,
+    "outputTokens": 30,
+    "runs": 1,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 100,
+    "outputTokens": 10,
+    "runs": 1,
+    "toolCalls": 1,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 220,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 220,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 70,
+    "chatOutputTokens": 7,
+    "failures": 5,
+    "inputTokens": 420,
+    "outputTokens": 42,
+    "runs": 8,
+    "toolCalls": 4,
+    "toolErrors": 1,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 301,
+    "outputTokens": 31,
+    "runs": 3,
+    "toolCalls": 2,
+    "toolErrors": 1,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 70,
+    "chatOutputTokens": 7,
+    "failures": 1,
+    "inputTokens": 70,
+    "outputTokens": 7,
+    "runs": 2,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 1,
+    "outputTokens": 1,
+    "runs": 2,
+    "toolCalls": 2,
+    "toolErrors": 1,
+  },
+  {
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "failures": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "runs": 0,
+    "toolCalls": 0,
+    "toolErrors": 0,
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.recordDocument: a recorded row counts, today 1`] = `
+[
+  {
+    "count": 1,
+    "inputTokens": 7,
+    "kind": "summary",
+    "outputTokens": 3,
+    "pages": 0,
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.recordImage: recorded pictures count, today, per person 1`] = `
+[
+  [
+    {
+      "bytes": 2058,
+      "images": 2,
+      "inputTokens": 10,
+      "outputTokens": 18,
+      "subject": "ann",
+    },
+    {
+      "bytes": 2048,
+      "images": 1,
+      "inputTokens": 0,
+      "outputTokens": 9,
+      "subject": "bob",
+    },
+  ],
+  {
+    "bytes": 2058,
+    "images": 2,
+    "inputTokens": 10,
+    "outputTokens": 18,
+  },
+  {
+    "bytes": 0,
+    "images": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.recordLlmCall: a recorded call counts toward its run, by model 1`] = `
+[
+  {
+    "model": "claude-x",
+    "provider": "anthropic",
+    "totals": {
+      "cacheRead": 100,
+      "cacheWrite": 0,
+      "calls": 1,
+      "input": 120,
+      "output": 30,
+    },
+  },
+  {
+    "model": "other",
+    "provider": "anthropic",
+    "totals": {
+      "cacheRead": 100,
+      "cacheWrite": 0,
+      "calls": 1,
+      "input": 5,
+      "output": 1,
+    },
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.recordVoice: recorded calls count, today, by kind and person 1`] = `
+[
+  [
+    {
+      "audioMs": 4000,
+      "calls": 1,
+      "characters": 120,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 1500,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [
+    {
+      "audioMs": 4000,
+      "calls": 1,
+      "characters": 120,
+      "kind": "speech",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 1500,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 10,
+      "calls": 1,
+      "characters": 3,
+      "kind": "speech",
+      "subject": "bob",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z usage.spendBySubject: chat and agent spend per person, by subject 1`] = `
+[
+  [
+    {
+      "agentTokens": 385,
+      "chatTokens": 110,
+      "subject": "ann",
+    },
+    {
+      "agentTokens": 330,
+      "chatTokens": 198,
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "agentTokens": 275,
+      "chatTokens": 22,
+      "subject": "ann",
+    },
+    {
+      "agentTokens": 330,
+      "chatTokens": 55,
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "agentTokens": 110,
+      "chatTokens": 11,
+      "subject": "ann",
+    },
+    {
+      "agentTokens": 0,
+      "chatTokens": 66,
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "agentTokens": 385,
+      "chatTokens": 110,
+      "subject": "ann",
+    },
+    {
+      "agentTokens": 330,
+      "chatTokens": 286,
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "agentTokens": 0,
+      "chatTokens": 77,
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.succeededAgentRuns: succeeded runs per agent, at or over the minimum 1`] = `
+[
+  [
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "succeededRuns": 3,
+        "toolCalls": 9,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 900,
+        "name": "bob bot",
+        "outputTokens": 90,
+        "succeededRuns": 3,
+        "toolCalls": 0,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "succeededRuns": 3,
+        "toolCalls": 9,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 900,
+        "name": "bob bot",
+        "outputTokens": 90,
+        "succeededRuns": 3,
+        "toolCalls": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "succeededRuns": 1,
+        "toolCalls": 5,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "succeededRuns": 1,
+        "toolCalls": 0,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "succeededRuns": 1,
+        "toolCalls": 5,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "succeededRuns": 1,
+        "toolCalls": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "succeededRuns": 1,
+        "toolCalls": 2,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "succeededRuns": 1,
+        "toolCalls": 2,
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "succeededRuns": 3,
+        "toolCalls": 9,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 900,
+        "name": "bob bot",
+        "outputTokens": 90,
+        "succeededRuns": 3,
+        "toolCalls": 0,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "succeededRuns": 3,
+        "toolCalls": 9,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 900,
+        "name": "bob bot",
+        "outputTokens": 90,
+        "succeededRuns": 3,
+        "toolCalls": 0,
+      },
+    ],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "succeededRuns": 1,
+        "toolCalls": 2,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 600,
+        "name": "bob bot",
+        "outputTokens": 60,
+        "succeededRuns": 2,
+        "toolCalls": 0,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "succeededRuns": 1,
+        "toolCalls": 2,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "inputTokens": 600,
+        "name": "bob bot",
+        "outputTokens": 60,
+        "succeededRuns": 2,
+        "toolCalls": 0,
+      },
+    ],
+    [],
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "inputTokens": 300,
+      "name": "triage",
+      "outputTokens": 30,
+      "succeededRuns": 3,
+      "toolCalls": 9,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000003",
+      "inputTokens": 900,
+      "name": "bob bot",
+      "outputTokens": 90,
+      "succeededRuns": 3,
+      "toolCalls": 0,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z usage.surfaceTokens: a window starts and ends on its zone's midnights; today's runs on past now 1`] = `
+[
+  2046,
+  448,
+  1536,
+  24,
+  64,
+  1920,
+]
+`;
+
+exports[`scenarios: t-z usage.surfaceTokens: chat / project / code split, agents, images, documents, by window and owner 1`] = `
+[
+  {
+    "agents": {
+      "input": 650,
+      "output": 65,
+    },
+    "chat": {
+      "input": 210,
+      "output": 21,
+    },
+    "chatProjects": {
+      "input": 40,
+      "output": 4,
+    },
+    "codeProjects": {
+      "input": 30,
+      "output": 3,
+    },
+    "documents": {
+      "input": 490,
+      "output": 49,
+    },
+    "images": {
+      "input": 5,
+      "output": 50,
+    },
+  },
+  {
+    "agents": {
+      "input": 350,
+      "output": 35,
+    },
+    "chat": {
+      "input": 30,
+      "output": 3,
+    },
+    "chatProjects": {
+      "input": 40,
+      "output": 4,
+    },
+    "codeProjects": {
+      "input": 30,
+      "output": 3,
+    },
+    "documents": {
+      "input": 400,
+      "output": 40,
+    },
+    "images": {
+      "input": 5,
+      "output": 50,
+    },
+  },
+  {
+    "agents": {
+      "input": 300,
+      "output": 30,
+    },
+    "chat": {
+      "input": 180,
+      "output": 18,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 90,
+      "output": 9,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 550,
+      "output": 55,
+    },
+    "chat": {
+      "input": 70,
+      "output": 7,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 400,
+      "output": 40,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 250,
+      "output": 25,
+    },
+    "chat": {
+      "input": 20,
+      "output": 2,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 400,
+      "output": 40,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 300,
+      "output": 30,
+    },
+    "chat": {
+      "input": 50,
+      "output": 5,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 100,
+      "output": 10,
+    },
+    "chat": {
+      "input": 70,
+      "output": 7,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 5,
+      "output": 50,
+    },
+  },
+  {
+    "agents": {
+      "input": 100,
+      "output": 10,
+    },
+    "chat": {
+      "input": 10,
+      "output": 1,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 5,
+      "output": 50,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 60,
+      "output": 6,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 650,
+      "output": 65,
+    },
+    "chat": {
+      "input": 290,
+      "output": 29,
+    },
+    "chatProjects": {
+      "input": 40,
+      "output": 4,
+    },
+    "codeProjects": {
+      "input": 30,
+      "output": 3,
+    },
+    "documents": {
+      "input": 490,
+      "output": 49,
+    },
+    "images": {
+      "input": 5,
+      "output": 50,
+    },
+  },
+  {
+    "agents": {
+      "input": 350,
+      "output": 35,
+    },
+    "chat": {
+      "input": 30,
+      "output": 3,
+    },
+    "chatProjects": {
+      "input": 40,
+      "output": 4,
+    },
+    "codeProjects": {
+      "input": 30,
+      "output": 3,
+    },
+    "documents": {
+      "input": 400,
+      "output": 40,
+    },
+    "images": {
+      "input": 5,
+      "output": 50,
+    },
+  },
+  {
+    "agents": {
+      "input": 300,
+      "output": 30,
+    },
+    "chat": {
+      "input": 260,
+      "output": 26,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 90,
+      "output": 9,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 40,
+      "output": 4,
+    },
+    "codeProjects": {
+      "input": 30,
+      "output": 3,
+    },
+    "documents": {
+      "input": 90,
+      "output": 9,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 40,
+      "output": 4,
+    },
+    "codeProjects": {
+      "input": 30,
+      "output": 3,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 90,
+      "output": 9,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+  {
+    "agents": {
+      "input": 0,
+      "output": 0,
+    },
+    "chat": {
+      "input": 0,
+      "output": 0,
+    },
+    "chatProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "codeProjects": {
+      "input": 0,
+      "output": 0,
+    },
+    "documents": {
+      "input": 0,
+      "output": 0,
+    },
+    "images": {
+      "input": 0,
+      "output": 0,
+    },
+  },
+]
+`;
+
+exports[`scenarios: t-z usage.surfaceTokens: empty ledgers 1`] = `
+{
+  "agents": {
+    "input": 0,
+    "output": 0,
+  },
+  "chat": {
+    "input": 0,
+    "output": 0,
+  },
+  "chatProjects": {
+    "input": 0,
+    "output": 0,
+  },
+  "codeProjects": {
+    "input": 0,
+    "output": 0,
+  },
+  "documents": {
+    "input": 0,
+    "output": 0,
+  },
+  "images": {
+    "input": 0,
+    "output": 0,
+  },
+}
+`;
+
+exports[`scenarios: t-z usage.tokensByModel: largest first, null model grouped, cached tokens summed 1`] = `
+[
+  [
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 2,
+        "inputTokens": 420,
+        "model": "opus",
+        "outputTokens": 20,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 300,
+        "model": "gpt",
+        "outputTokens": 30,
+        "provider": "openai",
+      },
+      {
+        "cachedInputTokens": 40,
+        "calls": 2,
+        "inputTokens": 170,
+        "model": "sonnet",
+        "outputTokens": 17,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 2,
+        "inputTokens": 51,
+        "model": null,
+        "outputTokens": 6,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 200,
+        "model": "opus",
+        "outputTokens": 20,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 40,
+        "calls": 2,
+        "inputTokens": 170,
+        "model": "sonnet",
+        "outputTokens": 17,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 50,
+        "model": null,
+        "outputTokens": 5,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 300,
+        "model": "gpt",
+        "outputTokens": 30,
+        "provider": "openai",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 1,
+        "model": null,
+        "outputTokens": 1,
+        "provider": null,
+      },
+    ],
+    [],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 300,
+        "model": "gpt",
+        "outputTokens": 30,
+        "provider": "openai",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 200,
+        "model": "opus",
+        "outputTokens": 20,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 50,
+        "model": null,
+        "outputTokens": 5,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 200,
+        "model": "opus",
+        "outputTokens": 20,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 50,
+        "model": null,
+        "outputTokens": 5,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 300,
+        "model": "gpt",
+        "outputTokens": 30,
+        "provider": "openai",
+      },
+    ],
+    [],
+    [
+      {
+        "cachedInputTokens": 40,
+        "calls": 1,
+        "inputTokens": 100,
+        "model": "sonnet",
+        "outputTokens": 10,
+        "provider": "anthropic",
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 40,
+        "calls": 1,
+        "inputTokens": 100,
+        "model": "sonnet",
+        "outputTokens": 10,
+        "provider": "anthropic",
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 2,
+        "inputTokens": 420,
+        "model": "opus",
+        "outputTokens": 20,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 300,
+        "model": "gpt",
+        "outputTokens": 30,
+        "provider": "openai",
+      },
+      {
+        "cachedInputTokens": 40,
+        "calls": 2,
+        "inputTokens": 170,
+        "model": "sonnet",
+        "outputTokens": 17,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 2,
+        "inputTokens": 51,
+        "model": null,
+        "outputTokens": 6,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 200,
+        "model": "opus",
+        "outputTokens": 20,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 40,
+        "calls": 2,
+        "inputTokens": 170,
+        "model": "sonnet",
+        "outputTokens": 17,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 50,
+        "model": null,
+        "outputTokens": 5,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 300,
+        "model": "gpt",
+        "outputTokens": 30,
+        "provider": "openai",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 1,
+        "model": null,
+        "outputTokens": 1,
+        "provider": null,
+      },
+    ],
+    [],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 70,
+        "model": "sonnet",
+        "outputTokens": 7,
+        "provider": "anthropic",
+      },
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 1,
+        "model": null,
+        "outputTokens": 1,
+        "provider": null,
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 70,
+        "model": "sonnet",
+        "outputTokens": 7,
+        "provider": "anthropic",
+      },
+    ],
+    [
+      {
+        "cachedInputTokens": 0,
+        "calls": 1,
+        "inputTokens": 1,
+        "model": null,
+        "outputTokens": 1,
+        "provider": null,
+      },
+    ],
+    [],
+  ],
+  [
+    {
+      "cachedInputTokens": 0,
+      "calls": 2,
+      "inputTokens": 420,
+      "model": "opus",
+      "outputTokens": 20,
+      "provider": "anthropic",
+    },
+    {
+      "cachedInputTokens": 0,
+      "calls": 1,
+      "inputTokens": 300,
+      "model": "gpt",
+      "outputTokens": 30,
+      "provider": "openai",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.topAgentsByTokens: largest first, ties by id, bounded, with runs 1`] = `
+[
+  [
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "runs": 6,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "runs": 3,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000002",
+        "enabled": false,
+        "inputTokens": 50,
+        "name": "digest",
+        "outputTokens": 5,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "runs": 6,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000002",
+        "enabled": false,
+        "inputTokens": 50,
+        "name": "digest",
+        "outputTokens": 5,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "runs": 3,
+      },
+    ],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "runs": 1,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 200,
+        "name": "triage",
+        "outputTokens": 20,
+        "runs": 3,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000002",
+        "enabled": false,
+        "inputTokens": 50,
+        "name": "digest",
+        "outputTokens": 5,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 200,
+        "name": "triage",
+        "outputTokens": 20,
+        "runs": 3,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000002",
+        "enabled": false,
+        "inputTokens": 50,
+        "name": "digest",
+        "outputTokens": 5,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "runs": 1,
+      },
+    ],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 100,
+        "name": "triage",
+        "outputTokens": 10,
+        "runs": 1,
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "runs": 6,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "runs": 3,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000002",
+        "enabled": false,
+        "inputTokens": 50,
+        "name": "digest",
+        "outputTokens": 5,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000001",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "triage",
+        "outputTokens": 30,
+        "runs": 6,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000002",
+        "enabled": false,
+        "inputTokens": 50,
+        "name": "digest",
+        "outputTokens": 5,
+        "runs": 1,
+      },
+    ],
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a90000000003",
+        "enabled": true,
+        "inputTokens": 300,
+        "name": "bob bot",
+        "outputTokens": 30,
+        "runs": 3,
+      },
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a90000000001",
+      "enabled": true,
+      "inputTokens": 300,
+      "name": "triage",
+      "outputTokens": 30,
+      "runs": 6,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.topTools: most called first, ties by tool then connector, bounded 1`] = `
+[
+  [
+    [
+      {
+        "calls": 2,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_get",
+      },
+      {
+        "calls": 2,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 2,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [
+      {
+        "calls": 2,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_get",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 0,
+        "tool": "jira_search",
+      },
+    ],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 0,
+        "tool": "jira_search",
+      },
+    ],
+    [],
+    [],
+    [
+      {
+        "calls": 3,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 2,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_get",
+      },
+      {
+        "calls": 2,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [
+      {
+        "calls": 3,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_get",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [],
+    [
+      {
+        "calls": 2,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_get",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [],
+    [
+      {
+        "calls": 1,
+        "connector": "jira",
+        "errors": 1,
+        "tool": "jira_get",
+      },
+      {
+        "calls": 1,
+        "connector": null,
+        "errors": 0,
+        "tool": "web_search",
+      },
+    ],
+    [],
+  ],
+  [
+    {
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_get",
+    },
+    {
+      "calls": 2,
+      "connector": "jira",
+      "errors": 1,
+      "tool": "jira_search",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z usage.voiceByKind: speech and transcription 1`] = `
+[
+  [
+    {
+      "audioMs": 6000,
+      "calls": 2,
+      "characters": 200,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 10000,
+      "calls": 2,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [
+    {
+      "audioMs": 6000,
+      "calls": 2,
+      "characters": 200,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [],
+  [
+    {
+      "audioMs": 2000,
+      "calls": 1,
+      "characters": 80,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [
+    {
+      "audioMs": 2000,
+      "calls": 1,
+      "characters": 80,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "audioMs": 4000,
+      "calls": 1,
+      "characters": 120,
+      "kind": "speech",
+    },
+  ],
+  [
+    {
+      "audioMs": 4000,
+      "calls": 1,
+      "characters": 120,
+      "kind": "speech",
+    },
+  ],
+  [],
+  [],
+  [
+    {
+      "audioMs": 6000,
+      "calls": 2,
+      "characters": 200,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 10000,
+      "calls": 2,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [
+    {
+      "audioMs": 6000,
+      "calls": 2,
+      "characters": 200,
+      "kind": "speech",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [],
+  [
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [],
+  [
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z usage.voiceBySubject: per person and kind 1`] = `
+[
+  [
+    {
+      "audioMs": 6000,
+      "calls": 2,
+      "characters": 200,
+      "kind": "speech",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "audioMs": 2000,
+      "calls": 1,
+      "characters": 80,
+      "kind": "speech",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "audioMs": 4000,
+      "calls": 1,
+      "characters": 120,
+      "kind": "speech",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "audioMs": 6000,
+      "calls": 2,
+      "characters": 200,
+      "kind": "speech",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 9000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "ann",
+    },
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "audioMs": 1000,
+      "calls": 1,
+      "characters": 0,
+      "kind": "transcription",
+      "subject": "bob",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userKeys.changeKeys: a plan that does not commit writes nothing; it sees the row and the sealed rows 1`] = `
+[
+  {
+    "current": {
+      "mode": "held",
+      "salt": "s",
+      "sealedKek": null,
+      "unlockedUntil": null,
+      "verifier": "v",
+      "version": 2,
+    },
+    "sealed": {
+      "values": [
+        {
+          "id": [
+            "github",
+            "a-acct",
+          ],
+          "table": "provider_grants",
+          "values": {
+            "encrypted_access_token": "at-a-acct",
+            "encrypted_refresh_token": "rt-a-acct",
+          },
+        },
+        {
+          "id": [
+            "github",
+            "b-acct",
+          ],
+          "table": "provider_grants",
+          "values": {
+            "encrypted_access_token": "at-b-acct",
+            "encrypted_refresh_token": "rt-b-acct",
+          },
+        },
+        {
+          "id": [
+            "00000000-0000-4000-8000-120000000081",
+          ],
+          "table": "chat_user_memories",
+          "values": {
+            "content": "m-81",
+          },
+        },
+      ],
+      "wrappings": [
+        {
+          "holderKind": "automation",
+          "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+          "wrappedKey": "a-31",
+        },
+        {
+          "holderKind": "user",
+          "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+          "wrappedKey": "u-31",
+        },
+        {
+          "holderKind": "user",
+          "resourceKeyId": "00000000-0000-4000-8000-120000000032",
+          "wrappedKey": "u-32",
+        },
+      ],
+    },
+  },
+  {
+    "current": null,
+    "sealed": {
+      "values": [],
+      "wrappings": [],
+    },
+  },
+  {
+    "enrolledAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "mode": "held",
+    "publicKey": "pub-ann",
+    "verifier": "v",
+    "version": 2,
+    "wrappedAutomationKey": "wa",
+    "wrappedPrivateKey": "wp",
+  },
+]
+`;
+
+exports[`scenarios: t-z userKeys.changeKeys: enrollment: legacy row turned held, rows re-sealed, delegations written 1`] = `
+[
+  1,
+  "fresh",
+  3,
+  {
+    "enrolledAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "mode": "held",
+    "publicKey": "pub-old",
+    "verifier": "v-old",
+    "version": 2,
+    "wrappedAutomationKey": "wa-old",
+    "wrappedPrivateKey": "wp-old",
+  },
+  {
+    "enrolledAt": {
+      "$date": "2026-01-01T00:31:00.000Z",
+    },
+    "mode": "held",
+    "publicKey": "pub-fresh",
+    "verifier": "v",
+    "version": 1,
+    "wrappedAutomationKey": "wa",
+    "wrappedPrivateKey": "wp",
+  },
+  {
+    "enrolledAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "mode": "held",
+    "publicKey": "pub-ann",
+    "verifier": "v",
+    "version": 3,
+    "wrappedAutomationKey": "wa-3",
+    "wrappedPrivateKey": "wp-3",
+  },
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:40:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000093",
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+  [
+    {
+      "holder": "ann",
+      "holderKind": "automation",
+      "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+      "wrappedKey": "a-31-next",
+    },
+    {
+      "holder": "ann",
+      "holderKind": "public",
+      "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+      "wrappedKey": "p-31",
+    },
+    {
+      "holder": "ann",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+      "wrappedKey": "u-31-next",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+      "wrappedKey": "u-31-bob",
+    },
+    {
+      "holder": "ann",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-120000000032",
+      "wrappedKey": "u-32-next",
+    },
+  ],
+  {
+    "values": [
+      {
+        "id": [
+          "github",
+          "a-acct",
+        ],
+        "table": "provider_grants",
+        "values": {
+          "encrypted_access_token": "at-a-acct-next",
+          "encrypted_refresh_token": "rt-a-acct-next",
+        },
+      },
+      {
+        "id": [
+          "github",
+          "b-acct",
+        ],
+        "table": "provider_grants",
+        "values": {
+          "encrypted_access_token": "at-b-acct-next",
+          "encrypted_refresh_token": "rt-b-acct-next",
+        },
+      },
+      {
+        "id": [
+          "00000000-0000-4000-8000-120000000081",
+        ],
+        "table": "chat_user_memories",
+        "values": {
+          "content": "m-81-next",
+        },
+      },
+    ],
+    "wrappings": [
+      {
+        "holderKind": "automation",
+        "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+        "wrappedKey": "a-31-next",
+      },
+      {
+        "holderKind": "user",
+        "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+        "wrappedKey": "u-31-next",
+      },
+      {
+        "holderKind": "user",
+        "resourceKeyId": "00000000-0000-4000-8000-120000000032",
+        "wrappedKey": "u-32-next",
+      },
+    ],
+  },
+  {
+    "values": [
+      {
+        "id": [
+          "jira",
+          "z-acct",
+        ],
+        "table": "provider_grants",
+        "values": {
+          "encrypted_access_token": "at-z-acct",
+          "encrypted_refresh_token": "rt-z-acct",
+        },
+      },
+      {
+        "id": [
+          "00000000-0000-4000-8000-120000000082",
+        ],
+        "table": "chat_user_memories",
+        "values": {
+          "content": "m-82",
+        },
+      },
+    ],
+    "wrappings": [
+      {
+        "holderKind": "user",
+        "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+        "wrappedKey": "u-31-bob",
+      },
+    ],
+  },
+]
+`;
+
+exports[`scenarios: t-z userKeys.countByMode: one count per mode, by mode; empty when nobody has a row 1`] = `
+[
+  [
+    {
+      "count": 2,
+      "mode": "held",
+    },
+    {
+      "count": 1,
+      "mode": "managed",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z userKeys.delegationsOf: every unexpired delegation of the person, oldest first 1`] = `
+[
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000004",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z userKeys.deleteInstance: one instance and its delegations; a second delete is zero 1`] = `
+[
+  1,
+  0,
+  [],
+  [],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000004",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userKeys.deleteStaleInstances: instances silent since before the cut go, with their delegations 1`] = `
+[
+  1,
+  [
+    {
+      "id": "00000000-0000-4000-8000-120000000002",
+      "publicKey": "i2",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000003",
+      "publicKey": "i3",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000001",
+      "publicKey": "i1",
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+  ],
+  0,
+]
+`;
+
+exports[`scenarios: t-z userKeys.ensureLegacyRow: a managed row for a newcomer; an existing row is read as it is 1`] = `
+[
+  {
+    "mode": "managed",
+    "salt": "salt-1",
+    "version": 1,
+  },
+  {
+    "mode": "managed",
+    "salt": "salt-1",
+    "version": 1,
+  },
+  {
+    "mode": "held",
+    "salt": "s",
+    "version": 2,
+  },
+  {
+    "enrolledAt": null,
+    "mode": "managed",
+    "publicKey": null,
+    "verifier": null,
+    "version": 1,
+    "wrappedAutomationKey": null,
+    "wrappedPrivateKey": null,
+  },
+]
+`;
+
+exports[`scenarios: t-z userKeys.findKeyRow: held and legacy rows as stored; nobody reads null 1`] = `
+[
+  {
+    "enrolledAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "mode": "held",
+    "publicKey": "pub-ann",
+    "verifier": "v",
+    "version": 2,
+    "wrappedAutomationKey": "wa",
+    "wrappedPrivateKey": "wp",
+  },
+  {
+    "enrolledAt": null,
+    "mode": "managed",
+    "publicKey": null,
+    "verifier": null,
+    "version": 1,
+    "wrappedAutomationKey": null,
+    "wrappedPrivateKey": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z userKeys.heartbeatInstance: a stale instance beats and is live again; others untouched 1`] = `
+[
+  {
+    "$undefined": true,
+  },
+  [
+    {
+      "id": "00000000-0000-4000-8000-120000000004",
+      "publicKey": "i4",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-120000000004",
+      "publicKey": "i4",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000002",
+      "publicKey": "i2",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000003",
+      "publicKey": "i3",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000001",
+      "publicKey": "i1",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userKeys.liveDelegations: this instance, unexpired, newest first, ties by id descending 1`] = `
+[
+  [
+    {
+      "scope": "automation",
+      "sealedKey": "sealed-13",
+      "sessionId": null,
+    },
+    {
+      "scope": "automation",
+      "sealedKey": "sealed-12",
+      "sessionId": null,
+    },
+    {
+      "scope": "session",
+      "sealedKey": "sealed-11",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+  [
+    {
+      "scope": "session",
+      "sealedKey": "sealed-15",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: t-z userKeys.liveInstances: recent heartbeat only, by start time then id 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-120000000002",
+      "publicKey": "i2",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000003",
+      "publicKey": "i3",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000001",
+      "publicKey": "i1",
+    },
+  ],
+  [],
+  [
+    {
+      "id": "00000000-0000-4000-8000-120000000004",
+      "publicKey": "i4",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000002",
+      "publicKey": "i2",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000003",
+      "publicKey": "i3",
+    },
+    {
+      "id": "00000000-0000-4000-8000-120000000001",
+      "publicKey": "i1",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userKeys.registerInstance: a new instance is live at once; a known one is live again, once, with its delegations 1`] = `
+[
+  {
+    "$undefined": true,
+  },
+  [
+    "00000000-0000-4000-8000-120000000002",
+    "00000000-0000-4000-8000-120000000003",
+    "00000000-0000-4000-8000-120000000001",
+    "00000000-0000-4000-8000-120000000005",
+  ],
+  {
+    "$undefined": true,
+  },
+  [
+    [
+      "00000000-0000-4000-8000-120000000004",
+      "i4-again",
+    ],
+    [
+      "00000000-0000-4000-8000-120000000002",
+      "i2",
+    ],
+    [
+      "00000000-0000-4000-8000-120000000003",
+      "i3",
+    ],
+    [
+      "00000000-0000-4000-8000-120000000001",
+      "i1",
+    ],
+    [
+      "00000000-0000-4000-8000-120000000005",
+      "i5",
+    ],
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000004",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "automation",
+      "sessionId": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userKeys.revokeAutomation: the person's automation rows only 1`] = `
+[
+  3,
+  0,
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000093",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userKeys.shred: key row, delegations and own wrappings go; others stay 1`] = `
+[
+  true,
+  null,
+  [],
+  [
+    {
+      "holder": "bob",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-120000000031",
+      "wrappedKey": "u-31-bob",
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000093",
+    },
+  ],
+  false,
+]
+`;
+
+exports[`scenarios: t-z userKeys.writeDelegations: this session's rows replaced, unknown instances dropped, automation replaced only when given 1`] = `
+[
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:40:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000003",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:40:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000003",
+      "scope": "automation",
+      "sessionId": null,
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000092",
+    },
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000002",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000091",
+    },
+  ],
+  [
+    {
+      "scope": "automation",
+      "sealedKey": "a-3",
+      "sessionId": null,
+    },
+  ],
+  [
+    {
+      "expiresAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "instanceId": "00000000-0000-4000-8000-120000000001",
+      "scope": "session",
+      "sessionId": "00000000-0000-4000-8000-120000000093",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z userMemory.append: appends and trims entries beyond keep, summary kept 1`] = `
+{
+  "bob": [
+    "00000000-0000-4000-8000-000000000855",
+  ],
+  "rows": [
+    [
+      "entry",
+      "new",
+    ],
+    [
+      "entry",
+      "sealed-2",
+    ],
+    [
+      "summary",
+      "sealed-4",
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: t-z userMemory.edit: own entries only, never the summary 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    "sealed-2",
+    "sealed-3",
+    "sealed-4",
+    "edited",
+  ],
+]
+`;
+
+exports[`scenarios: t-z userMemory.forget: by id (own only) or all 1`] = `
+[
+  0,
+  1,
+  [
+    "00000000-0000-4000-8000-000000000852",
+    "00000000-0000-4000-8000-000000000853",
+    "00000000-0000-4000-8000-000000000854",
+  ],
+  3,
+  [
+    "00000000-0000-4000-8000-000000000855",
+  ],
+]
+`;
+
+exports[`scenarios: t-z userMemory.list: newest first, ties by id, bounded, own only 1`] = `
+[
+  [
+    {
+      "chatId": null,
+      "content": "sealed-2",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000852",
+      "kind": "entry",
+      "ownerSubject": "ann",
+    },
+    {
+      "chatId": null,
+      "content": "sealed-3",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000853",
+      "kind": "entry",
+      "ownerSubject": "ann",
+    },
+    {
+      "chatId": null,
+      "content": "sealed-4",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000854",
+      "kind": "summary",
+      "ownerSubject": "ann",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000851",
+      "kind": "entry",
+      "ownerSubject": "ann",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000852",
+    "00000000-0000-4000-8000-000000000853",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z userPreferences.delete: one key of one person; reads as never set after 1`] = `
+[
+  {
+    "$undefined": true,
+  },
+  {
+    "mode": "dark",
+  },
+  {
+    "connectors": [],
+  },
+]
+`;
+
+exports[`scenarios: t-z userPreferences.get: a stored value per subject and key, nothing for the rest 1`] = `
+[
+  {
+    "mode": "dark",
+    "n": [
+      1,
+      "two",
+    ],
+  },
+  {
+    "mode": "light",
+  },
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: t-z userPreferences.listByKey: everyone's value of one key, by subject; other keys left out 1`] = `
+[
+  [
+    {
+      "subject": "Ann",
+      "value": {
+        "days": 30,
+      },
+    },
+    {
+      "subject": "bob",
+      "value": false,
+    },
+    {
+      "subject": "cat",
+      "value": {
+        "days": 7,
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z userPreferences.listBySubject: one person's keys with their values, by key; other people left out 1`] = `
+[
+  [
+    {
+      "key": "chatArchive",
+      "value": {
+        "afterDays": 30,
+      },
+    },
+    {
+      "key": "theme",
+      "value": {
+        "mode": "dark",
+      },
+    },
+    {
+      "key": "voice",
+      "value": [
+        "x",
+        1,
+      ],
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z userPreferences.merge: named fields replace whole, others stay; twice is once; a new or non-object key becomes the patch 1`] = `
+[
+  {
+    "a": 2,
+    "b": {
+      "y": false,
+    },
+    "c": "keep",
+  },
+  {
+    "a": 2,
+    "b": {
+      "y": false,
+    },
+    "c": "keep",
+  },
+  {
+    "a": 2,
+    "b": {
+      "y": false,
+    },
+    "c": "keep",
+    "d": [
+      1,
+      "two",
+    ],
+  },
+  {
+    "z": 1,
+  },
+  {
+    "a": 3,
+  },
+  {
+    "a": 9,
+  },
+]
+`;
+
+exports[`scenarios: t-z userPreferences.set: stores as a JSON round trip leaves it, replaces on a second set 1`] = `
+[
+  {
+    "list": [
+      1,
+      null,
+    ],
+    "when": "2026-01-02T03:04:05.000Z",
+  },
+  42,
+  [
+    "x",
+    "y",
+  ],
+]
+`;
+
+exports[`scenarios: t-z webexDirtyWindows.delete: unconditional, or only when the mark is unchanged (to the millisecond) 1`] = `
+[
+  1,
+  0,
+  1,
+  0,
+  1,
+  [
+    "room-a/2026-01-01",
+    "room-d/2026-01-01",
+  ],
+]
+`;
+
+exports[`scenarios: t-z webexDirtyWindows.find: one room-day; other days and rooms miss 1`] = `
+[
+  {
+    "day": "2026-01-01",
+    "markedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "roomId": "room-a",
+    "subject": "ann",
+  },
+  {
+    "day": "2026-01-02",
+    "markedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "roomId": "room-a",
+    "subject": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: t-z webexDirtyWindows.listQuiet: at or before the cutoff, oldest first, ties by room then day; limited; empty 1`] = `
+[
+  [
+    {
+      "day": "2026-01-01",
+      "markedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "roomId": "room-a",
+      "subject": "bob",
+    },
+    {
+      "day": "2026-01-02",
+      "markedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "roomId": "room-a",
+      "subject": null,
+    },
+    {
+      "day": "2026-01-01",
+      "markedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "roomId": "room-b",
+      "subject": "ann",
+    },
+    {
+      "day": "2026-01-01",
+      "markedAt": {
+        "$date": "2026-01-01T00:05:00.250Z",
+      },
+      "roomId": "room-c",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "day": "2026-01-01",
+      "markedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "roomId": "room-a",
+      "subject": "bob",
+    },
+    {
+      "day": "2026-01-02",
+      "markedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "roomId": "room-a",
+      "subject": null,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z webexDirtyWindows.markDirty: new mark; a re-mark refreshes the time and keeps a watcher it does not replace 1`] = `
+[
+  {
+    "day": "2026-01-05",
+    "markedAt": true,
+    "roomId": "room-c",
+    "subject": "carol",
+  },
+  {
+    "day": "2026-01-01",
+    "markedAt": true,
+    "roomId": "room-a",
+    "subject": "ann",
+  },
+  {
+    "day": "2026-01-02",
+    "markedAt": true,
+    "roomId": "room-a",
+    "subject": "dan",
+  },
+  {
+    "day": "2026-01-05",
+    "markedAt": true,
+    "roomId": "room-d",
+    "subject": null,
+  },
+  {
+    "day": "2026-01-01",
+    "markedAt": false,
+    "roomId": "room-b",
+    "subject": "bob",
+  },
+]
+`;
+
+exports[`scenarios: t-z webexDirtyWindows.markIfAbsent: a new mark lands now; an existing one keeps its subject and time 1`] = `
+[
+  {
+    "day": "2026-01-01",
+    "markedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "roomId": "room-a",
+    "subject": "bob",
+  },
+  {
+    "day": "2026-01-02",
+    "markedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "roomId": "room-a",
+    "subject": null,
+  },
+  {
+    "day": "2026-01-01",
+    "markedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "roomId": "room-b",
+    "subject": "ann",
+  },
+  {
+    "day": "2026-01-01",
+    "markedAt": {
+      "$date": "2026-01-01T00:05:00.250Z",
+    },
+    "roomId": "room-c",
+    "subject": "ann",
+  },
+  {
+    "day": "2026-01-01",
+    "markedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "roomId": "room-d",
+    "subject": "ann",
+  },
+  {
+    "day": "2026-01-04",
+    "markedAt": true,
+    "roomId": "room-z",
+    "subject": "cy",
+  },
+]
+`;
+
+exports[`scenarios: t-z webexSentMessages.find: on the ledger or not 1`] = `
+[
+  {
+    "accountId": "acct",
+    "messageId": "m1",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z webexSentMessages.pruneOlderThan: old entries go oldest first (ties by id) up to the limit; recent stay 1`] = `
+{
+  "afterAll": [
+    "m-new",
+  ],
+  "afterFirst": [
+    "m-b",
+    "m-c",
+    "m-new",
+  ],
+  "first": 1,
+  "rest": 2,
+}
+`;
+
+exports[`scenarios: t-z webexSentMessages.record: new ids land; a repeat keeps the first account 1`] = `
+[
+  {
+    "accountId": "acct",
+    "messageId": "m1",
+  },
+  {
+    "accountId": null,
+    "messageId": "m2",
+  },
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.delete: one row by id; unknown ids delete nothing 1`] = `
+[
+  1,
+  0,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.deleteForAccount: that account on that provider only 1`] = `
+[
+  3,
+  0,
+  [],
+  [
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000006",
+  ],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.findSyncStateBySubscriptionId: the account's row only; another account's or provider's id misses 1`] = `
+[
+  {
+    "clientState": "state-3",
+    "deltaLink": "delta-3",
+    "expiresAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000003",
+    "lastRunItems": 2,
+    "lastSyncedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "resource": "me/messages",
+    "subscriptionId": "sub-3",
+    "syncStatus": "idle",
+    "totalItems": 5,
+  },
+  null,
+  null,
+  {
+    "clientState": "state-6",
+    "deltaLink": null,
+    "expiresAt": null,
+    "id": "00000000-0000-4000-8000-000000000006",
+    "lastRunItems": 0,
+    "lastSyncedAt": null,
+    "resource": "me/messages",
+    "subscriptionId": "sub-6",
+    "syncStatus": "idle",
+    "totalItems": 0,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.insertIfMissing: a new resource lands; an existing (provider, account, resource) is left alone 1`] = `
+{
+  "a": [
+    {
+      "clientState": "state-2",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastRunItems": 0,
+      "lastSyncedAt": false,
+      "resource": "me/contacts",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-1",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastRunItems": 0,
+      "lastSyncedAt": false,
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+      "syncStatus": "syncing",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-3",
+      "deltaLink": "delta-3",
+      "expiresAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastRunItems": 2,
+      "lastSyncedAt": true,
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+      "syncStatus": "idle",
+      "totalItems": 5,
+    },
+    {
+      "clientState": "state-10",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000010",
+      "lastRunItems": 0,
+      "lastSyncedAt": false,
+      "resource": "me/todo",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+  "again": false,
+  "fresh": true,
+  "otherProvider": true,
+  "zoom": [
+    {
+      "clientState": "state-12",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000012",
+      "lastRunItems": 0,
+      "lastSyncedAt": false,
+      "resource": "me/messages",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+}
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.listForAccount: one account on one provider, by resource then id 1`] = `
+[
+  [
+    {
+      "accountId": "acct-a",
+      "clientState": "state-2",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "provider": "microsoft",
+      "resource": "me/contacts",
+      "subscriptionId": null,
+    },
+    {
+      "accountId": "acct-a",
+      "clientState": "state-1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "provider": "microsoft",
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+    },
+    {
+      "accountId": "acct-a",
+      "clientState": "state-3",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "provider": "microsoft",
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+    },
+  ],
+  [
+    {
+      "accountId": "acct-b",
+      "clientState": "state-4",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "provider": "microsoft",
+      "resource": "me/messages",
+      "subscriptionId": "sub-4",
+    },
+  ],
+  [
+    {
+      "accountId": "acct-a",
+      "clientState": "state-6",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "provider": "zoom",
+      "resource": "me/messages",
+      "subscriptionId": "sub-6",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.listForProvider: every account on one provider, by account, resource, id; none 1`] = `
+[
+  [
+    {
+      "accountId": "acct-a",
+      "clientState": "state-2",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "provider": "microsoft",
+      "resource": "me/contacts",
+      "subscriptionId": null,
+    },
+    {
+      "accountId": "acct-a",
+      "clientState": "state-1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "provider": "microsoft",
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+    },
+    {
+      "accountId": "acct-a",
+      "clientState": "state-3",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "provider": "microsoft",
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+    },
+    {
+      "accountId": "acct-b",
+      "clientState": "state-4",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "provider": "microsoft",
+      "resource": "me/messages",
+      "subscriptionId": "sub-4",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.listStale: one account, untouched since the cutoff, by resource then id 1`] = `
+[
+  [
+    {
+      "clientState": "state-1",
+      "deltaLink": "https://graph.test/delta?token=1",
+      "expiresAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+    },
+    {
+      "clientState": "state-3",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.listSyncStates: one account on one provider, by resource then id; empty for strangers 1`] = `
+[
+  [
+    {
+      "clientState": "state-2",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/contacts",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-1",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+      "syncStatus": "syncing",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-3",
+      "deltaLink": "delta-3",
+      "expiresAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastRunItems": 2,
+      "lastSyncedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+      "syncStatus": "idle",
+      "totalItems": 5,
+    },
+  ],
+  [
+    {
+      "clientState": "state-4",
+      "deltaLink": "delta-4",
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": "sub-4",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+  [
+    {
+      "clientState": "state-6",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000006",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": "sub-6",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.recordDeltaRound: cursor, counts added to the total, status; synced now; other rows stay 1`] = `
+[
+  [
+    {
+      "clientState": "state-2",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastRunItems": 0,
+      "lastSyncedAt": true,
+      "resource": "me/contacts",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-1",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastRunItems": 0,
+      "lastSyncedAt": false,
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+      "syncStatus": "syncing",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-3",
+      "deltaLink": "next-3",
+      "expiresAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastRunItems": 4,
+      "lastSyncedAt": true,
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+      "syncStatus": "syncing",
+      "totalItems": 9,
+    },
+  ],
+  [
+    {
+      "clientState": "state-4",
+      "deltaLink": "delta-4",
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastRunItems": 0,
+      "lastSyncedAt": false,
+      "resource": "me/messages",
+      "subscriptionId": "sub-4",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.restartDelta: cursor dropped and syncing, that row only 1`] = `
+[
+  [
+    {
+      "clientState": "state-2",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/contacts",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-1",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/events",
+      "subscriptionId": "sub-1",
+      "syncStatus": "syncing",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-3",
+      "deltaLink": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastRunItems": 2,
+      "lastSyncedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+      "syncStatus": "syncing",
+      "totalItems": 5,
+    },
+  ],
+  [
+    {
+      "clientState": "state-4",
+      "deltaLink": "delta-4",
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": "sub-4",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.setProviderSubscription: id and expiry set, expiry alone, both cleared; other rows untouched 1`] = `
+[
+  [
+    {
+      "clientState": "state-2",
+      "deltaLink": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/contacts",
+      "subscriptionId": "sub-2",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-1",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/events",
+      "subscriptionId": null,
+      "syncStatus": "syncing",
+      "totalItems": 0,
+    },
+    {
+      "clientState": "state-3",
+      "deltaLink": "delta-3",
+      "expiresAt": {
+        "$date": "2026-01-01T00:45:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastRunItems": 2,
+      "lastSyncedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "resource": "me/messages",
+      "subscriptionId": "sub-3",
+      "syncStatus": "idle",
+      "totalItems": 5,
+    },
+  ],
+  [
+    {
+      "clientState": "state-4",
+      "deltaLink": "delta-4",
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": "sub-4",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: t-z webhookSubscriptions.setProviderSubscriptionBySubscriptionId: on that provider's row; another provider's same id stays 1`] = `
+{
+  "a": [
+    {
+      "clientState": "state-3",
+      "deltaLink": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:55:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": "shared",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+  "b": [
+    {
+      "clientState": "state-4",
+      "deltaLink": null,
+      "expiresAt": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": null,
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+  "cleared": 1,
+  "missing": 0,
+  "renewed": 1,
+  "zoom": [
+    {
+      "clientState": "state-6",
+      "deltaLink": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "lastRunItems": 0,
+      "lastSyncedAt": null,
+      "resource": "me/messages",
+      "subscriptionId": "shared",
+      "syncStatus": "idle",
+      "totalItems": 0,
+    },
+  ],
+}
+`;

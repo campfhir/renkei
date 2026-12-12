@@ -32,6 +32,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { prepareCodeHost } from './support/code-host';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const WORKSPACE = 'e2e-ci-acme';
@@ -47,7 +48,7 @@ async function removeBitbucketAccounts(request: APIRequestContext) {
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

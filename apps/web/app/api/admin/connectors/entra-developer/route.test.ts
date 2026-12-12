@@ -1,5 +1,5 @@
 /**
- * The Entra Developer registration's save route, on the memory store:
+ * The Entra Developer registration's save route, on a test database:
  * what the admin form's Save stores (the directory, the ceiling as sent,
  * on), that GET reports a stored secret as present and never its value,
  * and the fields it refuses without. These were entra-developer.spec.ts's
@@ -14,7 +14,7 @@ jest.mock('@/lib/access', () => ({
 
 import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, PUT } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -35,15 +35,14 @@ const put = (body: unknown) =>
 const get = async () =>
   (await GET(new NextRequest('http://test.local/api/admin/connectors/entra-developer'))).json();
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 describe('PUT /api/admin/connectors/entra-developer', () => {
   it('stores the directory and the narrowed ceiling, on; GET never shows the secret', async () => {

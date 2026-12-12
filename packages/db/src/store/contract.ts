@@ -1,13 +1,8 @@
 /**
- * The data-store contract: one set of cases every implementation must
- * pass, so a page tested against the memory store sees what it would see
- * against Postgres. Run by memory.contract.test.ts (always, CI included)
- * and postgres.contract.test.ts (against a migrated database, when
- * DATABASE_URL is set).
- *
- * The Postgres run shares its database with everything else on the
- * machine, so every case writes under subjects, ids and setting keys of
- * its own, asserts only about those, and cleans them up after.
+ * The data-store contract: a set of cases written as a page uses the
+ * store, run by contract.test.ts against a database of its own. Every
+ * case writes under subjects, ids and setting keys of its own and asserts
+ * only about those, so the cases share the one database.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -44,7 +39,7 @@ export function describeDataStoreContract(
 
     beforeAll(async () => {
       harness = await open();
-    });
+    }, 30_000);
     afterAll(async () => {
       await harness.cleanup({ subjects, settingKeys });
       await close();

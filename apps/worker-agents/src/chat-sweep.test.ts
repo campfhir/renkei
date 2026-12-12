@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The retention sweep's temporary chats, on the memory store: one idle
+ * The retention sweep's temporary chats, on a test database: one idle
  * past its day is deleted — gone, not archived — with its grants, while
  * an ordinary chat as idle, a temporary one touched within the day, and a
  * temporary one with a reply running are left alone. And retention's
@@ -17,11 +17,25 @@ jest.mock('@renkei/delegate-client', () => ({
 }));
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { BlobStore } from '@renkei/blob-store';
 import { createChatRetentionSweep } from './chat-sweep';
 
 const OWNER = 'temporary-sweep-owner';
+// Only the clock is faked: the database driver needs real timers and ticks.
+// The database stamps a chat with its own clock, which the fake one does not
+// move, so the fake clock starts at the real time and only runs ahead of it.
+const REAL_TIMERS = [
+  'nextTick',
+  'queueMicrotask',
+  'setImmediate',
+  'clearImmediate',
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+] as const;
 const HOUR_MS = 60 * 60_000;
 
 async function newChat(temporary: boolean): Promise<string> {
@@ -41,13 +55,12 @@ async function newChat(temporary: boolean): Promise<string> {
 
 describe('temporary chats in the retention sweep', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-10-01T09:00:00Z') });
-    registerDataStore(createMemoryDataStore());
+    jest.useFakeTimers({ now: Date.now(), doNotFake: [...REAL_TIMERS] });
   });
   afterEach(() => {
     jest.useRealTimers();
-    resetDataStore();
   });
+  const db = useTestDataStore();
 
   it('deletes a temporary chat idle past a day, and nothing else', async () => {
     const idle = await newChat(true);
@@ -61,7 +74,21 @@ describe('temporary chats in the retention sweep', () => {
       runner: null,
     });
     jest.setSystemTime(Date.now() + 23 * HOUR_MS);
-    const recent = await newChat(true);
+    // Touched now, 23 hours on: seeded, since the database would stamp it
+    // with its own clock.
+    const recent = randomUUID();
+    await db.seed({
+      chats: [
+        {
+          id: recent,
+          owner_subject: OWNER,
+          temporary: true,
+          title: 'Hello',
+          last_message_at: new Date(),
+          updated_at: new Date(),
+        },
+      ],
+    });
     await createChatRetentionSweep(async () => null)();
     expect(await getDataStore().chats.get(idle)).not.toBeNull();
 
@@ -76,15 +103,14 @@ describe('temporary chats in the retention sweep', () => {
 
 describe("retention and a chat's files", () => {
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-10-01T09:00:00Z') });
-    registerDataStore(createMemoryDataStore());
+    jest.useFakeTimers({ now: Date.now(), doNotFake: [...REAL_TIMERS] });
     retentionDays = 30;
   });
   afterEach(() => {
     jest.useRealTimers();
-    resetDataStore();
     retentionDays = 0;
   });
+  useTestDataStore();
 
   const file = (chatId: string, owner: string, keyKind: string) => {
     const id = randomUUID();

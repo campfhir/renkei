@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryAdmanagerInstances } from './memory';
 import { postgresAdmanagerInstances } from './postgres';
 
-export const adManagerInstances = defineDomain({
-  postgres: postgresAdmanagerInstances,
-  memory: memoryAdmanagerInstances,
-});
+export const adManagerInstances = defineDomain({ postgres: postgresAdmanagerInstances });
 export type * from './types';

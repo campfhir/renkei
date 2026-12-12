@@ -1,6 +1,6 @@
 /**
  * The organization settings route (GET/PUT /api/admin/org-settings), on
- * the memory store: what the Settings page's one Save stores, what it
+ * a test database: what the Settings page's one Save stores, what it
  * refuses with a 400, and what it clamps — the server answers the
  * organization-name, PHI covered-model, sandbox settings, approval-policy
  * and checkout-limit specs checked through a browser before
@@ -12,7 +12,7 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache } from '@renkei/settings';
 import { GET, PUT } from './route';
 
@@ -29,15 +29,15 @@ const { invalidateToolCatalogCache: mockInvalidate } = jest.requireMock<{
 const GB = 1_073_741_824;
 const MB = 1_048_576;
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   mockCheckAccess.mockResolvedValue({ subject: 'operator@example.com' });
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

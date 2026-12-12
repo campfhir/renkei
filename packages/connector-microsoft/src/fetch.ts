@@ -35,7 +35,26 @@
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { GateTimeoutError, KeyedGate, LaneLimiter, type RequestLane } from '@renkei/rate-limit';
 
-export const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0';
+/**
+ * Graph's v1.0 root. `MICROSOFT_GRAPH_BASE_URL` points it at a stand-in
+ * (the browser suite's sandbox stub, e2e/server-env.ts) so a test server
+ * never reaches Microsoft; unset, as in production, it is Graph itself.
+ * Read once here, so every Graph request in the app and the worker follows
+ * it.
+ */
+export const GRAPH_BASE_URL =
+  process.env.MICROSOFT_GRAPH_BASE_URL?.replace(/\/+$/, '') || 'https://graph.microsoft.com/v1.0';
+
+/**
+ * A Graph path made a URL under GRAPH_BASE_URL. An absolute one — a paging
+ * or delta link Graph handed back, or one a caller already built on the
+ * base, which a stand-in may serve over plain http — is used as it is.
+ */
+export function graphUrl(pathOrUrl: string): string {
+  return pathOrUrl.startsWith('https://') || pathOrUrl.startsWith(GRAPH_BASE_URL)
+    ? pathOrUrl
+    : `${GRAPH_BASE_URL}${pathOrUrl}`;
+}
 
 /**
  * Bounds every call out to Graph — see the identical comment in
@@ -219,7 +238,7 @@ export async function graphFetch(
   pathOrUrl: string,
   init?: RequestInit & GraphFetchOptions
 ): Promise<Response> {
-  const url = pathOrUrl.startsWith('https://') ? pathOrUrl : `${GRAPH_BASE_URL}${pathOrUrl}`;
+  const url = graphUrl(pathOrUrl);
   const lane: RequestLane = init?.lane ?? 'background';
   const method = (init?.method ?? 'GET').toUpperCase();
   const retry = init?.retry ?? IDEMPOTENT_METHODS.has(method);

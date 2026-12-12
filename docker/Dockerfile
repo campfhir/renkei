@@ -104,9 +104,10 @@ RUN rm -rf apps/web/.next
 # the runtime stage copies .next whole and starts with an empty cache.
 #
 # RENKEI_BUILD_TYPECHECK=off skips `next build`'s own type check. CI passes
-# it because the commit has already passed `pnpm typecheck` and a full
-# `next build` (the e2e build) before the docker job starts. The default,
-# on, is what a local scripts/docker-build.sh gets.
+# it because the commit has already passed the web app's typecheck
+# (`next typegen && tsc`, route types included, in `unit (web)`) before
+# the docker job starts. The default, on, is what a local
+# scripts/docker-build.sh gets.
 ARG RENKEI_BUILD_TYPECHECK=on
 RUN --mount=type=cache,id=renkei-pnpm-store,target=/pnpm-store,sharing=locked \
     pnpm install --frozen-lockfile --store-dir /pnpm-store && \

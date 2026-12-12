@@ -5,13 +5,8 @@
  * callers can fall back to trusted request headers.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type DataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore, type DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   getOrgSettings,
   setOrgSettings,
@@ -24,12 +19,14 @@ import {
   settingsCacheTtlMs,
 } from './index';
 
+const db = useTestDataStore();
+
 /**
- * A memory data store, registered as the process's store, that counts the
+ * The test's data store, registered as the process's store, counting the
  * reads which reach it — the cache tests need to see whether one did.
  */
-function stubStore(): MemoryDataStore & { reads: () => number } {
-  const store = createMemoryDataStore();
+function stubStore(): DataStore & { reads: () => number } {
+  const store = db.store;
   let reads = 0;
   const all = store.settings.all;
   const counted: DataStore['settings'] = {
@@ -48,16 +45,19 @@ beforeEach(() => {
   invalidateSettingsCache();
 });
 
-afterAll(() => {
-  resetDataStore();
-});
-
 describe('org settings', () => {
-  it('returns defaults for an organization with nothing stored', async () => {
+  it('returns defaults for a new organization, with the high-risk tools locked', async () => {
     stubStore();
     const result = await getOrgSettings();
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.val).toEqual(DEFAULT_ORG_SETTINGS);
+    if (!result.ok) return;
+    // A new deployment's migrations lock the high-risk tools
+    // (196-locked-high-risk-tools); everything else is the default.
+    const { lockedHighRiskTools, ...rest } = result.val;
+    const { lockedHighRiskTools: unlocked, ...defaults } = DEFAULT_ORG_SETTINGS;
+    expect(rest).toEqual(defaults);
+    expect(unlocked).toEqual([]);
+    expect(lockedHighRiskTools).toContain('outlook_send_mail');
   });
 
   it('bounds log and chat retention by default; 0 (forever) is an opt-in', () => {

@@ -2,21 +2,15 @@
  * The single-runner election. What must hold: an acquired lock runs the
  * sweep and always releases (even when the sweep throws), a held lock
  * skips the sweep entirely, and a lock that cannot be taken at all skips
- * the pass rather than failing it. Runs on the memory store, whose
- * advisory lock is an in-process set; the Postgres lock's own behaviour is
- * the differential suite's (packages/db advisory-locks scenarios).
+ * the pass rather than failing it. Runs on a Postgres database of the
+ * test's own, with the store's advisory lock.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { withSweepLock } from './sweep-lock';
 
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
-});
-
-afterEach(() => {
-  resetDataStore();
-});
+const db = useTestDataStore();
 
 it('runs the sweep, and releases the lock for the next pass', async () => {
   const sweep = jest.fn(async () => undefined);
@@ -56,9 +50,8 @@ it('skips the sweep entirely while another runner holds the lock', async () => {
 });
 
 it('skips when the lock cannot be taken at all', async () => {
-  const store = createMemoryDataStore();
   registerDataStore({
-    ...store,
+    ...db.store,
     advisoryLocks: {
       withTryLock: async () => {
         throw new Error('database unavailable');

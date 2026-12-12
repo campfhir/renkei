@@ -29,7 +29,7 @@ jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: j
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -50,9 +50,10 @@ const STATE = '0b6c7d8e-1f2a-4b3c-8d4e-5f6a7b8c9d0e';
 const ORG = '00D000000000062EAA';
 const USER = '005000000000001AAA';
 
+const db = useTestDataStore();
+
 async function stubStore(codeVerifier: string | null, connectorKey: string | null = 'uat') {
-  const store = createMemoryDataStore();
-  await store.pendingSignins.create({
+  await db.store.pendingSignins.create({
     id: '00000000-0000-4000-8000-0000000005f0',
     state: STATE,
     nonce: 'nonce',
@@ -63,7 +64,6 @@ async function stubStore(codeVerifier: string | null, connectorKey: string | nul
     codeVerifier,
     connectorKey,
   });
-  registerDataStore(store);
 }
 
 function stubDelegate(instanceUrl: string) {
@@ -96,8 +96,6 @@ function stubDelegate(instanceUrl: string) {
 function callback(): NextRequest {
   return new NextRequest(`https://renkei.example/api/oauth/callback?code=the-code&state=${STATE}`);
 }
-
-afterEach(() => resetDataStore());
 
 beforeEach(() => {
   jest.clearAllMocks();

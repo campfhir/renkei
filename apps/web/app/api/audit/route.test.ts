@@ -11,7 +11,7 @@
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -31,12 +31,11 @@ function grant(provider: string, accountId: string, subject: string | null) {
   };
 }
 
-/** A memory store holding these grants. */
+const db = useTestDataStore();
+
+/** The test's data store, holding these grants. */
 async function storeWith(rows: ReturnType<typeof grant>[]) {
-  const store = createMemoryDataStore();
-  await store.seed({ provider_grants: rows });
-  registerDataStore(store);
-  return store;
+  await db.seed({ provider_grants: rows });
 }
 
 function request(query = ''): NextRequest {
@@ -56,7 +55,6 @@ describe('GET /api/audit', () => {
   beforeEach(() => {
     mockGetSession.mockReset();
   });
-  afterEach(() => resetDataStore());
 
   it('rejects a caller with no session', async () => {
     mockGetSession.mockResolvedValue(null);

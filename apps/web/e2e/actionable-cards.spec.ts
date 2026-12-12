@@ -21,6 +21,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -29,7 +30,7 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -103,8 +104,9 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
 
     await expect(card.getByText('[object Object]')).toHaveCount(0);
     await expect(card.getByText('evidence:')).toBeVisible();
+    // The arguments as stored: jsonb keeps an object's keys shorter first.
     await expect(
-      card.getByText('{"channelIds":["channel-a","channel-b"],"options":{"force":true}}')
+      card.getByText('{"options":{"force":true},"channelIds":["channel-a","channel-b"]}')
     ).toBeVisible();
     await shot(page, testInfo, 'actionable-cards-generic');
 

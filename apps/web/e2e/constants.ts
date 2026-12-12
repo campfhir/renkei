@@ -1,27 +1,57 @@
 /**
- * Shared by playwright.config.ts and the specs. The seed
- * token is no secret: it only opens the sign-in route
- * (app/api/test/session) on a server running the in-memory store, which
- * holds nothing but what the suite staged.
+ * Shared by playwright.config.ts and the specs.
+ *
+ * The suite runs one app server per Playwright worker, each on its own
+ * database (renkei_e2e_w<i>, copied from the migrated test template when
+ * the server starts), so nothing a test writes org-wide reaches a test in
+ * another worker. A dev server (`npx playwright test` locally) is one
+ * server for every worker: `next dev` instances would share .next/dev.
+ *
+ * The seed token is no secret: it only opens the sign-in route
+ * (app/api/test/session) on a server whose database is one of the suite's
+ * own (@renkei/db's e2eDatabaseActive), which holds nothing but what the
+ * suite staged.
  */
-/** E2E_MEMORY_PORT moves it, so several checkouts can each run a server. */
-export const MEMORY_PORT = Number(process.env.E2E_MEMORY_PORT ?? 3100);
-export const MEMORY_BASE_URL = `http://127.0.0.1:${MEMORY_PORT}`;
-export const MEMORY_SEED_TOKEN = 'e2e-memory-seed-token';
+
+export const E2E_WORKERS = 4;
 /**
- * Where the memory server's in-process delegate listens (lib/memory-delegate.ts),
- * and the key the app presents to it: named up front, so the dev server's
+ * The app servers playwright.config.ts starts: one per worker on a build,
+ * one dev server for them all. Every worker inherits what decides it.
+ */
+export const APP_SERVERS =
+  !process.env.E2E_PREBUILT && !process.env.CI ? 1 : E2E_WORKERS;
+/** E2E_APP_PORT moves them, so several checkouts can each run their own. */
+export const APP_PORT_BASE = Number(process.env.E2E_APP_PORT ?? 3100);
+
+/** Server `index`'s port; its delegate listens on the next one up. */
+export function appPort(index: number): number {
+  return APP_PORT_BASE + 10 * index;
+}
+
+/**
+ * The server this process talks to: a Playwright worker's own (its
+ * TEST_PARALLEL_INDEX, which a restarted worker keeps), or the first one
+ * in the config's process.
+ */
+export const APP_INDEX = Number(process.env.TEST_PARALLEL_INDEX ?? 0) % APP_SERVERS;
+export const APP_PORT = appPort(APP_INDEX);
+export const APP_BASE_URL = `http://127.0.0.1:${APP_PORT}`;
+export const E2E_SEED_TOKEN = 'e2e-seed-token';
+/**
+ * The key the app presents to its in-process delegate
+ * (lib/embedded-delegate.ts): named up front, so the dev server's
  * environment never changes under it.
  */
-export const MEMORY_DELEGATE_URL = `http://127.0.0.1:${MEMORY_PORT + 1}`;
-export const MEMORY_DELEGATE_API_KEY = 'e2e-memory-delegate-key';
+export const E2E_DELEGATE_API_KEY = 'e2e-delegate-key';
 /**
- * TOKEN_ENCRYPTION_KEY of the memory server (the org-wide secrets key:
+ * TOKEN_ENCRYPTION_KEY of the suite's servers (the org-wide secrets key:
  * connector and model API keys), fixed for the same reason: a dev server
- * whose environment changes rebuilds. A test key, for a store that holds
+ * whose environment changes rebuilds. A test key, for databases that hold
  * fixtures only.
  */
-export const MEMORY_TOKEN_ENCRYPTION_KEY = 'cmVua2VpLWUyZS1tZW1vcnktdG9rZW4ta2V5LTMyYiE=';
+export const E2E_TOKEN_ENCRYPTION_KEY = 'cmVua2VpLWUyZS1tZW1vcnktdG9rZW4ta2V5LTMyYiE=';
+/** LOG_ENCRYPTION_KEY of the suite's servers, which keep their log table too. */
+export const E2E_LOG_ENCRYPTION_KEY = 'cmVua2VpLWUyZS1sb2ctZW5jcnlwdGlvbi1rZXktMzI=';
 /**
  * The stand-in model (e2e/llm-stub.mjs): an OpenAI-compatible base URL to
  * give a model on the admin roster, and the one reply it ever makes — an

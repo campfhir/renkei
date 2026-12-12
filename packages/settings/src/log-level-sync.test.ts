@@ -5,24 +5,22 @@
  * adapter with a `level` property and leaves the rest alone.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 import { getEffectiveLogLevel, watchLogLevel } from './log-level-sync';
 import { invalidateSettingsCache } from './index';
 
-/** The one organization's settings, on a memory store, with this log level stored. */
+/** The one organization's settings, with this log level stored. */
 function stubStore(level?: string): void {
-  const store = createMemoryDataStore();
-  if (level !== undefined) void store.settings.set('log_level', level);
-  registerDataStore(store);
+  const stored = new Map<string, unknown>(level === undefined ? [] : [['log_level', level]]);
+  registerDataStore(fakeDataStore({ settings: { all: async () => stored } }));
 }
 
 /** A store whose every read fails, as an unreachable database does. */
 function unreachableStore(): void {
-  const store = createMemoryDataStore();
-  registerDataStore({
-    ...store,
-    settings: { ...store.settings, all: () => Promise.reject(new Error('DB_INIT_ERROR')) },
-  });
+  registerDataStore(
+    fakeDataStore({ settings: { all: () => Promise.reject(new Error('DB_INIT_ERROR')) } })
+  );
 }
 
 beforeEach(() => {

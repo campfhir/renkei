@@ -1,6 +1,5 @@
 /**
- * The batch lifecycle on the memory data store (the Postgres side of the
- * same store calls is packages/db's differential suite).
+ * The batch lifecycle on a test database.
  *
  * recordItemOutcome is a distributed counter: the batch only finalizes once
  * succeeded+failed+skipped reaches total, the terminal status reflects
@@ -9,12 +8,7 @@
  * 'running' batch is finalized, so a second finisher gets nothing back).
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   activateBatch,
   beginDiscovery,
@@ -30,16 +24,7 @@ import {
   recordItemOutcome,
 } from './store';
 
-let store: MemoryDataStore;
-
-beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
-afterAll(() => {
-  resetDataStore();
-});
+const db = useTestDataStore();
 
 const BATCH = '00000000-0000-4000-8000-0000000000b1';
 
@@ -50,7 +35,7 @@ async function seedRunning(counters: {
   failed?: number;
   skipped?: number;
 }) {
-  await store.seed({
+  await db.seed({
     batch_jobs: [
       {
         id: BATCH,

@@ -1,5 +1,5 @@
 /**
- * My usage's report (getUtilizationReport), on the memory store: the
+ * My usage's report (getUtilizationReport), on a test database: the
  * buckets Organization usage charts, read for the signed-in person alone.
  * What my-usage.spec.ts checked through the page before — a second person
  * spends millions of tokens on the same server and none of it reaches this
@@ -13,7 +13,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromCookies: jest.fn() }));
 jest.mock('@/lib/voice/config', () => ({ resolveVoiceProvider: jest.fn(async () => null) }));
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { recordLlmCall } from '@renkei/agents/runs';
 import { getUtilizationReport } from './actions';
 
@@ -26,8 +27,27 @@ const model = { provider: 'openai', model: 'stub-model', llmModelId: null };
 let me: string;
 let them: string;
 
+/** An agent of `owner`'s, as the app creates one; its id. */
+async function agentOf(owner: string): Promise<string> {
+  const id = randomUUID();
+  await getDataStore().agents.create({
+    id,
+    ownerSubject: owner,
+    name: `Agent ${id}`,
+    instructions: '',
+    tools: [],
+    llmModelId: null,
+    enabled: true,
+    guardrails: null,
+    canAskQuestions: false,
+    allowedActions: [],
+  });
+  return id;
+}
+
+useTestDataStore();
+
 beforeEach(async () => {
-  registerDataStore(createMemoryDataStore());
   me = `me-${randomUUID()}`;
   them = `heavy-spender-${randomUUID()}`;
   // The person is an operator on purpose: the one caller who can see
@@ -45,7 +65,7 @@ beforeEach(async () => {
   });
   await recordLlmCall({
     subject: me,
-    agentId: randomUUID(),
+    agentId: await agentOf(me),
     purpose: 'run',
     inputTokens: 300,
     outputTokens: 30,
@@ -62,7 +82,7 @@ beforeEach(async () => {
   });
   await recordLlmCall({
     subject: them,
-    agentId: randomUUID(),
+    agentId: await agentOf(them),
     purpose: 'run',
     inputTokens: 5_000_000,
     outputTokens: 1,
@@ -71,7 +91,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  resetDataStore();
   jest.clearAllMocks();
 });
 

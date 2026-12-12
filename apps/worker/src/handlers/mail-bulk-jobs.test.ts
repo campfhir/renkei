@@ -27,13 +27,7 @@ jest.mock('../logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  toJson,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createMailBulkJobHandler, MAX_JOB_MESSAGES } from './mail-bulk-jobs';
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
@@ -51,20 +45,20 @@ const { resolveMicrosoftAccess: resolveAccessMock } = jest.requireMock<{
 
 const JOB_ID = '00000000-0000-4000-8000-000000000001';
 
-/** The memory store the handler reads and writes the job row through. */
-let store: MemoryDataStore;
+/** The test's database, which the handler reads and writes the job row through. */
+const db = useTestDataStore();
 
 /** Seed the one job the event points at. */
 async function seedJob(row: Record<string, unknown>): Promise<void> {
-  await store.seed({
+  await db.seed({
     mail_bulk_jobs: [
       {
         id: JOB_ID,
         subject: 'user-1',
         account_id: 'acct-1',
         action: 'markRead',
-        params: toJson(row.params ?? {}),
-        selection: toJson(row.selection ?? {}),
+        params: row.params ?? {},
+        selection: row.selection ?? {},
         status: String(row.status ?? 'queued'),
         total: typeof row.total === 'number' ? row.total : null,
         succeeded: typeof row.succeeded === 'number' ? row.succeeded : 0,
@@ -77,7 +71,7 @@ async function seedJob(row: Record<string, unknown>): Promise<void> {
 }
 
 async function jobRow() {
-  const row = await store.mailBulkJobs.get(JOB_ID);
+  const row = await db.store.mailBulkJobs.get(JOB_ID);
   if (!row) throw new Error('the job row is gone');
   return row;
 }
@@ -109,14 +103,8 @@ function job(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 const ok = (id: string) => ({ id, ok: true, body: {} });
 const bad = (id: string, error: string) => ({ id, ok: false, body: null, error });
 
-afterEach(() => {
-  resetDataStore();
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
-  store = createMemoryDataStore();
-  registerDataStore(store);
   resolveAccessMock.mockResolvedValue({
     auth,
     accountId: 'acct-1',

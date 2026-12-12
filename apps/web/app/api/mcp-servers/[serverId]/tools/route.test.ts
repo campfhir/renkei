@@ -1,6 +1,6 @@
 /**
  * A person's tools on one remote MCP server (GET/POST
- * /api/mcp-servers/[serverId]/tools), on the memory store. What
+ * /api/mcp-servers/[serverId]/tools), on a test database. What
  * mcp-servers.spec.ts used to check through the Connectors page — a server
  * on the legacy SSE transport and an open server list their tools the same
  * way — is the route's: it asks the server over the transport the admin
@@ -24,7 +24,7 @@ jest.mock('@renkei/connector-mcp', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   McpAuthRequired,
   createServer,
@@ -62,14 +62,13 @@ function serverLists(tools: McpListedTool[]) {
   mockSession.mockImplementation(async (_options, use) => use({ listTools: async () => tools }));
 }
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   serverLists([LOOKUP, FILE]);
 });
-
-afterEach(() => resetDataStore());
 
 async function addServer(
   overrides: { transport?: 'sse' | 'streamable_http'; authMode?: 'oauth' | 'none' } = {}

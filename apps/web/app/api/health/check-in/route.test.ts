@@ -1,6 +1,6 @@
 /**
- * An application's health check-in (POST /api/health/check-in), on the
- * memory store: no session, only the token issued for one environment;
+ * An application's health check-in (POST /api/health/check-in), on a
+ * test database: no session, only the token issued for one environment;
  * what it answers, what it refuses, and that the token is never written
  * to a log. The rules are lib/ci/health-rules.test.ts.
  */
@@ -11,7 +11,8 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { issueHealthToken } from '@/lib/ci/health';
 import { POST } from './route';
 
@@ -20,9 +21,10 @@ const { logger } = jest.requireMock<{ logger: Record<string, jest.Mock> }>('@/li
 let projectId: string;
 let token: string;
 
+useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   projectId = await getDataStore().chatProjects.create({
     ownerSubject: 'owner@example.com',
     name: 'Billing',
@@ -32,8 +34,6 @@ beforeEach(async () => {
   });
   token = (await issueHealthToken(projectId, 'production', 'owner@example.com', new Date())).token;
 });
-
-afterEach(() => resetDataStore());
 
 function checkIn(body: string | object, bearer: string | null = token) {
   return POST(

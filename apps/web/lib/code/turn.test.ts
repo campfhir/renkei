@@ -68,6 +68,7 @@ import { startChatWorktree, startProjectClone } from './projects';
 import { getChatRow } from '@/lib/chat/store';
 import { codeTools, type CodeToolBinding } from './tools';
 import { CLONE_STEP_NAME, codeProjectContext, codeToolsRefusal } from './turn';
+import { settle } from '@/lib/test-support/fake-clock';
 import { registerCheckoutWake } from './checkout';
 
 const get = sbWorkspaceGet as jest.MockedFunction<typeof sbWorkspaceGet>;
@@ -113,7 +114,16 @@ const workspace = (
   ...extra,
 });
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // A clone is polled every two seconds. The clock is fake, and a step
+  // that waits on the clone is settled by moving it from poll to poll.
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 const actor = (workspaceId: string | null = null) => ({
   subject: 'alice',
@@ -198,7 +208,7 @@ describe('codeProjectContext', () => {
       input: { repository: 'acme/billing', branch: 'main' },
     });
     expect(bound().workspaceRef).toEqual({ id: 'ws-1' });
-    const result = await context!.prelude!.run();
+    const result = await settle(context!.prelude!.run());
     expect(result.isError).toBe(false);
     expect(result.content[0]!.text).toMatch(
       /^Cloned acme\/billing @ main — 4\.1 MB on the sandbox \(worker sbx-7f3a\)/
@@ -206,7 +216,7 @@ describe('codeProjectContext', () => {
     expect(result.content[0]!.text).toContain('its own worktree, on renkei/c1234567');
     // The tools now work in the worktree, not in the clone.
     expect(bound().workspaceRef).toEqual({ id: 'wt-1' });
-  }, 10_000);
+  });
 
   it('answers the step with an error when the clone fails', async () => {
     get.mockResolvedValueOnce({
@@ -219,11 +229,11 @@ describe('codeProjectContext', () => {
       val: workspace('failed', { error: 'repository not found' }),
     });
     const context = await codeProjectContext(project('ws-old'), actor());
-    const result = await context!.prelude!.run();
+    const result = await settle(context!.prelude!.run());
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain('The clone failed: repository not found');
     expect(worktree).not.toHaveBeenCalled();
-  }, 10_000);
+  });
 
   it('keeps the project’s checkout when the sandbox gives no answer about it, and says why', async () => {
     // A release just went out and the project's sandbox is not up yet.
@@ -269,7 +279,7 @@ describe('codeProjectContext', () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValue({ ok: false, status: 409, message: 'the branch is taken' });
     const context = await codeProjectContext(project(null), actor());
-    const result = await context!.prelude!.run();
+    const result = await settle(context!.prelude!.run());
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain('worktree could not be made: the branch is taken');
   });
@@ -299,11 +309,11 @@ describe('codeProjectContext', () => {
     // The first step waits for the new clone and makes the chat's worktree in it.
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready', { id: 'ws-2' }) });
     worktree.mockResolvedValueOnce({ ok: true, val: treeOf({ id: 'wt-2', parentId: 'ws-2' }) });
-    const result = await context!.prelude!.run();
+    const result = await settle(context!.prelude!.run());
     expect(result.isError).toBe(false);
     expect(worktree.mock.calls[1]![2]).toMatchObject({ id: 'ws-2' });
     expect(bound().workspaceRef).toEqual({ id: 'wt-2' });
-  }, 10_000);
+  });
 
   it('brings back a chat whose worktree and base are both gone: the base reads ready until a worktree is asked of it', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
@@ -323,10 +333,10 @@ describe('codeProjectContext', () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready', { id: 'ws-2' }) });
     get.mockResolvedValueOnce({ ok: true, val: treeOf({ status: 'failed' }) });
     worktree.mockResolvedValueOnce({ ok: true, val: treeOf({ id: 'wt-2', parentId: 'ws-2' }) });
-    const recovered = await bound().recover!('wt-1');
+    const recovered = await settle(bound().recover!('wt-1'));
     expect(clone).toHaveBeenCalledTimes(1);
     expect(recovered).toMatchObject({ ok: true, workspaceId: 'wt-2', how: 'cloned' });
-  }, 10_000);
+  });
 
   it('hands the tools a way back: a lost checkout is cloned again and the chat gets a worktree in it', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
@@ -347,11 +357,11 @@ describe('codeProjectContext', () => {
       err: { kind: 'op', type: 'not_found', message: undefined, status: 404 },
     });
     worktree.mockResolvedValue({ ok: true, val: treeOf({ id: 'wt-2', parentId: 'ws-2' }) });
-    const recovered = await bound().recover!('wt-1');
+    const recovered = await settle(bound().recover!('wt-1'));
     expect(clone).toHaveBeenCalledTimes(1);
     expect(worktree.mock.calls[0]![2]).toMatchObject({ id: 'ws-2' });
     expect(recovered).toMatchObject({ ok: true, workspaceId: 'wt-2', how: 'cloned' });
-  }, 10_000);
+  });
 
   it('adopts a newer clone another chat already made instead of cloning again', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
@@ -363,7 +373,7 @@ describe('codeProjectContext', () => {
     // The chat's recorded worktree hangs off the lost clone, so it gets a new one.
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
     worktree.mockResolvedValue({ ok: true, val: treeOf({ id: 'wt-9', parentId: 'ws-9' }) });
-    const recovered = await bound().recover!('wt-1');
+    const recovered = await settle(bound().recover!('wt-1'));
     expect(clone).not.toHaveBeenCalled();
     expect(recovered).toMatchObject({ ok: true, workspaceId: 'wt-9', how: 'adopted' });
   });
@@ -383,7 +393,7 @@ describe('codeProjectContext', () => {
       status: 502,
       message: 'Could not reach the sandbox service; it may be restarting. Try again in a moment.',
     });
-    const recovered = await bound().recover!('wt-1');
+    const recovered = await settle(bound().recover!('wt-1'));
     expect(recovered).toEqual({
       ok: false,
       message: 'Could not reach the sandbox service; it may be restarting. Try again in a moment.',
@@ -397,7 +407,7 @@ describe('codeProjectContext', () => {
       { ...actor(), roles: ['renkei-user'], origin: 'https://r.example' },
       { quickWaitMs: 1 }
     );
-    const result = await context!.prelude!.run();
+    const result = await settle(context!.prelude!.run());
     expect(result.isError).toBeFalsy();
     expect(result.content[0]!.text).toContain('still being cloned');
     expect(result.content[0]!.text).toContain('end your turn');
@@ -408,7 +418,7 @@ describe('codeProjectContext', () => {
       origin: 'https://r.example',
     });
     expect(worktree).not.toHaveBeenCalled();
-  }, 10_000);
+  });
 
   it('resumes waiting on a clone an earlier turn started', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('cloning') });

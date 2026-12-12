@@ -1,9 +1,15 @@
 name: CI
 
+# Everything that can fail runs before a change reaches main: on the pull
+# request, and again in the merge queue (merge_group) on the change as it
+# will land, on top of whatever merged ahead of it. A push to main runs
+# none of it. Main only releases: it tags the next version
+# (scripts/release-version.mjs) and builds and publishes the images with it.
 on:
+  pull_request:
+  merge_group:
   push:
     branches: [main]
-  pull_request:
 
 # Nothing here writes to the repository. A job that needs more (CodeQL
 # uploads its findings) asks for exactly that on the job.
@@ -19,18 +25,23 @@ permissions:
 # commit before it. Without this the two runs race: the older run's docker
 # jobs, starting later, would cancel the newer run's (they share a
 # per-image group below) and leave the pull request's head without them.
-# A push to main is never cancelled: each commit's run is its own group.
+# A merge queue entry is its own group (its ref names it), and a push to
+# main is never cancelled: each commit's run is its own group.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  group: ci-${{ github.event_name == 'pull_request' && github.head_ref || github.event_name == 'merge_group' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Lint and typecheck in one job, the unit tests in another, side by side:
-  # run one after the other they took over eight minutes, and every docker
-  # job waits on them. `checks` below gathers the two under the one name
-  # the docker jobs need.
-  typecheck:
-    name: lint and typecheck
+  # Lint on its own; the type checks and unit tests in groups, side by
+  # side (scripts/test-groups.mjs): the web app, the data store, the
+  # vendors' connectors and workers, the renkei command, and the platform
+  # (every other package). Each group type-checks and tests only its own
+  # packages, so no runner holds all of it and a failure names its kind
+  # of code. Every group runs on every change. `checks` below gathers
+  # them under the one name the docker jobs need.
+  lint:
+    name: lint
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,12 +59,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-  unit-tests:
-    name: unit tests
+  unit:
+    name: unit (${{ matrix.group }})
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [web, db, vendors, platform, cli]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -64,12 +77,20 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # The renkei command (apps/cli) is Go: its tests are part of `pnpm test`,
-      # and the browser suite builds it to run it.
+      # The renkei command (apps/cli) is Go: `go vet` and `go test`.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.group == 'cli'
         with:
           go-version-file: apps/cli/go.mod
           cache: false
+
+      # The tests' Postgres (scripts/test-db.mjs): the pgvector image with its
+      # data on a tmpfs and fsync off. Each test gets its own copy of one
+      # migrated template (packages/db/src/testing). Started before the
+      # install so it is up by the time the tests ask.
+      - name: Start the test database
+        if: matrix.group != 'cli'
+        run: node scripts/test-db.mjs up
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -78,23 +99,31 @@ jobs:
       # sandbox image (docker/Dockerfile) installs it; its tests run the
       # real binary against a real checkout, and the runner has none.
       - name: Install ripgrep
+        if: matrix.group == 'platform'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep
 
-      - name: Test
-        run: pnpm test
+      - name: Typecheck
+        env:
+          GROUP: ${{ matrix.group }}
+        run: node scripts/test-groups.mjs "$GROUP" typecheck
 
-  # The unit checks under one name: lint, typecheck and the unit tests all
-  # passed (a skipped or cancelled job fails it).
+      - name: Test
+        env:
+          GROUP: ${{ matrix.group }}
+        run: node scripts/test-groups.mjs "$GROUP" test
+
+  # The unit checks under one name: lint and every group's type check and
+  # tests passed (a skipped or cancelled job fails it).
   checks:
-    needs: [typecheck, unit-tests]
-    if: always()
+    needs: [lint, unit]
+    if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Lint, typecheck and unit tests passed
         env:
-          TYPECHECK: ${{ needs.typecheck.result }}
-          TESTS: ${{ needs.unit-tests.result }}
-        run: test "$TYPECHECK" = success && test "$TESTS" = success
+          LINT: ${{ needs.lint.result }}
+          UNIT: ${{ needs.unit.result }}
+        run: test "$LINT" = success && test "$UNIT" = success
 
   # The renkei command for every platform it is offered for (apps/cli/build.sh:
   # Linux, macOS and Windows, x86-64 and ARM64), kept as the run's artifact.
@@ -124,74 +153,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The data store against a real, migrated Postgres. `pnpm test` above
-  # holds the memory store to itself (every repository method has a
-  # differential scenario, answered deterministically); this job runs each
-  # scenario against a freshly truncated contract database AND the memory
-  # store (seeded with the same rows, as Postgres stored them) and requires
-  # equal answers, and runs the older contract cases. Scenarios use values
-  # that sort alike under the database's collation and the memory store's
-  # plain string compare.
-  db-contract:
-    name: data store (postgres vs memory)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
-        env:
-          POSTGRES_USER: renkei
-          POSTGRES_PASSWORD: renkei
-          POSTGRES_DB: renkei
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U renkei -d renkei"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgres://renkei:renkei@localhost:5432/renkei
-      CONTRACT_DATABASE_URL: postgres://renkei:renkei@localhost:5432/renkei_contract
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Create the contract database
-        run: >-
-          psql "$DATABASE_URL" -c "CREATE DATABASE renkei_contract TEMPLATE template0
-          LOCALE_PROVIDER icu ICU_LOCALE 'en-US' LOCALE 'C.UTF-8'"
-
-      - name: Migrate
-        run: |
-          pnpm --filter @renkei/db migrate
-          DATABASE_URL="$CONTRACT_DATABASE_URL" pnpm --filter @renkei/db migrate
-
-      - name: Differential and contract
-        run: pnpm --filter @renkei/db test:contract
-
   # The browser suite (apps/web/playwright.config.ts): a production build of
-  # the web app on the in-memory data store (RENKEI_DATA_STORE=memory, no
-  # Postgres), its delegate and workers in-process, beside the sandbox, MCP and
-  # model stubs. Built once here with the suite's environment
-  # (apps/web/e2e/server-env.ts), then started (E2E_PREBUILT) by the smoke
-  # tier and by the three shards of the full suite instead of building again.
+  # the web app, started once per Playwright worker on a database of its own
+  # (renkei_e2e_w<i> on the RAM-disk test Postgres, scripts/test-db.mjs), its
+  # delegate and workers in-process, beside the sandbox, MCP and model stubs.
+  # Built once here with the suite's environment (apps/web/e2e/server-env.ts),
+  # then started (E2E_PREBUILT) by each job of the suite instead of
+  # building again.
   #
   # Behaviour is gated by the unit tests in `checks` (a screen's rules live in
-  # its *.model.ts, tested beside it: AGENTS.md, "UI models"). Of the browser
-  # suite only the smoke tier gates a pull request: the tests tagged @smoke,
-  # one critical path per area, that only a browser can show. The full suite
-  # runs when a change merges (a push to main).
+  # its *.model.ts, tested beside it: AGENTS.md, "UI models"); the whole
+  # browser suite gates the pull request and the merge queue beside them.
   e2e-build:
-    name: e2e build (memory store)
+    name: e2e build
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,15 +183,16 @@ jobs:
 
       # No Turbopack build cache (next.config.ts): this runner never keeps
       # .next/cache for a later build, and the pack below leaves it out.
-      # The type check stays on: it is the one full `next build` check of
-      # the route types before the images are built.
+      # No type check either: `unit (web)` runs it (next typegen and tsc,
+      # route types included) beside this build.
       - name: Build the web app for the suite
         env:
           RENKEI_BUILD_CACHE: 'off'
+          RENKEI_BUILD_TYPECHECK: 'off'
         run: pnpm --filter renkei e2e:build
 
       # A tarball, so the links .next/node_modules holds into the pnpm store
-      # survive the trip; each shard installs the same lockfile they point at.
+      # survive the trip; each job installs the same lockfile they point at.
       - name: Pack the build
         run: tar -cf web-build.tar -C apps/web --exclude=.next/cache .next
 
@@ -227,63 +203,27 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The browser suite's gate: the @smoke tier (about 40 tests: the page crawl
-  # and one path end to end per area), on the same build.
-  e2e-smoke:
-    name: e2e smoke (memory store)
+  # The full browser suite, on every pull request and in the merge queue,
+  # by area (apps/web/e2e/areas.ts): the vendors' connectors, code
+  # projects, the renkei command, and the platform. The larger areas run
+  # as Playwright shards, so each job takes about as long as the others.
+  # (The @smoke tier, `pnpm --filter renkei e2e:smoke`, stays a quick
+  # local run; CI runs it as part of the whole.)
+  e2e:
+    name: e2e (${{ matrix.area }}${{ matrix.shards > 1 && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     needs: e2e-build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install Chromium
-        run: pnpm --filter renkei exec playwright install --with-deps --no-shell chromium
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: e2e-web-build
-
-      - name: Unpack the build
-        run: tar -xf web-build.tar -C apps/web
-
-      - name: Browser smoke tier
-        env:
-          E2E_PREBUILT: '1'
-        run: pnpm --filter renkei exec playwright test --grep @smoke
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: e2e-results-smoke
-          path: |
-            apps/web/test-results
-            apps/web/playwright-report
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # The full browser suite, on merge: every push to main runs it in three
-  # shards on the same build. A failure there is triaged at once (a
-  # regression the smoke tier and the unit tests missed is a missing model
-  # test or smoke path); pull requests run the smoke tier only.
-  e2e-shard:
-    name: e2e shard ${{ matrix.shard }}/3 (memory store)
-    needs: e2e-build
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        include:
+          - { area: vendors, shard: 1, shards: 1 }
+          - { area: code, shard: 1, shards: 2 }
+          - { area: code, shard: 2, shards: 2 }
+          - { area: cli, shard: 1, shards: 1 }
+          - { area: platform, shard: 1, shards: 3 }
+          - { area: platform, shard: 2, shards: 3 }
+          - { area: platform, shard: 3, shards: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -294,9 +234,9 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # The renkei command (apps/cli) is Go: its tests are part of `pnpm test`,
-      # and the browser suite builds it to run it.
+      # The renkei command (apps/cli) is Go: cli.spec.ts builds it to run it.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.area == 'cli'
         with:
           go-version-file: apps/cli/go.mod
           cache: false
@@ -316,37 +256,39 @@ jobs:
       - name: Unpack the build
         run: tar -xf web-build.tar -C apps/web
 
-      - name: Browser suite (shard ${{ matrix.shard }} of 3)
+      - name: Browser suite (${{ matrix.area }}, shard ${{ matrix.shard }} of ${{ matrix.shards }})
         env:
           E2E_PREBUILT: '1'
-          SHARD: ${{ matrix.shard }}/3
+          E2E_AREA: ${{ matrix.area }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: pnpm --filter renkei exec playwright test --shard="$SHARD"
 
-      # A failed shard's traces and screenshots (retain-on-failure in
+      # A failed job's traces and screenshots (retain-on-failure in
       # playwright.config.ts) and its HTML report, to open with
       # `npx playwright show-trace` / `show-report`.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: e2e-results-shard-${{ matrix.shard }}
+          name: e2e-results-${{ matrix.area }}-${{ matrix.shard }}
           path: |
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
           retention-days: 7
 
-  # The one browser check to require: the smoke tier passed (a skipped or
-  # cancelled run, or a failed build, fails it). The full suite's shards
-  # report beside it but are not part of it.
+  # The one browser check to require: every job of the suite passed (a
+  # skipped or cancelled one, or a failed build, fails it). Its name stays
+  # as branch protection knows it, from when the suite ran on the
+  # in-memory store.
   e2e-memory:
     name: e2e (memory store)
-    needs: e2e-smoke
-    if: always()
+    needs: e2e
+    if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - name: The smoke tier passed
+      - name: Every job of the suite passed
         env:
-          RESULT: ${{ needs.e2e-smoke.result }}
+          RESULT: ${{ needs.e2e.result }}
         run: test "$RESULT" = success
 
   # No service in docker-compose.yaml may carry a secret it is not meant to
@@ -355,6 +297,7 @@ jobs:
   # .env. Reads the rendered config, so it checks what a container receives.
   compose-secrets:
     name: compose secrets
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -372,7 +315,7 @@ jobs:
   # The check also fails a malformed changelog, such as a null date.
   changelog:
     name: changelog
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -396,11 +339,17 @@ jobs:
       - name: Node version check tests
         run: node --test scripts/check-node-version.test.mjs
 
+      - name: Release version tests
+        run: node --test scripts/release-version.test.mjs
+
+      - name: Test group tests
+        run: node --test scripts/test-groups.test.mjs
+
       - name: Changelog check
-        run: >-
-          node scripts/changelog.mjs check
-          ${{ github.event.pull_request.base.sha }}
-          ${{ github.event.pull_request.head.sha }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: node scripts/changelog.mjs check "$BASE" "$HEAD"
 
   # The dependency audit: a high or critical advisory against a PRODUCTION
   # dependency fails the build. The advisories that were already open when
@@ -410,6 +359,7 @@ jobs:
   # fixing or renewing it. `pnpm audit` reads the lockfile; no install.
   security:
     name: dependency audit
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -468,38 +418,21 @@ jobs:
           fail-on-severity: high
           deny-licenses: AGPL-3.0, AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0
 
-  # Publishes every image docker-compose.yaml pulls, but only once the checks
-  # above have passed (the unit checks, the data store contract, the browser
-  # suite, the dependency audit, CodeQL and the compose secrets check) on a
-  # push to main — never for a pull request. Each
-  # image is tagged three times: `latest`, the version in apps/web/package.json
-  # (the same version scripts/docker-build.sh stamps — every app in the
-  # workspace shares it), and the commit SHA, so a deployment can pin the
-  # exact build it tested. One matrix entry per target, so nine Dockerfile
-  # stages build in parallel and no single runner has to hold all of them.
+  # Every image docker-compose.yaml pulls, built, smoke-started and scanned
+  # on every pull request and merge queue entry, once the checks above have
+  # passed, so an image that cannot boot, or a dependency or base-image
+  # advisory, fails the change that would ship it rather than the release.
+  # Nothing is pushed from here: `publish` below does that on main.
   #
-  # Each image is built twice: first loaded into the runner's Docker and
-  # scanned by Trivy — a fixable HIGH or CRITICAL in the OS packages or in
-  # node_modules fails the job and nothing is pushed (.trivyignore carries
-  # the dated baseline, see pnpm-workspace.yaml's audit list) — then, from
-  # the same layer cache, pushed with a SLSA provenance attestation and an
-  # SBOM attached to the manifest. Two builds because attestations cannot be
-  # loaded into a local Docker, only pushed.
-  #
-  # Secrets (repository → Settings → Secrets and variables → Actions):
-  #   DOCKERHUB_USERNAME  the Docker Hub account to log in as
-  #   DOCKERHUB_TOKEN     a Docker Hub access token with read/write scope
-  # Optional variable:
-  #   DOCKERHUB_NAMESPACE the namespace images are pushed under; defaults
-  #                       to DOCKERHUB_USERNAME (an org namespace differs).
-  # Every image is built, smoke-started and scanned on every pull request,
-  # so an image that cannot boot or a dependency or base-image advisory
-  # fails the PR that would ship it rather than the push to main that
-  # publishes it; the publish itself (login and push) happens only on main.
+  # One matrix entry per target, so the Dockerfile stages build in parallel
+  # and no single runner has to hold all of them. Trivy fails the job on a
+  # fixable HIGH or CRITICAL in the OS packages or in node_modules
+  # (.trivyignore carries the dated baseline, see pnpm-workspace.yaml's
+  # audit list).
   docker:
     name: docker (${{ matrix.image }})
-    needs: [checks, db-contract, e2e-memory, security, codeql, compose-secrets]
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [checks, e2e-memory, security, codeql, compose-secrets]
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     # The smoke start boots the image against a database at this build's
     # schema. pgvector, because the migrations create the extension; the
@@ -518,12 +451,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    # Serialize pushes of the same image so a fast build from an older
-    # commit can never overwrite `latest` after a newer one already has. A
-    # pull request's scan builds are their own group, per branch, and never
-    # wait behind a publish.
+    # A pull request's scan builds are their own group, per branch.
     concurrency:
-      group: docker-${{ github.event_name == 'push' && 'publish' || github.head_ref }}-${{ matrix.image }}
+      group: docker-${{ github.head_ref || github.ref }}-${{ matrix.image }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
@@ -554,44 +484,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Resolve image name and version
+      - name: Resolve image name
         id: meta
-        env:
-          NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
-          PUBLISH: ${{ github.event_name == 'push' }}
         run: |
-          if [[ "$PUBLISH" == "true" && -z "$NAMESPACE" ]]; then
-            echo "::error::Set the DOCKERHUB_USERNAME secret (and DOCKERHUB_TOKEN) to publish images." >&2
-            exit 1
-          fi
-          version="$(node -p "require('./apps/web/package.json').version")"
-          repo="${NAMESPACE:-renkei-ci}/${{ matrix.image }}"
           {
-            echo "version=${version}"
-            echo "tags=${repo}:${version},${repo}:latest,${repo}:${GITHUB_SHA}"
-            echo "scan_tag=${repo}:scan-${GITHUB_SHA}"
+            echo "scan_tag=renkei-ci/${{ matrix.image }}:scan-${GITHUB_SHA}"
             echo "commit=$(git rev-parse --short HEAD)"
             # The upgrade layers' cache key (docker/Dockerfile, DISTRO_REFRESH):
             # one value per UTC day, so a distribution fix reaches the image
             # within a day instead of waiting on an unrelated Dockerfile edit.
             echo "distro_refresh=$(date -u +%Y-%m-%d)"
           } >> "$GITHUB_OUTPUT"
-          if [[ "$PUBLISH" == "true" ]]; then
-            echo "Publishing ${repo}:${version}, ${repo}:latest and ${repo}:${GITHUB_SHA}"
-          else
-            echo "Scanning ${repo}:scan-${GITHUB_SHA} (not published: ${GITHUB_EVENT_NAME})"
-          fi
 
       # The docker-container driver is what lets the Dockerfile's
       # `# syntax=docker/dockerfile:1-labs` frontend and the GitHub Actions
       # layer cache below work.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        if: github.event_name == 'push'
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build for scanning
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -606,17 +514,15 @@ jobs:
           build-args: |
             GIT_COMMIT=${{ steps.meta.outputs.commit }}
             GIT_SHA=${{ github.sha }}
-            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_VERSION=ci
             DISTRO_REFRESH=${{ steps.meta.outputs.distro_refresh }}
             RENKEI_BUILD_TYPECHECK=off
+          # Read from the layer cache main's publish writes; never written
+          # here. A pull request's cache can be read only by later runs of
+          # that same pull request, and its new layers are mostly this
+          # commit's build output, which no later run reuses; its entries
+          # would push main's out of the repository's cache quota.
           cache-from: type=gha,scope=${{ matrix.target }}
-          # Only main writes the layer cache. A pull request's cache can be
-          # read only by later runs of that same pull request, and its new
-          # layers are mostly this commit's build output, which no later
-          # run reuses. Writing them took minutes per image, and every pull
-          # request's entries counted against the repository's cache quota,
-          # where they pushed out main's, which every run reads.
-          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope={0},mode=max', matrix.target) || '' }}
 
       # The schema for the smoke start, applied from the checkout: the
       # migrate image is validated by its own job (the script runs it to a
@@ -660,8 +566,129 @@ jobs:
           format: table
           trivyignores: .trivyignore
 
-      - name: Push
-        if: github.event_name == 'push'
+  # Main's first step: the version this merge releases. Every merge to main
+  # is a minor release (scripts/release-version.mjs: the highest vX.Y.Z tag
+  # with its minor raised, v0.2.0 first); a major (v1.0.0) is a tag pushed
+  # by hand. The tag is pushed here, on the merged commit, before anything
+  # is built, and a re-run of the same commit keeps the version it got.
+  # One release at a time, never cancelled, so two merges in quick
+  # succession get consecutive versions in merge order.
+  release:
+    name: release version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Next version
+        id: version
+        run: |
+          version="$(node scripts/release-version.mjs)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Releasing v${version}"
+
+      - name: Tag the merge
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            echo "v${VERSION} is already this commit's tag"
+            exit 0
+          fi
+          git tag "v${VERSION}" "$GITHUB_SHA"
+          git push origin "v${VERSION}"
+
+  # Main's only other work: build every image and publish it, tagged with
+  # the release version, `latest` and the commit SHA, so a deployment can
+  # pin the exact build the pull request tested. The tests, the smoke start
+  # and the scan ran on the pull request and in the merge queue; none of
+  # them runs again here. Each push carries a SLSA provenance attestation
+  # and an SBOM, and writes the layer cache every pull request reads.
+  #
+  # Secrets (repository → Settings → Secrets and variables → Actions):
+  #   DOCKERHUB_USERNAME  the Docker Hub account to log in as
+  #   DOCKERHUB_TOKEN     a Docker Hub access token with read/write scope
+  # Optional variable:
+  #   DOCKERHUB_NAMESPACE the namespace images are pushed under; defaults
+  #                       to DOCKERHUB_USERNAME (an org namespace differs).
+  publish:
+    name: publish (${{ matrix.image }})
+    needs: release
+    runs-on: ubuntu-latest
+    # Serialize pushes of the same image so a fast build from an older
+    # commit can never overwrite `latest` after a newer one already has.
+    concurrency:
+      group: publish-${{ matrix.image }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: runtime
+            image: renkei
+          - target: migrate
+            image: renkei-migrate
+          - target: worker
+            image: renkei-worker
+          - target: fileshares
+            image: renkei-fileshares
+          - target: onbase
+            image: renkei-onbase
+          - target: mirth
+            image: renkei-mirth
+          - target: admanager
+            image: renkei-admanager
+          - target: delegate
+            image: renkei-delegate
+          - target: sandbox
+            image: renkei-sandbox
+          - target: orchestrator
+            image: renkei-orchestrator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve image name and tags
+        id: meta
+        env:
+          NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          if [[ -z "$NAMESPACE" ]]; then
+            echo "::error::Set the DOCKERHUB_USERNAME secret (and DOCKERHUB_TOKEN) to publish images." >&2
+            exit 1
+          fi
+          repo="${NAMESPACE}/${{ matrix.image }}"
+          {
+            echo "tags=${repo}:${VERSION},${repo}:latest,${repo}:${GITHUB_SHA}"
+            echo "commit=$(git rev-parse --short HEAD)"
+            echo "distro_refresh=$(date -u +%Y-%m-%d)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publishing ${repo}:${VERSION}, ${repo}:latest and ${repo}:${GITHUB_SHA}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -675,11 +702,12 @@ jobs:
           build-args: |
             GIT_COMMIT=${{ steps.meta.outputs.commit }}
             GIT_SHA=${{ github.sha }}
-            APP_VERSION=${{ steps.meta.outputs.version }}
+            APP_VERSION=${{ needs.release.outputs.version }}
             DISTRO_REFRESH=${{ steps.meta.outputs.distro_refresh }}
             RENKEI_BUILD_TYPECHECK=off
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.version=${{ needs.release.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,scope=${{ matrix.target }},mode=max

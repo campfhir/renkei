@@ -10,6 +10,7 @@ export default {
   transformIgnorePatterns: ['/node_modules/(?!.*kysely)'],
   moduleNameMapper: {
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../../packages/db/src/testing/index.ts',
     '^@renkei/crypto$': '<rootDir>/../../packages/crypto/src/index.ts',
     '^@renkei/connector-config$': '<rootDir>/../../packages/connector-config/src/index.ts',
     '^@renkei/gates$': '<rootDir>/../../packages/gates/src/index.ts',

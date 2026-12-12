@@ -1,6 +1,6 @@
 /**
- * Saving pipeline variables (PUT /api/code/projects/:id/variables), on the
- * memory store with the host stood in for: who may save, which set a save
+ * Saving pipeline variables (PUT /api/code/projects/:id/variables), on a
+ * test database with the host stood in for: who may save, which set a save
  * names, and — the reason this route has a test of its own — that a value
  * goes to the host and nowhere else: not into the audit log, not into a
  * log line, not back in the answer. What the host is then asked is
@@ -26,7 +26,8 @@ jest.mock('@/lib/code/host-variables', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { grantResourceAccess } from '@/lib/chat/access';
 import { PUT } from './route';
 
@@ -47,9 +48,10 @@ const OWNER = 'owner@example.com';
 const VIEWER = 'viewer@example.com';
 const SECRET = 'tok-never-written-down-9f2c';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: OWNER, roles: ['renkei-user'] });
   grantScopes.mockResolvedValue(['actions:configure', 'pipeline:variable']);
   const applied = {
@@ -60,8 +62,6 @@ beforeEach(() => {
   applyGithubVariables.mockResolvedValue(applied);
   applyBitbucketVariables.mockResolvedValue(applied);
 });
-
-afterEach(() => resetDataStore());
 
 function project(provider: 'github' | 'atlassian-bitbucket' = 'github'): Promise<string> {
   return getDataStore().chatProjects.create({

@@ -1,7 +1,7 @@
 /**
  * Every events-queue handler this worker runs, registered by source and
  * type. index.ts registers them at boot; embedded.ts does the same inside
- * the web server on the in-memory data store.
+ * the browser suite's web servers.
  */
 
 import { registerHandler } from './handlers';

@@ -5,6 +5,7 @@ export default {
   testMatch: ['**/*.test.ts'],
   moduleNameMapper: {
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../../packages/db/src/testing/index.ts',
     '^@renkei/crypto$': '<rootDir>/../../packages/crypto/src/index.ts',
   },
   // kysely's published build is ESM-only and @renkei/db's data store loads

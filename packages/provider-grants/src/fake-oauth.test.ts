@@ -11,32 +11,46 @@ import {
 } from './fake-oauth';
 import { scopesFromAccessToken } from './token-claims';
 
-function withStore<T>(value: string | undefined, run: () => T): T {
-  const before = process.env.RENKEI_DATA_STORE;
-  if (value === undefined) delete process.env.RENKEI_DATA_STORE;
-  else process.env.RENKEI_DATA_STORE = value;
+/** `database`: undefined for a deployment's; 'suite' for the browser suite's own. */
+function withStore<T>(database: 'suite' | 'deployment' | undefined, run: () => T): T {
+  const before = { flag: process.env.RENKEI_E2E, url: process.env.DATABASE_URL };
+  if (database === undefined) {
+    delete process.env.RENKEI_E2E;
+    delete process.env.DATABASE_URL;
+  } else {
+    process.env.RENKEI_E2E = '1';
+    process.env.DATABASE_URL =
+      database === 'suite'
+        ? 'postgres://renkei@127.0.0.1:54329/renkei_e2e_w0'
+        : 'postgres://renkei@db:5432/renkei';
+  }
   try {
     return run();
   } finally {
-    if (before === undefined) delete process.env.RENKEI_DATA_STORE;
-    else process.env.RENKEI_DATA_STORE = before;
+    for (const [key, value] of [
+      ['RENKEI_E2E', before.flag],
+      ['DATABASE_URL', before.url],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 }
 
 describe('the fake OAuth switch', () => {
-  it('is off when the store is Postgres', () => {
+  it("is off on a deployment's database, flag or not", () => {
     withStore(undefined, () => {
       expect(fakeOAuthActive()).toBe(false);
       expect(fakeOAuthFor('zoom')).toBe(false);
     });
-    withStore('postgres', () => {
+    withStore('deployment', () => {
       expect(fakeOAuthActive()).toBe(false);
       expect(fakeOAuthFor('atlassian')).toBe(false);
     });
   });
 
-  it('is on for the in-memory store, except for a remote MCP server', () => {
-    withStore('memory', () => {
+  it("is on for the browser suite's database, except for a remote MCP server", () => {
+    withStore('suite', () => {
       expect(fakeOAuthActive()).toBe(true);
       expect(fakeOAuthFor('github')).toBe(true);
       expect(fakeOAuthFor('mcp:3f1c')).toBe(false);

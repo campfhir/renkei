@@ -5,47 +5,46 @@
  * a constant when there are none, and a database failure reusing the cache
  * rather than thrashing it.
  */
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { fakeDataStore, useTestDataStore } from '@renkei/db/testing';
 import { toolSurfaceVersion } from './surface-version';
 
-afterEach(() => {
-  resetDataStore();
-});
+const db = useTestDataStore();
+
+// The migrations write settings rows (196 locks the high-risk tools) when
+// the database is made, so the rows these tests write are dated after them.
 
 describe('toolSurfaceVersion', () => {
   it('returns the newest timestamp it found', async () => {
-    const store = createMemoryDataStore();
-    await store.seed({
-      settings: [{ key: 'a', value: 1, updated_at: new Date('2026-08-28T23:43:06.647Z') }],
+    await db.seed({
+      settings: [{ key: 'a', value: 1, updated_at: new Date('2099-08-28T23:43:06.647Z') }],
       identities: [
-        { subject: 's1', email: 's1@x.test', updated_at: new Date('2026-08-01T00:00:00Z') },
+        { subject: 's1', email: 's1@x.test', updated_at: new Date('2099-08-01T00:00:00Z') },
       ],
     });
-    registerDataStore(store);
-    await expect(toolSurfaceVersion('s1')).resolves.toBe('20260828234306.647000');
+    await expect(toolSurfaceVersion('s1')).resolves.toBe('20990828234306.647000');
   });
 
   it('moves when one of the caller’s own rows changes, and ignores someone else’s', async () => {
-    const store = createMemoryDataStore();
-    await store.seed({
+    await db.seed({
       identities: [
-        { subject: 's1', email: 's1@x.test', updated_at: new Date('2026-08-01T00:00:00Z') },
-        { subject: 's2', email: 's2@x.test', updated_at: new Date('2026-09-01T00:00:00Z') },
+        { subject: 's1', email: 's1@x.test', updated_at: new Date('2099-08-01T00:00:00Z') },
+        { subject: 's2', email: 's2@x.test', updated_at: new Date('2099-09-01T00:00:00Z') },
       ],
     });
-    registerDataStore(store);
-    await expect(toolSurfaceVersion('s1')).resolves.toBe('20260801000000.000000');
+    await expect(toolSurfaceVersion('s1')).resolves.toBe('20990801000000.000000');
   });
 
   it('is a constant when nothing has a timestamp yet', async () => {
-    registerDataStore(createMemoryDataStore());
+    // A migrated database always has the settings rows above, so the store
+    // answering that it found none is given here.
+    registerDataStore(fakeDataStore({ toolSurface: { version: async () => null } }));
     await expect(toolSurfaceVersion('s1')).resolves.toBe('empty');
   });
 
   it('returns a CONSTANT on failure, so an outage cannot thrash the cache', async () => {
-    const store = createMemoryDataStore();
     registerDataStore({
-      ...store,
+      ...db.store,
       toolSurface: {
         version: async () => {
           throw new Error('connection reset');

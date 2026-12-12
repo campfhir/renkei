@@ -1,8 +1,8 @@
 /**
- * Raising a change, on the memory store: an application's check-in that
- * says something new is queued once, for the worker to tell people and
- * wake agents; the same status again is not; and a change that cannot be
- * queued never costs the check-in.
+ * Raising a change, on a database of the test's own: an application's
+ * check-in that says something new is queued once, for the worker to tell
+ * people and wake agents; the same status again is not; and a change that
+ * cannot be queued never costs the check-in.
  */
 
 const enqueue = jest.fn();
@@ -13,7 +13,8 @@ jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { asRecord } from '@renkei/guards';
 import { raiseChange, settleHealth } from './deployment-changes';
 import { issueHealthToken, recordCheckIn } from './health';
@@ -40,13 +41,17 @@ const record = async () => {
   return found;
 };
 
+const db = useTestDataStore();
+
 beforeEach(async () => {
-  registerDataStore(createMemoryDataStore());
+  // A project's check-ins belong to its row, which the database requires.
+  await db.seed({
+    chat_projects: [{ id: PROJECT, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
+  });
   enqueue.mockReset();
   enqueue.mockResolvedValue({ ok: true, val: 'id' });
   token = (await issueHealthToken(PROJECT, 'production', 'auth0|ada', new Date(AT - MINUTE))).token;
 });
-afterEach(() => resetDataStore());
 
 describe('a check-in', () => {
   it('is a change the first time, and when it says something else', async () => {

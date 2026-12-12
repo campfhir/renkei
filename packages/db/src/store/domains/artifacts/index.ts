@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryArtifacts } from './memory';
 import { postgresArtifacts } from './postgres';
 
-export const artifacts = defineDomain({
-  postgres: postgresArtifacts,
-  memory: memoryArtifacts,
-});
+export const artifacts = defineDomain({ postgres: postgresArtifacts });
 export type * from './types';

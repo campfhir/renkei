@@ -6,7 +6,8 @@
  * production.
  */
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { keyVault } from '@renkei/user-keys';
 import {
   developmentInstanceKeyRefusal,
@@ -17,11 +18,7 @@ import {
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} };
 
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
-});
-
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 const live = async () => getDataStore().userKeys.liveInstances(new Date(Date.now() - 60_000));
 

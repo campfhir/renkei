@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryToolSurface } from './memory';
 import { postgresToolSurface } from './postgres';
 
-export const toolSurface = defineDomain({
-  postgres: postgresToolSurface,
-  memory: memoryToolSurface,
-});
+export const toolSurface = defineDomain({ postgres: postgresToolSurface });
 export type * from './types';

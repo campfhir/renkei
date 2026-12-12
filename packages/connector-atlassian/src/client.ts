@@ -21,7 +21,19 @@ import type { AuthedFetch } from '@renkei/delegate-client';
 import { LaneLimiter, type RequestLane } from '@renkei/rate-limit';
 import { isRecord } from '@renkei/guards';
 
-export const ATLASSIAN_GATEWAY = 'https://api.atlassian.com/ex';
+/**
+ * Atlassian's API gateway, under which every cloud product and the
+ * accessible-resources list sit. `ATLASSIAN_API_BASE_URL` points it at a
+ * stand-in (the browser suite's sandbox stub, e2e/server-env.ts) so a test
+ * server never reaches Atlassian; unset, as in production, it is the
+ * gateway itself. Read once here: every request to the gateway is built
+ * from this or ATLASSIAN_GATEWAY.
+ */
+export const ATLASSIAN_API_BASE_URL =
+  process.env.ATLASSIAN_API_BASE_URL?.replace(/\/+$/, '') || 'https://api.atlassian.com';
+
+/** The products' segment of the gateway: `{ATLASSIAN_GATEWAY}/{jira,confluence}/{cloudId}`. */
+export const ATLASSIAN_GATEWAY = `${ATLASSIAN_API_BASE_URL}/ex`;
 /**
  * Bounds every call out to the gateway — see the identical comment in
  * connector-webex's client.ts. This client backs the worker's content-watch

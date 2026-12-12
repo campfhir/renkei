@@ -1,0 +1,4402 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: a-b actionableItems.archive: archives as the given person 1`] = `
+{
+  "archived": true,
+  "feed": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+}
+`;
+
+exports[`scenarios: a-b actionableItems.archiveOwnDecided: own decided unarchived cards only 1`] = `
+[
+  0,
+  1,
+  0,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+]
+`;
+
+exports[`scenarios: a-b actionableItems.create: an owned info card and a tenant-wide suggestion, readable after 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000101",
+    "agentName": "Triage",
+    "archivedAt": null,
+    "decidedAt": null,
+    "evidence": {},
+    "id": "00000000-0000-4000-8000-000000000020",
+    "kind": "info",
+    "ownerSubject": "ann",
+    "result": null,
+    "runId": null,
+    "source": "mcp",
+    "status": "suggested",
+    "suggestedAction": null,
+    "summary": "All quiet",
+    "title": "Morning",
+  },
+  null,
+  {
+    "agentId": null,
+    "agentName": null,
+    "archivedAt": null,
+    "decidedAt": null,
+    "evidence": {
+      "provider": "webex",
+    },
+    "id": "00000000-0000-4000-8000-000000000021",
+    "kind": "action",
+    "ownerSubject": null,
+    "result": null,
+    "runId": null,
+    "source": "webex",
+    "status": "suggested",
+    "suggestedAction": {
+      "args": {
+        "summary": "x",
+      },
+      "tool": "jira_create_issue",
+    },
+    "summary": "text",
+    "title": "Captured",
+  },
+]
+`;
+
+exports[`scenarios: a-b actionableItems.decide: only a suggested card; dismissing archives it 1`] = `
+{
+  "approved": [
+    "approved",
+    null,
+    true,
+  ],
+  "counts": [
+    1,
+    0,
+    1,
+    0,
+  ],
+  "dismissed": [
+    "dismissed",
+    true,
+    true,
+  ],
+}
+`;
+
+exports[`scenarios: a-b actionableItems.dismissOwn: own suggested cards once; tenant-wide and others’ refused 1`] = `
+[
+  1,
+  0,
+  0,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  "dismissed",
+]
+`;
+
+exports[`scenarios: a-b actionableItems.findVisible: own and tenant-wide only 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000101",
+    "agentName": "Triage",
+    "archivedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "decidedAt": null,
+    "evidence": {
+      "quotes": [
+        1,
+      ],
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "suggestion",
+    "ownerSubject": null,
+    "result": null,
+    "runId": null,
+    "source": "jira",
+    "status": "suggested",
+    "suggestedAction": {
+      "args": {
+        "summary": "s",
+      },
+      "tool": "jira_create_issue",
+    },
+    "summary": "summary 1",
+    "title": "card 1",
+  },
+  "ann",
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: a-b actionableItems.listVisible: narrowed to one status 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b actionableItems.listVisible: tenant-wide and own, newest first, ties by id, paged, archived on request 1`] = `
+[
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "archivedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "decidedAt": null,
+      "evidence": {
+        "quotes": [
+          6,
+        ],
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "kind": "suggestion",
+      "ownerSubject": "ann",
+      "result": null,
+      "runId": null,
+      "source": "jira",
+      "status": "failed",
+      "suggestedAction": null,
+      "summary": "summary 6",
+      "title": "card 6",
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "archivedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "decidedAt": null,
+      "evidence": {
+        "quotes": [
+          2,
+        ],
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "suggestion",
+      "ownerSubject": "ann",
+      "result": null,
+      "runId": null,
+      "source": "jira",
+      "status": "suggested",
+      "suggestedAction": null,
+      "summary": "summary 2",
+      "title": "card 2",
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "archivedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "decidedAt": null,
+      "evidence": {
+        "quotes": [
+          3,
+        ],
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "info",
+      "ownerSubject": null,
+      "result": null,
+      "runId": null,
+      "source": "jira",
+      "status": "suggested",
+      "suggestedAction": null,
+      "summary": "summary 3",
+      "title": "card 3",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000101",
+      "agentName": "Triage",
+      "archivedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "decidedAt": null,
+      "evidence": {
+        "quotes": [
+          1,
+        ],
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "suggestion",
+      "ownerSubject": null,
+      "result": null,
+      "runId": null,
+      "source": "jira",
+      "status": "suggested",
+      "suggestedAction": {
+        "args": {
+          "summary": "s",
+        },
+        "tool": "jira_create_issue",
+      },
+      "summary": "summary 1",
+      "title": "card 1",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b actionableItems.recordOutcome: final status and JSON result 1`] = `
+[
+  "executed",
+  {
+    "issueKey": "A-1",
+    "url": "u",
+  },
+]
+`;
+
+exports[`scenarios: a-b actionableItems.setRelatedEvidence: merged into a suggested card, other keys kept; a decided card is left alone 1`] = `
+{
+  "again": 1,
+  "decided": 0,
+  "missing": 0,
+  "six": {
+    "quotes": [
+      6,
+    ],
+  },
+  "suggested": 1,
+  "two": {
+    "quotes": [
+      2,
+    ],
+    "related": [],
+    "relatedElided": 0,
+  },
+}
+`;
+
+exports[`scenarios: a-b actionableItems.unarchive: visible cards only, counting changes 1`] = `
+[
+  1,
+  0,
+  0,
+  null,
+]
+`;
+
+exports[`scenarios: a-b actionableItems.updateOwnCreated: own MCP-created suggested cards only 1`] = `
+[
+  1,
+  0,
+  0,
+  0,
+  "new",
+  {
+    "a": 1,
+  },
+  "summary 7",
+]
+`;
+
+exports[`scenarios: a-b activityLogs.grantNamesByAccountIds: any provider, ordered; empty asks nothing 1`] = `
+[
+  [
+    {
+      "displayName": "atlassian acct-2",
+      "providerAccountId": "acct-2",
+    },
+    {
+      "displayName": "webex acct-2",
+      "providerAccountId": "acct-2",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b activityLogs.purgeBefore: records at or before the cutoff go with their attributes; later ones stay 1`] = `
+{
+  "afterwards": [
+    "Tool detail",
+    "days later",
+    "signed in",
+  ],
+  "capped": 1,
+  "empty": [],
+  "none": 0,
+  "purged": 3,
+  "rest": 2,
+}
+`;
+
+exports[`scenarios: a-b activityLogs.search: attribute, message, level and timestamp leaves 1`] = `
+[
+  [
+    "2",
+    "1",
+  ],
+  [
+    "3",
+  ],
+  [
+    "5",
+    "4",
+    "3",
+  ],
+  [
+    "2",
+  ],
+  [
+    "4",
+    "1",
+  ],
+  [
+    "2",
+  ],
+  [
+    "2",
+  ],
+  [
+    "3",
+  ],
+  [
+    "3",
+  ],
+  [
+    "2",
+  ],
+  [
+    "2",
+  ],
+  [
+    "2",
+  ],
+  [
+    "4",
+  ],
+  [
+    "5",
+    "4",
+    "3",
+  ],
+  [
+    "5",
+    "1",
+  ],
+  [
+    "3",
+    "2",
+  ],
+  [
+    "5",
+    "4",
+    "3",
+    "1",
+  ],
+  [
+    "3",
+    "2",
+  ],
+  [
+    "5",
+    "4",
+  ],
+  [
+    "5",
+    "4",
+    "3",
+    "2",
+    "1",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: a-b activityLogs.search: secure() values decrypted with a cipher 1`] = `
+[
+  "payload",
+]
+`;
+
+exports[`scenarios: a-b activityLogs.search: window, levels, sort, limit and the parsed rows 1`] = `
+[
+  [
+    {
+      "id": "5",
+      "level": "INFO",
+      "message": "signed in",
+      "meta": {
+        "subject": "ann",
+      },
+      "timestamp": "2026-01-01T00:05:00.000Z",
+    },
+    {
+      "id": "4",
+      "level": "DEBUG",
+      "message": "Tool detail",
+      "meta": {
+        "ok": true,
+      },
+      "timestamp": "2026-01-01T00:04:00.000Z",
+    },
+    {
+      "id": "3",
+      "level": "WARN",
+      "message": "slow_call 100%",
+      "meta": {
+        "accountId": "acct-2",
+        "reason": null,
+        "when": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+      },
+      "timestamp": "2026-01-01T00:03:00.000Z",
+    },
+    {
+      "id": "2",
+      "level": "ERROR",
+      "message": "tool call failed",
+      "meta": {
+        "accountId": "acct-1",
+        "durationMs": 950,
+        "payload": "daolyap",
+        "request": {
+          "body": {
+            "key": "ABC-1",
+            "n": 3,
+          },
+          "list": [
+            1,
+            2,
+          ],
+        },
+        "tool": "create_issue",
+      },
+      "timestamp": "2026-01-01T00:02:00.000Z",
+    },
+    {
+      "id": "1",
+      "level": "INFO",
+      "message": "tool call ok",
+      "meta": {
+        "accountId": "acct-1",
+        "durationMs": 120,
+        "tool": "list_issues",
+      },
+      "timestamp": "2026-01-01T00:01:00.000Z",
+    },
+  ],
+  [
+    "2",
+    "3",
+  ],
+  [
+    "5",
+    "2",
+    "1",
+  ],
+  [
+    "3",
+    "2",
+  ],
+  [
+    "6",
+    "5",
+    "4",
+    "3",
+    "2",
+    "1",
+  ],
+  [
+    "3",
+    "2",
+    "1",
+  ],
+  [
+    "3",
+  ],
+  [
+    "3",
+    "2",
+  ],
+  [
+    "5",
+    "4",
+    "3",
+    "2",
+    "1",
+  ],
+  "refused",
+]
+`;
+
+exports[`scenarios: a-b activityLogs.shippingRegistrations: set, replace, get and delete a shipper 1`] = `
+{
+  "first": {
+    "algo": "ecdh-p256+a256gcm+ecdsa-p256",
+    "clientId": "worker-1",
+    "registeredAt": 1767225600000,
+    "signingKeyJwk": {
+      "crv": "P-256",
+      "kty": "EC",
+      "x": "x1",
+      "y": "y1",
+    },
+  },
+  "replaced": {
+    "algo": "ecdh-p256+a256gcm+ecdsa-p256",
+    "clientId": "worker-1",
+    "registeredAt": 1767225600000,
+    "signingKeyJwk": {
+      "kty": "EC",
+      "x": "x2",
+    },
+  },
+}
+`;
+
+exports[`scenarios: a-b activityLogs.writer: shipped records land with their attributes; below the level is dropped 1`] = `
+[
+  {
+    "id": "1",
+    "level": "INFO",
+    "message": "shipped one",
+    "meta": {
+      "accountId": "acct-1",
+      "application": "worker",
+      "count": 3,
+      "detail": {
+        "a": 1,
+      },
+      "none": null,
+      "ok": true,
+      "version": "1.2.3",
+      "when": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    "timestamp": "2026-01-01T00:01:00.000Z",
+  },
+  {
+    "id": "2",
+    "level": "ERROR",
+    "message": "shipped two",
+    "meta": {
+      "application": "own-app",
+      "version": "1.2.3",
+    },
+    "timestamp": "2026-01-01T00:02:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.connectionPermissions: enabled instances only, by instance id 1`] = `
+[
+  [
+    [
+      "channels.read",
+      "messages.read",
+    ],
+    [],
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.create: defaults filled; a taken name refused with 23505 1`] = `
+{
+  "row": {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://new.test",
+    "caPem": null,
+    "createdAt": null,
+    "enabled": true,
+    "environment": "staging",
+    "id": null,
+    "name": "new",
+    "settings": {
+      "resetPasswordTemplateName": "Std",
+    },
+    "tlsVerify": true,
+    "updatedAt": null,
+  },
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: a-b adManagerInstances.delete: takes its connections with it 1`] = `
+[
+  1,
+  0,
+  null,
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.deleteConnection: own row only, counted 1`] = `
+[
+  1,
+  0,
+  {
+    "encryptedCredentials": "sealed-1-bob",
+    "permissions": [
+      "channels.read",
+    ],
+    "technicianName": "bob-adManager",
+  },
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.get: by id, null when missing 1`] = `
+[
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://adManager3.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": false,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "dev old",
+    "settings": {
+      "a": 1,
+    },
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.getConnection: own connection, null otherwise 1`] = `
+[
+  {
+    "encryptedCredentials": "sealed-1-ann",
+    "permissions": [
+      "channels.read",
+      "messages.read",
+    ],
+    "technicianName": "ann-adManager",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.list: every instance by name 1`] = `
+[
+  {
+    "allowInsecureHttp": true,
+    "baseUrl": "https://adManager2.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "enabled": true,
+    "environment": "dev",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "dev",
+    "settings": {},
+    "tlsVerify": false,
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://adManager3.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": false,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "dev old",
+    "settings": {
+      "a": 1,
+    },
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://adManager5.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "enabled": true,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "name": "other",
+    "settings": {
+      "keep": true,
+      "resetPasswordTemplateName": "Old",
+    },
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://adManager1.test:8443",
+    "caPem": "-----BEGIN CERTIFICATE-----",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "enabled": true,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "prod",
+    "settings": {},
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://adManager4.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "enabled": true,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "test",
+    "settings": {},
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.listWithConnection: enabled instances by name, this person’s connection only 1`] = `
+[
+  [
+    {
+      "connection": {
+        "encryptedCredentials": "sealed-2-ann",
+        "permissions": [],
+        "technicianName": "ann-adManager",
+      },
+      "instance": {
+        "allowInsecureHttp": true,
+        "baseUrl": "https://adManager2.test:8443",
+        "caPem": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "enabled": true,
+        "environment": "dev",
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "dev",
+        "settings": {},
+        "tlsVerify": false,
+        "updatedAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": null,
+      "instance": {
+        "allowInsecureHttp": false,
+        "baseUrl": "https://adManager5.test:8443",
+        "caPem": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:05:00.000Z",
+        },
+        "enabled": true,
+        "environment": "prod",
+        "id": "00000000-0000-4000-8000-000000000005",
+        "name": "other",
+        "settings": {
+          "keep": true,
+          "resetPasswordTemplateName": "Old",
+        },
+        "tlsVerify": true,
+        "updatedAt": {
+          "$date": "2026-01-01T00:05:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": {
+        "encryptedCredentials": "sealed-1-ann",
+        "permissions": [
+          "channels.read",
+          "messages.read",
+        ],
+        "technicianName": "ann-adManager",
+      },
+      "instance": {
+        "allowInsecureHttp": false,
+        "baseUrl": "https://adManager1.test:8443",
+        "caPem": "-----BEGIN CERTIFICATE-----",
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "enabled": true,
+        "environment": "prod",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "prod",
+        "settings": {},
+        "tlsVerify": true,
+        "updatedAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": null,
+      "instance": {
+        "allowInsecureHttp": false,
+        "baseUrl": "https://adManager4.test:8443",
+        "caPem": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+        "enabled": true,
+        "environment": "prod",
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "test",
+        "settings": {},
+        "tlsVerify": true,
+        "updatedAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+      },
+    },
+  ],
+  [
+    [
+      "dev",
+      null,
+    ],
+    [
+      "other",
+      null,
+    ],
+    [
+      "prod",
+      [
+        "channels.read",
+      ],
+    ],
+    [
+      "test",
+      null,
+    ],
+  ],
+  4,
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.update: keeps an unstated CA, clears a null one, refuses a taken name 1`] = `
+{
+  "counts": [
+    1,
+    1,
+    0,
+    1,
+  ],
+  "rows": [
+    [
+      "dev",
+      null,
+      "dev",
+      {},
+    ],
+    [
+      "dev old",
+      null,
+      "prod",
+      {
+        "a": 1,
+      },
+    ],
+    [
+      "new",
+      null,
+      "staging",
+      {
+        "resetPasswordTemplateName": "Std",
+      },
+    ],
+    [
+      "other",
+      null,
+      "staging",
+      {
+        "keep": true,
+      },
+    ],
+    [
+      "prod 2",
+      "-----BEGIN CERTIFICATE-----",
+      "staging",
+      {
+        "resetPasswordTemplateName": "Std",
+      },
+    ],
+  ],
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: a-b adManagerInstances.updateConnectionPermissions: own row only, counted 1`] = `
+[
+  1,
+  0,
+  {
+    "encryptedCredentials": "sealed-2-ann",
+    "permissions": [
+      "x",
+    ],
+    "technicianName": "ann-adManager",
+  },
+]
+`;
+
+exports[`scenarios: a-b adManagerInstances.upsertConnection: inserts, replaces 1`] = `
+{
+  "bob": {
+    "encryptedCredentials": "sealed-1-bob",
+    "permissions": [
+      "channels.read",
+    ],
+    "technicianName": "bob-adManager",
+  },
+  "four": {
+    "encryptedCredentials": "sealed-x",
+    "permissions": [
+      "a",
+      "b",
+    ],
+    "technicianName": "u",
+  },
+  "one": {
+    "encryptedCredentials": "sealed-x",
+    "permissions": [],
+    "technicianName": "u",
+  },
+}
+`;
+
+exports[`scenarios: a-b adminChangeQueue.agentName: the agent’s name, or null 1`] = `
+[
+  "Builder",
+  null,
+]
+`;
+
+exports[`scenarios: a-b adminChangeQueue.operatorSubjects: sessions and tokens holding the role, once each, by subject 1`] = `
+[
+  [
+    "ada",
+    "grace",
+    "zed",
+  ],
+  [
+    "bob",
+    "grace",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b adminChangeQueue.recordNotice: lands unread in the person’s feed 1`] = `
+{
+  "feed": [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira-admin",
+      "entity": "change request",
+      "headline": "A Jira change is waiting",
+      "id": "00000000-0000-4000-8000-ac0000000005",
+      "kind": "change_request",
+      "meta": null,
+      "readAt": null,
+      "refUrl": "/jira-admin/changes/00000000-0000-4000-8000-ac0000000006",
+      "runId": null,
+      "subject": "ada",
+      "tool": null,
+    },
+  ],
+  "unread": 1,
+}
+`;
+
+exports[`scenarios: a-b advisoryLocks.withTryLock: a throw is passed on and the lock still released 1`] = `
+{
+  "after": true,
+  "thrown": "provider exploded",
+}
+`;
+
+exports[`scenarios: a-b advisoryLocks.withTryLock: held while running: the same name skips, another name runs; free again after 1`] = `
+{
+  "again": true,
+  "outer": true,
+  "ran": [
+    "outer",
+    "other",
+    "other namespace",
+    "same:false other:true ns2:true",
+    "again",
+  ],
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.create: queued with nothing answered, the files in order, read back the same 1`] = `
+{
+  "made": {
+    "action": "attach",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000003",
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "now",
+    "dismissed": null,
+    "finished": null,
+    "id": "00000000-0000-4000-8000-3b0000000020",
+    "lastError": null,
+    "mode": "on_demand",
+    "projectId": "00000000-0000-4000-8000-3b0000000090",
+    "results": [],
+    "status": "queued",
+    "subject": "ann",
+    "touched": true,
+  },
+  "readBack": {
+    "action": "attach",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000003",
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "now",
+    "dismissed": null,
+    "finished": null,
+    "id": "00000000-0000-4000-8000-3b0000000020",
+    "lastError": null,
+    "mode": "on_demand",
+    "projectId": "00000000-0000-4000-8000-3b0000000090",
+    "results": [],
+    "status": "queued",
+    "subject": "ann",
+    "touched": true,
+  },
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.dismiss: the owner’s finished job, once; not live, not someone else’s 1`] = `
+{
+  "shown": [
+    "00000000-0000-4000-8000-3b0000000002",
+    "00000000-0000-4000-8000-3b0000000001",
+  ],
+  "wins": [
+    false,
+    true,
+    false,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.finish: a queued or running job ends once; dismissed when asked; the error kept 1`] = `
+{
+  "done": {
+    "action": "delete",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:03:00.000Z",
+    "dismissed": "now",
+    "finished": "now",
+    "id": "00000000-0000-4000-8000-3b0000000002",
+    "lastError": null,
+    "mode": null,
+    "projectId": null,
+    "results": [
+      {
+        "error": null,
+        "filename": "a.md",
+        "id": "00000000-0000-4000-8000-3c0000000001",
+      },
+    ],
+    "status": "done",
+    "subject": "ann",
+    "touched": true,
+  },
+  "failed": {
+    "action": "delete",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:01:00.000Z",
+    "dismissed": null,
+    "finished": "now",
+    "id": "00000000-0000-4000-8000-3b0000000001",
+    "lastError": "The project is gone.",
+    "mode": null,
+    "projectId": null,
+    "results": [],
+    "status": "failed",
+    "subject": "ann",
+    "touched": true,
+  },
+  "shown": [
+    "00000000-0000-4000-8000-3b0000000003",
+    "00000000-0000-4000-8000-3b0000000001",
+  ],
+  "wins": [
+    true,
+    false,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.get: one job whoever owns it, its answers parsed, or null 1`] = `
+[
+  {
+    "action": "attach",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:02:00.000Z",
+    "dismissed": null,
+    "finished": "before",
+    "id": "00000000-0000-4000-8000-3b0000000003",
+    "lastError": null,
+    "mode": "always",
+    "projectId": "00000000-0000-4000-8000-3b0000000090",
+    "results": [
+      {
+        "error": null,
+        "filename": "a.md",
+        "id": "00000000-0000-4000-8000-3c0000000001",
+      },
+      {
+        "error": "No such file",
+        "filename": null,
+        "id": "00000000-0000-4000-8000-3c0000000002",
+      },
+    ],
+    "status": "partial",
+    "subject": "ann",
+    "touched": false,
+  },
+  {
+    "action": "ocr",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:03:00.000Z",
+    "dismissed": null,
+    "finished": null,
+    "id": "00000000-0000-4000-8000-3b0000000005",
+    "lastError": null,
+    "mode": null,
+    "projectId": null,
+    "results": [],
+    "status": "running",
+    "subject": "bob",
+    "touched": false,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.listRunnable: queued and stale running, least recently touched first, bounded 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-3b0000000006",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3b0000000001",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3b0000000002",
+      "status": "running",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3b0000000005",
+      "status": "running",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-3b0000000006",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3b0000000001",
+      "status": "queued",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-3b0000000006",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3b0000000001",
+      "status": "queued",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.listShown: the person’s undismissed jobs, newest first, bounded 1`] = `
+{
+  "ann": [
+    "00000000-0000-4000-8000-3b0000000002",
+    "00000000-0000-4000-8000-3b0000000003",
+    "00000000-0000-4000-8000-3b0000000001",
+  ],
+  "annTwo": [
+    "00000000-0000-4000-8000-3b0000000002",
+    "00000000-0000-4000-8000-3b0000000003",
+  ],
+  "bob": [
+    "00000000-0000-4000-8000-3b0000000005",
+    "00000000-0000-4000-8000-3b0000000006",
+  ],
+  "nobody": [],
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.reclaimStale: a running job untouched for longer than the bound, once 1`] = `
+{
+  "after": {
+    "action": "delete",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:03:00.000Z",
+    "dismissed": null,
+    "finished": null,
+    "id": "00000000-0000-4000-8000-3b0000000002",
+    "lastError": null,
+    "mode": null,
+    "projectId": null,
+    "results": [
+      {
+        "error": null,
+        "filename": "a.md",
+        "id": "00000000-0000-4000-8000-3c0000000001",
+      },
+    ],
+    "status": "running",
+    "subject": "ann",
+    "touched": true,
+  },
+  "wins": [
+    false,
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.recordResults: written while running only, in order, only the three fields 1`] = `
+{
+  "queued": [],
+  "running": {
+    "action": "delete",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:03:00.000Z",
+    "dismissed": null,
+    "finished": null,
+    "id": "00000000-0000-4000-8000-3b0000000002",
+    "lastError": null,
+    "mode": null,
+    "projectId": null,
+    "results": [
+      {
+        "error": null,
+        "filename": "a.md",
+        "id": "00000000-0000-4000-8000-3c0000000001",
+      },
+      {
+        "error": "The file store refused.",
+        "filename": "b.md",
+        "id": "00000000-0000-4000-8000-3c0000000002",
+      },
+    ],
+    "status": "running",
+    "subject": "ann",
+    "touched": true,
+  },
+  "wins": [
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: a-b artifactBulkJobs.startQueued: a queued job, once; a running or finished one not 1`] = `
+{
+  "after": {
+    "action": "delete",
+    "artifactIds": [
+      "00000000-0000-4000-8000-3c0000000001",
+      "00000000-0000-4000-8000-3c0000000002",
+    ],
+    "created": "2026-01-01T00:01:00.000Z",
+    "dismissed": null,
+    "finished": null,
+    "id": "00000000-0000-4000-8000-3b0000000001",
+    "lastError": null,
+    "mode": null,
+    "projectId": null,
+    "results": [],
+    "status": "running",
+    "subject": "ann",
+    "touched": true,
+  },
+  "wins": [
+    true,
+    false,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: a-b artifacts.addReference: attached, or the mode reset in place keeping the row 1`] = `
+[
+  true,
+  "00000000-0000-4000-8000-000000001101",
+  [
+    [
+      "00000000-0000-4000-8000-000000000101",
+      "always",
+    ],
+  ],
+  [
+    {
+      "addedBy": "ann",
+      "mode": "on_demand",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+      "referenceId": "00000000-0000-4000-8000-000000001101",
+    },
+    {
+      "addedBy": "bob",
+      "mode": "on_demand",
+      "projectId": "00000000-0000-4000-8000-000000000103",
+      "referenceId": "00000000-0000-4000-8000-000000001103",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.adoptContent: the target takes the source’s content, loses its digest; the source goes 1`] = `
+[
+  true,
+  {
+    "blobKey": "blob/replacement",
+    "chatId": null,
+    "contentType": "application/pdf",
+    "createdAt": null,
+    "digestStatus": "pending",
+    "extractStatus": "done",
+    "filename": "new.pdf",
+    "id": "00000000-0000-4000-8000-000000001003",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "upload",
+    "ownerSubject": "ann",
+    "sizeBytes": 777,
+    "summary": null,
+    "updatedAt": true,
+  },
+  "sealed-replacement",
+  null,
+  [
+    {
+      "addedBy": "ann",
+      "mode": "always",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+      "referenceId": "00000000-0000-4000-8000-000000001101",
+    },
+    {
+      "addedBy": "bob",
+      "mode": "on_demand",
+      "projectId": "00000000-0000-4000-8000-000000000103",
+      "referenceId": "00000000-0000-4000-8000-000000001103",
+    },
+  ],
+  0,
+  false,
+  false,
+  "chart.png",
+]
+`;
+
+exports[`scenarios: a-b artifacts.alwaysTextLengths: the project's always files, one left out 1`] = `
+[
+  [
+    {
+      "chars": 0,
+      "id": "00000000-0000-4000-8000-000000001003",
+    },
+  ],
+  [
+    {
+      "chars": 13,
+      "id": "00000000-0000-4000-8000-000000001001",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.claimDigest: pending, or running gone stale; once 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+  false,
+  false,
+  [
+    "running",
+    "running",
+    "running",
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.claimOcr: none in flight, or a stale one; once 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+  false,
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "digestStatus": "none",
+    "extractStatus": "none",
+    "filename": "chart.png",
+    "id": "00000000-0000-4000-8000-000000001002",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": {
+      "$date": "2026-01-01T01:40:00.000Z",
+    },
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 200,
+    "summary": null,
+    "updatedAt": {
+      "$date": "2026-01-01T01:40:00.000Z",
+    },
+  },
+  {
+    "$date": "2026-01-01T01:40:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: a-b artifacts.copyDigest: summary and keywords as given, the source’s search terms 1`] = `
+[
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "digestStatus": "done",
+    "extractStatus": "none",
+    "filename": "chart.png",
+    "id": "00000000-0000-4000-8000-000000001002",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [
+      "finance",
+    ],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 200,
+    "summary": "Quarterly budget review",
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001006",
+    "chatId": null,
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "digestStatus": "done",
+    "extractStatus": "none",
+    "filename": "file-6.txt",
+    "id": "00000000-0000-4000-8000-000000001006",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": {
+      "$date": "2026-01-01T00:08:00.000Z",
+    },
+    "ocrMillis": 900,
+    "ocrPages": 3,
+    "ocrStartedAt": {
+      "$date": "2026-01-01T00:07:00.000Z",
+    },
+    "origin": "upload",
+    "ownerSubject": "ann",
+    "sizeBytes": 600,
+    "summary": "no terms",
+    "updatedAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+  },
+  [
+    "00000000-0000-4000-8000-000000001003",
+    "00000000-0000-4000-8000-000000001002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.countExisting: known ids 1`] = `
+[
+  2,
+  0,
+]
+`;
+
+exports[`scenarios: a-b artifacts.create: inserted with its key and statuses 1`] = `
+[
+  {
+    "blobKey": "blob/new",
+    "chatId": "00000000-0000-4000-8000-000000000202",
+    "contentType": "text/plain",
+    "createdAt": null,
+    "digestStatus": "pending",
+    "extractStatus": "done",
+    "filename": "new.txt",
+    "id": "00000000-0000-4000-8000-000000001201",
+    "keyKind": "chat",
+    "keyRef": "00000000-0000-4000-8000-000000000202",
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 12,
+    "summary": null,
+    "updatedAt": true,
+  },
+  {
+    "blobKey": "blob/new",
+    "chatId": "00000000-0000-4000-8000-000000000202",
+    "contentType": "text/plain",
+    "createdAt": null,
+    "digestStatus": "pending",
+    "extractStatus": "done",
+    "filename": "new.txt",
+    "id": "00000000-0000-4000-8000-000000001201",
+    "keyKind": "chat",
+    "keyRef": "00000000-0000-4000-8000-000000000202",
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 12,
+    "summary": null,
+    "updatedAt": true,
+  },
+  "sealed-new",
+  [
+    "00000000-0000-4000-8000-000000001201",
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.delete: the row goes and its references with it; twice is false 1`] = `
+[
+  true,
+  false,
+  null,
+  [],
+  [
+    "00000000-0000-4000-8000-000000001001",
+  ],
+  2,
+]
+`;
+
+exports[`scenarios: a-b artifacts.detachFromChats: chat_id cleared on the named rows only; the rest, and an empty list, untouched 1`] = `
+[
+  2,
+  0,
+  null,
+  "00000000-0000-4000-8000-000000000201",
+  null,
+  "00000000-0000-4000-8000-000000000201",
+  [],
+  6,
+]
+`;
+
+exports[`scenarios: a-b artifacts.findInChat: by id or newest by name, owner's own only 1`] = `
+[
+  "00000000-0000-4000-8000-000000001001",
+  "00000000-0000-4000-8000-000000001007",
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifacts.get: whole record; missing 1`] = `
+[
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001006",
+    "chatId": null,
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "digestStatus": "none",
+    "extractStatus": "none",
+    "filename": "file-6.txt",
+    "id": "00000000-0000-4000-8000-000000001006",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": {
+      "$date": "2026-01-01T00:08:00.000Z",
+    },
+    "ocrMillis": 900,
+    "ocrPages": 3,
+    "ocrStartedAt": {
+      "$date": "2026-01-01T00:07:00.000Z",
+    },
+    "origin": "upload",
+    "ownerSubject": "ann",
+    "sizeBytes": 600,
+    "summary": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifacts.getForProject: held or not 1`] = `
+[
+  "00000000-0000-4000-8000-000000001103",
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifacts.getMany: oldest first, ties by id, unknown left out 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001001",
+    "00000000-0000-4000-8000-000000001006",
+    "00000000-0000-4000-8000-000000001007",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.getText: sealed text or null 1`] = `
+[
+  "sealed-text-é",
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifacts.libraryCount: kinds, project, words in names and digests 1`] = `
+[
+  6,
+  4,
+  1,
+  1,
+  0,
+  2,
+  2,
+  1,
+  1,
+  0,
+]
+`;
+
+exports[`scenarios: a-b artifacts.libraryPosition: owned and shared focus; outside the filter is null 1`] = `
+[
+  4,
+  0,
+  5,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: a-b artifacts.libraryRows: owned first, newest first, ties by id, paged 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001006",
+    "00000000-0000-4000-8000-000000001007",
+    "00000000-0000-4000-8000-000000001003",
+    "00000000-0000-4000-8000-000000001002",
+    "00000000-0000-4000-8000-000000001001",
+    "00000000-0000-4000-8000-000000001004",
+  ],
+  [
+    "00000000-0000-4000-8000-000000001003",
+    "00000000-0000-4000-8000-000000001002",
+  ],
+  [
+    "00000000-0000-4000-8000-000000001001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listBlobsInChats: attachments of the listed chats only, by id; none for an empty list 1`] = `
+[
+  [
+    {
+      "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "id": "00000000-0000-4000-8000-000000001001",
+    },
+    {
+      "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "id": "00000000-0000-4000-8000-000000001002",
+    },
+    {
+      "blobKey": "blob/00000000-0000-4000-8000-000000001007",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "id": "00000000-0000-4000-8000-000000001007",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listByChat: per chat, by origin 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001001",
+    "00000000-0000-4000-8000-000000001002",
+    "00000000-0000-4000-8000-000000001007",
+  ],
+  [
+    "00000000-0000-4000-8000-000000001002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listForProject: in attach order, with the reference 1`] = `
+[
+  [
+    {
+      "addedBy": "ann",
+      "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "contentType": "application/pdf",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "digestStatus": "none",
+      "extractStatus": "none",
+      "filename": "Invoices_March.pdf",
+      "id": "00000000-0000-4000-8000-000000001001",
+      "keyKind": "chat",
+      "keyRef": "00000000-0000-4000-8000-000000000201",
+      "keywords": [],
+      "messageId": null,
+      "mode": "on_demand",
+      "ocrFinishedAt": null,
+      "ocrMillis": null,
+      "ocrPages": null,
+      "ocrStartedAt": null,
+      "origin": "upload",
+      "ownerSubject": "ann",
+      "referenceId": "00000000-0000-4000-8000-000000001102",
+      "sizeBytes": 100,
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "addedBy": "ann",
+      "blobKey": "blob/00000000-0000-4000-8000-000000001003",
+      "chatId": null,
+      "contentType": "text/plain",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "digestStatus": "done",
+      "extractStatus": "none",
+      "filename": "file-3.txt",
+      "id": "00000000-0000-4000-8000-000000001003",
+      "keyKind": "artifact",
+      "keyRef": null,
+      "keywords": [
+        "finance",
+      ],
+      "messageId": null,
+      "mode": "always",
+      "ocrFinishedAt": null,
+      "ocrMillis": null,
+      "ocrPages": null,
+      "ocrStartedAt": null,
+      "origin": "upload",
+      "ownerSubject": "ann",
+      "referenceId": "00000000-0000-4000-8000-000000001101",
+      "sizeBytes": 300,
+      "summary": "Quarterly budget review",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listKeptInChats: referenced, shared or foreign-owned rows of the listed chats only, by id 1`] = `
+[
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "id": "00000000-0000-4000-8000-000000001001",
+      "keyKind": "chat",
+      "ownerSubject": "ann",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "id": "00000000-0000-4000-8000-000000001014",
+      "keyKind": "artifact",
+      "ownerSubject": "bob",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listNeedingOcr: the owner’s needs_ocr rows of the chat and ids, oldest first, ties by id 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001013",
+    "00000000-0000-4000-8000-000000001011",
+    "00000000-0000-4000-8000-000000001012",
+  ],
+  [
+    "00000000-0000-4000-8000-000000001014",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listOwned: newest first, ties by id 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001006",
+    "00000000-0000-4000-8000-000000001007",
+    "00000000-0000-4000-8000-000000001003",
+    "00000000-0000-4000-8000-000000001002",
+    "00000000-0000-4000-8000-000000001001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listReferences: every project holding it 1`] = `
+[
+  [
+    {
+      "addedBy": "ann",
+      "mode": "always",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+      "referenceId": "00000000-0000-4000-8000-000000001101",
+    },
+    {
+      "addedBy": "bob",
+      "mode": "on_demand",
+      "projectId": "00000000-0000-4000-8000-000000000103",
+      "referenceId": "00000000-0000-4000-8000-000000001103",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.listUnsent: unsent rows of the selection with their text, oldest first, ties by id 1`] = `
+[
+  [
+    [
+      "00000000-0000-4000-8000-000000001001",
+      "sealed-text-é",
+    ],
+    [
+      "00000000-0000-4000-8000-000000001013",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001011",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001012",
+      "b",
+    ],
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.ocrSamples: finished runs, unfinished ones first as Postgres orders nulls 1`] = `
+[
+  [
+    {
+      "millis": 50,
+      "sizeBytes": 600,
+    },
+    {
+      "millis": 900,
+      "sizeBytes": 600,
+    },
+  ],
+  [
+    {
+      "millis": 50,
+      "sizeBytes": 600,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.ownedTotals: count and bytes; none 1`] = `
+[
+  {
+    "bytes": 1800,
+    "count": 5,
+  },
+  {
+    "bytes": 0,
+    "count": 0,
+  },
+]
+`;
+
+exports[`scenarios: a-b artifacts.projectsUsing: with names, attach order 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "kind": "chat",
+      "mode": "on_demand",
+      "name": "alpha",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001003",
+      "kind": "chat",
+      "mode": "always",
+      "name": "alpha",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001003",
+      "kind": "chat",
+      "mode": "on_demand",
+      "name": "gamma",
+      "projectId": "00000000-0000-4000-8000-000000000103",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.referenceCounts: held ones only 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "count": 1,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001003",
+      "count": 2,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.removeReference: detached once; the artifact stays 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "addedBy": "ann",
+      "mode": "always",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+      "referenceId": "00000000-0000-4000-8000-000000001101",
+    },
+  ],
+  "00000000-0000-4000-8000-000000001003",
+]
+`;
+
+exports[`scenarios: a-b artifacts.rename: the owner’s row only 1`] = `
+[
+  false,
+  true,
+  false,
+  "bob invoice.csv",
+  "y.png",
+]
+`;
+
+exports[`scenarios: a-b artifacts.setReferenceMode: held: changed; not held: false 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "addedBy": "ann",
+      "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "contentType": "application/pdf",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "digestStatus": "none",
+      "extractStatus": "none",
+      "filename": "Invoices_March.pdf",
+      "id": "00000000-0000-4000-8000-000000001001",
+      "keyKind": "chat",
+      "keyRef": "00000000-0000-4000-8000-000000000201",
+      "keywords": [],
+      "messageId": null,
+      "mode": "always",
+      "ocrFinishedAt": null,
+      "ocrMillis": null,
+      "ocrPages": null,
+      "ocrStartedAt": null,
+      "origin": "upload",
+      "ownerSubject": "ann",
+      "referenceId": "00000000-0000-4000-8000-000000001102",
+      "sizeBytes": 100,
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "addedBy": "ann",
+      "blobKey": "blob/00000000-0000-4000-8000-000000001003",
+      "chatId": null,
+      "contentType": "text/plain",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "digestStatus": "done",
+      "extractStatus": "none",
+      "filename": "file-3.txt",
+      "id": "00000000-0000-4000-8000-000000001003",
+      "keyKind": "artifact",
+      "keyRef": null,
+      "keywords": [
+        "finance",
+      ],
+      "messageId": null,
+      "mode": "always",
+      "ocrFinishedAt": null,
+      "ocrMillis": null,
+      "ocrPages": null,
+      "ocrStartedAt": null,
+      "origin": "upload",
+      "ownerSubject": "ann",
+      "referenceId": "00000000-0000-4000-8000-000000001101",
+      "sizeBytes": 300,
+      "summary": "Quarterly budget review",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.storeDigest: done with search terms, or failed 1`] = `
+[
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "text/plain",
+    "createdAt": null,
+    "digestStatus": "done",
+    "extractStatus": "none",
+    "filename": "chart.png",
+    "id": "00000000-0000-4000-8000-000000001002",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [
+      "chart",
+      "sales",
+    ],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 200,
+    "summary": "A bar chart of sales",
+    "updatedAt": true,
+  },
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "application/pdf",
+    "createdAt": null,
+    "digestStatus": "failed",
+    "extractStatus": "none",
+    "filename": "Invoices_March.pdf",
+    "id": "00000000-0000-4000-8000-000000001001",
+    "keyKind": "chat",
+    "keyRef": "00000000-0000-4000-8000-000000000201",
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "upload",
+    "ownerSubject": "ann",
+    "sizeBytes": 100,
+    "summary": null,
+    "updatedAt": true,
+  },
+  [
+    "00000000-0000-4000-8000-000000001002",
+  ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.textLengths: characters, zero without text 1`] = `
+[
+  [
+    {
+      "chars": 13,
+      "id": "00000000-0000-4000-8000-000000001001",
+    },
+    {
+      "chars": 0,
+      "id": "00000000-0000-4000-8000-000000001002",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b artifacts.transferOwnership: new owner; their own share gone, the rest re-owned, other resources untouched 1`] = `
+[
+  "bob",
+  [
+    [
+      "00000000-0000-4000-8000-000000001402",
+      "cat",
+    ],
+  ],
+  [],
+  [
+    [
+      "00000000-0000-4000-8000-000000001403",
+      "ann",
+    ],
+  ],
+  "ann",
+]
+`;
+
+exports[`scenarios: a-b artifacts.update: only the given fields, updated_at as given or now; missing row false 1`] = `
+[
+  true,
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001001",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "application/pdf",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "digestStatus": "none",
+    "extractStatus": "none",
+    "filename": "Invoices_March.pdf",
+    "id": "00000000-0000-4000-8000-000000001001",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "upload",
+    "ownerSubject": "ann",
+    "sizeBytes": 100,
+    "summary": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+  },
+  "resealed",
+  true,
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001006",
+    "chatId": null,
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "digestStatus": "pending",
+    "extractStatus": "done",
+    "filename": "file-6.txt",
+    "id": "00000000-0000-4000-8000-000000001006",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "ocrMillis": 1234,
+    "ocrPages": 7,
+    "ocrStartedAt": null,
+    "origin": "upload",
+    "ownerSubject": "ann",
+    "sizeBytes": 600,
+    "summary": null,
+    "updatedAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+  },
+  true,
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001002",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "text/plain",
+    "createdAt": null,
+    "digestStatus": "none",
+    "extractStatus": "none",
+    "filename": "chart.png",
+    "id": "00000000-0000-4000-8000-000000001002",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": {
+      "$date": "2026-01-01T01:10:00.000Z",
+    },
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 200,
+    "summary": null,
+    "updatedAt": true,
+  },
+  null,
+  false,
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001004",
+    "chatId": null,
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "digestStatus": "none",
+    "extractStatus": "none",
+    "filename": "bob invoice.csv",
+    "id": "00000000-0000-4000-8000-000000001004",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "upload",
+    "ownerSubject": "bob",
+    "sizeBytes": 400,
+    "summary": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: a-b auditEvents.listPlatformFor: one resource's rows, newest first, ties by id desc; others invisible 1`] = `
+[
+  [
+    {
+      "actorId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "details": null,
+      "eventType": "agent.disabled_by_admin",
+      "id": "00000000-0000-4000-8000-a00000000023",
+      "resourceId": "r1",
+    },
+    {
+      "actorId": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "details": {
+        "n": 1,
+      },
+      "eventType": "agent.enabled_by_admin",
+      "id": "00000000-0000-4000-8000-a00000000022",
+      "resourceId": "r1",
+    },
+    {
+      "actorId": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "details": null,
+      "eventType": "agent.disabled_by_admin",
+      "id": "00000000-0000-4000-8000-a00000000021",
+      "resourceId": "r1",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b auditEvents.listRecent: empty trail 1`] = `[]`;
+
+exports[`scenarios: a-b auditEvents.listRecent: newest first, ties by id desc, actor names joined, bounded 1`] = `
+[
+  [
+    {
+      "action": "settings.updated",
+      "actorDisplayName": null,
+      "actorEmail": null,
+      "actorSubject": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "details": null,
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "targetKind": null,
+      "targetLabel": null,
+    },
+    {
+      "action": "agent.created",
+      "actorDisplayName": null,
+      "actorEmail": "bob@example.test",
+      "actorSubject": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "details": {
+        "byAdmin": true,
+        "n": [
+          1,
+          2,
+        ],
+      },
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "targetKind": "agent",
+      "targetLabel": "Triage",
+    },
+    {
+      "action": "user.signed_out",
+      "actorDisplayName": null,
+      "actorEmail": null,
+      "actorSubject": "ghost",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "details": null,
+      "id": "00000000-0000-4000-8000-a00000000004",
+      "targetKind": null,
+      "targetLabel": null,
+    },
+    {
+      "action": "user.signed_in",
+      "actorDisplayName": "Ann",
+      "actorEmail": "ann@example.test",
+      "actorSubject": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "details": null,
+      "id": "00000000-0000-4000-8000-a00000000001",
+      "targetKind": null,
+      "targetLabel": null,
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-a00000000003",
+    "00000000-0000-4000-8000-a00000000002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b auditEvents.record: appends with details round-tripped 1`] = `
+{
+  "rows": [
+    {
+      "action": "connector.connected",
+      "actorDisplayName": "Ann",
+      "actorEmail": "ann@example.test",
+      "actorSubject": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "details": {
+        "nested": {
+          "ok": true,
+        },
+        "subject": "ann",
+      },
+      "id": "00000000-0000-4000-8000-a00000000009",
+      "targetKind": "connector",
+      "targetLabel": "microsoft",
+    },
+    {
+      "action": "connector.connected",
+      "actorDisplayName": "Ann",
+      "actorEmail": "ann@example.test",
+      "actorSubject": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "details": null,
+      "id": "00000000-0000-4000-8000-a00000000010",
+      "targetKind": null,
+      "targetLabel": null,
+    },
+    {
+      "action": "settings.updated",
+      "actorDisplayName": null,
+      "actorEmail": null,
+      "actorSubject": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "details": null,
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "targetKind": null,
+      "targetLabel": null,
+    },
+  ],
+}
+`;
+
+exports[`scenarios: a-b auditEvents.recordPlatform: appends with details round-tripped 1`] = `
+{
+  "rows": [
+    {
+      "actorId": "ann",
+      "details": {},
+      "eventType": "agent.disabled_by_admin",
+      "id": "00000000-0000-4000-8000-a00000000031",
+      "resourceId": "r1",
+    },
+    {
+      "actorId": null,
+      "details": null,
+      "eventType": "agent.disabled_by_admin",
+      "id": "00000000-0000-4000-8000-a00000000032",
+      "resourceId": "r1",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: a-b batchJobSchedules.advance: only while next run is still the observed one; fired stamped 1`] = `
+{
+  "fired": true,
+  "lost": false,
+  "missing": false,
+  "nextRunAt": {
+    "$date": "2026-06-01T02:00:00.000Z",
+  },
+  "other": null,
+  "won": true,
+}
+`;
+
+exports[`scenarios: a-b batchJobSchedules.calendarDates: dates as stored, the default, missing ids 1`] = `
+[
+  [
+    {
+      "date": "2026-12-25",
+      "label": "Christmas",
+    },
+  ],
+  [],
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.clearError: the error cleared; others keep theirs 1`] = `
+[
+  null,
+  "Other",
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.create: enabled by default; a taken name is refused on its constraint 1`] = `
+{
+  "list": [
+    "alpha",
+    "alpha-old",
+    "beta",
+    "weekly",
+    "zed",
+  ],
+  "made": {
+    "config": {
+      "grouping": {
+        "strategy": "whole-file",
+      },
+      "shareId": "share-2",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000010",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "weekly",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:30:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "06:00",
+          "every": "week",
+          "on": [
+            "mon",
+          ],
+        },
+      ],
+    },
+    "subject": "ann",
+  },
+  "reread": {
+    "config": {
+      "grouping": {
+        "strategy": "whole-file",
+      },
+      "shareId": "share-2",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000010",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "weekly",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:30:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "06:00",
+          "every": "week",
+          "on": [
+            "mon",
+          ],
+        },
+      ],
+    },
+    "subject": "ann",
+  },
+  "taken": {
+    "constraint": "batch_job_schedules_name",
+    "refused": "23505",
+  },
+}
+`;
+
+exports[`scenarios: a-b batchJobSchedules.delete: deletes once; the batches it spawned stay, unlinked 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "$undefined": true,
+  },
+  null,
+  [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000005",
+  ],
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.get: by id, JSON as stored, missing ids 1`] = `
+[
+  {
+    "config": {
+      "path": "/in",
+      "shareId": "share-1",
+    },
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "document-ocr-pipeline",
+    "lastError": "No share",
+    "lastFiredAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "name": "alpha",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:03:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "02:00",
+          "every": "day",
+        },
+      ],
+      "timezone": "UTC",
+    },
+    "subject": "ann",
+  },
+  {
+    "config": [],
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "zed",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:05:00.000Z",
+    },
+    "scheduleConfig": "weird",
+    "subject": "ann",
+  },
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.list: by name under collation, ties by id, own rows only 1`] = `
+[
+  [
+    {
+      "config": {
+        "path": "/in",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "document-ocr-pipeline",
+      "lastError": "No share",
+      "lastFiredAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "name": "alpha",
+      "nextRunAt": {
+        "$date": "2026-01-01T01:03:00.000Z",
+      },
+      "scheduleConfig": {
+        "recurrences": [
+          {
+            "at": "02:00",
+            "every": "day",
+          },
+        ],
+        "timezone": "UTC",
+      },
+      "subject": "ann",
+    },
+    {
+      "config": {
+        "path": "/in",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "enabled": false,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "lastFiredAt": null,
+      "name": "alpha-old",
+      "nextRunAt": null,
+      "scheduleConfig": {
+        "recurrences": [
+          {
+            "at": "02:00",
+            "every": "day",
+          },
+        ],
+        "timezone": "UTC",
+      },
+      "subject": "ann",
+    },
+    {
+      "config": {
+        "path": "/in",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "lastFiredAt": null,
+      "name": "beta",
+      "nextRunAt": {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+      "scheduleConfig": {
+        "recurrences": [
+          {
+            "at": "02:00",
+            "every": "day",
+          },
+        ],
+        "timezone": "UTC",
+      },
+      "subject": "ann",
+    },
+    {
+      "config": [],
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "lastFiredAt": null,
+      "name": "zed",
+      "nextRunAt": {
+        "$date": "2026-01-01T01:05:00.000Z",
+      },
+      "scheduleConfig": "weird",
+      "subject": "ann",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.listDue: enabled and due, anyone’s, soonest first (ties by id); limited; future and off skipped 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000005",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000007",
+  ],
+  {
+    "config": {
+      "path": "/in",
+      "shareId": "share-1",
+    },
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "beta",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:01:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "02:00",
+          "every": "day",
+        },
+      ],
+      "timezone": "UTC",
+    },
+    "subject": "ann",
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.recordError: the message recorded; disable turns it off, otherwise left on 1`] = `
+[
+  {
+    "enabled": false,
+    "lastError": "Malformed",
+  },
+  {
+    "enabled": true,
+    "lastError": "Share gone",
+  },
+  {
+    "enabled": true,
+    "lastError": "No share",
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobSchedules.update: only the given fields change; a taken name is refused; missing is undefined 1`] = `
+[
+  {
+    "config": {
+      "path": "/in",
+      "shareId": "share-1",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "alpha-old",
+    "nextRunAt": {
+      "$date": "2026-01-01T02:00:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "02:00",
+          "every": "day",
+        },
+      ],
+      "timezone": "UTC",
+    },
+    "subject": "ann",
+  },
+  {
+    "config": {
+      "path": "/x",
+      "shareId": "share-3",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "beta renamed",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:01:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [],
+      "timezone": "Asia/Tokyo",
+    },
+    "subject": "ann",
+  },
+  {
+    "config": {
+      "path": "/in",
+      "shareId": "share-1",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "document-ocr-pipeline",
+    "lastError": "No share",
+    "lastFiredAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "name": "alpha",
+    "nextRunAt": null,
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "02:00",
+          "every": "day",
+        },
+      ],
+      "timezone": "UTC",
+    },
+    "subject": "ann",
+  },
+  {
+    "config": {
+      "path": "/in",
+      "shareId": "share-1",
+    },
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "lastFiredAt": null,
+    "name": "bob nightly",
+    "nextRunAt": {
+      "$date": "2026-01-01T01:04:00.000Z",
+    },
+    "scheduleConfig": {
+      "recurrences": [
+        {
+          "at": "02:00",
+          "every": "day",
+        },
+      ],
+      "timezone": "UTC",
+    },
+    "subject": "bob",
+  },
+  {
+    "constraint": "batch_job_schedules_name",
+    "refused": "23505",
+  },
+  {
+    "$undefined": true,
+  },
+  [
+    [
+      "alpha",
+      true,
+    ],
+    [
+      "alpha-old",
+      true,
+    ],
+    [
+      "beta renamed",
+      true,
+    ],
+    [
+      "zed",
+      true,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: a-b batchJobs.activate: running with a total, skipped added, unguarded 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/4",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 4",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 2,
+    "started": false,
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": 5,
+  },
+  {
+    "config": {
+      "path": "/in/4",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 4",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 3,
+    "started": false,
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": 6,
+  },
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.addCounts: counters add up across calls 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/7",
+      "shareId": "share-1",
+    },
+    "failed": 1,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000007",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 7",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 2,
+    "total": 3,
+  },
+  {
+    "config": {
+      "path": "/in/7",
+      "shareId": "share-1",
+    },
+    "failed": 3,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000007",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 7",
+    "scheduleId": null,
+    "skipped": 3,
+    "started": false,
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 2,
+    "total": 3,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "config": {
+      "path": "/in/6",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000006",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 6",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "running",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": 1,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.beginDiscovery: only a queued batch is claimed, once 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/3",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 3",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": true,
+    "status": "discovering",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "config": {
+      "path": "/in/3",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 3",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": true,
+    "status": "discovering",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.claimItem: only a pending item is claimed, once 1`] = `
+[
+  {
+    "batchId": "00000000-0000-4000-8000-000000000002",
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000012",
+    "payload": {
+      "documentKey": "doc-12",
+    },
+    "result": null,
+    "status": "processing",
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.completeEmpty: total becomes skipped, counter added to; terminal ones stay 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/4",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 4",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 3,
+    "started": false,
+    "status": "succeeded",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": 3,
+  },
+  {
+    "config": {
+      "path": "/in/3",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 3",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "succeeded",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": 0,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "config": {
+      "path": "/in/4",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 4",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 3,
+    "started": false,
+    "status": "succeeded",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": 3,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.create: defaults, a schedule link, and refusals 1`] = `
+{
+  "generatedHasId": true,
+  "generatedSchedule": null,
+  "made": {
+    "config": {
+      "grouping": {
+        "strategy": "whole-file",
+      },
+      "shareId": "share-2",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000020",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Fresh",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 0,
+    "started": false,
+    "status": "queued",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+  "reread": {
+    "config": {
+      "grouping": {
+        "strategy": "whole-file",
+      },
+      "shareId": "share-2",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000020",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Fresh",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 0,
+    "started": false,
+    "status": "queued",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+}
+`;
+
+exports[`scenarios: a-b batchJobs.fail: any live status fails once; terminal ones stay 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/4",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "document-ocr-pipeline",
+    "lastError": "worker restarted mid-discovery",
+    "name": "Batch 4",
+    "scheduleId": "00000000-0000-4000-8000-000000000900",
+    "skipped": 0,
+    "started": false,
+    "status": "failed",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "config": {
+      "path": "/in/3",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "document-ocr-pipeline",
+    "lastError": "queued one",
+    "name": "Batch 3",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "failed",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "config": {
+      "path": "/in/1",
+      "shareId": "share-1",
+    },
+    "failed": 0,
+    "finished": false,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 1",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "succeeded",
+    "subject": "ann",
+    "succeeded": 2,
+    "total": 2,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.findProcessedByPath: rows at these paths on this share, by path 1`] = `
+[
+  [
+    {
+      "contentHash": "hash-a",
+      "modifiedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "path": "/in/a.pdf",
+      "size": 10,
+    },
+    {
+      "contentHash": "hash-b",
+      "modifiedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "path": "/in/b.pdf",
+      "size": 20,
+    },
+  ],
+  [
+    {
+      "contentHash": "hash-c",
+      "modifiedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "path": "/in/a.pdf",
+      "size": 40,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b batchJobs.findProcessedHashes: known hashes on this share only, sorted 1`] = `
+[
+  [
+    "hash-a",
+    "hash-b",
+    "hash-c",
+  ],
+  [
+    "hash-c",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b batchJobs.finishRunning: only a running batch flips, and only once 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/7",
+      "shareId": "share-1",
+    },
+    "failed": 1,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000007",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 7",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "partial",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 3,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "$undefined": true,
+  },
+  {
+    "config": {
+      "path": "/in/7",
+      "shareId": "share-1",
+    },
+    "failed": 1,
+    "finished": true,
+    "id": "00000000-0000-4000-8000-000000000007",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 7",
+    "scheduleId": null,
+    "skipped": 0,
+    "started": false,
+    "status": "partial",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 3,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.get: by id, config as stored, missing ids 1`] = `
+[
+  {
+    "config": {
+      "path": "/in/1",
+      "shareId": "share-1",
+    },
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "failed": 0,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 1",
+    "scheduleId": null,
+    "skipped": 0,
+    "startedAt": null,
+    "status": "succeeded",
+    "subject": "ann",
+    "succeeded": 2,
+    "total": 2,
+  },
+  {
+    "config": [],
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "failed": 0,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "kind": "document-ocr-pipeline",
+    "lastError": "boom",
+    "name": "Batch 5",
+    "scheduleId": null,
+    "skipped": 0,
+    "startedAt": null,
+    "status": "failed",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+  {
+    "config": {
+      "path": "/in/6",
+      "shareId": "share-1",
+    },
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "failed": 0,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000006",
+    "kind": "document-ocr-pipeline",
+    "lastError": null,
+    "name": "Batch 6",
+    "scheduleId": null,
+    "skipped": 0,
+    "startedAt": null,
+    "status": "running",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": 1,
+  },
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.getItem: by id, payload and result as stored 1`] = `
+[
+  {
+    "batchId": "00000000-0000-4000-8000-000000000002",
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000011",
+    "payload": {
+      "documentKey": "doc-11",
+    },
+    "result": {
+      "sandboxFileId": "f-1",
+    },
+    "status": "succeeded",
+  },
+  {
+    "batchId": "00000000-0000-4000-8000-000000000002",
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000014",
+    "payload": {
+      "documentKey": "doc-14",
+    },
+    "result": {
+      "reason": "already-processed",
+    },
+    "status": "skipped",
+  },
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: a-b batchJobs.insertItem: pending by default, a skipped one with its result, refusals 1`] = `
+{
+  "generated": {
+    "batchId": "00000000-0000-4000-8000-000000000003",
+    "error": null,
+    "id": 36,
+    "payload": {},
+    "result": null,
+    "status": "pending",
+  },
+  "listed": 3,
+  "pending": {
+    "batchId": "00000000-0000-4000-8000-000000000003",
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000030",
+    "payload": {
+      "documentKey": "a",
+      "files": [
+        "/in/a.pdf",
+      ],
+    },
+    "result": null,
+    "status": "pending",
+  },
+  "skipped": {
+    "batchId": "00000000-0000-4000-8000-000000000003",
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000031",
+    "payload": {
+      "documentKey": "b",
+    },
+    "result": {
+      "reason": "already-processed",
+      "skipped": true,
+    },
+    "status": "skipped",
+  },
+}
+`;
+
+exports[`scenarios: a-b batchJobs.list: newest first, ties by id, filtered and bounded, own rows only 1`] = `
+{
+  "all": [
+    {
+      "config": {
+        "path": "/in/8",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000008",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "name": "Batch 8",
+      "scheduleId": null,
+      "skipped": 0,
+      "startedAt": null,
+      "status": "canceled",
+      "subject": "ann",
+      "succeeded": 0,
+      "total": null,
+    },
+    {
+      "config": {
+        "path": "/in/7",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "failed": 1,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000007",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "name": "Batch 7",
+      "scheduleId": null,
+      "skipped": 0,
+      "startedAt": null,
+      "status": "running",
+      "subject": "ann",
+      "succeeded": 1,
+      "total": 3,
+    },
+    {
+      "config": {
+        "path": "/in/4",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "name": "Batch 4",
+      "scheduleId": "00000000-0000-4000-8000-000000000900",
+      "skipped": 0,
+      "startedAt": null,
+      "status": "discovering",
+      "subject": "ann",
+      "succeeded": 0,
+      "total": null,
+    },
+    {
+      "config": {
+        "path": "/in/2",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "name": "Batch 2",
+      "scheduleId": "00000000-0000-4000-8000-000000000900",
+      "skipped": 0,
+      "startedAt": null,
+      "status": "running",
+      "subject": "ann",
+      "succeeded": 1,
+      "total": 4,
+    },
+    {
+      "config": {
+        "path": "/in/3",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "name": "Batch 3",
+      "scheduleId": null,
+      "skipped": 0,
+      "startedAt": null,
+      "status": "queued",
+      "subject": "ann",
+      "succeeded": 0,
+      "total": null,
+    },
+    {
+      "config": [],
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "document-ocr-pipeline",
+      "lastError": "boom",
+      "name": "Batch 5",
+      "scheduleId": null,
+      "skipped": 0,
+      "startedAt": null,
+      "status": "failed",
+      "subject": "ann",
+      "succeeded": 0,
+      "total": null,
+    },
+    {
+      "config": {
+        "path": "/in/1",
+        "shareId": "share-1",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "document-ocr-pipeline",
+      "lastError": null,
+      "name": "Batch 1",
+      "scheduleId": null,
+      "skipped": 0,
+      "startedAt": null,
+      "status": "succeeded",
+      "subject": "ann",
+      "succeeded": 2,
+      "total": 2,
+    },
+  ],
+  "bob": [
+    "00000000-0000-4000-8000-000000000006",
+  ],
+  "bySchedule": [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  "limited": [
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  "noMatch": [],
+  "nobody": [],
+  "running": [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  "scheduleAndStatus": [
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  "zeroLimit": [
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+}
+`;
+
+exports[`scenarios: a-b batchJobs.listItems: oldest first, ties by id, filtered and bounded, one batch only 1`] = `
+{
+  "all": [
+    {
+      "batchId": "00000000-0000-4000-8000-000000000002",
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000011",
+      "payload": {
+        "documentKey": "doc-11",
+      },
+      "result": {
+        "sandboxFileId": "f-1",
+      },
+      "status": "succeeded",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-000000000002",
+      "error": "OCR failed",
+      "id": "00000000-0000-4000-8000-000000000013",
+      "payload": {
+        "documentKey": "doc-13",
+      },
+      "result": null,
+      "status": "failed",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-000000000002",
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000014",
+      "payload": {
+        "documentKey": "doc-14",
+      },
+      "result": {
+        "reason": "already-processed",
+      },
+      "status": "skipped",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-000000000002",
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000012",
+      "payload": {
+        "documentKey": "doc-12",
+      },
+      "result": null,
+      "status": "pending",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-000000000002",
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000015",
+      "payload": {
+        "documentKey": "doc-15",
+      },
+      "result": null,
+      "status": "processing",
+    },
+  ],
+  "empty": [],
+  "failed": [
+    "00000000-0000-4000-8000-000000000013",
+  ],
+  "limited": [
+    "00000000-0000-4000-8000-000000000011",
+    "00000000-0000-4000-8000-000000000013",
+  ],
+  "missing": [],
+  "other": [
+    "00000000-0000-4000-8000-000000000016",
+  ],
+  "pendingLimited": [
+    "00000000-0000-4000-8000-000000000012",
+  ],
+}
+`;
+
+exports[`scenarios: a-b batchJobs.recordProcessedFiles: new hashes inserted, a known hash follows its moved file 1`] = `
+[
+  [
+    {
+      "contentHash": "hash-a",
+      "modifiedAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "path": "/in/moved.pdf",
+      "size": 11,
+    },
+    {
+      "contentHash": "hash-new",
+      "modifiedAt": null,
+      "path": "/in/new.pdf",
+      "size": 5,
+    },
+  ],
+  [
+    "hash-a",
+    "hash-new",
+  ],
+]
+`;
+
+exports[`scenarios: a-b batchJobs.setItemOutcome: overwrites status, result and error 1`] = `
+[
+  {
+    "batchId": "00000000-0000-4000-8000-000000000002",
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000015",
+    "payload": {
+      "documentKey": "doc-15",
+    },
+    "result": {
+      "pages": [
+        1,
+        2,
+      ],
+      "sandboxFileId": "f-9",
+    },
+    "status": "succeeded",
+  },
+  {
+    "batchId": "00000000-0000-4000-8000-000000000002",
+    "error": "worker restarted mid-item",
+    "id": "00000000-0000-4000-8000-000000000011",
+    "payload": {
+      "documentKey": "doc-11",
+    },
+    "result": null,
+    "status": "failed",
+  },
+]
+`;
+
+exports[`scenarios: a-b briefings.advance: only the sweep that saw it still due moves it on 1`] = `
+{
+  "first": true,
+  "off": true,
+  "rows": [
+    {
+      "content": "uenc1:briefing-ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "generatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "lastError": "the model was unavailable",
+      "nextRunAt": {
+        "$date": "2026-01-01T06:40:00.000Z",
+      },
+      "runningSince": null,
+      "subject": "ann",
+    },
+    {
+      "content": "uenc1:briefing-bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "generatedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "lastError": null,
+      "nextRunAt": null,
+      "runningSince": null,
+      "subject": "bob",
+    },
+  ],
+  "second": false,
+}
+`;
+
+exports[`scenarios: a-b briefings.deleteDigestsExcept: only the named connectors stay, for that person alone 1`] = `
+{
+  "all": 1,
+  "ann": [
+    {
+      "connector": "jira",
+      "content": "uenc1:ann-jira",
+      "generatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+  "bob": [],
+  "some": 2,
+}
+`;
+
+exports[`scenarios: a-b briefings.enroll: a newcomer gets a row; someone who has one keeps theirs 1`] = `
+{
+  "ann": false,
+  "dan": true,
+  "rows": [
+    {
+      "content": null,
+      "generatedAt": null,
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+      "runningSince": null,
+      "subject": "dan",
+    },
+    {
+      "content": "uenc1:briefing-ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "generatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "lastError": "the model was unavailable",
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "runningSince": null,
+      "subject": "ann",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: a-b briefings.fail: the old briefing stands, with the reason 1`] = `
+{
+  "content": "uenc1:briefing-bob",
+  "createdAt": {
+    "$date": "2026-01-01T00:01:00.000Z",
+  },
+  "generatedAt": {
+    "$date": "2026-01-01T00:10:00.000Z",
+  },
+  "lastError": "no model is configured",
+  "nextRunAt": {
+    "$date": "2026-01-01T00:40:00.000Z",
+  },
+  "runningSince": null,
+  "subject": "bob",
+}
+`;
+
+exports[`scenarios: a-b briefings.get: a person's briefing, or nothing 1`] = `
+[
+  {
+    "content": "uenc1:briefing-ann",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "generatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "lastError": "the model was unavailable",
+    "nextRunAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "runningSince": null,
+    "subject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: a-b briefings.listDigests: one person's digests, by connector 1`] = `
+[
+  [
+    {
+      "connector": "github",
+      "content": "uenc1:ann-github",
+      "generatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "connector": "jira",
+      "content": "uenc1:ann-jira",
+      "generatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "connector": "microsoft",
+      "content": "uenc1:ann-microsoft",
+      "generatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: a-b briefings.listDue: what is due, longest overdue first; turned off is never due 1`] = `
+[
+  [],
+  [
+    {
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "nextRunAt": {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: a-b briefings.listUnenrolled: the people with no row yet, by subject, up to the limit 1`] = `
+[
+  [
+    "dan",
+    "eve",
+  ],
+  [
+    "dan",
+  ],
+]
+`;
+
+exports[`scenarios: a-b briefings.save: the new briefing replaces the old and clears what was in hand or wrong 1`] = `
+{
+  "content": "uenc1:new",
+  "createdAt": {
+    "$date": "2026-01-01T00:01:00.000Z",
+  },
+  "generatedAt": {
+    "$date": "2026-01-01T00:33:00.000Z",
+  },
+  "lastError": null,
+  "nextRunAt": {
+    "$date": "2026-01-01T00:30:00.000Z",
+  },
+  "runningSince": null,
+  "subject": "ann",
+}
+`;
+
+exports[`scenarios: a-b briefings.saveDigest: a new connector is added and a known one replaced 1`] = `
+[
+  [
+    {
+      "connector": "jira",
+      "content": "uenc1:newer",
+      "generatedAt": {
+        "$date": "2026-01-01T00:45:00.000Z",
+      },
+      "subject": "bob",
+    },
+    {
+      "connector": "teams",
+      "content": "uenc1:teams",
+      "generatedAt": {
+        "$date": "2026-01-01T00:46:00.000Z",
+      },
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "connector": "github",
+      "content": "uenc1:ann-github",
+      "generatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "connector": "jira",
+      "content": "uenc1:ann-jira",
+      "generatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subject": "ann",
+    },
+    {
+      "connector": "microsoft",
+      "content": "uenc1:ann-microsoft",
+      "generatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: a-b briefings.schedule: sets the next time, off included, and makes the row when there is none 1`] = `
+[
+  {
+    "content": "uenc1:briefing-ann",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "generatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "lastError": "the model was unavailable",
+    "nextRunAt": null,
+    "runningSince": null,
+    "subject": "ann",
+  },
+  {
+    "content": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "generatedAt": null,
+    "lastError": null,
+    "nextRunAt": {
+      "$date": "2026-01-01T01:10:00.000Z",
+    },
+    "runningSince": null,
+    "subject": "cat",
+  },
+  {
+    "content": null,
+    "generatedAt": null,
+    "lastError": null,
+    "nextRunAt": {
+      "$date": "2026-01-01T01:20:00.000Z",
+    },
+    "runningSince": null,
+    "subject": "dan",
+  },
+]
+`;
+
+exports[`scenarios: a-b briefings.start: marks one in hand and leaves the last briefing as it was 1`] = `
+[
+  {
+    "content": "uenc1:briefing-ann",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "generatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "lastError": "the model was unavailable",
+    "nextRunAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "runningSince": {
+      "$date": "2026-01-01T00:31:00.000Z",
+    },
+    "subject": "ann",
+  },
+  {
+    "content": "uenc1:briefing-bob",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "generatedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "lastError": null,
+    "nextRunAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "runningSince": null,
+    "subject": "bob",
+  },
+]
+`;

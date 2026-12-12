@@ -11,7 +11,8 @@ jest.mock('@renkei/settings', () => ({
 }));
 jest.mock('next/headers', () => ({ cookies: jest.fn() }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getSessionById } from './session';
 
 const { getOrgSettings: mockGetOrgSettings } = jest.requireMock<{ getOrgSettings: jest.Mock }>(
@@ -28,11 +29,13 @@ interface SessionFixture {
   lastUsedAt: Date;
 }
 
-/** A memory data store holding this one session, recording what was deleted and touched. */
+const db = useTestDataStore();
+
+/** The test's store holding this session too, recording what was deleted and touched. */
 async function stubStore(row: SessionFixture) {
   const deleted: string[] = [];
   const touched: Date[] = [];
-  const store = createMemoryDataStore();
+  const store = db.store;
   await store.sessions.create(row);
   await store.sessions.touch(row.id, row.lastUsedAt);
   registerDataStore({
@@ -61,10 +64,6 @@ function sessionRow(lastUsedAgoMs: number): SessionFixture {
     lastUsedAt: new Date(Date.now() - lastUsedAgoMs),
   };
 }
-
-afterAll(() => {
-  resetDataStore();
-});
 
 describe('getSessionById idle timeout', () => {
   beforeEach(() => {
@@ -100,9 +99,10 @@ describe('getSessionById idle timeout', () => {
     mockGetOrgSettings.mockResolvedValue({ ok: false, err: 'DB_ERROR' });
     await stubStore(sessionRow(2 * HOUR));
     expect(await getSessionById(SESSION_ID)).not.toBeNull();
-    const { deleted } = await stubStore(sessionRow(13 * HOUR));
-    expect(await getSessionById(SESSION_ID)).toBeNull();
-    expect(deleted).toEqual([SESSION_ID]);
+    const idle = '5e5510a1-0000-4000-8000-000000000002';
+    const { deleted } = await stubStore({ ...sessionRow(13 * HOUR), id: idle });
+    expect(await getSessionById(idle)).toBeNull();
+    expect(deleted).toEqual([idle]);
   });
 
   it('still ends a session past its absolute expiry regardless of use', async () => {

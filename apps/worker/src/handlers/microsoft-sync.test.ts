@@ -25,12 +25,7 @@ jest.mock('../domain-events', () => ({
 }));
 
 import { ok } from '@campfhir/safe-functions/helpers';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { runSubscriptionSync } from './microsoft-sync';
 import { authedFetch } from '@renkei/delegate-client';
 import type { MicrosoftAccess } from './microsoft-access';
@@ -52,11 +47,11 @@ const {
 const ROW_ID = '00000000-0000-4000-8000-000000000001';
 const TODO_ROW_ID = '00000000-0000-4000-8000-000000000002';
 
-/** The memory store holding the subscription rows a round writes its cursor to. */
-let store: MemoryDataStore;
+/** The test's database, holding the subscription rows a round writes its cursor to. */
+const db = useTestDataStore();
 
 async function seedRows(): Promise<void> {
-  await store.seed({
+  await db.seed({
     webhook_subscriptions: [
       {
         id: ROW_ID,
@@ -82,7 +77,7 @@ async function seedRows(): Promise<void> {
 }
 
 function storedRows() {
-  return store.webhookSubscriptions.listSyncStates('microsoft', 'acct-1');
+  return db.store.webhookSubscriptions.listSyncStates('microsoft', 'acct-1');
 }
 
 function access(): MicrosoftAccess {
@@ -118,14 +113,8 @@ function messageEntry(over: Record<string, unknown> = {}): Record<string, unknow
   };
 }
 
-afterEach(() => {
-  resetDataStore();
-});
-
 beforeEach(async () => {
   jest.resetAllMocks();
-  store = createMemoryDataStore();
-  registerDataStore(store);
   await seedRows();
   mockPublishDomainEvent.mockResolvedValue(undefined);
   mockSubjectForMicrosoftAccount.mockResolvedValue('subject-alice');

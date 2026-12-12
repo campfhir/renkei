@@ -1,5 +1,5 @@
 import type { Scenario } from '../../domain';
-import type { NewRow } from '../../memory/tables';
+import type { NewRow } from '../../rows';
 import type { DataStore } from '../../types';
 import type { JiraChangeRecord } from './types';
 
@@ -46,7 +46,7 @@ const fixture = {
   ],
 };
 
-/** A record without the times "now" stamped, which the two stores' clocks cannot agree on. */
+/** A record without the times "now" stamped, which differ from run to run. */
 function settled(change: JiraChangeRecord | null) {
   if (!change) return null;
   const { updatedAt, appliedAt, cancelledAt, approvedAt, ...rest } = change;

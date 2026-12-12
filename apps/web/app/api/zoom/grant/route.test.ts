@@ -2,7 +2,7 @@
  * DELETE /api/zoom/grant — what the Zoom card's "Yes, disconnect" sends.
  * Whose grant goes is the session's, never a parameter; the meetings
  * indexed from that host go with it; a delegate that cannot delete answers
- * the refusal the card shows. On the memory store, the delegate and the
+ * the refusal the card shows. On a test database, the delegate and the
  * knowledge purge stubbed at their clients. (The control's confirm / keep
  * states are disconnect-control.model.test.ts's.)
  */
@@ -14,7 +14,8 @@ jest.mock('@renkei/delegate-client', () => ({ delegateGrants: jest.fn() }));
 jest.mock('@renkei/knowledge', () => ({ deleteObjectChunks: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DELETE } from './route';
 
 const { getSessionFromRequest: mockSession } = jest.requireMock<{
@@ -54,16 +55,15 @@ async function connect(subject: string, accountId: string): Promise<void> {
 const disconnect = () =>
   DELETE(new NextRequest('http://test.local/api/zoom/grant', { method: 'DELETE' }));
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   revoke.mockResolvedValue({ ok: true, val: { revokedAtProvider: true } });
   delegateGrants.mockReturnValue({ revoke });
   deleteObjectChunks.mockResolvedValue({ ok: true, val: 0 });
 });
-
-afterEach(() => resetDataStore());
 
 describe('DELETE /api/zoom/grant', () => {
   it('refuses someone not signed in', async () => {

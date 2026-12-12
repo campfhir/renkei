@@ -21,8 +21,8 @@
  * nothing (artifacts-card.model.test.ts); OCR's offer, progress and
  * estimate (artifact-ocr-panel.model.test.ts); sharing to use, never to
  * edit (share-modal.model.test.ts); and the composer's chooser
- * (composer.model.test.ts). What the server answers is tested on the
- * memory store: a filter, a search by name or digest, pages of 25 and a
+ * (composer.model.test.ts). What the server answers is tested on
+ * Postgres: a filter, a search by name or digest, pages of 25 and a
  * link opening to its page (lib/chat/artifact-library-query.test.ts),
  * and the delete impact and taking a shared file off one's list
  * (app/api/chat/artifacts/[artifactId]/impact/route.test.ts).
@@ -49,12 +49,13 @@ import { LLM_STUB_PICTURE, SANDBOX_STUB_URL } from './constants';
 import { createPerson, type Person } from './support/person';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Staging turns on org-wide switches (summaries, OCR, the default model).
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
-/** The memory server's local blob store (playwright.config.ts), unless pointed elsewhere. */
+/** The suite's server's local blob store (playwright.config.ts), unless pointed elsewhere. */
 const BLOBS =
   (process.env.BLOB_STORE_PROVIDER ?? 'local') === 'local'
     ? (process.env.BLOB_STORE_LOCAL_DIR ?? path.join(RESULTS, 'blobs'))
@@ -324,7 +325,7 @@ async function stage(
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

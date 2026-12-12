@@ -18,7 +18,7 @@
  * what the save route stores and that GET never shows the secret are
  * app/api/admin/connectors/atlassian-admin/route.test.ts.
  *
- * Nothing here reaches Atlassian: on the in-memory app the consent is the
+ * Nothing here reaches Atlassian: on the suite's app the consent is the
  * app's own fake OAuth (packages/provider-grants/src/fake-oauth.ts), whose
  * code carries the request Atlassian would have been sent (read with
  * `fakeConsentRequest`); the delegate trades it for a fake token set, and
@@ -26,9 +26,10 @@
  *
  * The connector configs are organization-wide (one row each for the whole
  * server): the flow runs once, in desktop-light, with the dark theme as an
- * `emulateMedia` screenshot. The Jira Administration ceiling it narrows is
- * put back afterwards; both registrations are left on, since the Jira
- * administration specs beside this one connect through them.
+ * `emulateMedia` screenshot in a review run (`E2E_SCREENS`). The Jira
+ * Administration ceiling it narrows is put back afterwards; both
+ * registrations are left on, since the Jira administration specs beside
+ * this one connect through them.
  *
  * Pinned Chromium; "mobile" is a resized viewport, per AGENTS.md.
  */
@@ -44,6 +45,7 @@ import {
   withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -51,7 +53,7 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -125,9 +127,11 @@ test('jira administration: register the app, connect with narrowed classic scope
     await panel.getByRole('checkbox', { name: /Space components, versions and screens/ }).uncheck();
     await expect(connect).not.toHaveAttribute('href', /manage%3Ajira-project/);
     await shot(page, testInfo, 'jira-admin-02-narrowed');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await shot(page, testInfo, 'jira-admin-02-narrowed-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    if (SCREENS) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await shot(page, testInfo, 'jira-admin-02-narrowed-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
 
     // The authorize route turns the narrowed choice into Atlassian's consent
     // request — read with redirects off, from the fake consent's code.

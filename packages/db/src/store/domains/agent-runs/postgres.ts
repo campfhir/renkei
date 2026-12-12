@@ -463,8 +463,8 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
         .executeTakeFirst();
       return row ? { error: row.error } : null;
     },
-    async optimizationEvidence({ ownerSubject, agentId, days, maxFailures, maxTools }) {
-      const since = sql<Date>`NOW() - MAKE_INTERVAL(days => ${days})`;
+    async optimizationEvidence({ ownerSubject, agentId, days, maxFailures, maxTools, now }) {
+      const since = sql<Date>`${now}::timestamptz - MAKE_INTERVAL(days => ${days})`;
       const [failureRows, statRow, toolRows] = await Promise.all([
         db()
           .selectFrom('agent_run_log')

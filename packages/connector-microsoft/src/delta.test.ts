@@ -19,6 +19,34 @@ function fakeAuth() {
   return Object.assign(send, { grantKey: 'grant-1' });
 }
 
+/**
+ * Graph calls go through the process-wide rate limiter (fetch.ts), whose
+ * token buckets refill on the clock: past their burst, every page here
+ * would wait real time. The file runs on Jest's fake timers instead, and
+ * `settle` moves the fake clock from one timer to the next until a call is
+ * done, so the limiter still paces the calls, only not in real time.
+ */
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+async function settle<T>(work: Promise<T>): Promise<T> {
+  let done = false;
+  work.then(
+    () => {
+      done = true;
+    },
+    () => {
+      done = true;
+    }
+  );
+  while (!done) await jest.advanceTimersToNextTimerAsync();
+  return work;
+}
+
 let auth: ReturnType<typeof fakeAuth>;
 
 beforeEach(() => {
@@ -97,7 +125,7 @@ describe('runDeltaRound', () => {
         })
       );
 
-    const result = await runDeltaRound(auth, "/me/mailFolders('inbox')/messages/delta");
+    const result = await settle(runDeltaRound(auth, "/me/mailFolders('inbox')/messages/delta"));
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -123,7 +151,7 @@ describe('runDeltaRound', () => {
         jsonResponse(200, { value: [], '@odata.deltaLink': `${GRAPH_BASE_URL}/delta?d=1` })
       );
 
-    await runDeltaRound(auth, '/me/calendarView/delta?startDateTime=a&endDateTime=b');
+    await settle(runDeltaRound(auth, '/me/calendarView/delta?startDateTime=a&endDateTime=b'));
 
     for (const [, init] of fetchMock.mock.calls) {
       const prefer = new Headers(init?.headers).get('Prefer') ?? '';
@@ -137,7 +165,7 @@ describe('runDeltaRound', () => {
   it('returns null for both links when Graph produces neither', async () => {
     auth.mockResolvedValue(jsonResponse(200, { value: [] }));
 
-    const result = await runDeltaRound(auth, '/me/messages/delta');
+    const result = await settle(runDeltaRound(auth, '/me/messages/delta'));
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -155,7 +183,7 @@ describe('runDeltaRound', () => {
       })
     );
 
-    const result = await runDeltaRound(auth, '/me/messages/delta');
+    const result = await settle(runDeltaRound(auth, '/me/messages/delta'));
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -166,7 +194,7 @@ describe('runDeltaRound', () => {
       expect(result.val.items).toHaveLength(50);
     }
     expect(fetchMock).toHaveBeenCalledTimes(50);
-  }, 15_000); // take several real seconds at 5/sec, past Jest's default 5000ms. // TokenBucket, not mocked) — 50 real page fetches past a 5-request burst // graphRequest is rate-limited for real here (client.ts's module-level
+  });
 
   it('honours a caller-supplied page cap, so one big library cannot hog a sweep', async () => {
     const fetchMock = auth.mockImplementation(async () =>
@@ -176,7 +204,7 @@ describe('runDeltaRound', () => {
       })
     );
 
-    const result = await runDeltaRound(auth, '/drives/d1/root/delta', { maxPages: 3 });
+    const result = await settle(runDeltaRound(auth, '/drives/d1/root/delta', { maxPages: 3 }));
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     if (result.ok) {
@@ -191,7 +219,7 @@ describe('runDeltaRound', () => {
     // and this test is about the failure that reaches the caller.
     auth.mockResolvedValue(jsonResponse(500, {}));
 
-    const result = await runDeltaRound(auth, '/me/messages/delta');
+    const result = await settle(runDeltaRound(auth, '/me/messages/delta'));
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('GRAPH_API_ERROR');

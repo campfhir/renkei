@@ -21,12 +21,8 @@ jest.mock('@renkei/knowledge', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import type { DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -46,15 +42,15 @@ interface RunSeed {
   finished_at?: Date | null;
 }
 
-/** A memory store holding one reindex run (or none), registered as the data store. */
-async function storeWith(run?: RunSeed): Promise<MemoryDataStore> {
-  const store = createMemoryDataStore();
-  if (run) await store.seed({ knowledge_reindex_runs: [{ id: RUN, ...run }] });
-  registerDataStore(store);
-  return store;
+const db = useTestDataStore();
+
+/** The test's data store, holding one reindex run (or none). */
+async function storeWith(run?: RunSeed): Promise<DataStore> {
+  if (run) await db.seed({ knowledge_reindex_runs: [{ id: RUN, ...run }] });
+  return db.store;
 }
 
-const theRun = (store: MemoryDataStore, kind: string) => store.knowledgeReindexRuns.find(RUN, kind);
+const theRun = (store: DataStore, kind: string) => store.knowledgeReindexRuns.find(RUN, kind);
 
 function reqOf(body: unknown): NextRequest {
   return new NextRequest(
@@ -66,8 +62,6 @@ function reqOf(body: unknown): NextRequest {
 }
 
 let mockEnqueue: jest.Mock;
-
-afterEach(() => resetDataStore());
 
 beforeEach(() => {
   jest.clearAllMocks();

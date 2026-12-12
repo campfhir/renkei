@@ -1,0 +1,4861 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: s salesforceChanges.cancel: pending only; scoped to the subject unless none is given; with or without a note 1`] = `
+{
+  "rows": [
+    {
+      "agentId": null,
+      "applied": false,
+      "appliedBy": null,
+      "approved": false,
+      "approvedBy": null,
+      "cancelled": true,
+      "connectorKey": "prod",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000002",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 2,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "cancelled",
+      "step": null,
+      "subject": "ann",
+      "title": "change 2",
+      "touched": true,
+      "validation": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-5f0000000090",
+      "applied": false,
+      "appliedBy": null,
+      "approved": false,
+      "approvedBy": null,
+      "cancelled": true,
+      "connectorKey": "uat",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000005",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "request",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 5,
+      },
+      "reason": null,
+      "resolution": "Not now",
+      "results": null,
+      "status": "cancelled",
+      "step": null,
+      "subject": "bob",
+      "title": "change 5",
+      "touched": true,
+      "validation": null,
+    },
+    "cancelled",
+  ],
+  "wins": [
+    false,
+    true,
+    true,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.claim: only the owner, only pending and unexpired, only once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "connectorKey": "prod",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000002",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 2,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "applying",
+    "step": null,
+    "subject": "ann",
+    "title": "change 2",
+    "touched": true,
+    "validation": null,
+  },
+  "wins": [
+    false,
+    false,
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.closeAsProposed: a pending request of the kind, once, with the resolution 1`] = `
+{
+  "after": {
+    "agentId": "00000000-0000-4000-8000-5f0000000090",
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": true,
+    "connectorKey": "uat",
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000005",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "request",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 5,
+    },
+    "reason": null,
+    "resolution": "Built as 00000000-0000-4000-8000-5f0000000002.",
+    "results": null,
+    "status": "cancelled",
+    "step": null,
+    "subject": "bob",
+    "title": "change 5",
+    "touched": true,
+    "validation": null,
+  },
+  "wins": [
+    false,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.countPendingByConnector: pending and unexpired, per connector, by key; everyone or one person 1`] = `
+[
+  [
+    {
+      "connectorKey": "prod",
+      "count": 1,
+    },
+    {
+      "connectorKey": "uat",
+      "count": 2,
+    },
+  ],
+  [
+    {
+      "connectorKey": "prod",
+      "count": 1,
+    },
+    {
+      "connectorKey": "uat",
+      "count": 1,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s salesforceChanges.create: pending, expiring ttl hours after it was made, JSON kept 1`] = `
+{
+  "hours": 24,
+  "listed": 1,
+  "readBack": "Site Visit: add Outcome",
+  "rest": {
+    "agentId": null,
+    "appliedAt": null,
+    "appliedBy": null,
+    "approvedAt": null,
+    "approvedBy": null,
+    "cancelledAt": null,
+    "connectorKey": "uat",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "list": [
+        1,
+        "two",
+      ],
+    },
+    "reason": "outcomes",
+    "resolution": null,
+    "results": null,
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "Site Visit: add Outcome",
+    "validation": null,
+  },
+  "sameTimes": true,
+}
+`;
+
+exports[`scenarios: s salesforceChanges.finish: ends an applying request once, clearing the step 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": true,
+    "appliedBy": "op",
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "connectorKey": "uat",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000007",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 7,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": {
+      "operations": [
+        {
+          "label": "Deploy",
+          "outcome": "done",
+        },
+      ],
+    },
+    "status": "applied",
+    "step": null,
+    "subject": "bob",
+    "title": "change 7",
+    "touched": true,
+    "validation": null,
+  },
+  "wins": [
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.get: by id, scoped to a subject when given 1`] = `
+[
+  {
+    "agentId": null,
+    "appliedAt": null,
+    "appliedBy": null,
+    "approvedAt": null,
+    "approvedBy": null,
+    "cancelledAt": null,
+    "connectorKey": "uat",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000001",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 1,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "change 1",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "validation": {
+      "deployId": "0Af1",
+      "done": true,
+    },
+  },
+  {
+    "agentId": null,
+    "appliedAt": null,
+    "appliedBy": null,
+    "approvedAt": null,
+    "approvedBy": null,
+    "cancelledAt": null,
+    "connectorKey": "uat",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000001",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 1,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "change 1",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "validation": {
+      "deployId": "0Af1",
+      "done": true,
+    },
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: s salesforceChanges.list: newest first, ties by id, bounded and filtered 1`] = `
+[
+  [
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "uat",
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000007",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 7,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "applying",
+      "step": "Deploying",
+      "subject": "bob",
+      "title": "change 7",
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "validation": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-5f0000000090",
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "uat",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000005",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "request",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 5,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "pending",
+      "step": null,
+      "subject": "bob",
+      "title": "change 5",
+      "updatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "validation": null,
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": "op",
+      "cancelledAt": null,
+      "connectorKey": "prod",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000006",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 6,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "queued",
+      "step": "Waiting to start",
+      "subject": "bob",
+      "title": "change 6",
+      "updatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "validation": null,
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "prod",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000002",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 2,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "pending",
+      "step": null,
+      "subject": "ann",
+      "title": "change 2",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "validation": null,
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "prod",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000004",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 4,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": {
+        "operations": [],
+      },
+      "status": "applied",
+      "step": null,
+      "subject": "ann",
+      "title": "change 4",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "validation": null,
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "uat",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2020-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000003",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 3,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "pending",
+      "step": null,
+      "subject": "ann",
+      "title": "change 3",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "validation": null,
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "uat",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000001",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 1,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "pending",
+      "step": null,
+      "subject": "ann",
+      "title": "change 1",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "validation": {
+        "deployId": "0Af1",
+        "done": true,
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "connectorKey": "prod",
+      "createdAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-5f0000000008",
+      "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+      "kind": "fields",
+      "orgId": "00D000000000062EAA",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 8,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "status": "queued",
+      "step": null,
+      "subject": "cat",
+      "title": "change 8",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "validation": null,
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-5f0000000007",
+    "00000000-0000-4000-8000-5f0000000005",
+    "00000000-0000-4000-8000-5f0000000006",
+  ],
+  [
+    "00000000-0000-4000-8000-5f0000000002",
+    "00000000-0000-4000-8000-5f0000000004",
+    "00000000-0000-4000-8000-5f0000000003",
+    "00000000-0000-4000-8000-5f0000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-5f0000000002",
+    "00000000-0000-4000-8000-5f0000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-5f0000000003",
+    "00000000-0000-4000-8000-5f0000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s salesforceChanges.listRunnable: queued and stale applying, least recently touched first, bounded 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-5f0000000008",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-5f0000000006",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-5f0000000007",
+      "status": "applying",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-5f0000000008",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-5f0000000006",
+      "status": "queued",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-5f0000000008",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-5f0000000006",
+      "status": "queued",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s salesforceChanges.queue: pending, unexpired, not of the excepted kind; once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": true,
+    "approvedBy": "op",
+    "cancelled": false,
+    "connectorKey": "prod",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000002",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 2,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "queued",
+    "step": "Waiting to start",
+    "subject": "ann",
+    "title": "change 2",
+    "touched": true,
+    "validation": null,
+  },
+  "wins": [
+    false,
+    false,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.reclaimStale: an applying request untouched for longer than the bound, once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "connectorKey": "uat",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000007",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 7,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "applying",
+    "step": "Deploying",
+    "subject": "bob",
+    "title": "change 7",
+    "touched": true,
+    "validation": null,
+  },
+  "wins": [
+    false,
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.recordDeployStarted: only on an applying request 1`] = `
+[
+  {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "connectorKey": "uat",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000007",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 7,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": {
+      "deployId": "0Af7",
+      "operations": [],
+    },
+    "status": "applying",
+    "step": "Deploying",
+    "subject": "bob",
+    "title": "change 7",
+    "touched": true,
+    "validation": null,
+  },
+  {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "connectorKey": "prod",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000002",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 2,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "change 2",
+    "touched": false,
+    "validation": null,
+  },
+]
+`;
+
+exports[`scenarios: s salesforceChanges.setStep: queued or applying only 1`] = `
+{
+  "steps": [
+    "Halfway",
+    "Nearly",
+    null,
+  ],
+  "wins": [
+    true,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceChanges.setValidation: replaces the validation 1`] = `
+[
+  {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "connectorKey": "prod",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000002",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 2,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "change 2",
+    "touched": true,
+    "validation": {
+      "checkedAt": "x",
+      "error": "nope",
+    },
+  },
+  {
+    "deployId": "0Af1",
+    "done": true,
+  },
+]
+`;
+
+exports[`scenarios: s salesforceChanges.startQueued: queued only, once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": "op",
+    "cancelled": false,
+    "connectorKey": "prod",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-5f0000000006",
+    "instanceUrl": "https://acme--uat.sandbox.my.salesforce.com",
+    "kind": "fields",
+    "orgId": "00D000000000062EAA",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 6,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "status": "applying",
+    "step": "Starting",
+    "subject": "bob",
+    "title": "change 6",
+    "touched": true,
+    "validation": null,
+  },
+  "wins": [
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s salesforceGrants.listConnections: one person’s grants for one provider, by account, metadata as stored 1`] = `
+[
+  [
+    {
+      "displayName": "ann at 00D1/005a",
+      "metadata": {},
+      "providerAccountId": "00D1/005a",
+      "requestedScopes": [],
+    },
+    {
+      "displayName": "ann at 00D2/005b",
+      "metadata": {
+        "connector": "uat",
+        "instanceUrl": "https://uat.example",
+        "n": [
+          1,
+        ],
+      },
+      "providerAccountId": "00D2/005b",
+      "requestedScopes": [
+        "api",
+        "refresh_token",
+      ],
+    },
+  ],
+  [
+    {
+      "displayName": "ann at 00D1/005c",
+      "metadata": {},
+      "providerAccountId": "00D1/005c",
+      "requestedScopes": [
+        "api",
+      ],
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxArchives.get: a scope’s archive, one larger than an int4 included; nothing for a scope without one 1`] = `
+[
+  {
+    "blobKey": "sandbox-archives/a/one.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "routeKey": "ann",
+    "sandboxId": "00000000-0000-4000-8000-000000000011",
+    "sizeBytes": 1024,
+  },
+  {
+    "blobKey": "sandbox-archives/b/two.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "routeKey": "agent:a1",
+    "sandboxId": "00000000-0000-4000-8000-000000000012",
+    "sizeBytes": 5000000000,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxArchives.listOlderThan: strictly before the cut, oldest first then by scope, capped 1`] = `
+[
+  [],
+  [
+    {
+      "blobKey": "sandbox-archives/b/two.tar.zst",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "routeKey": "agent:a1",
+      "sandboxId": "00000000-0000-4000-8000-000000000012",
+      "sizeBytes": 5000000000,
+    },
+  ],
+  [
+    {
+      "blobKey": "sandbox-archives/b/two.tar.zst",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "routeKey": "agent:a1",
+      "sandboxId": "00000000-0000-4000-8000-000000000012",
+      "sizeBytes": 5000000000,
+    },
+    {
+      "blobKey": "sandbox-archives/a/one.tar.zst",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "routeKey": "ann",
+      "sandboxId": "00000000-0000-4000-8000-000000000011",
+      "sizeBytes": 1024,
+    },
+    {
+      "blobKey": "sandbox-archives/c/three.tar.zst",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "routeKey": "code-project:p1",
+      "sandboxId": "00000000-0000-4000-8000-000000000013",
+      "sizeBytes": 0,
+    },
+  ],
+  [
+    {
+      "blobKey": "sandbox-archives/b/two.tar.zst",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "routeKey": "agent:a1",
+      "sandboxId": "00000000-0000-4000-8000-000000000012",
+      "sizeBytes": 5000000000,
+    },
+    {
+      "blobKey": "sandbox-archives/a/one.tar.zst",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "routeKey": "ann",
+      "sandboxId": "00000000-0000-4000-8000-000000000011",
+      "sizeBytes": 1024,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxArchives.put: the first archive of a scope replaces nothing; the next replaces it and answers the one it replaced 1`] = `
+[
+  null,
+  {
+    "blobKey": "sandbox-archives/a/one.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "routeKey": "ann",
+    "sandboxId": "00000000-0000-4000-8000-000000000011",
+    "sizeBytes": 1024,
+  },
+  {
+    "blobKey": "sandbox-archives/d/four.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "routeKey": "bob",
+    "sandboxId": "00000000-0000-4000-8000-000000000014",
+    "sizeBytes": 7,
+  },
+  {
+    "blobKey": "sandbox-archives/a/five.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:21:00.000Z",
+    },
+    "routeKey": "ann",
+    "sandboxId": "00000000-0000-4000-8000-000000000014",
+    "sizeBytes": 2048,
+  },
+]
+`;
+
+exports[`scenarios: s sandboxArchives.remove: answers what was there, once 1`] = `
+[
+  {
+    "blobKey": "sandbox-archives/a/one.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "routeKey": "ann",
+    "sandboxId": "00000000-0000-4000-8000-000000000011",
+    "sizeBytes": 1024,
+  },
+  null,
+  null,
+  {
+    "blobKey": "sandbox-archives/b/two.tar.zst",
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "routeKey": "agent:a1",
+    "sandboxId": "00000000-0000-4000-8000-000000000012",
+    "sizeBytes": 5000000000,
+  },
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.create: queued, JSON kept, read back by the subject only 1`] = `
+[
+  {
+    "error": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000009",
+    "pagesDone": 0,
+    "pagesFailed": 0,
+    "queue": [
+      {
+        "depth": 0,
+        "url": "https://hl7.example/x",
+      },
+    ],
+    "recipe": {
+      "maxPages": 5,
+      "origin": "https://hl7.example",
+      "pattern": "/Segments/*",
+      "urls": [
+        "https://hl7.example/x",
+      ],
+    },
+    "recipeName": "new",
+    "status": "queued",
+    "subject": "ann",
+  },
+  null,
+  {
+    "maxPages": 5,
+    "origin": "https://hl7.example",
+    "pattern": "/Segments/*",
+    "urls": [
+      "https://hl7.example/x",
+    ],
+  },
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.extend: a new recipe, requeued, error cleared 1`] = `
+{
+  "createdAt": {
+    "$date": "2026-01-01T00:03:00.000Z",
+  },
+  "error": null,
+  "finishedAt": {
+    "$date": "2026-01-01T00:41:00.000Z",
+  },
+  "id": "00000000-0000-4000-8000-000000000003",
+  "pagesDone": 3,
+  "pagesFailed": 0,
+  "queue": [
+    {
+      "depth": 0,
+      "url": "https://hl7.example/3",
+    },
+  ],
+  "recipe": {
+    "maxPages": 50,
+    "origin": "https://hl7.example",
+    "pattern": "/Segments/*",
+  },
+  "recipeName": null,
+  "status": "queued",
+  "subject": "ann",
+  "updatedAt": {
+    "$date": "2026-01-01T00:42:00.000Z",
+  },
+}
+`;
+
+exports[`scenarios: s sandboxCrawls.get: the subject’s own only 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "pagesDone": 1,
+    "pagesFailed": 0,
+    "queue": [
+      {
+        "depth": 0,
+        "url": "https://hl7.example/1",
+      },
+    ],
+    "recipe": {
+      "maxPages": 5,
+      "origin": "https://hl7.example",
+      "pattern": "/Segments/*",
+    },
+    "recipeName": "segments",
+    "status": "running",
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.getById: across subjects 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "error": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "pagesDone": 4,
+    "pagesFailed": 0,
+    "queue": [
+      {
+        "depth": 0,
+        "url": "https://hl7.example/4",
+      },
+    ],
+    "recipe": {
+      "maxPages": 5,
+      "origin": "https://hl7.example",
+      "pattern": "/Segments/*",
+    },
+    "recipeName": null,
+    "status": "queued",
+    "subject": "bob",
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.list: newest first, ties by id, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.pages: by seq then url, paged, filtered, the subject’s crawl only 1`] = `
+[
+  [
+    {
+      "content": "crawl1.c",
+      "depth": 0,
+      "error": null,
+      "seq": 1,
+      "status": "ok",
+      "tableCount": 0,
+      "textChars": 8,
+      "title": "title https://hl7.example/c",
+      "url": "https://hl7.example/c",
+    },
+    {
+      "content": null,
+      "depth": 0,
+      "error": "Could not load the page",
+      "seq": 2,
+      "status": "failed",
+      "tableCount": 0,
+      "textChars": 0,
+      "title": null,
+      "url": "https://hl7.example/a",
+    },
+    {
+      "content": "crawl1.b",
+      "depth": 0,
+      "error": null,
+      "seq": 2,
+      "status": "ok",
+      "tableCount": 0,
+      "textChars": 8,
+      "title": "title https://hl7.example/b",
+      "url": "https://hl7.example/b",
+    },
+  ],
+  [
+    {
+      "content": null,
+      "depth": 0,
+      "error": "Could not load the page",
+      "seq": 2,
+      "status": "failed",
+      "tableCount": 0,
+      "textChars": 0,
+      "title": null,
+      "url": "https://hl7.example/a",
+    },
+  ],
+  [
+    {
+      "content": "crawl1.c",
+      "depth": 0,
+      "error": null,
+      "seq": 1,
+      "status": "ok",
+      "tableCount": 0,
+      "textChars": 8,
+      "title": "title https://hl7.example/c",
+      "url": "https://hl7.example/c",
+    },
+  ],
+  [
+    {
+      "content": "crawl1.c",
+      "depth": 0,
+      "error": null,
+      "seq": 1,
+      "status": "ok",
+      "tableCount": 0,
+      "textChars": 8,
+      "title": "title https://hl7.example/c",
+      "url": "https://hl7.example/c",
+    },
+    {
+      "content": null,
+      "depth": 0,
+      "error": "Could not load the page",
+      "seq": 2,
+      "status": "failed",
+      "tableCount": 0,
+      "textChars": 0,
+      "title": null,
+      "url": "https://hl7.example/a",
+    },
+    {
+      "content": "crawl1.b",
+      "depth": 0,
+      "error": null,
+      "seq": 2,
+      "status": "ok",
+      "tableCount": 0,
+      "textChars": 8,
+      "title": "title https://hl7.example/b",
+      "url": "https://hl7.example/b",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.progress: queue and counts after a page 1`] = `
+{
+  "createdAt": {
+    "$date": "2026-01-01T00:01:00.000Z",
+  },
+  "error": null,
+  "finishedAt": null,
+  "id": "00000000-0000-4000-8000-000000000001",
+  "pagesDone": 7,
+  "pagesFailed": 2,
+  "queue": [],
+  "recipe": {
+    "maxPages": 5,
+    "origin": "https://hl7.example",
+    "pattern": "/Segments/*",
+  },
+  "recipeName": "segments",
+  "status": "running",
+  "subject": "ann",
+  "updatedAt": {
+    "$date": "2026-01-01T00:40:00.000Z",
+  },
+}
+`;
+
+exports[`scenarios: s sandboxCrawls.putPage: a new URL inserts, a revisit replaces 1`] = `
+[
+  {
+    "content": "crawl1.c",
+    "depth": 0,
+    "error": null,
+    "seq": 1,
+    "status": "ok",
+    "tableCount": 0,
+    "textChars": 8,
+    "title": "title https://hl7.example/c",
+    "url": "https://hl7.example/c",
+  },
+  {
+    "content": "crawl1.a",
+    "depth": 0,
+    "error": null,
+    "seq": 2,
+    "status": "ok",
+    "tableCount": 2,
+    "textChars": 8,
+    "title": "A",
+    "url": "https://hl7.example/a",
+  },
+  {
+    "content": "crawl1.b",
+    "depth": 0,
+    "error": null,
+    "seq": 2,
+    "status": "ok",
+    "tableCount": 0,
+    "textChars": 8,
+    "title": "title https://hl7.example/b",
+    "url": "https://hl7.example/b",
+  },
+  {
+    "content": "crawl1.d",
+    "depth": 1,
+    "error": null,
+    "seq": 3,
+    "status": "ok",
+    "tableCount": 1,
+    "textChars": 4,
+    "title": "D",
+    "url": "https://hl7.example/d",
+  },
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.recipe: by name, the subject’s own only 1`] = `
+[
+  {
+    "lastCrawlId": "00000000-0000-4000-8000-000000000003",
+    "name": "Fields",
+    "recipe": {
+      "maxPages": 9,
+      "origin": "https://hl7.example",
+      "pattern": "/Segments/*",
+    },
+    "updatedAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.recipes: most recently saved first, ties by name 1`] = `
+[
+  [
+    {
+      "lastCrawlId": "00000000-0000-4000-8000-000000000003",
+      "name": "Fields",
+      "recipe": {
+        "maxPages": 9,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+    {
+      "lastCrawlId": "00000000-0000-4000-8000-000000000001",
+      "name": "segments",
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.releaseStale: queued or running, untouched since the cutoff 1`] = `
+[
+  2,
+  [
+    [
+      "00000000-0000-4000-8000-000000000002",
+      "queued",
+      null,
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000003",
+      "completed",
+      null,
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "stopped",
+      "interrupted",
+      {
+        "$date": "2026-01-01T01:10:00.000Z",
+      },
+    ],
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000000004",
+      "stopped",
+      {
+        "$date": "2026-01-01T01:10:00.000Z",
+      },
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.saveRecipe: a new name inserts, a held one replaces 1`] = `
+[
+  [
+    {
+      "lastCrawlId": "00000000-0000-4000-8000-000000000002",
+      "name": "new",
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+    },
+    {
+      "lastCrawlId": null,
+      "name": "segments",
+      "recipe": {
+        "maxPages": 2,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+    },
+    {
+      "lastCrawlId": "00000000-0000-4000-8000-000000000003",
+      "name": "Fields",
+      "recipe": {
+        "maxPages": 9,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "lastCrawlId": null,
+      "name": "segments",
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.sweepExpired: expired crawls go with their pages 1`] = `
+[
+  1,
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  3,
+  [],
+  [
+    {
+      "lastCrawlId": null,
+      "name": "Fields",
+      "recipe": {
+        "maxPages": 9,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+    {
+      "lastCrawlId": null,
+      "name": "segments",
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.transition: only from the states given 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "pagesDone": 2,
+      "pagesFailed": 0,
+      "queue": [
+        {
+          "depth": 0,
+          "url": "https://hl7.example/2",
+        },
+      ],
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "recipeName": null,
+      "status": "running",
+      "subject": "ann",
+      "updatedAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "pagesDone": 3,
+      "pagesFailed": 0,
+      "queue": [
+        {
+          "depth": 0,
+          "url": "https://hl7.example/3",
+        },
+      ],
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "recipeName": null,
+      "status": "completed",
+      "subject": "ann",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": "boom",
+      "finishedAt": {
+        "$date": "2026-01-01T00:32:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "pagesDone": 1,
+      "pagesFailed": 0,
+      "queue": [
+        {
+          "depth": 0,
+          "url": "https://hl7.example/1",
+        },
+      ],
+      "recipe": {
+        "maxPages": 5,
+        "origin": "https://hl7.example",
+        "pattern": "/Segments/*",
+      },
+      "recipeName": "segments",
+      "status": "failed",
+      "subject": "ann",
+      "updatedAt": {
+        "$date": "2026-01-01T00:32:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxCrawls.visitedUrls: sorted, one crawl’s 1`] = `
+[
+  [
+    "https://hl7.example/a",
+    "https://hl7.example/b",
+    "https://hl7.example/c",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.count: per subject 1`] = `
+[
+  3,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.delete: by name, the subject’s own only 1`] = `
+[
+  null,
+  {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "DB_URL",
+  },
+  null,
+  2,
+  1,
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.has: the subject’s own names only, exactly 1`] = `
+[
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.list: by name, the subject’s only 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastUsedAt": null,
+      "name": "API_KEY",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastUsedAt": null,
+      "name": "DB_URL",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastUsedAt": null,
+      "name": "TOKEN",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.listSealed: by name 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "API_KEY",
+      "sealed": "env1.2",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "DB_URL",
+      "sealed": "env1.3",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "TOKEN",
+      "sealed": "env1.1",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.subjectsOf: the distinct subjects of the rows named, in order; an id with no row counts for nothing 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [
+    "ann",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.touchUsed: every id given, nothing for none 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastUsedAt": null,
+      "name": "API_KEY",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastUsedAt": null,
+      "name": "DB_URL",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastUsedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "name": "TOKEN",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastUsedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "name": "TOKEN",
+      "updatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxEnvSecrets.upsert: a new name inserts; a held name replaces the value 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000009",
+    "lastUsedAt": null,
+    "name": "NEW",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastUsedAt": null,
+    "name": "TOKEN",
+    "updatedAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+  },
+  [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "API_KEY",
+      "sealed": "env1.2",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "DB_URL",
+      "sealed": "env1.3",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "NEW",
+      "sealed": "env1.new",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "TOKEN",
+      "sealed": "env1.replaced",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "TOKEN",
+      "sealed": "env1.4",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxFiles.countForBatch: across subjects 1`] = `
+[
+  4,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxFiles.countForSubject: per subject 1`] = `
+[
+  7,
+  1,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxFiles.delete: returns the row, leaves other subjects’ and scopes’ alone 1`] = `
+[
+  null,
+  null,
+  {
+    "batchId": null,
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2026-01-01T01:41:00.000Z",
+    },
+    "filename": "file-1.txt",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": "",
+    "sizeBytes": 10,
+    "source": "upload",
+    "storageKey": "key-1",
+    "subject": "ann",
+  },
+  null,
+  null,
+  "00000000-0000-4000-8000-000000000007",
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000006",
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxFiles.deleteById: whoever holds it 1`] = `
+[
+  [],
+  7,
+]
+`;
+
+exports[`scenarios: s sandboxFiles.get: the subject’s own file, in its scope or a batch 1`] = `
+[
+  {
+    "batchId": null,
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2026-01-01T01:41:00.000Z",
+    },
+    "filename": "file-1.txt",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "scope": "",
+    "sizeBytes": 10,
+    "source": "upload",
+    "storageKey": "key-1",
+    "subject": "ann",
+  },
+  null,
+  null,
+  "00000000-0000-4000-8000-000000000006",
+  null,
+  "00000000-0000-4000-8000-000000000007",
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxFiles.insert: records a file, read back by the subject only 1`] = `
+[
+  {
+    "batchId": null,
+    "contentType": "text/csv",
+    "expiresAt": {
+      "$date": "2026-01-01T08:20:00.000Z",
+    },
+    "filename": "new.csv",
+    "id": "00000000-0000-4000-8000-000000000009",
+    "scope": "chat:00000000-0000-4000-8000-0000000000c1",
+    "sizeBytes": 7,
+    "source": "browser",
+    "storageKey": "key-9",
+    "subject": "ann",
+  },
+  [
+    "00000000-0000-4000-8000-000000000009",
+    "00000000-0000-4000-8000-000000000006",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  null,
+  null,
+  "new.csv",
+]
+`;
+
+exports[`scenarios: s sandboxFiles.list: one scope, newest first, ties by id; a batch across scopes 1`] = `
+[
+  [
+    {
+      "batchId": "00000000-0000-4000-8000-0000000000b1",
+      "contentType": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:42:00.000Z",
+      },
+      "filename": "file-2.txt",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "scope": "",
+      "sizeBytes": 20,
+      "source": "upload",
+      "storageKey": "key-2",
+      "subject": "ann",
+    },
+    {
+      "batchId": null,
+      "contentType": "text/plain",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "filename": "file-3.txt",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "scope": "",
+      "sizeBytes": 30,
+      "source": "upload",
+      "storageKey": "key-3",
+      "subject": "ann",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-0000000000b1",
+      "contentType": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:44:00.000Z",
+      },
+      "filename": "file-4.txt",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "scope": "",
+      "sizeBytes": 40,
+      "source": "upload",
+      "storageKey": "key-4",
+      "subject": "ann",
+    },
+    {
+      "batchId": null,
+      "contentType": "text/plain",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:41:00.000Z",
+      },
+      "filename": "file-1.txt",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "scope": "",
+      "sizeBytes": 10,
+      "source": "upload",
+      "storageKey": "key-1",
+      "subject": "ann",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000006",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000008",
+    "00000000-0000-4000-8000-000000000007",
+  ],
+  [
+    {
+      "batchId": "00000000-0000-4000-8000-0000000000b1",
+      "contentType": "text/plain",
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:47:00.000Z",
+      },
+      "filename": "file-7.txt",
+      "id": "00000000-0000-4000-8000-000000000007",
+      "scope": "project:00000000-0000-4000-8000-0000000000d1",
+      "sizeBytes": 70,
+      "source": "upload",
+      "storageKey": "key-7",
+      "subject": "ann",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-0000000000b1",
+      "contentType": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:42:00.000Z",
+      },
+      "filename": "file-2.txt",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "scope": "",
+      "sizeBytes": 20,
+      "source": "upload",
+      "storageKey": "key-2",
+      "subject": "ann",
+    },
+    {
+      "batchId": "00000000-0000-4000-8000-0000000000b1",
+      "contentType": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:44:00.000Z",
+      },
+      "filename": "file-4.txt",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "scope": "",
+      "sizeBytes": 40,
+      "source": "upload",
+      "storageKey": "key-4",
+      "subject": "ann",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxFiles.listExpired: soonest expiring first, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxFiles.subjectsOf: the distinct subjects of the rows named, in order; an id with no row counts for nothing 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [
+    "ann",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxFiles.totalBytesForBatch: across subjects, zero with none 1`] = `
+[
+  180,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxFiles.totalBytesForSubject: summed per subject, zero with none 1`] = `
+[
+  310,
+  50,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxInstances.assign: first come: a new caller is assigned, a taken one keeps its instance, a move needs the instance it is moving from 1`] = `
+[
+  "sandbox-b",
+  "sandbox-a",
+  "sandbox-b",
+  "sandbox-b",
+  "sandbox-a",
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+    "instance": {
+      "address": "http://10.0.0.2:8092",
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    "instanceId": "sandbox-b",
+    "subject": "dee",
+  },
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "instance": {
+      "address": "http://10.0.0.1:8092",
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    "instanceId": "sandbox-a",
+    "subject": "ann",
+  },
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:52:00.000Z",
+    },
+    "instance": {
+      "address": "http://10.0.0.2:8092",
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    "instanceId": "sandbox-b",
+    "subject": "cy",
+  },
+  null,
+  [
+    {
+      "address": "http://10.0.0.1:8092",
+      "assigned": 2,
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.2:8092",
+      "assigned": 3,
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxInstances.assignment: a caller’s instance with its row; one whose instance is gone; one never assigned 1`] = `
+[
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "instance": {
+      "address": "http://10.0.0.1:8092",
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    "instanceId": "sandbox-a",
+    "subject": "ann",
+  },
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:07:00.000Z",
+    },
+    "instance": {
+      "address": "http://10.0.0.2:8092",
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    "instanceId": "sandbox-b",
+    "subject": "code-project:p1",
+  },
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:08:00.000Z",
+    },
+    "instance": null,
+    "instanceId": "sandbox-gone",
+    "subject": "cy",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxInstances.heartbeat: a new instance gets a row; one already there has its address, start and last-seen moved 1`] = `
+[
+  [
+    {
+      "address": "http://10.0.0.9:8092",
+      "assigned": 0,
+      "id": "sandbox-c",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:43:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:42:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.4:8092",
+      "assigned": 0,
+      "id": "sandbox-d",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:41:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.2:8092",
+      "assigned": 1,
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "assigned": 2,
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxInstances.listLive: those seen since the cut (inclusive), fewest callers first, then by id 1`] = `
+[
+  [
+    {
+      "address": "http://10.0.0.3:8092",
+      "assigned": 0,
+      "id": "sandbox-c",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.2:8092",
+      "assigned": 1,
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "assigned": 2,
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": "http://10.0.0.3:8092",
+      "assigned": 0,
+      "id": "sandbox-c",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.2:8092",
+      "assigned": 1,
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "assigned": 2,
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": "http://10.0.0.2:8092",
+      "assigned": 1,
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "assigned": 2,
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxInstances.removeUnseenSince: strictly before the cut only; a caller of one that went stays assigned to it, with no instance behind 1`] = `
+[
+  0,
+  1,
+  [
+    {
+      "address": "http://10.0.0.2:8092",
+      "assigned": 1,
+      "id": "sandbox-b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "assigned": 2,
+      "id": "sandbox-a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  {
+    "assignedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "instance": null,
+    "instanceId": "sandbox-c",
+    "subject": "dan",
+  },
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.count: per subject 1`] = `
+[
+  3,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.delete: the subject’s own only 1`] = `
+[
+  null,
+  {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "mirth",
+  },
+  2,
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.deleteById: whoever holds it 1`] = `
+[
+  0,
+  3,
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.get: the subject’s own only 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2026-01-01T01:45:00.000Z",
+    },
+    "fields": [
+      "username",
+      "password",
+    ],
+    "hosts": [
+      "example.com",
+    ],
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastUsedAt": null,
+    "name": "mirth",
+    "sealed": "sealed-1",
+    "subject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.getByName: the subject’s own only 1`] = `
+[
+  "00000000-0000-4000-8000-000000000004",
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.insert: stores the sealed blob, read back by name 1`] = `
+[
+  {
+    "expiresAt": {
+      "$date": "2026-01-01T05:00:00.000Z",
+    },
+    "fields": [
+      "token",
+    ],
+    "hosts": [
+      "api.test",
+    ],
+    "id": "00000000-0000-4000-8000-000000000009",
+    "lastUsedAt": null,
+    "name": "zeta",
+    "sealed": "sealed-9",
+    "subject": "ann",
+  },
+  "00000000-0000-4000-8000-000000000009",
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.list: by name, non-strings dropped from the arrays 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "fields": [
+        "username",
+        "password",
+      ],
+      "hosts": [
+        "*.test",
+      ],
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "name": "Admin",
+      "sealed": "sealed-2",
+      "subject": "ann",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "fields": [
+        "username",
+        "password",
+      ],
+      "hosts": [
+        "*.test",
+      ],
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastUsedAt": null,
+      "name": "beta",
+      "sealed": "sealed-3",
+      "subject": "ann",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2026-01-01T01:45:00.000Z",
+      },
+      "fields": [
+        "username",
+        "password",
+      ],
+      "hosts": [
+        "example.com",
+      ],
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastUsedAt": null,
+      "name": "mirth",
+      "sealed": "sealed-1",
+      "subject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.listExpiredIds: soonest first, ties by id, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.subjectsOf: the distinct subjects of the rows named, in order; an id with no row counts for nothing 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [
+    "ann",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxSecrets.touchUsed: stamps one row 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000002",
+    {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000003",
+    {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxServices.deleteById: whoever holds it 1`] = `
+[
+  "Broker",
+  "cache",
+]
+`;
+
+exports[`scenarios: s sandboxServices.getByName: the subject’s own only 1`] = `
+[
+  "00000000-0000-4000-8000-000000000004",
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxServices.insert: starting, exports kept, read back 1`] = `
+[
+  {
+    "containerId": null,
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T05:00:00.000Z",
+    },
+    "exports": {
+      "URL": "http://{host}:9200",
+    },
+    "host": null,
+    "id": "00000000-0000-4000-8000-000000000009",
+    "image": "opensearch:2",
+    "name": "search",
+    "ports": [],
+    "status": "starting",
+    "subject": "ann",
+  },
+  "starting",
+]
+`;
+
+exports[`scenarios: s sandboxServices.list: by name, malformed ports and exports dropped 1`] = `
+[
+  [
+    {
+      "containerId": "c-a",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "exports": {},
+      "host": "10.0.0.3",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "image": "postgres:16",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "name": "Broker",
+      "ports": [
+        5432,
+      ],
+      "status": "running",
+      "subject": "ann",
+    },
+    {
+      "containerId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "exports": {},
+      "host": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "image": "postgres:16",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "name": "cache",
+      "ports": [
+        5432,
+      ],
+      "status": "running",
+      "subject": "ann",
+    },
+    {
+      "containerId": "c-b",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:45:00.000Z",
+      },
+      "exports": {
+        "DATABASE_URL": "postgres://{host}",
+      },
+      "host": "10.0.0.1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "image": "postgres:16",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "name": "db",
+      "ports": [
+        5432,
+      ],
+      "status": "running",
+      "subject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxServices.listClaimedContainerIds: non-null container ids, sorted 1`] = `
+[
+  "c-a",
+  "c-b",
+  "c-c",
+]
+`;
+
+exports[`scenarios: s sandboxServices.listExpired: soonest first, ties by id, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxServices.subjectsOf: the distinct subjects of the rows named, in order; an id with no row counts for nothing 1`] = `
+[
+  [
+    "ann",
+    "bob",
+  ],
+  [
+    "ann",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxServices.touch: every id given, nothing for none 1`] = `
+[
+  [
+    [
+      "00000000-0000-4000-8000-000000000003",
+      {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000000002",
+      {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000000001",
+      {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      {
+        "$date": "2026-01-01T15:00:00.000Z",
+      },
+    ],
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000000004",
+      {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      {
+        "$date": "2026-01-01T15:00:00.000Z",
+      },
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxServices.update: only the fields given 1`] = `
+[
+  {
+    "containerId": "c-a",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:43:00.000Z",
+    },
+    "exports": {},
+    "host": "10.0.0.3",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "image": "postgres:16",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "name": "Broker",
+    "ports": [
+      5432,
+    ],
+    "status": "running",
+    "subject": "ann",
+  },
+  {
+    "containerId": "c-z",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:43:00.000Z",
+    },
+    "exports": {},
+    "host": "10.0.0.9",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "image": "postgres:16",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "name": "cache",
+    "ports": [
+      6379,
+    ],
+    "status": "running",
+    "subject": "ann",
+  },
+  {
+    "containerId": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": "oom",
+    "expiresAt": {
+      "$date": "2026-01-01T01:45:00.000Z",
+    },
+    "exports": {
+      "DATABASE_URL": "postgres://{host}",
+    },
+    "host": "10.0.0.1",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "image": "postgres:16",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "name": "db",
+    "ports": [
+      5432,
+    ],
+    "status": "running",
+    "subject": "ann",
+  },
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.count: clones and worktrees apart 1`] = `
+[
+  2,
+  2,
+  1,
+  0,
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.delete: returns the row, the subject’s only 1`] = `
+[
+  null,
+  {
+    "branch": "main",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:41:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "parentId": null,
+    "provider": "github",
+    "repoFullName": "acme/repo-1",
+    "sizeBytes": 100,
+    "status": "ready",
+    "storageKey": "ws-1",
+    "subject": "ann",
+  },
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.deleteById: whoever holds it 1`] = `
+[
+  "00000000-0000-4000-8000-000000000006",
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.get: the subject’s own only 1`] = `
+[
+  {
+    "branch": "main",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:44:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000004",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "parentId": null,
+    "provider": "github",
+    "repoFullName": "acme/repo-4",
+    "sizeBytes": 400,
+    "status": "cloning",
+    "storageKey": "ws-4",
+    "subject": "ann",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.getById: across subjects 1`] = `
+[
+  {
+    "branch": "main",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:46:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000006",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "parentId": "00000000-0000-4000-8000-000000000001",
+    "provider": "github",
+    "repoFullName": "acme/repo-6",
+    "sizeBytes": 600,
+    "status": "ready",
+    "storageKey": "ws-6",
+    "subject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.insert: a new row, defaults filled, read back 1`] = `
+[
+  {
+    "branch": "dev",
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T05:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000009",
+    "parentId": "00000000-0000-4000-8000-000000000001",
+    "provider": "gitlab",
+    "repoFullName": "acme/new",
+    "sizeBytes": 0,
+    "status": "ready",
+    "storageKey": "ws-9",
+    "subject": "ann",
+  },
+  3,
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.list: newest first, ties by id, the subject’s only 1`] = `
+[
+  [
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:44:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "parentId": null,
+      "provider": "github",
+      "repoFullName": "acme/repo-4",
+      "sizeBytes": 400,
+      "status": "cloning",
+      "storageKey": "ws-4",
+      "subject": "ann",
+    },
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:42:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "parentId": "00000000-0000-4000-8000-000000000001",
+      "provider": "github",
+      "repoFullName": "acme/repo-2",
+      "sizeBytes": 200,
+      "status": "ready",
+      "storageKey": "ws-2",
+      "subject": "ann",
+    },
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "parentId": "00000000-0000-4000-8000-000000000001",
+      "provider": "github",
+      "repoFullName": "acme/repo-3",
+      "sizeBytes": 300,
+      "status": "ready",
+      "storageKey": "ws-3",
+      "subject": "ann",
+    },
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:41:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "parentId": null,
+      "provider": "github",
+      "repoFullName": "acme/repo-1",
+      "sizeBytes": 100,
+      "status": "ready",
+      "storageKey": "ws-1",
+      "subject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.listExpired: soonest expiring first, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.listWorktrees: the subject’s worktrees of one base, oldest first, ties by id 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000006",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.listWorktreesOf: across subjects, oldest first, ties by id 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000006",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.setStatus: status and error replaced, size and branch only when given 1`] = `
+[
+  {
+    "branch": "main",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "error": "clone failed",
+    "expiresAt": {
+      "$date": "2026-01-01T01:44:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000004",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "parentId": null,
+    "provider": "github",
+    "repoFullName": "acme/repo-4",
+    "sizeBytes": 400,
+    "status": "failed",
+    "storageKey": "ws-4",
+    "subject": "ann",
+  },
+  {
+    "branch": "feature",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "error": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:44:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000004",
+    "lastUsedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "parentId": null,
+    "provider": "github",
+    "repoFullName": "acme/repo-4",
+    "sizeBytes": 1234,
+    "status": "ready",
+    "storageKey": "ws-4",
+    "subject": "ann",
+  },
+]
+`;
+
+exports[`scenarios: s sandboxWorkspaces.touch: extends the base clone too; a base touches only itself 1`] = `
+[
+  [
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:44:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000004",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "parentId": null,
+      "provider": "github",
+      "repoFullName": "acme/repo-4",
+      "sizeBytes": 400,
+      "status": "cloning",
+      "storageKey": "ws-4",
+      "subject": "ann",
+    },
+    {
+      "branch": "wt",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T15:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "parentId": "00000000-0000-4000-8000-000000000001",
+      "provider": "github",
+      "repoFullName": "acme/repo-2",
+      "sizeBytes": 200,
+      "status": "ready",
+      "storageKey": "ws-2",
+      "subject": "ann",
+    },
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:43:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "parentId": "00000000-0000-4000-8000-000000000001",
+      "provider": "github",
+      "repoFullName": "acme/repo-3",
+      "sizeBytes": 300,
+      "status": "ready",
+      "storageKey": "ws-3",
+      "subject": "ann",
+    },
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T15:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "parentId": null,
+      "provider": "github",
+      "repoFullName": "acme/repo-1",
+      "sizeBytes": 100,
+      "status": "ready",
+      "storageKey": "ws-1",
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T01:46:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "lastUsedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "parentId": "00000000-0000-4000-8000-000000000001",
+      "provider": "github",
+      "repoFullName": "acme/repo-6",
+      "sizeBytes": 600,
+      "status": "ready",
+      "storageKey": "ws-6",
+      "subject": "bob",
+    },
+    {
+      "branch": "main",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "error": null,
+      "expiresAt": {
+        "$date": "2026-01-01T15:50:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000005",
+      "lastUsedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "parentId": null,
+      "provider": "github",
+      "repoFullName": "acme/repo-5",
+      "sizeBytes": 77,
+      "status": "ready",
+      "storageKey": "ws-5",
+      "subject": "bob",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxes.allowSubject: a subject is added once, in the order it came, up to the limit; a sandbox that is not there serves nobody 1`] = `
+[
+  true,
+  true,
+  true,
+  true,
+  false,
+  false,
+  {
+    "address": "http://10.0.0.1:8092",
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-ann",
+    "routeKey": "ann",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "subjects": [
+      "ann",
+    ],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "address": "http://10.0.0.3:8092",
+    "build": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "project",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-project",
+    "routeKey": "code-project:p1",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "subjects": [
+      "code-project:p1",
+      "ann",
+      "bob",
+    ],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s sandboxes.claim: a scope with no sandbox, or only a deleted one, gets a provisioning row; one that has a live sandbox gets null 1`] = `
+[
+  {
+    "address": null,
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000006",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "provider": "azure",
+    "providerId": null,
+    "routeKey": "cy",
+    "state": "provisioning",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+  },
+  null,
+  null,
+  {
+    "address": null,
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000006",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "provider": "azure",
+    "providerId": null,
+    "routeKey": "cy",
+    "state": "provisioning",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+  },
+  {
+    "address": "http://10.0.0.1:8092",
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-ann",
+    "routeKey": "ann",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s sandboxes.get: by id, deleted ones included 1`] = `
+[
+  {
+    "address": "http://10.0.0.3:8092",
+    "build": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "project",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-project",
+    "routeKey": "code-project:p1",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "subjects": [
+      "code-project:p1",
+      "ann",
+    ],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+  {
+    "address": null,
+    "build": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": "the engine did not answer",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": null,
+    "routeKey": "ann",
+    "state": "deleted",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by another build, least recently active first then by id, capped 1`] = `
+[
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.3:8092",
+      "build": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "project",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-project",
+      "routeKey": "code-project:p1",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subjects": [
+        "code-project:p1",
+        "ann",
+      ],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "build": "b2",
+      "createdAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "user",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-ann",
+      "routeKey": "ann",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.3:8092",
+      "build": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "project",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-project",
+      "routeKey": "code-project:p1",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subjects": [
+        "code-project:p1",
+        "ann",
+      ],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.3:8092",
+      "build": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "project",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-project",
+      "routeKey": "code-project:p1",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subjects": [
+        "code-project:p1",
+        "ann",
+      ],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+  ],
+  [],
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.3:8092",
+      "build": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "project",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-project",
+      "routeKey": "code-project:p1",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subjects": [
+        "code-project:p1",
+        "ann",
+      ],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxes.live: the one that is not deleted; nothing for a scope never seen 1`] = `
+[
+  {
+    "address": "http://10.0.0.1:8092",
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-ann",
+    "routeKey": "ann",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "address": null,
+    "build": "b1",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "agent",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-agent",
+    "routeKey": "agent:a1",
+    "state": "suspended",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:25:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:25:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sandboxes.purgeDeleted: deleted rows strictly before the cut go; live ones never 1`] = `
+[
+  0,
+  1,
+  null,
+  [
+    {
+      "address": null,
+      "build": "b1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-agent",
+      "routeKey": "agent:a1",
+      "state": "suspended",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.3:8092",
+      "build": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "project",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-project",
+      "routeKey": "code-project:p1",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "subjects": [
+        "code-project:p1",
+        "ann",
+      ],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+    {
+      "address": null,
+      "build": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:28:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "user",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:28:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": null,
+      "routeKey": "bob",
+      "state": "provisioning",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:28:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:28:00.000Z",
+      },
+    },
+    {
+      "address": "http://10.0.0.1:8092",
+      "build": "b2",
+      "createdAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "user",
+      "lastActiveAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "provider": "docker",
+      "providerId": "c-ann",
+      "routeKey": "ann",
+      "state": "running",
+      "stateChangedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "subjects": [],
+      "verifiedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sandboxes.touch: last activity moves forward, never back 1`] = `
+[
+  {
+    "address": "http://10.0.0.1:8092",
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:45:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-ann",
+    "routeKey": "ann",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "address": "http://10.0.0.3:8092",
+    "build": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "kind": "project",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-project",
+    "routeKey": "code-project:p1",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "subjects": [
+      "code-project:p1",
+      "ann",
+    ],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s sandboxes.transition: moves only from a named state, once; given fields change, null clears, the rest stay 1`] = `
+[
+  true,
+  false,
+  true,
+  true,
+  true,
+  {
+    "address": null,
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-ann",
+    "routeKey": "ann",
+    "state": "suspended",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:52:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:52:00.000Z",
+    },
+  },
+  {
+    "address": "http://10.0.0.5:8092",
+    "build": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:28:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:28:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-bob",
+    "routeKey": "bob",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:53:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:53:00.000Z",
+    },
+  },
+  {
+    "address": null,
+    "build": "b1",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "error": "idle for a day",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "kind": "agent",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-agent",
+    "routeKey": "agent:a1",
+    "state": "deleted",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:54:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:54:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s sandboxes.verified: only the verified time moves 1`] = `
+[
+  {
+    "address": "http://10.0.0.1:8092",
+    "build": "b2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "user",
+    "lastActiveAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "provider": "docker",
+    "providerId": "c-ann",
+    "routeKey": "ann",
+    "state": "running",
+    "stateChangedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "subjects": [],
+    "verifiedAt": {
+      "$date": "2026-01-01T00:46:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: s scheduleCalendars.create: adds one; a taken name is a duplicate 1`] = `
+[
+  "created",
+  "duplicate",
+  [
+    [
+      "company",
+      [
+        {
+          "date": "2026-12-25",
+        },
+      ],
+    ],
+    [
+      "eu",
+      [
+        {
+          "date": "2026-05-01",
+        },
+      ],
+    ],
+    [
+      "office closures",
+      [],
+    ],
+    [
+      "us holidays",
+      [
+        {
+          "date": "2026-07-04",
+          "label": "Independence Day",
+        },
+      ],
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: s scheduleCalendars.delete: deletes once 1`] = `
+[
+  true,
+  false,
+  [
+    [
+      "company",
+      [
+        {
+          "date": "2026-12-25",
+        },
+      ],
+    ],
+    [
+      "office closures",
+      [],
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: s scheduleCalendars.find: one by id, dates as stored; a missing id is null 1`] = `
+[
+  {
+    "dates": [
+      {
+        "date": "2026-07-04",
+        "label": "Independence Day",
+      },
+    ],
+    "id": "00000000-0000-4000-8000-ca0000000001",
+    "name": "us holidays",
+    "updatedAt": {
+      "$date": "2026-01-02T00:00:00.000Z",
+    },
+  },
+  {
+    "dates": [
+      {
+        "date": "2026-12-25",
+      },
+    ],
+    "id": "00000000-0000-4000-8000-ca0000000003",
+    "name": "company",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s scheduleCalendars.list: by name under collation, dates as stored 1`] = `
+[
+  {
+    "dates": [
+      {
+        "date": "2026-12-25",
+      },
+    ],
+    "id": "00000000-0000-4000-8000-ca0000000003",
+    "name": "company",
+  },
+  {
+    "dates": [],
+    "id": "00000000-0000-4000-8000-ca0000000002",
+    "name": "office closures",
+  },
+  {
+    "dates": [
+      {
+        "date": "2026-07-04",
+        "label": "Independence Day",
+      },
+    ],
+    "id": "00000000-0000-4000-8000-ca0000000001",
+    "name": "us holidays",
+  },
+]
+`;
+
+exports[`scenarios: s scheduleCalendars.list: none 1`] = `[]`;
+
+exports[`scenarios: s scheduleCalendars.update: renames and re-dates; a taken name and a stranger 1`] = `
+[
+  "updated",
+  "updated",
+  "duplicate",
+  "not-found",
+  [
+    [
+      "Closures",
+      [],
+    ],
+    [
+      "company",
+      [
+        {
+          "date": "2026-12-25",
+        },
+      ],
+    ],
+    [
+      "us holidays",
+      [
+        {
+          "date": "2026-07-04",
+          "label": "Independence Day",
+        },
+      ],
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: s sealedEnvelopes.pageNotLike: not-current values in key order, paged after the last key; nulls skipped 1`] = `
+[
+  [
+    {
+      "id": [
+        "atlassian",
+      ],
+      "value": "v1.a",
+    },
+    {
+      "id": [
+        "box",
+      ],
+      "value": "v2_cur.x",
+    },
+  ],
+  [
+    {
+      "id": [
+        "jira",
+      ],
+      "value": "v2.prev.x",
+    },
+    {
+      "id": [
+        "zoom",
+      ],
+      "value": "v1.old",
+    },
+  ],
+  [],
+  [
+    {
+      "id": [
+        "00000000-0000-4000-8000-180000000003",
+      ],
+      "value": "reg1.v1.c",
+    },
+    {
+      "id": [
+        "00000000-0000-4000-8000-180000000004",
+      ],
+      "value": "reg1.v1.d",
+    },
+  ],
+  [
+    {
+      "id": [
+        "00000000-0000-4000-8000-180000000004",
+      ],
+      "value": "reg1.v1.d",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sealedEnvelopes.replaceIfUnchanged: swaps only while the stored value is as read 1`] = `
+[
+  1,
+  0,
+  1,
+  [
+    {
+      "id": [
+        "atlassian",
+      ],
+      "value": "v1.a",
+    },
+    {
+      "id": [
+        "box",
+      ],
+      "value": "v2_cur.x",
+    },
+    {
+      "id": [
+        "jira",
+      ],
+      "value": "v2.prev.x",
+    },
+  ],
+  [
+    {
+      "id": [
+        "00000000-0000-4000-8000-180000000004",
+      ],
+      "value": "reg1.v1.d",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sessions.create: creates one, readable after 1`] = `
+{
+  "found": {
+    "expiresAt": {
+      "$date": "2030-01-01T00:00:00.000Z",
+    },
+    "id": "11111111-1111-4111-8111-111111111111",
+    "roles": [
+      "renkei-user",
+    ],
+    "subject": "bob@example.test",
+  },
+}
+`;
+
+exports[`scenarios: s sessions.delete: deletes one; deleting again is harmless 1`] = `null`;
+
+exports[`scenarios: s sessions.deleteForSubject: every session of one subject, nobody else’s 1`] = `
+[
+  2,
+  0,
+  [
+    {
+      "lastUsedAt": {
+        "$date": "2029-11-01T00:00:00.000Z",
+      },
+      "subject": "bob",
+    },
+    {
+      "lastUsedAt": {
+        "$date": "2029-12-09T00:00:00.000Z",
+      },
+      "subject": "cy",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sessions.find: a stored session, and an unknown id 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2029-11-30T00:00:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2030-01-01T00:00:00.000Z",
+    },
+    "id": "11111111-1111-4111-8111-111111111111",
+    "lastUsedAt": {
+      "$date": "2029-12-01T00:00:00.000Z",
+    },
+    "roles": [
+      "renkei-user",
+      "renkei-operator",
+    ],
+    "subject": "ann@example.test",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sessions.lastUsedBySubject: newest use per subject, by subject; none at all 1`] = `
+[
+  {
+    "lastUsedAt": {
+      "$date": "2029-12-03T00:00:00.000Z",
+    },
+    "subject": "ann",
+  },
+  {
+    "lastUsedAt": {
+      "$date": "2029-11-01T00:00:00.000Z",
+    },
+    "subject": "bob",
+  },
+  {
+    "lastUsedAt": {
+      "$date": "2029-12-09T00:00:00.000Z",
+    },
+    "subject": "cy",
+  },
+]
+`;
+
+exports[`scenarios: s sessions.lastUsedBySubject: no sessions 1`] = `[]`;
+
+exports[`scenarios: s sessions.lastUsedOf: newest of several, and a subject with none 1`] = `
+[
+  {
+    "$date": "2029-12-03T00:00:00.000Z",
+  },
+  {
+    "$date": "2029-12-09T00:00:00.000Z",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s sessions.latestRolesOf: the most recently used session's roles, or null 1`] = `
+[
+  [
+    "new",
+    "x",
+  ],
+  [
+    "b2",
+  ],
+  null,
+]
+`;
+
+exports[`scenarios: s sessions.revokeAll: sessions and both token kinds, one subject only 1`] = `
+[
+  {
+    "accessTokens": 2,
+    "refreshTokens": 1,
+    "sessions": 2,
+  },
+  {
+    "accessTokens": 0,
+    "refreshTokens": 0,
+    "sessions": 0,
+  },
+  {
+    "accessTokens": 1,
+    "refreshTokens": 0,
+    "sessions": 1,
+  },
+  [
+    {
+      "lastUsedAt": {
+        "$date": "2029-12-09T00:00:00.000Z",
+      },
+      "subject": "cy",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: s sessions.touch: moves last use; an unknown id is ignored 1`] = `
+{
+  "createdAt": {
+    "$date": "2029-11-30T00:00:00.000Z",
+  },
+  "expiresAt": {
+    "$date": "2030-01-01T00:00:00.000Z",
+  },
+  "id": "11111111-1111-4111-8111-111111111111",
+  "lastUsedAt": {
+    "$date": "2029-12-24T00:00:00.000Z",
+  },
+  "roles": [
+    "renkei-user",
+    "renkei-operator",
+  ],
+  "subject": "ann@example.test",
+}
+`;
+
+exports[`scenarios: s settings.all: every key, ordered 1`] = `
+[
+  [
+    "disabled_connectors",
+    [
+      "zoom",
+    ],
+  ],
+  [
+    "organization_name",
+    "Acme",
+  ],
+  [
+    "read_only",
+    true,
+  ],
+]
+`;
+
+exports[`scenarios: s settings.get: one key, and an unset one 1`] = `
+[
+  [
+    "zoom",
+  ],
+  {
+    "$undefined": true,
+  },
+]
+`;
+
+exports[`scenarios: s settings.set: inserts and replaces 1`] = `
+[
+  [
+    "disabled_connectors",
+    [
+      "zoom",
+    ],
+  ],
+  [
+    "fresh",
+    "value",
+  ],
+  [
+    "organization_name",
+    "Acme",
+  ],
+  [
+    "read_only",
+    {
+      "nested": {
+        "n": 3,
+      },
+    },
+  ],
+]
+`;

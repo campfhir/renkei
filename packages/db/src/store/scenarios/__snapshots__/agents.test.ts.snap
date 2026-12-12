@@ -1,0 +1,5896 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: agents agentDrafts.claim: queued to running once 1`] = `
+[
+  true,
+  false,
+  false,
+  1,
+]
+`;
+
+exports[`scenarios: agents agentDrafts.consume: consumed drafts are no longer offered; others' untouched 1`] = `
+[
+  null,
+  {
+    "agentId": "00000000-0000-4000-8000-f00000000002",
+    "attempts": 0,
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:07:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-f00000000017",
+    "ownerSubject": "bob",
+    "request": {
+      "text": "draft 17",
+    },
+    "result": null,
+    "status": "succeeded",
+  },
+]
+`;
+
+exports[`scenarios: agents agentDrafts.create: queued, for an agent or a new one 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-f00000000001",
+    "attempts": 0,
+    "consumedAt": null,
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": null,
+    "ownerSubject": "ann",
+    "request": {
+      "text": "hi",
+    },
+    "result": null,
+    "status": "queued",
+  },
+  {
+    "agentId": null,
+    "attempts": 0,
+    "consumedAt": null,
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": null,
+    "ownerSubject": "ann",
+    "request": {
+      "text": "new",
+    },
+    "result": null,
+    "status": "queued",
+  },
+]
+`;
+
+exports[`scenarios: agents agentDrafts.delete: removes one draft 1`] = `
+[
+  null,
+  "00000000-0000-4000-8000-f00000000014",
+]
+`;
+
+exports[`scenarios: agents agentDrafts.failStuck: only running rows updated before the cutoff; finished, with the error 1`] = `
+[
+  2,
+  0,
+  [
+    "failed",
+    "stopped unexpectedly",
+    "set",
+  ],
+  [
+    "running",
+    null,
+    null,
+  ],
+  [
+    "queued",
+    null,
+    null,
+  ],
+  [
+    "failed",
+    "stopped unexpectedly",
+    "set",
+  ],
+  [
+    "succeeded",
+    null,
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: agents agentDrafts.find: the owner's draft only 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-f00000000001",
+    "attempts": 0,
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-f00000000011",
+    "ownerSubject": "ann",
+    "request": {
+      "text": "draft 11",
+    },
+    "result": {
+      "name": "x",
+    },
+    "status": "succeeded",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentDrafts.finish: succeeded with a result, or failed with the error 1`] = `
+[
+  {
+    "agentId": null,
+    "attempts": 0,
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": "set",
+    "id": "00000000-0000-4000-8000-f00000000016",
+    "ownerSubject": "ann",
+    "request": {
+      "text": "draft 16",
+    },
+    "result": {
+      "name": "drafted",
+    },
+    "status": "succeeded",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-f00000000001",
+    "attempts": 0,
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "error": "again",
+    "errorDetail": "trace",
+    "finishedAt": "set",
+    "id": "00000000-0000-4000-8000-f00000000013",
+    "ownerSubject": "ann",
+    "request": {
+      "text": "draft 13",
+    },
+    "result": null,
+    "status": "failed",
+  },
+]
+`;
+
+exports[`scenarios: agents agentDrafts.latestReady: newest succeeded and unconsumed, per agent or for a new one 1`] = `
+[
+  "00000000-0000-4000-8000-f00000000011",
+  "00000000-0000-4000-8000-f00000000014",
+  null,
+  "00000000-0000-4000-8000-f00000000017",
+]
+`;
+
+exports[`scenarios: agents agentDrafts.ownerOf: whoever asks; a missing id is null 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-f00000000001",
+    "ownerSubject": "ann",
+  },
+  {
+    "agentId": null,
+    "ownerSubject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentDrafts.pruneBefore: oldest first, bounded, ties by id, any status and owner 1`] = `
+[
+  2,
+  [
+    null,
+    12,
+    null,
+    14,
+    15,
+    16,
+    17,
+  ],
+  1,
+  [
+    null,
+    null,
+    null,
+    14,
+    15,
+    16,
+    17,
+  ],
+  0,
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.claim: queued to running once, counting the attempt 1`] = `
+[
+  true,
+  false,
+  false,
+  1,
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.create: queued with its request, readable by the owner 1`] = `
+{
+  "agentId": "00000000-0000-4000-8000-e00000000001",
+  "appliedAt": null,
+  "attempts": 0,
+  "error": null,
+  "errorDetail": null,
+  "finishedAt": null,
+  "inputTokens": 0,
+  "outputTokens": 0,
+  "ownerSubject": "ann",
+  "request": {
+    "windowDays": 14,
+  },
+  "result": null,
+  "status": "queued",
+}
+`;
+
+exports[`scenarios: agents agentOptimizations.delete: removes one pass 1`] = `
+[
+  null,
+  {
+    "id": "00000000-0000-4000-8000-e00000000015",
+  },
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.failStuck: only running rows updated before the cutoff; finished, with the error 1`] = `
+[
+  2,
+  0,
+  [
+    "failed",
+    "stopped unexpectedly",
+    "set",
+  ],
+  [
+    "running",
+    null,
+    null,
+  ],
+  [
+    "queued",
+    null,
+    null,
+  ],
+  [
+    "failed",
+    "stopped unexpectedly",
+    "set",
+  ],
+  [
+    "succeeded",
+    null,
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.find: the owner's pass only 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000001",
+    "appliedAt": null,
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-e00000000011",
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "request": {
+      "windowDays": 30,
+    },
+    "result": {
+      "summary": "s",
+    },
+    "status": "succeeded",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.finish: success clears the error; failure keeps the report 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000001",
+    "appliedAt": null,
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": "set",
+    "id": "00000000-0000-4000-8000-e00000000012",
+    "inputTokens": 10,
+    "outputTokens": 2,
+    "ownerSubject": "ann",
+    "request": {
+      "windowDays": 30,
+    },
+    "result": {
+      "summary": "better",
+    },
+    "status": "succeeded",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000001",
+    "appliedAt": null,
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": "late",
+    "errorDetail": null,
+    "finishedAt": "set",
+    "id": "00000000-0000-4000-8000-e00000000011",
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "request": {
+      "windowDays": 30,
+    },
+    "result": {
+      "summary": "s",
+    },
+    "status": "failed",
+  },
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.inFlight: the newest queued or running pass 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-e00000000013",
+  },
+  {
+    "id": "00000000-0000-4000-8000-e00000000014",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.latest: newest whatever the status, ties by id 1`] = `
+[
+  "00000000-0000-4000-8000-e00000000012",
+  null,
+  "00000000-0000-4000-8000-e00000000014",
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.markApplied: the draft id joins the result; an empty result becomes one 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000001",
+    "appliedAt": "set",
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": "set",
+    "id": "00000000-0000-4000-8000-e00000000011",
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "request": {
+      "windowDays": 30,
+    },
+    "result": {
+      "draftId": "draft-1",
+      "summary": "s",
+    },
+    "status": "succeeded",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000001",
+    "appliedAt": "set",
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-e00000000013",
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "request": {
+      "windowDays": 30,
+    },
+    "result": {
+      "draftId": "draft-2",
+    },
+    "status": "running",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000002",
+    "appliedAt": null,
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "error": null,
+    "errorDetail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-e00000000014",
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "ownerSubject": "bob",
+    "request": {
+      "windowDays": 30,
+    },
+    "result": null,
+    "status": "queued",
+  },
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.ownerOf: whoever asks; a missing id is null 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000001",
+    "ownerSubject": "ann",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-e00000000002",
+    "ownerSubject": "bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentOptimizations.pruneBefore: oldest first, bounded, ties by id, any status and owner 1`] = `
+[
+  3,
+  [
+    null,
+    null,
+    13,
+    14,
+    null,
+    null,
+    null,
+  ],
+  1,
+  [
+    null,
+    null,
+    null,
+    14,
+    null,
+    null,
+    null,
+  ],
+  0,
+]
+`;
+
+exports[`scenarios: agents agentRuns.cancelQueued: only a queued run, once; the cancel request recorded, an earlier one kept 1`] = `
+{
+  "earlier": {
+    "$date": "2026-01-01T00:03:00.000Z",
+  },
+  "outcomes": [
+    true,
+    false,
+    true,
+    false,
+    false,
+  ],
+  "states": [
+    [
+      "canceled",
+      true,
+    ],
+    [
+      "canceled",
+      true,
+    ],
+    [
+      "running",
+      false,
+    ],
+    [
+      "waiting",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.cancelWaiting: run, undecided cards, proposed batches and open rows of that run only 1`] = `
+{
+  "batches": [
+    "expired",
+    "accepted",
+    "executing",
+  ],
+  "cards": [
+    {
+      "decidedBy": null,
+      "id": "00000000-0000-4000-8000-b00000000041",
+      "result": {
+        "reason": "canceled-by-owner",
+      },
+      "status": "expired",
+    },
+    {
+      "decidedBy": "bob",
+      "id": "00000000-0000-4000-8000-b00000000042",
+      "result": {
+        "answers": {
+          "pick": "a",
+        },
+      },
+      "status": "answered",
+    },
+    {
+      "decidedBy": null,
+      "id": "00000000-0000-4000-8000-b00000000043",
+      "result": null,
+      "status": "suggested",
+    },
+  ],
+  "finished": true,
+  "status": "canceled",
+  "steps": [
+    "canceled",
+    "succeeded",
+  ],
+  "waitingUntil": null,
+}
+`;
+
+exports[`scenarios: agents agentRuns.claimBatch: an accepted batch is claimed once; anything else is not 1`] = `
+{
+  "claims": [
+    true,
+    false,
+    false,
+    false,
+  ],
+  "states": [
+    "proposed",
+    "executing",
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.claimCard: one decider wins; the decision reads back 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "id": "00000000-0000-4000-8000-b00000000041",
+    "kind": "approval",
+    "runId": "00000000-0000-4000-8000-b00000000013",
+    "status": "approved",
+    "suggestedAction": {
+      "actions": [],
+    },
+    "summary": "two changes",
+  },
+  [
+    "00000000-0000-4000-8000-b00000000047",
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.closeAbandoned: a run someone asked to cancel is canceled, with no error, not failed 1`] = `
+[
+  [
+    "canceled",
+    "canceled",
+    "failed",
+    null,
+  ],
+  {
+    "error": null,
+    "errorKind": null,
+    "status": "canceled",
+  },
+  {
+    "error": null,
+    "errorKind": null,
+    "status": "canceled",
+  },
+  {
+    "error": "abandoned",
+    "errorKind": "timeout",
+    "status": "failed",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.closeAbandoned: queued or running runs only, once: failed with the error 1`] = `
+[
+  [
+    "failed",
+    null,
+    "failed",
+    null,
+  ],
+  {
+    "error": "abandoned",
+    "errorKind": "timeout",
+    "status": "failed",
+  },
+  "failed",
+  "succeeded",
+]
+`;
+
+exports[`scenarios: agents agentRuns.closeOpenTurns: the run's running and waiting rows only; other runs untouched 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-b00000000022",
+      "status": "succeeded",
+    },
+    {
+      "id": "00000000-0000-4000-8000-b00000000021",
+      "status": "failed",
+    },
+    {
+      "id": "00000000-0000-4000-8000-b00000000023",
+      "status": "failed",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-b00000000024",
+      "status": "waiting",
+    },
+    {
+      "id": "00000000-0000-4000-8000-b00000000025",
+      "status": "succeeded",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.completeBatch: completed with its results and finished; other batches untouched 1`] = `
+[
+  {
+    "finished": false,
+    "id": "00000000-0000-4000-8000-b00000000034",
+    "results": [],
+    "status": "accepted",
+  },
+  {
+    "finished": true,
+    "id": "00000000-0000-4000-8000-b00000000035",
+    "results": [
+      {
+        "outcome": "skipped",
+        "tool": "x",
+      },
+    ],
+    "status": "completed",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.countCreatedSince: strictly after the cutoff: everyone, one owner, one trigger 1`] = `
+[
+  4,
+  2,
+  0,
+  3,
+  2,
+  1,
+  0,
+  0,
+]
+`;
+
+exports[`scenarios: agents agentRuns.countLiveForOrg: live runs of the whole organization by status; finished runs left out 1`] = `
+[
+  [
+    {
+      "count": 2,
+      "status": "queued",
+    },
+    {
+      "count": 1,
+      "status": "running",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.createQueued: a queued row with its snapshot and depth 1`] = `
+{
+  "inProgress": {
+    "id": "00000000-0000-4000-8000-b00000000070",
+    "status": "queued",
+  },
+  "resume": {
+    "error": null,
+    "errorKind": null,
+    "status": "queued",
+  },
+}
+`;
+
+exports[`scenarios: agents agentRuns.deleteRun: one row; an unknown id deletes nothing 1`] = `
+[
+  1,
+  0,
+  {
+    "id": "00000000-0000-4000-8000-b00000000063",
+    "status": "running",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.expireCard: an undecided card expires once with its result; a decided one does not 1`] = `
+{
+  "cards": [
+    {
+      "decidedBy": null,
+      "id": "00000000-0000-4000-8000-b00000000041",
+      "result": {
+        "reason": "timeout",
+      },
+      "status": "expired",
+    },
+    {
+      "decidedBy": "bob",
+      "id": "00000000-0000-4000-8000-b00000000042",
+      "result": {
+        "answers": {
+          "pick": "a",
+        },
+      },
+      "status": "answered",
+    },
+  ],
+  "expired": [
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.expireCardsOfEndedRuns: suggested cards of settled runs only; live runs and run-less cards stay 1`] = `
+[
+  1,
+  0,
+  [
+    1,
+    "suggested",
+  ],
+  [
+    8,
+    "expired",
+  ],
+  [
+    9,
+    "suggested",
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.expireLiveBatch: accepted and executing batches expire with the comment; others stay 1`] = `
+[
+  {
+    "comment": null,
+    "status": "proposed",
+  },
+  {
+    "comment": "The run ended.",
+    "status": "expired",
+  },
+  {
+    "comment": "The run ended.",
+    "status": "expired",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.expireWaitingCard: claims a suggested card once; a decided card is not claimed 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    1,
+    "expired",
+  ],
+  [
+    2,
+    "approved",
+  ],
+  [
+    8,
+    "suggested",
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.findBatchState: the batch with its run's state and agent name; a missing batch is null 1`] = `
+[
+  {
+    "acceptedBy": null,
+    "actions": [
+      {
+        "args": {},
+        "reason": "r",
+        "tool": "jira_update",
+      },
+    ],
+    "agentId": "00000000-0000-4000-8000-b00000000002",
+    "agentName": "Bob agent",
+    "comment": null,
+    "id": "00000000-0000-4000-8000-b00000000033",
+    "ownerSubject": "bob",
+    "results": [],
+    "runCancelRequestedAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "runId": "00000000-0000-4000-8000-b00000000013",
+    "runStatus": "waiting",
+    "status": "proposed",
+    "updatedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "waitingUntil": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+  },
+  {
+    "acceptedBy": null,
+    "actions": [
+      {
+        "args": {},
+        "reason": "r",
+        "tool": "x",
+      },
+    ],
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "agentName": "Ann agent",
+    "comment": "go",
+    "id": "00000000-0000-4000-8000-b00000000035",
+    "ownerSubject": "ann",
+    "results": [],
+    "runCancelRequestedAt": null,
+    "runId": "00000000-0000-4000-8000-b00000000011",
+    "runStatus": "running",
+    "status": "executing",
+    "updatedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "waitingUntil": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findCancelState: status and the cancel request; a missing run is null 1`] = `
+[
+  {
+    "cancelRequestedAt": null,
+    "status": "running",
+  },
+  {
+    "cancelRequestedAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "status": "waiting",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findCard: the person's own card only 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-b00000000041",
+    "kind": "approval",
+    "runId": "00000000-0000-4000-8000-b00000000013",
+    "status": "suggested",
+    "suggestedAction": {
+      "actions": [],
+    },
+    "summary": "two changes",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findChainLink: trigger kind, parent and lineage as stored; a missing run is null 1`] = `
+[
+  {
+    "lineage": [
+      "00000000-0000-4000-8000-b00000000001",
+      "older",
+    ],
+    "parentRunId": "00000000-0000-4000-8000-b00000000012",
+    "triggerKind": "agent",
+  },
+  {
+    "lineage": [],
+    "parentRunId": null,
+    "triggerKind": "event",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findDetail: owner sees content; admin only on a failed run; steps and batches in order 1`] = `
+[
+  {
+    "activeMs": 1500,
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "batches": [
+      {
+        "acceptedBy": null,
+        "actions": [
+          {
+            "tool": "x",
+          },
+        ],
+        "comment": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+        "finishedAt": null,
+        "id": "00000000-0000-4000-8000-b00000000032",
+        "results": [
+          {
+            "ok": true,
+          },
+        ],
+        "reviewReason": null,
+        "status": "proposed",
+        "summary": "a",
+        "turn": 1,
+      },
+      {
+        "acceptedBy": null,
+        "actions": [],
+        "comment": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:05:00.000Z",
+        },
+        "finishedAt": null,
+        "id": "00000000-0000-4000-8000-b00000000031",
+        "results": [],
+        "reviewReason": null,
+        "status": "proposed",
+        "summary": "b",
+        "turn": 2,
+      },
+    ],
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "definitionSnapshot": {
+      "instructions": "x",
+      "tools": [],
+    },
+    "error": "Jira said 500_ok",
+    "errorKind": "tool",
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-b00000000012",
+    "initialState": {
+      "subject": "Weekly report",
+    },
+    "ownerSubject": "ann",
+    "resumeCount": 1,
+    "resumeGuidance": null,
+    "resumedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "startedAt": null,
+    "status": "failed",
+    "steps": [
+      {
+        "attempt": 1,
+        "detail": null,
+        "finishedAt": null,
+        "iteration": 0,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "waiting",
+        "stepId": "pause",
+        "stepIndex": 0,
+        "toolCallCount": 0,
+      },
+      {
+        "attempt": 1,
+        "detail": null,
+        "finishedAt": null,
+        "iteration": 0,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "succeeded",
+        "stepId": "turn",
+        "stepIndex": 0,
+        "toolCallCount": 3,
+      },
+      {
+        "attempt": 2,
+        "detail": {
+          "llmSummary": "two",
+        },
+        "finishedAt": null,
+        "iteration": 0,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "failed",
+        "stepId": "turn",
+        "stepIndex": 0,
+        "toolCallCount": 0,
+      },
+    ],
+    "triggerKind": "manual",
+  },
+  {
+    "activeMs": 0,
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "batches": [],
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "definitionSnapshot": null,
+    "error": null,
+    "errorKind": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-b00000000011",
+    "initialState": {
+      "count": 2,
+      "subject": "Quarterly Report",
+    },
+    "ownerSubject": "ann",
+    "resumeCount": 0,
+    "resumeGuidance": "try harder",
+    "resumedAt": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "succeeded",
+    "steps": [
+      {
+        "attempt": 1,
+        "detail": null,
+        "finishedAt": null,
+        "iteration": 1,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "succeeded",
+        "stepId": "turn",
+        "stepIndex": 0,
+        "toolCallCount": 0,
+      },
+    ],
+    "triggerKind": "manual",
+  },
+  {
+    "activeMs": 0,
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "batches": [],
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "definitionSnapshot": null,
+    "error": null,
+    "errorKind": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-b00000000011",
+    "initialState": null,
+    "ownerSubject": "ann",
+    "resumeCount": 0,
+    "resumeGuidance": null,
+    "resumedAt": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "succeeded",
+    "steps": [
+      {
+        "attempt": 1,
+        "detail": null,
+        "finishedAt": null,
+        "iteration": 1,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "succeeded",
+        "stepId": "turn",
+        "stepIndex": 0,
+        "toolCallCount": 0,
+      },
+    ],
+    "triggerKind": "manual",
+  },
+  {
+    "activeMs": 1500,
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "batches": [
+      {
+        "acceptedBy": null,
+        "actions": [
+          {
+            "tool": "x",
+          },
+        ],
+        "comment": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+        "finishedAt": null,
+        "id": "00000000-0000-4000-8000-b00000000032",
+        "results": [
+          {
+            "ok": true,
+          },
+        ],
+        "reviewReason": null,
+        "status": "proposed",
+        "summary": "a",
+        "turn": 1,
+      },
+      {
+        "acceptedBy": null,
+        "actions": [],
+        "comment": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:05:00.000Z",
+        },
+        "finishedAt": null,
+        "id": "00000000-0000-4000-8000-b00000000031",
+        "results": [],
+        "reviewReason": null,
+        "status": "proposed",
+        "summary": "b",
+        "turn": 2,
+      },
+    ],
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "definitionSnapshot": {
+      "instructions": "x",
+      "tools": [],
+    },
+    "error": "Jira said 500_ok",
+    "errorKind": "tool",
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-b00000000012",
+    "initialState": {
+      "subject": "Weekly report",
+    },
+    "ownerSubject": "ann",
+    "resumeCount": 1,
+    "resumeGuidance": null,
+    "resumedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "startedAt": null,
+    "status": "failed",
+    "steps": [
+      {
+        "attempt": 1,
+        "detail": null,
+        "finishedAt": null,
+        "iteration": 0,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "waiting",
+        "stepId": "pause",
+        "stepIndex": 0,
+        "toolCallCount": 0,
+      },
+      {
+        "attempt": 1,
+        "detail": null,
+        "finishedAt": null,
+        "iteration": 0,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "succeeded",
+        "stepId": "turn",
+        "stepIndex": 0,
+        "toolCallCount": 3,
+      },
+      {
+        "attempt": 2,
+        "detail": {
+          "llmSummary": "two",
+        },
+        "finishedAt": null,
+        "iteration": 0,
+        "outcome": null,
+        "outcomeCode": null,
+        "startedAt": null,
+        "status": "failed",
+        "stepId": "turn",
+        "stepIndex": 0,
+        "toolCallCount": 0,
+      },
+    ],
+    "triggerKind": "manual",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findForExecution: the executor columns, active time as a number; a missing run is null 1`] = `
+[
+  {
+    "activeMs": 1500,
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "cancelRequestedAt": null,
+    "definitionSnapshot": {
+      "instructions": "x",
+      "tools": [
+        "jira_get_issue",
+      ],
+    },
+    "errorKind": null,
+    "id": "00000000-0000-4000-8000-b00000000011",
+    "initialState": {
+      "subject": "Report",
+    },
+    "llmModelId": null,
+    "ownerSubject": "ann",
+    "parentRunId": "00000000-0000-4000-8000-b00000000012",
+    "resumeFailure": "it broke",
+    "resumeGuidance": "try again",
+    "resumedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "startedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "status": "running",
+    "triggerKind": "agent",
+    "triggeredBySubject": null,
+    "waitingUntil": null,
+  },
+  {
+    "activeMs": 0,
+    "agentId": "00000000-0000-4000-8000-b00000000002",
+    "cancelRequestedAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "definitionSnapshot": null,
+    "errorKind": "needs-sign-in",
+    "id": "00000000-0000-4000-8000-b00000000013",
+    "initialState": null,
+    "llmModelId": null,
+    "ownerSubject": "bob",
+    "parentRunId": null,
+    "resumeFailure": null,
+    "resumeGuidance": null,
+    "resumedAt": null,
+    "startedAt": null,
+    "status": "waiting",
+    "triggerKind": "manual",
+    "triggeredBySubject": null,
+    "waitingUntil": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findForResume: this agent's and owner's run only 1`] = `
+[
+  {
+    "error": "boom",
+    "errorKind": "tool",
+    "status": "failed",
+  },
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findInProgress: newest queued or running run of the agent, ties by id descending 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-b00000000063",
+    "status": "running",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findPauseCard: the newest undecided approval or question, the owner's 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-b00000000042",
+    "kind": "question",
+    "status": "suggested",
+    "suggestedAction": {
+      "form": [],
+      "message": "m",
+    },
+    "summary": "q",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findRestartSource: scoped to agent and owner; the trigger input as stored 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-b00000000011",
+    "initialState": {
+      "count": 2,
+      "subject": "Quarterly Report",
+    },
+    "status": "succeeded",
+    "triggerId": null,
+    "triggerKind": "manual",
+  },
+  {
+    "id": "00000000-0000-4000-8000-b00000000013",
+    "initialState": null,
+    "status": "waiting",
+    "triggerId": null,
+    "triggerKind": "schedule",
+  },
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findRunAgent: the run and its agent, or null 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-b00000000002",
+    "id": "00000000-0000-4000-8000-b00000000015",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findRunError: the error of a failed run, null on a clean one, missing runs null 1`] = `
+[
+  {
+    "error": "Jira said 500_ok",
+  },
+  {
+    "error": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findRunLog: the row as stored; a run with none reads null 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "errorKind": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "inputTokens": 0,
+    "outcomeCode": null,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "runId": "00000000-0000-4000-8000-b00000000061",
+    "status": "failed",
+    "toolCalls": 0,
+    "triggerKind": "manual",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findRunOrigin: the run’s agent and trigger kind, or null 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-b00000000002",
+    "triggerKind": "manual",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findStatus: scoped to agent and, when given, owner 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-b00000000013",
+    "ownerSubject": "ann",
+    "status": "waiting",
+  },
+  {
+    "id": "00000000-0000-4000-8000-b00000000013",
+    "ownerSubject": "ann",
+    "status": "waiting",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.findTurnCard: the turn's card with its result and decider; other steps and runs miss 1`] = `
+[
+  {
+    "decidedBy": null,
+    "id": "00000000-0000-4000-8000-b00000000041",
+    "result": null,
+    "status": "suggested",
+  },
+  {
+    "decidedBy": "bob",
+    "id": "00000000-0000-4000-8000-b00000000042",
+    "result": {
+      "answers": {
+        "pick": "a",
+      },
+    },
+    "status": "answered",
+  },
+  null,
+  {
+    "decidedBy": null,
+    "id": "00000000-0000-4000-8000-b00000000043",
+    "result": null,
+    "status": "suggested",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.finishExecution: the run ended with its error, no deadline; open rows canceled, settled rows kept 1`] = `
+{
+  "error": "out of time",
+  "errorKind": "timeout",
+  "finished": true,
+  "other": [
+    "succeeded",
+    "running",
+  ],
+  "status": "failed",
+  "steps": [
+    {
+      "finished": true,
+      "status": "canceled",
+    },
+    {
+      "finished": false,
+      "status": "succeeded",
+    },
+  ],
+  "waitingUntil": null,
+}
+`;
+
+exports[`scenarios: agents agentRuns.forceCancel: live runs only; running attempts closed, other attempts and runs untouched 1`] = `
+{
+  "claims": [
+    true,
+    false,
+    true,
+    false,
+    false,
+  ],
+  "runs": [
+    {
+      "error": "Force-halted.",
+      "errorKind": "force_halted",
+      "finished": true,
+      "status": "canceled",
+      "steps": [
+        {
+          "finished": false,
+          "status": "succeeded",
+          "stepIndex": 0,
+        },
+        {
+          "finished": true,
+          "status": "canceled",
+          "stepIndex": 1,
+        },
+      ],
+    },
+    {
+      "error": "Force-halted.",
+      "errorKind": "force_halted",
+      "finished": true,
+      "status": "canceled",
+      "steps": [
+        {
+          "finished": false,
+          "status": "waiting",
+          "stepIndex": 0,
+        },
+      ],
+    },
+    {
+      "error": null,
+      "errorKind": null,
+      "finished": false,
+      "status": "succeeded",
+      "steps": [],
+    },
+    {
+      "error": null,
+      "errorKind": null,
+      "finished": false,
+      "status": "running",
+      "steps": [
+        {
+          "finished": false,
+          "status": "running",
+          "stepIndex": 0,
+        },
+      ],
+    },
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.isOwnedBy: the owner's run only; unknown false 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: agents agentRuns.list: filters: any of several statuses, error kinds in or out, and the run clock 1`] = `
+{
+  "halted": [
+    "00000000-0000-4000-8000-b00000000072",
+  ],
+  "noKinds": [],
+  "noStatuses": [],
+  "paused": [
+    "00000000-0000-4000-8000-b00000000077",
+  ],
+  "plainCanceled": [
+    "00000000-0000-4000-8000-b00000000073",
+    "00000000-0000-4000-8000-b00000000071",
+  ],
+  "stuck": [
+    "00000000-0000-4000-8000-b00000000074",
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.list: newest first, ties by id; owner-scoped or all; status and limit 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": "Jira said 500_ok",
+      "errorKind": "tool",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000012",
+      "resumeCount": 1,
+      "resumedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "startedAt": null,
+      "status": "failed",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000013",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "waiting",
+      "triggerKind": "schedule",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-b00000000011",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "status": "succeeded",
+      "triggerKind": "manual",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000014",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "queued",
+      "triggerKind": "event",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": "Jira said 500_ok",
+      "errorKind": "tool",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000012",
+      "resumeCount": 1,
+      "resumedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "startedAt": null,
+      "status": "failed",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000013",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "waiting",
+      "triggerKind": "schedule",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-b00000000011",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "status": "succeeded",
+      "triggerKind": "manual",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000014",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "queued",
+      "triggerKind": "event",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": "Jira said 500_ok",
+      "errorKind": "tool",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000012",
+      "resumeCount": 1,
+      "resumedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "startedAt": null,
+      "status": "failed",
+      "triggerKind": "manual",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": "Jira said 500_ok",
+      "errorKind": "tool",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000012",
+      "resumeCount": 1,
+      "resumedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "startedAt": null,
+      "status": "failed",
+      "triggerKind": "manual",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.list: paging: an offset skips that many rows of the same order 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-b00000000014",
+    "00000000-0000-4000-8000-b00000000012",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000014",
+    "00000000-0000-4000-8000-b00000000012",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000013",
+    "00000000-0000-4000-8000-b00000000011",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.list: search: error, trigger kind, input (admin: failed only), escaped wildcards, id 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-b00000000012",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000012",
+  ],
+  [],
+  [
+    "00000000-0000-4000-8000-b00000000013",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000012",
+    "00000000-0000-4000-8000-b00000000011",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000012",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000011",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000014",
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listDead: old queued or running, overdue waits, old waits with no deadline but not sign-in parks; resumes reset the clock 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000055",
+      "ownerSubject": "ann",
+      "status": "waiting",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000051",
+      "ownerSubject": "ann",
+      "status": "queued",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000052",
+      "ownerSubject": "bob",
+      "status": "running",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000057",
+      "ownerSubject": "ann",
+      "status": "waiting",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-bc0000000055",
+    "00000000-0000-4000-8000-bc0000000051",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listDueWaiting: waiting runs due by now, soonest first with id ties, bounded 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000013",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000011",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listLiveForOrg: live runs of every agent, oldest first, with agent name and owner email; paged and filtered 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "cancelRequestedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000074",
+      "ownerEmail": "ann@example.test",
+      "ownerSubject": "ann",
+      "resumedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "startedAt": null,
+      "status": "waiting",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000002",
+      "agentName": "Bob agent",
+      "cancelRequestedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000072",
+      "ownerEmail": null,
+      "ownerSubject": "bob",
+      "resumedAt": null,
+      "startedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "status": "running",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000003",
+      "agentName": "Cy agent",
+      "cancelRequestedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000073",
+      "ownerEmail": null,
+      "ownerSubject": "cy",
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "queued",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "cancelRequestedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000071",
+      "ownerEmail": "ann@example.test",
+      "ownerSubject": "ann",
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "queued",
+      "triggerKind": "schedule",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000072",
+    "00000000-0000-4000-8000-b00000000073",
+  ],
+  [
+    "00000000-0000-4000-8000-b00000000073",
+    "00000000-0000-4000-8000-b00000000071",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listPendingCards: undecided, unarchived, agent-raised; oldest first; by agent; bounded 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "cardId": "00000000-0000-4000-8000-b00000000041",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-b00000000013",
+      "suggestedAction": {
+        "actions": [],
+      },
+      "summary": "two changes",
+      "title": "Approve",
+      "waitingUntil": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "cardId": "00000000-0000-4000-8000-b00000000047",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "runId": null,
+      "suggestedAction": null,
+      "summary": "tie",
+      "title": "Same time",
+      "waitingUntil": null,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "cardId": "00000000-0000-4000-8000-b00000000041",
+      "createdAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-b00000000013",
+      "suggestedAction": {
+        "actions": [],
+      },
+      "summary": "two changes",
+      "title": "Approve",
+      "waitingUntil": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "cardId": "00000000-0000-4000-8000-b00000000042",
+      "createdAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-b00000000013",
+      "suggestedAction": {
+        "form": [],
+        "message": "m",
+      },
+      "summary": "q",
+      "title": "Which?",
+      "waitingUntil": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listStaleInProgress: queued or running, created before the cutoff, oldest first, bounded 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000032",
+      "ownerSubject": "bob",
+      "startedAt": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000033",
+      "ownerSubject": "ann",
+      "startedAt": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000031",
+      "ownerSubject": "ann",
+      "startedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000032",
+      "ownerSubject": "bob",
+      "startedAt": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000033",
+      "ownerSubject": "ann",
+      "startedAt": null,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listTurns: one step's rows of one run, by attempt then id 1`] = `
+[
+  [
+    {
+      "attempt": 1,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "detail": {
+        "opening": "hi",
+      },
+      "id": "00000000-0000-4000-8000-b00000000022",
+      "status": "succeeded",
+      "toolCallCount": 3,
+    },
+    {
+      "attempt": 2,
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "detail": {
+        "assistant": [],
+      },
+      "id": "00000000-0000-4000-8000-b00000000021",
+      "status": "running",
+      "toolCallCount": 0,
+    },
+  ],
+  [
+    {
+      "attempt": 1,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "detail": null,
+      "id": "00000000-0000-4000-8000-b00000000023",
+      "status": "waiting",
+      "toolCallCount": 0,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listWaitingWithDecidedCard: one entry per decided card of a waiting run, by run then card 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000014",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000012",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000013",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000014",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.listWaitingWithoutCard: waiting runs no card names, quiet long enough, by id 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000017",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000002",
+      "id": "00000000-0000-4000-8000-bc0000000019",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-bc0000000001",
+      "id": "00000000-0000-4000-8000-bc0000000017",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.logRunCreated: a queued log row; recordOutcome later finalizes it 1`] = `
+{
+  "row": {
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "attempts": 0,
+    "createdAt": null,
+    "error": null,
+    "errorKind": null,
+    "finishedAt": null,
+    "inputTokens": 0,
+    "outcomeCode": null,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "runId": "00000000-0000-4000-8000-b00000000062",
+    "status": "queued",
+    "toolCalls": 0,
+    "triggerKind": "manual",
+  },
+}
+`;
+
+exports[`scenarios: agents agentRuns.markLogQueued: the log row reads queued again; a run with no log row is a no-op 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "errorKind": null,
+    "finishedAt": null,
+    "inputTokens": 0,
+    "outcomeCode": null,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "runId": "00000000-0000-4000-8000-b00000000061",
+    "status": "queued",
+    "toolCalls": 0,
+    "triggerKind": "manual",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentRuns.markResumed: failed runs only, once 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "error": null,
+    "errorKind": null,
+    "status": "queued",
+  },
+  {
+    "id": "00000000-0000-4000-8000-b00000000063",
+    "status": "running",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.openTurn: a running row at iteration 0; the same attempt twice is refused 1`] = `
+{
+  "second": "23505",
+  "steps": [
+    {
+      "finished": false,
+      "iteration": 0,
+      "started": true,
+      "stepIndex": 1,
+    },
+  ],
+  "turns": [
+    {
+      "attempt": 1,
+      "detail": {
+        "opening": "hello",
+      },
+      "id": "00000000-0000-4000-8000-b00000000030",
+      "status": "running",
+      "toolCallCount": 0,
+    },
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.optimizationEvidence: failures, settled-run stats and the tool profile within the window 1`] = `
+[
+  {
+    "failures": [
+      {
+        "createdAt": {
+          "$date": "2026-03-17T15:30:00.000Z",
+        },
+        "error": "boom",
+        "errorKind": "tool",
+        "inputTokens": 510,
+        "outcomeCode": "x",
+        "outputTokens": 51,
+        "toolCalls": 3,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-03-16T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 520,
+        "outcomeCode": null,
+        "outputTokens": 52,
+        "toolCalls": 0,
+        "triggerKind": "manual",
+      },
+    ],
+    "stats": {
+      "avgCalls": 2,
+      "avgTokens": 594,
+      "avgTurns": 1,
+      "failed": 4,
+      "maxTokens": 649,
+      "runs": 6,
+      "succeeded": 1,
+    },
+    "tools": [
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "mail_send",
+      },
+    ],
+  },
+  {
+    "failures": [
+      {
+        "createdAt": {
+          "$date": "2026-03-17T15:30:00.000Z",
+        },
+        "error": "boom",
+        "errorKind": "tool",
+        "inputTokens": 510,
+        "outcomeCode": "x",
+        "outputTokens": 51,
+        "toolCalls": 3,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-03-16T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 520,
+        "outcomeCode": null,
+        "outputTokens": 52,
+        "toolCalls": 0,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-03-16T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 530,
+        "outcomeCode": null,
+        "outputTokens": 53,
+        "toolCalls": 1,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-02-16T15:30:00.000Z",
+        },
+        "error": "on the edge",
+        "errorKind": null,
+        "inputTokens": 590,
+        "outcomeCode": null,
+        "outputTokens": 59,
+        "toolCalls": 3,
+        "triggerKind": "manual",
+      },
+    ],
+    "stats": {
+      "avgCalls": 2,
+      "avgTokens": 594,
+      "avgTurns": 1,
+      "failed": 4,
+      "maxTokens": 649,
+      "runs": 6,
+      "succeeded": 1,
+    },
+    "tools": [
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "mail_send",
+      },
+      {
+        "calls": 1,
+        "failed": 0,
+        "tool": "calendar_list",
+      },
+      {
+        "calls": 1,
+        "failed": 0,
+        "tool": "on_edge",
+      },
+    ],
+  },
+  {
+    "failures": [
+      {
+        "createdAt": {
+          "$date": "2026-03-17T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 580,
+        "outcomeCode": null,
+        "outputTokens": 58,
+        "toolCalls": 2,
+        "triggerKind": "manual",
+      },
+    ],
+    "stats": {
+      "avgCalls": 2,
+      "avgTokens": 638,
+      "avgTurns": 1,
+      "failed": 1,
+      "maxTokens": 638,
+      "runs": 1,
+      "succeeded": 0,
+    },
+    "tools": [],
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.pruneFinishedBefore: settled runs only, oldest first with id ties, bounded 1`] = `
+[
+  1,
+  [
+    "succeeded",
+    null,
+    "canceled",
+    "stopped",
+    "running",
+    "succeeded",
+  ],
+  3,
+  [
+    null,
+    null,
+    null,
+    null,
+    "running",
+    "succeeded",
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.raiseTurnCard: one card per run turn; another attempt or run gets its own 1`] = `
+{
+  "found": [
+    {
+      "decidedBy": null,
+      "id": "00000000-0000-4000-8000-b00000000050",
+      "result": null,
+      "status": "suggested",
+    },
+    {
+      "decidedBy": null,
+      "id": "00000000-0000-4000-8000-b00000000052",
+      "result": null,
+      "status": "suggested",
+    },
+  ],
+  "pending": [
+    {
+      "cardId": "00000000-0000-4000-8000-b00000000043",
+      "runId": "00000000-0000-4000-8000-b00000000011",
+      "suggestedAction": null,
+      "title": "Ann approve",
+    },
+    {
+      "cardId": "00000000-0000-4000-8000-b00000000050",
+      "runId": "00000000-0000-4000-8000-b00000000011",
+      "suggestedAction": {
+        "actions": [],
+        "batchId": "00000000-0000-4000-8000-b00000000034",
+        "summary": "tidy",
+      },
+      "title": "Ann agent — wants to make a change",
+    },
+    {
+      "cardId": "00000000-0000-4000-8000-b00000000052",
+      "runId": "00000000-0000-4000-8000-b00000000011",
+      "suggestedAction": {
+        "actions": [],
+        "batchId": "00000000-0000-4000-8000-b00000000034",
+        "summary": "tidy",
+      },
+      "title": "Ann agent — wants to make a change",
+    },
+    {
+      "cardId": "00000000-0000-4000-8000-b00000000053",
+      "runId": "00000000-0000-4000-8000-b00000000012",
+      "suggestedAction": {
+        "actions": [],
+        "batchId": "00000000-0000-4000-8000-b00000000034",
+        "summary": "tidy",
+      },
+      "title": "Ann agent — wants to make a change",
+    },
+  ],
+  "raised": [
+    true,
+    false,
+    true,
+    true,
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.recordOutcome: spend summed from the attempts, newest failed code kept, upserted 1`] = `
+{
+  "done": {
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "attempts": 0,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "errorKind": null,
+    "finishedAt": true,
+    "inputTokens": 0,
+    "outcomeCode": null,
+    "outputTokens": 0,
+    "ownerSubject": "ann",
+    "runId": "00000000-0000-4000-8000-b00000000063",
+    "status": "canceled",
+    "toolCalls": 0,
+    "triggerKind": "manual",
+  },
+  "failed": {
+    "agentId": "00000000-0000-4000-8000-b00000000001",
+    "attempts": 3,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": "it broke",
+    "errorKind": "tool",
+    "finishedAt": true,
+    "inputTokens": 2460,
+    "outcomeCode": "last-failure",
+    "outputTokens": 246,
+    "ownerSubject": "ann",
+    "runId": "00000000-0000-4000-8000-b00000000061",
+    "status": "failed",
+    "toolCalls": 2,
+    "triggerKind": "manual",
+  },
+  "twice": "accepted",
+}
+`;
+
+exports[`scenarios: agents agentRuns.requestCancel: once per live run; settled runs refuse 1`] = `
+{
+  "claims": [
+    true,
+    false,
+    false,
+    true,
+  ],
+  "still": {
+    "id": "00000000-0000-4000-8000-b00000000013",
+    "ownerSubject": "ann",
+    "status": "waiting",
+  },
+}
+`;
+
+exports[`scenarios: agents agentRuns.requeueWaiting: the owner's runs parked on that error kind only 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "id": "00000000-0000-4000-8000-b00000000011",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000002",
+      "id": "00000000-0000-4000-8000-b00000000013",
+    },
+  ],
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "error": null,
+      "errorKind": "needs-sign-in",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000015",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "failed",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "errorKind": "other",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000012",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "waiting",
+      "triggerKind": "manual",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "errorKind": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-b00000000011",
+      "resumeCount": 0,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "queued",
+      "triggerKind": "manual",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agentRuns.restoreFailure: a queued run back to failed; others untouched 1`] = `
+[
+  {
+    "error": "lost",
+    "errorKind": "queue",
+    "status": "failed",
+  },
+  {
+    "error": null,
+    "errorKind": null,
+    "status": "running",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.saveBatchProgress: results replaced when given; a touch leaves them 1`] = `
+[
+  {
+    "results": [],
+    "status": "accepted",
+  },
+  {
+    "results": [
+      {
+        "durationMs": 3,
+        "outcome": "succeeded",
+        "text": "Done.",
+        "tool": "jira_update",
+      },
+    ],
+    "status": "executing",
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.settleProposedBatch: a proposed batch moves once; one already moved does not 1`] = `
+{
+  "moved": [
+    true,
+    false,
+    false,
+    false,
+  ],
+  "states": [
+    {
+      "by": null,
+      "comment": "not now",
+      "status": "declined",
+    },
+    {
+      "by": "person",
+      "comment": null,
+      "status": "accepted",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.stageBatch: proposed and auto-accepted batches; a second batch for the turn is refused 1`] = `
+{
+  "again": "23505",
+  "batches": [
+    {
+      "finished": false,
+      "reviewReason": "policy",
+      "turn": 1,
+    },
+    {
+      "finished": false,
+      "reviewReason": null,
+      "turn": 2,
+    },
+  ],
+  "states": [
+    {
+      "acceptedBy": null,
+      "actions": [
+        {
+          "args": {
+            "key": "A-1",
+          },
+          "reason": "stale",
+          "tool": "jira_update",
+        },
+      ],
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "comment": null,
+      "id": "00000000-0000-4000-8000-b00000000036",
+      "ownerSubject": "ann",
+      "results": [],
+      "runCancelRequestedAt": null,
+      "runId": "00000000-0000-4000-8000-b00000000012",
+      "runStatus": "succeeded",
+      "status": "proposed",
+      "waitingUntil": {
+        "$date": "2026-01-01T02:00:00.000Z",
+      },
+    },
+    {
+      "acceptedBy": "auto",
+      "actions": [
+        {
+          "args": {
+            "key": "A-1",
+          },
+          "reason": "stale",
+          "tool": "jira_update",
+        },
+      ],
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "agentName": "Ann agent",
+      "comment": null,
+      "id": "00000000-0000-4000-8000-b00000000037",
+      "ownerSubject": "ann",
+      "results": [],
+      "runCancelRequestedAt": null,
+      "runId": "00000000-0000-4000-8000-b00000000012",
+      "runStatus": "succeeded",
+      "status": "accepted",
+      "waitingUntil": null,
+    },
+    null,
+  ],
+}
+`;
+
+exports[`scenarios: agents agentRuns.summarizeLive: per agent and live status: count and oldest; finished runs and other agents left out 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "count": 3,
+      "oldestCreatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "status": "queued",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "count": 1,
+      "oldestCreatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "status": "running",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-b00000000002",
+      "count": 1,
+      "oldestCreatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "status": "waiting",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentRuns.updateExecution: only the fields given are written; other runs untouched 1`] = `
+[
+  {
+    "error": null,
+    "run": {
+      "activeMs": 4200,
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "cancelRequestedAt": null,
+      "definitionSnapshot": {
+        "instructions": "x",
+        "tools": [
+          "jira_get_issue",
+        ],
+      },
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000011",
+      "initialState": {
+        "subject": "Report",
+      },
+      "llmModelId": null,
+      "ownerSubject": "ann",
+      "parentRunId": "00000000-0000-4000-8000-b00000000012",
+      "resumeFailure": "it broke",
+      "resumeGuidance": "try again",
+      "resumedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "startedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "status": "waiting",
+      "triggerKind": "agent",
+      "triggeredBySubject": null,
+      "waitingUntil": {
+        "$date": "2026-01-01T01:30:00.000Z",
+      },
+    },
+  },
+  {
+    "error": null,
+    "run": {
+      "activeMs": 0,
+      "agentId": "00000000-0000-4000-8000-b00000000001",
+      "cancelRequestedAt": null,
+      "definitionSnapshot": null,
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000012",
+      "initialState": null,
+      "llmModelId": null,
+      "ownerSubject": "ann",
+      "parentRunId": null,
+      "resumeFailure": null,
+      "resumeGuidance": null,
+      "resumedAt": null,
+      "startedAt": null,
+      "status": "succeeded",
+      "triggerKind": "event",
+      "triggeredBySubject": null,
+      "waitingUntil": null,
+    },
+  },
+  {
+    "error": null,
+    "run": {
+      "activeMs": 0,
+      "agentId": "00000000-0000-4000-8000-b00000000002",
+      "cancelRequestedAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "definitionSnapshot": null,
+      "errorKind": null,
+      "id": "00000000-0000-4000-8000-b00000000013",
+      "initialState": null,
+      "llmModelId": null,
+      "ownerSubject": "bob",
+      "parentRunId": null,
+      "resumeFailure": null,
+      "resumeGuidance": null,
+      "resumedAt": null,
+      "startedAt": {
+        "$date": "2026-01-01T00:40:00.000Z",
+      },
+      "status": "running",
+      "triggerKind": "manual",
+      "triggeredBySubject": null,
+      "waitingUntil": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+    },
+  },
+]
+`;
+
+exports[`scenarios: agents agentRuns.writeTurn: status, billing and detail rewritten; finished only when asked 1`] = `
+[
+  {
+    "attempt": 1,
+    "detail": null,
+    "finished": false,
+    "outcome": null,
+    "status": "waiting",
+    "stepId": "pause",
+    "toolCallCount": 0,
+  },
+  {
+    "attempt": 1,
+    "detail": {
+      "finish": "done",
+    },
+    "finished": true,
+    "outcome": "done",
+    "status": "succeeded",
+    "stepId": "turn",
+    "toolCallCount": 4,
+  },
+  {
+    "attempt": 2,
+    "detail": {
+      "finish": "done",
+    },
+    "finished": false,
+    "outcome": "actions",
+    "status": "waiting",
+    "stepId": "turn",
+    "toolCallCount": 4,
+  },
+]
+`;
+
+exports[`scenarios: agents agentTriggerFirings.claim: first claim wins, a repeat loses, another key or trigger wins 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+  null,
+]
+`;
+
+exports[`scenarios: agents agentTriggerFirings.find: by trigger and key; a missing pair is null 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2020-01-01T00:01:00.000Z",
+    },
+    "dedupeKey": "msg:old-a",
+    "runId": "00000000-0000-4000-8000-f00000000091",
+    "triggerId": "00000000-0000-4000-8000-f00000000011",
+  },
+  {
+    "createdAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "dedupeKey": "msg:new",
+    "runId": null,
+    "triggerId": "00000000-0000-4000-8000-f00000000012",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentTriggerFirings.pruneOlderThan: oldest first up to the limit, ties by trigger then key; recent rows stay 1`] = `
+{
+  "afterAll": [
+    "00000000-0000-4000-8000-f00000000012/msg:new",
+  ],
+  "afterFirst": [
+    "00000000-0000-4000-8000-f00000000011/msg:old-b",
+    "00000000-0000-4000-8000-f00000000012/msg:old-c",
+    "00000000-0000-4000-8000-f00000000012/msg:new",
+  ],
+  "first": 1,
+  "none": 0,
+  "rest": 2,
+}
+`;
+
+exports[`scenarios: agents agentTriggerFirings.release: the claim goes and can be taken again; others stay 1`] = `
+{
+  "again": true,
+  "remaining": [
+    "00000000-0000-4000-8000-f00000000011/msg:old-b",
+    "00000000-0000-4000-8000-f00000000012/msg:old-c",
+    "00000000-0000-4000-8000-f00000000012/msg:new",
+  ],
+}
+`;
+
+exports[`scenarios: agents agentTriggerFirings.setRun: the one firing gets its run; others untouched 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2020-01-01T00:01:00.000Z",
+    },
+    "dedupeKey": "msg:old-b",
+    "runId": "00000000-0000-4000-8000-f00000000092",
+    "triggerId": "00000000-0000-4000-8000-f00000000011",
+  },
+  {
+    "createdAt": {
+      "$date": "2020-01-01T00:01:00.000Z",
+    },
+    "dedupeKey": "msg:old-a",
+    "runId": "00000000-0000-4000-8000-f00000000091",
+    "triggerId": "00000000-0000-4000-8000-f00000000011",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agentUsage.invocationCounts: one agent's run buckets and the org's runs today 1`] = `
+[
+  {
+    "agent": {
+      "failures": {
+        "allTime": 3,
+        "month": 2,
+        "quarter": 2,
+        "today": 1,
+        "week": 2,
+        "year": 3,
+        "yesterday": 1,
+      },
+      "runs": {
+        "allTime": 5,
+        "month": 4,
+        "quarter": 4,
+        "today": 2,
+        "week": 3,
+        "year": 5,
+        "yesterday": 1,
+      },
+    },
+    "orgToday": 3,
+  },
+  {
+    "agent": {
+      "failures": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "runs": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+    },
+    "orgToday": 3,
+  },
+]
+`;
+
+exports[`scenarios: agents agentUsage.invocationCounts: the org's runs today start at UTC midnight 1`] = `
+{
+  "agent": {
+    "failures": {
+      "allTime": 6,
+      "month": 4,
+      "quarter": 5,
+      "today": 1,
+      "week": 3,
+      "year": 6,
+      "yesterday": 1,
+    },
+    "runs": {
+      "allTime": 13,
+      "month": 8,
+      "quarter": 10,
+      "today": 2,
+      "week": 6,
+      "year": 12,
+      "yesterday": 2,
+    },
+  },
+  "orgToday": 2,
+}
+`;
+
+exports[`scenarios: agents agentUsage.pruneLedgersBefore: each ledger bounded on its own, oldest first, ties by key; newer rows kept 1`] = `
+[
+  {
+    "documents": 0,
+    "images": 1,
+    "llmCalls": 1,
+    "runLog": 1,
+    "voice": 1,
+  },
+  [
+    "00000000-0000-4000-8000-d00000000001",
+    "00000000-0000-4000-8000-d00000000003",
+  ],
+  {
+    "documents": 0,
+    "images": 0,
+    "llmCalls": 0,
+    "runLog": 2,
+    "voice": 2,
+  },
+  {
+    "documents": 0,
+    "images": 0,
+    "llmCalls": 0,
+    "runLog": 0,
+    "voice": 0,
+  },
+]
+`;
+
+exports[`scenarios: agents agentUsage.runLogBuckets: an empty log is all zeros 1`] = `
+{
+  "byAgent": [],
+  "totals": {
+    "failures": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "runs": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+  },
+}
+`;
+
+exports[`scenarios: agents agentUsage.runLogBuckets: totals and per agent, failures apart 1`] = `
+{
+  "byAgent": [
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000001",
+      "buckets": {
+        "failures": {
+          "allTime": 3,
+          "month": 2,
+          "quarter": 2,
+          "today": 1,
+          "week": 2,
+          "year": 3,
+          "yesterday": 1,
+        },
+        "runs": {
+          "allTime": 5,
+          "month": 4,
+          "quarter": 4,
+          "today": 2,
+          "week": 3,
+          "year": 5,
+          "yesterday": 1,
+        },
+      },
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000002",
+      "buckets": {
+        "failures": {
+          "allTime": 0,
+          "month": 0,
+          "quarter": 0,
+          "today": 0,
+          "week": 0,
+          "year": 0,
+          "yesterday": 0,
+        },
+        "runs": {
+          "allTime": 2,
+          "month": 1,
+          "quarter": 1,
+          "today": 1,
+          "week": 1,
+          "year": 1,
+          "yesterday": 0,
+        },
+      },
+    },
+  ],
+  "totals": {
+    "failures": {
+      "allTime": 3,
+      "month": 2,
+      "quarter": 2,
+      "today": 1,
+      "week": 2,
+      "year": 3,
+      "yesterday": 1,
+    },
+    "runs": {
+      "allTime": 7,
+      "month": 5,
+      "quarter": 5,
+      "today": 3,
+      "week": 4,
+      "year": 6,
+      "yesterday": 1,
+    },
+  },
+}
+`;
+
+exports[`scenarios: agents agentUsage.runTokensByModel: one run's spend per model, largest first 1`] = `
+[
+  [
+    {
+      "model": "small",
+      "provider": "anthropic",
+      "totals": {
+        "cacheRead": 0,
+        "cacheWrite": 7,
+        "calls": 1,
+        "input": 20,
+        "output": 2,
+      },
+    },
+    {
+      "model": "big",
+      "provider": "anthropic",
+      "totals": {
+        "cacheRead": 5,
+        "cacheWrite": 0,
+        "calls": 1,
+        "input": 10,
+        "output": 1,
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenBuckets: each UTC bucket starts on its first instant: today, yesterday, Monday, the 1st 1`] = `
+{
+  "allTime": 8191,
+  "month": 8160,
+  "quarter": 8184,
+  "today": 6144,
+  "week": 8064,
+  "year": 8190,
+  "yesterday": 1536,
+}
+`;
+
+exports[`scenarios: agents agentUsage.tokenBuckets: one agent, several summed, everyone, and none 1`] = `
+[
+  {
+    "cacheRead": {
+      "allTime": 5,
+      "month": 5,
+      "quarter": 5,
+      "today": 5,
+      "week": 5,
+      "year": 5,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 7,
+      "month": 7,
+      "quarter": 7,
+      "today": 0,
+      "week": 7,
+      "year": 7,
+      "yesterday": 7,
+    },
+    "input": {
+      "allTime": 150,
+      "month": 70,
+      "quarter": 150,
+      "today": 10,
+      "week": 30,
+      "year": 150,
+      "yesterday": 20,
+    },
+    "output": {
+      "allTime": 15,
+      "month": 7,
+      "quarter": 15,
+      "today": 1,
+      "week": 3,
+      "year": 15,
+      "yesterday": 2,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 5,
+      "month": 5,
+      "quarter": 5,
+      "today": 5,
+      "week": 5,
+      "year": 5,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 7,
+      "month": 7,
+      "quarter": 7,
+      "today": 0,
+      "week": 7,
+      "year": 7,
+      "yesterday": 7,
+    },
+    "input": {
+      "allTime": 630,
+      "month": 70,
+      "quarter": 150,
+      "today": 10,
+      "week": 30,
+      "year": 310,
+      "yesterday": 20,
+    },
+    "output": {
+      "allTime": 63,
+      "month": 7,
+      "quarter": 15,
+      "today": 1,
+      "week": 3,
+      "year": 31,
+      "yesterday": 2,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 5,
+      "month": 5,
+      "quarter": 5,
+      "today": 5,
+      "week": 5,
+      "year": 5,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 7,
+      "month": 7,
+      "quarter": 7,
+      "today": 0,
+      "week": 7,
+      "year": 7,
+      "yesterday": 7,
+    },
+    "input": {
+      "allTime": 1635,
+      "month": 1075,
+      "quarter": 1155,
+      "today": 1010,
+      "week": 1035,
+      "year": 1315,
+      "yesterday": 20,
+    },
+    "output": {
+      "allTime": 168,
+      "month": 112,
+      "quarter": 120,
+      "today": 101,
+      "week": 108,
+      "year": 136,
+      "yesterday": 2,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "input": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "output": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "input": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "output": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+  },
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenBucketsByAgent: every agent with ledger rows, by id; chat spend left out 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-d00000000001",
+    "usage": {
+      "cacheRead": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 5,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 7,
+        "month": 7,
+        "quarter": 7,
+        "today": 0,
+        "week": 7,
+        "year": 7,
+        "yesterday": 7,
+      },
+      "input": {
+        "allTime": 150,
+        "month": 70,
+        "quarter": 150,
+        "today": 10,
+        "week": 30,
+        "year": 150,
+        "yesterday": 20,
+      },
+      "output": {
+        "allTime": 15,
+        "month": 7,
+        "quarter": 15,
+        "today": 1,
+        "week": 3,
+        "year": 15,
+        "yesterday": 2,
+      },
+    },
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-d00000000002",
+    "usage": {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 480,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 160,
+        "yesterday": 0,
+      },
+      "output": {
+        "allTime": 48,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 16,
+        "yesterday": 0,
+      },
+    },
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-d00000000003",
+    "usage": {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "output": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+    },
+  },
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenBucketsByModel: equal spend ties by provider then model, nulls last 1`] = `
+[
+  [
+    "a",
+    "x",
+  ],
+  [
+    "a",
+    "y",
+  ],
+  [
+    "a",
+    null,
+  ],
+  [
+    "b",
+    "x",
+  ],
+  [
+    null,
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenBucketsByModel: largest spend first, the unrecorded model as one row 1`] = `
+[
+  [
+    {
+      "cacheRead": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 5,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 90,
+        "month": 10,
+        "quarter": 90,
+        "today": 10,
+        "week": 10,
+        "year": 90,
+        "yesterday": 0,
+      },
+      "model": "big",
+      "output": {
+        "allTime": 9,
+        "month": 1,
+        "quarter": 9,
+        "today": 1,
+        "week": 1,
+        "year": 9,
+        "yesterday": 0,
+      },
+      "provider": "anthropic",
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 40,
+        "month": 40,
+        "quarter": 40,
+        "today": 0,
+        "week": 0,
+        "year": 40,
+        "yesterday": 0,
+      },
+      "model": null,
+      "output": {
+        "allTime": 4,
+        "month": 4,
+        "quarter": 4,
+        "today": 0,
+        "week": 0,
+        "year": 4,
+        "yesterday": 0,
+      },
+      "provider": null,
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 7,
+        "month": 7,
+        "quarter": 7,
+        "today": 0,
+        "week": 7,
+        "year": 7,
+        "yesterday": 7,
+      },
+      "input": {
+        "allTime": 20,
+        "month": 20,
+        "quarter": 20,
+        "today": 0,
+        "week": 20,
+        "year": 20,
+        "yesterday": 20,
+      },
+      "model": "small",
+      "output": {
+        "allTime": 2,
+        "month": 2,
+        "quarter": 2,
+        "today": 0,
+        "week": 2,
+        "year": 2,
+        "yesterday": 2,
+      },
+      "provider": "anthropic",
+    },
+  ],
+  [
+    {
+      "cacheRead": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 5,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 1410,
+        "month": 1010,
+        "quarter": 1090,
+        "today": 1010,
+        "week": 1010,
+        "year": 1090,
+        "yesterday": 0,
+      },
+      "model": "big",
+      "output": {
+        "allTime": 141,
+        "month": 101,
+        "quarter": 109,
+        "today": 101,
+        "week": 101,
+        "year": 109,
+        "yesterday": 0,
+      },
+      "provider": "anthropic",
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 7,
+        "month": 7,
+        "quarter": 7,
+        "today": 0,
+        "week": 7,
+        "year": 7,
+        "yesterday": 7,
+      },
+      "input": {
+        "allTime": 180,
+        "month": 20,
+        "quarter": 20,
+        "today": 0,
+        "week": 20,
+        "year": 180,
+        "yesterday": 20,
+      },
+      "model": "small",
+      "output": {
+        "allTime": 18,
+        "month": 2,
+        "quarter": 2,
+        "today": 0,
+        "week": 2,
+        "year": 18,
+        "yesterday": 2,
+      },
+      "provider": "anthropic",
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 40,
+        "month": 40,
+        "quarter": 40,
+        "today": 0,
+        "week": 0,
+        "year": 40,
+        "yesterday": 0,
+      },
+      "model": null,
+      "output": {
+        "allTime": 4,
+        "month": 4,
+        "quarter": 4,
+        "today": 0,
+        "week": 0,
+        "year": 4,
+        "yesterday": 0,
+      },
+      "provider": null,
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "model": "gpt",
+      "output": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "provider": "openai",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenTrend: each zone's days start at its own midnight, the window at the first one 1`] = `
+[
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 120,
+      "outputTokens": 0,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 128,
+      "outputTokens": 0,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 30,
+      "outputTokens": 0,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 224,
+      "outputTokens": 0,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 60,
+      "outputTokens": 0,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 192,
+      "outputTokens": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenTrend: per day in the zone, from the window start 1`] = `
+[
+  [
+    {
+      "day": "2026-05-12",
+      "inputTokens": 40,
+      "outputTokens": 4,
+    },
+    {
+      "day": "2026-05-19",
+      "inputTokens": 20,
+      "outputTokens": 2,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 10,
+      "outputTokens": 1,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 20,
+      "outputTokens": 2,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 10,
+      "outputTokens": 1,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-20",
+      "inputTokens": 10,
+      "outputTokens": 1,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokensByRun: totals per run with rows, by run id 1`] = `
+[
+  [
+    {
+      "runId": "00000000-0000-4000-8000-d00000000041",
+      "totals": {
+        "cacheRead": 5,
+        "cacheWrite": 7,
+        "calls": 2,
+        "input": 30,
+        "output": 3,
+      },
+    },
+    {
+      "runId": "00000000-0000-4000-8000-d00000000042",
+      "totals": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "calls": 1,
+        "input": 40,
+        "output": 4,
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.toolUsage: per tool in the window, most calls first, percentiles 1`] = `
+[
+  [
+    {
+      "calls": 4,
+      "errors": 1,
+      "medianMs": 200,
+      "p95Ms": 400,
+      "tool": "jira_search",
+    },
+    {
+      "calls": 1,
+      "errors": 1,
+      "medianMs": 90,
+      "p95Ms": 90,
+      "tool": "calendar_list",
+    },
+    {
+      "calls": 1,
+      "errors": 0,
+      "medianMs": 5,
+      "p95Ms": 5,
+      "tool": "edge_tool",
+    },
+  ],
+  [
+    {
+      "calls": 4,
+      "errors": 1,
+      "medianMs": 200,
+      "p95Ms": 400,
+      "tool": "jira_search",
+    },
+    {
+      "calls": 2,
+      "errors": 1,
+      "medianMs": 70,
+      "p95Ms": 90,
+      "tool": "calendar_list",
+    },
+    {
+      "calls": 1,
+      "errors": 0,
+      "medianMs": 5,
+      "p95Ms": 5,
+      "tool": "edge_tool",
+    },
+    {
+      "calls": 1,
+      "errors": 0,
+      "medianMs": 50,
+      "p95Ms": 50,
+      "tool": "mail_send",
+    },
+  ],
+  [
+    {
+      "calls": 4,
+      "errors": 1,
+      "medianMs": 200,
+      "p95Ms": 400,
+      "tool": "jira_search",
+    },
+    {
+      "calls": 2,
+      "errors": 0,
+      "medianMs": 5,
+      "p95Ms": 5,
+      "tool": "edge_tool",
+    },
+    {
+      "calls": 1,
+      "errors": 1,
+      "medianMs": 90,
+      "p95Ms": 90,
+      "tool": "calendar_list",
+    },
+    {
+      "calls": 1,
+      "errors": 0,
+      "medianMs": 10,
+      "p95Ms": 10,
+      "tool": "old_tool",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.usageSummaries: per agent by name, zero when idle; one owner or everyone 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000002",
+      "calls": 2,
+      "errors": 0,
+      "inputTokens": 1000000,
+      "name": "alpha",
+      "outputTokens": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000001",
+      "calls": 6,
+      "errors": 2,
+      "inputTokens": 70,
+      "name": "beta",
+      "outputTokens": 7,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000002",
+      "calls": 2,
+      "errors": 0,
+      "inputTokens": 0,
+      "name": "alpha",
+      "outputTokens": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000001",
+      "calls": 5,
+      "errors": 2,
+      "inputTokens": 30,
+      "name": "beta",
+      "outputTokens": 3,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000003",
+      "calls": 1,
+      "errors": 0,
+      "inputTokens": 5,
+      "name": "gamma",
+      "outputTokens": 5,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.addMemoryEntry: a new entry reads back newest 1`] = `
+{
+  "ids": [
+    [
+      "00000000-0000-4000-8000-a00000000056",
+      "sealed-new",
+    ],
+    [
+      "00000000-0000-4000-8000-a00000000054",
+      "e4",
+    ],
+    [
+      "00000000-0000-4000-8000-a00000000053",
+      "e3",
+    ],
+    [
+      "00000000-0000-4000-8000-a00000000052",
+      "e2",
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: agents agents.advanceScheduleTrigger: one winner per observed time; a stale observation loses 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    {
+      "enabled": true,
+      "fired": true,
+      "id": "00000000-0000-4000-8000-ab0000000201",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T01:40:00.000Z",
+      },
+    },
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000203",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+    },
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000204",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+    },
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000205",
+      "lastError": null,
+      "nextRunAt": null,
+    },
+    {
+      "enabled": false,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000206",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.applyTriggerChanges: updates, inserts and deletes; other agents untouched 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "config": {},
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "enabled": true,
+      "eventSource": null,
+      "eventType": null,
+      "id": "00000000-0000-4000-8000-a00000000013",
+      "kind": "api",
+      "lastError": null,
+      "lastFiredAt": null,
+      "nextRunAt": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "config": {
+        "every": "week",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "enabled": false,
+      "eventSource": null,
+      "eventType": null,
+      "id": "00000000-0000-4000-8000-a00000000011",
+      "kind": "schedule",
+      "lastError": null,
+      "lastFiredAt": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T03:20:00.000Z",
+      },
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "config": {
+        "inputs": [],
+        "keyHash": "h",
+        "keyHint": "abcd",
+      },
+      "enabled": true,
+      "eventSource": null,
+      "eventType": null,
+      "id": "00000000-0000-4000-8000-a00000000015",
+      "kind": "api",
+      "lastError": null,
+      "lastFiredAt": null,
+      "nextRunAt": null,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000004",
+      "config": {},
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "enabled": true,
+      "eventSource": null,
+      "eventType": null,
+      "id": "00000000-0000-4000-8000-a00000000014",
+      "kind": "agent",
+      "lastError": null,
+      "lastFiredAt": null,
+      "nextRunAt": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.clearMemory: this agent's rows only 1`] = `
+[
+  4,
+  {
+    "entries": [],
+    "ownerSubject": "ann",
+    "summary": null,
+  },
+  1,
+]
+`;
+
+exports[`scenarios: agents agents.copyNoteChunks: every chunk under the new base, stamped with the target 1`] = `
+{
+  "copied": 2,
+  "target": [
+    {
+      "content": "second agent",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "agentId": "00000000-0000-4000-8000-a00000000002",
+        "scope": "agent",
+        "title": "t45",
+      },
+      "refId": "ann@example.test/n4",
+      "sourceAt": {
+        "$date": "2026-01-01T00:45:00.000Z",
+      },
+    },
+    {
+      "content": "hello ",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "agentId": "00000000-0000-4000-8000-a00000000002",
+        "scope": "agent",
+        "title": "t42",
+      },
+      "refId": "bob@example.test/m1",
+      "sourceAt": {
+        "$date": "2026-01-01T00:42:00.000Z",
+      },
+    },
+    {
+      "content": "world",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "agentId": "00000000-0000-4000-8000-a00000000002",
+        "scope": "agent",
+        "title": "t41",
+      },
+      "refId": "bob@example.test/m1#1",
+      "sourceAt": {
+        "$date": "2026-01-01T00:41:00.000Z",
+      },
+    },
+  ],
+}
+`;
+
+exports[`scenarios: agents agents.countActiveGrants: expired grants do not count 1`] = `
+[
+  2,
+  0,
+]
+`;
+
+exports[`scenarios: agents agents.countMemory: entries and the summary, per agent 1`] = `
+[
+  {
+    "entries": 3,
+    "hasSummary": true,
+  },
+  {
+    "entries": 1,
+    "hasSummary": false,
+  },
+  {
+    "entries": 0,
+    "hasSummary": false,
+  },
+]
+`;
+
+exports[`scenarios: agents agents.create: creates stale at revision 1; a taken name is NAME_TAKEN 1`] = `
+{
+  "created": "CREATED",
+  "refused": null,
+  "row": {
+    "allowedActions": [
+      "b",
+    ],
+    "canAskQuestions": true,
+    "connectorInstances": [
+      "mirth:dev",
+      "mirth:test",
+    ],
+    "description": null,
+    "descriptionStatus": "stale",
+    "enabled": true,
+    "guardrails": "be nice",
+    "id": "00000000-0000-4000-8000-a00000000009",
+    "instructions": "new",
+    "llmModelId": null,
+    "name": "delta",
+    "ownerSubject": "ann",
+    "reviewNotes": null,
+    "stepsVersion": 1,
+    "tools": [
+      "a",
+      "b",
+    ],
+    "triggers": [],
+  },
+  "taken": "NAME_TAKEN",
+}
+`;
+
+exports[`scenarios: agents agents.delete: own agent only; triggers and grants go with it 1`] = `
+[
+  false,
+  true,
+  null,
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.deleteMemoryEntries: this agent's entries only; the summary and other agents' ids stay 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-a00000000052",
+    "00000000-0000-4000-8000-a00000000054",
+  ],
+  [],
+  {
+    "entries": 1,
+    "hasSummary": true,
+  },
+  {
+    "entries": 1,
+    "hasSummary": false,
+  },
+]
+`;
+
+exports[`scenarios: agents agents.deleteMemorySummary: the summary only; entries stay 1`] = `
+[
+  1,
+  0,
+  {
+    "entries": 3,
+    "hasSummary": false,
+  },
+]
+`;
+
+exports[`scenarios: agents agents.disableTrigger: off with the reason; other triggers untouched 1`] = `
+[
+  [
+    {
+      "enabled": false,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000201",
+      "lastError": "malformed",
+      "nextRunAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+    },
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000203",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+    },
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000204",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+    },
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000205",
+      "lastError": null,
+      "nextRunAt": null,
+    },
+    {
+      "enabled": false,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000206",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000202",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.find: by id, owner-scoped when asked; unknown ids 1`] = `
+[
+  {
+    "allowedActions": [],
+    "canAskQuestions": false,
+    "connectorInstances": [],
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "description": null,
+    "descriptionStatus": "stale",
+    "enabled": true,
+    "guardrails": null,
+    "id": "00000000-0000-4000-8000-a00000000001",
+    "instructions": "do 1",
+    "llmModelId": null,
+    "name": "alpha",
+    "ownerSubject": "ann",
+    "reviewNotes": [
+      {
+        "issue": "check",
+      },
+    ],
+    "stepsVersion": 1,
+    "tools": [
+      "jira_search",
+      "tool_1",
+    ],
+    "triggers": [
+      {
+        "agentId": "00000000-0000-4000-8000-a00000000001",
+        "config": {
+          "match": {},
+        },
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "enabled": false,
+        "eventSource": "jira",
+        "eventType": "issue_created",
+        "id": "00000000-0000-4000-8000-a00000000012",
+        "kind": "event",
+        "lastError": "boom",
+        "lastFiredAt": null,
+        "nextRunAt": null,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a00000000001",
+        "config": {},
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "enabled": true,
+        "eventSource": null,
+        "eventType": null,
+        "id": "00000000-0000-4000-8000-a00000000013",
+        "kind": "api",
+        "lastError": null,
+        "lastFiredAt": null,
+        "nextRunAt": null,
+      },
+      {
+        "agentId": "00000000-0000-4000-8000-a00000000001",
+        "config": {
+          "at": "08:00",
+          "every": "day",
+        },
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "enabled": true,
+        "eventSource": null,
+        "eventType": null,
+        "id": "00000000-0000-4000-8000-a00000000011",
+        "kind": "schedule",
+        "lastError": null,
+        "lastFiredAt": null,
+        "nextRunAt": {
+          "$date": "2026-01-01T01:40:00.000Z",
+        },
+      },
+    ],
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agents.findActiveGrant: unexpired grants only; the owner needs none 1`] = `
+[
+  {
+    "expiresAt": null,
+    "id": "00000000-0000-4000-8000-a00000000021",
+    "ownerSubject": "bob",
+  },
+  {
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-a00000000022",
+    "ownerSubject": "carol",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agents.findForAdmin: one agent, any owner; unknown is null 1`] = `
+[
+  {
+    "description": null,
+    "descriptionStatus": "stale",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-a00000000001",
+    "lastRunAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "name": "alpha",
+    "ownerEmail": "ann@example.test",
+    "ownerSubject": "ann",
+  },
+  {
+    "description": null,
+    "descriptionStatus": "stale",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-a00000000005",
+    "lastRunAt": null,
+    "name": "carol agent",
+    "ownerEmail": null,
+    "ownerSubject": "carol",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agents.findRunSettings: the switches as stored, defaults included; a missing agent is null 1`] = `
+[
+  {
+    "allowedActions": [
+      "jira_add_comment",
+      "outlook_send_mail",
+    ],
+    "canAskQuestions": true,
+    "connectorInstances": [
+      "salesforce:uat",
+    ],
+    "enabled": true,
+    "guardrails": "never email",
+    "name": "alpha",
+  },
+  {
+    "allowedActions": [],
+    "canAskQuestions": false,
+    "connectorInstances": [],
+    "enabled": false,
+    "guardrails": null,
+    "name": "Beta",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: agents agents.list: newest first, ties by id, with triggers oldest first; own agents only 1`] = `
+[
+  [
+    {
+      "allowedActions": [],
+      "canAskQuestions": false,
+      "connectorInstances": [],
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": false,
+      "guardrails": null,
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "instructions": "do 2",
+      "llmModelId": null,
+      "name": "beta",
+      "ownerSubject": "ann",
+      "reviewNotes": null,
+      "stepsVersion": 1,
+      "tools": [
+        "jira_search",
+        "tool_2",
+      ],
+      "triggers": [],
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "allowedActions": [],
+      "canAskQuestions": false,
+      "connectorInstances": [],
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "guardrails": null,
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "instructions": "do 3",
+      "llmModelId": null,
+      "name": "gamma",
+      "ownerSubject": "ann",
+      "reviewNotes": null,
+      "stepsVersion": 1,
+      "tools": [
+        "jira_search",
+        "tool_3",
+      ],
+      "triggers": [],
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "allowedActions": [],
+      "canAskQuestions": false,
+      "connectorInstances": [],
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "guardrails": null,
+      "id": "00000000-0000-4000-8000-a00000000001",
+      "instructions": "do 1",
+      "llmModelId": null,
+      "name": "alpha",
+      "ownerSubject": "ann",
+      "reviewNotes": [
+        {
+          "issue": "check",
+        },
+      ],
+      "stepsVersion": 1,
+      "tools": [
+        "jira_search",
+        "tool_1",
+      ],
+      "triggers": [
+        {
+          "agentId": "00000000-0000-4000-8000-a00000000001",
+          "config": {
+            "match": {},
+          },
+          "createdAt": {
+            "$date": "2026-01-01T00:01:00.000Z",
+          },
+          "enabled": false,
+          "eventSource": "jira",
+          "eventType": "issue_created",
+          "id": "00000000-0000-4000-8000-a00000000012",
+          "kind": "event",
+          "lastError": "boom",
+          "lastFiredAt": null,
+          "nextRunAt": null,
+        },
+        {
+          "agentId": "00000000-0000-4000-8000-a00000000001",
+          "config": {},
+          "createdAt": {
+            "$date": "2026-01-01T00:01:00.000Z",
+          },
+          "enabled": true,
+          "eventSource": null,
+          "eventType": null,
+          "id": "00000000-0000-4000-8000-a00000000013",
+          "kind": "api",
+          "lastError": null,
+          "lastFiredAt": null,
+          "nextRunAt": null,
+        },
+        {
+          "agentId": "00000000-0000-4000-8000-a00000000001",
+          "config": {
+            "at": "08:00",
+            "every": "day",
+          },
+          "createdAt": {
+            "$date": "2026-01-01T00:02:00.000Z",
+          },
+          "enabled": true,
+          "eventSource": null,
+          "eventType": null,
+          "id": "00000000-0000-4000-8000-a00000000011",
+          "kind": "schedule",
+          "lastError": null,
+          "lastFiredAt": null,
+          "nextRunAt": {
+            "$date": "2026-01-01T01:40:00.000Z",
+          },
+        },
+      ],
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+  ],
+  [
+    [
+      {
+        "agentId": "00000000-0000-4000-8000-a00000000004",
+        "config": {},
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "enabled": true,
+        "eventSource": null,
+        "eventType": null,
+        "id": "00000000-0000-4000-8000-a00000000014",
+        "kind": "agent",
+        "lastError": null,
+        "lastFiredAt": null,
+        "nextRunAt": null,
+      },
+    ],
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listChainTargets: enabled agent triggers naming the caller, on enabled agents of the caller's owner only, by trigger id 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000002",
+      "instructions": "do 2",
+      "llmModelId": null,
+      "ownerSubject": "ann",
+      "tools": [
+        "jira_search",
+        "tool_2",
+      ],
+      "triggerId": "00000000-0000-4000-8000-a00000000012",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000003",
+      "instructions": "do 3",
+      "llmModelId": null,
+      "ownerSubject": "ann",
+      "tools": [
+        "jira_search",
+        "tool_3",
+      ],
+      "triggerId": "00000000-0000-4000-8000-a00000000014",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listChainedAfter: the owner’s enabled agent triggers naming the caller, by name 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "name": "beta",
+    },
+    {
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "name": "beta",
+    },
+    {
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "name": "gamma",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-a00000000001",
+      "name": "alpha",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-a00000000004",
+      "name": "bob agent",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listDueScheduleTriggers: enabled schedules of enabled agents due by now, soonest first with id ties 1`] = `
+[
+  [],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listEventTriggers: enabled event triggers of the owner's enabled agents for this source/type, by id 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000051",
+      "config": {},
+      "instructions": "do 51",
+      "llmModelId": null,
+      "ownerSubject": "ann",
+      "tools": [
+        "jira_search",
+        "tool_51",
+      ],
+      "triggerId": "00000000-0000-4000-8000-a00000000061",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000051",
+      "config": {
+        "match": {
+          "from": "x",
+        },
+      },
+      "instructions": "do 51",
+      "llmModelId": null,
+      "ownerSubject": "ann",
+      "tools": [
+        "jira_search",
+        "tool_51",
+      ],
+      "triggerId": "00000000-0000-4000-8000-a00000000063",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000053",
+      "config": {},
+      "instructions": "do 53",
+      "llmModelId": null,
+      "ownerSubject": "bob",
+      "tools": [
+        "jira_search",
+        "tool_53",
+      ],
+      "triggerId": "00000000-0000-4000-8000-a00000000066",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listForAdmin: every agent or one owner, by name, with email and last run 1`] = `
+[
+  [
+    {
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-a00000000001",
+      "lastRunAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "name": "alpha",
+      "ownerEmail": "ann@example.test",
+      "ownerSubject": "ann",
+    },
+    {
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": false,
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "lastRunAt": null,
+      "name": "beta",
+      "ownerEmail": "ann@example.test",
+      "ownerSubject": "ann",
+    },
+    {
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": false,
+      "id": "00000000-0000-4000-8000-a00000000004",
+      "lastRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "name": "bob agent",
+      "ownerEmail": "bob@example.test",
+      "ownerSubject": "bob",
+    },
+    {
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-a00000000005",
+      "lastRunAt": null,
+      "name": "carol agent",
+      "ownerEmail": null,
+      "ownerSubject": "carol",
+    },
+    {
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "lastRunAt": null,
+      "name": "gamma",
+      "ownerEmail": "ann@example.test",
+      "ownerSubject": "ann",
+    },
+  ],
+  [
+    {
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": false,
+      "id": "00000000-0000-4000-8000-a00000000004",
+      "lastRunAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "name": "bob agent",
+      "ownerEmail": "bob@example.test",
+      "ownerSubject": "bob",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listGrants: oldest first with identities, expired included 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeEmail": null,
+      "granteeName": null,
+      "granteeSubject": "dan",
+      "id": "00000000-0000-4000-8000-a00000000025",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2020-01-01T00:00:00.000Z",
+      },
+      "granteeEmail": "bob@example.test",
+      "granteeName": null,
+      "granteeSubject": "bob",
+      "id": "00000000-0000-4000-8000-a00000000023",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "granteeEmail": null,
+      "granteeName": null,
+      "granteeSubject": "carol",
+      "id": "00000000-0000-4000-8000-a00000000024",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listNames: by name (collation), own only 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-a00000000001",
+      "name": "alpha",
+    },
+    {
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "name": "beta",
+    },
+    {
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "name": "gamma",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listNoteChunks: members of this agent with this provider, by ref 1`] = `
+[
+  [
+    {
+      "content": "hello ",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "agentId": "00000000-0000-4000-8000-a00000000001",
+        "scope": "agent",
+        "title": "t42",
+      },
+      "refId": "ann@example.test/n1",
+      "sourceAt": {
+        "$date": "2026-01-01T00:42:00.000Z",
+      },
+    },
+    {
+      "content": "world",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "agentId": "00000000-0000-4000-8000-a00000000001",
+        "scope": "agent",
+        "title": "t41",
+      },
+      "refId": "ann@example.test/n1#1",
+      "sourceAt": {
+        "$date": "2026-01-01T00:41:00.000Z",
+      },
+    },
+    {
+      "content": "other",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "agentId": "00000000-0000-4000-8000-a00000000001",
+        "scope": "agent",
+        "title": "t43",
+      },
+      "refId": "ann@example.test/n2",
+      "sourceAt": {
+        "$date": "2026-01-01T00:43:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listPlaintextMemory: unsealed rows of every agent by id, paged after an id 1`] = `
+[
+  [
+    {
+      "content": "note 1",
+      "id": "00000000-0000-4000-8000-ab0000000101",
+      "ownerSubject": "ann",
+    },
+    {
+      "content": "note 2",
+      "id": "00000000-0000-4000-8000-ab0000000102",
+      "ownerSubject": "ann",
+    },
+    {
+      "content": "note 3",
+      "id": "00000000-0000-4000-8000-ab0000000103",
+      "ownerSubject": "ann",
+    },
+    {
+      "content": "note 4",
+      "id": "00000000-0000-4000-8000-ab0000000104",
+      "ownerSubject": "ann",
+    },
+  ],
+  [
+    {
+      "content": "the summary",
+      "id": "00000000-0000-4000-8000-ab0000000106",
+      "ownerSubject": "ann",
+    },
+    {
+      "content": "note 11",
+      "id": "00000000-0000-4000-8000-ab0000000111",
+      "ownerSubject": "bob",
+    },
+    {
+      "content": "note 12",
+      "id": "00000000-0000-4000-8000-ab0000000112",
+      "ownerSubject": "bob",
+    },
+    {
+      "content": "note 13",
+      "id": "00000000-0000-4000-8000-ab0000000113",
+      "ownerSubject": "bob",
+    },
+    {
+      "content": "note 14",
+      "id": "00000000-0000-4000-8000-ab0000000114",
+      "ownerSubject": "bob",
+    },
+    {
+      "content": "note 21",
+      "id": "00000000-0000-4000-8000-ab0000000121",
+      "ownerSubject": "ann",
+    },
+    {
+      "content": "note 22",
+      "id": "00000000-0000-4000-8000-ab0000000122",
+      "ownerSubject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.listSharedWith: unexpired, newest first, with the owner identity 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000005",
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "ownerEmail": null,
+      "ownerName": null,
+      "ownerSubject": "carol",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000004",
+      "expiresAt": null,
+      "ownerEmail": "bob@example.test",
+      "ownerName": null,
+      "ownerSubject": "bob",
+    },
+  ],
+  [],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "ownerEmail": "ann@example.test",
+      "ownerName": "Ann",
+      "ownerSubject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.listTriggers: oldest first, ties by id; none for an agent without 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "config": {
+        "match": {},
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "enabled": false,
+      "eventSource": "jira",
+      "eventType": "issue_created",
+      "id": "00000000-0000-4000-8000-a00000000012",
+      "kind": "event",
+      "lastError": "boom",
+      "lastFiredAt": null,
+      "nextRunAt": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "config": {},
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "enabled": true,
+      "eventSource": null,
+      "eventType": null,
+      "id": "00000000-0000-4000-8000-a00000000013",
+      "kind": "api",
+      "lastError": null,
+      "lastFiredAt": null,
+      "nextRunAt": null,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-a00000000001",
+      "config": {
+        "at": "08:00",
+        "every": "day",
+      },
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "enabled": true,
+      "eventSource": null,
+      "eventType": null,
+      "id": "00000000-0000-4000-8000-a00000000011",
+      "kind": "schedule",
+      "lastError": null,
+      "lastFiredAt": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T01:40:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.markDescriptionStale: marks one agent stale 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-a00000000001",
+    "stale",
+  ],
+  [
+    "00000000-0000-4000-8000-a00000000002",
+    "ok",
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.markTriggerFailed: the last error is set; when it last fired stays; other triggers untouched 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-a00000000012",
+    "lastError": null,
+    "lastFiredAt": null,
+  },
+  {
+    "id": "00000000-0000-4000-8000-a00000000011",
+    "lastError": "chain refused",
+    "lastFiredAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: agents agents.markTriggerFired: stamps the one trigger and clears its error; others untouched 1`] = `
+[
+  {
+    "fired": true,
+    "id": "00000000-0000-4000-8000-a00000000012",
+    "lastError": null,
+  },
+  {
+    "fired": false,
+    "id": "00000000-0000-4000-8000-a00000000013",
+    "lastError": null,
+  },
+  {
+    "fired": false,
+    "id": "00000000-0000-4000-8000-a00000000011",
+    "lastError": null,
+  },
+]
+`;
+
+exports[`scenarios: agents agents.memoryCompactionCandidates: over the threshold, most entries first, ties by agent id, bounded 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-ab0000000001",
+      "entries": 5,
+      "ownerSubject": "ann",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-ab0000000002",
+      "entries": 5,
+      "ownerSubject": "bob",
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-ab0000000001",
+      "entries": 5,
+      "ownerSubject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.memoryFoldSet: past the keep window, newest first with id ties, summary and model; null when nothing 1`] = `
+[
+  {
+    "entries": [
+      {
+        "content": "note 4",
+        "createdAt": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-ab0000000104",
+      },
+      {
+        "content": "note 3",
+        "createdAt": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-ab0000000103",
+      },
+      {
+        "content": "note 2",
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-ab0000000102",
+      },
+    ],
+    "llmModelId": "00000000-0000-4000-8000-ab0000000090",
+    "summary": "the summary",
+  },
+  {
+    "entries": [
+      {
+        "content": "note 13",
+        "createdAt": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-ab0000000113",
+      },
+      {
+        "content": "note 12",
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-ab0000000112",
+      },
+      {
+        "content": "note 11",
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-ab0000000111",
+      },
+    ],
+    "llmModelId": null,
+    "summary": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: agents agents.memorySlice: newest entries first, the summary found inside or outside the window 1`] = `
+[
+  {
+    "entries": [
+      {
+        "content": "e4",
+        "createdAt": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-a00000000054",
+      },
+      {
+        "content": "e3",
+        "createdAt": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-a00000000053",
+      },
+      {
+        "content": "e2",
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-a00000000052",
+      },
+    ],
+    "ownerSubject": "ann",
+    "summary": {
+      "content": "sum",
+      "updatedAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+    },
+  },
+  {
+    "entries": [
+      {
+        "content": "e4",
+        "createdAt": {
+          "$date": "2026-01-01T00:03:00.000Z",
+        },
+        "id": "00000000-0000-4000-8000-a00000000054",
+      },
+    ],
+    "ownerSubject": "ann",
+    "summary": {
+      "content": "sum",
+      "updatedAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+    },
+  },
+  {
+    "entries": [],
+    "ownerSubject": "ann",
+    "summary": null,
+  },
+  {
+    "entries": [],
+    "ownerSubject": null,
+    "summary": null,
+  },
+]
+`;
+
+exports[`scenarios: agents agents.namesLike: prefix match, case-sensitive, wildcards act 1`] = `
+[
+  [
+    "Report",
+    "Report (imported)",
+  ],
+  [
+    "Report",
+    "Report (imported)",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.noteExists: by base ref or chunk; other agents and non-members are not found 1`] = `
+[
+  true,
+  true,
+  false,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: agents agents.recentNoteChunks: newest dated first, bounded, members only 1`] = `
+[
+  [
+    "ann@example.test/n6",
+    "ann@example.test/n2",
+    "ann@example.test/n1",
+    "ann@example.test/n1#1",
+  ],
+  [
+    "ann@example.test/n6",
+    "ann@example.test/n2",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agents.replaceMemoryContent: only while the content is still as read 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-ab0000000105",
+      "uenc1:sealed",
+    ],
+    [
+      "00000000-0000-4000-8000-ab0000000104",
+      "note 4",
+    ],
+    [
+      "00000000-0000-4000-8000-ab0000000103",
+      "note 3",
+    ],
+    [
+      "00000000-0000-4000-8000-ab0000000102",
+      "note 2",
+    ],
+    [
+      "00000000-0000-4000-8000-ab0000000101",
+      "uenc1:new",
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.revokeGrant: the owner's grant on this agent only 1`] = `
+[
+  null,
+  null,
+  {
+    "granteeSubject": "bob",
+  },
+  null,
+  [
+    "00000000-0000-4000-8000-a00000000025",
+    "00000000-0000-4000-8000-a00000000024",
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.saveDescription: ok stores text and notes; failed only marks it 1`] = `
+[
+  [
+    "Summarises Jira",
+    [
+      {
+        "fix": "b",
+        "issue": "a",
+      },
+    ],
+    "ok",
+  ],
+  [
+    null,
+    null,
+    "failed",
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.saveMemorySummary: replaces the one summary in place, or creates it 1`] = `
+{
+  "counts": [
+    {
+      "entries": 3,
+      "hasSummary": true,
+    },
+    {
+      "entries": 1,
+      "hasSummary": true,
+    },
+  ],
+  "one": "sum-2",
+  "two": "first",
+}
+`;
+
+exports[`scenarios: agents agents.setEnabled: any owner's agent, by id; a missing one is null; a read after shows it 1`] = `
+{
+  "after": [
+    {
+      "enabled": false,
+      "id": "00000000-0000-4000-8000-a00000000004",
+    },
+    {
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-a00000000002",
+    },
+    {
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-a00000000001",
+    },
+  ],
+  "results": [
+    {
+      "name": "bob agent",
+    },
+    {
+      "name": "beta",
+    },
+    null,
+  ],
+}
+`;
+
+exports[`scenarios: agents agents.setTriggerError: recorded, then cleared 1`] = `
+[
+  [
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000202",
+      "lastError": "could not start",
+      "nextRunAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+    },
+  ],
+  [
+    {
+      "enabled": true,
+      "fired": false,
+      "id": "00000000-0000-4000-8000-ab0000000202",
+      "lastError": null,
+      "nextRunAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agents.trimMemoryEntries: entries past the newest \`keep\` go; the summary and other agents stay 1`] = `
+[
+  3,
+  0,
+  0,
+  {
+    "entries": 2,
+    "hasSummary": true,
+  },
+  [
+    "00000000-0000-4000-8000-ab0000000105",
+    "00000000-0000-4000-8000-ab0000000104",
+  ],
+  {
+    "entries": 5,
+    "hasSummary": false,
+  },
+]
+`;
+
+exports[`scenarios: agents agents.update: bumps the revision; stale optional; not-theirs and name clashes 1`] = `
+{
+  "outcomes": [
+    "UPDATED",
+    "UPDATED",
+    "NOT_FOUND",
+    "NAME_TAKEN",
+  ],
+  "rows": [
+    {
+      "allowedActions": [
+        "b",
+      ],
+      "canAskQuestions": true,
+      "connectorInstances": [
+        "mirth:dev",
+        "mirth:test",
+      ],
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "guardrails": "be nice",
+      "id": "00000000-0000-4000-8000-a00000000001",
+      "instructions": "new",
+      "llmModelId": null,
+      "name": "Alpha 2",
+      "ownerSubject": "ann",
+      "reviewNotes": [
+        {
+          "issue": "check",
+        },
+      ],
+      "stepsVersion": 2,
+      "tools": [
+        "a",
+        "b",
+      ],
+      "triggers": [],
+    },
+    {
+      "allowedActions": [
+        "b",
+      ],
+      "canAskQuestions": true,
+      "connectorInstances": [
+        "mirth:dev",
+        "mirth:test",
+      ],
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "guardrails": "be nice",
+      "id": "00000000-0000-4000-8000-a00000000002",
+      "instructions": "new",
+      "llmModelId": null,
+      "name": "beta",
+      "ownerSubject": "ann",
+      "reviewNotes": null,
+      "stepsVersion": 2,
+      "tools": [
+        "a",
+        "b",
+      ],
+      "triggers": [],
+    },
+    {
+      "allowedActions": [],
+      "canAskQuestions": false,
+      "connectorInstances": [],
+      "description": null,
+      "descriptionStatus": "stale",
+      "enabled": true,
+      "guardrails": null,
+      "id": "00000000-0000-4000-8000-a00000000003",
+      "instructions": "do 3",
+      "llmModelId": null,
+      "name": "gamma",
+      "ownerSubject": "ann",
+      "reviewNotes": null,
+      "stepsVersion": 1,
+      "tools": [
+        "jira_search",
+        "tool_3",
+      ],
+      "triggers": [],
+    },
+  ],
+}
+`;
+
+exports[`scenarios: agents agents.upsertGrant: grants, then refreshes the expiry on a second share 1`] = `
+[
+  [
+    {
+      "expiresAt": null,
+      "granteeEmail": "bob@example.test",
+      "granteeName": null,
+      "granteeSubject": "bob",
+      "id": "00000000-0000-4000-8000-a00000000026",
+    },
+  ],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeEmail": null,
+      "granteeName": null,
+      "granteeSubject": "dan",
+      "id": "00000000-0000-4000-8000-a00000000025",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "granteeEmail": "bob@example.test",
+      "granteeName": null,
+      "granteeSubject": "bob",
+      "id": "00000000-0000-4000-8000-a00000000023",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "granteeEmail": null,
+      "granteeName": null,
+      "granteeSubject": "carol",
+      "id": "00000000-0000-4000-8000-a00000000024",
+    },
+  ],
+]
+`;

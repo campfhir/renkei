@@ -1,6 +1,6 @@
 /**
  * The admin's list of remote MCP servers (GET/POST /api/admin/mcp-servers,
- * DELETE …/[serverId]), on the memory store: what mcp-servers.spec.ts used
+ * DELETE …/[serverId]), on a test database: what mcp-servers.spec.ts used
  * to check by filling the /admin/mcp form — a server on the legacy SSE
  * transport and an open one (no sign-in) are kept as added and listed back
  * with their transport, sign-in, tool prefix and context, never a secret.
@@ -14,7 +14,7 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, POST } from './route';
 import { DELETE } from './[serverId]/route';
 
@@ -27,13 +27,12 @@ const { recordAuditEvent: mockAudit } = jest.requireMock<{ recordAuditEvent: jes
 
 const CONTEXT = 'Insurance policies and claims for the Acme carrier.';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator-1', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 const request = (method: string, body?: unknown) =>
   new NextRequest('http://test.local/api/admin/mcp-servers', {

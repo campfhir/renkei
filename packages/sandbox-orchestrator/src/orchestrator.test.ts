@@ -1,11 +1,14 @@
 import { openSandboxEnv } from '@renkei/connector-sandbox';
-import { createMemoryDataStore } from '@renkei/db';
+import type { DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { FakeSandboxProvider } from './fake-provider';
 import { sandboxApiKey } from './keys';
 import { Orchestrator, OrchestratorError } from './orchestrator';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+
+const db = useTestDataStore();
 
 /** A blob store in memory, and sandboxes whose whole contents are one string each. */
 function archiveFakes(provider: FakeSandboxProvider) {
@@ -71,14 +74,14 @@ function setup(
     /** An upgrade: this orchestrator takes over the other's clock, store and machines. */
     after?: {
       clock: { now: number };
-      data: ReturnType<typeof createMemoryDataStore>;
+      data: DataStore;
       provider: FakeSandboxProvider;
       fakes: ReturnType<typeof archiveFakes>;
     };
   } = {}
 ) {
   const clock = overrides.after?.clock ?? { now: Date.UTC(2026, 0, 1) };
-  const data = overrides.after?.data ?? createMemoryDataStore();
+  const data = overrides.after?.data ?? db.store;
   const provider = overrides.after?.provider ?? new FakeSandboxProvider(() => clock.now);
   const logs: string[] = [];
   const log = (level: string) => (message: string) => void logs.push(`${level}: ${message}`);

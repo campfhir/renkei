@@ -29,6 +29,7 @@ import {
   type StubStep,
 } from './support/stub-model';
 import { createChat, settled, startTurn } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -49,7 +50,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 function shooter(page: Page, testInfo: TestInfo) {
   return (name: string) =>
-    page.screenshot({
+    reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

@@ -1,7 +1,7 @@
 import { field, send, type CrawlPage } from './types';
 
 /**
- * Pages of this area the memory crawl visits; see ./types.ts. The feed's
+ * Pages of this area the crawl visits; see ./types.ts. The feed's
  * cards, knowledge, the activity log and tool usage are written by
  * connectors and background work, so those pages show their empty states.
  */

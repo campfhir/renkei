@@ -35,6 +35,7 @@ import {
   prepareCodeHost,
 } from './support/code-host';
 import { addStubModel, scripted } from './support/stub-model';
+import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -77,7 +78,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
       height: Math.min(Math.max(height, 900), 2600),
     });
   }
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

@@ -1,5 +1,5 @@
 /**
- * The Jira Administration registration's save route, on the memory store:
+ * The Jira Administration registration's save route, on a test database:
  * what the admin form's Save stores (the ceiling as sent, on), that GET
  * reports a stored secret as present and never its value, and that a
  * blank secret keeps the stored one. These were jira-admin.spec.ts's
@@ -14,7 +14,7 @@ jest.mock('@/lib/access', () => ({
 
 import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DEFAULT_ATLASSIAN_ADMIN_SCOPES } from '@/lib/atlassian-app';
 import { GET, PUT } from './route';
 
@@ -34,15 +34,14 @@ const get = async () =>
 
 const NARROWED = 'read:jira-user read:jira-work manage:jira-configuration offline_access';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 describe('PUT /api/admin/connectors/atlassian-admin', () => {
   it('stores the narrowed ceiling, on, and GET reports the secret as stored, never its value', async () => {

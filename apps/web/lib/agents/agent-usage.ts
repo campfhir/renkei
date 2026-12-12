@@ -11,11 +11,12 @@
  * under the org's `agentUsageRetentionDays`, so a year-long window is
  * safe to ask for.
  *
- * Calendar buckets (today / this week / …) are cut on the database
- * session's calendar (CURRENT_DATE), which is what these server-rendered
- * panels have always shown; the trend series takes the viewer's zone,
- * because its chart is refetched from the browser. The numbers come from
- * the data store's agentUsage domain; this file shapes them.
+ * Calendar buckets (today / this week / …) are cut on the UTC calendar at
+ * the `now` the page or tool was asked at, which is what these
+ * server-rendered panels have always shown (the database session's
+ * calendar, UTC); the trend series takes the viewer's zone, because its
+ * chart is refetched from the browser. The numbers come from the data
+ * store's agentUsage domain; this file shapes them.
  */
 
 import { getDataStore, type RunLogBucketsRecord } from '@renkei/db';
@@ -70,10 +71,13 @@ export const ZERO_TOKEN_USAGE: TokenUsage = {
   cacheWrite: ZERO_BUCKETS,
 };
 
-export async function getAgentTokenUsage(agentId: string | readonly string[]): Promise<TokenUsage> {
+export async function getAgentTokenUsage(
+  agentId: string | readonly string[],
+  now: Date
+): Promise<TokenUsage> {
   const ids = idsOf(agentId);
   if (ids.length === 0) return ZERO_TOKEN_USAGE;
-  return getDataStore().agentUsage.tokenBuckets(ids);
+  return getDataStore().agentUsage.tokenBuckets(ids, now);
 }
 
 export interface AgentToolUsageRow {
@@ -96,11 +100,12 @@ export interface AgentToolUsageRow {
  */
 export async function getAgentToolUsage(
   agentId: string | readonly string[],
-  days = 30
+  days: number,
+  now: Date
 ): Promise<AgentToolUsageRow[]> {
   const ids = idsOf(agentId);
   if (ids.length === 0) return [];
-  const rows = await getDataStore().agentUsage.toolUsage(ids, days);
+  const rows = await getDataStore().agentUsage.toolUsage(ids, days, now);
   return rows.map((row) => ({ ...row, connector: connectorKeyForTool(row.tool) }));
 }
 
@@ -123,9 +128,10 @@ export interface AgentUsageSummary {
  */
 export async function getAgentUsageSummaries(
   ownerSubject: string | null,
-  days: number
+  days: number,
+  now: Date
 ): Promise<AgentUsageSummary[]> {
-  const rows = await getDataStore().agentUsage.usageSummaries(ownerSubject, days);
+  const rows = await getDataStore().agentUsage.usageSummaries(ownerSubject, days, now);
   return [...rows].sort(
     (left, right) =>
       right.calls - left.calls ||
@@ -149,16 +155,17 @@ export interface DailyTokenPoint {
 export async function getAgentTokenTrend(
   agentId: string | readonly string[],
   days: number,
-  timeZone: string
+  timeZone: string,
+  now: Date
 ): Promise<DailyTokenPoint[]> {
   const ids = idsOf(agentId);
   if (ids.length === 0) return [];
-  return getDataStore().agentUsage.tokenTrend(ids, days, timeZone);
+  return getDataStore().agentUsage.tokenTrend(ids, days, timeZone, now);
 }
 
 /** Every ledger row in the org — runs, optimizer passes and chat alike. */
-export async function getTenantTokenUsage(): Promise<TokenUsage> {
-  return getDataStore().agentUsage.tokenBuckets(null);
+export async function getTenantTokenUsage(now: Date): Promise<TokenUsage> {
+  return getDataStore().agentUsage.tokenBuckets(null, now);
 }
 
 /**
@@ -168,8 +175,8 @@ export async function getTenantTokenUsage(): Promise<TokenUsage> {
  * it), matching the agent's own page; chat spend has no agent and only
  * reaches the org total.
  */
-export async function getTokenUsageByAgent(): Promise<Record<string, TokenUsage>> {
-  const rows = await getDataStore().agentUsage.tokenBucketsByAgent();
+export async function getTokenUsageByAgent(now: Date): Promise<Record<string, TokenUsage>> {
+  const rows = await getDataStore().agentUsage.tokenBucketsByAgent(now);
   return Object.fromEntries(rows.map((row) => [row.agentId, row.usage]));
 }
 
@@ -192,11 +199,12 @@ export interface ModelTokenUsage extends TokenUsage {
  * model was recorded surface as one null-model row.
  */
 export async function getTokenUsageByModel(
-  agentId: string | readonly string[] | null
+  agentId: string | readonly string[] | null,
+  now: Date
 ): Promise<ModelTokenUsage[]> {
   const ids = agentId === null ? null : idsOf(agentId);
   if (ids !== null && ids.length === 0) return [];
-  return getDataStore().agentUsage.tokenBucketsByModel(ids);
+  return getDataStore().agentUsage.tokenBucketsByModel(ids, now);
 }
 
 /**
@@ -277,18 +285,19 @@ function talliesOf(record: RunLogBucketsRecord): RunTallies {
  * reading against the daily cap.
  */
 export async function getAgentInvocationCounts(
-  agentId: string
+  agentId: string,
+  now: Date
 ): Promise<{ agent: RunTallies; orgToday: number }> {
-  const counts = await getDataStore().agentUsage.invocationCounts(agentId);
+  const counts = await getDataStore().agentUsage.invocationCounts(agentId, now);
   return { agent: talliesOf(counts.agent), orgToday: counts.orgToday };
 }
 
 /** Run tallies over the whole org and per agent (keyed by agent id) — the oversight page. */
-export async function getRunTallies(): Promise<{
+export async function getRunTallies(now: Date): Promise<{
   totals: RunTallies;
   byAgent: Record<string, RunTallies>;
 }> {
-  const buckets = await getDataStore().agentUsage.runLogBuckets();
+  const buckets = await getDataStore().agentUsage.runLogBuckets(now);
   return {
     totals: talliesOf(buckets.totals),
     byAgent: Object.fromEntries(

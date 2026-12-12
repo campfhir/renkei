@@ -19,12 +19,8 @@ jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: j
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type PendingSigninInput,
-} from '@renkei/db';
+import { registerDataStore, type PendingSigninInput } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 import { connectStateCookieName } from '@/lib/connect-flow-binding';
 
@@ -35,13 +31,15 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 const STATE = 'f6a1c4b2-0d3e-4f5a-8b6c-7d8e9f0a1b2c';
 const SUBJECT = 'alice@example.com';
 
+const db = useTestDataStore();
+
 /**
- * A memory data store holding the pending row (if any), recording each
+ * The test's data store holding the pending row (if any), recording each
  * single-use delete of a state — what the refusals touch.
  */
 async function stubStore(pending: PendingSigninInput | undefined) {
   const deleted: string[] = [];
-  const store = createMemoryDataStore();
+  const store = db.store;
   if (pending) await store.pendingSignins.create(pending);
   registerDataStore({
     ...store,
@@ -85,8 +83,6 @@ describe('GET /api/oauth/callback browser binding', () => {
   beforeEach(() => {
     mockGetSession.mockReset();
   });
-
-  afterEach(() => resetDataStore());
 
   it('refuses a callback with no binding cookie and consumes the state', async () => {
     const { deleted, store } = await stubStore(pendingRow());

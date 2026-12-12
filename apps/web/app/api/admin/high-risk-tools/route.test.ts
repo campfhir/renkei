@@ -1,6 +1,6 @@
 /**
  * The organization's locked high-risk tools (GET/PUT
- * /api/admin/high-risk-tools), on the memory store: operators only, the
+ * /api/admin/high-risk-tools), on a test database: operators only, the
  * list replaced whole, names checked, and every change audited with what
  * was locked and unlocked.
  */
@@ -9,7 +9,7 @@ jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renke
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getOrgSettings, invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { GET, PUT } from './route';
 
@@ -20,15 +20,15 @@ const { recordAuditEvent: mockAudit } = jest.requireMock<{ recordAuditEvent: jes
   '@/lib/audit-events'
 );
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   mockCheckAccess.mockResolvedValue({ subject: 'operator@example.com' });
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 
@@ -48,10 +48,13 @@ async function locked(): Promise<string[]> {
 
 describe('GET/PUT /api/admin/high-risk-tools', () => {
   it('is an operator’s: anyone else gets 401 and nothing changes', async () => {
+    // A new deployment's migrations lock the high-risk tools
+    // (196-locked-high-risk-tools), so unchanged is that list, not none.
+    const before = await locked();
     mockCheckAccess.mockResolvedValue(null);
     expect((await GET()).status).toBe(401);
     expect((await put({ tools: ['outlook_send_mail'] })).status).toBe(401);
-    expect(await locked()).toEqual([]);
+    expect(await locked()).toEqual(before);
   });
 
   it('replaces the list whole, sorted and without repeats, and audits what moved', async () => {

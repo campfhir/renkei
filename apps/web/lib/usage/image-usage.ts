@@ -8,7 +8,7 @@
 
 import { getDataStore } from '@renkei/db';
 import { labelOf, labelsBySubject } from './org-usage';
-import type { UsageSpan } from './user-utilization';
+import type { UsageWindow } from './user-utilization';
 import type { ImageUserRow } from './image-window';
 
 export interface ImageTotals {
@@ -29,17 +29,16 @@ export const ZERO_IMAGE_TOTALS: ImageTotals = {
 };
 
 export async function getImageTotals(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null
 ): Promise<ImageTotals> {
-  return getDataStore().usage.imageTotals({ span, timeZone }, ownerSubject);
+  return getDataStore().usage.imageTotals(window, ownerSubject);
 }
 
 /** Everyone who had an image drawn in the span; unranked. */
-export async function getImageUsers(span: UsageSpan, timeZone: string): Promise<ImageUserRow[]> {
+export async function getImageUsers(window: UsageWindow): Promise<ImageUserRow[]> {
   const [usage, labels] = await Promise.all([
-    getDataStore().usage.imageBySubject({ span, timeZone }),
+    getDataStore().usage.imageBySubject(window),
     labelsBySubject(),
   ]);
   return usage.map((row) => ({

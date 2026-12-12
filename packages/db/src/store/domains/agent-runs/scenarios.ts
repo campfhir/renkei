@@ -198,8 +198,12 @@ const fixture = {
 
 const listing = { agentId: id(1), limit: 50 } as const;
 
-/** Relative to now: the evidence window is "the last N days". */
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+/**
+ * The moment the evidence is read at: the window is the N days before it,
+ * so rows sit that many days (and a millisecond more) back from it.
+ */
+const EVIDENCE_NOW = new Date('2026-03-18T15:30:00.000Z');
+const daysAgo = (days: number, ms = 0) => new Date(EVIDENCE_NOW.getTime() - days * 86_400_000 - ms);
 
 function logged(n: number, status: string, days: number, extra: Record<string, unknown> = {}) {
   return {
@@ -228,10 +232,15 @@ const evidence = {
     logged(56, 'running', 1),
     logged(57, 'failed', 60),
     logged(58, 'failed', 1, { owner_subject: 'bob' }),
+    // The window's first instant is in it; a millisecond before is not.
+    logged(59, 'failed', 30, { error: 'on the edge' }),
+    logged(60, 'failed', 30, { created_at: daysAgo(30, 1), error: 'just outside' }),
   ],
   agent_runs: [
     run(61, 1, 'ann', 0, { created_at: daysAgo(1) }),
     run(62, 1, 'ann', 0, { created_at: daysAgo(90) }),
+    run(63, 1, 'ann', 0, { created_at: daysAgo(30) }),
+    run(64, 1, 'ann', 0, { created_at: daysAgo(30, 1) }),
   ],
   agent_run_steps: [
     {
@@ -278,6 +287,24 @@ const evidence = {
       attempt: 1,
       status: 'succeeded',
       detail: { toolCalls: [{ tool: 'old' }] },
+    },
+    {
+      id: id(75),
+      run_id: id(63),
+      step_id: 'turn',
+      step_index: 0,
+      attempt: 1,
+      status: 'succeeded',
+      detail: { toolCalls: [{ tool: 'on_edge' }] },
+    },
+    {
+      id: id(76),
+      run_id: id(64),
+      step_id: 'turn',
+      step_index: 0,
+      attempt: 1,
+      status: 'succeeded',
+      detail: { toolCalls: [{ tool: 'past_edge' }] },
     },
   ],
 };
@@ -832,6 +859,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         days: 30,
         maxFailures: 2,
         maxTools: 2,
+        now: EVIDENCE_NOW,
       }),
       await store.agentRuns.optimizationEvidence({
         ownerSubject: 'ann',
@@ -839,6 +867,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         days: 30,
         maxFailures: 10,
         maxTools: 10,
+        now: EVIDENCE_NOW,
       }),
       await store.agentRuns.optimizationEvidence({
         ownerSubject: 'bob',
@@ -846,6 +875,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
         days: 30,
         maxFailures: 10,
         maxTools: 10,
+        now: EVIDENCE_NOW,
       }),
     ],
   },

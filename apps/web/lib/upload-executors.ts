@@ -19,6 +19,7 @@ import { getDataStore } from '@renkei/db';
 import { ATLASSIAN, ATLASSIAN_JSM, readAtlassianMetadata } from '@renkei/provider-grants';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { graphUploadViaSession } from '@renkei/connector-microsoft';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { childPath as fileshareChildPath } from '@renkei/connector-fileshares';
 import { clientFailure, fsWriteFile } from '@/lib/file-shares/service-client';
 import { obApi, obPutBytes } from '@/lib/onbase/service-client';
@@ -116,7 +117,7 @@ async function jiraAttachment(slot: UploadSlotRow, bytes: Buffer): Promise<Uploa
   formData.append('file', new Blob([new Uint8Array(bytes)]), slot.filename);
   try {
     const response = await jiraFetch(
-      `https://api.atlassian.com/ex/jira/${access.cloudId}/rest/api/3/issue/${encodeURIComponent(issueKey)}/attachments`,
+      `${ATLASSIAN_GATEWAY}/jira/${access.cloudId}/rest/api/3/issue/${encodeURIComponent(issueKey)}/attachments`,
       access.auth,
       { method: 'POST', headers: { 'X-Atlassian-Token': 'no-check' }, body: formData }
     );
@@ -132,7 +133,7 @@ async function jsmAttachment(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   if (!requestKey) return { ok: false, detail: 'The upload slot carries no request key.' };
   const access = await resolveAtlassian(slot, true);
   if (typeof access === 'string') return { ok: false, detail: access };
-  const base = `https://api.atlassian.com/ex/jira/${access.cloudId}`;
+  const base = `${ATLASSIAN_GATEWAY}/jira/${access.cloudId}`;
 
   try {
     // The servicedeskapi flow is two-legged: multipart to the SERVICE DESK's

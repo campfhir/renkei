@@ -76,6 +76,22 @@ describe('azureEndpoints', () => {
       'https://my-speech.cognitiveservices.azure.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15'
     );
   });
+
+  it("routes every call under the deployment's stand-in, over the org's region and endpoint", () => {
+    process.env.AZURE_SPEECH_API_BASE_URL = 'http://127.0.0.1:8092/azure-speech/';
+    try {
+      const urls = azureEndpoints({
+        region: 'eastus',
+        endpoint: 'https://my-speech.cognitiveservices.azure.com',
+      });
+      expect(urls.voices).toBe(
+        'http://127.0.0.1:8092/azure-speech/tts/cognitiveservices/voices/list'
+      );
+      expect(urls.speech).toBe('http://127.0.0.1:8092/azure-speech/tts/cognitiveservices/v1');
+    } finally {
+      delete process.env.AZURE_SPEECH_API_BASE_URL;
+    }
+  });
 });
 
 describe('parseAzureDetection', () => {

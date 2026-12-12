@@ -1,5 +1,5 @@
 /**
- * A send's id (chat_turns.send_id), on the memory store: a send retried
+ * A send's id (chat_turns.send_id), on a test database: a send retried
  * after its answer was lost is answered with the turn it opened, and
  * nothing is posted twice. The check sits right after the access
  * decision, before anything that could refuse a new turn.
@@ -13,7 +13,8 @@ jest.mock('./access', () => ({
 }));
 jest.mock('next/server', () => ({ after: jest.fn() }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { startCompactionTurn } from './compaction';
 import { MAX_RUNNING_TURNS_PER_SUBJECT, sendIdOf, startChatTurn } from './start-turn';
 
@@ -46,8 +47,7 @@ async function sentOnce(chatId: string, kind = 'reply') {
 }
 
 describe('a send’s id', () => {
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('answers a retry with the turn it opened, while that reply still runs', async () => {
     const chatId = await newChat();

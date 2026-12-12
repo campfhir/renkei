@@ -1,6 +1,6 @@
 /**
  * The authorization endpoint's PKCE refusals (GET /api/mcp/oauth/authorize),
- * on the memory store: a request without an S256 challenge never reaches
+ * on a test database: a request without an S256 challenge never reaches
  * the consent page — the client is sent back to its own registered
  * redirect URI with `invalid_request`, its state, and no code — and no
  * consent request is recorded to answer later. oauth-consent.spec.ts
@@ -12,7 +12,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { hashToken } from '@/lib/mcp-token';
 import { computeS256 } from '@/lib/oauth-pkce';
 import { GET } from './route';
@@ -25,13 +26,13 @@ const CALLBACK = 'http://127.0.0.1:47391/callback';
 const clientId = `client_${randomUUID().slice(0, 8)}`;
 const challenge = computeS256(randomBytes(32).toString('base64url'));
 
+useTestDataStore();
+
 beforeEach(async () => {
-  registerDataStore(createMemoryDataStore());
-  mockSession.mockResolvedValue({
-    id: randomUUID(),
-    subject: 'person@example.com',
-    roles: ['renkei-user'],
-  });
+  // The browser's session is a row of its own: a consent request is recorded against it.
+  const session = { id: randomUUID(), subject: 'person@example.com', roles: ['renkei-user'] };
+  await getDataStore().sessions.create({ ...session, expiresAt: new Date(Date.now() + 3_600_000) });
+  mockSession.mockResolvedValue(session);
   await getDataStore().oauthConsents.registerClient({
     clientId,
     clientSecretHash: hashToken('client-secret-for-tests'),
@@ -43,7 +44,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  resetDataStore();
   jest.clearAllMocks();
 });
 

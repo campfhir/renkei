@@ -8,7 +8,7 @@
  *     switched on and left on, never off, as the code hosts are
  *     (e2e/support/code-host.ts);
  *   - the person's own connection, through the real connect flow: the
- *     card's authorize route, which on the in-memory app consents at once
+ *     card's authorize route, which on the suite's app consents at once
  *     (fake OAuth, packages/provider-grants/src/fake-oauth.ts), and the
  *     callback storing the grant as production does.
  *
@@ -28,7 +28,7 @@ import {
   fakeAccount,
   fakeAtlassianSite,
 } from '../../../../packages/provider-grants/src/fake-accounts';
-import { MEMORY_BASE_URL, SANDBOX_STUB_URL } from '../constants';
+import { APP_BASE_URL, SANDBOX_STUB_URL } from '../constants';
 import { askAndWait, createChat } from './code-host';
 import {
   addConnectors,
@@ -72,7 +72,7 @@ export async function prepareJiraAdministration(request: APIRequestContext): Pro
     roles: ['renkei-user', 'renkei-operator'],
     displayName: 'Jira administration operator',
   });
-  const route = `${MEMORY_BASE_URL}/api/admin/connectors/atlassian-admin`;
+  const route = `${APP_BASE_URL}/api/admin/connectors/atlassian-admin`;
   const current = await request.get(route, { headers: operator.headers });
   expect(current.ok(), await current.text()).toBe(true);
   const body: unknown = await current.json();
@@ -188,7 +188,7 @@ export async function prepareJiraServiceManagement(request: APIRequestContext): 
     roles: ['renkei-user', 'renkei-operator'],
     displayName: 'Jira Service Management operator',
   });
-  const route = `${MEMORY_BASE_URL}/api/admin/connectors/atlassian-jsm`;
+  const route = `${APP_BASE_URL}/api/admin/connectors/atlassian-jsm`;
   const current = await request.get(route, { headers: operator.headers });
   expect(current.ok(), await current.text()).toBe(true);
   const body: unknown = await current.json();

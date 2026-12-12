@@ -12,7 +12,8 @@ jest.mock('@/lib/logger', () => ({
 jest.mock('@renkei/agents/runs', () => ({ recordLlmCall: jest.fn(async () => ({ ok: true })) }));
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   INTERRUPTED,
   STALE_MS,
@@ -38,8 +39,7 @@ const input: AssistantInput = {
   operator: false,
 };
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 it('runs in the background: its steps read as it goes, then its answer', async () => {
   const id = randomUUID();

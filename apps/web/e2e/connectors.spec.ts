@@ -19,12 +19,13 @@
  * connector page's Save sends) and added from the catalog
  * (e2e/support/connectors.ts). Connector configs are organization-wide,
  * one row per connector for the whole server, so the flow runs once, in
- * desktop-light, with the dark theme as an `emulateMedia` screenshot, and
+ * desktop-light, with the dark theme as an `emulateMedia` screenshot in a
+ * review run (`E2E_SCREENS`), and
  * each config is put back as it was afterwards (disabled again when the
  * test made it — the admin routes have no delete).
  *
  * The walk: the card's Connect link runs the authorize route, which on the
- * in-memory app consents at once (fake OAuth,
+ * suite's app consents at once (fake OAuth,
  * packages/provider-grants/src/fake-oauth.ts) and lands on the callback,
  * which stores the grant as production does — and the page, re-rendered on
  * the server, draws Zoom under "Connected".
@@ -41,6 +42,7 @@ import {
   withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -48,7 +50,7 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -103,9 +105,11 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
     await expect(needsSetup.locator('[data-coach="card-zoom"]')).toBeVisible();
     await expect(webexCard.getByText('Not connected')).toBeVisible();
     await shot(page, testInfo, 'connectors-01-needs-setup');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await shot(page, testInfo, 'connectors-01-needs-setup-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    if (SCREENS) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await shot(page, testInfo, 'connectors-01-needs-setup-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
 
     // Connect: the authorize route, the fake consent, the callback, and back
     // here, where the server draws Zoom connected.

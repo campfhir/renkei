@@ -1,8 +1,9 @@
 /**
- * Screenshot sweep of the agent surfaces — a dev aid for LOOKING at layouts
- * (light and dark via the two projects), not a pixel-diff gate. Each test
- * anchors on page content and then captures a full-page PNG under
- * test-results/screens/<project>/.
+ * Screenshot sweep of the agent surfaces — a dev aid for LOOKING at layouts,
+ * not a pixel-diff gate. Every run asserts what each page shows (its
+ * anchoring content); only a review run (`E2E_SCREENS`, `pnpm --filter
+ * renkei e2e:screens`) also captures a full-page PNG of it under
+ * test-results/screens/<project>/ and walks the dark project too.
  *
  * What the pages show is made the way the app makes it, once per worker,
  * for an operator of the sweep's own: a "rich" agent (a schedule and an
@@ -35,10 +36,11 @@ import { randomUUID } from 'node:crypto';
 import { request as playwrightRequest, type APIRequestContext } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
 import { test as base, expect } from '@playwright/test';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { createPerson, signIn, type Person } from './support/person';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
@@ -73,14 +75,14 @@ base.describe.configure({ timeout: 120_000 });
 base.beforeAll(async ({}, testInfo) => {
   testInfo.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  const setup = await playwrightRequest.newContext({ baseURL: MEMORY_BASE_URL });
+  const setup = await playwrightRequest.newContext({ baseURL: APP_BASE_URL });
   const person = await createPerson(setup, {
     roles: ['renkei-user', 'renkei-operator'],
     displayName: 'Sweep Tester',
   });
   await setup.dispose();
   api = await playwrightRequest.newContext({
-    baseURL: MEMORY_BASE_URL,
+    baseURL: APP_BASE_URL,
     extraHTTPHeaders: person.headers,
   });
   const modelId = await addStubModel(api, tag);
@@ -190,7 +192,7 @@ async function shot(
   name: string,
   options: { fullPage?: boolean } = {}
 ): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     // fullPage's temporary viewport resize can remount client subtrees and
     // lose transient state (an opened <details>); shots of transient UI

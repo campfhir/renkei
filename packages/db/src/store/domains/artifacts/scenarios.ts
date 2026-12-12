@@ -1,5 +1,5 @@
 import type { Scenario } from '../../domain';
-import type { Row } from '../../memory/tables';
+import type { Row } from '../../rows';
 import type { DataStore } from '../../types';
 import type { ArtifactChatSelection, ArtifactRecord, LibraryFilter } from './types';
 import { ANN, BOB, CAT, CHAT, PROJECT, at, chatWorld, uid } from '../chats/fixtures';

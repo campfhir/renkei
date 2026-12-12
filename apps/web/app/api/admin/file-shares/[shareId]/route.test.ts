@@ -1,5 +1,5 @@
 /**
- * The file-share registry's routes, on the memory store, for the SFTP
+ * The file-share registry's routes, on a test database, for the SFTP
  * host-key pin (docs/fileshares-connector-design.md, "Host keys"): a
  * pasted fingerprint is stored normalized and read back as the key on
  * file; clearing it returns the share to trust-on-first-use; a malformed
@@ -15,7 +15,7 @@ jest.mock('@/lib/access', () => ({
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET as list, POST as create } from '../route';
 import { DELETE, GET, PATCH } from './route';
 
@@ -57,13 +57,12 @@ async function read(shareId: string): Promise<Record<string, unknown>> {
   return (await response.json()).share;
 }
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 describe('an SFTP share’s host key', () => {
   it('a pasted fingerprint is stored normalized and read back as the key on file', async () => {

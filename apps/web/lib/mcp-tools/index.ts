@@ -10,6 +10,7 @@ import type { MCPToolContext } from './common';
 import { registerJiraTools } from './jira';
 import { granularJiraScopes, oauthJiraAuth } from './jira/jira-auth';
 import { registerJiraServiceManagementTools } from './jira-service-management';
+import { JIRA_ADMIN_API_BASE } from './jira-admin/client';
 import { withScopeGate } from './capability-gate';
 
 export type { MCPToolContext };
@@ -40,10 +41,7 @@ export async function registerAllTools(
         cloudId: context.jsmGrant.cloudId,
         // The gateway may be pointed at a stand-in (JIRA_ADMIN_API_BASE_URL),
         // as jira-admin/client.ts does, for the browser suite.
-        apiBaseUrl: `${
-          process.env.JIRA_ADMIN_API_BASE_URL?.replace(/\/+$/, '') ||
-          'https://api.atlassian.com/ex/jira'
-        }/${context.jsmGrant.cloudId}`,
+        apiBaseUrl: `${JIRA_ADMIN_API_BASE}/${context.jsmGrant.cloudId}`,
         grantedScopes: context.jsmGrant.scopes,
       }
     : context;

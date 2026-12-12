@@ -1,12 +1,14 @@
 /**
- * Health check-ins on the server, on the memory store: a token is issued
- * and kept only as its hash, a check-in made with it is recorded for its
- * environment, and a token that was replaced or taken away is a stranger.
+ * Health check-ins on the server, on a database of the test's own: a token
+ * is issued and kept only as its hash, a check-in made with it is recorded
+ * for its environment, and a token that was replaced or taken away is a
+ * stranger.
  * The interface and how lateness is read are health-rules.test.ts.
  */
 
 import { createHash } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   checkInUrl,
   hashToken,
@@ -20,8 +22,14 @@ const PROJECT = '00000000-0000-4000-8000-000000000h01'.replace('h', 'a');
 const ISSUED = new Date('2026-11-24T09:00:00Z');
 const NOW = new Date('2026-11-24T10:00:00Z');
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+const db = useTestDataStore();
+
+// A project's check-ins belong to its row, which the database requires.
+beforeEach(() =>
+  db.seed({
+    chat_projects: [{ id: PROJECT, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
+  })
+);
 
 const listed = () => getDataStore().ciHealth.listForProject(PROJECT);
 const send = (token: string | null, body: unknown, now = NOW) =>

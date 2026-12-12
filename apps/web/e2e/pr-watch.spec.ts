@@ -28,6 +28,7 @@ import { releaseStub, removeModel, scripted, toolStep } from './support/stub-mod
 import { askAndWait, createChat, createCodeProject, setUpCode } from './support/code-host';
 import { settled } from './support/chat';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -76,7 +77,7 @@ test('a chat watching a pull request says so above the message box, and Stop wat
     const row = main.locator('[data-background-watch="1"]');
     await expect(row).toContainText('PR #1');
     await expect(row).toContainText('pipeline · develop');
-    await page.screenshot({
+    await reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

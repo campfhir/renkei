@@ -1,15 +1,13 @@
 /**
- * The store-backed queue (`createPostgresQueue`) end to end on a memory
- * data store: the contract's policy (retry versus dead letter, release,
- * requeue) over the `queues` domain. The SQL half of the same calls is
- * held to these answers by @renkei/db's differential scenarios.
+ * The store-backed queue (`createPostgresQueue`) end to end on a test's
+ * own Postgres database: the contract's policy (retry versus dead letter,
+ * release, requeue) over the `queues` domain.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createPostgresQueue, webhookEventsQueue } from './postgres';
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 const queue = (maxAttempts: number) =>
   createPostgresQueue({

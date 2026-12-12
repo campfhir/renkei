@@ -18,6 +18,7 @@ import { LLM_STUB_BASE_URL } from './constants';
 import { createChat, send } from './support/chat';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
+import { reviewShot } from './support/screens';
 
 // Configuring the embedding provider and the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -67,7 +68,7 @@ test('a search lists documents, opens one in a dialog, and narrows by source', a
     await main.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(main.getByText('1 result, best match first')).toBeVisible();
     await expect(results.first().locator('mark')).toHaveText(['VPN', 'tunnel']);
-    await page.screenshot({
+    await reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/knowledge-search-01-list.png`,
       fullPage: true,
     });
@@ -78,7 +79,7 @@ test('a search lists documents, opens one in a dialog, and narrows by source', a
     await expect(dialog.getByText('Your own note.')).toBeVisible();
     await expect(dialog.getByText('came back straight away')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Ask about this' })).toBeVisible();
-    await page.screenshot({
+    await reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/knowledge-search-02-document.png`,
     });
     await page.keyboard.press('Escape');
@@ -99,7 +100,7 @@ test('a search lists documents, opens one in a dialog, and narrows by source', a
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390
     );
-    await page.screenshot({
+    await reviewShot(page, {
       path: `test-results/screens/${testInfo.project.name}/knowledge-search-03-phone.png`,
       fullPage: true,
     });

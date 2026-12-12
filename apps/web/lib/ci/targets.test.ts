@@ -8,7 +8,7 @@
 jest.mock('./runners', () => ({ readBitbucketRunners: jest.fn(), readGithubRunners: jest.fn() }));
 
 import { randomBytes } from 'node:crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateConnectorConfigCache, setConnectorConfig } from '@renkei/connector-config';
 import { loadKeyring } from '@renkei/crypto';
 import { readBitbucketRunners, readGithubRunners } from './runners';
@@ -34,9 +34,10 @@ const KEY = '-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY--
 beforeAll(() => {
   process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
 });
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateConnectorConfigCache();
   jest.mocked(readBitbucketRunners).mockResolvedValue({
     ok: true,
@@ -65,7 +66,6 @@ beforeEach(() => {
     error: 'The GitHub App is not installed on acme; install it there first.',
   });
 });
-afterEach(() => resetDataStore());
 
 const payload = (body: unknown): TargetPayload => {
   const parsed = parseTargetPayload(body);

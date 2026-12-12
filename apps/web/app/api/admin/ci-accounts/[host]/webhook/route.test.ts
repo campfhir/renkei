@@ -1,6 +1,6 @@
 /**
  * Registering a Bitbucket workspace's webhook from the Targets page, on
- * the memory store: who may, what it needs first, which workspace's
+ * a test database: who may, what it needs first, which workspace's
  * account does it, and the secret — each workspace's own, made here when
  * its account has none and kept only once Bitbucket has taken the webhook.
  */
@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { loadKeyring } from '@renkei/crypto';
 import { invalidateConnectorConfigCache, setConnectorConfig } from '@renkei/connector-config';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { readAccounts, saveBitbucketAccount } from '@/lib/ci/accounts';
 import { GET, POST } from './route';
 
@@ -59,9 +59,10 @@ const secretOf = async (workspace: string) => {
 beforeAll(() => {
   process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
 });
+useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateConnectorConfigCache();
   mockAccess.mockResolvedValue({ subject: 'ada', roles: ['renkei-operator'] });
   mockRegister.mockResolvedValue({ ok: true, created: true });
@@ -69,7 +70,6 @@ beforeEach(async () => {
   await saveBitbucketAccount({ workspace: 'acme', auth: 'oauth', clientId: 'AcmeKey', token: 'a' });
   await saveBitbucketAccount({ workspace: 'labs', auth: 'oauth', clientId: 'LabsKey', token: 'l' });
 });
-afterEach(() => resetDataStore());
 
 it('is an operator’s, and Bitbucket’s only', async () => {
   mockAccess.mockResolvedValue(null);

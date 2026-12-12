@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryKnowledgeReindexRuns } from './memory';
 import { postgresKnowledgeReindexRuns } from './postgres';
 
-export const knowledgeReindexRuns = defineDomain({
-  postgres: postgresKnowledgeReindexRuns,
-  memory: memoryKnowledgeReindexRuns,
-});
+export const knowledgeReindexRuns = defineDomain({ postgres: postgresKnowledgeReindexRuns });
 export type * from './types';

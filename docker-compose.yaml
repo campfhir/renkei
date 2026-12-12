@@ -738,6 +738,8 @@ services:
       # the identity provider and every connector; the app refuses to start
       # without it rather than read an origin off request headers.
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env (the https address people reach this app at)}
+      ATLASSIAN_API_BASE_URL:
+      AZURE_SPEECH_API_BASE_URL:
       BITBUCKET_API_BASE_URL:
       ENTRA_DEVELOPER_API_BASE_URL:
       FABRIC_API_BASE_URL:
@@ -745,6 +747,7 @@ services:
       GITHUB_API_BASE_URL:
       JIRA_ADMIN_API_BASE_URL:
       JIRA_AUTOMATION_API_BASE_URL:
+      MICROSOFT_GRAPH_BASE_URL:
       SANDBOX_WORKER_API_KEY:
       # Where the web app reaches the sandbox worker; the bearer key
       # (SANDBOX_WORKER_API_KEY) comes from the shared .env. Omit both to

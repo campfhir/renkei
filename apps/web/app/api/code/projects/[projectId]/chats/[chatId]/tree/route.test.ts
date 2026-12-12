@@ -1,5 +1,5 @@
 /**
- * Concurrent chats in a code project, on the memory store: every chat works
+ * Concurrent chats in a code project, on a test database: every chat works
  * in a worktree of its own on the sandbox worker. Reached through a chat,
  * the tree route reads THAT chat's worktree — never the project's base
  * clone or another chat's — and a chat that is not the project's is not
@@ -20,7 +20,8 @@ jest.mock('@renkei/sandbox-client', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 import { GET as projectTree } from '../../../tree/route';
 import { DELETE as deleteChat } from '@/app/api/chat/chats/[chatId]/route';
@@ -36,11 +37,16 @@ const sandbox = jest.requireMock<{
 
 const ME = 'coder@example.com';
 
+/** The sandbox worker's workspaces: the project's base clone and each chat's worktree. */
+const BASE = '00000000-0000-4000-8000-00000000ba5e';
+const FIRST = '00000000-0000-4000-8000-000000000001';
+const SECOND = '00000000-0000-4000-8000-000000000002';
+
 /** What each checkout holds: the base clone, and a file only the first chat made. */
 const FILES: Record<string, string[]> = {
-  'ws-base': ['README.md'],
-  'ws-first': ['README.md', 'only-in-first.txt'],
-  'ws-second': ['README.md'],
+  [BASE]: ['README.md'],
+  [FIRST]: ['README.md', 'only-in-first.txt'],
+  [SECOND]: ['README.md'],
 };
 
 function workspace(id: string) {
@@ -48,8 +54,8 @@ function workspace(id: string) {
     id,
     provider: 'bitbucket',
     repoFullName: 'acme/ledger-service',
-    parentId: id === 'ws-base' ? null : 'ws-base',
-    branch: id === 'ws-base' ? 'main' : `renkei/${id}`,
+    parentId: id === BASE ? null : BASE,
+    branch: id === BASE ? 'main' : `renkei/${id}`,
     status: 'ready',
     error: null,
     sizeBytes: 0,
@@ -64,9 +70,10 @@ let projectId: string;
 let firstChatId: string;
 let secondChatId: string;
 
+useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   sandbox.sbWorkspaceGet.mockImplementation(async (_target: unknown, id: string) => ({
     ok: true,
@@ -90,7 +97,7 @@ beforeEach(async () => {
     toolConfig: null,
     repo: { provider: 'bitbucket', fullName: 'acme/ledger-service', branch: 'main' },
   });
-  await store.chatProjects.update(projectId, { workspaceId: 'ws-base' });
+  await store.chatProjects.update(projectId, { workspaceId: BASE });
   const chat = () =>
     store.chats.create({
       ownerSubject: ME,
@@ -102,11 +109,9 @@ beforeEach(async () => {
     });
   firstChatId = await chat();
   secondChatId = await chat();
-  await store.chats.setWorkspace(firstChatId, 'ws-first');
-  await store.chats.setWorkspace(secondChatId, 'ws-second');
+  await store.chats.setWorkspace(firstChatId, FIRST);
+  await store.chats.setWorkspace(secondChatId, SECOND);
 });
-
-afterEach(() => resetDataStore());
 
 async function treeOf(chatId?: string): Promise<{ status: number; paths: string[] }> {
   const url = chatId
@@ -125,10 +130,7 @@ describe('two chats in one code project', () => {
     expect((await treeOf(firstChatId)).paths).toContain('only-in-first.txt');
     expect((await treeOf(secondChatId)).paths).not.toContain('only-in-first.txt');
     // Each chat's tree is read from its own worktree.
-    expect(sandbox.sbWorkspaceLs.mock.calls.map(([, { id }]) => id)).toEqual([
-      'ws-first',
-      'ws-second',
-    ]);
+    expect(sandbox.sbWorkspaceLs.mock.calls.map(([, { id }]) => id)).toEqual([FIRST, SECOND]);
   });
 
   it('the project’s own tree is the base clone, which no chat edits', async () => {
@@ -136,7 +138,7 @@ describe('two chats in one code project', () => {
     expect(base.paths).toEqual(['README.md']);
     expect(sandbox.sbWorkspaceLs).toHaveBeenCalledWith(
       { subject: `code-project:${projectId}` },
-      { id: 'ws-base', path: '' }
+      { id: BASE, path: '' }
     );
   });
 
@@ -164,7 +166,7 @@ describe('two chats in one code project', () => {
     expect(sandbox.sbWorkspaceDelete).toHaveBeenCalledTimes(1);
     expect(sandbox.sbWorkspaceDelete).toHaveBeenCalledWith(
       { subject: `code-project:${projectId}` },
-      'ws-first'
+      FIRST
     );
     // The other chat still reads its worktree.
     expect((await treeOf(secondChatId)).status).toBe(200);

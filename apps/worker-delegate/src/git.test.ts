@@ -2,13 +2,13 @@
  * A git ticket reaches the repository it was issued for and no other:
  * the person's token is good for every repository they can see on the
  * host, and a workspace command holds the ticket for fifteen minutes.
- * Runs on the memory store behind a real local HTTP server with a stub
+ * Runs on a test database behind a real local HTTP server with a stub
  * dialer; nothing leaves the process.
  */
 
 import { createServer, type Server } from 'node:http';
 import { Readable } from 'node:stream';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GITHUB } from '@renkei/provider-grants';
 import { isRecord } from '@renkei/guards';
 import { readBody } from '@renkei/worker-kit';
@@ -48,11 +48,10 @@ describe('git tickets bound to a repository', () => {
   });
   afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
+  useTestDataStore();
   beforeEach(() => {
-    registerDataStore(createMemoryDataStore());
     dialed.length = 0;
   });
-  afterEach(() => resetDataStore());
 
   async function issue(body: Record<string, unknown>) {
     const answer = await fetch(`${base}/issue`, {

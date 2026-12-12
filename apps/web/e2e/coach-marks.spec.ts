@@ -31,10 +31,11 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { test as base, expect, request as playwrightRequest } from '@playwright/test';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { createPerson, signIn, type Person } from './support/person';
 import { holdShared, type Release } from './support/org-lock';
 import { settled } from './support/settle';
+import { reviewShot } from './support/screens';
 
 base.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -44,7 +45,7 @@ const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   // The spotlight slides between steps (a 200ms transition): let it land.
   await settled(page);
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     // The overlay is fixed to the viewport; a full-page resize would move it.
     fullPage: false,
@@ -68,7 +69,7 @@ const test = base.extend<{ signedIn: Person }>({
 // eslint-disable-next-line no-empty-pattern
 base.beforeAll(async ({}, testInfo) => {
   release = await holdShared('tours');
-  api = await playwrightRequest.newContext({ baseURL: MEMORY_BASE_URL });
+  api = await playwrightRequest.newContext({ baseURL: APP_BASE_URL });
   person = await createPerson(api, {
     roles: ['renkei-user', 'renkei-operator'],
     // Unique, so the report's row is this run's person and no earlier one's.

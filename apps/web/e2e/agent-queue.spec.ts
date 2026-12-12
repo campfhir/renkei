@@ -1,5 +1,5 @@
 /**
- * An agent's queue, end to end on the in-memory app: while one run is being
+ * An agent's queue, end to end on the suite's app: while one run is being
  * worked on, the runs behind it wait in the agent's queue, and the runs
  * page's Queue panel says so; cancelling one of the waiting runs lands at
  * once (it has not started), instead of waiting its turn behind them.
@@ -8,7 +8,7 @@
  * moving, given up on) is queue-panel.model.test.ts's; the queued cancel's
  * rules are run-cancellation.test.ts's; the operator's queue view's picking
  * and halting rules are org-queue.model.test.ts's. The runs wait on the test (a held
- * reply, let go at the end), not on the clock; the memory server's agents worker is
+ * reply, let go at the end), not on the clock; the suite's server's agents worker is
  * one serial loop every spec shares, so they are let go as soon as the test is done.
  */
 

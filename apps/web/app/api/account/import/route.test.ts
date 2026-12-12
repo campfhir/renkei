@@ -1,6 +1,6 @@
 /**
  * Importing from another assistant through POST /api/account/import, on
- * the memory store: a preview writes nothing; an import writes memories
+ * a test database: a preview writes nothing; an import writes memories
  * and chats as the person's own, never pushes out memories they already
  * have, stops cleanly when a chat's key cannot be made, and a Renkei
  * export imports back as it left. What each format parses to is
@@ -24,7 +24,8 @@ jest.mock('@renkei/delegate-client', () => ({
 
 import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache } from '@renkei/settings';
 import { appendUserMemory, readUserMemory, USER_MEMORY_HARD_CAP } from '@/lib/chat/user-memory';
 import { cipherFor } from '@/lib/chat/chat-keys';
@@ -44,9 +45,10 @@ const { recordAuditEvent: mockAudit } = jest.requireMock<{ recordAuditEvent: jes
 let me = '';
 let n = 0;
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   blockChatKeys(false);
   n += 1;
@@ -55,7 +57,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

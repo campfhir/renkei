@@ -1,0 +1,5000 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: d-l delegateAccessEvents.recent: newest first, ties by id descending, limited; empty when none 1`] = `
+[
+  [
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000003",
+      "op": "resource-key/share",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": "h3",
+      "target": "t3",
+    },
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000002",
+      "op": "keys/rotate",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": null,
+      "target": null,
+    },
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000004",
+      "op": "grant/git-ticket",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": null,
+      "target": null,
+    },
+  ],
+  [
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000003",
+      "op": "resource-key/share",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": "h3",
+      "target": "t3",
+    },
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000002",
+      "op": "keys/rotate",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": null,
+      "target": null,
+    },
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000004",
+      "op": "grant/git-ticket",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": null,
+      "target": null,
+    },
+    {
+      "caller": "web",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000001",
+      "op": "keys/shred",
+      "outcome": "ok",
+      "status": 200,
+      "subjectHash": "h1",
+      "target": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l delegateAccessEvents.recent: nothing recorded reads empty 1`] = `[]`;
+
+exports[`scenarios: d-l delegateAccessEvents.record: an appended row reads back newest (generated id and time left out) 1`] = `
+[
+  {
+    "caller": "agents",
+    "op": "keys/shred",
+    "outcome": "refused",
+    "status": 403,
+    "subjectHash": null,
+    "target": "x",
+  },
+  4,
+]
+`;
+
+exports[`scenarios: d-l delegateGitTickets.deleteExpired: strictly before the cut only 1`] = `
+[
+  0,
+  1,
+  null,
+  {
+    "expiresAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "host": "bitbucket.org",
+    "id": "00000000-0000-4000-8000-160000000002",
+    "provider": "bitbucket",
+    "secretHash": "h2",
+    "subject": "bob",
+    "write": false,
+  },
+]
+`;
+
+exports[`scenarios: d-l delegateGitTickets.find: by id as stored (write defaults false); unknown is null 1`] = `
+[
+  {
+    "expiresAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "host": "github.com",
+    "id": "00000000-0000-4000-8000-160000000001",
+    "provider": "github",
+    "secretHash": "h1",
+    "subject": "ann",
+    "write": true,
+  },
+  {
+    "expiresAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "host": "bitbucket.org",
+    "id": "00000000-0000-4000-8000-160000000002",
+    "provider": "bitbucket",
+    "secretHash": "h2",
+    "subject": "bob",
+    "write": false,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l delegateGitTickets.insert: reads back 1`] = `
+[
+  {
+    "expiresAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "host": "github.com",
+    "id": "00000000-0000-4000-8000-160000000005",
+    "provider": "github",
+    "secretHash": "h5",
+    "subject": "cy",
+    "write": false,
+  },
+]
+`;
+
+exports[`scenarios: d-l delegateSigningKeys.find: null on a fresh deployment 1`] = `null`;
+
+exports[`scenarios: d-l delegateSigningKeys.find: the stored key; null before any 1`] = `
+{
+  "publicKey": "pub-1",
+  "sealedPrivateKey": "sealed-1",
+}
+`;
+
+exports[`scenarios: d-l delegateSigningKeys.insertIfAbsent: a stored key stays 1`] = `
+[
+  false,
+  {
+    "publicKey": "pub-1",
+    "sealedPrivateKey": "sealed-1",
+  },
+]
+`;
+
+exports[`scenarios: d-l delegateSigningKeys.insertIfAbsent: the first write wins; a later one is ignored 1`] = `
+[
+  true,
+  false,
+  {
+    "publicKey": "a",
+    "sealedPrivateKey": "sa",
+  },
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.consume: clears the sealed key 1`] = `
+{
+  "askingSessionId": null,
+  "attempts": 0,
+  "code": "CODE4",
+  "consumedAt": {
+    "$date": "2026-01-01T00:09:00.000Z",
+  },
+  "createdAt": {
+    "$date": "2026-01-01T00:01:00.000Z",
+  },
+  "deniedAt": null,
+  "expiresAt": {
+    "$date": "2026-01-01T00:11:00.000Z",
+  },
+  "id": "00000000-0000-4000-8000-000000000004",
+  "publicKey": "pk-4",
+  "sealedKey": null,
+  "subject": "ann",
+  "userAgent": null,
+}
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.countSince: inclusive bound, whatever the state 1`] = `
+[
+  5,
+  0,
+  1,
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.create: defaults filled in, readable after 1`] = `
+{
+  "count": 1,
+  "rest": {
+    "askingSessionId": "00000000-0000-4000-8000-000000000050",
+    "attempts": 0,
+    "code": "ABCDE12345",
+    "consumedAt": null,
+    "deniedAt": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "publicKey": "pk",
+    "sealedKey": null,
+    "subject": "ann",
+    "userAgent": null,
+  },
+  "same": true,
+}
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.deny: own, not yet denied 1`] = `
+[
+  1,
+  0,
+  0,
+  {
+    "askingSessionId": null,
+    "attempts": 0,
+    "code": "CODE4",
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "deniedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2026-01-01T00:11:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000004",
+    "publicKey": "pk-4",
+    "sealedKey": null,
+    "subject": "ann",
+    "userAgent": null,
+  },
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.get: own only 1`] = `
+[
+  {
+    "askingSessionId": null,
+    "attempts": 2,
+    "code": "CODE1",
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "deniedAt": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:15:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "publicKey": "pk-1",
+    "sealedKey": null,
+    "subject": "ann",
+    "userAgent": "Firefox",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.listPending: open asks only, oldest first, ties by id 1`] = `
+[
+  [
+    {
+      "askingSessionId": null,
+      "attempts": 0,
+      "code": "CODE2",
+      "consumedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "deniedAt": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:13:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "publicKey": "pk-2",
+      "sealedKey": null,
+      "subject": "ann",
+      "userAgent": null,
+    },
+    {
+      "askingSessionId": null,
+      "attempts": 0,
+      "code": "CODE3",
+      "consumedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "deniedAt": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:13:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "publicKey": "pk-3",
+      "sealedKey": null,
+      "subject": "ann",
+      "userAgent": "Firefox",
+    },
+    {
+      "askingSessionId": null,
+      "attempts": 2,
+      "code": "CODE1",
+      "consumedAt": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "deniedAt": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:15:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "publicKey": "pk-1",
+      "sealedKey": null,
+      "subject": "ann",
+      "userAgent": "Firefox",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000007",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.purgeBefore: own rows strictly before 1`] = `
+[
+  4,
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  1,
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.recordMiss: counts, and denies on the last miss 1`] = `
+[
+  {
+    "askingSessionId": null,
+    "attempts": 3,
+    "code": "CODE1",
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "deniedAt": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:15:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "publicKey": "pk-1",
+    "sealedKey": null,
+    "subject": "ann",
+    "userAgent": "Firefox",
+  },
+  {
+    "askingSessionId": null,
+    "attempts": 5,
+    "code": "CODE2",
+    "consumedAt": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "deniedAt": {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2026-01-01T00:13:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000002",
+    "publicKey": "pk-2",
+    "sealedKey": null,
+    "subject": "ann",
+    "userAgent": null,
+  },
+]
+`;
+
+exports[`scenarios: d-l deviceKeyRequests.seal: only an open, unexpired ask 1`] = `
+[
+  1,
+  0,
+  0,
+  0,
+  "sbox1:y",
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.deleteRule: counted 1`] = `
+[
+  1,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.deleteScript: counted 1`] = `
+[
+  1,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000201",
+  ],
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.hasEnabledChatModel: a chat model, by surface or by default 1`] = `true`;
+
+exports[`scenarios: d-l emailSanitizer.hasEnabledChatModel: image models and disabled ones do not count 1`] = `false`;
+
+exports[`scenarios: d-l emailSanitizer.hasEnabledChatModel: none at all 1`] = `false`;
+
+exports[`scenarios: d-l emailSanitizer.insertRules: every rule given, none for an empty list 1`] = `
+{
+  "ids": [
+    "00000000-0000-4000-8000-000000000009",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000010",
+  ],
+}
+`;
+
+exports[`scenarios: d-l emailSanitizer.insertScript: defaults filled 1`] = `
+{
+  "added": {
+    "appliesTo": [
+      "evt",
+    ],
+    "compiled": null,
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000250",
+    "lastError": null,
+    "name": "new",
+    "script": "src",
+  },
+}
+`;
+
+exports[`scenarios: d-l emailSanitizer.listActiveTemplates: active only, by sender key under collation 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000104",
+    "matchThreshold": 0.75,
+    "senderKey": "acme",
+    "spec": [
+      {
+        "kind": "literal",
+        "text": "t4",
+      },
+    ],
+    "status": "active",
+    "version": 1,
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000103",
+    "matchThreshold": 0.5,
+    "senderKey": "acme b",
+    "spec": [
+      {
+        "kind": "literal",
+        "text": "t3",
+      },
+    ],
+    "status": "active",
+    "version": 1,
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000102",
+    "matchThreshold": 0.75,
+    "senderKey": "jira",
+    "spec": [
+      {
+        "kind": "literal",
+        "text": "t2",
+      },
+    ],
+    "status": "active",
+    "version": 2,
+  },
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.listRules: by priority, ties by id 1`] = `
+[
+  {
+    "category": "marketing",
+    "enabled": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "matchType": "subject_contains",
+    "matchValue": "d2.test",
+    "priority": 10,
+    "senderKey": null,
+  },
+  {
+    "category": "system_notification",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "matchType": "domain",
+    "matchValue": "d3.test",
+    "priority": 10,
+    "senderKey": "acme",
+  },
+  {
+    "category": "marketing",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "matchType": "domain",
+    "matchValue": "d1.test",
+    "priority": 20,
+    "senderKey": null,
+  },
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.listRules: empty 1`] = `[]`;
+
+exports[`scenarios: d-l emailSanitizer.listScripts: creation order, ties by id 1`] = `
+[
+  {
+    "appliesTo": [
+      "msg",
+    ],
+    "compiled": null,
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000203",
+    "lastError": null,
+    "name": "script 3",
+    "script": "export default (t) => t // 3",
+  },
+  {
+    "appliesTo": [
+      "msg",
+    ],
+    "compiled": null,
+    "enabled": false,
+    "id": "00000000-0000-4000-8000-000000000201",
+    "lastError": "boom",
+    "name": "script 1",
+    "script": "export default (t) => t // 1",
+  },
+  {
+    "appliesTo": [
+      "msg",
+      "evt",
+    ],
+    "compiled": "compiled 2",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000202",
+    "lastError": null,
+    "name": "script 2",
+    "script": "export default (t) => t // 2",
+  },
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.saveTemplateVersion: supersedes the active version, numbers the next 1`] = `
+{
+  "active": [
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "matchThreshold": 0.75,
+      "senderKey": "acme",
+      "spec": [
+        {
+          "kind": "literal",
+          "text": "t4",
+        },
+      ],
+      "status": "active",
+      "version": 1,
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "matchThreshold": 0.5,
+      "senderKey": "acme b",
+      "spec": [
+        {
+          "kind": "literal",
+          "text": "t3",
+        },
+      ],
+      "status": "active",
+      "version": 1,
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000150",
+      "matchThreshold": 0.5,
+      "senderKey": "jira",
+      "spec": [
+        {
+          "kind": "field",
+          "name": "x",
+        },
+      ],
+      "status": "active",
+      "version": 3,
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000151",
+      "matchThreshold": 0.5,
+      "senderKey": "new",
+      "spec": [
+        {
+          "kind": "field",
+          "name": "x",
+        },
+      ],
+      "status": "active",
+      "version": 1,
+    },
+  ],
+  "fresh": 1,
+  "jira": 3,
+}
+`;
+
+exports[`scenarios: d-l emailSanitizer.setScriptError: records and clears 1`] = `
+[
+  1,
+  1,
+  0,
+  [
+    "TIMEOUT: slow",
+    null,
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.updateScript: replaces and clears the last error 1`] = `
+[
+  1,
+  0,
+  [
+    {
+      "appliesTo": [
+        "msg",
+      ],
+      "compiled": null,
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-000000000203",
+      "lastError": null,
+      "name": "script 3",
+      "script": "export default (t) => t // 3",
+    },
+    {
+      "appliesTo": [
+        "msg",
+      ],
+      "compiled": "js2",
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-000000000201",
+      "lastError": null,
+      "name": "renamed",
+      "script": "src2",
+    },
+    {
+      "appliesTo": [
+        "msg",
+        "evt",
+      ],
+      "compiled": "compiled 2",
+      "enabled": true,
+      "id": "00000000-0000-4000-8000-000000000202",
+      "lastError": null,
+      "name": "script 2",
+      "script": "export default (t) => t // 2",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l emailSanitizer.upsertRule: inserts a new id, replaces an existing one 1`] = `
+[
+  {
+    "category": "human",
+    "enabled": false,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "matchType": "sender_email",
+    "matchValue": "a@b.test",
+    "priority": 1,
+    "senderKey": null,
+  },
+  {
+    "category": "human",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000009",
+    "matchType": "sender_email",
+    "matchValue": "a@b.test",
+    "priority": 5,
+    "senderKey": null,
+  },
+  {
+    "category": "marketing",
+    "enabled": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "matchType": "subject_contains",
+    "matchValue": "d2.test",
+    "priority": 10,
+    "senderKey": null,
+  },
+  {
+    "category": "system_notification",
+    "enabled": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "matchType": "domain",
+    "matchValue": "d3.test",
+    "priority": 10,
+    "senderKey": "acme",
+  },
+]
+`;
+
+exports[`scenarios: d-l eventLog.listRecent: an empty queue 1`] = `[]`;
+
+exports[`scenarios: d-l eventLog.listRecent: newest first, ties by id desc, bounded, payloads as stored 1`] = `
+[
+  [
+    {
+      "attempts": 0,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000003",
+      "payload": {
+        "ownerSubject": "ann",
+      },
+      "source": "internal",
+      "status": "skipped",
+      "type": "agent.run",
+    },
+    {
+      "attempts": 2,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000002",
+      "payload": {
+        "payload": {
+          "object": {
+            "host_email": "h@example.test",
+          },
+        },
+      },
+      "source": "zoom",
+      "status": "pending",
+      "type": "recording",
+    },
+    {
+      "attempts": 0,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000004",
+      "payload": {},
+      "source": "graph",
+      "status": "processed",
+      "type": "mail",
+    },
+    {
+      "attempts": 0,
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000001",
+      "payload": {
+        "accountId": "acct-1",
+      },
+      "source": "jira",
+      "status": "pending",
+      "type": "issue_updated",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-e00000000003",
+    "00000000-0000-4000-8000-e00000000002",
+  ],
+]
+`;
+
+exports[`scenarios: d-l eventLog.listRecentDeadLetters: newest first, ties by id desc, failed status, bounded 1`] = `
+[
+  [
+    {
+      "attempts": 5,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000006",
+      "payload": ""text"",
+      "source": "jira",
+      "status": "failed",
+      "type": "y",
+    },
+    {
+      "attempts": 5,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000005",
+      "payload": {
+        "a": 1,
+      },
+      "source": "jira",
+      "status": "failed",
+      "type": "x",
+    },
+  ],
+  [
+    {
+      "attempts": 5,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-e00000000006",
+      "payload": ""text"",
+      "source": "jira",
+      "status": "failed",
+      "type": "y",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.claim: due and running only; a second claim inside the lease is refused 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "finishedAt": null,
+    "format": "ipynb",
+    "id": "00000000-0000-4000-8000-170000000001",
+    "itemId": "item-1",
+    "itemName": "Notebook 1",
+    "kind": "notebook-definition",
+    "nextPollAt": {
+      "$date": "2026-01-01T00:12:00.000Z",
+    },
+    "notifiedAt": null,
+    "operationId": "op-1",
+    "percentComplete": null,
+    "result": null,
+    "status": "running",
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-1",
+    "workspaceName": "Sales",
+  },
+  null,
+  null,
+  null,
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "error": null,
+    "finishedAt": null,
+    "format": null,
+    "id": "00000000-0000-4000-8000-170000000005",
+    "itemId": "item-5",
+    "itemName": "Notebook 5",
+    "kind": "pipeline-definition",
+    "nextPollAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "notifiedAt": null,
+    "operationId": "op-5",
+    "percentComplete": null,
+    "result": null,
+    "status": "running",
+    "subject": "bob",
+    "updatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-1",
+    "workspaceName": "Sales",
+  },
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.claimDue: due, running, unwatched; null next poll first; leased 1`] = `
+[
+  [
+    [
+      "00000000-0000-4000-8000-170000000001",
+      {
+        "$date": "2026-01-01T00:17:00.000Z",
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-170000000005",
+      {
+        "$date": "2026-01-01T00:17:00.000Z",
+      },
+    ],
+  ],
+  [
+    "00000000-0000-4000-8000-170000000003",
+  ],
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.deleteFinishedBefore: finished strictly before the cut; running rows stay 1`] = `
+[
+  1,
+  [
+    "00000000-0000-4000-8000-170000000006",
+    "00000000-0000-4000-8000-170000000003",
+    "00000000-0000-4000-8000-170000000002",
+    "00000000-0000-4000-8000-170000000001",
+  ],
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.find: the owner's only; another person's or unknown is null 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "error": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "format": "ipynb",
+    "id": "00000000-0000-4000-8000-170000000004",
+    "itemId": "item-4",
+    "itemName": "Notebook 4",
+    "kind": "notebook-definition",
+    "nextPollAt": null,
+    "notifiedAt": null,
+    "operationId": "op-4",
+    "percentComplete": 100,
+    "result": {
+      "format": "ipynb",
+      "parts": [
+        {
+          "path": "notebook-content.ipynb",
+          "text": "{"cells":[]}",
+        },
+      ],
+    },
+    "status": "succeeded",
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-1",
+    "workspaceName": "Sales",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.finish: only the first finisher gets the row 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:25:00.000Z",
+    },
+    "format": "ipynb",
+    "id": "00000000-0000-4000-8000-170000000001",
+    "itemId": "item-1",
+    "itemName": "Notebook 1",
+    "kind": "notebook-definition",
+    "nextPollAt": null,
+    "notifiedAt": null,
+    "operationId": "op-1",
+    "percentComplete": 100,
+    "result": {
+      "format": "ipynb",
+      "parts": [
+        {
+          "path": "notebook-content.ipynb",
+          "text": "{"cells":[]}",
+        },
+      ],
+    },
+    "status": "succeeded",
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2026-01-01T00:25:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-1",
+    "workspaceName": "Sales",
+  },
+  null,
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "error": "Forbidden",
+    "finishedAt": {
+      "$date": "2026-01-01T00:27:00.000Z",
+    },
+    "format": "ipynb",
+    "id": "00000000-0000-4000-8000-170000000002",
+    "itemId": "item-2",
+    "itemName": "Notebook 2",
+    "kind": "notebook-definition",
+    "nextPollAt": null,
+    "notifiedAt": null,
+    "operationId": "op-2",
+    "percentComplete": null,
+    "result": null,
+    "status": "failed",
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2026-01-01T00:27:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-1",
+    "workspaceName": "Sales",
+  },
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.insert: reads back as stored, result included 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "error": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "format": null,
+    "id": "00000000-0000-4000-8000-170000000009",
+    "itemId": "pipe-1",
+    "itemName": "Nightly load",
+    "kind": "pipeline-definition",
+    "nextPollAt": null,
+    "notifiedAt": null,
+    "operationId": null,
+    "percentComplete": 100,
+    "result": {
+      "format": null,
+      "parts": [
+        {
+          "path": "pipeline-content.json",
+          "text": "{}",
+        },
+      ],
+    },
+    "status": "succeeded",
+    "subject": "cy",
+    "updatedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-2",
+    "workspaceName": "Ops",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "error": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "format": null,
+    "id": "00000000-0000-4000-8000-170000000009",
+    "itemId": "pipe-1",
+    "itemName": "Nightly load",
+    "kind": "pipeline-definition",
+    "nextPollAt": null,
+    "notifiedAt": null,
+    "operationId": null,
+    "percentComplete": 100,
+    "result": {
+      "format": null,
+      "parts": [
+        {
+          "path": "pipeline-content.json",
+          "text": "{}",
+        },
+      ],
+    },
+    "status": "succeeded",
+    "subject": "cy",
+    "updatedAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-2",
+    "workspaceName": "Ops",
+  },
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.list: newest first, limited, one person 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-170000000006",
+    "00000000-0000-4000-8000-170000000004",
+    "00000000-0000-4000-8000-170000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-170000000005",
+  ],
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.markNotified: true once 1`] = `
+[
+  true,
+  false,
+  {
+    "$date": "2026-01-01T00:40:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.markWatched: the owner's row only 1`] = `
+[
+  {
+    "$date": "2026-01-01T00:33:00.000Z",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l fabricOperations.progress: running only 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "error": null,
+    "finishedAt": null,
+    "format": "ipynb",
+    "id": "00000000-0000-4000-8000-170000000001",
+    "itemId": "item-1",
+    "itemName": "Notebook 1",
+    "kind": "notebook-definition",
+    "nextPollAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "notifiedAt": null,
+    "operationId": "op-new",
+    "percentComplete": 40,
+    "result": null,
+    "status": "running",
+    "subject": "ann",
+    "updatedAt": {
+      "$date": "2026-01-01T00:15:00.000Z",
+    },
+    "watchedAt": null,
+    "workspaceId": "ws-1",
+    "workspaceName": "Sales",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l fileShares.connectionExposures: enabled shares only, by share id 1`] = `
+[
+  [
+    {
+      "allowDelete": true,
+      "toolAccess": "read_write",
+    },
+    {
+      "allowDelete": false,
+      "toolAccess": "read",
+    },
+  ],
+  [
+    {
+      "allowDelete": false,
+      "toolAccess": "read",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l fileShares.create: defaults filled; a taken name refused with 23505 1`] = `
+{
+  "names": [
+    "archive",
+    "archive old",
+    "finance",
+    "new share",
+    "zeta",
+  ],
+  "share": {
+    "caseInsensitive": false,
+    "createdAt": null,
+    "enabled": true,
+    "host": "new.test",
+    "hostKeyFingerprint": null,
+    "id": null,
+    "name": "new share",
+    "port": 2222,
+    "protocol": "sftp",
+    "rootPath": "/",
+    "settings": {},
+    "shareName": null,
+    "updatedAt": null,
+  },
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: d-l fileShares.delete: takes its connections with it 1`] = `
+[
+  1,
+  0,
+  null,
+  [
+    "archive",
+    "zeta",
+  ],
+]
+`;
+
+exports[`scenarios: d-l fileShares.deleteConnection: own row only, counted 1`] = `
+[
+  1,
+  0,
+  {
+    "allowDelete": false,
+    "encryptedCredentials": "sealed-1-bob",
+    "toolAccess": "read",
+    "username": "bob-account",
+  },
+]
+`;
+
+exports[`scenarios: d-l fileShares.get: by id, null when missing 1`] = `
+[
+  {
+    "caseInsensitive": true,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": false,
+    "host": "host3.test",
+    "hostKeyFingerprint": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "archive old",
+    "port": null,
+    "protocol": "smb",
+    "rootPath": "/",
+    "settings": {},
+    "shareName": "share3",
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l fileShares.getConnection: own connection, null otherwise 1`] = `
+[
+  {
+    "allowDelete": true,
+    "encryptedCredentials": "sealed-1-ann",
+    "toolAccess": "read_write",
+    "username": "ann-account",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l fileShares.list: every share by name 1`] = `
+[
+  {
+    "caseInsensitive": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "enabled": true,
+    "host": "host2.test",
+    "hostKeyFingerprint": "SHA256:abc",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "archive",
+    "port": 22,
+    "protocol": "sftp",
+    "rootPath": "/",
+    "settings": {},
+    "shareName": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  {
+    "caseInsensitive": true,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": false,
+    "host": "host3.test",
+    "hostKeyFingerprint": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "archive old",
+    "port": null,
+    "protocol": "smb",
+    "rootPath": "/",
+    "settings": {},
+    "shareName": "share3",
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  {
+    "caseInsensitive": true,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "enabled": true,
+    "host": "host1.test",
+    "hostKeyFingerprint": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "finance",
+    "port": null,
+    "protocol": "smb",
+    "rootPath": "/reports",
+    "settings": {
+      "k": 1,
+    },
+    "shareName": "share1",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "caseInsensitive": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "enabled": true,
+    "host": "host4.test",
+    "hostKeyFingerprint": null,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "zeta",
+    "port": 22,
+    "protocol": "sftp",
+    "rootPath": "/",
+    "settings": {},
+    "shareName": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: d-l fileShares.listWithConnection: empty 1`] = `[]`;
+
+exports[`scenarios: d-l fileShares.listWithConnection: enabled shares by name, this person’s connection only 1`] = `
+[
+  [
+    {
+      "connection": {
+        "allowDelete": false,
+        "encryptedCredentials": "sealed-2-ann",
+        "toolAccess": "read",
+        "username": "ann-account",
+      },
+      "share": {
+        "caseInsensitive": false,
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "enabled": true,
+        "host": "host2.test",
+        "hostKeyFingerprint": "SHA256:abc",
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "archive",
+        "port": 22,
+        "protocol": "sftp",
+        "rootPath": "/",
+        "settings": {},
+        "shareName": null,
+        "updatedAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": {
+        "allowDelete": true,
+        "encryptedCredentials": "sealed-1-ann",
+        "toolAccess": "read_write",
+        "username": "ann-account",
+      },
+      "share": {
+        "caseInsensitive": true,
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "enabled": true,
+        "host": "host1.test",
+        "hostKeyFingerprint": null,
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "finance",
+        "port": null,
+        "protocol": "smb",
+        "rootPath": "/reports",
+        "settings": {
+          "k": 1,
+        },
+        "shareName": "share1",
+        "updatedAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": null,
+      "share": {
+        "caseInsensitive": false,
+        "createdAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+        "enabled": true,
+        "host": "host4.test",
+        "hostKeyFingerprint": null,
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "zeta",
+        "port": 22,
+        "protocol": "sftp",
+        "rootPath": "/",
+        "settings": {},
+        "shareName": null,
+        "updatedAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+      },
+    },
+  ],
+  [
+    [
+      "archive",
+      null,
+    ],
+    [
+      "finance",
+      "bob-account",
+    ],
+    [
+      "zeta",
+      null,
+    ],
+  ],
+  [
+    null,
+    null,
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: d-l fileShares.recordHostKeyFingerprint: only where none is pinned 1`] = `
+[
+  0,
+  1,
+  0,
+  [
+    "SHA256:abc",
+    null,
+    null,
+    "SHA256:first",
+  ],
+]
+`;
+
+exports[`scenarios: d-l fileShares.update: replaces fields, counts, refuses a taken name 1`] = `
+{
+  "changed": 1,
+  "missing": 0,
+  "share": {
+    "caseInsensitive": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "enabled": true,
+    "host": "new.test",
+    "hostKeyFingerprint": null,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "Zeta 2",
+    "port": 2222,
+    "protocol": "sftp",
+    "rootPath": "/",
+    "settings": {},
+    "shareName": null,
+    "updatedAt": null,
+  },
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: d-l fileShares.updateConnectionExposure: own row only, counted 1`] = `
+[
+  1,
+  0,
+  {
+    "allowDelete": true,
+    "encryptedCredentials": "sealed-2-ann",
+    "toolAccess": "read_write",
+    "username": "ann-account",
+  },
+  {
+    "allowDelete": false,
+    "encryptedCredentials": "sealed-1-bob",
+    "toolAccess": "read",
+    "username": "bob-account",
+  },
+]
+`;
+
+exports[`scenarios: d-l fileShares.upsertConnection: inserts, replaces 1`] = `
+{
+  "bob": {
+    "allowDelete": false,
+    "encryptedCredentials": "sealed-1-bob",
+    "toolAccess": "read",
+    "username": "bob-account",
+  },
+  "four": {
+    "allowDelete": false,
+    "encryptedCredentials": "sealed-new",
+    "toolAccess": "read_write",
+    "username": "ann2",
+  },
+  "one": {
+    "allowDelete": false,
+    "encryptedCredentials": "sealed-new",
+    "toolAccess": "read_write",
+    "username": "ann3",
+  },
+}
+`;
+
+exports[`scenarios: d-l fileTransfers.create: queued at nothing sent; a reused id refused 1`] = `
+{
+  "again": "23505",
+  "created": {
+    "artifactId": "00000000-0000-4000-8000-000000000101",
+    "createdAt": null,
+    "destination": {
+      "path": "notes.txt",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "notes.txt",
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "offsetBytes": 0,
+    "ownerSubject": "ann",
+    "reason": null,
+    "sizeBytes": 5,
+    "status": "queued",
+    "updatedAt": null,
+  },
+}
+`;
+
+exports[`scenarios: d-l fileTransfers.get: whole record, sizes past 32 bits as numbers; missing 1`] = `
+[
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000102",
+    "createdAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "offsetBytes": 4294967296,
+    "ownerSubject": "ann",
+    "reason": null,
+    "sizeBytes": 3298534883328,
+    "status": "running",
+    "updatedAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+  },
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000103",
+    "createdAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "offsetBytes": 8388608,
+    "ownerSubject": "ann",
+    "reason": "Sign in again to carry on.",
+    "sizeBytes": 3298534883328,
+    "status": "paused",
+    "updatedAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+  },
+  {
+    "artifactId": "00000000-0000-4000-8000-000000000104",
+    "createdAt": {
+      "$date": "2026-01-02T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": {
+      "$date": "2026-01-04T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000004",
+    "offsetBytes": 3298534883328,
+    "ownerSubject": "ann",
+    "reason": null,
+    "sizeBytes": 3298534883328,
+    "status": "done",
+    "updatedAt": {
+      "$date": "2026-01-02T00:00:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l fileTransfers.listByOwner: one person’s, newest first, ties by id, up to the limit 1`] = `
+{
+  "all": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  "bob": [
+    "00000000-0000-4000-8000-000000000005",
+  ],
+  "nobody": [],
+  "two": [
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+}
+`;
+
+exports[`scenarios: d-l fileTransfers.listIdle: unfinished and untouched since a moment, the longest idle first, ties by id 1`] = `
+{
+  "everyone": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000005",
+  ],
+  "idle": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  "none": [],
+  "one": [
+    "00000000-0000-4000-8000-000000000001",
+  ],
+}
+`;
+
+exports[`scenarios: d-l fileTransfers.progress: a queued or running one moves on and runs; any other is left and says so 1`] = `
+{
+  "after": [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000000101",
+      "createdAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "destination": {
+        "path": "data/scan.tiff",
+        "projectId": "00000000-0000-4000-8000-000000000060",
+      },
+      "destinationKind": "workspace",
+      "filename": "scan.tiff",
+      "finishedAt": false,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "offsetBytes": 8388608,
+      "ownerSubject": "ann",
+      "reason": null,
+      "sizeBytes": 3298534883328,
+      "status": "running",
+      "updatedAt": null,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000000102",
+      "createdAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+      "destination": {
+        "path": "data/scan.tiff",
+        "projectId": "00000000-0000-4000-8000-000000000060",
+      },
+      "destinationKind": "workspace",
+      "filename": "scan.tiff",
+      "finishedAt": false,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "offsetBytes": 8589934592,
+      "ownerSubject": "ann",
+      "reason": null,
+      "sizeBytes": 3298534883328,
+      "status": "running",
+      "updatedAt": null,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000000103",
+      "createdAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+      "destination": {
+        "path": "data/scan.tiff",
+        "projectId": "00000000-0000-4000-8000-000000000060",
+      },
+      "destinationKind": "workspace",
+      "filename": "scan.tiff",
+      "finishedAt": false,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "offsetBytes": 8388608,
+      "ownerSubject": "ann",
+      "reason": "Sign in again to carry on.",
+      "sizeBytes": 3298534883328,
+      "status": "paused",
+      "updatedAt": null,
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000000104",
+      "createdAt": {
+        "$date": "2026-01-02T00:00:00.000Z",
+      },
+      "destination": {
+        "path": "data/scan.tiff",
+        "projectId": "00000000-0000-4000-8000-000000000060",
+      },
+      "destinationKind": "workspace",
+      "filename": "scan.tiff",
+      "finishedAt": true,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "offsetBytes": 3298534883328,
+      "ownerSubject": "ann",
+      "reason": null,
+      "sizeBytes": 3298534883328,
+      "status": "done",
+      "updatedAt": null,
+    },
+  ],
+  "done": false,
+  "missing": false,
+  "paused": false,
+  "queued": true,
+  "running": true,
+}
+`;
+
+exports[`scenarios: d-l fileTransfers.setDestination: where it is going is replaced whole; one that is not there says so 1`] = `
+{
+  "after": {
+    "artifactId": "00000000-0000-4000-8000-000000000102",
+    "createdAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+    "destination": {
+      "driveId": "d1",
+      "session": "sealed",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "offsetBytes": 4294967296,
+    "ownerSubject": "ann",
+    "reason": null,
+    "sizeBytes": 3298534883328,
+    "status": "running",
+    "updatedAt": null,
+  },
+  "missing": false,
+  "set": true,
+}
+`;
+
+exports[`scenarios: d-l fileTransfers.transition: from a named state only; an end is stamped, a resume clears the reason 1`] = `
+{
+  "alreadyDone": null,
+  "cancelled": {
+    "artifactId": "00000000-0000-4000-8000-000000000105",
+    "createdAt": {
+      "$date": "2026-01-05T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": true,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "offsetBytes": 0,
+    "ownerSubject": "bob",
+    "reason": null,
+    "sizeBytes": 3298534883328,
+    "status": "cancelled",
+    "updatedAt": null,
+  },
+  "finished": {
+    "artifactId": "00000000-0000-4000-8000-000000000101",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": true,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "offsetBytes": 0,
+    "ownerSubject": "ann",
+    "reason": null,
+    "sizeBytes": 3298534883328,
+    "status": "done",
+    "updatedAt": null,
+  },
+  "fromNothing": null,
+  "missing": null,
+  "paused": {
+    "artifactId": "00000000-0000-4000-8000-000000000102",
+    "createdAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "offsetBytes": 4294967296,
+    "ownerSubject": "ann",
+    "reason": "Paused.",
+    "sizeBytes": 3298534883328,
+    "status": "paused",
+    "updatedAt": null,
+  },
+  "resumed": {
+    "artifactId": "00000000-0000-4000-8000-000000000103",
+    "createdAt": {
+      "$date": "2026-01-03T00:00:00.000Z",
+    },
+    "destination": {
+      "path": "data/scan.tiff",
+      "projectId": "00000000-0000-4000-8000-000000000060",
+    },
+    "destinationKind": "workspace",
+    "filename": "scan.tiff",
+    "finishedAt": false,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "offsetBytes": 8388608,
+    "ownerSubject": "ann",
+    "reason": null,
+    "sizeBytes": 3298534883328,
+    "status": "queued",
+    "updatedAt": null,
+  },
+}
+`;
+
+exports[`scenarios: d-l firstRun.identityProviderConfigured: a provider is configured 1`] = `true`;
+
+exports[`scenarios: d-l firstRun.identityProviderConfigured: no provider yet 1`] = `false`;
+
+exports[`scenarios: d-l identities.clearGroups: empties one subject’s groups only 1`] = `
+[
+  {
+    "displayName": "Abe",
+    "email": "cal@example.test",
+    "idpGroups": [
+      "admins",
+    ],
+    "subject": "s-a",
+  },
+  {
+    "displayName": "bea",
+    "email": "bea@example.test",
+    "idpGroups": [],
+    "subject": "s-b",
+  },
+  {
+    "displayName": null,
+    "email": "amy@example.test",
+    "idpGroups": [],
+    "subject": "s-d",
+  },
+  {
+    "displayName": null,
+    "email": "zed@example.test",
+    "idpGroups": [
+      "ops",
+    ],
+    "subject": "s-c",
+  },
+]
+`;
+
+exports[`scenarios: d-l identities.distinctGroups: each group once, collated 1`] = `
+[
+  "admins",
+  "eng",
+  "ops",
+]
+`;
+
+exports[`scenarios: d-l identities.findByEmail: exact email; an email two subjects share finds nobody 1`] = `
+[
+  null,
+  {
+    "displayName": null,
+    "email": "cy@example.test",
+    "idpGroups": [],
+    "subject": "cy",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l identities.get: a recorded subject, and a stranger 1`] = `
+[
+  {
+    "displayName": "bea",
+    "email": "bea@example.test",
+    "idpGroups": [
+      "eng",
+      "ops",
+    ],
+    "subject": "s-b",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l identities.list: name then email, nameless last, mixed case 1`] = `
+[
+  {
+    "displayName": "Abe",
+    "email": "cal@example.test",
+    "idpGroups": [
+      "admins",
+    ],
+    "subject": "s-a",
+  },
+  {
+    "displayName": "bea",
+    "email": "bea@example.test",
+    "idpGroups": [
+      "eng",
+      "ops",
+    ],
+    "subject": "s-b",
+  },
+  {
+    "displayName": null,
+    "email": "amy@example.test",
+    "idpGroups": [],
+    "subject": "s-d",
+  },
+  {
+    "displayName": null,
+    "email": "zed@example.test",
+    "idpGroups": [
+      "ops",
+    ],
+    "subject": "s-c",
+  },
+]
+`;
+
+exports[`scenarios: d-l identities.listBySubjects: known ones among the asked, duplicates once 1`] = `
+[
+  [
+    {
+      "displayName": "Abe",
+      "email": "cal@example.test",
+      "idpGroups": [
+        "admins",
+      ],
+      "subject": "s-a",
+    },
+    {
+      "displayName": null,
+      "email": "amy@example.test",
+      "idpGroups": [],
+      "subject": "s-d",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l identities.upsert: inserts a newcomer and replaces an existing one 1`] = `
+[
+  {
+    "displayName": "New",
+    "email": "new@example.test",
+    "idpGroups": [
+      "g",
+    ],
+    "subject": "s-new",
+  },
+  {
+    "displayName": null,
+    "email": "abe@example.test",
+    "idpGroups": [],
+    "subject": "s-a",
+  },
+]
+`;
+
+exports[`scenarios: d-l jiraChanges.cancel: pending only; scoped to the subject unless none is given; with or without a note 1`] = `
+{
+  "rows": [
+    {
+      "agentId": null,
+      "applied": false,
+      "appliedBy": null,
+      "approved": false,
+      "approvedBy": null,
+      "cancelled": true,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000002",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 2,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": null,
+      "status": "cancelled",
+      "step": null,
+      "subject": "ann",
+      "title": "change 2",
+      "touched": true,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-3a0000000090",
+      "applied": false,
+      "appliedBy": null,
+      "approved": false,
+      "approvedBy": null,
+      "cancelled": true,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000005",
+      "kind": "request",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 5,
+      },
+      "reason": null,
+      "resolution": "Not now",
+      "results": null,
+      "siteUrl": "https://acme.atlassian.net",
+      "status": "cancelled",
+      "step": null,
+      "subject": "bob",
+      "title": "change 5",
+      "touched": true,
+    },
+    "cancelled",
+  ],
+  "wins": [
+    false,
+    true,
+    true,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.claim: only the owner, only pending and unexpired, only once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000002",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 2,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "siteUrl": null,
+    "status": "applying",
+    "step": null,
+    "subject": "ann",
+    "title": "change 2",
+    "touched": true,
+  },
+  "wins": [
+    false,
+    false,
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.closeAsProposed: a pending request of the kind, once, with the resolution 1`] = `
+{
+  "after": {
+    "agentId": "00000000-0000-4000-8000-3a0000000090",
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": true,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000005",
+    "kind": "request",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 5,
+    },
+    "reason": null,
+    "resolution": "Built as 00000000-0000-4000-8000-3a0000000002.",
+    "results": null,
+    "siteUrl": "https://acme.atlassian.net",
+    "status": "cancelled",
+    "step": null,
+    "subject": "bob",
+    "title": "change 5",
+    "touched": true,
+  },
+  "wins": [
+    false,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.countPending: pending and unexpired; everyone or one person 1`] = `
+[
+  3,
+  2,
+  0,
+]
+`;
+
+exports[`scenarios: d-l jiraChanges.create: pending, expiring ttl hours after it was made, JSON kept 1`] = `
+{
+  "hours": 24,
+  "listed": 1,
+  "readBack": "Site Visit: add Outcome",
+  "rest": {
+    "agentId": null,
+    "appliedAt": null,
+    "appliedBy": null,
+    "approvedAt": null,
+    "approvedBy": null,
+    "cancelledAt": null,
+    "cloudId": "cloud-1",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "list": [
+        1,
+        "two",
+      ],
+    },
+    "reason": "outcomes",
+    "resolution": null,
+    "results": null,
+    "siteUrl": null,
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "Site Visit: add Outcome",
+  },
+  "sameTimes": true,
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.finish: ends an applying request once, clearing the step 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": true,
+    "appliedBy": "op",
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000007",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 7,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": [
+      {
+        "label": "Add",
+        "outcome": "done",
+      },
+    ],
+    "siteUrl": "https://acme.atlassian.net",
+    "status": "applied",
+    "step": null,
+    "subject": "bob",
+    "title": "change 7",
+    "touched": true,
+  },
+  "wins": [
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.get: by id, scoped to a subject when given 1`] = `
+[
+  {
+    "agentId": null,
+    "appliedAt": null,
+    "appliedBy": null,
+    "approvedAt": null,
+    "approvedBy": null,
+    "cancelledAt": null,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000001",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 1,
+    },
+    "reason": "because",
+    "resolution": null,
+    "results": null,
+    "siteUrl": "https://acme.atlassian.net",
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "change 1",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "agentId": null,
+    "appliedAt": null,
+    "appliedBy": null,
+    "approvedAt": null,
+    "approvedBy": null,
+    "cancelledAt": null,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000001",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 1,
+    },
+    "reason": "because",
+    "resolution": null,
+    "results": null,
+    "siteUrl": "https://acme.atlassian.net",
+    "status": "pending",
+    "step": null,
+    "subject": "ann",
+    "title": "change 1",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l jiraChanges.list: newest first, ties by id, bounded and filtered 1`] = `
+[
+  [
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000007",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 7,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": "https://acme.atlassian.net",
+      "status": "applying",
+      "step": "Deploying",
+      "subject": "bob",
+      "title": "change 7",
+      "updatedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-3a0000000090",
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000005",
+      "kind": "request",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 5,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": "https://acme.atlassian.net",
+      "status": "pending",
+      "step": null,
+      "subject": "bob",
+      "title": "change 5",
+      "updatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": "op",
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000006",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 6,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": null,
+      "status": "queued",
+      "step": "Waiting to start",
+      "subject": "bob",
+      "title": "change 6",
+      "updatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000002",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 2,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": null,
+      "status": "pending",
+      "step": null,
+      "subject": "ann",
+      "title": "change 2",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000004",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 4,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": [
+        {
+          "label": "Add",
+          "outcome": "done",
+        },
+      ],
+      "siteUrl": null,
+      "status": "applied",
+      "step": null,
+      "subject": "ann",
+      "title": "change 4",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2020-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000003",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 3,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": "https://acme.atlassian.net",
+      "status": "pending",
+      "step": null,
+      "subject": "ann",
+      "title": "change 3",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000001",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 1,
+      },
+      "reason": "because",
+      "resolution": null,
+      "results": null,
+      "siteUrl": "https://acme.atlassian.net",
+      "status": "pending",
+      "step": null,
+      "subject": "ann",
+      "title": "change 1",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "agentId": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "approvedAt": null,
+      "approvedBy": null,
+      "cancelledAt": null,
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-3a0000000008",
+      "kind": "field_options",
+      "payload": {
+        "files": {
+          "package.xml": "<Package/>",
+        },
+        "n": 8,
+      },
+      "reason": null,
+      "resolution": null,
+      "results": null,
+      "siteUrl": null,
+      "status": "queued",
+      "step": null,
+      "subject": "cat",
+      "title": "change 8",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-3a0000000007",
+    "00000000-0000-4000-8000-3a0000000005",
+    "00000000-0000-4000-8000-3a0000000006",
+  ],
+  [
+    "00000000-0000-4000-8000-3a0000000002",
+    "00000000-0000-4000-8000-3a0000000004",
+    "00000000-0000-4000-8000-3a0000000003",
+    "00000000-0000-4000-8000-3a0000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-3a0000000002",
+    "00000000-0000-4000-8000-3a0000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l jiraChanges.listRunnable: queued and stale applying, least recently touched first, bounded 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-3a0000000008",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3a0000000006",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3a0000000007",
+      "status": "applying",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-3a0000000008",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3a0000000006",
+      "status": "queued",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-3a0000000008",
+      "status": "queued",
+    },
+    {
+      "id": "00000000-0000-4000-8000-3a0000000006",
+      "status": "queued",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l jiraChanges.queue: pending, unexpired, not of the excepted kind; once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": true,
+    "approvedBy": "op",
+    "cancelled": false,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000002",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 2,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "siteUrl": null,
+    "status": "queued",
+    "step": "Waiting to start",
+    "subject": "ann",
+    "title": "change 2",
+    "touched": true,
+  },
+  "wins": [
+    false,
+    false,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.reclaimStale: an applying request untouched for longer than the bound, once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": null,
+    "cancelled": false,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000007",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 7,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "siteUrl": "https://acme.atlassian.net",
+    "status": "applying",
+    "step": "Deploying",
+    "subject": "bob",
+    "title": "change 7",
+    "touched": true,
+  },
+  "wins": [
+    false,
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.setStep: queued or applying only 1`] = `
+{
+  "steps": [
+    "Halfway",
+    "Nearly",
+    null,
+  ],
+  "wins": [
+    true,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraChanges.startQueued: queued only, once 1`] = `
+{
+  "after": {
+    "agentId": null,
+    "applied": false,
+    "appliedBy": null,
+    "approved": false,
+    "approvedBy": "op",
+    "cancelled": false,
+    "cloudId": "cloud-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "expiresAt": {
+      "$date": "2099-01-01T00:00:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-3a0000000006",
+    "kind": "field_options",
+    "payload": {
+      "files": {
+        "package.xml": "<Package/>",
+      },
+      "n": 6,
+    },
+    "reason": null,
+    "resolution": null,
+    "results": null,
+    "siteUrl": null,
+    "status": "applying",
+    "step": "Starting",
+    "subject": "bob",
+    "title": "change 6",
+    "touched": true,
+  },
+  "wins": [
+    true,
+    false,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: d-l jiraSpaceTemplates.delete: once, by id 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    "cloud-1:Beta",
+    "cloud-1:Operations team",
+    "cloud-2:Operations team",
+    "cloud-2:Zeta",
+  ],
+]
+`;
+
+exports[`scenarios: d-l jiraSpaceTemplates.find: by id or name key, this site first; nothing for an unknown one 1`] = `
+[
+  [
+    "cloud-1:Operations team",
+    "cloud-2:Operations team",
+  ],
+  [
+    "cloud-2:Operations team",
+    "cloud-1:Operations team",
+  ],
+  [
+    "cloud-1:Operations team",
+    "cloud-2:Operations team",
+  ],
+  [
+    {
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "createdBy": "ann",
+      "description": "about alpha",
+      "document": {
+        "roles": [
+          {
+            "groups": [],
+            "roleId": "1",
+          },
+        ],
+        "version": 1,
+      },
+      "id": "00000000-0000-4000-8000-7e0000000003",
+      "name": "alpha",
+      "nameKey": "alpha",
+      "siteUrl": "https://acme.atlassian.net",
+      "sourceSpaceKey": "OPS",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "updatedBy": "ann",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: d-l jiraSpaceTemplates.list: by name key under the collation, ties by id, bounded 1`] = `
+[
+  [
+    {
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "createdBy": "ann",
+      "description": "about alpha",
+      "document": {
+        "roles": [
+          {
+            "groups": [],
+            "roleId": "1",
+          },
+        ],
+        "version": 1,
+      },
+      "id": "00000000-0000-4000-8000-7e0000000003",
+      "name": "alpha",
+      "nameKey": "alpha",
+      "siteUrl": "https://acme.atlassian.net",
+      "sourceSpaceKey": "OPS",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "updatedBy": "ann",
+    },
+    {
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "createdBy": "ann",
+      "description": null,
+      "document": {
+        "roles": [
+          {
+            "groups": [],
+            "roleId": "1",
+          },
+        ],
+        "version": 1,
+      },
+      "id": "00000000-0000-4000-8000-7e0000000004",
+      "name": "Beta",
+      "nameKey": "beta",
+      "siteUrl": "https://acme.atlassian.net",
+      "sourceSpaceKey": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "updatedBy": "ann",
+    },
+    {
+      "cloudId": "cloud-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "createdBy": "ann",
+      "description": "about Operations team",
+      "document": {
+        "roles": [
+          {
+            "groups": [],
+            "roleId": "1",
+          },
+        ],
+        "version": 1,
+      },
+      "id": "00000000-0000-4000-8000-7e0000000001",
+      "name": "Operations team",
+      "nameKey": "operations team",
+      "siteUrl": "https://acme.atlassian.net",
+      "sourceSpaceKey": "OPS",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "updatedBy": "ann",
+    },
+    {
+      "cloudId": "cloud-2",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "createdBy": "ann",
+      "description": null,
+      "document": {
+        "roles": [
+          {
+            "groups": [],
+            "roleId": "1",
+          },
+        ],
+        "version": 1,
+      },
+      "id": "00000000-0000-4000-8000-7e0000000002",
+      "name": "Operations team",
+      "nameKey": "operations team",
+      "siteUrl": null,
+      "sourceSpaceKey": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "updatedBy": "ann",
+    },
+    {
+      "cloudId": "cloud-2",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "createdBy": "ann",
+      "description": "about Zeta",
+      "document": {
+        "roles": [
+          {
+            "groups": [],
+            "roleId": "1",
+          },
+        ],
+        "version": 1,
+      },
+      "id": "00000000-0000-4000-8000-7e0000000005",
+      "name": "Zeta",
+      "nameKey": "zeta",
+      "siteUrl": null,
+      "sourceSpaceKey": "OPS",
+      "updatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "updatedBy": "ann",
+    },
+  ],
+  [
+    "cloud-1:alpha",
+    "cloud-1:Beta",
+  ],
+]
+`;
+
+exports[`scenarios: d-l jiraSpaceTemplates.save: a new name saves; a taken one is refused, or replaced keeping its creation 1`] = `
+{
+  "createdKept": "2026-01-01T00:03:00.000Z",
+  "fresh": {
+    "cloudId": "cloud-1",
+    "createdBy": "bob",
+    "description": "new",
+    "document": {
+      "a": [
+        1,
+      ],
+    },
+    "name": "Fresh",
+    "nameKey": "fresh",
+    "replaced": false,
+    "siteUrl": "https://acme.atlassian.net",
+    "sourceSpaceKey": "NEW",
+    "updatedBy": "bob",
+  },
+  "list": [
+    "cloud-1:ALPHA",
+    "cloud-1:Beta",
+    "cloud-1:Fresh",
+    "cloud-1:Operations team",
+    "cloud-2:Operations team",
+    "cloud-2:Zeta",
+  ],
+  "refused": null,
+  "replaced": {
+    "cloudId": "cloud-1",
+    "createdBy": "ann",
+    "description": "new",
+    "document": {
+      "c": 3,
+    },
+    "name": "ALPHA",
+    "nameKey": "alpha",
+    "replaced": true,
+    "siteUrl": "https://acme.atlassian.net",
+    "sourceSpaceKey": "NEW",
+    "updatedBy": "bob",
+  },
+  "replacedId": "00000000-0000-4000-8000-7e0000000003",
+}
+`;
+
+exports[`scenarios: d-l knowledgeChunks.deleteByMetadata: by one metadata key, within a provider 1`] = `
+[
+  1,
+  1,
+  0,
+  [
+    "scott@example.com/task/3",
+    "evan@example.com/msg/2",
+    "scott@example.com/msg/1",
+    "ENG-2",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.deleteObject: bare ref and its chunks, or a whole prefix; other providers untouched 1`] = `
+[
+  2,
+  1,
+  2,
+  0,
+  [
+    "evan@example.com/msg/2",
+    "ENG-2",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.deleteSourcedBetween: the window's dated rows under the prefix, the excepted prefix and other days kept 1`] = `
+{
+  "none": 0,
+  "removed": 2,
+  "webex": [
+    "room-a/msg-5",
+    "room-a/msg-3",
+    "room-a/day/2026-01-05",
+    "room-ab/msg-6",
+    "roomb/msg-7",
+    "room-a/msg-4",
+  ],
+  "zoom": [
+    "room-a/msg-8",
+  ],
+}
+`;
+
+exports[`scenarios: d-l knowledgeChunks.deleteStaleScope: the scope minus the current epoch; a missing epoch counts as stale 1`] = `
+[
+  2,
+  [
+    "x/1",
+    "d/1",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listByRefPrefix: newest first with undated first, by ref id; the prefix is literal 1`] = `
+[
+  [
+    "ann@x.test/n2",
+    "ann@x.test/n10",
+    "ann@x.test/n1",
+    "ann@x.test/n1#0002",
+  ],
+  [
+    {
+      "content": "enc:46",
+      "id": "00000000-0000-4000-8000-000000000046",
+      "keywords": [
+        "a",
+      ],
+      "metadata": {
+        "kind": "note",
+        "title": "t46",
+      },
+      "refId": "bob@x.test/n1",
+      "sourceAt": {
+        "$date": "2026-01-09T00:00:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listContentWithoutPrefix: content not starting with the prefix, by id; limited; the prefix is literal 1`] = `
+[
+  [
+    {
+      "content": "plain one",
+      "id": "00000000-0000-4000-8000-000000000052",
+    },
+    {
+      "content": "plain two",
+      "id": "00000000-0000-4000-8000-000000000053",
+    },
+    {
+      "content": "renc_x",
+      "id": "00000000-0000-4000-8000-000000000054",
+    },
+  ],
+  [
+    {
+      "content": "plain one",
+      "id": "00000000-0000-4000-8000-000000000052",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000051",
+    "00000000-0000-4000-8000-000000000052",
+    "00000000-0000-4000-8000-000000000053",
+    "00000000-0000-4000-8000-000000000055",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listMultiChunk: chunkCount above one, after the cursor, by id; limited; past the end 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000051",
+    "00000000-0000-4000-8000-000000000052",
+    "00000000-0000-4000-8000-000000000055",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000052",
+    "00000000-0000-4000-8000-000000000055",
+  ],
+  [
+    {
+      "content": "renc1:a",
+      "id": "00000000-0000-4000-8000-000000000051",
+      "keywords": null,
+      "metadata": {
+        "chunkCount": 2,
+      },
+      "refId": "doc-1#0001",
+      "sourceAt": {
+        "$date": "2026-02-20T00:00:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listObjectsWithoutKeywords: objects (chunk suffix stripped) with a keyword-less chunk, by provider then ref; limited 1`] = `
+[
+  [
+    {
+      "objectRef": "Z-9",
+      "provider": "alpha",
+    },
+    {
+      "objectRef": "doc-1",
+      "provider": "reindex",
+    },
+  ],
+  [
+    {
+      "objectRef": "Z-9",
+      "provider": "alpha",
+    },
+    {
+      "objectRef": "doc-1",
+      "provider": "reindex",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listRecent: metadata filters as Postgres reads them 1`] = `
+[
+  [
+    "ENG-1",
+  ],
+  [
+    "ENG-2",
+  ],
+  [
+    "page-1#0002",
+    "scott@example.com/task/3",
+    "evan@example.com/msg/2",
+    "scott@example.com/msg/1",
+    "ENG-2",
+  ],
+  [
+    "ENG-1",
+  ],
+  [
+    "ENG-2",
+  ],
+  [
+    "ENG-1",
+  ],
+  [
+    "scott@example.com/msg/1",
+  ],
+  [],
+  [
+    "scott@example.com/task/3",
+    "ENG-2",
+  ],
+  [
+    "ENG-1",
+  ],
+  [
+    "page-1#0002",
+    "scott@example.com/task/3",
+    "evan@example.com/msg/2",
+    "scott@example.com/msg/1",
+    "ENG-2",
+    "ENG-1",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listRecent: newest dated rows, per source when several, filtered 1`] = `
+[
+  [
+    {
+      "content": "enc:7",
+      "distance": 0,
+      "keywords": null,
+      "lexicalHit": null,
+      "metadata": {
+        "space": "Sales",
+      },
+      "provider": "confluence",
+      "refId": "page-1#0002",
+      "score": null,
+      "semanticHit": null,
+      "sourceAt": {
+        "$date": "2026-01-07T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:5",
+      "distance": 0,
+      "keywords": null,
+      "lexicalHit": null,
+      "metadata": {
+        "kind": "task",
+      },
+      "provider": "microsoft",
+      "refId": "scott@example.com/task/3",
+      "score": null,
+      "semanticHit": null,
+      "sourceAt": {
+        "$date": "2026-01-05T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:4",
+      "distance": 0,
+      "keywords": null,
+      "lexicalHit": null,
+      "metadata": {
+        "kind": "msg",
+      },
+      "provider": "microsoft",
+      "refId": "evan@example.com/msg/2",
+      "score": null,
+      "semanticHit": null,
+      "sourceAt": {
+        "$date": "2026-01-04T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:3",
+      "distance": 0,
+      "keywords": null,
+      "lexicalHit": null,
+      "metadata": {
+        "kind": "msg",
+        "to": [
+          "evan@example.com",
+          "ann@example.com",
+        ],
+      },
+      "provider": "microsoft",
+      "refId": "scott@example.com/msg/1",
+      "score": null,
+      "semanticHit": null,
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:2",
+      "distance": 0,
+      "keywords": null,
+      "lexicalHit": null,
+      "metadata": {
+        "kind": "issue",
+        "status": "done",
+        "version": 3,
+      },
+      "provider": "jira",
+      "refId": "ENG-2",
+      "score": null,
+      "semanticHit": null,
+      "sourceAt": {
+        "$date": "2026-01-02T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:1",
+      "distance": 0,
+      "keywords": [
+        "printer",
+        "outage",
+      ],
+      "lexicalHit": null,
+      "metadata": {
+        "kind": "issue",
+        "status": "open",
+        "version": 12,
+      },
+      "provider": "jira",
+      "refId": "ENG-1",
+      "score": null,
+      "semanticHit": null,
+      "sourceAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  [
+    "page-1#0002",
+    "scott@example.com/task/3",
+  ],
+  [
+    "evan@example.com/msg/2",
+    "ENG-2",
+  ],
+  [
+    "scott@example.com/task/3",
+    "evan@example.com/msg/2",
+    "scott@example.com/msg/1",
+  ],
+  [
+    "evan@example.com/msg/2",
+    "scott@example.com/msg/1",
+  ],
+  [
+    "page-1#0002",
+    "scott@example.com/task/3",
+    "scott@example.com/msg/1",
+    "ENG-2",
+    "ENG-1",
+  ],
+  [],
+  [
+    "scott@example.com/task/3",
+    "evan@example.com/msg/2",
+    "scott@example.com/msg/1",
+    "ENG-1",
+  ],
+  [
+    "ENG-1",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.listUnsearchable: chunks without a lexical entry, by id, limited 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000051",
+    "00000000-0000-4000-8000-000000000052",
+    "00000000-0000-4000-8000-000000000055",
+  ],
+  [
+    {
+      "content": "renc1:a",
+      "id": "00000000-0000-4000-8000-000000000051",
+      "keywords": null,
+      "metadata": {
+        "chunkCount": 2,
+      },
+      "refId": "doc-1#0001",
+      "sourceAt": {
+        "$date": "2026-02-20T00:00:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.nearestDistance: nearest in the namespace, the object itself excluded 1`] = `
+[
+  0.42265,
+  0,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.objectChunks: the object and its #-suffixed chunks, never a longer id or another provider 1`] = `
+[
+  [
+    {
+      "content": "enc:41",
+      "id": "00000000-0000-4000-8000-000000000041",
+      "keywords": [
+        "a",
+      ],
+      "metadata": {
+        "kind": "note",
+        "title": "t41",
+      },
+      "refId": "ann@x.test/n1",
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:42",
+      "id": "00000000-0000-4000-8000-000000000042",
+      "keywords": [
+        "a",
+      ],
+      "metadata": {
+        "kind": "note",
+        "title": "t42",
+      },
+      "refId": "ann@x.test/n1#0002",
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+  ],
+  [],
+  [
+    {
+      "content": "enc:45",
+      "id": "00000000-0000-4000-8000-000000000045",
+      "keywords": [
+        "a",
+      ],
+      "metadata": {
+        "kind": "note",
+        "title": "t45",
+      },
+      "refId": "ann@x.test/n1",
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.objectMetadata: bare refs and their chunks, by ref id 1`] = `
+[
+  [
+    {
+      "metadata": {
+        "author": {
+          "name": "Ann",
+        },
+        "space": "Engineering",
+      },
+      "refId": "page-1#0001",
+    },
+    {
+      "metadata": {
+        "space": "Sales",
+      },
+      "refId": "page-1#0002",
+    },
+  ],
+  [
+    {
+      "metadata": {
+        "kind": "issue",
+        "status": "open",
+        "version": 12,
+      },
+      "refId": "ENG-1",
+    },
+    {
+      "metadata": {
+        "kind": "issue",
+        "status": "done",
+        "version": 3,
+      },
+      "refId": "ENG-2",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.rewriteChunk: title merged into metadata, keywords and search text replaced; untitled leaves metadata 1`] = `
+{
+  "chunks": [
+    {
+      "content": "enc:41",
+      "id": "00000000-0000-4000-8000-000000000041",
+      "keywords": [
+        "k",
+      ],
+      "metadata": {
+        "kind": "note",
+        "title": "Renamed",
+      },
+      "refId": "ann@x.test/n1",
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:42",
+      "id": "00000000-0000-4000-8000-000000000042",
+      "keywords": null,
+      "metadata": {
+        "kind": "note",
+        "title": "t42",
+      },
+      "refId": "ann@x.test/n1#0002",
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+  ],
+  "lexical": [
+    {
+      "lexicalHit": true,
+      "refId": "ann@x.test/n1",
+    },
+    {
+      "lexicalHit": false,
+      "refId": "ann@x.test/n1#0002",
+    },
+    {
+      "lexicalHit": false,
+      "refId": "ann@x.test/n10",
+    },
+    {
+      "lexicalHit": false,
+      "refId": "ann@x.test/n2",
+    },
+    {
+      "lexicalHit": false,
+      "refId": "bob@x.test/n1",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: d-l knowledgeChunks.searchHybrid: semantic arm ranked by cosine distance, fused, filtered 1`] = `
+[
+  [
+    {
+      "content": "enc:1",
+      "distance": 0.004963,
+      "keywords": [
+        "printer",
+        "outage",
+      ],
+      "lexicalHit": false,
+      "metadata": {
+        "kind": "issue",
+        "status": "open",
+        "version": 12,
+      },
+      "provider": "jira",
+      "refId": "ENG-1",
+      "score": 0.016393443,
+      "semanticHit": true,
+      "sourceAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:2",
+      "distance": 0.024559,
+      "keywords": null,
+      "lexicalHit": false,
+      "metadata": {
+        "kind": "issue",
+        "status": "done",
+        "version": 3,
+      },
+      "provider": "jira",
+      "refId": "ENG-2",
+      "score": 0.016129032,
+      "semanticHit": true,
+      "sourceAt": {
+        "$date": "2026-01-02T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:5",
+      "distance": 0.368066,
+      "keywords": null,
+      "lexicalHit": false,
+      "metadata": {
+        "kind": "task",
+      },
+      "provider": "microsoft",
+      "refId": "scott@example.com/task/3",
+      "score": 0.015873016,
+      "semanticHit": true,
+      "sourceAt": {
+        "$date": "2026-01-05T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:7",
+      "distance": 0.641421,
+      "keywords": null,
+      "lexicalHit": false,
+      "metadata": {
+        "space": "Sales",
+      },
+      "provider": "confluence",
+      "refId": "page-1#0002",
+      "score": 0.015625,
+      "semanticHit": true,
+      "sourceAt": {
+        "$date": "2026-01-07T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:6",
+      "distance": 0.774675,
+      "keywords": null,
+      "lexicalHit": false,
+      "metadata": {
+        "author": {
+          "name": "Ann",
+        },
+        "space": "Engineering",
+      },
+      "provider": "confluence",
+      "refId": "page-1#0001",
+      "score": 0.015384615,
+      "semanticHit": true,
+      "sourceAt": null,
+    },
+    {
+      "content": "enc:3",
+      "distance": 0.900496,
+      "keywords": null,
+      "lexicalHit": false,
+      "metadata": {
+        "kind": "msg",
+        "to": [
+          "evan@example.com",
+          "ann@example.com",
+        ],
+      },
+      "provider": "microsoft",
+      "refId": "scott@example.com/msg/1",
+      "score": 0.015151515,
+      "semanticHit": true,
+      "sourceAt": {
+        "$date": "2026-01-03T00:00:00.000Z",
+      },
+    },
+    {
+      "content": "enc:4",
+      "distance": 0.902866,
+      "keywords": null,
+      "lexicalHit": false,
+      "metadata": {
+        "kind": "msg",
+      },
+      "provider": "microsoft",
+      "refId": "evan@example.com/msg/2",
+      "score": 0.014925373,
+      "semanticHit": true,
+      "sourceAt": {
+        "$date": "2026-01-04T00:00:00.000Z",
+      },
+    },
+  ],
+  [
+    "scott@example.com/msg/1",
+    "evan@example.com/msg/2",
+    "scott@example.com/task/3",
+  ],
+  [
+    "page-1#0001",
+    "page-1#0002",
+  ],
+  [
+    "scott@example.com/msg/1",
+    "scott@example.com/task/3",
+  ],
+  [
+    "page-1#0002",
+  ],
+  [],
+  [
+    "ENG-1",
+    "scott@example.com/task/3",
+    "scott@example.com/msg/1",
+    "evan@example.com/msg/2",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.setContent: content replaced; the chunk leaves the plaintext backlog 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000053",
+    "00000000-0000-4000-8000-000000000054",
+  ],
+  [
+    "renc1:a",
+    "renc1:sealed",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.setEmbedding: the new vector is what the semantic arm measures 1`] = `
+[
+  {
+    "distance": 0,
+    "refId": "doc-2",
+  },
+]
+`;
+
+exports[`scenarios: d-l knowledgeChunks.setSearchText: a rebuilt entry is searchable, an empty one matches nothing; both leave the backlog 1`] = `
+{
+  "backlog": [
+    "00000000-0000-4000-8000-000000000055",
+  ],
+  "lexical": [
+    "doc-1#0001",
+  ],
+}
+`;
+
+exports[`scenarios: d-l knowledgeChunks.upsert: insert, then replace in place by (provider, ref id) 1`] = `
+[
+  [
+    "jira",
+    "ENG-1",
+    "enc:replaced",
+    {
+      "kind": "issue",
+      "status": "closed",
+    },
+    [
+      "printer",
+    ],
+    {
+      "$date": "2026-01-21T00:00:00.000Z",
+    },
+  ],
+  [
+    "note",
+    "ann@example.com/n1",
+    "enc:new",
+    {
+      "title": "First",
+    },
+    null,
+    {
+      "$date": "2026-01-20T00:00:00.000Z",
+    },
+  ],
+  [
+    "confluence",
+    "page-1#0002",
+    "enc:7",
+    {
+      "space": "Sales",
+    },
+    null,
+    {
+      "$date": "2026-01-07T00:00:00.000Z",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.create: a queued run with zero tallies 1`] = `
+{
+  "createdAt": null,
+  "cursor": null,
+  "failed": 0,
+  "finishedAt": null,
+  "id": "00000000-0000-4000-8000-150000000006",
+  "kind": "keywords",
+  "lastError": null,
+  "processed": 0,
+  "requestedBy": "ann",
+  "skipped": 0,
+  "startedAt": null,
+  "status": "queued",
+}
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.failRun: failed with the error and finished; others untouched 1`] = `
+[
+  true,
+  [
+    [
+      "lexical",
+      "queued",
+      null,
+    ],
+    [
+      "keywords",
+      "failed",
+      "rate limited",
+    ],
+    [
+      "lexical",
+      "paused",
+      null,
+    ],
+    [
+      "embed",
+      "failed",
+      "endpoint returned 502",
+    ],
+    [
+      "embed",
+      "succeeded",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.find: by id and kind 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "cursor": "c-40",
+    "failed": 0,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-150000000001",
+    "kind": "embed",
+    "lastError": null,
+    "processed": 40,
+    "requestedBy": "op",
+    "skipped": 0,
+    "startedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "status": "running",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.findActive: queued or running only 1`] = `
+[
+  "00000000-0000-4000-8000-150000000001",
+  "00000000-0000-4000-8000-150000000005",
+  null,
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.get: by id alone, any kind; missing 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "cursor": null,
+    "failed": 0,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-150000000002",
+    "kind": "lexical",
+    "lastError": null,
+    "processed": 5,
+    "requestedBy": "op",
+    "skipped": 0,
+    "startedAt": null,
+    "status": "paused",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "cursor": null,
+    "failed": 0,
+    "finishedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-150000000003",
+    "kind": "keywords",
+    "lastError": "rate limited",
+    "processed": 0,
+    "requestedBy": "op",
+    "skipped": 0,
+    "startedAt": null,
+    "status": "failed",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.listRecent: newest first, ties by id descending, bounded 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "cursor": null,
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-150000000005",
+      "kind": "lexical",
+      "lastError": null,
+      "processed": 0,
+      "requestedBy": "op",
+      "skipped": 0,
+      "startedAt": null,
+      "status": "queued",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "cursor": null,
+      "failed": 0,
+      "finishedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000003",
+      "kind": "keywords",
+      "lastError": "rate limited",
+      "processed": 0,
+      "requestedBy": "op",
+      "skipped": 0,
+      "startedAt": null,
+      "status": "failed",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "cursor": null,
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-150000000002",
+      "kind": "lexical",
+      "lastError": null,
+      "processed": 5,
+      "requestedBy": "op",
+      "skipped": 0,
+      "startedAt": null,
+      "status": "paused",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "cursor": "c-40",
+      "failed": 0,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-150000000001",
+      "kind": "embed",
+      "lastError": null,
+      "processed": 40,
+      "requestedBy": "op",
+      "skipped": 0,
+      "startedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "status": "running",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "cursor": null,
+      "failed": 0,
+      "finishedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-150000000004",
+      "kind": "embed",
+      "lastError": null,
+      "processed": 0,
+      "requestedBy": "op",
+      "skipped": 0,
+      "startedAt": null,
+      "status": "succeeded",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-150000000005",
+    "00000000-0000-4000-8000-150000000003",
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.markFailed: whatever the status 1`] = `
+[
+  [
+    "lexical",
+    "failed",
+    "could not enqueue",
+  ],
+  [
+    "keywords",
+    "failed",
+    "rate limited",
+  ],
+  [
+    "lexical",
+    "paused",
+    null,
+  ],
+  [
+    "embed",
+    "running",
+    null,
+  ],
+  [
+    "embed",
+    "succeeded",
+    null,
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.markRunning: running and started; others untouched 1`] = `
+[
+  "running",
+  true,
+  [
+    [
+      "lexical",
+      "running",
+      null,
+    ],
+    [
+      "keywords",
+      "failed",
+      "rate limited",
+    ],
+    [
+      "lexical",
+      "paused",
+      null,
+    ],
+    [
+      "embed",
+      "running",
+      null,
+    ],
+    [
+      "embed",
+      "succeeded",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.pause: active runs of the kind only 1`] = `
+[
+  1,
+  0,
+  0,
+  0,
+  [
+    [
+      "lexical",
+      "queued",
+      null,
+    ],
+    [
+      "keywords",
+      "failed",
+      "rate limited",
+    ],
+    [
+      "lexical",
+      "paused",
+      null,
+    ],
+    [
+      "embed",
+      "paused",
+      null,
+    ],
+    [
+      "embed",
+      "succeeded",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.recordProgress: tallies added and cursor replaced; done finishes the run 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "cursor": "c-50",
+    "failed": 1,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-150000000001",
+    "kind": "embed",
+    "lastError": null,
+    "processed": 50,
+    "requestedBy": "op",
+    "skipped": 2,
+    "startedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "status": "running",
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "cursor": null,
+    "failed": 0,
+    "finishedAt": true,
+    "id": "00000000-0000-4000-8000-150000000002",
+    "kind": "lexical",
+    "lastError": null,
+    "processed": 8,
+    "requestedBy": "op",
+    "skipped": 0,
+    "startedAt": null,
+    "status": "done",
+  },
+]
+`;
+
+exports[`scenarios: d-l knowledgeReindexRuns.resume: paused or failed back to queued, error cleared 1`] = `
+[
+  1,
+  1,
+  0,
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "cursor": null,
+    "failed": 0,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-150000000003",
+    "kind": "keywords",
+    "lastError": null,
+    "processed": 0,
+    "requestedBy": "op",
+    "skipped": 0,
+    "startedAt": null,
+    "status": "queued",
+  },
+  [
+    [
+      "lexical",
+      "queued",
+      null,
+    ],
+    [
+      "keywords",
+      "queued",
+      null,
+    ],
+    [
+      "lexical",
+      "queued",
+      null,
+    ],
+    [
+      "embed",
+      "running",
+      null,
+    ],
+    [
+      "embed",
+      "succeeded",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.attachments: the home's files with text not yet moved 1`] = `
+[
+  [
+    {
+      "extractedText": "renc1:x",
+      "id": "00000000-0000-4000-8000-190000000041",
+    },
+  ],
+  [
+    {
+      "extractedText": "renc1:p",
+      "id": "00000000-0000-4000-8000-190000000044",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.chatRows: one chat's rows not yet moved, each by id; another chat's stay out 1`] = `
+[
+  {
+    "messages": [
+      {
+        "content": "renc1:a",
+        "id": "00000000-0000-4000-8000-190000000011",
+      },
+      {
+        "content": "renc1:b",
+        "id": "00000000-0000-4000-8000-190000000012",
+      },
+    ],
+    "subagentRuns": [
+      {
+        "id": "00000000-0000-4000-8000-190000000031",
+        "instructions": null,
+        "report": "renc1:r",
+        "task": "renc1:task",
+        "transcript": null,
+      },
+    ],
+    "summaries": [
+      {
+        "content": "plain words",
+        "id": "00000000-0000-4000-8000-190000000021",
+      },
+    ],
+  },
+  {
+    "messages": [],
+    "subagentRuns": [],
+    "summaries": [],
+  },
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.chatsPage: by id, after the last one, limited 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-190000000001",
+      "ownerSubject": "ann",
+    },
+    {
+      "id": "00000000-0000-4000-8000-190000000002",
+      "ownerSubject": "ann",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-190000000003",
+      "ownerSubject": "bob",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.credentials: rows not yet under their owner, by subject then value 1`] = `
+[
+  [
+    {
+      "encryptedCredentials": "legacy-a",
+      "subject": "ann",
+    },
+    {
+      "encryptedCredentials": "legacy-z",
+      "subject": "ann",
+    },
+    {
+      "encryptedCredentials": "legacy-b",
+      "subject": "bob",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.projectMemories: one project's memories not yet moved, by id 1`] = `
+[
+  [
+    {
+      "content": "renc1:m1",
+      "id": "00000000-0000-4000-8000-190000000051",
+    },
+    {
+      "content": "renc1:m2",
+      "id": "00000000-0000-4000-8000-190000000052",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.projects: every project by id 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-190000000005",
+    "instructions": "renc1:i",
+    "ownerSubject": "ann",
+  },
+  {
+    "id": "00000000-0000-4000-8000-190000000006",
+    "instructions": null,
+    "ownerSubject": "bob",
+  },
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.providerGrants: owned grants with either token not moved, by provider then account 1`] = `
+[
+  {
+    "accountId": "g1",
+    "encryptedAccessToken": "uenc1:a",
+    "encryptedRefreshToken": "legacy",
+    "provider": "github",
+    "subject": "ann",
+  },
+  {
+    "accountId": "z1",
+    "encryptedAccessToken": "legacy",
+    "encryptedRefreshToken": "uenc1:r",
+    "provider": "zoom",
+    "subject": "ann",
+  },
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.reseal: each kind of row rewritten, only the columns given; reads after 1`] = `
+[
+  [
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+  ],
+  {
+    "messages": [
+      {
+        "content": "renc1:b",
+        "id": "00000000-0000-4000-8000-190000000012",
+      },
+    ],
+    "subagentRuns": [],
+    "summaries": [],
+  },
+  [],
+  [
+    {
+      "id": "00000000-0000-4000-8000-190000000005",
+      "instructions": "renc2:i",
+      "ownerSubject": "ann",
+    },
+    {
+      "id": "00000000-0000-4000-8000-190000000006",
+      "instructions": null,
+      "ownerSubject": "bob",
+    },
+  ],
+  [
+    {
+      "content": "renc1:m2",
+      "id": "00000000-0000-4000-8000-190000000052",
+    },
+  ],
+  [
+    {
+      "content": "renc1:bob",
+      "id": "00000000-0000-4000-8000-190000000062",
+      "ownerSubject": "bob",
+    },
+  ],
+  [
+    {
+      "encryptedCredentials": "legacy-z",
+      "subject": "ann",
+    },
+    {
+      "encryptedCredentials": "legacy-b",
+      "subject": "bob",
+    },
+  ],
+  [
+    {
+      "accountId": "z1",
+      "encryptedAccessToken": "legacy",
+      "encryptedRefreshToken": "uenc1:r",
+      "provider": "zoom",
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.userMemories: everyone's memories not yet under their key, by id 1`] = `
+[
+  {
+    "content": "renc1:ann",
+    "id": "00000000-0000-4000-8000-190000000061",
+    "ownerSubject": "ann",
+  },
+  {
+    "content": "renc1:bob",
+    "id": "00000000-0000-4000-8000-190000000062",
+    "ownerSubject": "bob",
+  },
+]
+`;
+
+exports[`scenarios: d-l llmModels.create: a new default takes over; a taken label changes nothing 1`] = `
+[
+  "created",
+  [
+    [
+      "GPT",
+      true,
+      "gpt-x",
+    ],
+    [
+      "haiku",
+      false,
+      "model-2",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+    [
+      "sonnet",
+      false,
+      "model-1",
+    ],
+  ],
+  "duplicate-label",
+  [
+    [
+      "GPT",
+      true,
+      "gpt-x",
+    ],
+    [
+      "haiku",
+      false,
+      "model-2",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+    [
+      "sonnet",
+      false,
+      "model-1",
+    ],
+  ],
+  "created",
+  [
+    [
+      "GPT",
+      true,
+      "gpt-x",
+    ],
+    [
+      "haiku",
+      false,
+      "model-2",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+    [
+      "other",
+      false,
+      "gpt-x",
+    ],
+    [
+      "sonnet",
+      false,
+      "model-1",
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l llmModels.delete: deletes once 1`] = `
+[
+  true,
+  false,
+  [
+    [
+      "haiku",
+      false,
+      "model-2",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l llmModels.delete: projects, chats and agents on it move to the replacement, or to no model without one 1`] = `
+[
+  true,
+  [
+    [
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000001",
+    ],
+    [
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000001",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000004",
+      "00000000-0000-4000-8000-110000000004",
+    ],
+  ],
+  true,
+  [
+    [
+      null,
+      null,
+      "00000000-0000-4000-8000-110000000001",
+    ],
+    [
+      null,
+      null,
+      null,
+      "00000000-0000-4000-8000-110000000001",
+      null,
+    ],
+    [
+      null,
+      null,
+      null,
+    ],
+  ],
+  false,
+  [
+    [
+      null,
+      null,
+      "00000000-0000-4000-8000-110000000001",
+    ],
+    [
+      null,
+      null,
+      null,
+      "00000000-0000-4000-8000-110000000001",
+      null,
+    ],
+    [
+      null,
+      null,
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: d-l llmModels.findEnabledChatModel: by id or the default; disabled and image models never answer 1`] = `
+[
+  "sonnet",
+  "sonnet",
+  "haiku",
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: d-l llmModels.findEnabledImageModel: by id or the first by label; chat models never answer 1`] = `
+[
+  "flux model",
+  "flux model",
+  null,
+  null,
+  {
+    "baseUrl": null,
+    "enabled": true,
+    "encryptedSecrets": "sealed-5",
+    "id": "00000000-0000-4000-8000-110000000005",
+    "isDefault": false,
+    "label": "painter",
+    "model": "model-5",
+    "provider": "anthropic",
+    "settings": {
+      "apiSurface": "images",
+    },
+  },
+]
+`;
+
+exports[`scenarios: d-l llmModels.get: one by id, an upper-cased id, and a stranger 1`] = `
+[
+  {
+    "baseUrl": "https://proxy.example.test",
+    "enabled": true,
+    "encryptedSecrets": "sealed-2",
+    "id": "00000000-0000-4000-8000-110000000002",
+    "isDefault": false,
+    "label": "haiku",
+    "model": "model-2",
+    "provider": "anthropic",
+    "settings": {},
+  },
+  "haiku",
+  null,
+]
+`;
+
+exports[`scenarios: d-l llmModels.list: by label under collation, settings round-tripped 1`] = `
+[
+  {
+    "baseUrl": "https://proxy.example.test",
+    "enabled": true,
+    "encryptedSecrets": "sealed-2",
+    "id": "00000000-0000-4000-8000-110000000002",
+    "isDefault": false,
+    "label": "haiku",
+    "model": "model-2",
+    "provider": "anthropic",
+    "settings": {},
+  },
+  {
+    "baseUrl": null,
+    "enabled": true,
+    "encryptedSecrets": "sealed-4",
+    "id": "00000000-0000-4000-8000-110000000004",
+    "isDefault": false,
+    "label": "opus",
+    "model": "model-4",
+    "provider": "anthropic",
+    "settings": {},
+  },
+  {
+    "baseUrl": null,
+    "enabled": false,
+    "encryptedSecrets": "sealed-3",
+    "id": "00000000-0000-4000-8000-110000000003",
+    "isDefault": false,
+    "label": "opus-old",
+    "model": "model-3",
+    "provider": "anthropic",
+    "settings": {},
+  },
+  {
+    "baseUrl": null,
+    "enabled": true,
+    "encryptedSecrets": "sealed-1",
+    "id": "00000000-0000-4000-8000-110000000001",
+    "isDefault": true,
+    "label": "sonnet",
+    "model": "model-1",
+    "provider": "anthropic",
+    "settings": {
+      "maxTokens": 1000,
+      "tags": [
+        "a",
+      ],
+    },
+  },
+]
+`;
+
+exports[`scenarios: d-l llmModels.update: replaces fields, moves the default, refuses a taken label, misses a stranger 1`] = `
+[
+  "updated",
+  [
+    [
+      "haiku",
+      true,
+      "gpt-x",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+    [
+      "sonnet",
+      false,
+      "model-1",
+    ],
+  ],
+  "duplicate-label",
+  [
+    [
+      "haiku",
+      true,
+      "gpt-x",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+    [
+      "sonnet",
+      false,
+      "model-1",
+    ],
+  ],
+  "not-found",
+  [
+    [
+      "haiku",
+      true,
+      "gpt-x",
+    ],
+    [
+      "opus",
+      false,
+      "model-4",
+    ],
+    [
+      "opus-old",
+      false,
+      "model-3",
+    ],
+    [
+      "sonnet",
+      false,
+      "model-1",
+    ],
+  ],
+  {
+    "temperature": 0.5,
+  },
+]
+`;
+
+exports[`scenarios: d-l llmModels.usedBy: each owner with their projects, chats and agents on it, by subject; nobody for an unused one 1`] = `
+[
+  [
+    {
+      "agents": 1,
+      "chats": 2,
+      "projects": 1,
+      "subject": "ann",
+    },
+    {
+      "agents": 1,
+      "chats": 0,
+      "projects": 0,
+      "subject": "bob",
+    },
+    {
+      "agents": 0,
+      "chats": 1,
+      "projects": 0,
+      "subject": "cat",
+    },
+    {
+      "agents": 0,
+      "chats": 0,
+      "projects": 1,
+      "subject": "eve",
+    },
+  ],
+  [
+    {
+      "agents": 1,
+      "chats": 0,
+      "projects": 0,
+      "subject": "dan",
+    },
+  ],
+  [],
+]
+`;

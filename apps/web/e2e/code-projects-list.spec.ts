@@ -7,12 +7,14 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { test, expect } from './fixtures';
 import { createPerson, signIn } from './support/person';
 import { pointerReaches, settled } from './support/settle';
 import { connectBitbucket, createCodeProject, prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
-const SHOTS = process.env.E2E_SHOTS;
+const SHOTS = path.join(import.meta.dirname, '..', 'test-results', 'screens', 'code-projects-list');
 
 test('the Code page searches, pages, and describes projects from their README', async ({
   page,
@@ -46,7 +48,7 @@ test('the Code page searches, pages, and describes projects from their README', 
       return main.getByText('Invoices, dunning and the nightly jobs.').count();
     })
     .toBeGreaterThan(0);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/1-list.png`, caret: 'initial' });
+  await reviewShot(page, { path: `${SHOTS}/1-list.png`, caret: 'initial' });
 
   // Paging: ten a page, five rows showing, the rest scrolling inside the frame.
   const frame = main.getByRole('group', { name: 'Code projects', exact: true });
@@ -65,7 +67,7 @@ test('the Code page searches, pages, and describes projects from their README', 
   await body.evaluate((element) => element.scrollTo(0, element.scrollHeight));
   await expect(rows.last()).toBeInViewport();
   await body.evaluate((element) => element.scrollTo(0, 0));
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/1b-pager.png`, caret: 'initial' });
+  await reviewShot(page, { path: `${SHOTS}/1b-pager.png`, caret: 'initial' });
   // Chrome sends a press by what it last drew; wait until the link hears the pointer.
   const next = frame.getByRole('link', { name: 'Next →' });
   await settled(page);
@@ -74,7 +76,7 @@ test('the Code page searches, pages, and describes projects from their README', 
   await expect(page).toHaveURL(/\/code\?page=2$/);
   await expect(rows).toHaveCount(3);
   await expect(frame.getByText('Projects 11–13 of 13')).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-page-two.png`, caret: 'initial' });
+  await reviewShot(page, { path: `${SHOTS}/2-page-two.png`, caret: 'initial' });
 
   const fullHeight = (await frame.boundingBox())!.height;
 
@@ -86,7 +88,7 @@ test('the Code page searches, pages, and describes projects from their README', 
   await expect(rows.getByText(names[0]!)).toBeVisible();
   // Fixed height: one result fills the same frame five did.
   expect((await frame.boundingBox())!.height).toBeCloseTo(fullHeight, 0);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-search.png`, caret: 'initial' });
+  await reviewShot(page, { path: `${SHOTS}/3-search.png`, caret: 'initial' });
 
   // Nothing matching says so.
   await search.fill('zzzz-nothing');
@@ -102,7 +104,7 @@ test('the Code page searches, pages, and describes projects from their README', 
   await expect(cards).toHaveCount(10);
   await expect(frame.locator('table')).toBeHidden();
   await expect(frame.getByRole('navigation', { name: 'Code projects pages' })).toBeInViewport();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-phone.png`, caret: 'initial' });
+  await reviewShot(page, { path: `${SHOTS}/4-phone.png`, caret: 'initial' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   );
@@ -141,7 +143,7 @@ test('the Code page searches, pages, and describes projects from their README', 
       .boundingBox())!;
     expect(pagerBox.y).toBeGreaterThanOrEqual(tableBox.y + tableBox.height - 1);
     await viewerPage.setViewportSize({ width: 1280, height: 1100 });
-    if (SHOTS) await viewerPage.screenshot({ path: `${SHOTS}/5-shared.png`, caret: 'initial' });
+    await reviewShot(viewerPage, { path: `${SHOTS}/5-shared.png`, caret: 'initial' });
   } finally {
     await context.close();
   }

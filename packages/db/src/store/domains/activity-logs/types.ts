@@ -28,14 +28,8 @@ export interface ActivityLogStore {
    * come back decrypted. Rejects with the adapter's message when it refuses
    * the query (an unknown level).
    *
-   * Postgres runs the adapter itself. Memory evaluates the same tree in
-   * JavaScript and agrees with it for: `$message`, `$level` and `$timestamp`
-   * leaves; flat attribute leaves with `=`, `contains`, null, and ordered
-   * comparisons against numbers, ISO dates and strings; JSON-path leaves
-   * without a `[*]` wildcard on plain values. A wildcard path never matches
-   * in memory, and a JSON value is matched by its JSON text; ties on the
-   * timestamp come back by log id in memory and in no defined order in
-   * Postgres, so the differential scenarios keep timestamps distinct.
+   * Ties on the timestamp come back in no defined order, so a caller (and
+   * a scenario) that needs one keeps timestamps distinct.
    */
   search(options: LogQueryOptions, cipher?: LogCipher): Promise<LogRow[]>;
   /** Display names of the grants with these provider account ids (for the User column). */
@@ -55,10 +49,8 @@ export interface ActivityLogStore {
    */
   writer(options?: { level?: string; cipher?: LogCipher }): LogAdapter;
   /**
-   * Where log shippers' E2E registrations live. Postgres is bored-logs'
-   * PsqlE2ERegistrationStore (log_e2e_clients); memory keeps them in this
-   * store instance, gone with the process — as bored-logs' own default
-   * store does.
+   * Where log shippers' E2E registrations live: bored-logs'
+   * PsqlE2ERegistrationStore (log_e2e_clients).
    */
   shippingRegistrations(): E2ERegistrationStore;
   /**

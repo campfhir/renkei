@@ -1,5 +1,5 @@
 /**
- * The app shell on the in-memory data store: signed-in chrome (the
+ * The app shell on the suite's own database: signed-in chrome (the
  * person's name from the identity spine, the unread badge from the
  * notification poll — a colleague shared an agent with them, through the
  * agent's own access route), moving between pages from the menu, the
@@ -13,6 +13,7 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { shareAgentsWith } from './support/share-agents';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -23,7 +24,7 @@ function sideMenu(page: Page) {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

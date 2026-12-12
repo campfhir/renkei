@@ -1,5 +1,5 @@
 import type { Scenario } from '../../domain';
-import { toJson } from '../../memory/tables';
+import { toJson } from '../../rows';
 import type { DataStore } from '../../types';
 import type { ChunkCandidate, ChunkFilters } from './types';
 
@@ -70,7 +70,7 @@ const members: Pick<ChunkFilters, 'memberScopes'> = {
 
 const refs = (rows: ChunkCandidate[]) => rows.map((row) => row.refId);
 
-/** Distances to six places: pgvector accumulates in single precision, memory in double. */
+/** Distances to six places: pgvector accumulates in single precision. */
 const rounded = (rows: ChunkCandidate[]) =>
   rows.map((row) => ({
     ...row,

@@ -5,7 +5,7 @@
  * a cursor that restarts an enumeration instead of resuming it.
  */
 
-// The data store is the real memory one, registered per test below.
+// The data store is a Postgres database of the test's own, registered per test below.
 jest.mock('@renkei/knowledge', () => ({ readObjectMetadataBatch: jest.fn() }));
 jest.mock('../enqueue', () => ({ enqueueKnowledgeEvent: jest.fn() }));
 jest.mock('@renkei/connector-microsoft', () => ({
@@ -15,12 +15,7 @@ jest.mock('@renkei/connector-microsoft', () => ({
   SHAREPOINT_KNOWLEDGE_PROVIDER: 'sharepoint',
 }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { runDriveWatchSync, type DriveWatchRow } from './sharepoint-watch';
 import type { MicrosoftAccess } from './microsoft-access';
 import { authedFetch } from '@renkei/delegate-client';
@@ -30,22 +25,16 @@ const auth = authedFetch(async () => new Response(), 'microsoft:tenant-1:acct-1'
 
 const WATCH = '00000000-0000-4000-8000-000000000001';
 
-/** The memory store the round writes its cursor and counters back to. */
-let store: MemoryDataStore;
+/** The test's database, which the round writes its cursor and counters back to. */
+const db = useTestDataStore();
 
 /** The watch row's poller state after the round. */
 async function written(id: string) {
-  return store.contentWatches.getSyncState(id);
+  return db.store.contentWatches.getSyncState(id);
 }
 
-afterEach(() => {
-  resetDataStore();
-});
-
 beforeEach(async () => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({
+  await db.seed({
     content_watches: [
       {
         id: WATCH,

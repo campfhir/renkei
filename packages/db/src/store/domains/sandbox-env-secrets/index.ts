@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memorySandboxEnvSecrets } from './memory';
 import { postgresSandboxEnvSecrets } from './postgres';
 
-export const sandboxEnvSecrets = defineDomain({
-  postgres: postgresSandboxEnvSecrets,
-  memory: memorySandboxEnvSecrets,
-});
+export const sandboxEnvSecrets = defineDomain({ postgres: postgresSandboxEnvSecrets });
 export type * from './types';

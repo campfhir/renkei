@@ -6,6 +6,7 @@ export default {
   moduleNameMapper: {
     '^@renkei/connector-sandbox$': '<rootDir>/../connector-sandbox/src/index.ts',
     '^@renkei/db$': '<rootDir>/../db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../db/src/testing/index.ts',
   },
   // @renkei/db is loaded from source (the tests run the orchestrator on
   // its memory store) and imports kysely, whose published build is

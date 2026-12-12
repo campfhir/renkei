@@ -23,7 +23,7 @@ jest.mock('@/lib/logger', () => ({
   logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { hashUploadToken } from '@/lib/mcp-tools/upload-slots';
 import { finishSlotUpload, startSlotUpload, storeSlotPart } from './slot-uploads';
 
@@ -32,10 +32,10 @@ const UPLOAD = '00000000-0000-4000-8000-000000000002';
 const ARTIFACT = '00000000-0000-4000-8000-000000000003';
 const TOKEN = 'token-abc';
 
-let store: ReturnType<typeof createMemoryDataStore>;
+const db = useTestDataStore();
 
 async function seedSlot(extra: Record<string, unknown> = {}): Promise<void> {
-  await store.seed({
+  await db.seed({
     upload_slots: [
       {
         id: SLOT,
@@ -63,8 +63,6 @@ const stored = { row: { id: ARTIFACT, sizeBytes: 250, ownerSubject: 'ann' } };
 const transfer = { id: 't1', destination: '/in/scan.tiff on Scans' };
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   for (const mock of [...Object.values(uploads), ...Object.values(transfers)]) mock.mockReset();
   uploads.startUpload.mockResolvedValue({ ok: true, val: plan });
   uploads.storePart.mockResolvedValue({ ok: true, val: { index: 1 } });
@@ -72,9 +70,8 @@ beforeEach(() => {
   transfers.startShareTransfer.mockResolvedValue({ ok: true, val: transfer });
   transfers.startDriveTransfer.mockResolvedValue({ ok: true, val: transfer });
 });
-afterEach(() => resetDataStore());
 
-const slot = () => store.uploadSlots.get(SLOT);
+const slot = () => db.store.uploadSlots.get(SLOT);
 
 describe('starting', () => {
   it('claims the slot with its bearer and starts an upload for the person it was minted for', async () => {
@@ -122,10 +119,9 @@ describe('starting', () => {
       ok: false,
       refusal: { status: 413 },
     });
-    store = createMemoryDataStore();
-    registerDataStore(store);
-    await seedSlot();
-    expect(await startSlotUpload(SLOT, TOKEN, 100)).toMatchObject({
+    const another = '00000000-0000-4000-8000-000000000004';
+    await seedSlot({ id: another, token_hash: hashUploadToken('token-def') });
+    expect(await startSlotUpload(another, 'token-def', 100)).toMatchObject({
       ok: false,
       refusal: { status: 400, code: 'one-request' },
     });

@@ -57,6 +57,7 @@ import { onedriveScopeFor } from '../onedrive/scopes';
 import { oauthGraphAuth, type GraphAuth } from '../graph/graph-auth';
 import { uploadPlanFor } from '../graph/documents';
 import type { MCPToolContext } from '../common';
+import { settle } from '@/lib/test-support/fake-clock';
 
 const { grantFetch: mockGrantFetch } = jest.requireMock<{ grantFetch: jest.Mock }>(
   '@renkei/delegate-client'
@@ -69,6 +70,14 @@ interface Route {
   body?: unknown;
   status?: number;
 }
+
+// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
 
 let routes: Route[] = [];
 let requests: {
@@ -117,7 +126,7 @@ async function toolsOf(
   const registered = new Map<string, Handler>();
   const server = {
     registerTool: (name: string, _config: unknown, handler: Handler) => {
-      registered.set(name, handler);
+      registered.set(name, (args) => settle(handler(args)));
     },
   } as unknown as McpServer;
   const ctx = context();

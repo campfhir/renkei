@@ -62,12 +62,7 @@ jest.mock('@renkei/knowledge', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST as postWatch } from './route';
 import { GET as getOptions } from './options/route';
 import { POST as postReindex } from './reindex/route';
@@ -229,10 +224,9 @@ describe('GET /watches/options — sharepoint', () => {
 
 describe('POST /watches/reindex — sharepoint', () => {
   const WATCH = '00000000-0000-4000-8000-000000000001';
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
   beforeEach(async () => {
-    store = createMemoryDataStore();
-    await store.seed({
+    await db.seed({
       content_watches: [
         {
           id: WATCH,
@@ -248,9 +242,7 @@ describe('POST /watches/reindex — sharepoint', () => {
         },
       ],
     });
-    registerDataStore(store);
   });
-  afterEach(() => resetDataStore());
 
   it('discards the ingest.document work that would rebuild what it purged', async () => {
     const response = await postReindex(
@@ -274,7 +266,7 @@ describe('POST /watches/reindex — sharepoint', () => {
     });
     // The cursor goes last, and with it the tallies: the next sweep re-reads it all.
     expect(
-      await store.contentWatches.findForSubject('subject-1', 'sharepoint', 'drive-2')
+      await db.store.contentWatches.findForSubject('subject-1', 'sharepoint', 'drive-2')
     ).toMatchObject({
       totalItems: 0,
       lastSyncedAt: null,

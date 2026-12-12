@@ -14,7 +14,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, type APIRequestContext } from '@playwright/test';
-import { MEMORY_BASE_URL } from '../constants';
+import { APP_BASE_URL } from '../constants';
 import type { Person } from './person';
 
 export interface McpClient {
@@ -27,7 +27,7 @@ export interface McpClient {
 type Headers = Record<string, string>;
 
 async function dcrEnabled(request: APIRequestContext, headers: Headers): Promise<boolean> {
-  const response = await request.get(`${MEMORY_BASE_URL}/api/admin/org-settings`, { headers });
+  const response = await request.get(`${APP_BASE_URL}/api/admin/org-settings`, { headers });
   expect(response.ok(), `GET org-settings: ${await response.text()}`).toBe(true);
   const body: unknown = await response.json();
   const settings =
@@ -38,7 +38,7 @@ async function dcrEnabled(request: APIRequestContext, headers: Headers): Promise
 }
 
 async function setDcr(request: APIRequestContext, headers: Headers, on: boolean): Promise<void> {
-  const response = await request.put(`${MEMORY_BASE_URL}/api/admin/org-settings`, {
+  const response = await request.put(`${APP_BASE_URL}/api/admin/org-settings`, {
     headers,
     data: { enableDcr: on },
   });
@@ -60,7 +60,7 @@ export async function registerClient(
         await setDcr(request, operator.headers, true);
         turnedOn = true;
       }
-      const response = await request.post(`${MEMORY_BASE_URL}/api/mcp/oauth/register`, {
+      const response = await request.post(`${APP_BASE_URL}/api/mcp/oauth/register`, {
         data: {
           client_name: clientName,
           redirect_uris: [redirectUri],
@@ -112,7 +112,7 @@ export async function exchangeCode(
   code: string,
   verifier: string
 ): Promise<{ accessToken: string; refreshToken: string }> {
-  const response = await request.post(`${MEMORY_BASE_URL}/api/mcp/oauth/token`, {
+  const response = await request.post(`${APP_BASE_URL}/api/mcp/oauth/token`, {
     form: {
       grant_type: 'authorization_code',
       code,

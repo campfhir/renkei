@@ -1,6 +1,6 @@
 /**
- * A card's confirm button, run for real (POST …/widget/tool-call), on the
- * memory store: a card already decided — on another device, or by the
+ * A card's confirm button, run for real (POST …/widget/tool-call), on a
+ * test database: a card already decided — on another device, or by the
  * model on the person's word (chat_widget_resolve) — refuses to run its
  * confirm tool again, whatever the catalog says, with the words the card
  * shows. These were widget-card.spec.ts's "stale card" test and
@@ -19,7 +19,8 @@ jest.mock('@renkei/mcp-client', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST as decisionPOST } from '../decision/route';
 import { POST } from './route';
 
@@ -40,9 +41,10 @@ const STATE_KEY = 'renkei-preview:p-1';
 const CREATED = { content: [{ type: 'text', text: 'Created issue OPS-99.' }], isError: false };
 const callTool = jest.fn();
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   mockCatalog.mockResolvedValue([{ name: 'jira_create_issue_confirm', appOnly: true }]);
   mcp.mintRunToken.mockResolvedValue('token');
@@ -50,8 +52,6 @@ beforeEach(() => {
   callTool.mockResolvedValue(CREATED);
   mcp.HttpMcpClient.mockImplementation(() => ({ initialize: jest.fn(), callTool }));
 });
-
-afterEach(() => resetDataStore());
 
 async function newChat(owner = ME): Promise<string> {
   return getDataStore().chats.create({

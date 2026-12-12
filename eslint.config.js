@@ -51,6 +51,14 @@ export default [
       'scripts/check-compose-secrets.mjs',
       'scripts/check-node-version.mjs',
       'scripts/check-node-version.test.mjs',
+      // The test database launcher and the release version: plain Node ESM
+      // run directly (`pnpm test`, CI's release job), and the latter's test.
+      'scripts/test-db.mjs',
+      'scripts/release-version.mjs',
+      'scripts/release-version.test.mjs',
+      // The unit test groups CI runs side by side, and its test.
+      'scripts/test-groups.mjs',
+      'scripts/test-groups.test.mjs',
       // The local ESLint rules themselves — plain ESM consumed by this config,
       // outside every tsconfig project, same category as the scripts above.
       'scripts/eslint-rules/**',

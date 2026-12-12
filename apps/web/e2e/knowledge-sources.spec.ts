@@ -15,6 +15,7 @@
 import { expect, test } from './fixtures';
 import { connectJira, showDetails } from './support/connectors';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 // Registering the organization's Jira app is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -129,7 +130,7 @@ test('the sources are one list under their figures, and a press reaches its rout
   await expect(rows.nth(0)).toContainText('1,342 issues');
   await expect(rows.nth(1)).toContainText('310 of 5,800 issues');
   await expect(rows.nth(2)).toContainText('Confluence space');
-  await page.screenshot({
+  await reviewShot(page, {
     path: `test-results/screens/${testInfo.project.name}/knowledge-sources-01-list.png`,
     fullPage: true,
   });
@@ -157,7 +158,7 @@ test('the sources are one list under their figures, and a press reaches its rout
   await expect(dialog).toHaveCount(0);
   expect(removed).toBeNull();
   await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
-  await page.screenshot({
+  await reviewShot(page, {
     path: `test-results/screens/${testInfo.project.name}/knowledge-sources-03-remove.png`,
   });
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
@@ -171,7 +172,7 @@ test('the sources are one list under their figures, and a press reaches its rout
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(rows.nth(0)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({
+  await reviewShot(page, {
     path: `test-results/screens/${testInfo.project.name}/knowledge-sources-02-phone.png`,
     fullPage: true,
   });

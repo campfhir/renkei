@@ -30,7 +30,8 @@ jest.mock('../logger', () => ({
 }));
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@renkei/user-prefs/prefs';
 import { TRIGGER_EVENT_CATALOG } from '@renkei/agents';
 import {
@@ -138,8 +139,9 @@ const rowsOf = async (subject: string) =>
     refUrl: row.refUrl,
   }));
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   prefs = {};
   jest.clearAllMocks();
   getNotificationPrefs.mockImplementation(async (subject: string) => ({
@@ -147,8 +149,6 @@ beforeEach(() => {
     ...prefs[subject],
   }));
 });
-
-afterEach(() => resetDataStore());
 
 describe('who is told', () => {
   it('the owner and the people it is shared with — those with a code host connection', async () => {

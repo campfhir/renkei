@@ -1,5 +1,5 @@
 /**
- * The org's model roster in a browser, on the in-memory data store: one
+ * The org's model roster in a browser, on the suite's own database: one
  * walk of the page end to end, and the form's fit at a phone's width.
  *
  * Where the rules went:
@@ -19,7 +19,7 @@
  *     app/api/admin/llm-models/route.test.ts and [modelId]/route.test.ts.
  *
  * What stays is what only a browser shows. The first test is the worked
- * example of a spec on the memory store (AGENTS.md, "UI changes"):
+ * example of a spec on the suite's servers (AGENTS.md, "UI changes"):
  *   - each test signs in as a person of its own (`person`,
  *     e2e/fixtures.ts: signed in through the test sign-in route,
  *     enrolled through the real delegate) — here an operator;
@@ -40,6 +40,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -99,7 +100,7 @@ async function saveModel(page: Page): Promise<void> {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

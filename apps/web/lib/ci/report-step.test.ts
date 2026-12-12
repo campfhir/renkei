@@ -1,9 +1,9 @@
 /**
- * The report step for a pipeline written by hand, on the memory store:
- * taking it records how the host's tokens name the project's repository —
- * which is how a report then finds the project — and answers the YAML to
- * copy; when that name cannot be learned, or Renkei does not know its own
- * address, nothing is recorded and no step is handed out.
+ * The report step for a pipeline written by hand, on a database of the
+ * test's own: taking it records how the host's tokens name the project's
+ * repository — which is how a report then finds the project — and answers
+ * the YAML to copy; when that name cannot be learned, or Renkei does not
+ * know its own address, nothing is recorded and no step is handed out.
  */
 
 jest.mock('@/lib/code/bitbucket-browse', () => ({
@@ -15,7 +15,8 @@ jest.mock('@/lib/mcp-tools/bitbucket/client', () => ({
   bbJson: jest.fn(),
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { getProjectRow } from '@/lib/chat/projects';
 import type { CodeRepoProject } from './pipeline-builder';
@@ -39,11 +40,11 @@ async function project(provider: string, fullName: string): Promise<CodeRepoProj
   return { ...row, repo: row.repo };
 }
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
 });
-afterEach(() => resetDataStore());
 
 describe('on GitHub', () => {
   it('records the repository as its tokens name it, owner/name in lower case, and hands out the job', async () => {

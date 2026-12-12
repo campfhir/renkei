@@ -12,7 +12,7 @@
  * request", the headline and link a result gives) is
  * message-list.model.test.ts's. Left here: both pages render the real
  * turn, the card unfolds to the host's link, nothing overflows a phone,
- * and the screenshots.
+ * and the screenshots (in a review run, `E2E_SCREENS`).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -28,6 +28,7 @@ import {
   createChat as createCodeChat,
   setUpCode,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // Adding a model and the code hosts is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -98,7 +99,7 @@ test('host calls render in a plain and a code chat, the pull request card with i
     });
 
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

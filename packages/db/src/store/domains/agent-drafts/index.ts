@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryAgentDrafts } from './memory';
 import { postgresAgentDrafts } from './postgres';
 
-export const agentDrafts = defineDomain({
-  postgres: postgresAgentDrafts,
-  memory: memoryAgentDrafts,
-});
+export const agentDrafts = defineDomain({ postgres: postgresAgentDrafts });
 export type * from './types';

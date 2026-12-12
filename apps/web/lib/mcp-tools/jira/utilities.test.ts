@@ -13,7 +13,7 @@ jest.mock('@/lib/logger', () => ({
   logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 import type { McpServer } from '@modelcontextprotocol/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { MCPToolContext } from '../common';
 import { registerUtilityTools } from './utilities';
 
@@ -46,10 +46,10 @@ function grant(account: string, displayName: string) {
   };
 }
 
+const db = useTestDataStore();
+
 async function withGrants(rows: ReturnType<typeof grant>[]) {
-  const store = createMemoryDataStore();
-  await store.seed({ provider_grants: rows });
-  registerDataStore(store);
+  await db.seed({ provider_grants: rows });
 }
 
 function context(): MCPToolContext {
@@ -71,10 +71,6 @@ async function connectJira(): Promise<string> {
   const result = await handler({});
   return result.content[0]?.text ?? '';
 }
-
-afterEach(() => {
-  resetDataStore();
-});
 
 describe('jira_connect', () => {
   it('checks only the calling user’s grant, never the whole tenant', async () => {

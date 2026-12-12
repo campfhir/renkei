@@ -4,12 +4,7 @@
  */
 
 import { isRecord } from '@renkei/guards';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   exposeSandboxPort,
   forgetSandboxEndpoint,
@@ -205,11 +200,11 @@ describe('with an orchestrator', () => {
 });
 
 describe('a chat, with an orchestrator', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
   let chatProject: string;
   let codeProject: string;
   const chatIn = async (owner: string, projectId: string | null) => {
-    return store.chats.create({
+    return db.store.chats.create({
       ownerSubject: owner,
       projectId,
       llmModelId: null,
@@ -220,15 +215,13 @@ describe('a chat, with an orchestrator', () => {
   };
 
   beforeEach(async () => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
-    chatProject = await store.chatProjects.create({
+    chatProject = await db.store.chatProjects.create({
       ownerSubject: 'ann',
       name: 'Shared research',
       description: null,
       toolConfig: {},
     });
-    codeProject = await store.chatProjects.create({
+    codeProject = await db.store.chatProjects.create({
       ownerSubject: 'ann',
       name: 'The app',
       description: null,
@@ -236,7 +229,6 @@ describe('a chat, with an orchestrator', () => {
       repo: { provider: 'github', fullName: 'acme/app', branch: null },
     });
   });
-  afterEach(() => resetDataStore());
 
   it('of nobody’s project is served by its person’s own sandbox', async () => {
     const chat = await chatIn('ann', null);
@@ -272,7 +264,7 @@ describe('a chat, with an orchestrator', () => {
     const chat = await chatIn('ann', null);
     const target = { subject: 'ann', scope: `chat:${chat}` };
     expect(await sandboxRouteKey(target, T0)).toBe('ann');
-    await store.chats.move('ann', chat, chatProject);
+    await db.store.chats.move('ann', chat, chatProject);
     expect(await sandboxRouteKey(target, T0 + 30_000)).toBe('ann');
     expect(await sandboxRouteKey(target, T0 + 61_000)).toBe(`chat-project:${chatProject}`);
   });

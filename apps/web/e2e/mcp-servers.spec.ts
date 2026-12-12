@@ -1,7 +1,7 @@
 /**
  * Remote MCP servers, end to end against a stand-in server (mcp-stub.mjs)
  * with its own OAuth — through the real web app and the delegate the
- * memory server runs in-process; nothing in between is mocked.
+ * suite's server runs in-process; nothing in between is mocked.
  *
  *   1. an admin lists a server on /admin/mcp, with the context that helps
  *      people and the model find it, and "Check" runs discovery;
@@ -25,7 +25,7 @@
  * credentials (the delegate gets Renkei its own token with the client ID
  * and secret).
  *
- * What the servers' routes answer is theirs to test, on the memory store:
+ * What the servers' routes answer is theirs to test, on Postgres:
  * a legacy SSE server and an open one kept and listed back as added, a
  * taken prefix refused (app/api/admin/mcp-servers/route.test.ts); their
  * tools listed over the chosen transport, as the person, and cached per
@@ -59,6 +59,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { addConnectors } from './support/connectors';
 import { hydrated } from './support/settle';
 import { openToolsDialog } from './support/tools-dialog';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -106,7 +107,7 @@ async function serverIdOf(page: Page, slug: string): Promise<string> {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -157,7 +158,7 @@ test('an admin lists a server, a person connects it through the server’s own s
     // Checking registered Renkei at the server (dynamic registration), once.
     await expect(row.getByText(/Renkei has a client registered there/)).toBeVisible();
     // (Once per deployment: the registration outlives the server row, so a run
-    // after an earlier one on the same memory server finds it made already.)
+    // after an earlier one on the same server finds it made already.)
     const registered = (await stubState()).registrations;
     expect(registered).toBeLessThanOrEqual(1);
     await shot(page, testInfo, 'mcp-02-admin-checked');

@@ -28,6 +28,7 @@ import {
 } from './support/stub-model';
 import { createChat, settled, startTurn } from './support/chat';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -53,7 +54,7 @@ function shooter(page: Page, testInfo: TestInfo) {
         (value) => document.documentElement.setAttribute('data-theme', value),
         scheme
       );
-      await page.screenshot({
+      await reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -82,12 +83,15 @@ test.describe('background activity', () => {
     const model = await addStubModel(page.request, `${tag}-main`);
     // Each sub-agent's report is held until the test lets it go.
     const subagent = (task: string) => scripted(task, [{ text: 'Done.', until: hold }]);
+    // One task a reply: two creates in one reply run side by side and are
+    // numbered in the order they reach the database, and the delegations
+    // below name the tasks by number.
     const steps: StubStep[] = [
       {
-        tools: [
-          { name: 'chat_task_create', input: { title: 'Find every caller of parseConfig' } },
-          { name: 'chat_task_create', input: { title: 'Run the suite and fix what fails' } },
-        ],
+        tools: [{ name: 'chat_task_create', input: { title: 'Find every caller of parseConfig' } }],
+      },
+      {
+        tools: [{ name: 'chat_task_create', input: { title: 'Run the suite and fix what fails' } }],
       },
       {
         tools: [
@@ -153,8 +157,13 @@ test.describe('background activity', () => {
       await expect(panel).toBeVisible();
       const agents = panel.locator('[data-background-agent="running"]');
       await expect(agents).toHaveCount(2);
-      await expect(agents.nth(0)).toContainText('#1 Find every caller of parseConfig');
-      await expect(agents.nth(1)).toContainText('#2 Run the suite and fix what fails');
+      // Oldest first by start: the two started together, so either may lead.
+      await expect(agents.filter({ hasText: '#1 Find every caller of parseConfig' })).toHaveCount(
+        1
+      );
+      await expect(agents.filter({ hasText: '#2 Run the suite and fix what fails' })).toHaveCount(
+        1
+      );
       const sleep = panel.locator('[data-background-sleep]');
       await expect(sleep).toContainText('Asleep until');
       await expect(sleep).toContainText('waiting for the staging pipeline');
@@ -205,10 +214,7 @@ test.describe('background activity', () => {
       const stopped = page.waitForResponse(
         (response) => response.url().includes('/subagents/') && response.url().endsWith('/stop')
       );
-      await agents
-        .nth(0)
-        .getByRole('button', { name: /^Stop the sub-agent on #1/ })
-        .click();
+      await panel.getByRole('button', { name: /^Stop the sub-agent on #1/ }).click();
       expect((await stopped).ok()).toBe(true);
       await expect(agents).toHaveCount(1);
       await expect(pill.locator('[data-background-count]')).toHaveText('1');

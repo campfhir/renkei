@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "jest",
     "test:integration": "jest --config jest.integration.config.js",
     "e2e": "playwright test",
@@ -15,7 +15,8 @@
     "e2e:smoke": "playwright test --grep @smoke",
     "e2e:build": "tsx e2e/build.ts",
     "e2e:tours": "E2E_TOURS=1 playwright test coach-marks-walk.spec.ts --project=desktop-light",
-    "screens": "playwright test screenshots --reporter=list",
+    "e2e:screens": "E2E_SCREENS=1 playwright test",
+    "screens": "E2E_SCREENS=1 playwright test screenshots --reporter=list",
     "generate:log-ship-keys": "node scripts/generate-log-ship-keys.mjs",
     "build:widgets": "node lib/mcp-widgets/build.mjs"
   },

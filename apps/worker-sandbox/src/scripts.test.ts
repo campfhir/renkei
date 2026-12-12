@@ -22,7 +22,7 @@ jest.mock('./store', () => ({
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -41,7 +41,9 @@ import {
   resolvePython,
   scriptCommand,
   scriptEnvironment,
+  type ScriptRunOutcome,
 } from './scripts';
+import { appears } from './test-support/appears';
 
 const store = jest.requireMock<Record<string, jest.Mock>>('./store');
 
@@ -292,11 +294,36 @@ describe('a run', () => {
   });
 
   itWithPython('kills a run at its wall clock and says so', async () => {
-    const outcome = await runner.run(TARGET, {
-      code: 'import time\nprint("started", flush=True)\ntime.sleep(30)\nprint("never")',
-      fileIds: [],
-      timeoutMs: 1_500,
+    // The wall clock is the runner's own timer, so it runs on the fake clock
+    // (the child's pipes and the disk stay real). The script marks once it
+    // has printed, where any uid can write, and the clock is moved past the
+    // limit from there.
+    const marks = join(root, 'marks');
+    await mkdir(marks, { recursive: true });
+    await chmod(marks, 0o777);
+    const printed = join(marks, 'wall-clock-printed');
+    jest.useFakeTimers({
+      doNotFake: ['Date', 'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate'],
     });
+    let run: Promise<ScriptRunOutcome>;
+    try {
+      run = runner.run(TARGET, {
+        code: [
+          'import pathlib, time',
+          'print("started", flush=True)',
+          `pathlib.Path(${JSON.stringify(printed)}).touch()`,
+          'time.sleep(30)',
+          'print("never")',
+        ].join('\n'),
+        fileIds: [],
+        timeoutMs: 1_500,
+      });
+      await appears(printed, run);
+      await jest.advanceTimersByTimeAsync(1_500);
+    } finally {
+      jest.useRealTimers();
+    }
+    const outcome = await run;
     expect(outcome.timedOut).toBe(true);
     expect(outcome.stdout).toContain('started');
     expect(outcome.stdout).not.toContain('never');
@@ -315,12 +342,14 @@ describe('a run', () => {
   });
 
   itWithPython('runs one script per caller at a time', async () => {
+    // The caller's slot is taken the moment a run is asked for, before
+    // anything is awaited, so the second ask meets the first in flight
+    // without waiting on the clock for it.
     const first = runner.run(TARGET, {
-      code: 'import time\ntime.sleep(2)',
+      code: 'print(1)',
       fileIds: [],
       timeoutMs: 30_000,
     });
-    await new Promise((resolve) => setTimeout(resolve, 300));
     await expect(
       runner.run(TARGET, { code: 'print(1)', fileIds: [], timeoutMs: 30_000 })
     ).rejects.toBeInstanceOf(ScriptRunError);

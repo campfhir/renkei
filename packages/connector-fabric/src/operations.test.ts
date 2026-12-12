@@ -1,4 +1,5 @@
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   decodeDefinition,
   encodeDefinition,
@@ -65,8 +66,7 @@ const start = (fetcher: FabricFetch, now = at(0)) =>
 
 const GET_DEFINITION = '/workspaces/ws1/notebooks/nb1/getDefinition?format=ipynb';
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 describe('reading Fabric answers', () => {
   it('reads a started operation from its headers, the id from Location when the header is missing', () => {

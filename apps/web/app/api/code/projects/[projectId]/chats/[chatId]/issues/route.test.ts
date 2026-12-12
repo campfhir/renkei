@@ -1,6 +1,6 @@
 /**
  * Issue cards for a chat (GET /api/code/projects/:id/chats/:chatId/issues),
- * on the memory store: what issue-cards.spec.ts used to read off the real
+ * on a test database: what issue-cards.spec.ts used to read off the real
  * route through a page — a project whose branch names no issue and a chat
  * with no pull request yet answer nothing to look up, with no error, so
  * the cards stay hidden (issue-cards.model.ts). A chat the person cannot
@@ -10,7 +10,8 @@
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -19,13 +20,12 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 
 const ME = 'member@example.com';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
 });
-
-afterEach(() => resetDataStore());
 
 function codeProject(): Promise<string> {
   return getDataStore().chatProjects.create({
