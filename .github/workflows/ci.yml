@@ -385,8 +385,14 @@ jobs:
   # security-extended). The workspace packages ship source and the apps
   # are transpiled at build time, so no build step is needed for the
   # extraction. Results land under Security → Code scanning.
+  #
+  # Not in the merge queue: it scanned the pull request and scans main,
+  # and in the queue it is not a required check, so the queue merges
+  # without it and deletes its branch, and the upload then fails on a
+  # ref that is gone, leaving a red mark on the merged commit.
   codeql:
     name: codeql
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     permissions:
       contents: read
