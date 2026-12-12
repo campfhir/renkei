@@ -1,12 +1,11 @@
 /**
- * Every Graph call goes through the process-wide rate limiter in
- * @renkei/connector-microsoft, whose token buckets refill on the clock. A
- * test file that makes more calls than a bucket holds (ten for one grant)
- * would wait real time between them, 200 ms a call, for nothing the test is
- * about. A file that runs on Jest's fake timers hands each call to
- * `settle`, which moves the fake clock from one timer to the next until the
- * call is done: the limiter still paces the calls, in order and at its
- * rate, only the time it makes them wait is not real.
+ * For a test whose code under test waits on a timer it is not about: the
+ * Graph and Webex rate limiters, whose token buckets refill on the clock
+ * (200 ms a call once a bucket is empty), or a code checkout's clone poll
+ * (2 s a look). The test runs on Jest's fake timers and hands the call to
+ * `settle`, which moves the fake clock from one timer to the next until
+ * the call is done: the timers still fire in order and the deadlines still
+ * hold, only the waiting is not real.
  */
 
 /** Await `work`, running the fake clock forward whenever it waits on a timer. */

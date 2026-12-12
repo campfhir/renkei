@@ -13,6 +13,7 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
 import { getProjectRow } from '@/lib/chat/projects';
+import { settle } from '@/lib/test-support/fake-clock';
 import { answerMachineCall, callMachine, connectedMachine, onWake } from './machine';
 import { machineToolNames, machineTools, machineWaitMs } from './tools';
 import { localCodeContext, machineToolsRefusal } from './turn';
@@ -74,6 +75,9 @@ const text = (result: { content: unknown[] }) => {
 };
 
 describe('a local code project’s machine', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
   useTestDataStore();
 
   it('runs a call on the machine and gives the turn its answer', async () => {
@@ -88,6 +92,16 @@ describe('a local code project’s machine', () => {
     });
     const call = await nextCall(machine.id);
     expect(call).toMatchObject({ chatId, tool: 'code_read_file', input: { path: 'README.md' } });
+    // In flight, the row holds ciphertext, not the file's text. It is read
+    // the moment the answer wakes the call, before the waiting turn can:
+    // read after the answer returns, the turn may already have taken the
+    // row and deleted it.
+    let inFlight: Promise<string | null | undefined> | null = null;
+    const stopListening = onWake(call.id, () => {
+      inFlight ??= getDataStore()
+        .codeMachines.getCall(call.id)
+        .then((row) => row?.result);
+    });
     const answered = await answerMachineCall({
       machine,
       callId: call.id,
@@ -95,9 +109,11 @@ describe('a local code project’s machine', () => {
       text: 'README.md — lines 1-1 of 1\n1\thello',
       isError: false,
     });
+    stopListening();
     expect(answered).toBe(true);
-    // In flight, the row holds ciphertext, not the file's text.
-    expect((await getDataStore().codeMachines.getCall(call.id))?.result).not.toContain('hello');
+    const stored = await inFlight;
+    expect(stored).toEqual(expect.any(String));
+    expect(stored).not.toContain('hello');
 
     const result = await asked;
     expect(result.isError).toBe(false);
@@ -161,6 +177,9 @@ describe('a local code project’s machine', () => {
 
   it('refuses what was in flight when the machine goes away', async () => {
     const { chatId, machine, connection } = await world();
+    // Nothing wakes the call when its machine goes: it finds out at its
+    // next look, a second on, which the fake clock brings at once.
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     const asked = callMachine({
       machine,
       chatId,
@@ -171,7 +190,7 @@ describe('a local code project’s machine', () => {
     });
     await nextCall(machine.id);
     await getDataStore().codeMachines.disconnect(machine.id, connection, new Date());
-    const result = await asked;
+    const result = await settle(asked);
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('no longer connected');
   });

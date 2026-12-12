@@ -83,7 +83,9 @@ describe('workbook decompression budget', () => {
   }, 60_000);
 
   it('refuses a single entry with an absurd ratio', async () => {
-    const one = await zipOf({ 'xl/sheet.xml': Buffer.alloc(32 * 1024 * 1024, 0) });
+    // Zeros deflate about 1028 to 1 from a few MiB up, so 4 MiB is past
+    // both the 1 MiB floor and the ratio, without inflating 32 MiB to show it.
+    const one = await zipOf({ 'xl/sheet.xml': Buffer.alloc(4 * 1024 * 1024, 0) });
     await expect(assertWorkbookWithinBudget(one)).rejects.toThrow(/compresses/);
   });
 
