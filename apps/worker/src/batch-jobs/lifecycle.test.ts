@@ -26,12 +26,8 @@ jest.mock('../logger', () => ({
 }));
 
 import { TRIGGER_EVENT_CATALOG, matchesTriggerEvent } from '@renkei/agents';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@renkei/user-prefs/prefs';
 import type { BatchJobRow } from '@renkei/batch-jobs-store';
 import {
@@ -76,11 +72,11 @@ function batch(over: Partial<BatchJobRow> = {}): BatchJobRow {
 
 /** What deliverToOwnerChannels is handed; the module itself never queries it. */
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
-/** The feed rows written, as the memory store holds them (agent_notifications). */
+/** The feed rows written to the batch owner's notification feed. */
 function inserted() {
-  return store.tables.select('agent_notifications');
+  return db.store.notifications.list('auth0|alice', { limit: 20 });
 }
 
 const prefs = (over: Partial<NotificationPrefs> = {}): NotificationPrefs => ({
@@ -91,12 +87,6 @@ const prefs = (over: Partial<NotificationPrefs> = {}): NotificationPrefs => ({
 beforeEach(() => {
   jest.clearAllMocks();
   getNotificationPrefs.mockResolvedValue(prefs());
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
-afterEach(() => {
-  resetDataStore();
 });
 
 describe('the catalog contract', () => {
@@ -168,23 +158,26 @@ describe('announceBatchFinished', () => {
     );
     await announceBatchFinished(batch());
     expect(publishDomainEvent).toHaveBeenCalledTimes(1);
-    expect(inserted()).toHaveLength(0);
+    expect(await inserted()).toHaveLength(0);
     expect(deliverToOwnerChannels).not.toHaveBeenCalled();
   });
 
   it('writes the feed row with the batch facts as meta, and pushes', async () => {
     await announceBatchFinished(batch({ status: 'partial', succeeded: 40, failed: 2 }));
 
-    expect(inserted()).toHaveLength(1);
-    const row = inserted()[0]!;
+    expect(await inserted()).toHaveLength(1);
+    const row = (await inserted())[0]!;
     expect(row).toMatchObject({
       subject: 'auth0|alice',
       kind: 'batch_finished',
       connector: 'batch-jobs',
       entity: 'batch',
-      ref_id: 'Nightly scans',
       headline: '“Nightly scans” finished with failures: OCR’d 40 of 42 documents, 2 failed',
     });
+    // The row is keyed to the batch by its name, which the feed record does not show.
+    expect(
+      await db.store.notifications.markReadByRef('auth0|alice', 'batch_finished', 'Nightly scans')
+    ).toBe(1);
     expect(row.meta).toEqual(
       batchNotificationMeta(batch({ status: 'partial', succeeded: 40, failed: 2 }))
     );
@@ -206,8 +199,8 @@ describe('announceBatchFinished', () => {
     await announceBatchFinished(
       batch({ status: 'failed', total: null, succeeded: 0, last_error: 'share unreachable' })
     );
-    expect(inserted()).toHaveLength(1);
-    expect(inserted()[0]).toMatchObject({
+    expect(await inserted()).toHaveLength(1);
+    expect((await inserted())[0]).toMatchObject({
       kind: 'batch_failed',
       headline: '“Nightly scans” failed: share unreachable',
     });
@@ -218,7 +211,7 @@ describe('announceBatchFinished', () => {
       prefs({ batchFinished: { app: false, email: true, webex: true } })
     );
     await announceBatchFinished(batch());
-    expect(inserted()).toHaveLength(0);
+    expect(await inserted()).toHaveLength(0);
     expect(deliverToOwnerChannels).toHaveBeenCalledTimes(1);
     expect(deliverToOwnerChannels.mock.calls[0][0]).toMatchObject({
       ownerSubject: 'auth0|alice',
@@ -232,9 +225,9 @@ describe('announceBatchFinished', () => {
   it('never throws — a failed publish or write is a warning', async () => {
     publishDomainEvent.mockRejectedValue(new Error('queue down'));
     registerDataStore({
-      ...store,
+      ...db.store,
       notifications: {
-        ...store.notifications,
+        ...db.store.notifications,
         insert: async () => {
           throw new Error('db down');
         },
@@ -253,7 +246,7 @@ describe('announceBatchStarted', () => {
       occurredAt: '2026-09-01T02:00:00.000Z',
       data: { batchId: 'batch-1', name: 'Nightly scans', scheduleId: 'sched-1' },
     });
-    expect(inserted()).toHaveLength(0);
+    expect(await inserted()).toHaveLength(0);
   });
 
   it('writes a batch_started row once turned on', async () => {
@@ -261,7 +254,7 @@ describe('announceBatchStarted', () => {
       prefs({ batchStarted: { app: true, email: false, webex: false } })
     );
     await announceBatchStarted(batch({ status: 'discovering', total: null }));
-    expect(inserted()[0]).toMatchObject({
+    expect((await inserted())[0]).toMatchObject({
       kind: 'batch_started',
       headline: '“Nightly scans” started',
     });

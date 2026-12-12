@@ -33,12 +33,7 @@ import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createLocalBlobStore, type BlobStore } from '@renkei/blob-store';
 import { newSealedFileHeader, openFileStream, sealFileStream } from '@renkei/crypto';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   createFileTransferHandler,
   TRANSFER_PIECE_BYTES,
@@ -53,18 +48,15 @@ const KEY = randomBytes(32);
 const COPY_KEY = randomBytes(32);
 const MIB = 1_048_576;
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 let blobs: BlobStore;
 let dir: string;
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   dir = mkdtempSync(path.join(tmpdir(), 'transfers-'));
   blobs = createLocalBlobStore({ provider: 'local', dir });
 });
 afterEach(() => {
-  resetDataStore();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -85,7 +77,7 @@ async function staged(
     'application/octet-stream'
   );
   if (!put.ok) throw new Error(put.err.message);
-  await store.artifacts.create({
+  await db.store.artifacts.create({
     id: artifactId,
     ownerSubject: 'ann',
     chatId: null,
@@ -102,7 +94,7 @@ async function staged(
     digestStatus: 'none',
   });
   const transferId = randomUUID();
-  await store.fileTransfers.create({
+  await db.store.fileTransfers.create({
     id: transferId,
     ownerSubject: 'ann',
     artifactId,
@@ -196,7 +188,7 @@ describe('a transfer into a workspace', () => {
 
     expect(target.state.pieces).toBe(2);
     expect(target.state.held.equals(plain)).toBe(true);
-    const after = await store.fileTransfers.get(transferId);
+    const after = await db.store.fileTransfers.get(transferId);
     expect(after).toMatchObject({ status: 'done', offsetBytes: plain.byteLength, reason: null });
     expect(after?.finishedAt).not.toBeNull();
     expect(queued).toEqual([]);
@@ -220,7 +212,7 @@ describe('a transfer into a workspace', () => {
     await handle(event(transferId));
     expect(target.state.pieces).toBe(1);
     expect(queued).toEqual([transferId]);
-    expect(await store.fileTransfers.get(transferId)).toMatchObject({
+    expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
       status: 'running',
       offsetBytes: TRANSFER_PIECE_BYTES,
     });
@@ -229,7 +221,7 @@ describe('a transfer into a workspace', () => {
     await handle(event(transferId));
     await handle(event(transferId));
     expect(target.state.held.equals(plain)).toBe(true);
-    expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+    expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
   });
 
   it('carries on from where the checkout is, not where the row says', async () => {
@@ -243,7 +235,7 @@ describe('a transfer into a workspace', () => {
 
     expect(target.state.pieces).toBe(2);
     expect(target.state.held.equals(plain)).toBe(true);
-    expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+    expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
   });
 
   it('puts an empty file in place with one empty piece', async () => {
@@ -252,7 +244,7 @@ describe('a transfer into a workspace', () => {
     const { handle } = handler({ sendPiece: target.sendPiece });
     await handle(event(transferId));
     expect(target.state.pieces).toBe(1);
-    expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+    expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
   });
 
   it('stops at the next piece once it is paused, and is skipped until resumed', async () => {
@@ -262,7 +254,7 @@ describe('a transfer into a workspace', () => {
     const { handle, queued } = handler({
       sendPiece: async (...piece) => {
         const answer = await target.sendPiece(...piece);
-        await store.fileTransfers.transition(transferId, ['queued', 'running'], 'paused', null);
+        await db.store.fileTransfers.transition(transferId, ['queued', 'running'], 'paused', null);
         return answer;
       },
     });
@@ -271,7 +263,7 @@ describe('a transfer into a workspace', () => {
     expect(target.state.pieces).toBe(1);
     expect(queued).toEqual([]);
     expect(await handle(event(transferId))).toBe('skipped');
-    expect((await store.fileTransfers.get(transferId))?.status).toBe('paused');
+    expect((await db.store.fileTransfers.get(transferId))?.status).toBe('paused');
   });
 
   it('copies to a share as the person whose transfer it is, and says where', async () => {
@@ -321,7 +313,7 @@ describe('a transfer into a workspace', () => {
       const { handle, notes } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
 
       await handle(event(transferId));
-      const between = await store.fileTransfers.get(transferId);
+      const between = await db.store.fileTransfers.get(transferId);
       expect(between).toMatchObject({ status: 'running', offsetBytes: piece });
       expect(typeof between?.destination.session).toBe('string');
       expect(JSON.stringify(between?.destination)).not.toContain('up.example');
@@ -337,7 +329,7 @@ describe('a transfer into a workspace', () => {
       expect(graph.send.mock.calls.every(([url]) => url === SESSION)).toBe(true);
       expect(graphSide.ranges).toEqual([`0+${piece}`, `${piece}+${5 * MIB}`]);
       expect(graphSide.held.equals(plain)).toBe(true);
-      const after = await store.fileTransfers.get(transferId);
+      const after = await db.store.fileTransfers.get(transferId);
       expect(after).toMatchObject({ status: 'done', offsetBytes: plain.byteLength });
       expect(after?.destination.session).toBeUndefined();
       expect(notes).toEqual(['"scan.bin" is in the drive folder as scan.bin.']);
@@ -351,7 +343,7 @@ describe('a transfer into a workspace', () => {
       graph.send.mockResolvedValue({ kind: 'done', item: {} });
       await handle(event(transferId));
       expect(graph.open).toHaveBeenCalledTimes(2);
-      expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
+      expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
     });
 
     it('a cancel ends the upload at Graph', async () => {
@@ -361,14 +353,14 @@ describe('a transfer into a workspace', () => {
       let clock = 0;
       const { handle } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
       await handle(event(transferId));
-      await store.fileTransfers.transition(transferId, ['running'], 'cancelled', null);
+      await db.store.fileTransfers.transition(transferId, ['running'], 'cancelled', null);
       const real = createFileTransferHandler({
         blobStore: async () => blobs,
         openKey: async () => ({ ok: true, key: KEY }),
       });
       await real(event(transferId));
       expect(graph.cancel).toHaveBeenCalledWith(SESSION);
-      expect((await store.fileTransfers.get(transferId))?.destination.session).toBeUndefined();
+      expect((await db.store.fileTransfers.get(transferId))?.destination.session).toBeUndefined();
     });
   });
 
@@ -378,7 +370,7 @@ describe('a transfer into a workspace', () => {
       const { transferId, artifactId } = await staged(plain);
       const uploadId = randomUUID();
       const copyId = randomUUID();
-      await store.uploads.start({
+      await db.store.uploads.start({
         id: uploadId,
         ownerSubject: 'bob',
         artifactId: copyId,
@@ -396,7 +388,7 @@ describe('a transfer into a workspace', () => {
         expiresAt: new Date(Date.now() + 60_000),
       });
       const copyTransfer = randomUUID();
-      await store.fileTransfers.create({
+      await db.store.fileTransfers.create({
         id: copyTransfer,
         ownerSubject: 'bob',
         artifactId,
@@ -406,7 +398,7 @@ describe('a transfer into a workspace', () => {
         sizeBytes: plain.byteLength,
       });
       // The staged transfer of ann's is not the one under test.
-      await store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
+      await db.store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
       return { transferId: copyTransfer, uploadId, copyId };
     }
 
@@ -428,24 +420,24 @@ describe('a transfer into a workspace', () => {
       const { handle } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
 
       await handle(event(transferId));
-      expect(await store.uploads.parts(uploadId)).toEqual([0]);
-      expect(await store.fileTransfers.get(transferId)).toMatchObject({
+      expect(await db.store.uploads.parts(uploadId)).toEqual([0]);
+      expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
         status: 'running',
         offsetBytes: MIB,
       });
       await handle(event(transferId));
       await handle(event(transferId));
 
-      expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
-      expect((await store.uploads.get(uploadId))?.status).toBe('completed');
-      expect(await store.artifacts.get(copyId)).toMatchObject({
+      expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
+      expect((await db.store.uploads.get(uploadId))?.status).toBe('completed');
+      expect(await db.store.artifacts.get(copyId)).toMatchObject({
         ownerSubject: 'bob',
         filename: 'scan (copy).bin',
         keyKind: 'artifact',
         sizeBytes: plain.byteLength,
         extractStatus: 'too_large',
       });
-      const copy = await store.artifacts.get(copyId);
+      const copy = await db.store.artifacts.get(copyId);
       expect((await opened(copy?.blobKey ?? '')).equals(plain)).toBe(true);
     });
 
@@ -454,27 +446,27 @@ describe('a transfer into a workspace', () => {
       const { transferId, uploadId } = await copying(plain);
       const { handle } = handler();
       await handle(event(transferId));
-      expect((await store.fileTransfers.get(transferId))?.status).toBe('done');
-      expect((await store.uploads.get(uploadId))?.status).toBe('completed');
+      expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
+      expect((await db.store.uploads.get(uploadId))?.status).toBe('completed');
     });
 
     it('pauses with why when the copier’s sign-in has lapsed', async () => {
       const { transferId, uploadId } = await copying(randomBytes(MIB + 1));
       const { handle } = handler({ openCopyKey: async () => ({ ok: false, lapsed: true }) });
       await handle(event(transferId));
-      expect(await store.fileTransfers.get(transferId)).toMatchObject({
+      expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
         status: 'paused',
         reason: 'Sign in again, then resume it.',
       });
-      expect(await store.uploads.parts(uploadId)).toEqual([]);
+      expect(await db.store.uploads.parts(uploadId)).toEqual([]);
     });
 
     it('ends when the copy was given up meanwhile', async () => {
       const { transferId, uploadId } = await copying(randomBytes(MIB + 1));
-      await store.uploads.abandon(uploadId);
+      await db.store.uploads.abandon(uploadId);
       const { handle } = handler();
       await handle(event(transferId));
-      expect(await store.fileTransfers.get(transferId)).toMatchObject({
+      expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
         status: 'failed',
         reason: 'The copy was given up.',
       });
@@ -483,7 +475,7 @@ describe('a transfer into a workspace', () => {
 
   it('removes what the checkout holds once it is cancelled', async () => {
     const { transferId } = await staged(randomBytes(10));
-    await store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
+    await db.store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
     const target = checkout(10);
     const { handle, discarded } = handler({ sendPiece: target.sendPiece });
     await handle(event(transferId));
@@ -500,7 +492,7 @@ describe('a transfer into a workspace', () => {
     });
     await handle(event(transferId));
     expect(target.state.pieces).toBe(0);
-    expect(await store.fileTransfers.get(transferId)).toMatchObject({
+    expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
       status: 'paused',
       reason: 'Sign in again, then resume it.',
     });
@@ -512,7 +504,7 @@ describe('a transfer into a workspace', () => {
     target.state.refuse = { ok: false, status: 413, message: 'quota' };
     const { handle, notes } = handler({ sendPiece: target.sendPiece });
     await handle(event(transferId));
-    expect(await store.fileTransfers.get(transferId)).toMatchObject({
+    expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
       status: 'failed',
       reason: 'The workspace has no room for it.',
     });
@@ -523,10 +515,10 @@ describe('a transfer into a workspace', () => {
 
   it('fails when the file was deleted', async () => {
     const { transferId, artifactId } = await staged(randomBytes(10));
-    await store.artifacts.delete(artifactId);
+    await db.store.artifacts.delete(artifactId);
     const { handle } = handler({ sendPiece: checkout(10).sendPiece });
     await handle(event(transferId));
-    expect(await store.fileTransfers.get(transferId)).toMatchObject({
+    expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
       status: 'failed',
       reason: 'The file was deleted.',
     });
@@ -539,10 +531,10 @@ describe('a transfer into a workspace', () => {
     const { handle } = handler({ sendPiece: target.sendPiece });
 
     await expect(handle(event(transferId, 1))).rejects.toThrow('restarting');
-    expect((await store.fileTransfers.get(transferId))?.status).toBe('running');
+    expect((await db.store.fileTransfers.get(transferId))?.status).toBe('running');
 
     await handle(event(transferId, 5));
-    expect(await store.fileTransfers.get(transferId)).toMatchObject({
+    expect(await db.store.fileTransfers.get(transferId)).toMatchObject({
       status: 'paused',
       reason: 'The workspace could not be reached. Resume it to try again.',
     });

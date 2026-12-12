@@ -1,13 +1,11 @@
 /**
- * The staged-file store over a registered memory data store (the
- * differential suite holds the store's two implementations to each
- * other): a file is listed, read and deleted only from the scope it was
+ * The staged-file store over a test's own Postgres data store: a file is listed, read and deleted only from the scope it was
  * staged in (migration 169), a batch's files by their batch from any
  * scope, and the quota counts the subject's files across every scope.
  */
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import * as store from './store';
 
 describe('sandbox file store scopes', () => {
@@ -17,13 +15,7 @@ describe('sandbox file store scopes', () => {
   const project = { subject, scope: `project:${randomUUID()}` };
   const personal = { subject };
 
-  beforeAll(() => {
-    registerDataStore(createMemoryDataStore());
-  });
-
-  afterAll(() => {
-    resetDataStore();
-  });
+  useTestDataStore({ per: 'file' });
 
   const stage = (target: store.SandboxTarget, filename: string, batchId: string | null = null) =>
     store.insertFile({

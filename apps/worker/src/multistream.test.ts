@@ -27,7 +27,7 @@
  *     lets the embedding worker scale to N instances.
  */
 
-// The handlers read and write through a real memory data store.
+// The handlers read and write through a Postgres database of the test's own.
 jest.mock('@renkei/settings', () => ({
   getPublicBaseUrl: jest.fn(() => 'https://renkei.example.com'),
 }));
@@ -195,8 +195,9 @@ let mockEnqueueImpl: (
   orderingKey: string | null
 ) => Promise<void>;
 
-const { createMemoryDataStore, registerDataStore, resetDataStore } =
-  jest.requireActual<typeof import('@renkei/db')>('@renkei/db');
+const { useTestDataStore } =
+  jest.requireActual<typeof import('@renkei/db/testing')>('@renkei/db/testing');
+const db = useTestDataStore();
 const INBOX_ROW = '00000000-0000-4000-8000-000000000001';
 const { resolveEmbeddingProvider: mockResolveEmbeddingProvider } = jest.requireMock<{
   resolveEmbeddingProvider: jest.Mock;
@@ -245,11 +246,9 @@ function hungEmbedder(): { embedder: Embedder; release: (result: EmbedResult) =>
   };
 }
 
-/** A fresh memory store holding the one Microsoft inbox row the delta rounds advance. */
-async function registerStore(): Promise<void> {
-  const store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({
+/** The one Microsoft inbox row the delta rounds advance, in the test's fresh database. */
+async function seedInbox(): Promise<void> {
+  await db.seed({
     webhook_subscriptions: [
       {
         id: INBOX_ROW,
@@ -402,13 +401,9 @@ let handled: Handled[];
 let events: InMemoryQueue;
 let embedding: InMemoryQueue;
 
-afterEach(() => {
-  resetDataStore();
-});
-
 beforeEach(async () => {
   jest.clearAllMocks();
-  await registerStore();
+  await seedInbox();
   handled = [];
   events = new InMemoryQueue();
   embedding = new InMemoryQueue();

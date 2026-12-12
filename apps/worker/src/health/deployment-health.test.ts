@@ -10,11 +10,13 @@ jest.mock('../logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { asRecord } from '@renkei/guards';
 import { createDeploymentHealthSweep } from './deployment-health';
 
-const PROJECT = '11111111-1111-4111-8111-111111111111';
+/** The code project the environments belong to, made for each test. */
+let PROJECT: string;
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
@@ -52,11 +54,18 @@ const queued = () =>
     };
   });
 
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
+useTestDataStore();
+
+beforeEach(async () => {
   enqueue.mockClear();
+  PROJECT = await getDataStore().chatProjects.create({
+    ownerSubject: 'auth0|owner',
+    name: 'Shop',
+    description: null,
+    toolConfig: null,
+    repo: { provider: 'atlassian-bitbucket', fullName: 'acme/shop', branch: 'main' },
+  });
 });
-afterEach(() => resetDataStore());
 
 it('says nothing while check-ins arrive on time', async () => {
   await checkedIn('healthy');

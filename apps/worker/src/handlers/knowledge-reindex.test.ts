@@ -22,13 +22,8 @@ jest.mock('../logger', () => ({
 }));
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type KnowledgeReindexRunRecord,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { type KnowledgeReindexRunRecord } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createKnowledgeReindexBatchHandler } from './knowledge-reindex';
 import type { ClaimedEvent } from '../queue';
 
@@ -48,18 +43,18 @@ const {
 
 const RUN = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 /**
- * A run row in a memory store, of any kind, with this status (none at all
+ * A run row in the test's database, of any kind, with this status (none at all
  * for null). `run()` reads it back as the admin would; `pause()` lands an
  * admin's pause the way the route does — used to simulate one arriving
  * between this link's start-of-handler check and its end-of-handler
  * recheck.
  */
-function seedRun(runId: string, status: string | null) {
+async function seedRun(runId: string, status: string | null) {
   if (status) {
-    void store.seed({
+    await db.seed({
       knowledge_reindex_runs: [
         {
           id: runId,
@@ -80,9 +75,9 @@ function seedRun(runId: string, status: string | null) {
   }
   return {
     run: async (): Promise<KnowledgeReindexRunRecord | null> =>
-      store.knowledgeReindexRuns.get(runId),
+      db.store.knowledgeReindexRuns.get(runId),
     pause: async () => {
-      await store.knowledgeReindexRuns.pause(runId, 'lexical');
+      await db.store.knowledgeReindexRuns.pause(runId, 'lexical');
     },
   };
 }
@@ -107,17 +102,11 @@ const outcome = (over: Partial<Record<string, unknown>> = {}) => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
-afterEach(() => {
-  resetDataStore();
 });
 
 describe('reindex.batch', () => {
   it('records progress and enqueues the next link on the run ordering key', async () => {
-    const { run } = seedRun(RUN(1), 'queued');
+    const { run } = await seedRun(RUN(1), 'queued');
     mockLexical.mockResolvedValue(ok(outcome()));
     const enqueue = jest.fn(async () => undefined);
 
@@ -137,7 +126,7 @@ describe('reindex.batch', () => {
   });
 
   it('stops the chain without enqueuing when a pause lands mid-batch', async () => {
-    const { run, pause } = seedRun(RUN(2), 'running');
+    const { run, pause } = await seedRun(RUN(2), 'running');
     mockLexical.mockImplementation(async () => {
       // Simulate an admin's POST { action: 'pause' } landing while this
       // batch is in flight — the handler's status recheck runs AFTER this.
@@ -157,7 +146,7 @@ describe('reindex.batch', () => {
   });
 
   it('carries the cursor forward for embed and marks the run done at the end', async () => {
-    const { run } = seedRun(RUN(3), 'running');
+    const { run } = await seedRun(RUN(3), 'running');
     mockResolveEmbedder.mockResolvedValue({ embed: jest.fn() });
     mockEmbed.mockResolvedValue(ok(outcome({ done: true, cursor: 'row-99' })));
     const enqueue = jest.fn(async () => undefined);
@@ -178,7 +167,7 @@ describe('reindex.batch', () => {
   });
 
   it('carries the keyword skip list between links', async () => {
-    seedRun(RUN(4), 'running');
+    await seedRun(RUN(4), 'running');
     mockResolveExtractor.mockResolvedValue({ extract: jest.fn() });
     mockKeywords.mockResolvedValue(ok(outcome({ processed: 3, failed: 1, skip: ['jira X-1'] })));
     const enqueue = jest.fn(async () => undefined);
@@ -204,7 +193,7 @@ describe('reindex.batch', () => {
   });
 
   it('marks the run failed with the reason instead of throwing', async () => {
-    const { run } = seedRun(RUN(5), 'running');
+    const { run } = await seedRun(RUN(5), 'running');
     mockResolveEmbedder.mockResolvedValue({ embed: jest.fn() });
     mockEmbed.mockResolvedValue(
       err('EMBEDDING_FAILED' as const, { message: 'endpoint returned 502' })
@@ -223,7 +212,7 @@ describe('reindex.batch', () => {
   });
 
   it('throws on a 429 instead of failing the run, so the queue retries the same link', async () => {
-    const { run } = seedRun(RUN(6), 'running');
+    const { run } = await seedRun(RUN(6), 'running');
     mockResolveEmbedder.mockResolvedValue({ embed: jest.fn() });
     mockEmbed.mockResolvedValue(
       err('EMBEDDING_FAILED' as const, { message: 'endpoint returned 429', cause: 429 })
@@ -240,14 +229,14 @@ describe('reindex.batch', () => {
   });
 
   it('fails plainly when the org has no embedder or enrichment is off', async () => {
-    const embedRun = seedRun(RUN(7), 'queued');
+    const embedRun = await seedRun(RUN(7), 'queued');
     mockResolveEmbedder.mockResolvedValue(null);
     await createKnowledgeReindexBatchHandler({ enqueue: jest.fn() })(
       event({ runId: RUN(7), kind: 'embed' })
     );
     expect(await embedRun.run()).toMatchObject({ status: 'failed' });
 
-    const keywordRun = seedRun(RUN(8), 'queued');
+    const keywordRun = await seedRun(RUN(8), 'queued');
     mockResolveExtractor.mockResolvedValue(null);
     await createKnowledgeReindexBatchHandler({ enqueue: jest.fn() })(
       event({ runId: RUN(8), kind: 'keywords' })
@@ -259,14 +248,14 @@ describe('reindex.batch', () => {
   });
 
   it('skips a link whose run no longer exists or already ended', async () => {
-    seedRun(RUN(9), null);
+    await seedRun(RUN(9), null);
     const enqueue = jest.fn();
     expect(
       await createKnowledgeReindexBatchHandler({ enqueue })(
         event({ runId: RUN(9), kind: 'lexical' })
       )
     ).toBe('skipped');
-    seedRun(RUN(10), 'failed');
+    await seedRun(RUN(10), 'failed');
     expect(
       await createKnowledgeReindexBatchHandler({ enqueue })(
         event({ runId: RUN(10), kind: 'lexical' })
