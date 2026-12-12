@@ -123,8 +123,10 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
     await expect(card.getByRole('link', { name: agentName })).toHaveCount(0);
 
     // Its page is its owner's: the way in is to message it.
+    // It lands on a new chat with the bot, which the app then opens as a
+    // chat of its own: wait for that one before going anywhere else.
     await page.goto(`/agents/${agentId}`);
-    await expect(page).toHaveURL(/\/chat\//);
+    await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}(\?|$)/);
 
     // Asked for a change, it prepares one, and that waits for the owner.
     const chatId = await createChat(page.request, {
