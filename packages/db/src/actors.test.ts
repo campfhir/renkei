@@ -15,8 +15,11 @@ import {
   forgetActor,
   resetActorCache,
 } from './actors';
-import { createMemoryDataStore } from './store/memory';
-import { registerDataStore, resetDataStore } from './store/registry';
+import type { DataStore } from './store/types';
+import { useTestDataStore } from './testing';
+
+// agents.id is a uuid.
+const AGENT_ID = '0a6e1700-0000-4000-8000-000000000001';
 
 const definition = {
   instructions: 'do the thing',
@@ -29,14 +32,13 @@ const definition = {
 };
 
 describe('describing people for logs', () => {
-  let store: ReturnType<typeof createMemoryDataStore>;
+  const db = useTestDataStore();
+  let store: DataStore;
 
   beforeEach(() => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+    store = db.store;
     resetActorCache();
   });
-  afterEach(() => resetDataStore());
 
   it('names a signed-in person by display name, email and subject', async () => {
     await store.identities.upsert({
@@ -133,11 +135,11 @@ describe('describing people for logs', () => {
 });
 
 describe('describing agents for logs', () => {
-  let store: ReturnType<typeof createMemoryDataStore>;
+  const db = useTestDataStore();
+  let store: DataStore;
 
   beforeEach(async () => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+    store = db.store;
     resetActorCache();
     await store.identities.upsert({
       subject: 'auth0|ada',
@@ -146,20 +148,19 @@ describe('describing agents for logs', () => {
       idpGroups: [],
     });
     await store.agents.create({
-      id: 'agent-1',
+      id: AGENT_ID,
       ownerSubject: 'auth0|ada',
       name: 'Nightly digest',
       ...definition,
     });
   });
-  afterEach(() => resetDataStore());
 
   it('names the agent and the person it runs as', async () => {
-    const agent = await describeAgent('agent-1');
+    const agent = await describeAgent(AGENT_ID);
     expect(agent.agentName).toBe('Nightly digest');
     expect(agent.owner.label).toBe('Ada Lovelace (ada@example.com)');
     expect(agentFields(agent)).toEqual({
-      agentId: 'agent-1',
+      agentId: AGENT_ID,
       agent: 'Nightly digest',
       ownerSubject: 'auth0|ada',
       ownerName: 'Ada Lovelace',
@@ -180,7 +181,7 @@ describe('describing agents for logs', () => {
   it('skips the agent read when the row in hand already names the agent', async () => {
     const find = jest.spyOn(store.agents, 'find');
     const fields = await agentAttrsFor({
-      agentId: 'agent-1',
+      agentId: AGENT_ID,
       agentName: 'Nightly digest',
       ownerSubject: 'auth0|ada',
     });

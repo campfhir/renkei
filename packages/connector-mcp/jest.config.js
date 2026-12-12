@@ -9,6 +9,7 @@ export default {
   moduleNameMapper: {
     '^@renkei/crypto$': '<rootDir>/../../packages/crypto/src/index.ts',
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../../packages/db/src/testing/index.ts',
   },
   transform: {
     // (t|j)s so the un-ignored kysely ESM is compiled to CJS as well.

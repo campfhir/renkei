@@ -18,6 +18,7 @@ export default {
     '^@renkei/agents/step-prompts$': '<rootDir>/../../packages/agents/src/step-prompts.ts',
     '^@renkei/agent-llm$': '<rootDir>/../../packages/agent-llm/src/index.ts',
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../../packages/db/src/testing/index.ts',
     '^@renkei/user-keys$': '<rootDir>/../../packages/user-keys/src/index.ts',
     '^@renkei/delegate-client$': '<rootDir>/../../packages/delegate-client/src/index.ts',
     // Tests run the delegate in-process (lib/test-support/delegate.ts); the

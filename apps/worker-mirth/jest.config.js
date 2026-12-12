@@ -10,6 +10,7 @@ export default {
     '^\\.\\./logger$': '<rootDir>/src/test-support/logger-mock.ts',
     '^\\./logger$': '<rootDir>/src/test-support/logger-mock.ts',
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../../packages/db/src/testing/index.ts',
     '^@renkei/crypto$': '<rootDir>/../../packages/crypto/src/index.ts',
     '^@renkei/settings$': '<rootDir>/../../packages/settings/src/index.ts',
     '^@renkei/connector-mirth$': '<rootDir>/../../packages/connector-mirth/src/index.ts',
