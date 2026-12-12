@@ -34,8 +34,8 @@ concurrency:
 jobs:
   # Lint on its own; the type checks and unit tests in groups, side by
   # side (scripts/test-groups.mjs): the web app, the data store, the
-  # vendors' connectors and workers, the renkei command, and the platform
-  # (every other package). Each group type-checks and tests only its own
+  # vendors' connectors and workers, the renkei command, the background
+  # workers, and the platform (every other package). Each group type-checks and tests only its own
   # packages, so no runner holds all of it and a failure names its kind
   # of code. Every group runs on every change. `checks` below gathers
   # them under the one name the docker jobs need.
@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [web, db, vendors, platform, cli]
+        group: [web, db, vendors, workers, platform, cli]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -99,7 +99,7 @@ jobs:
       # sandbox image (docker/Dockerfile) installs it; its tests run the
       # real binary against a real checkout, and the runner has none.
       - name: Install ripgrep
-        if: matrix.group == 'platform'
+        if: matrix.group == 'workers'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ripgrep
 
       - name: Typecheck
@@ -221,9 +221,11 @@ jobs:
           - { area: code, shard: 1, shards: 2 }
           - { area: code, shard: 2, shards: 2 }
           - { area: cli, shard: 1, shards: 1 }
-          - { area: platform, shard: 1, shards: 3 }
-          - { area: platform, shard: 2, shards: 3 }
-          - { area: platform, shard: 3, shards: 3 }
+          - { area: platform, shard: 1, shards: 5 }
+          - { area: platform, shard: 2, shards: 5 }
+          - { area: platform, shard: 3, shards: 5 }
+          - { area: platform, shard: 4, shards: 5 }
+          - { area: platform, shard: 5, shards: 5 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -240,6 +242,12 @@ jobs:
         with:
           go-version-file: apps/cli/go.mod
           cache: false
+
+      # The suite's Postgres (scripts/test-db.mjs), pulled and started
+      # while the dependencies and the browser install; the suite's own
+      # start of it (playwright.config.ts) then finds it up.
+      - name: Start the test database
+        run: node scripts/test-db.mjs up
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

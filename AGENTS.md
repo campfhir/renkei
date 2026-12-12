@@ -390,7 +390,7 @@ are always set. The helpers never throw and cache for five minutes.
 Everything that can fail runs on the pull request and again in the merge
 queue (`merge_group`), on the change as it will land: lint, the type
 checks and unit tests on Postgres in groups side by side
-(`scripts/test-groups.mjs`: web, db, vendors, cli, platform), the whole
+(`scripts/test-groups.mjs`: web, db, vendors, workers, cli, platform), the whole
 browser suite by area, the audit, CodeQL, and every image built,
 smoke-started and scanned. Every group and area runs on every change. A
 push to main runs none of it. Main releases: `release` tags the merge with
