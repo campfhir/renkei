@@ -1,5 +1,5 @@
 /**
- * The code_pr_* tools on the memory store, as a chat uses them, with the
+ * The code_pr_* tools on a test database, as a chat uses them, with the
  * host's reads and merge stubbed: subscribing keeps the instruction sealed
  * under the chat's key and reads back in the status; a closed pull request
  * cannot be watched; the merge is refused by the gate before the host is
@@ -10,7 +10,8 @@ jest.mock('./pr-snapshot', () => ({ readPrSnapshot: jest.fn(), hasPipelineConfig
 jest.mock('./repo-host', () => ({ hostAdapterFor: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { createLocalToolSet, type LocalToolContext } from '@/lib/chat/local-tools';
@@ -30,9 +31,9 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-const CHAT = '00000000-0000-4000-8000-000000000201';
-const OTHER_CHAT = '00000000-0000-4000-8000-000000000202';
-const PROJECT = '00000000-0000-4000-8000-000000000100';
+let CHAT = '';
+let OTHER_CHAT = '';
+let PROJECT = '';
 
 const pr = (extra: Partial<PrSnapshot> = {}): PrSnapshot => ({
   number: 42,
@@ -78,13 +79,33 @@ async function call(
   };
 }
 
-beforeEach(() => {
+useTestDataStore();
+
+beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   readPrSnapshot.mockResolvedValue({ ok: true, pr: pr() });
   hasPipelineConfig.mockResolvedValue(true);
+  // Ann's code project, and two chats of hers in it.
+  const store = getDataStore();
+  PROJECT = await store.chatProjects.create({
+    ownerSubject: 'ann',
+    name: 'Site',
+    description: null,
+    toolConfig: null,
+    repo: { provider: GITHUB, fullName: 'acme/site', branch: 'main' },
+  });
+  const chat = () =>
+    store.chats.create({
+      ownerSubject: 'ann',
+      projectId: PROJECT,
+      llmModelId: null,
+      toolConfig: null,
+      thinkingEnabled: false,
+      autoMode: false,
+    });
+  CHAT = await chat();
+  OTHER_CHAT = await chat();
 });
-afterEach(() => resetDataStore());
 
 const KEY = {
   provider: GITHUB,

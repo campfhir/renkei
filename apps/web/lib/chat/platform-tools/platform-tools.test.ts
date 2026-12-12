@@ -1,11 +1,12 @@
 /**
- * The platform tools (platform-tools/), on the memory store: which of them
+ * The platform tools (platform-tools/), on a test database: which of them
  * a turn has, which are offered up front and which wait behind find_tools,
  * and what each does for the person in the chat and refuses for anyone
  * else.
  */
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getThemePrefs } from '@renkei/user-prefs';
 import { UTILIZATION_PERIODS } from '@/app/(app)/utilization/window';
 import { ROLE_OPERATOR, ROLE_USER } from '@/lib/access';
@@ -68,8 +69,7 @@ function idAfter(text: string, label: string): string {
   return match[1];
 }
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 describe('which platform tools a turn has', () => {
   const names = (options: Parameters<typeof platformToolsFor>[0]) =>

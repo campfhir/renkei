@@ -4,7 +4,7 @@
  * preferred chat model, else none (the organization's default).
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { patchChatModelPrefs, patchCodeModelPrefs } from '@renkei/user-prefs';
 import { firstOffered, preferredChatModelId } from './preferred-model';
 
@@ -32,35 +32,33 @@ let subject = '';
 let run = 0;
 
 async function projectOn(llmModelId: string | null): Promise<string> {
-  const store = memory;
-  const id = await store.chatProjects.create({
+  const id = await db.store.chatProjects.create({
     ownerSubject: subject,
     name: 'p',
     description: null,
     toolConfig: null,
   });
-  if (llmModelId) await store.chatProjects.update(id, { llmModelId });
+  if (llmModelId) await db.store.chatProjects.update(id, { llmModelId });
   return id;
 }
 
 async function codeProjectOn(llmModelId: string | null): Promise<string> {
-  const id = await memory.chatProjects.create({
+  const id = await db.store.chatProjects.create({
     ownerSubject: subject,
     name: 'c',
     description: null,
     toolConfig: null,
     repo: { provider: 'github', fullName: 'acme/app', branch: null },
   });
-  if (llmModelId) await memory.chatProjects.update(id, { llmModelId });
+  if (llmModelId) await db.store.chatProjects.update(id, { llmModelId });
   return id;
 }
 
-let memory: ReturnType<typeof createMemoryDataStore>;
+const db = useTestDataStore();
 
-beforeEach(() => {
+beforeEach(async () => {
   subject = `auth0|prefers-${++run}`;
-  memory = createMemoryDataStore();
-  memory.tables.seed({
+  await db.seed({
     llm_model_configs: [
       model(HAIKU, 'haiku', { is_default: true }),
       model(OPUS, 'opus'),
@@ -68,10 +66,7 @@ beforeEach(() => {
       model(PAINTER, 'painter', { settings: { apiSurface: 'images' } }),
     ],
   });
-  registerDataStore(memory);
 });
-
-afterAll(() => resetDataStore());
 
 describe('firstOffered', () => {
   it('takes the first pick the organization offers, skipping the unset and the gone', () => {

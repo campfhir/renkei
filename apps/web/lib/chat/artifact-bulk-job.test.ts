@@ -1,5 +1,5 @@
 /**
- * The library's bulk jobs (artifact-bulk-job.ts) on the memory store: what
+ * The library's bulk jobs (artifact-bulk-job.ts) on a test database: what
  * a request is taken as, how a job runs through its files and ends, that
  * only one caller runs it, that a job whose process went away is taken over
  * and carries on where it stopped, and the sweep that does that. Each file's
@@ -7,13 +7,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  createMemoryDataStore,
-  getDataStore,
-  registerDataStore,
-  resetDataStore,
-  type ArtifactBulkJobRecord,
-} from '@renkei/db';
+import { getDataStore, type ArtifactBulkJobRecord } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   BULK_MAX_FILES,
   BULK_STALE_MS,
@@ -30,14 +25,14 @@ import {
 const ME = 'me-subject';
 const START = new Date('2026-11-01T09:00:00.000Z').getTime();
 
+const db = useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   jest.useFakeTimers({ now: START, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
 });
 
 afterEach(() => {
   jest.useRealTimers();
-  resetDataStore();
 });
 
 const ids = (count: number) => Array.from({ length: count }, () => randomUUID());
@@ -54,6 +49,13 @@ function fakeAct(failing: readonly string[] = []) {
     };
   };
   return { act, done };
+}
+
+/** Waits for the job to end, however it was started. */
+async function finished(id: string): Promise<void> {
+  while (!(await getDataStore().artifactBulkJobs.get(id))?.finishedAt) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
 }
 
 async function queued(artifactIds: string[]): Promise<ArtifactBulkJobRecord> {
@@ -199,10 +201,26 @@ describe('a job', () => {
     await runBulkJob(job.id, act);
     expect(done).toEqual([]);
 
-    jest.setSystemTime(START + BULK_STALE_MS + 1000);
-    await runBulkJob(job.id, act);
+    // Gone quiet for longer than a job may: the database judges staleness
+    // by its own clock, so this one was last touched that long before the
+    // real now, not the test's.
+    const stale = randomUUID();
+    await db.seed({
+      artifact_bulk_jobs: [
+        {
+          id: stale,
+          subject: ME,
+          action: 'delete',
+          artifact_ids: files,
+          status: 'running',
+          results: [{ id: files[0], filename: 'a.md', error: null }],
+          updated_at: new Date(jest.getRealSystemTime() - BULK_STALE_MS - 1000),
+        },
+      ],
+    });
+    await runBulkJob(stale, act);
     expect(done).toEqual([files[1], files[2]]);
-    const after = await jobs.get(job.id);
+    const after = await jobs.get(stale);
     expect(after?.status).toBe('done');
     expect(after?.results.map((result) => result.id)).toEqual(files);
   });
@@ -212,6 +230,8 @@ describe('a job', () => {
     const stop = startBulkJobRecovery(1000);
     await jest.advanceTimersByTimeAsync(1000);
     stop();
+    // The sweep starts the job and goes on; it ends on the database's time.
+    await finished(job.id);
     // Nothing by that id exists: the real act answers so, and the job ends failed.
     const [shown] = await listShownBulkJobs(ME);
     expect(shown).toMatchObject({

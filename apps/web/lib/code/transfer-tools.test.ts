@@ -11,7 +11,8 @@ jest.mock('@/lib/log-actor', () => ({
   whoIs: jest.fn(async (subject: string) => ({ subject, actor: subject })),
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
 import { unavailableCipher } from '@/lib/chat/content-crypto';
 import { transferTools } from './transfer-tools';
@@ -37,7 +38,8 @@ const text = (result: { content: { type: string; text?: string }[] }) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
+  // The project holds no files: only the chat's own is the tool's to put.
+  registerDataStore(fakeDataStore({ artifacts: { getForProject: async () => null } }));
   getProjectRow.mockResolvedValue({ id: PROJECT, name: 'Billing API' });
   getAttachment.mockResolvedValue({
     id: FILE,

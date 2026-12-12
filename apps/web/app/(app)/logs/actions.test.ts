@@ -1,5 +1,5 @@
 /**
- * The Activity page's search (searchLogs), on the memory store: who sees
+ * The Activity page's search (searchLogs), on a test database: who sees
  * which lines. A person with no Jira grant is shown their own activity —
  * the lines the app wrote under their subject, such as a failed upload the
  * browser reported — rather than turned away, and nobody else's; an
@@ -12,7 +12,8 @@
 jest.mock('@/lib/session', () => ({ getSessionFromCookies: jest.fn() }));
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { searchLogs } from './actions';
 
 const { getSessionFromCookies: mockSession } = jest.requireMock<{
@@ -34,6 +35,8 @@ async function logged(message: string, attrs: Record<string, string>): Promise<v
     timestamp: new Date(Date.now() - 1_000),
     application: 'renkei',
   });
+  // The Postgres writer batches; write the record now and stop its timers.
+  await writer.close?.();
 }
 
 const search = {
@@ -44,8 +47,9 @@ const search = {
   sort: 'desc' as const,
 };
 
+useTestDataStore();
+
 beforeEach(async () => {
-  registerDataStore(createMemoryDataStore());
   me = `me-${randomUUID()}`;
   other = `other-${randomUUID()}`;
   await logged('PUT /api/chat/attachments failed: object store unavailable', {
@@ -56,7 +60,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  resetDataStore();
   jest.clearAllMocks();
 });
 

@@ -9,14 +9,13 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import { listSetupTools } from '@/lib/mcp-tools/tool-catalog';
 import { TOOL_SETUP_SPECS } from './tool-setup-specs';
 import { otherOptions, setupTools, type ToolSetupSpec } from './tool-setup.model';
 
-beforeAll(() => registerDataStore(createMemoryDataStore()));
-afterAll(() => resetDataStore());
+useTestDataStore({ per: 'file' });
 
 async function listedFor(configKey: string) {
   const products = new Map(

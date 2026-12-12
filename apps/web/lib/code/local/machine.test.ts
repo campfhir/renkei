@@ -1,5 +1,5 @@
 /**
- * A machine's promises, on the memory store: a turn's call waits for the
+ * A machine's promises, on a test database: a turn's call waits for the
  * machine and reads its answer back under the chat's key; Stop and a
  * deadline give the call up and tell the machine; a machine that went
  * away refuses what was in flight; and a turn that starts with nobody
@@ -8,7 +8,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { isRecord, isString } from '@renkei/guards';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
 import { getProjectRow } from '@/lib/chat/projects';
@@ -73,8 +74,7 @@ const text = (result: { content: unknown[] }) => {
 };
 
 describe('a local code project’s machine', () => {
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('runs a call on the machine and gives the turn its answer', async () => {
     const { chatId, machine } = await world();

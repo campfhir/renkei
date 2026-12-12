@@ -1,5 +1,5 @@
 /**
- * The pass that ends a watch past its week, on the memory store with the
+ * The pass that ends a watch past its week, on a test database with the
  * host's read and the chat's key faked: a pull request that is over ends
  * its watch without a word; one still open, or unreadable, ends it with a
  * note in the chat and no turn; a watch with time left is not touched.
@@ -15,7 +15,8 @@ jest.mock('@/lib/chat/chat-keys', () => ({
   ),
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { openBlocks, resourceCipher } from '@/lib/chat/content-crypto';
 import { endExpiredPrWatches, expiryNoteText } from './pr-expiry';
@@ -27,17 +28,24 @@ const cipher = resourceCipher({
   key: Buffer.alloc(32, 7),
 });
 const ANN = 'ann';
-const PROJECT = '00000000-0000-4000-8000-000000000100';
+let PROJECT = '';
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const PAST = new Date('2026-12-10T11:00:00.000Z');
 const LATER = new Date('2026-12-12T12:00:00.000Z');
 
-beforeEach(() => {
+useTestDataStore();
+
+beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   readPrSnapshot.mockResolvedValue({ ok: true, pr: { state: 'open' } });
+  // The code project the chats and the watches belong to.
+  PROJECT = await getDataStore().chatProjects.create({
+    ownerSubject: ANN,
+    name: 'Site',
+    description: null,
+    toolConfig: null,
+  });
 });
-afterEach(() => resetDataStore());
 
 function chatOf(owner: string): Promise<string> {
   return getDataStore().chats.create({

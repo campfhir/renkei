@@ -1,6 +1,6 @@
 /**
- * One page of a person's library (artifact-library-query.ts), on the
- * memory store: what the Artifacts page shows for each filter, search,
+ * One page of a person's library (artifact-library-query.ts), on a test
+ * database: what the Artifacts page shows for each filter, search,
  * page and link. These were artifacts.spec.ts's filter tabs, its pages of
  * 25, its search by name and by digest, and its link opening to the page
  * a file sits on; the spec keeps the list drawn on the real server and
@@ -12,7 +12,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { grantResourceAccess } from './access';
 import { queryLibrary } from './artifact-library-query';
 import { parseLibraryQuery, type LibraryQuery } from './artifact-library-params';
@@ -23,15 +24,15 @@ const START = new Date('2026-11-01T09:00:00.000Z').getTime();
 
 let clock = START;
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   clock = START;
   jest.useFakeTimers({ now: START, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
 });
 
 afterEach(() => {
   jest.useRealTimers();
-  resetDataStore();
 });
 
 /** A file, a second after the last one. */
