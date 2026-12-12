@@ -8,7 +8,8 @@
  *   db        packages/db: the data store, on the test Postgres
  *   vendors   the connectors to other companies' systems and their workers
  *   cli       apps/cli: the renkei command (Go)
- *   platform  every other package and worker
+ *   workers   the background workers: queue, agents, delegate, sandbox
+ *   platform  every other package: the shared code they all build on
  *
  * A package not named below is platform's, so a new one is always in a
  * group. Every group runs on every change: a vendor's tools import the
@@ -29,6 +30,13 @@ const NAMED = {
   web: ['apps/web'],
   db: ['packages/db'],
   cli: ['apps/cli'],
+  workers: [
+    'apps/worker',
+    'apps/worker-agents',
+    'apps/worker-delegate',
+    'apps/worker-orchestrator',
+    'apps/worker-sandbox',
+  ],
   vendors: [
     'apps/worker-admanager',
     'apps/worker-fileshares',
