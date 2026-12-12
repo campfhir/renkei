@@ -38,8 +38,6 @@ import ThinksWith from './thinks-with';
 import WatchesTab from './watches-tab';
 import { init as initWatches, systemCard, watchCards, watchingSummary } from './watches.model';
 import { DEFAULT_PERIOD_KEY } from '../../utilization/window';
-import { friendlyToolName } from '@/lib/tool-name';
-import { withoutGiven } from '@/lib/agents/platform-tools';
 import ImprovePanel from './improve-panel';
 import BotActions from './bot-actions';
 import BotTabs from './bot-tabs';
@@ -284,24 +282,6 @@ export default async function AgentOverviewPage({
       ) : null}
 
       <InstructionsEditor agent={agent} watchLines={watchLines} canEdit={isOwner} />
-
-      <section aria-label="Tools">
-        <h2 className="mb-2 text-sm font-semibold">Tools</h2>
-        {/* What every bot is given is not listed: it says nothing about this one. */}
-        {withoutGiven(agent.tools).length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            No tools. It can only think over what it is given.
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {withoutGiven(agent.tools).map((tool) => (
-              <li key={tool} title={tool} className={badgeClass()}>
-                {friendlyToolName(tool, null)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       <section aria-labelledby="bot-thinks-with" className={cardClass()}>
         <h2 id="bot-thinks-with" className="mb-2 text-sm font-semibold">

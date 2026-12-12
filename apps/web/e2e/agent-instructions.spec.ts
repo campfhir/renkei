@@ -114,7 +114,14 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await page.getByRole('tab', { name: 'What it knows' }).click();
   const instructions = page.getByRole('region', { name: 'Instructions' });
   await expect(instructions.getByRole('heading', { name: 'Done when' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Tools' }).locator('li')).toHaveCount(1);
+  // The tool picked in the builder is on "What it may do", not repeated here.
+  await expect(page.getByRole('region', { name: 'Tools' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'What it may do' }).click();
+  await expect(page.getByRole('heading', { name: 'Has access to' })).toBeVisible();
+  await expect(page.getByText('This bot has access to nothing yet.', { exact: false })).toHaveCount(
+    0
+  );
+  await page.getByRole('tab', { name: 'What it knows' }).click();
   await shot(page, testInfo, '03-saved-overview');
 
   // Phone width: the row of tabs scrolls sideways when it must, never up

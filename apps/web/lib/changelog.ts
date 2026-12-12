@@ -58,7 +58,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: "A bot's page has a Team tab, and no About card",
         detail:
-          'The card beside every tab is gone, and the tabs have the whole width. A bot\'s job is under its name. "Shared with" is now Team: the people it is shared with, the bots it works with and its on switch. The model it thinks with is on What it knows.',
+          'The card beside every tab is gone, and the tabs have the whole width. A bot\'s job is under its name. "Shared with" is now Team: the people it is shared with, the bots it works with and its on switch. The model it thinks with is on What it knows, and its tools are listed once, on What it may do.',
       },
       {
         kind: 'changed',
