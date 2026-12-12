@@ -256,6 +256,13 @@ test('a staged batch: the run page and the card, accepted', async ({
       `/agents/${agentId}/runs/${runId}`
     );
     await shot(page, testInfo, '05b-tasks-waiting');
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await expect(row.getByRole('button', { name: 'Approve' })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
+    await shot(page, testInfo, '05c-tasks-waiting-mobile');
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.goto(`/notifications`);
     const card = page.getByRole('article', { name: title });

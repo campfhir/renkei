@@ -131,7 +131,7 @@ export default function TasksList({
                     </span>
                   </p>
                 ) : null}
-                <p className="text-xs sm:pl-[7.75rem]">
+                <p className={`text-xs ${row.pending || !row.outcome ? '' : 'sm:pl-[7.75rem]'}`}>
                   <Link href={href} className={LINK_CLASS}>
                     How it did it
                   </Link>
