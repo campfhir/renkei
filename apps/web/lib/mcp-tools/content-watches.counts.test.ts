@@ -1,14 +1,15 @@
 /**
- * What a watch says it has indexed, on the memory store: the count is the
- * chunks whose metadata names the watch's scope KEY, by object.
+ * What a watch says it has indexed, on a database of the test's own: the
+ * count is the chunks whose metadata names the watch's scope KEY, by
+ * object.
  */
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { listWatches, upsertWatch } from './content-watches';
 
 describe('indexed counts on a watch', () => {
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   const chunk = (refId: string, metadata: Record<string, unknown>) =>
     getDataStore().knowledgeChunks.upsert({

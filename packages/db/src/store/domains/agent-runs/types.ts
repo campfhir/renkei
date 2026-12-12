@@ -329,8 +329,8 @@ export interface AgentRunStore extends AgentRunSweepStore {
   /** The run's recorded error text (null when it has none), whoever owns it; null when no such run. */
   findRunError(runId: string): Promise<{ error: string | null } | null>;
   /**
-   * What an optimization pass reads about one owner's agent over the last
-   * `days`: its failed runs from the durable log (newest first, ties by
+   * What an optimization pass reads about one owner's agent over the
+   * `days` before `now`: its failed runs from the durable log (newest first, ties by
    * run id, at most `maxFailures`), run-level statistics over its settled
    * runs, and the tool-call profile of its retained turns (each turn's
    * `detail.toolCalls`, free calls left out; most calls first, ties by
@@ -342,6 +342,7 @@ export interface AgentRunStore extends AgentRunSweepStore {
     days: number;
     maxFailures: number;
     maxTools: number;
+    now: Date;
   }): Promise<OptimizationEvidenceRecord>;
   /**
    * How many runs were created after `since`: everyone's, or only those of

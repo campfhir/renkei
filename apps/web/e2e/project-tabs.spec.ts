@@ -6,7 +6,7 @@
  * and the focus follows, the description saved on Settings is still
  * there after a reload, and at phone width the tabs and each screen fit
  * without spilling sideways. Each tab is photographed, in the light and
- * the dark project, for looking over.
+ * the dark project, for looking over in a review run (`E2E_SCREENS`).
  *
  * Which tabs a project has, what the address says and where a key goes
  * are project-page.model.test.ts's; what each Save sends is
@@ -18,6 +18,7 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -30,7 +31,7 @@ async function fitsSideways(page: Page): Promise<void> {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

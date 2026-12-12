@@ -10,7 +10,8 @@ jest.mock('./content-crypto', () => ({
   openText: (stored: string) => stored,
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createSubagentRecorder, parseTranscript } from './subagent-runs';
 import { resourceCipher } from './content-crypto';
 
@@ -62,16 +63,25 @@ describe('parseTranscript', () => {
 });
 
 describe('createSubagentRecorder', () => {
-  afterEach(() => resetDataStore());
+  const db = useTestDataStore();
 
   it('emits a start, a progress and an end event for the delegating call, and survives a failed write', async () => {
     const events: { startedAt: number; finishedAt: number | null }[] = [];
-    const store = createMemoryDataStore();
-    const chatId = '00000000-0000-4000-8000-000000000001';
-    const turnId = '00000000-0000-4000-8000-000000000002';
-    await store.seed({
-      chats: [{ id: chatId, owner_subject: 'ann' }],
-      chat_turns: [{ id: turnId, chat_id: chatId, status: 'running' }],
+    const store = db.store;
+    const chatId = await store.chats.create({
+      ownerSubject: 'ann',
+      projectId: null,
+      llmModelId: null,
+      toolConfig: null,
+      thinkingEnabled: false,
+      autoMode: false,
+    });
+    const turnId = await store.chatThreads.createTurn({
+      chatId,
+      kind: 'chat',
+      llmModelId: null,
+      thinkingBudget: null,
+      runner: null,
     });
     const failing = async () => {
       throw new Error('db down');

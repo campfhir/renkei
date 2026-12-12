@@ -54,6 +54,12 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           'Sharing a bot now asks what the other person can do. "Ask it" lets them message your bot and bring it into their chats without seeing its instructions, what it knows or your tasks; "Manage it" is the full view you could share before. For someone who can ask, you also choose what happens when they ask for something that changes data: don\'t allow it, ask you first, or allow it. Either way the bot does the work as you. A bot shared with you this way shows among your own bots, and when something it prepared is waiting, your chat says whose approval it is waiting for. The Shared with tab was redrawn: each person is a row with Change and Remove.',
       },
+      {
+        kind: 'fixed',
+        title: 'A reused MCP sign-in code revokes its tokens',
+        detail:
+          "When an MCP client's authorization code is presented a second time, the tokens issued from it are now revoked however the two requests arrive, including when the second comes after the first has finished. Before, a late or overlapping reuse could leave the first client's tokens working.",
+      },
     ],
   },
   {
@@ -89,6 +95,12 @@ export const CHANGELOG: ChangelogRelease[] = [
         title: 'Agents are now called bots, and a bot can be on with no trigger',
         detail:
           'Everywhere the app said agent it now says bot: the menu, pages, buttons and notices. Nothing else about them has changed, and their addresses are the same. A bot no longer needs a trigger before you can turn it on: one with none starts nothing by itself and works when you ask it in a chat with @. Add a trigger when you want it to start on a schedule or when something happens.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Jira, Confluence, Service Management and Bitbucket tools are all offered again',
+        detail:
+          "After Atlassian changed how its sign-in tokens list permissions, chats and bots saw only a handful of tools for each Atlassian connector, such as 4 for Jira, even with every permission approved. Each connector's full set is back after its next sign-in refresh, within the hour, with nothing to reconnect.",
       },
     ],
   },

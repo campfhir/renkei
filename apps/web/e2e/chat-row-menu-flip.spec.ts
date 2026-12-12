@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { SCREENS } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -84,10 +85,12 @@ test('a row menu opens above its row when there is no room below', async ({
     expect(menu.y + menu.height).toBeLessThanOrEqual(viewport.height);
     expect(menu.y + menu.height).toBeLessThanOrEqual(trigger.y);
 
-    await testInfo.attach('menu-flipped-above-row', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
+    if (SCREENS) {
+      await testInfo.attach('menu-flipped-above-row', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
 
     // The menu still works from its flipped place: Rename opens its dialog.
     await rename.click();

@@ -3,7 +3,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   grantAgentAccess,
   hasActiveGrant,
@@ -17,9 +17,11 @@ import {
 const ADA = 'ada';
 const GRACE = 'grace';
 
+const db = useTestDataStore();
+
 async function bot(name: string): Promise<string> {
   const id = randomUUID();
-  await createStore.agents.create({
+  await db.store.agents.create({
     id,
     ownerSubject: ADA,
     name,
@@ -34,13 +36,6 @@ async function bot(name: string): Promise<string> {
   return id;
 }
 
-let createStore: ReturnType<typeof createMemoryDataStore>;
-
-beforeEach(() => {
-  createStore = createMemoryDataStore();
-  registerDataStore(createStore);
-});
-afterEach(() => resetDataStore());
 
 const share = (agentId: string, access: 'ask' | 'manage', changes: 'deny' | 'ask' | 'allow') =>
   grantAgentAccess(ADA, agentId, { granteeSubject: GRACE, expiresAt: null, access, changes });

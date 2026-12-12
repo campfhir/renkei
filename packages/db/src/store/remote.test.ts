@@ -1,4 +1,5 @@
-import { createMemoryDataStore } from './memory';
+import { useTestDataStore } from '../testing';
+import { createPostgresDataStore } from './postgres';
 import {
   SANDBOX_STORE_POLICY,
   StoreCallRefused,
@@ -9,15 +10,18 @@ import {
   type StoreCall,
   type StoreCaller,
 } from './remote';
+import type { DataStore } from './types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ANN: StoreCaller = { kind: 'user', subjects: ['ann'] };
 const PROJECT: StoreCaller = { kind: 'project', subjects: ['code-project:p1', 'ann', 'bob'] };
 const SYSTEM: StoreCaller = { kind: 'system', subjects: [] };
 
-/** A store with rows, and the store a sandbox sees of it: every call through the wire's JSON and the policy. */
-function wired(caller: StoreCaller = ANN) {
-  const real = createMemoryDataStore();
+/**
+ * The test's own database, and the store a sandbox sees of it: every call
+ * through the wire's JSON and the policy.
+ */
+function wired(real: DataStore, caller: StoreCaller = ANN) {
   const sent: StoreCall[] = [];
   const as = (who: StoreCaller) =>
     createRemoteDataStore(async (call) => {
@@ -85,8 +89,10 @@ describe('the wire', () => {
 });
 
 describe('a sandbox’s store', () => {
+  const db = useTestDataStore();
+
   it('reads and writes the rows of the person it serves, through the process that has the database', async () => {
-    const { real, remote } = wired();
+    const { real, remote } = wired(db.store);
     const inserted = await remote.sandboxFiles.insert(file(1, 'ann'));
     expect(inserted.filename).toBe('file-1.txt');
     const listed = await remote.sandboxFiles.list('ann', '');
@@ -96,7 +102,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('cannot read, write, count or delete another person’s rows, by subject', async () => {
-    const { real, remote } = wired();
+    const { real, remote } = wired(db.store);
     await real.sandboxFiles.insert(file(2, 'bob'));
     await expect(remote.sandboxFiles.list('bob', '')).rejects.toThrow(REFUSED);
     await expect(remote.sandboxFiles.get('bob', '', id(2))).rejects.toThrow(REFUSED);
@@ -110,7 +116,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('cannot act on another person’s row by its id either: whose it is is looked up first', async () => {
-    const { real, remote } = wired();
+    const { real, remote } = wired(db.store);
     await real.sandboxFiles.insert(file(1, 'ann'));
     await real.sandboxFiles.insert(file(2, 'bob'));
     await expect(remote.sandboxFiles.deleteById(id(2))).rejects.toThrow(REFUSED);
@@ -122,7 +128,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('refuses a batch of ids when any one of them is another’s', async () => {
-    const { real, remote } = wired();
+    const { real, remote } = wired(db.store);
     const secret = (n: number, subject: string) => ({
       id: id(n),
       subject,
@@ -139,7 +145,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('sweeping what has expired sees only its own: another sandbox’s rows are not its to remove', async () => {
-    const { real, remote } = wired();
+    const { real, remote } = wired(db.store);
     const past = new Date(Date.UTC(2025, 0, 1));
     await real.sandboxFiles.insert(file(1, 'ann', past));
     await real.sandboxFiles.insert(file(2, 'bob', past));
@@ -148,7 +154,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('a project’s sandbox serves the project’s checkout and each member who has worked in it — and nobody else', async () => {
-    const { real, as } = wired();
+    const { real, as } = wired(db.store);
     const project = as(PROJECT);
     await project.sandboxFiles.insert(file(1, 'ann'));
     await project.sandboxFiles.insert(file(2, 'bob'));
@@ -160,7 +166,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('reads the organization’s settings and image allow-list, and changes neither', async () => {
-    const { real, remote } = wired();
+    const { real, remote } = wired(db.store);
     await real.settings.set('log_level', 'debug');
     expect(await remote.settings.get('log_level')).toBe('debug');
     // All of them at once, as the worker reads its feature switches: a Map, across the wire.
@@ -185,7 +191,7 @@ describe('a sandbox’s store', () => {
   });
 
   it('the system sandbox keeps the image allow-list for the organization, and serves no person', async () => {
-    const { real, as } = wired();
+    const { real, as } = wired(db.store);
     const system = as(SYSTEM);
     await system.codeServiceImageRules.insert({
       pattern: 'docker.io/library/postgres',
@@ -208,7 +214,7 @@ describe('a sandbox’s store', () => {
   ])(
     'is refused %s.%s: nothing about people, chats, grants, keys or other sandboxes',
     async (domain, method) => {
-      const { real } = wired();
+      const { real } = wired(db.store);
       await expect(
         dispatchStoreCall(real, SANDBOX_STORE_POLICY, { domain, method, args: ['ann'] }, ANN)
       ).rejects.toBeInstanceOf(StoreCallRefused);
@@ -216,7 +222,7 @@ describe('a sandbox’s store', () => {
   );
 
   it('cannot reach anything that is not a repository’s own method by name', async () => {
-    const { real } = wired();
+    const { real } = wired(db.store);
     for (const [domain, method] of [
       ['sandboxFiles', 'constructor'],
       ['sandboxFiles', '__proto__'],
@@ -236,16 +242,18 @@ describe('a sandbox’s store', () => {
     }
   });
 
-  it('says it is remote, and is not mistaken for a promise or a memory store', async () => {
-    const { remote } = wired();
+  it('says it is remote, and is not mistaken for a promise', async () => {
+    const { remote } = wired(db.store);
     expect(remote.kind).toBe('remote');
     expect(await Promise.resolve(remote)).toBe(remote);
-    expect('seed' in remote).toBe(false);
   });
 });
 
 describe('the sandbox policy', () => {
-  const store = createMemoryDataStore();
+  // Never called: only which methods each repository has is read.
+  const store = createPostgresDataStore(() => {
+    throw new Error('the sandbox policy test reads no rows');
+  });
 
   it('names only methods the store has', () => {
     for (const [domain, methods] of Object.entries(SANDBOX_STORE_POLICY)) {

@@ -2,7 +2,7 @@
  * The browser suite's one fixture: a signed-in person of the test's own.
  *
  * Each test gets a fresh subject and session from the sign-in route,
- * ENROLLED through the delegate the memory server runs in-process
+ * ENROLLED through the delegate the suite's server runs in-process
  * (e2e/support/person.ts), so the KeyGuard has nothing to show. The page's
  * context carries the person's cookie: stage what the test needs through
  * the routes the UI calls, with `page.request` —
@@ -15,15 +15,20 @@
  */
 
 import { test as base, expect } from '@playwright/test';
+import { APP_BASE_URL } from './constants';
 import { createPerson, signIn, type Person } from './support/person';
 
-export type MemoryPerson = Person;
+export type E2EPerson = Person;
 
-export const test = base.extend<{ person: MemoryPerson; roles: string[] }>({
+export const test = base.extend<{ person: E2EPerson; roles: string[] }>({
   roles: [['renkei-user'], { option: true }],
+  // The worker's own server (e2e/constants.ts): every page, request and
+  // relative URL of the test goes to it.
+  // eslint-disable-next-line no-empty-pattern
+  baseURL: async ({}, use) => use(APP_BASE_URL),
   person: async ({ page, request, roles }, use, testInfo) => {
     const person = await createPerson(request, {
-      displayName: `Memory Tester ${testInfo.project.name.replace('desktop-', '')}`,
+      displayName: `E2E Tester ${testInfo.project.name.replace('desktop-', '')}`,
       roles,
     });
     await signIn(page.context(), person);

@@ -41,6 +41,7 @@ import { registerOneNotePreviewLookups } from '../onenote/preview-lookups';
 import { registerOutlookPreviewLookups } from '../outlook/preview-lookups';
 import { registerSharePointPreviewLookups } from '../sharepoint/preview-lookups';
 import { registerTeamsPreviewLookups } from '../teams/preview-lookups';
+import { settle } from '@/lib/test-support/fake-clock';
 
 let routes: { match: string; body: unknown; status?: number }[] = [];
 let requests: { url: string; method: string }[] = [];
@@ -59,6 +60,17 @@ beforeEach(() => {
     });
   }) as unknown as typeof fetch;
 });
+
+// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+/** The names a tool's preview gets, with the fake clock run until they are in. */
+const namesFor = (...args: Parameters<typeof lookupNames>) => settle(lookupNames(...args));
 
 const setup = () => {
   const context = { subject: 'subject-1', origin: 'https://renkei.example' } as MCPToolContext;
@@ -81,7 +93,7 @@ describe('Microsoft 365 preview lookups', () => {
       },
       { match: '/drives/drive-1/items/item-9', body: { id: 'item-9', name: 'Plan.docx' } },
     ];
-    const moved = await lookupNames(context, 'onedrive_move_document', {
+    const moved = await namesFor(context, 'onedrive_move_document', {
       itemId: 'item-9',
       destinationFolderId: 'folder-4',
     });
@@ -89,7 +101,7 @@ describe('Microsoft 365 preview lookups', () => {
       [nameKey('item', 'item-9')]: 'Plan.docx',
       [nameKey('folder', 'folder-4')]: '/Specs/2026',
     });
-    const revoked = await lookupNames(context, 'onedrive_remove_user_from_document', {
+    const revoked = await namesFor(context, 'onedrive_remove_user_from_document', {
       itemId: 'item-9',
       permissionId: 'perm-3',
     });
@@ -104,7 +116,7 @@ describe('Microsoft 365 preview lookups', () => {
       { match: '/pages/page-7/microsoft.graph.sitePage', body: { title: 'Onboarding' } },
       { match: '/sites/contoso.sharepoint.com', body: { id: 'site-1', displayName: 'Finance' } },
     ];
-    const names = await lookupNames(context, 'sharepoint_delete_page', {
+    const names = await namesFor(context, 'sharepoint_delete_page', {
       site: 'https://contoso.sharepoint.com/sites/Finance',
       pageId: 'page-7',
     });
@@ -125,7 +137,7 @@ describe('Microsoft 365 preview lookups', () => {
       },
       { match: '/me/onenote/pages/pg-3', body: { title: 'Day one' } },
     ];
-    const names = await lookupNames(context, 'onenote_create_page', {
+    const names = await namesFor(context, 'onenote_create_page', {
       sectionId: 'sec-2',
       notebookId: 'nb-1',
       pageId: 'pg-3',
@@ -147,7 +159,7 @@ describe('Microsoft 365 preview lookups', () => {
       { match: '/me/mailFolders/f1', body: { displayName: 'Projects' } },
     ];
     expect(
-      await lookupNames(context, 'outlook_move_message', {
+      await namesFor(context, 'outlook_move_message', {
         messageId: 'm1',
         destinationFolder: 'f1',
       })
@@ -156,7 +168,7 @@ describe('Microsoft 365 preview lookups', () => {
       [nameKey('folder', 'f1')]: 'Projects',
     });
     expect(
-      await lookupNames(context, 'outlook_start_bulk_mail_job', {
+      await namesFor(context, 'outlook_start_bulk_mail_job', {
         messageIds: ['m1', 'm2'],
         destinationFolder: 'f1',
       })
@@ -190,11 +202,11 @@ describe('Microsoft 365 preview lookups', () => {
       { match: '/channels/ch-1', body: { displayName: 'General' } },
       { match: '/teams/team-1', body: { displayName: 'Platform' } },
     ];
-    expect(await lookupNames(context, 'teams_send_chat_message', { chatId: 'chat-1' })).toEqual({
+    expect(await namesFor(context, 'teams_send_chat_message', { chatId: 'chat-1' })).toEqual({
       [nameKey('chat', 'chat-1')]: 'Dana Lee',
     });
     expect(
-      await lookupNames(context, 'teams_send_channel_message', {
+      await namesFor(context, 'teams_send_channel_message', {
         teamId: 'team-1',
         channelId: 'ch-1',
         replyToId: 'post-1',
@@ -212,8 +224,8 @@ describe('Microsoft 365 preview lookups', () => {
     registerTeamsPreviewLookups(context, auth);
     routes = [{ match: '/', body: {}, status: 403 }];
     expect(
-      await lookupNames(context, 'outlook_mark_message', { messageId: 'm1', isRead: true })
+      await namesFor(context, 'outlook_mark_message', { messageId: 'm1', isRead: true })
     ).toEqual({});
-    expect(await lookupNames(context, 'teams_send_chat_message', { chatId: 'c' })).toEqual({});
+    expect(await namesFor(context, 'teams_send_chat_message', { chatId: 'c' })).toEqual({});
   });
 });

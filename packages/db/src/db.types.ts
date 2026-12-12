@@ -1421,9 +1421,13 @@ export interface OauthAuthorizationCodes {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
   redirect_uri: string;
+  /** When the code was presented again after it was spent (migration 226). */
+  replayed_at: Timestamp | null;
   roles: Generated<string[]>;
   scope: string | null;
   subject: string;
+  /** When a token request spent the code; it stays, marked (migration 226). */
+  used_at: Timestamp | null;
 }
 
 /** A validated authorization request awaiting the person's answer on the consent page (migration 151). */

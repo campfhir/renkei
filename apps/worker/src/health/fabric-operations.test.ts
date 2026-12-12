@@ -46,7 +46,8 @@ jest.mock('@renkei/connector-fabric', () => {
   };
 });
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DEFAULT_NOTIFICATION_PREFS } from '@renkei/user-prefs/prefs';
 import { createFabricOperationsSweep, WATCH_WINDOW_MS } from './fabric-operations';
 
@@ -94,15 +95,15 @@ async function running(id: string, watchedAt: Date | null) {
 const ID_AWAY = '00000000-0000-4000-8000-000000000001';
 const ID_WATCHED = '00000000-0000-4000-8000-000000000002';
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   getNotificationPrefs.mockResolvedValue(DEFAULT_NOTIFICATION_PREFS);
   sendPush.mockClear();
   deliverToOwnerChannels.mockClear();
   asked.length = 0;
   for (const key of Object.keys(replies)) delete replies[key];
 });
-afterEach(() => resetDataStore());
 
 describe('the Fabric operations sweep', () => {
   it('finishes a fetch nobody watches and tells its owner, in the feed and by push, linking its page', async () => {

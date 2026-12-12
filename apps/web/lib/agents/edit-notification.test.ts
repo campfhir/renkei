@@ -30,10 +30,14 @@ jest.mock('@/lib/identity', () => ({ getIdentityDisplay: jest.fn() }));
 import { notifyAgentEdited } from './edit-notification';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@renkei/user-prefs';
 import { authedFetch } from '@renkei/delegate-client';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore, type DataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 
-const store = createMemoryDataStore();
-const inserted = () => store.tables.select('agent_notifications');
+type Inserted = Parameters<DataStore['notifications']['insert']>[0];
+
+/** The App notifications written, in order. */
+let written: Inserted[] = [];
+const inserted = () => written;
 
 /** The owner's grants as the delegate hands them out: fetchers, never tokens. */
 const graphAuth = authedFetch(
@@ -91,11 +95,19 @@ function edit(): void {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  store.reset();
-  registerDataStore(store);
-  store.tables.seed({
-    agents: [{ id: AGENT_ID, owner_subject: OWNER_SUBJECT, name: 'Sunday Sweep' }],
-  });
+  written = [];
+  // The store is read for the log line's names and written for the App row,
+  // and nothing else: the channels are what this file is about.
+  registerDataStore(
+    fakeDataStore({
+      identities: { get: async () => null },
+      notifications: {
+        insert: async (row) => {
+          written.push(row);
+        },
+      },
+    })
+  );
   mockGetIdentityDisplay.mockImplementation(async (subject: string) =>
     subject === OWNER_SUBJECT
       ? { email: 'owner@example.com', displayName: 'Owner' }
@@ -133,7 +145,7 @@ describe('notifyAgentEdited', () => {
     await flush();
 
     expect(inserted()).toHaveLength(1);
-    expect(inserted()[0]).toMatchObject({ kind: 'agent_edited', agent_id: AGENT_ID });
+    expect(inserted()[0]).toMatchObject({ kind: 'agent_edited', agentId: AGENT_ID });
     expect(String(inserted()[0]?.headline)).toContain('Sunday Sweep');
     expect(mockGraphPost).not.toHaveBeenCalled();
     expect(MockWebexClient).not.toHaveBeenCalled();

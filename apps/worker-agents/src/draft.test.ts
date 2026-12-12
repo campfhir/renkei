@@ -8,7 +8,8 @@
  * no longer exists must be dropped rather than retried forever.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 import { createDraftHandler } from './draft';
 
 jest.mock('./token', () => ({
@@ -22,17 +23,18 @@ const { mintRunToken, revokeRunToken } = jest.requireMock<{
 }>('./token');
 
 const DRAFT = '00000000-0000-4000-8000-0000000000d1';
-const AGENT = '00000000-0000-4000-8000-0000000000a1';
 const GONE = '00000000-0000-4000-8000-0000000000d9';
 
-/** A memory store holding one draft of `owner`'s. */
+/** A store holding one draft of `owner`'s, with no agent yet. */
 async function seedDraft(owner: string): Promise<void> {
-  const store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({
-    agents: [{ id: AGENT, owner_subject: owner, name: 'Bot' }],
-    agent_drafts: [{ id: DRAFT, owner_subject: owner, agent_id: null, request: {} }],
-  });
+  registerDataStore(
+    fakeDataStore({
+      agentDrafts: {
+        ownerOf: async (draftId) =>
+          draftId === DRAFT ? { ownerSubject: owner, agentId: null } : null,
+      },
+    })
+  );
 }
 
 describe('the draft job', () => {

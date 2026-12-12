@@ -1,30 +1,16 @@
 /**
- * The coach-mark store over the data store, on the memory implementation
- * (the Postgres side of the same calls is packages/db's contract suite):
- * a report goes through the reducer and lands, a straggler older than the
- * row changes nothing, a stored status the app does not know reads as
+ * The coach-mark store over the data store, on a database of the test's
+ * own: a report goes through the reducer and lands, a straggler older than
+ * the row changes nothing, a stored status the app does not know reads as
  * 'viewed', and the operator report groups rows by person with names from
  * the identity spine.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { listCoachMarkProgress, listCoachMarkReport, recordCoachMarkEvent } from './store';
 
-let store: MemoryDataStore;
-
-beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
-afterAll(() => {
-  resetDataStore();
-});
+const db = useTestDataStore();
 
 const report = (
   event: 'viewed' | 'step' | 'completed' | 'dismissed',
@@ -56,7 +42,7 @@ describe('coach-mark store', () => {
   });
 
   it('reads an unknown stored status as viewed', async () => {
-    await store.coachMarks.apply('ann', 'welcome', () => ({
+    await db.store.coachMarks.apply('ann', 'welcome', () => ({
       tourId: 'welcome',
       version: 1,
       status: 'something-new',
@@ -76,7 +62,7 @@ describe('coach-mark store', () => {
 
   it('groups the operator report by person, newest activity first, named where known', async () => {
     const start = Date.parse('2026-01-01T00:00:00.000Z');
-    await store.identities.upsert({
+    await db.store.identities.upsert({
       subject: 'ann',
       email: 'ann@example.test',
       displayName: 'Ann',
@@ -109,8 +95,8 @@ describe('coach-mark store', () => {
 
   it('reports null, not an empty report, when the store cannot be read', async () => {
     registerDataStore({
-      ...store,
-      coachMarks: { ...store.coachMarks, listAll: () => Promise.reject(new Error('down')) },
+      ...db.store,
+      coachMarks: { ...db.store.coachMarks, listAll: () => Promise.reject(new Error('down')) },
     });
     expect(await listCoachMarkReport()).toBeNull();
   });

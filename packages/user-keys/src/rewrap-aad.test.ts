@@ -6,7 +6,8 @@
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   AAD_PURPOSE,
   aadFor,
@@ -31,8 +32,9 @@ describe('rewrap --aad', () => {
   const modelId = randomUUID();
   const chunkRef = `aad-${randomUUID()}`;
 
+  useTestDataStore({ per: 'file' });
+
   beforeAll(async () => {
-    registerDataStore(createMemoryDataStore());
     const store = getDataStore();
     await store.oidcConfig.save({
       id: randomUUID(),
@@ -64,7 +66,8 @@ describe('rewrap --aad', () => {
       refId: chunkRef,
       metadata: {},
       content: `renc1:${encrypt('chunk body', oldRing.val)}`,
-      embedding: [],
+      // pgvector refuses a vector of no dimensions.
+      embedding: [1, 0, 0],
       keywords: null,
       search: { title: '', keywords: '', content: '', config: 'simple' },
       sourceAt: null,
@@ -77,8 +80,6 @@ describe('rewrap --aad', () => {
       updatedAt: new Date(),
     });
   });
-
-  afterAll(() => resetDataStore());
 
   async function read() {
     const store = getDataStore();

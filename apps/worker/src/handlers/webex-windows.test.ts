@@ -16,7 +16,7 @@ jest.mock('../logger', () => ({
 }));
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { WebexMessage, WebexRoom } from '@renkei/connector-webex';
 import type { Result } from '@campfhir/safe-functions/types';
 import {
@@ -312,16 +312,13 @@ describe('ingest.webex-window handler', () => {
 });
 
 describe('markWebexWindowDirty / deleteLegacyMessageRows', () => {
-  afterEach(() => resetDataStore());
+  const db = useTestDataStore();
 
   it('marks a window once, keeping the watcher a later anonymous mark does not name', async () => {
-    const store = createMemoryDataStore();
-    registerDataStore(store);
-
     await markWebexWindowDirty('room-1', '2026-09-02', 'alice');
-    const first = await store.webexDirtyWindows.find('room-1', '2026-09-02');
+    const first = await db.store.webexDirtyWindows.find('room-1', '2026-09-02');
     await markWebexWindowDirty('room-1', '2026-09-02', null);
-    const second = await store.webexDirtyWindows.find('room-1', '2026-09-02');
+    const second = await db.store.webexDirtyWindows.find('room-1', '2026-09-02');
 
     expect(first?.subject).toBe('alice');
     expect(second?.subject).toBe('alice');
@@ -329,8 +326,6 @@ describe('markWebexWindowDirty / deleteLegacyMessageRows', () => {
   });
 
   it("drops only that day's per-message rows of the room, never its windows", async () => {
-    const store = createMemoryDataStore();
-    registerDataStore(store);
     const row = (n: number, refId: string, sourceAt: string) => ({
       id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
       provider: 'webex',
@@ -339,7 +334,7 @@ describe('markWebexWindowDirty / deleteLegacyMessageRows', () => {
       embedding: '[1,0,0]',
       source_at: new Date(sourceAt),
     });
-    await store.seed({
+    await db.seed({
       knowledge_chunks: [
         row(1, 'room-1/msg-a', '2026-09-02T10:00:00Z'),
         row(2, 'room-1/day/2026-09-02', '2026-09-02T23:00:00Z'),
@@ -350,7 +345,7 @@ describe('markWebexWindowDirty / deleteLegacyMessageRows', () => {
 
     await deleteLegacyMessageRows('room-1', '2026-09-02');
 
-    const left = await store.knowledgeChunks.listByRefPrefix('webex', 'room-1');
+    const left = await db.store.knowledgeChunks.listByRefPrefix('webex', 'room-1');
     expect(left.map((chunk) => chunk.refId).sort()).toEqual([
       'room-1/day/2026-09-02',
       'room-1/msg-b',

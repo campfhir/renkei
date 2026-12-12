@@ -19,6 +19,7 @@
  */
 
 import { ATLASSIAN_CONFLUENCE, readAtlassianMetadata } from '@renkei/provider-grants';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import {
   delegateGrants,
   delegateRefusal,
@@ -109,7 +110,7 @@ async function confluenceRequest(
   try {
     // No Authorization here: the fetcher's owner (the delegate) attaches it.
     response = await access.auth(
-      `https://api.atlassian.com/ex/confluence/${access.cloudId}/wiki${pathAndQuery}`,
+      `${ATLASSIAN_GATEWAY}/confluence/${access.cloudId}/wiki${pathAndQuery}`,
       {
         method: init?.method ?? 'GET',
         headers: {

@@ -3,42 +3,34 @@
  *
  * Callers that go through `getDataStore()` ask for domain records — a
  * session, a person's preference, a page of notifications — and never see
- * SQL. Two implementations stand behind every area (domains/<name>/):
+ * SQL. Every area (domains/<name>/) is a Kysely repository against the one
+ * shared Postgres database; a sandbox reaches the same interface through
+ * the orchestrator (remote.ts).
  *
- *   - postgres: the production store, Kysely against the one shared
- *     database;
- *   - memory: the same answers from plain JavaScript tables in the web
- *     process (memory/tables.ts), for the UI suite that checks layout and
- *     navigation without a database (apps/web/playwright.config.ts)
- *     and for unit tests.
- *
- * The two are held to each other by the differential suite
- * (differential/): every method has scenarios — the same fixture rows and
- * the same call against a fresh Postgres and a fresh memory store — whose
- * answers must be equal. A method without a scenario fails the coverage
- * test.
+ * Every method has scenarios (domains/<name>/scenarios.ts): fixture rows
+ * and a call, run on a database of their own, the answer held to a
+ * snapshot. A method without a scenario fails the coverage test.
  *
  * The interface is domain-shaped, not table-shaped: it says what a caller
- * needs, so the memory store can answer it without a query engine.
- * Business rules — the idle timeout, preference defaults, a tour's reducer
- * — stay with the callers; a store only keeps and returns what it is
- * given. Every list has a defined order (ties broken explicitly), so both
- * stores can agree on it.
+ * needs. Business rules — the idle timeout, preference defaults, a tour's
+ * reducer — stay with the callers; a store only keeps and returns what it
+ * is given. Every list has a defined order (ties broken explicitly).
  *
  * Every method rejects on a storage failure (a dropped connection, a
- * constraint), as Kysely does; the memory store rejects with the same
- * SQLSTATE on `code` (memory/tables.ts). Callers wrap them the way they
- * wrapped the queries these replace.
+ * constraint), as Kysely does, with the SQLSTATE on `code`. Callers wrap
+ * them the way they wrapped the queries these replace.
  */
 
 import type { DOMAINS } from './domains';
 
-/** Which implementation answered. */
-/** `remote`: no database here; every call is sent to a process that has one (store/remote.ts). */
-export type DataStoreKind = 'postgres' | 'memory' | 'remote';
+/**
+ * Which implementation answered. `remote`: no database here; every call is
+ * sent to a process that has one (store/remote.ts).
+ */
+export type DataStoreKind = 'postgres' | 'remote';
 
 type Repositories = {
-  readonly [K in keyof typeof DOMAINS]: ReturnType<(typeof DOMAINS)[K]['memory']>;
+  readonly [K in keyof typeof DOMAINS]: ReturnType<(typeof DOMAINS)[K]['postgres']>;
 };
 
 export type DataStore = Repositories & { readonly kind: DataStoreKind };

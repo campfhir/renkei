@@ -1,12 +1,15 @@
 /**
- * The UI suite on the in-memory data store (packages/db/src/store/memory.ts):
- * one Next server with RENKEI_DATA_STORE=memory, and no Postgres anywhere.
+ * The UI suite on Postgres: one Next server per Playwright worker, each on
+ * a database of its own (renkei_e2e_w<i>, copied from the migrated test
+ * template as the server starts: packages/db/scripts/e2e-database.ts), on
+ * the RAM-disk test server `node scripts/test-db.mjs up` starts. Nothing a
+ * test writes org-wide reaches a test on another worker.
  *
- * The server runs, in its own process and on the same store, the real
- * delegate (lib/memory-delegate.ts) — so people enroll and chats open
+ * Each server runs, in its own process and on its own database, the real
+ * delegate (lib/embedded-delegate.ts) — so people enroll and chats open
  * their keys exactly as in a deployment — and the background consumers a
- * UI flow waits on (lib/memory-workers.ts): the agents worker's run
- * engine and action executor, and the event dispatcher. Beside it start
+ * UI flow waits on (lib/embedded-workers.ts): the agents worker's run
+ * engine and action executor, and the event dispatcher. Beside them start
  * three stateless stubs: the sandbox worker (:8092), a remote MCP server
  * (:8093) and a model (:8094, e2e/llm-stub.mjs).
  *
@@ -14,22 +17,28 @@
  * via e2e/fixtures.ts → e2e/support/person.ts) and stage everything else
  * through the REST routes the UI itself calls.
  *
- * Locally: `pnpm e2e` or `npx playwright test <spec>` (a dev server on
- * :3100, reused while it is up). In CI the app is built and started
- * instead — a production build answers a cold route in milliseconds where
- * dev compiles it first. E2E_PREBUILT=1 starts a build already in `.next`
- * (CI builds once and hands it to each `--shard`).
+ * Locally: `pnpm e2e` or `npx playwright test <spec>` (one dev server on
+ * :3100 for every worker — `next dev` instances would share .next/dev —
+ * reused while it is up). In CI the app is built and one server per worker
+ * started instead — a production build answers a cold route in
+ * milliseconds where dev compiles it first. E2E_PREBUILT=1 starts a build
+ * already in `.next` (CI builds once and hands it to each `--shard`).
  */
 
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import {
-  MEMORY_BASE_URL,
-  MEMORY_PORT,
+  APP_BASE_URL,
+  APP_SERVERS,
+  appPort,
+  E2E_WORKERS,
   LLM_STUB_PORT,
   SANDBOX_STUB_PORT,
   SANDBOX_STUB_URL,
 } from './e2e/constants';
-import { memoryServerEnv } from './e2e/server-env';
+import { appServerEnv, e2eDatabaseName } from './e2e/server-env';
+import { areaFilter, areaOf, missingSpecs, parseArea } from './e2e/areas';
 
 // A Chromium other than the one this Playwright version downloads (a
 // sandbox's preinstalled browser): name it, and every project uses it.
@@ -45,15 +54,19 @@ const launchOptions = executablePath ? { executablePath, args: ['--no-sandbox'] 
 // The full build in headless mode behaves as the Chrome people run.
 const channel = executablePath ? undefined : 'chromium';
 
-const START = `pnpm start -p ${MEMORY_PORT} --keepAliveTimeout 120000`;
+// The screenshot gallery (screenshots.spec.ts) asserts what each page
+// shows in every run, but takes its pictures, and walks the dark theme
+// too, only when asked: `E2E_SCREENS=1`, a review run like the tours.
+// No picture is compared with anything, so in CI they were only kept.
+const SCREENS = Boolean(process.env.E2E_SCREENS);
 
 // The specs desktop-dark runs. Every other spec runs once, in light: its
 // behaviour does not depend on the theme. These either look at the theme
-// (the screenshot gallery, GitHub's mark inverted on dark) or take their
-// phone-width paths in one of the two projects, so both halves need both.
+// (GitHub's mark inverted on dark) or take their phone-width paths in one
+// of the two projects, so both halves need both.
 const DARK_SPECS = [
   // The theme itself.
-  'screenshots.spec.ts',
+  ...(SCREENS ? ['screenshots.spec.ts'] : []),
   'connector-logos.spec.ts',
   // One project walks the phone-width path, the other the desktop one.
   'code.spec.ts',
@@ -72,6 +85,18 @@ const TOURS = Boolean(process.env.E2E_TOURS);
 // the same: a review run, started with `E2E_AB=before` or `E2E_AB=after`.
 const AB = Boolean(process.env.E2E_AB);
 
+// One area of the suite (e2e/areas.ts), as CI runs it; unset, all of them.
+const AREA = parseArea(process.env.E2E_AREA);
+const missing = missingSpecs(readdirSync(path.join(import.meta.dirname, 'e2e')));
+if (missing.length > 0) {
+  throw new Error(`e2e/areas.ts names specs with no file: ${missing.join(', ')}`);
+}
+const STANDALONE = [
+  ...(TOURS ? [] : ['coach-marks-walk.spec.ts']),
+  ...(AB ? [] : ['ab-screens.spec.ts']),
+];
+const area = AREA ? areaFilter(AREA) : {};
+
 /**
  * How long a look may take is a fact about what answers it, so it is said
  * once, here, not in every spec. `next dev` compiles a route the first
@@ -83,25 +108,58 @@ const AB = Boolean(process.env.E2E_AB);
  * that is slow whatever serves it (a model's turn, a checkout).
  */
 const DEV_SERVER = !process.env.E2E_PREBUILT && !process.env.CI;
+
+const DB_SCRIPT = 'pnpm --dir ../../packages/db exec tsx scripts/e2e-database.ts';
+
+/** App server `index`: its database made afresh, then the app on its port. */
+function appServer(index: number) {
+  const port = appPort(index);
+  // A built server keeps idle connections well past Node's 5 seconds:
+  // otherwise one it closes just as a spec's request reuses it fails
+  // that request with ECONNRESET, which four busy workers hit now and then.
+  const start = `pnpm start -p ${port} --keepAliveTimeout 120000`;
+  // The dev server starts on an emptied .next/dev (e2e/dev-server.sh):
+  // one left by an earlier run reloads every page in a loop once the
+  // source has changed under it. CI without a build builds in the first
+  // server's command: Playwright starts the next server once that one
+  // answers.
+  const app = process.env.E2E_PREBUILT
+    ? start
+    : process.env.CI
+      ? index === 0
+        ? `pnpm build && ${start}`
+        : start
+      : `bash e2e/dev-server.sh ${port}`;
+  return {
+    command: `${DB_SCRIPT} ${e2eDatabaseName(index)} && ${app}`,
+    url: `http://127.0.0.1:${port}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 300_000,
+    env: appServerEnv(index),
+  };
+}
+
 const ASSERTION_TIMEOUT = DEV_SERVER ? 30_000 : 10_000;
 const TEST_TIMEOUT = DEV_SERVER ? 180_000 : 60_000;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: [
-    ...(TOURS ? [] : ['coach-marks-walk.spec.ts']),
-    ...(AB ? [] : ['ab-screens.spec.ts']),
-  ],
+  testIgnore: [...STANDALONE, ...(area.testIgnore ? [area.testIgnore] : [])],
+  ...(area.testMatch ? { testMatch: area.testMatch } : {}),
   outputDir: 'test-results',
+  // Fails the run when an app server asked for a host off this machine
+  // (e2e/outbound-guard.mjs writes each one down).
+  globalTeardown: './e2e/outbound-teardown.ts',
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   timeout: TEST_TIMEOUT,
   expect: { timeout: ASSERTION_TIMEOUT },
   fullyParallel: true,
-  // The store is in-process memory with no IO: the box's four CPUs (a
-  // GitHub ubuntu-latest runner has as many) keep four browsers busy.
-  workers: 4,
+  // The box's four CPUs (a GitHub ubuntu-latest runner has as many) keep
+  // four browsers busy.
+  workers: E2E_WORKERS,
   use: {
-    baseURL: MEMORY_BASE_URL,
+    // The worker's own server (e2e/constants.ts).
+    baseURL: APP_BASE_URL,
     timezoneId: 'UTC',
     locale: 'en-US',
     // A failure keeps its trace and a screenshot (test-results/; CI uploads
@@ -127,7 +185,7 @@ export default defineConfig({
     },
     {
       name: 'desktop-dark',
-      testMatch: DARK_SPECS,
+      testMatch: DARK_SPECS.filter((spec) => !AREA || areaOf(spec) === AREA),
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
@@ -138,9 +196,18 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // The RAM-disk test Postgres (scripts/test-db.mjs), whose databases
+      // the app servers use; left running afterwards, like a dev server.
+      // Started first: Playwright starts these one after another.
+      command: 'node ../../scripts/test-db.mjs up && exec tail -f /dev/null',
+      port: Number(new URL(process.env.TEST_DATABASE_URL ?? 'postgres://x@127.0.0.1:54329/').port),
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+    {
       // A stand-in sandbox worker (e2e/sandbox-stub.mjs): Code pages, the
       // chat's sandbox tools, Bitbucket's and Jira administration's APIs.
-      // No vendor's OAuth: connect flows are the in-memory app's own fake
+      // No vendor's OAuth: connect flows are the suite's own fake
       // grants (packages/provider-grants/src/fake-oauth.ts).
       // SANDBOX_STUB_PORT moves it.
       command: `SANDBOX_STUB_PORT=${SANDBOX_STUB_PORT} node e2e/sandbox-stub.mjs`,
@@ -163,22 +230,6 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },
-    {
-      // A built server keeps idle connections well past Node's 5 seconds:
-      // otherwise one it closes just as a spec's request reuses it fails
-      // that request with ECONNRESET, which four busy workers hit now and then.
-      // The dev server starts on an emptied .next/dev (e2e/dev-server.sh):
-      // one left by an earlier run reloads every page in a loop once the
-      // source has changed under it.
-      command: process.env.E2E_PREBUILT
-        ? START
-        : process.env.CI
-          ? `pnpm build && ${START}`
-          : `bash e2e/dev-server.sh ${MEMORY_PORT}`,
-      url: `${MEMORY_BASE_URL}/api/health`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 300_000,
-      env: memoryServerEnv(),
-    },
+    ...Array.from({ length: APP_SERVERS }, (_, index) => appServer(index)),
   ],
 });

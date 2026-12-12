@@ -157,6 +157,10 @@ export async function getUtilizationReport(
 
   const subject = session.subject;
   const span = { days: period.days, endOffsetDays: period.endOffsetDays };
+  // One moment for the whole report: the windows the store reads and the
+  // buckets drawn from them agree on what today is.
+  const now = new Date();
+  const window = { span, timeZone, now };
 
   try {
     const [
@@ -176,23 +180,22 @@ export async function getUtilizationReport(
       topTools,
       limits,
     ] = await Promise.all([
-      getUtilizationTotals(subject, span, timeZone),
-      getOrgDailySeries(span, timeZone, subject, seriesGranularity(period.days)),
-      getAgentUtilization(subject, span, timeZone),
-      getFailureSignatures(subject, span, timeZone),
-      getSurfaceTokenTotals(span, timeZone, subject),
-      getMostEfficientAgents(span, timeZone, 10, 3, subject),
-      getVoiceTotals(span, timeZone, subject),
+      getUtilizationTotals(subject, window),
+      getOrgDailySeries(window, subject, seriesGranularity(period.days)),
+      getAgentUtilization(subject, window),
+      getFailureSignatures(subject, window),
+      getSurfaceTokenTotals(window, subject),
+      getMostEfficientAgents(window, 10, 3, subject),
+      getVoiceTotals(window, subject),
       resolveVoiceProvider(),
-      getImageTotals(span, timeZone, subject),
+      getImageTotals(window, subject),
       listImageModels(),
-      getDocumentTotals(span, timeZone, subject),
-      getTokensByModel(span, timeZone, subject),
-      getTopAgentsByTokens(span, timeZone, subject),
-      getTopToolsOrg(span, timeZone, subject),
+      getDocumentTotals(window, subject),
+      getTokensByModel(window, subject),
+      getTopAgentsByTokens(window, subject),
+      getTopToolsOrg(window, subject),
       readOwnTokenLimits(subject),
     ]);
-    const now = new Date();
     return {
       periodKey: period.key,
       days: period.days,

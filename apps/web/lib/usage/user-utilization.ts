@@ -32,6 +32,7 @@ import type {
   AgentUtilizationRow,
   FailureSignature,
   UsageSpan,
+  UsageWindow,
   UtilizationDay,
   UtilizationTotals,
 } from '@renkei/db';
@@ -51,16 +52,24 @@ import type {
  *     'Find the ticket' with a tool error, 12 times" is something a person
  *     can fix;
  *   - UsageSpan: whole calendar days in the viewer's zone, `days` of them,
- *     the last one `endOffsetDays` before today.
+ *     the last one `endOffsetDays` before today;
+ *   - UsageWindow: a span in the viewer's zone, read at the `now` the
+ *     request was made at.
  */
-export type { AgentUtilizationRow, FailureSignature, UsageSpan, UtilizationDay, UtilizationTotals };
+export type {
+  AgentUtilizationRow,
+  FailureSignature,
+  UsageSpan,
+  UsageWindow,
+  UtilizationDay,
+  UtilizationTotals,
+};
 
 export async function getUtilizationTotals(
   subject: string,
-  span: UsageSpan,
-  timeZone: string
+  window: UsageWindow
 ): Promise<UtilizationTotals> {
-  return getDataStore().usage.personTotals(subject, { span, timeZone });
+  return getDataStore().usage.personTotals(subject, window);
 }
 
 /**
@@ -70,11 +79,10 @@ export async function getUtilizationTotals(
  */
 export async function getUtilizationSeries(
   subject: string,
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   granularity: 'day' | 'hour' = 'day'
 ): Promise<UtilizationDay[]> {
-  return getDataStore().usage.personSeries(subject, { span, timeZone }, granularity);
+  return getDataStore().usage.personSeries(subject, window, granularity);
 }
 
 /**
@@ -83,10 +91,9 @@ export async function getUtilizationSeries(
  */
 export async function getAgentUtilization(
   subject: string,
-  span: UsageSpan,
-  timeZone: string
+  window: UsageWindow
 ): Promise<AgentUtilizationRow[]> {
-  const agents = await getDataStore().usage.personAgents(subject, { span, timeZone });
+  const agents = await getDataStore().usage.personAgents(subject, window);
   return agents.sort(
     (left, right) =>
       right.failures - left.failures ||
@@ -103,9 +110,8 @@ export async function getAgentUtilization(
  */
 export async function getFailureSignatures(
   subject: string,
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   limit = 5
 ): Promise<FailureSignature[]> {
-  return getDataStore().usage.failureSignatures(subject, { span, timeZone }, limit);
+  return getDataStore().usage.failureSignatures(subject, window, limit);
 }

@@ -9,7 +9,7 @@
  *   SANDBOX_LIVE_DOCKER_HOST=unix:///var/run/docker.sock pnpm test docker-provider.live
  */
 
-import { createMemoryDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { isRecord } from '@renkei/guards';
 import { DockerSandboxProvider } from './docker-provider';
 import { Orchestrator } from './orchestrator';
@@ -44,12 +44,12 @@ live.each(['stop', 'pause'] as const)(
       deployment,
       host,
     });
-    const data = createMemoryDataStore();
+    const db = useTestDataStore({ per: 'file' });
     // The idle rules run on this clock; the engine and the worker on the real one.
     let skew = 0;
     const orchestrator = new Orchestrator({
       provider,
-      store: () => data.sandboxes,
+      store: () => db.store.sandboxes,
       masterKey: 'live-master',
       env: { GREETING: 'hello' },
       logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
@@ -86,7 +86,7 @@ live.each(['stop', 'pause'] as const)(
       skew += 25 * 60 * MINUTE;
       expect(await orchestrator.sweep()).toMatchObject({ removed: 1, failures: 0 });
       expect(await provider.list()).toEqual([]);
-      expect(await data.sandboxes.live('ann')).toBeNull();
+      expect(await db.store.sandboxes.live('ann')).toBeNull();
     }, 180_000);
   }
 );

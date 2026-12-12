@@ -13,13 +13,7 @@ jest.mock('../logger', () => ({
 }));
 
 import { ok } from '@campfhir/safe-functions/helpers';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  toJson,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { WebexWebhook, WebexWebhooksClient } from '@renkei/connector-webex';
 import { sweepWebexWebhooks } from './webex-webhooks';
 import { resetAwayReportsForTests } from './away';
@@ -42,19 +36,21 @@ interface GrantRow {
   subject?: string;
 }
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
+
+const OLD_SESSION = '00000000-0000-4000-8000-0000000000a1';
 
 /**
- * The opted-in grants, seeded into a memory store (plus one webex grant
+ * The opted-in grants, seeded into the test's database (plus one webex grant
  * that has not opted in, which the sweep must never touch). Returns the
  * accounts whose check time the sweep recorded, read back afterwards.
  */
-function dbWithGrants(rows: GrantRow[]) {
+async function dbWithGrants(rows: GrantRow[]) {
   const seeded = [
     ...rows,
     { provider_account_id: 'acct-not-opted-in', metadata: { allSpacesSecret: 'nope' } },
   ];
-  void store.seed({
+  await db.seed({
     provider_grants: seeded.map((row) => ({
       provider: 'webex',
       provider_account_id: row.provider_account_id,
@@ -64,7 +60,7 @@ function dbWithGrants(rows: GrantRow[]) {
       encrypted_access_token: 'sealed-a',
       encrypted_refresh_token: 'sealed-r',
       expires_at: new Date('2030-01-01T00:00:00Z'),
-      metadata: toJson(row.metadata),
+      metadata: row.metadata,
     })),
   });
   const before = new Map(
@@ -72,7 +68,7 @@ function dbWithGrants(rows: GrantRow[]) {
   );
   return {
     async recorded(): Promise<Array<{ provider_account_id: string }>> {
-      const grants = await store.providerGrants.listWithMetadata('webex');
+      const grants = await db.store.providerGrants.listWithMetadata('webex');
       return grants
         .filter((g) => checkedAtOf(g.metadata) !== before.get(g.accountId))
         .map((g) => ({ provider_account_id: g.accountId }));
@@ -114,13 +110,7 @@ function stubClient(hooks: WebexWebhook[]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  store = createMemoryDataStore();
-  registerDataStore(store);
   mockGetOrgSettings.mockResolvedValue({ ok: true, val: { webexWebhookHealthMinutes: 60 } });
-});
-
-afterEach(() => {
-  resetDataStore();
 });
 
 describe('sweepWebexWebhooks', () => {
@@ -139,7 +129,7 @@ describe('sweepWebexWebhooks', () => {
 
   it('reconciles an opted-in grant against its own per-user target', async () => {
     mockGetPublicBaseUrl.mockReturnValue('https://renkei.example.com');
-    dbWithGrants([grant]);
+    await dbWithGrants([grant]);
     const { client, created } = stubClient([]);
 
     await sweepWebexWebhooks({
@@ -155,7 +145,7 @@ describe('sweepWebexWebhooks', () => {
 
   it('is silent when the registration is already healthy', async () => {
     mockGetPublicBaseUrl.mockReturnValue('https://renkei.example.com');
-    dbWithGrants([grant]);
+    await dbWithGrants([grant]);
     const { client, created } = stubClient([healthyHook(TARGET, 'secret-1')]);
 
     await sweepWebexWebhooks({
@@ -169,7 +159,7 @@ describe('sweepWebexWebhooks', () => {
 
   it('skips a grant whose token cannot be resolved without stopping the rest', async () => {
     mockGetPublicBaseUrl.mockReturnValue('https://renkei.example.com');
-    dbWithGrants([{ ...grant, provider_account_id: 'acct-dead' }, grant]);
+    await dbWithGrants([{ ...grant, provider_account_id: 'acct-dead' }, grant]);
     const { client, created } = stubClient([]);
 
     await sweepWebexWebhooks({
@@ -187,14 +177,17 @@ describe('sweepWebexWebhooks', () => {
     mockGetPublicBaseUrl.mockReturnValue('https://renkei.example.com');
     resetAwayReportsForTests();
     const now = new Date('2026-12-01T12:00:00Z');
-    await store.sessions.create({
-      id: 'old-session',
+    await db.store.sessions.create({
+      id: OLD_SESSION,
       subject: 'subj-away',
       roles: [],
       expiresAt: new Date('2026-12-20T00:00:00Z'),
     });
-    await store.sessions.touch('old-session', new Date('2026-11-20T12:00:00Z'));
-    dbWithGrants([{ ...grant, provider_account_id: 'acct-away', subject: 'subj-away' }, grant]);
+    await db.store.sessions.touch(OLD_SESSION, new Date('2026-11-20T12:00:00Z'));
+    await dbWithGrants([
+      { ...grant, provider_account_id: 'acct-away', subject: 'subj-away' },
+      grant,
+    ]);
     const { client, created } = stubClient([]);
     const asked: string[] = [];
 
@@ -230,7 +223,7 @@ describe('sweepWebexWebhooks', () => {
         webhookHealthCheckedAt: '2026-01-01T00:30:00.000Z',
       },
     };
-    const updates = dbWithGrants([checkedRecently]);
+    const updates = await dbWithGrants([checkedRecently]);
     const { client, created } = stubClient([]);
     const resolveAccess = jest.fn();
 
@@ -252,7 +245,7 @@ describe('sweepWebexWebhooks', () => {
         webhookHealthCheckedAt: '2026-01-01T00:30:00.000Z',
       },
     };
-    const updates = dbWithGrants([staleCheck]);
+    const updates = await dbWithGrants([staleCheck]);
     const { client, created } = stubClient([]);
 
     await sweepWebexWebhooks({
@@ -268,7 +261,7 @@ describe('sweepWebexWebhooks', () => {
   it('records the check time even when the API call fails, so a 429 backs off instead of retrying every wake', async () => {
     mockGetPublicBaseUrl.mockReturnValue('https://renkei.example.com');
     mockGetOrgSettings.mockResolvedValue({ ok: true, val: { webexWebhookHealthMinutes: 60 } });
-    const updates = dbWithGrants([grant]);
+    const updates = await dbWithGrants([grant]);
     const client: WebexWebhooksClient = {
       listWebhooks: async () => ({
         ok: false,

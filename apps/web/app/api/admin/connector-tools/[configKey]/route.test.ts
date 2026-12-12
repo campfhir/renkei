@@ -1,5 +1,5 @@
 /**
- * A registration's tools for its setup page, on the memory store: what is
+ * A registration's tools for its setup page, on a test database: what is
  * listed, that switching tools off stores exactly this registration's
  * names where the capability projection reads them, and what is refused.
  */
@@ -19,7 +19,7 @@ jest.mock('@/lib/access', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getOrgSettings, setOrgSettings, invalidateSettingsCache } from '@renkei/settings';
 import { buildProjection } from '@/lib/mcp-tools/projection';
 import { GET, PUT } from './route';
@@ -43,13 +43,13 @@ async function storedOff(): Promise<string[]> {
   return settings.val.disabledTools;
 }
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-afterEach(() => resetDataStore());
 
 describe('GET /api/admin/connector-tools/<registration>', () => {
   it('lists the registration’s tools with what each does and the scopes its gate checks', async () => {

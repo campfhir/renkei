@@ -1,5 +1,5 @@
 /**
- * The code_ci_* tools on the memory store: the published blocks read as a
+ * The code_ci_* tools on a test database: the published blocks read as a
  * list with their secrets marked; a proposed pipeline saved to the
  * builder for its branch, or sent back with what to fix; and a block
  * drafted for the catalogue by an operator only, never published.
@@ -13,7 +13,8 @@ jest.mock('@/lib/ci/pipeline-builder', () => ({
 }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { errorResult, type LocalToolContext } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
@@ -24,7 +25,7 @@ import { ciTools, type CiToolDeps } from './ci-tools';
 const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
 const environments = jest.requireMock<{ projectEnvironments: jest.Mock }>('@/lib/ci/environments');
 
-const PROJECT = '00000000-0000-4000-8000-000000000100';
+let PROJECT = '';
 const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   subject: 'ann',
   roles: [],
@@ -71,10 +72,19 @@ const hosted = {
   caches: [],
 };
 
+useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
   checkout.clear();
-  registerDataStore(createMemoryDataStore());
+  // The code project a pipeline is saved under.
+  PROJECT = await getDataStore().chatProjects.create({
+    ownerSubject: 'ann',
+    name: 'Site',
+    description: null,
+    toolConfig: null,
+    repo: { provider: 'github', fullName: 'acme/site', branch: 'main' },
+  });
   projects.getProjectRow.mockResolvedValue({
     id: PROJECT,
     name: 'Site',
@@ -84,7 +94,9 @@ beforeEach(async () => {
   environments.projectEnvironments.mockResolvedValue([
     { name: 'production', production: true, branches: ['main'] },
   ]);
-  await publish('node-test', 'check', { ...hosted, variables: [], commands: 'npm test' });
+  // Keys of their own: the starter blocks the migrations publish (node-test and
+  // the rest) are in the catalogue too.
+  await publish('unit-test', 'check', { ...hosted, variables: [], commands: 'npm test' });
   await publish('npm-publish', 'deploy', {
     ...hosted,
     variables: [
@@ -94,12 +106,11 @@ beforeEach(async () => {
     commands: 'npm publish',
   });
 });
-afterEach(() => resetDataStore());
 
 describe('code_ci_blocks', () => {
   it('lists the published blocks with what they read, secrets marked', async () => {
     const listed = text(await tool('code_ci_blocks').execute({}, context()));
-    expect(listed).toContain('node-test v1 — node-test [check, runs on image node:22]');
+    expect(listed).toContain('unit-test v1 — unit-test [check, runs on image node:22]');
     expect(listed).toContain('Reads: NPM_TOKEN (secret), REGISTRY');
   });
 
@@ -117,7 +128,7 @@ describe('code_pipeline_propose', () => {
       {
         branch: 'main',
         summary: 'Test every pull request; publish on merge.',
-        checks: [{ block: 'node-test', version: 1, inputs: {} }],
+        checks: [{ block: 'unit-test', version: 1, inputs: {} }],
         steps: [{ block: 'npm-publish', version: 1, inputs: {} }],
       },
       context()
@@ -127,7 +138,7 @@ describe('code_pipeline_propose', () => {
     expect(text(result)).toContain('https://r.example/code/');
     const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
     expect(saved?.spec).toMatchObject({
-      checks: [{ block: 'node-test', version: 1 }],
+      checks: [{ block: 'unit-test', version: 1 }],
       environments: [{ name: 'production', branch: 'main', steps: [{ block: 'npm-publish' }] }],
     });
   });
@@ -174,7 +185,7 @@ describe('code_pipeline_write', () => {
     tool('code_pipeline_propose').execute(
       {
         branch: 'main',
-        checks: [{ block: 'node-test', version: 1, inputs: {} }],
+        checks: [{ block: 'unit-test', version: 1, inputs: {} }],
         steps: [{ block: 'npm-publish', version: 1, inputs: {} }],
       },
       context()
@@ -284,7 +295,7 @@ describe('code_ci_block_draft', () => {
 
   it('refuses a key the catalogue already has', async () => {
     const result = await tool('code_ci_block_draft').execute(
-      { ...block, key: 'node-test' },
+      { ...block, key: 'unit-test' },
       context({ roles: [ROLE_OPERATOR] })
     );
     expect(text(result)).toContain('choose another key');

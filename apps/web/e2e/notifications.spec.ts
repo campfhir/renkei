@@ -1,5 +1,5 @@
 /**
- * The notifications page on the in-memory data store: the feed renders on
+ * The notifications page on the suite's own database: the feed renders on
  * the real server, and one press goes end to end — "Mark all as read" in,
  * the POST through the real route to the store, and a reload that shows
  * it stuck.
@@ -18,6 +18,7 @@
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { shareAgentsWith } from './support/share-agents';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
@@ -43,7 +44,7 @@ test('the feed renders, and Mark all as read sticks', async ({
   const headlines = page.getByText(/shared the bot "(Oldest|Middle|Newest):/);
   await expect(headlines).toHaveText([newest.headline, middle.headline, oldest.headline]);
   await expect(unread('2 unread')).toBeVisible();
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, 'notifications-01-feed.png'),
     fullPage: true,
   });

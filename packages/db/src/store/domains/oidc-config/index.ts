@@ -1,6 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryOidcConfig } from './memory';
 import { postgresOidcConfig } from './postgres';
 
-export const oidcConfig = defineDomain({ postgres: postgresOidcConfig, memory: memoryOidcConfig });
+export const oidcConfig = defineDomain({ postgres: postgresOidcConfig });
 export type * from './types';

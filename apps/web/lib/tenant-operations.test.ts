@@ -18,7 +18,8 @@ jest.mock('@renkei/crypto', () => ({
   AAD_PURPOSE: { oidcClientSecret: 'oidc-client-secret' },
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { createTestDatabase, useTestDataStore, type TestDatabase } from '@renkei/db/testing';
 import {
   createTenantOidcIfAbsent,
   getTenantOidc,
@@ -36,45 +37,49 @@ const OIDC: TenantOidc = {
   groupsClaim: 'memberOf',
 };
 
-/** A fresh memory store, and a read of the one row it holds. */
-function freshStore() {
-  const store = createMemoryDataStore();
-  registerDataStore(store);
-  return () => {
-    const [row] = store.tables.select('oidc_config');
-    return row && { ...row, id: undefined, created_at: undefined };
-  };
-}
+useTestDataStore();
 
-afterAll(() => {
-  resetDataStore();
-});
+/** The record as the registered store holds it. */
+const stored = () => getDataStore().oidcConfig.get();
+
+/** Run `body` with a database of its own registered, dropped after. */
+async function onItsOwn(body: (db: TestDatabase) => Promise<void>): Promise<void> {
+  const db = await createTestDatabase();
+  try {
+    await body(db);
+  } finally {
+    await db.dispose();
+  }
+}
 
 describe('the identity provider record', () => {
   it('is written the same by first-run setup and by an operator', async () => {
-    const first = freshStore();
+    // Two organizations: one set up at first run, one by an operator.
     expect(await createTenantOidcIfAbsent(OIDC)).toEqual({ ok: true, val: true });
+    const first = await stored();
 
-    const later = freshStore();
-    expect((await setTenantOidc(OIDC)).ok).toBe(true);
-    const insertedByOperator = later();
-    // …and an operator replacing an existing record writes the same again.
-    expect((await setTenantOidc(OIDC)).ok).toBe(true);
+    let insertedByOperator: Awaited<ReturnType<typeof stored>> = null;
+    let replacedByOperator: Awaited<ReturnType<typeof stored>> = null;
+    await onItsOwn(async () => {
+      expect((await setTenantOidc(OIDC)).ok).toBe(true);
+      insertedByOperator = await stored();
+      // …and an operator replacing an existing record writes the same again.
+      expect((await setTenantOidc(OIDC)).ok).toBe(true);
+      replacedByOperator = await stored();
+    });
 
-    expect(first()).toEqual(insertedByOperator);
-    expect(later()).toEqual(insertedByOperator);
-    expect(first()?.groups_claim).toBe('memberOf');
-    expect(first()?.client_secret).toBe('sealed:secret-1');
+    expect(first).toEqual(insertedByOperator);
+    expect(replacedByOperator).toEqual(insertedByOperator);
+    expect(first?.groupsClaim).toBe('memberOf');
+    expect(first?.clientSecret).toBe('sealed:secret-1');
   });
 
   it('records no groups claim when the form left it empty', async () => {
-    const row = freshStore();
     await createTenantOidcIfAbsent({ ...OIDC, groupsClaim: '' });
-    expect(row()?.groups_claim).toBeNull();
+    expect((await stored())?.groupsClaim).toBeNull();
   });
 
   it('keeps the first configuration when setup races', async () => {
-    freshStore();
     expect(await createTenantOidcIfAbsent(OIDC)).toEqual({ ok: true, val: true });
     expect(await createTenantOidcIfAbsent({ ...OIDC, issuer: 'https://other.example' })).toEqual({
       ok: true,

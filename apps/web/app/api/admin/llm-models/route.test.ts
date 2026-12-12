@@ -19,7 +19,8 @@ jest.mock('@renkei/agent-llm', () => ({
 import { NextRequest } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { AAD_PURPOSE, aadFor, decryptBoundValue, parseEncryptionKey } from '@renkei/crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, POST } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -39,18 +40,36 @@ interface ModelConfigRow {
   is_default: boolean;
 }
 
-/** A memory data store holding these model rows; `inserted` is what the route added. */
-function fakeDb(seed: ModelConfigRow[]) {
-  const store = createMemoryDataStore();
-  store.tables.seed({ llm_model_configs: seed });
-  registerDataStore(store);
-  const seeded = new Set(seed.map((row) => row.id));
+/** A model row as read back: the settings are whatever was stored. */
+type StoredModelRow = Omit<ModelConfigRow, 'settings'> & { settings: unknown };
+
+const database = useTestDataStore();
+
+/** Every model row, read back through the store in the shape the test seeds. */
+async function storedRows(): Promise<StoredModelRow[]> {
+  const models = await getDataStore().llmModels.list();
+  return models.map((model) => ({
+    id: model.id,
+    label: model.label,
+    provider: model.provider,
+    model: model.model,
+    base_url: model.baseUrl,
+    settings: model.settings,
+    encrypted_secrets: model.encryptedSecrets,
+    enabled: model.enabled,
+    is_default: model.isDefault,
+  }));
+}
+
+/** The test's data store holding these model rows; `inserted()` is what the route added. */
+async function withModels(seed: ModelConfigRow[]) {
+  // Copied into plain objects: an interface is not a seed's row type.
+  await database.seed({ llm_model_configs: seed.map((row) => ({ ...row })) });
+  const before = new Set((await storedRows()).map((row) => row.id));
   return {
-    get rows() {
-      return store.tables.select('llm_model_configs');
-    },
-    get inserted() {
-      return store.tables.select('llm_model_configs', (row) => !seeded.has(row.id));
+    rows: storedRows,
+    async inserted() {
+      return (await storedRows()).filter((row) => !before.has(row.id));
     },
   };
 }
@@ -66,10 +85,6 @@ function reqOf(body: unknown): NextRequest {
   );
 }
 
-afterAll(() => {
-  resetDataStore();
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockCheckAccess.mockResolvedValue({ subject: 'auth0|alice' });
@@ -78,7 +93,7 @@ beforeEach(() => {
 
 describe('POST .../llm-models', () => {
   it('encrypts the typed apiKey and stores it decryptable', async () => {
-    const db = fakeDb([]);
+    const db = await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -90,8 +105,8 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(201);
-    expect(db.inserted).toHaveLength(1);
-    const stored = db.inserted[0]!.encrypted_secrets;
+    expect(await db.inserted()).toHaveLength(1);
+    const stored = (await db.inserted())[0]!.encrypted_secrets;
     expect(stored).not.toBeNull();
     expect(stored).not.toContain('sk-ant-secret');
 
@@ -105,7 +120,7 @@ describe('POST .../llm-models', () => {
   });
 
   it('stores an image generation model by its images API surface, and never as the org default', async () => {
-    const db = fakeDb([]);
+    const db = await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -119,12 +134,12 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(201);
-    expect(db.inserted[0]!.settings).toEqual({ apiSurface: 'images' });
-    expect(db.inserted[0]!.is_default).toBe(false);
+    expect((await db.inserted())[0]!.settings).toEqual({ apiSurface: 'images' });
+    expect((await db.inserted())[0]!.is_default).toBe(false);
   });
 
   it('stores a FLUX model by its flux surface too, and never as the org default', async () => {
-    const db = fakeDb([]);
+    const db = await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -139,15 +154,15 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(201);
-    expect(db.inserted[0]!.settings).toEqual({
+    expect((await db.inserted())[0]!.settings).toEqual({
       apiSurface: 'flux',
       apiVersion: 'preview',
     });
-    expect(db.inserted[0]!.is_default).toBe(false);
+    expect((await db.inserted())[0]!.is_default).toBe(false);
   });
 
   it('still lets a chat model be the default on either chat surface', async () => {
-    const db = fakeDb([]);
+    const db = await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -161,11 +176,11 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(201);
-    expect(db.inserted[0]!.is_default).toBe(true);
+    expect((await db.inserted())[0]!.is_default).toBe(true);
   });
 
   it('refuses the images API surface on a provider with no Images API', async () => {
-    const db = fakeDb([]);
+    const db = await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -178,11 +193,11 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(400);
-    expect(db.inserted).toHaveLength(0);
+    expect(await db.inserted()).toHaveLength(0);
   });
 
   it('rejects a save with neither an apiKey nor a key to reuse', async () => {
-    fakeDb([]);
+    await withModels([]);
     const response = await POST(
       reqOf({ label: 'No key', provider: 'anthropic', model: 'claude-sonnet-5' })
     );
@@ -190,7 +205,7 @@ describe('POST .../llm-models', () => {
   });
 
   it("borrows a sibling row's stored key via apiKeyFromId without retyping it", async () => {
-    const db = fakeDb([
+    const db = await withModels([
       {
         id: '00000000-0000-4000-8000-000000000e01',
         label: 'Existing',
@@ -214,11 +229,11 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(201);
-    expect(db.inserted[0]!.encrypted_secrets).toBe('v1.iv.tag.cipher');
+    expect((await db.inserted())[0]!.encrypted_secrets).toBe('v1.iv.tag.cipher');
   });
 
   it('generalizes to an Azure AI Foundry deployment via base_url on the same provider dialect', async () => {
-    const db = fakeDb([]);
+    const db = await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -232,15 +247,15 @@ describe('POST .../llm-models', () => {
     );
 
     expect(response.status).toBe(201);
-    expect(db.inserted[0]).toMatchObject({
+    expect((await db.inserted())[0]).toMatchObject({
       provider: 'anthropic',
       base_url: 'https://resource.services.ai.azure.com/anthropic',
     });
-    expect(db.inserted[0]!.encrypted_secrets).not.toContain('azure-secret');
+    expect((await db.inserted())[0]!.encrypted_secrets).not.toContain('azure-secret');
   });
 
   it('clears the previous default when the new row is marked default', async () => {
-    const db = fakeDb([
+    const db = await withModels([
       {
         id: '00000000-0000-4000-8000-000000000e02',
         label: 'Old default',
@@ -265,13 +280,13 @@ describe('POST .../llm-models', () => {
     );
 
     expect(
-      db.rows.find((row) => row.id === '00000000-0000-4000-8000-000000000e02')!.is_default
+      (await db.rows()).find((row) => row.id === '00000000-0000-4000-8000-000000000e02')!.is_default
     ).toBe(false);
-    expect(db.rows.find((row) => row.label === 'New default')!.is_default).toBe(true);
+    expect((await db.rows()).find((row) => row.label === 'New default')!.is_default).toBe(true);
   });
 
   it('rejects a duplicate label with 409', async () => {
-    fakeDb([
+    await withModels([
       {
         id: '00000000-0000-4000-8000-000000000e01',
         label: 'Taken',
@@ -294,7 +309,7 @@ describe('POST .../llm-models', () => {
 
 describe('GET .../llm-models', () => {
   it('reports key presence only, never the stored value', async () => {
-    fakeDb([
+    await withModels([
       {
         id: '00000000-0000-4000-8000-000000000e03',
         label: 'Has key',
@@ -330,7 +345,7 @@ describe('GET .../llm-models', () => {
 
 describe('POST then GET: what the form saves is what it opens with again', () => {
   it('round-trips the reasoning effort, counts, surface and data handling as the form sent them', async () => {
-    fakeDb([]);
+    await withModels([]);
 
     const response = await POST(
       reqOf({
@@ -378,7 +393,7 @@ describe('POST then GET: what the form saves is what it opens with again', () =>
   });
 
   it('a model saved with nothing said about data handling stores none, so its row warns', async () => {
-    fakeDb([]);
+    await withModels([]);
 
     const response = await POST(
       reqOf({

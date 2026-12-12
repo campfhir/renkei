@@ -1,6 +1,6 @@
 /**
  * Connecting one Salesforce connector (lib/salesforce-connect-authorize.ts),
- * run for real on the memory store with connectors saved through the
+ * run for real on a test database with connectors saved through the
  * operator's own admin route: the redirect is a PKCE consent request to
  * that org's own My Domain with its own consumer key and Salesforce's
  * fixed scopes, the person's narrowing is recorded on the pending sign-in
@@ -18,7 +18,8 @@ jest.mock('@/lib/access', () => ({
 
 import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { PUT as savePUT } from '../../../admin/connectors/salesforce/route';
 import { PUT as saveAdminPUT } from '../../../admin/connectors/salesforce-admin/route';
 import { GET as adminAuthorize } from '../../../salesforce-admin/[connector]/authorize/route';
@@ -53,16 +54,16 @@ const uat = {
   scopes: 'sf-records-read sf-records-write sf-reports',
 };
 
+useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   await save(savePUT, `${ORIGIN}/api/admin/connectors/salesforce`, uat);
 });
 
-afterEach(() => resetDataStore());
 afterAll(() => {
   delete process.env.RENKEI_CONFIG_CACHE_TTL_MS;
 });

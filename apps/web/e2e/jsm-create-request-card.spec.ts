@@ -29,6 +29,7 @@ import { connectThrough, registerConnector } from './support/connectors';
 import { send } from './support/chat';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat } from './support/tool-cards';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
@@ -134,7 +135,7 @@ test('picking in labels on the card confirms the ids behind them', async ({
   // Out of the box, so Chrome's suggestion popup for it is closed before
   // the next press: a press while it is open only dismisses it.
   await search.blur();
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

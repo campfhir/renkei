@@ -53,6 +53,12 @@ const API_KEY = 'test-worker-key';
 const TARGET = { subject: 'code-project:preview' };
 const STORAGE_KEY = 'tenant-1/hash/ws-preview';
 const TOKEN = 'a'.repeat(43);
+/**
+ * A start waits for its server by looking for the port every quarter of a
+ * second. What the tests wait on is the real server coming up (or the
+ * command exiting), so they look often and answer as soon as it has.
+ */
+const READY_POLL_MS = 10;
 
 /**
  * A server that answers what the proxy must carry: the path and query,
@@ -163,7 +169,7 @@ beforeAll(async () => {
   if (identity) {
     execFileSync('chown', ['-R', `${identity.uid}:${identity.gid}`, dir], { stdio: 'pipe' });
   }
-  manager = new PreviewManager();
+  manager = new PreviewManager({ readyPollMs: READY_POLL_MS });
   server = createSandboxServer({
     apiKeys: [API_KEY],
     workspaces: true,
@@ -488,7 +494,7 @@ describe('a preview', () => {
   });
 
   it('is swept once idle past its lifetime', async () => {
-    const idle = new PreviewManager({ ttlMs: 0 });
+    const idle = new PreviewManager({ ttlMs: 0, readyPollMs: READY_POLL_MS });
     const identity = identityFor(TARGET);
     const started = await idle.start(TARGET, {
       workspace: {

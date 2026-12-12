@@ -12,7 +12,7 @@ jest.mock('@renkei/settings', () => ({
 
 import { createHash } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { MCPToolContext } from './common';
 import {
   claimPendingUploadSlotByOwner,
@@ -32,7 +32,7 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<{
 
 const UPLOAD_ID = '00000000-0000-4000-8000-000000000001';
 
-let store: ReturnType<typeof createMemoryDataStore>;
+const db = useTestDataStore();
 
 /** One slot row, as a minted slot leaves it. */
 function slotRow(extra: Record<string, unknown> = {}) {
@@ -68,14 +68,8 @@ const context = (overrides: Partial<MCPToolContext> = {}): MCPToolContext =>
   }) as unknown as MCPToolContext;
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   mockGetPublicBaseUrl.mockReset();
   mockGetPublicBaseUrl.mockReturnValue('');
-});
-
-afterAll(() => {
-  resetDataStore();
 });
 
 describe('createUploadSlot', () => {
@@ -97,8 +91,8 @@ describe('createUploadSlot', () => {
     expect(slot.instructions).not.toContain(hash);
 
     // The slot answers to the token's hash, and to nothing else.
-    expect(await store.uploadSlots.claim(slot.uploadId, { tokenHash: token })).toBeNull();
-    const claimed = await store.uploadSlots.claim(slot.uploadId, { tokenHash: hash });
+    expect(await db.store.uploadSlots.claim(slot.uploadId, { tokenHash: token })).toBeNull();
+    const claimed = await db.store.uploadSlots.claim(slot.uploadId, { tokenHash: hash });
     expect(claimed).toMatchObject({
       id: slot.uploadId,
       kind: 'jira-attachment',
@@ -144,7 +138,7 @@ describe('createUploadSlot', () => {
       { filename: 'scan.tiff', maxBytes: 100 * 1024 * 1024 }
     );
     if (!slot.ok) throw new Error(slot.error);
-    expect((await store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(5 * 1024 ** 4);
+    expect((await db.store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(5 * 1024 ** 4);
     expect(slot.instructions).toContain('up to 5 TB');
     expect(slot.instructions).toContain('A file over 100 MB goes this way');
   });
@@ -157,7 +151,7 @@ describe('createUploadSlot', () => {
       { filename: 'report.pdf' }
     );
     if (!slot.ok) throw new Error(slot.error);
-    expect((await store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(100 * 1024 * 1024);
+    expect((await db.store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(100 * 1024 * 1024);
     expect(slot.instructions).toContain('up to 100 MB.');
   });
 
@@ -183,7 +177,7 @@ describe('check_file_upload', () => {
   it('a miss, and someone else’s slot, both read as nonexistent', async () => {
     const handler = await statusHandler();
     const missing = await handler({ uploadId: UPLOAD_ID });
-    await store.seed({ upload_slots: [slotRow({ subject: 'someone-else' })] });
+    await db.seed({ upload_slots: [slotRow({ subject: 'someone-else' })] });
     const foreign = await handler({ uploadId: UPLOAD_ID });
 
     for (const result of [missing, foreign]) {
@@ -193,7 +187,7 @@ describe('check_file_upload', () => {
   });
 
   it('reports a completed slot with its destination outcome', async () => {
-    await store.seed({
+    await db.seed({
       upload_slots: [
         slotRow({
           kind: 'jira-attachment',
@@ -213,7 +207,7 @@ describe('check_file_upload', () => {
   });
 
   it('reports a pending slot past its expiry as expired', async () => {
-    await store.seed({ upload_slots: [slotRow({ expires_at: new Date(Date.now() - 60_000) })] });
+    await db.seed({ upload_slots: [slotRow({ expires_at: new Date(Date.now() - 60_000) })] });
     const handler = await statusHandler();
 
     const result = await handler({ uploadId: UPLOAD_ID });
@@ -224,7 +218,7 @@ describe('check_file_upload', () => {
 
 describe('claimPendingUploadSlotByOwner', () => {
   it('claims by subject, once, never by a bearer token', async () => {
-    await store.seed({ upload_slots: [slotRow()] });
+    await db.seed({ upload_slots: [slotRow()] });
 
     const claimed = await claimPendingUploadSlotByOwner(context(), UPLOAD_ID);
 
@@ -239,12 +233,12 @@ describe('claimPendingUploadSlotByOwner', () => {
       content_type: 'application/pdf',
       max_bytes: 1024,
     });
-    expect((await store.uploadSlots.get(UPLOAD_ID))?.status).toBe('completed');
+    expect((await db.store.uploadSlots.get(UPLOAD_ID))?.status).toBe('completed');
     expect((await claimPendingUploadSlotByOwner(context(), UPLOAD_ID)).ok).toBe(false);
   });
 
   it('refuses a foreign, wrong, expired, or already-used id with one message', async () => {
-    await store.seed({
+    await db.seed({
       upload_slots: [slotRow({ subject: 'someone-else' })],
     });
 
@@ -253,11 +247,11 @@ describe('claimPendingUploadSlotByOwner', () => {
     expect(claimed.ok).toBe(false);
     if (claimed.ok) throw new Error('expected a failure');
     expect(claimed.error).toContain('No pending upload');
-    expect((await store.uploadSlots.get(UPLOAD_ID))?.status).toBe('pending');
+    expect((await db.store.uploadSlots.get(UPLOAD_ID))?.status).toBe('pending');
   });
 
   it('refuses without a signed-in subject', async () => {
-    await store.seed({ upload_slots: [slotRow()] });
+    await db.seed({ upload_slots: [slotRow()] });
 
     const claimed = await claimPendingUploadSlotByOwner(context({ subject: undefined }), UPLOAD_ID);
 

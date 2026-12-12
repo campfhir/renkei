@@ -1,5 +1,5 @@
 /**
- * The identity provider CLI's behaviour, on the memory store: a record
+ * The identity provider CLI's behaviour, on a database of its own per test: a record
  * created the way the app creates it, changed the way the terminal asks.
  */
 
@@ -12,7 +12,8 @@ import {
   isBoundEnvelope,
   parseKeyring,
 } from '@renkei/crypto';
-import { createMemoryDataStore, type DataStore } from '@renkei/db';
+import type { DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { UsageError, applyChange, parseArgs, showIdp, summaryLines } from './idp';
 
 function ring() {
@@ -21,9 +22,10 @@ function ring() {
   return parsed.val;
 }
 const keyring = ring();
+const db = useTestDataStore();
 
 async function configured(): Promise<DataStore> {
-  const store = createMemoryDataStore();
+  const store = db.store;
   await store.oidcConfig.save({
     id: '00000000-0000-4000-8000-0000000001dc',
     issuer: 'https://idp.example.com',
@@ -120,7 +122,7 @@ describe('show', () => {
   });
 
   it('is null before first-run setup', async () => {
-    expect(await showIdp(createMemoryDataStore(), keyring)).toBeNull();
+    expect(await showIdp(db.store, keyring)).toBeNull();
   });
 });
 
@@ -190,7 +192,7 @@ describe('set', () => {
   });
 
   it('creates nothing where no provider is configured', async () => {
-    const store = createMemoryDataStore();
+    const store = db.store;
     expect(await applyChange(store, keyring, { clientSecret: 'fresh-secret' })).toEqual({
       ok: false,
       reason: 'not-configured',

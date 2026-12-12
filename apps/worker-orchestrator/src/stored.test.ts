@@ -1,4 +1,4 @@
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   DiskImagePreparer,
   OrchestratorError,
@@ -137,11 +137,11 @@ describe('the orchestrator in force', () => {
   const log = (level: string) => (message: string) => void logs.push(`${level}: ${message}`);
   const logger = { info: log('info'), warn: log('warn'), error: log('error') };
 
+  useTestDataStore();
+
   beforeEach(() => {
     logs.length = 0;
-    registerDataStore(createMemoryDataStore());
   });
-  afterEach(() => resetDataStore());
 
   function host(read: () => Promise<StoredRow | null>) {
     return new OrchestratorHost({ read, masterKey: 'master', logger, deps: deps() });
@@ -323,8 +323,7 @@ describe('the disk image for this build', () => {
     expect(ready()).toBe(true);
   }
 
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('is built from the sandbox image at this commit before any sandbox is made, and callers are told it is starting', async () => {
     const group = imageGroup();

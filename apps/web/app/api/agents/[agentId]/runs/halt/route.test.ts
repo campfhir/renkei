@@ -9,7 +9,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/agents/access-grants', () => ({ resolveAgentAccess: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -45,9 +46,10 @@ function run(n: number, status: string, ageMs: number, agentId = AGENT) {
   };
 }
 
+const db = useTestDataStore();
+
 async function seed() {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     agents: [
       { id: AGENT, owner_subject: 'alice', name: 'Triage', instructions: 'Go.', tools: [] },
       { id: OTHER_AGENT, owner_subject: 'alice', name: 'Other', instructions: 'Go.', tools: [] },
@@ -62,7 +64,6 @@ async function seed() {
       run(7, 'queued', 5 * 24 * HOUR, OTHER_AGENT), // another agent's
     ],
   });
-  registerDataStore(store);
 }
 
 function post(body?: unknown) {
@@ -86,7 +87,6 @@ beforeEach(async () => {
   mockResolveAgentAccess.mockResolvedValue({ ownerSubject: 'alice', viewerIsOwner: true });
   await seed();
 });
-afterEach(() => resetDataStore());
 
 describe('halting stuck runs', () => {
   it('with no run named, halts every stuck run of the bot and nothing else', async () => {

@@ -5,7 +5,7 @@
  * (lib/chat/subagent-runs.ts, migration 118) names the model that
  * actually answered, by the config's label, with where its time went.
  *
- * All of it runs for real on the in-memory app: the project and chat are
+ * All of it runs for real on the suite's app: the project and chat are
  * the test's own person's (e2e/support/code-host.ts), the org's two models
  * are the stand-in (e2e/llm-stub.mjs) under two labels, and the stand-in
  * calls the tools the prompt scripts — the orchestrator `code_delegate`
@@ -27,6 +27,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, toolStep, releaseStub, removeModel, scripted } from './support/stub-model';
 import { settled, startTurn } from './support/chat';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The stand-in models are staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -55,7 +56,7 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
   test.setTimeout(180_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const shot = (name: string) =>
-    page.screenshot({
+    reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',
@@ -152,7 +153,7 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const hold = `subagent-stop-${tag}`;
   const shot = (name: string) =>
-    page.screenshot({
+    reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

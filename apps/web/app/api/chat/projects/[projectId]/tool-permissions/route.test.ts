@@ -1,6 +1,6 @@
 /**
  * A project's tool settings for its chats (GET/PUT
- * /api/chat/projects/:projectId/tool-permissions), on the memory store:
+ * /api/chat/projects/:projectId/tool-permissions), on a test database:
  * an editor sets Allow and Ask and clears them; a locked tool cannot be
  * allowed; someone without the project finds nothing.
  */
@@ -10,7 +10,8 @@ jest.mock('@/lib/chat/permission-catalog', () => ({ listChatToolGroups: async ()
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { GET, PUT } from './route';
 
@@ -20,15 +21,15 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 
 let me: string;
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   me = `alice-${randomUUID()}`;
   mockGetSession.mockImplementation(async () => ({ subject: me, roles: ['renkei-user'] }));
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

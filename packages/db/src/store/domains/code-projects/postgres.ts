@@ -448,7 +448,7 @@ export function postgresCodeProjects(db: () => Kysely<DB>): CodeProjectStore {
   };
 }
 
-/** An event row as the chat's tools read it (both stores). */
+/** An event row as the chat's tools read it. */
 export function prEventFromRow(row: {
   id: string;
   kind: string;

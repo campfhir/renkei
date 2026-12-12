@@ -76,6 +76,7 @@ import { registerOutlookTools } from './index';
 // to serve a fake grant, so the real resolution path is exercised the same
 // way the rest of this suite's fetch mocking is.
 import { oauthGraphAuth } from '../graph/graph-auth';
+import { settle } from '@/lib/test-support/fake-clock';
 
 type ToolResult = { content: { type: string; text?: string }[]; isError?: boolean };
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
@@ -131,6 +132,14 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
+// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
 async function bulkSearch(args: Record<string, unknown>): Promise<ToolResult> {
   const registered = new Map<string, ToolHandler>();
   const server = {
@@ -152,7 +161,7 @@ async function bulkSearch(args: Record<string, unknown>): Promise<ToolResult> {
 
   const handler = registered.get('outlook_bulk_search_messages');
   if (!handler) throw new Error('outlook_bulk_search_messages was not registered');
-  return handler(args);
+  return settle(handler(args));
 }
 
 /** The $filter clause of the first Graph call, decoded. */

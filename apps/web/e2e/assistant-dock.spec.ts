@@ -27,13 +27,14 @@ import {
   assignEnvironments,
   pipelineTab,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const EDGE = 16;
 const CTA = 56;
 const GAP = 12;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

@@ -21,6 +21,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
 import { createCodeProject, setUpCode } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -31,7 +32,7 @@ const PAGE_SIZE = 10;
 const nameOf = (n: number) => `notes-${String(n).padStart(2, '0')}.md`;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

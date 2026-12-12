@@ -13,7 +13,8 @@
 jest.mock('./deployment-changes', () => ({ raiseChange: jest.fn(async () => true) }));
 
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload } from 'jose';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { readReportBody, recordDeploymentReport } from './deployment-reports';
 import type { KeysFor } from './oidc';
@@ -114,12 +115,12 @@ const report = async (bearer: string | null, sent: unknown, at = NOW) =>
     keysFor,
   });
 
+useTestDataStore();
+
 beforeEach(() => {
   asked = [];
   raiseChange.mockClear();
-  registerDataStore(createMemoryDataStore());
 });
-afterEach(() => resetDataStore());
 
 describe('a GitHub job’s report', () => {
   const claims = {

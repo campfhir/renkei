@@ -5,13 +5,13 @@
  * drawn on the project page and at phone width.
  *
  * The project is the test's own person's, a GitHub one: they connect
- * GitHub through the real connect flow (the in-memory app's fake OAuth,
+ * GitHub through the real connect flow (the suite's fake OAuth,
  * e2e/support/code-host.ts) and create the project and its chat through
  * the routes the UI calls.
  *
  * The cards' data is Jira's and GitHub's, fetched server-side by
- * …/chats/[chatId]/issues (Jira at api.atlassian.com, which has no
- * stand-in), so — as project-pulls-commits.spec.ts does for its
+ * …/chats/[chatId]/issues (Jira's stand-in in the sandbox stub reads no
+ * issues), so — as project-pulls-commits.spec.ts does for its
  * GitHub-backed routes — the browser's request to that route is answered
  * with page.route.
  *
@@ -32,6 +32,7 @@ import {
   createCodeProject,
   prepareCodeHost,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
@@ -59,7 +60,7 @@ async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

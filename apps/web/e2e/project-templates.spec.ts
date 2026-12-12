@@ -7,7 +7,8 @@
  * delete. Bitbucket is the stub in sandbox-stub.mjs, connected through the
  * real connect flow (e2e/support/code-host.ts). The catalog is the
  * organization's: the spec's own template is tagged and deleted again.
- * Screenshots land under test-results/screens/<project>/project-templates-*.png.
+ * Screenshots, in a review run (`E2E_SCREENS`), land under
+ * test-results/screens/<project>/project-templates-*.png.
  *
  * The rules moved out: picking a template filling Instructions (and the
  * text staying editable), what the form sends and when Save is allowed
@@ -21,15 +22,16 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { connectBitbucket, prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The catalog's admin page is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 /**
- * What migration 114 seeds for a real organization. The in-memory store
- * starts from the schema alone, so an operator adds them through the
- * catalog's own route when they are missing (and they stay, as the
- * migration's rows would).
+ * What migration 114 seeds for a real organization. The suite's
+ * database is migrated, so they are there; an operator adds any that are
+ * missing through the catalog's own route (one an earlier test renamed
+ * or removed), and they stay, as the migration's rows would.
  */
 const SEED_TEMPLATES = [
   {
@@ -70,7 +72,7 @@ test.describe('code project templates', () => {
   test('picker on the new-project form, and the admin catalog', async ({ page }, testInfo) => {
     const customTemplateName = `Playwright screenshot template (${testInfo.project.name}-${randomUUID().slice(0, 6)})`;
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

@@ -31,8 +31,8 @@ export interface JiraChangeRecord {
 
 /**
  * The change requests' lifecycle. "Now" is the store's clock (Postgres's
- * NOW(), the process's in memory): a pending request past `expiresAt` is
- * never claimed, queued or counted. Every conditional write answers whether
+ * NOW()): a pending request past `expiresAt` is never claimed, queued or
+ * counted. Every conditional write answers whether
  * it changed a row, which is how two racing clicks or sweeps tell who won.
  * Ids are the caller's to validate (a malformed one is refused, 22P02).
  */

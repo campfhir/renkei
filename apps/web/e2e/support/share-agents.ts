@@ -14,7 +14,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext } from '@playwright/test';
-import { MEMORY_BASE_URL } from '../constants';
+import { APP_BASE_URL } from '../constants';
 import { createPerson, type Person } from './person';
 
 export interface SharedAgent {
@@ -29,7 +29,7 @@ async function feedOf(
   request: APIRequestContext,
   person: Pick<Person, 'headers'>
 ): Promise<{ id: string; headline: string }[]> {
-  const response = await request.get(`${MEMORY_BASE_URL}/api/notifications?limit=100`, {
+  const response = await request.get(`${APP_BASE_URL}/api/notifications?limit=100`, {
     headers: person.headers,
   });
   const body: unknown = await response.json();
@@ -61,13 +61,13 @@ export async function shareAgentsWith(
   const shared: { agentId: string; headline: string }[] = [];
   for (const given of agentNames) {
     const name = `${given} (${randomUUID().slice(0, 6)})`;
-    const created = await request.post(`${MEMORY_BASE_URL}/api/agents`, {
+    const created = await request.post(`${APP_BASE_URL}/api/agents`, {
       headers: sharer.headers,
       data: { name, instructions: 'Shared with a colleague.', tools: [], triggers: [] },
     });
     expect(created.status(), await created.text()).toBe(201);
     const { agentId } = await created.json();
-    const granted = await request.post(`${MEMORY_BASE_URL}/api/agents/${agentId}/access`, {
+    const granted = await request.post(`${APP_BASE_URL}/api/agents/${agentId}/access`, {
       headers: sharer.headers,
       // To manage it: the person opens the bot's own page from the notification.
       data: { granteeSubject: grantee.subject, access: 'manage' },

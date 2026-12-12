@@ -8,7 +8,8 @@ jest.mock('@/lib/tenant-operations', () => ({ getTenantOidc: jest.fn() }));
 jest.mock('@/lib/safe-fetch', () => ({ safeFetch: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 import { resetInboundLimits } from '@/lib/inbound-rate-limit';
 import { GET } from './route';
 
@@ -28,17 +29,15 @@ describe('GET /api/auth/oidc/login throttle', () => {
   beforeEach(() => {
     resetInboundLimits();
     created = [];
-    const store = createMemoryDataStore();
-    registerDataStore({
-      ...store,
-      pendingSignins: {
-        ...store.pendingSignins,
-        create: (pending) => {
-          created.push(pending.state);
-          return store.pendingSignins.create(pending);
+    registerDataStore(
+      fakeDataStore({
+        pendingSignins: {
+          create: async (pending) => {
+            created.push(pending.state);
+          },
         },
-      },
-    });
+      })
+    );
     mockGetTenantOidc.mockReset().mockResolvedValue({
       ok: true,
       val: { issuer: 'https://idp.example', clientId: 'renkei', clientSecret: 's' },

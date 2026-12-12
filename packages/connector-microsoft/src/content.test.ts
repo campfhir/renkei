@@ -25,6 +25,34 @@ function fakeAuth() {
   return Object.assign(send, { grantKey: 'grant-1' });
 }
 
+/**
+ * Graph calls and CDN fetches go through process-wide rate limiters
+ * (fetch.ts, content.ts) whose token buckets refill on the clock: past
+ * their burst, every download here would wait real time. The file runs on Jest's fake timers instead, and
+ * `settle` moves the fake clock from one timer to the next until a call is
+ * done, so the limiters still pace the calls, only not in real time.
+ */
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+async function settle<T>(work: Promise<T>): Promise<T> {
+  let done = false;
+  work.then(
+    () => {
+      done = true;
+    },
+    () => {
+      done = true;
+    }
+  );
+  while (!done) await jest.advanceTimersToNextTimerAsync();
+  return work;
+}
+
 const item = (over: Record<string, unknown> = {}) => ({
   id: 'item-1',
   name: 'report.pdf',
@@ -47,7 +75,7 @@ describe('graphDownload', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(bytesResponse(new Uint8Array([1, 2, 3])));
 
-    const result = await graphDownload(auth, 'drive-1', 'item-1');
+    const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
     expect(result.ok).toBe(true);
 
     expect(auth).toHaveBeenCalledTimes(1);
@@ -65,7 +93,7 @@ describe('graphDownload', () => {
     const auth = fakeAuth().mockResolvedValueOnce(jsonResponse(200, item({ cTag: 'ctag-v3' })));
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(bytesResponse(new Uint8Array([9])));
 
-    const result = await graphDownload(auth, 'drive-1', 'item-1');
+    const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
     // Persisting a stale cTag would mean skipping a version never indexed.
     expect(result.ok && result.val.item.cTag).toBe('ctag-v3');
   });
@@ -76,7 +104,7 @@ describe('graphDownload', () => {
     );
     const cdn = jest.spyOn(globalThis, 'fetch');
 
-    const result = await graphDownload(auth, 'drive-1', 'item-1');
+    const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('CONTENT_TOO_LARGE');
@@ -89,7 +117,7 @@ describe('graphDownload', () => {
     const auth = fakeAuth().mockResolvedValueOnce(jsonResponse(200, item({ size: 4 })));
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(bytesResponse(new Uint8Array(64)));
 
-    const result = await graphDownload(auth, 'drive-1', 'item-1', { maxBytes: 8 });
+    const result = await settle(graphDownload(auth, 'drive-1', 'item-1', { maxBytes: 8 }));
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('CONTENT_TOO_LARGE');
@@ -105,7 +133,7 @@ describe('graphDownload', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(bytesResponse(new Uint8Array([7, 7])));
 
-    const result = await graphDownload(auth, 'drive-1', 'item-1');
+    const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
 
     expect(result.ok && Array.from(result.val.bytes)).toEqual([7, 7]);
     // The /content request rides the grant, asks for the 3xx back untouched…
@@ -122,7 +150,7 @@ describe('graphDownload', () => {
   it('propagates a metadata failure with its status on cause', async () => {
     const auth = fakeAuth().mockResolvedValueOnce(jsonResponse(404, {}));
 
-    const result = await graphDownload(auth, 'drive-1', 'gone');
+    const result = await settle(graphDownload(auth, 'drive-1', 'gone'));
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.cause).toBe(404);

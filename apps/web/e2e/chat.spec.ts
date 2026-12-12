@@ -17,6 +17,7 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -67,8 +68,8 @@ const FENCE_PROMPT = [
   '```',
 ].join('\n');
 
-function shot(page: Page, testInfo: TestInfo, name: string): Promise<Buffer> {
-  return page.screenshot({
+function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  return reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

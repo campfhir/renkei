@@ -1,5 +1,5 @@
 /**
- * The bots page's top, end to end on the in-memory app: a bot whose task
+ * The bots page's top, end to end on the suite's app: a bot whose task
  * is parked on a question shows in the "Waiting for you" strip and under
  * "Working now", a bot that never worked is on neither and its card says
  * Free, and the strip's link opens that bot's tasks filtered to the

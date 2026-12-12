@@ -1,6 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryLlmModels } from './memory';
 import { postgresLlmModels } from './postgres';
 
-export const llmModels = defineDomain({ postgres: postgresLlmModels, memory: memoryLlmModels });
+export const llmModels = defineDomain({ postgres: postgresLlmModels });
 export type * from './types';

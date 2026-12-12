@@ -1,7 +1,7 @@
 /**
  * The chat composer's attachment staging, in a browser: chips, the counter
- * chip, the mass-upload warning and the file list as they look (screenshots,
- * on a desktop and a phone, fitting the phone's width), and one real pass —
+ * chip, the mass-upload warning and the file list as they look (screenshots
+ * in a review run, on a desktop and a phone, fitting the phone's width), and one real pass —
  * files chosen, the warning confirmed, every file reaching the upload route
  * and the scanned ones the OCR route, the list opened and closed with
  * Escape. The upload and OCR routes are answered at the browser edge
@@ -24,6 +24,7 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createChat } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -110,7 +111,7 @@ function pdfs(count: number, scanned = 0, prefix = 'applicant') {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

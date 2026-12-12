@@ -14,6 +14,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -77,7 +78,7 @@ test('app menu: version is pinned to the foot and the chat list scrolls on its o
     expect(footerAfter?.y).toBeCloseTo(footerBox.y, 0);
     expect(workspaceAfter?.y).toBeCloseTo(workspaceBefore?.y ?? Number.NaN, 0);
 
-    await page.screenshot({
+    await reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

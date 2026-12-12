@@ -12,6 +12,7 @@ export {
   listOf,
   rec,
   str,
+  ATLASSIAN_API_BASE_URL,
   ATLASSIAN_GATEWAY,
   type AtlassianCall,
   type AtlassianProduct,

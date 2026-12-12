@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { connectBitbucket, createCodeProject, prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
@@ -71,7 +72,7 @@ test.describe('Code project services', () => {
     page,
   }, testInfo) => {
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

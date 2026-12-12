@@ -4,13 +4,12 @@ import type { DataStore } from '../../types';
 const id = (n: number) => `00000000-0000-4000-8000-d${String(n).padStart(11, '0')}`;
 const DAY_MS = 86_400_000;
 /**
- * Calendar buckets are relative to today, so these fixtures are too: one
- * instant taken when the module loads, and rows that many days before it.
- * (A run that straddles UTC midnight could see the two stores cut on
- * different days; the suite takes seconds.)
+ * The moment every read here is made at: a Wednesday in the middle of May,
+ * so this week, month, quarter and year each start on a different day.
+ * Rows sit whole days (and a millisecond more) before it.
  */
-const NOW = Date.now();
-const daysAgo = (days: number, minutes = 0) => new Date(NOW - days * DAY_MS - minutes * 60_000);
+const NOW = new Date('2026-05-20T15:30:00.000Z');
+const daysAgo = (days: number, ms = 0) => new Date(NOW.getTime() - days * DAY_MS - ms);
 
 const agents = [
   { id: id(1), owner_subject: 'ann', name: 'beta' },
@@ -84,8 +83,15 @@ const tools = {
     tool(27, 1, 'calendar_list', 90, 2, 'denied'),
     tool(28, 1, 'old_tool', 10, 60),
     tool(29, 3, 'jira_search', 1, 0),
+    // The 30-day window's first instant is in it; a millisecond before is not.
+    tool(30, 1, 'edge_tool', 5, 30),
+    { ...tool(31, 1, 'edge_tool', 5, 30), started_at: daysAgo(30, 1), ended_at: daysAgo(30, 1) },
   ],
-  llm_calls: ledger.llm_calls,
+  llm_calls: [
+    ...ledger.llm_calls,
+    call(19, 2, 30, { input: 1_000_000, output: 0 }),
+    { ...call(20, 2, 30, { input: 2_000_000, output: 0 }), created_at: daysAgo(30, 1) },
+  ],
 };
 
 function log(n: number, agent: number, daysBack: number, status: string) {
@@ -98,6 +104,57 @@ function log(n: number, agent: number, daysBack: number, status: string) {
     created_at: daysAgo(daysBack),
   };
 }
+
+/** A millisecond either side of where each UTC calendar bucket starts, at NOW. */
+const calendarEdges = [
+  '2025-12-31T23:59:59.999Z', // last year: all time only
+  '2026-01-01T00:00:00.000Z', // the year's first instant
+  '2026-03-31T23:59:59.999Z', // the year, last quarter
+  '2026-04-01T00:00:00.000Z', // the quarter's first instant
+  '2026-04-30T23:59:59.999Z', // the quarter, last month
+  '2026-05-01T00:00:00.000Z', // the month's first instant
+  '2026-05-17T23:59:59.999Z', // the month, last week (a Sunday)
+  '2026-05-18T00:00:00.000Z', // the week's first instant (Monday)
+  '2026-05-18T23:59:59.999Z', // the week, the day before yesterday
+  '2026-05-19T00:00:00.000Z', // yesterday's first instant
+  '2026-05-19T23:59:59.999Z', // yesterday's last
+  '2026-05-20T00:00:00.000Z', // today's first instant
+  '2026-05-20T16:30:00.000Z', // today, an hour after NOW
+].map((at) => new Date(at));
+
+/**
+ * One row at each calendar edge, the k-th spending 2^k input tokens, so a
+ * bucket's sum names the rows in it.
+ */
+const edgeLedger = {
+  agents,
+  llm_calls: calendarEdges.map((at, k) => ({
+    ...call(100 + k, 1, 0, { input: 2 ** k, output: 0 }),
+    created_at: at,
+  })),
+};
+
+/**
+ * A millisecond either side of local midnight in New York (UTC-4 in May)
+ * and Kolkata (UTC+5:30), on the two days a two-day trend covers; the
+ * k-th row spends 2^k input tokens.
+ */
+const zoneEdges = {
+  agents,
+  llm_calls: [
+    '2026-05-18T18:29:59.999Z', // Kolkata 18 May 23:59; New York 18 May
+    '2026-05-18T18:30:00.000Z', // Kolkata 19 May 00:00; New York 18 May
+    '2026-05-19T03:59:59.999Z', // New York 18 May 23:59; Kolkata 19 May
+    '2026-05-19T04:00:00.000Z', // New York 19 May 00:00; Kolkata 19 May
+    '2026-05-19T18:29:59.999Z', // Kolkata 19 May 23:59; New York 19 May
+    '2026-05-19T18:30:00.000Z', // Kolkata 20 May 00:00; New York 19 May
+    '2026-05-20T03:59:59.999Z', // New York 19 May 23:59; Kolkata 20 May
+    '2026-05-20T04:00:00.000Z', // New York 20 May 00:00; Kolkata 20 May
+  ].map((at, k) => ({
+    ...call(200 + k, 1, 0, { input: 2 ** k, output: 0 }),
+    created_at: new Date(at),
+  })),
+};
 
 const runLog = {
   agents,
@@ -118,27 +175,33 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
     name: 'one agent, several summed, everyone, and none',
     fixture: ledger,
     run: async (store) => [
-      await store.agentUsage.tokenBuckets([id(1)]),
-      await store.agentUsage.tokenBuckets([id(1), id(2)]),
-      await store.agentUsage.tokenBuckets(null),
-      await store.agentUsage.tokenBuckets([]),
-      await store.agentUsage.tokenBuckets([id(9)]),
+      await store.agentUsage.tokenBuckets([id(1)], NOW),
+      await store.agentUsage.tokenBuckets([id(1), id(2)], NOW),
+      await store.agentUsage.tokenBuckets(null, NOW),
+      await store.agentUsage.tokenBuckets([], NOW),
+      await store.agentUsage.tokenBuckets([id(9)], NOW),
     ],
+  },
+  {
+    method: 'agentUsage.tokenBuckets',
+    name: 'each UTC bucket starts on its first instant: today, yesterday, Monday, the 1st',
+    fixture: edgeLedger,
+    run: async (store) => (await store.agentUsage.tokenBuckets([id(1)], NOW)).input,
   },
   {
     method: 'agentUsage.tokenBucketsByAgent',
     name: 'every agent with ledger rows, by id; chat spend left out',
     fixture: ledger,
-    run: async (store) => store.agentUsage.tokenBucketsByAgent(),
+    run: async (store) => store.agentUsage.tokenBucketsByAgent(NOW),
   },
   {
     method: 'agentUsage.tokenBucketsByModel',
     name: 'largest spend first, the unrecorded model as one row',
     fixture: ledger,
     run: async (store) => [
-      await store.agentUsage.tokenBucketsByModel([id(1)]),
-      await store.agentUsage.tokenBucketsByModel(null),
-      await store.agentUsage.tokenBucketsByModel([]),
+      await store.agentUsage.tokenBucketsByModel([id(1)], NOW),
+      await store.agentUsage.tokenBucketsByModel(null, NOW),
+      await store.agentUsage.tokenBucketsByModel([], NOW),
     ],
   },
   {
@@ -155,17 +218,20 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
       ],
     },
     run: async (store) =>
-      (await store.agentUsage.tokenBucketsByModel([id(1)])).map((row) => [row.provider, row.model]),
+      (await store.agentUsage.tokenBucketsByModel([id(1)], NOW)).map((row) => [
+        row.provider,
+        row.model,
+      ]),
   },
   {
     method: 'agentUsage.toolUsage',
     name: 'per tool in the window, most calls first, percentiles',
     fixture: tools,
     run: async (store) => [
-      await store.agentUsage.toolUsage([id(1)], 30),
-      await store.agentUsage.toolUsage([id(1), id(2)], 30),
-      await store.agentUsage.toolUsage([id(1)], 90),
-      await store.agentUsage.toolUsage([], 30),
+      await store.agentUsage.toolUsage([id(1)], 30, NOW),
+      await store.agentUsage.toolUsage([id(1), id(2)], 30, NOW),
+      await store.agentUsage.toolUsage([id(1)], 90, NOW),
+      await store.agentUsage.toolUsage([], 30, NOW),
     ],
   },
   {
@@ -173,9 +239,9 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
     name: 'per agent by name, zero when idle; one owner or everyone',
     fixture: tools,
     run: async (store) => [
-      await store.agentUsage.usageSummaries('ann', 30),
-      await store.agentUsage.usageSummaries(null, 7),
-      await store.agentUsage.usageSummaries('nobody', 30),
+      await store.agentUsage.usageSummaries('ann', 30, NOW),
+      await store.agentUsage.usageSummaries(null, 7, NOW),
+      await store.agentUsage.usageSummaries('nobody', 30, NOW),
     ],
   },
   {
@@ -183,13 +249,20 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
     name: 'per day in the zone, from the window start',
     fixture: ledger,
     run: async (store) => [
-      (await store.agentUsage.tokenTrend([id(1)], 30, 'UTC')).length,
-      (await store.agentUsage.tokenTrend([id(1), id(2)], 3, 'UTC')).map((p) => [
-        p.inputTokens,
-        p.outputTokens,
-      ]),
-      (await store.agentUsage.tokenTrend([id(1)], 1, 'America/Los_Angeles')).length <= 2,
-      await store.agentUsage.tokenTrend([], 30, 'UTC'),
+      await store.agentUsage.tokenTrend([id(1)], 30, 'UTC', NOW),
+      await store.agentUsage.tokenTrend([id(1), id(2)], 3, 'UTC', NOW),
+      await store.agentUsage.tokenTrend([id(1)], 1, 'America/Los_Angeles', NOW),
+      await store.agentUsage.tokenTrend([], 30, 'UTC', NOW),
+    ],
+  },
+  {
+    method: 'agentUsage.tokenTrend',
+    name: "each zone's days start at its own midnight, the window at the first one",
+    fixture: zoneEdges,
+    run: async (store) => [
+      await store.agentUsage.tokenTrend([id(1)], 2, 'America/New_York', NOW),
+      await store.agentUsage.tokenTrend([id(1)], 2, 'Asia/Kolkata', NOW),
+      await store.agentUsage.tokenTrend([id(1)], 2, 'UTC', NOW),
     ],
   },
   {
@@ -215,20 +288,32 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
     name: "one agent's run buckets and the org's runs today",
     fixture: runLog,
     run: async (store) => [
-      await store.agentUsage.invocationCounts(id(1)),
-      await store.agentUsage.invocationCounts(id(3)),
+      await store.agentUsage.invocationCounts(id(1), NOW),
+      await store.agentUsage.invocationCounts(id(3), NOW),
     ],
   },
   {
     method: 'agentUsage.runLogBuckets',
     name: 'totals and per agent, failures apart',
     fixture: runLog,
-    run: async (store) => store.agentUsage.runLogBuckets(),
+    run: async (store) => store.agentUsage.runLogBuckets(NOW),
   },
   {
     method: 'agentUsage.runLogBuckets',
     name: 'an empty log is all zeros',
-    run: async (store) => store.agentUsage.runLogBuckets(),
+    run: async (store) => store.agentUsage.runLogBuckets(NOW),
+  },
+  {
+    method: 'agentUsage.invocationCounts',
+    name: "the org's runs today start at UTC midnight",
+    fixture: {
+      agents,
+      agent_run_log: calendarEdges.map((at, k) => ({
+        ...log(100 + k, 1, 0, k % 2 === 0 ? 'succeeded' : 'failed'),
+        created_at: at,
+      })),
+    },
+    run: async (store) => store.agentUsage.invocationCounts(id(1), NOW),
   },
   {
     method: 'agentUsage.pruneLedgersBefore',
@@ -312,7 +397,7 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
     run: async (store) => {
       const cutoff = new Date('2025-03-01T00:00:00.000Z');
       const first = await store.agentUsage.pruneLedgersBefore(cutoff, 1);
-      const runsLeft = (await store.agentUsage.runLogBuckets()).byAgent.map((a) => a.agentId);
+      const runsLeft = (await store.agentUsage.runLogBuckets(NOW)).byAgent.map((a) => a.agentId);
       const second = await store.agentUsage.pruneLedgersBefore(cutoff, 2);
       const third = await store.agentUsage.pruneLedgersBefore(cutoff, 2);
       return [first, runsLeft, second, third];

@@ -31,7 +31,7 @@
  *   request in words has nothing to approve, 409; withdraw and decline):
  *   app/api/salesforce-admin/changes/[changeId]/apply/route.test.ts.
  *
- * Connects are the in-memory app's fake OAuth
+ * Connects are the suite's fake OAuth
  * (packages/provider-grants/src/fake-oauth.ts): the consent answers at
  * once with a code, and the callback stores the grant as production does.
  *
@@ -48,7 +48,8 @@
  * Connector configs are organization-wide: the `salesforce-admin` row is
  * this spec's alone on the server, its two orgs are removed again through
  * the route's own DELETE ?key= before and after, and the flow runs once, in
- * desktop-light, with the dark theme as an `emulateMedia` screenshot. The
+ * desktop-light, with the dark theme as an `emulateMedia` screenshot in a
+ * review run (`E2E_SCREENS`). The
  * empty list it starts from is the config's GET answered empty at the
  * browser edge.
  *
@@ -63,6 +64,7 @@ import { addConnectors, connectThrough, showDetails } from './support/connectors
 import { createPerson, signIn } from './support/person';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -73,7 +75,7 @@ const CONFIG = '/api/admin/connectors/salesforce-admin';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -191,9 +193,11 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
   await expect(uat.getByText('Connected', { exact: true })).toBeVisible();
   await expect(production.getByText('Not connected')).toBeVisible();
   await shot(page, testInfo, 'salesforce-admin-02-cards');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await shot(page, testInfo, 'salesforce-admin-02-cards-dark');
-  await page.emulateMedia({ colorScheme: 'light' });
+  if (SCREENS) {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot(page, testInfo, 'salesforce-admin-02-cards-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
 
   // Mobile: a resized Chromium viewport.
   await page.setViewportSize(MOBILE_VIEWPORT);
@@ -264,7 +268,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
     await expect(askerPage.getByRole('heading', { name: 'Waiting for an operator' })).toBeVisible();
     const own = askerPage.getByRole('main').getByTestId('changes-waiting').getByRole('link');
     await expect(own).toHaveCount(1);
-    await askerPage.screenshot({
+    await reviewShot(askerPage, {
       path: path.join(
         RESULTS,
         'screens',
@@ -287,7 +291,7 @@ test('salesforce admin: per-org connectors, connect, and a change asked for in w
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       )
     ).toBeLessThanOrEqual(0);
-    await askerPage.screenshot({
+    await reviewShot(askerPage, {
       path: path.join(
         RESULTS,
         'screens',

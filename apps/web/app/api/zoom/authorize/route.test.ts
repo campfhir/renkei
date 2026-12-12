@@ -2,7 +2,7 @@
  * GET /api/zoom/authorize — where the Zoom card's Connect link goes. The
  * person may narrow the org's ceiling, never widen it; the narrowed
  * selection plus the scope that identifies them is what Zoom is asked for
- * and what the pending row records for the callback. On the memory store.
+ * and what the pending row records for the callback. On a test database.
  * (The card's link itself is scope-connect-panel.model.test.ts's; the
  * browser walk through the fake consent is e2e/connectors.spec.ts's.)
  */
@@ -12,7 +12,8 @@ jest.mock('@/lib/get-origin', () => ({ getOrigin: jest.fn() }));
 jest.mock('@/lib/zoom-app', () => ({ ZOOM_CONNECTOR: 'zoom', getZoomApp: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET } from './route';
 import { connectStateCookieName } from '@/lib/connect-flow-binding';
 
@@ -39,9 +40,10 @@ async function pendingFor(location: string) {
   return getDataStore().pendingSignins.findByState(state ?? '');
 }
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   mockOrigin.mockResolvedValue({ ok: true, val: 'http://test.local' });
   mockZoomApp.mockResolvedValue({
@@ -52,8 +54,6 @@ beforeEach(() => {
     redirectUri: 'http://test.local/api/oauth/callback',
   });
 });
-
-afterEach(() => resetDataStore());
 
 describe('GET /api/zoom/authorize', () => {
   it('refuses someone not signed in', async () => {

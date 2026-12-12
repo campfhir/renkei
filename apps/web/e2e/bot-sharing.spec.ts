@@ -20,7 +20,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { createAgent } from './support/agents';
 import { createChat } from './support/chat';
 import { createPerson, signIn } from './support/person';
@@ -45,7 +45,7 @@ test('a bot shared to be asked: the owner shares it, the other person asks, and 
   });
   const ownerContext = await browser.newContext({
     reducedMotion: 'reduce',
-    baseURL: MEMORY_BASE_URL,
+    baseURL: APP_BASE_URL,
   });
   await signIn(ownerContext, owner);
   const ownerPage = await ownerContext.newPage();

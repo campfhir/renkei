@@ -23,7 +23,8 @@ import {
   encrypt,
   parseEncryptionKey,
 } from '@renkei/crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   getChatModelPrefs,
   getCodeModelPrefs,
@@ -50,17 +51,34 @@ interface ModelConfigRow {
   is_default: boolean;
 }
 
+/** A model row as read back: the settings are whatever was stored. */
+type StoredModelRow = Omit<ModelConfigRow, 'settings'> & { settings: unknown };
+
 const ROW_1 = '00000000-0000-4000-8000-000000000f01';
 const ROW_2 = '00000000-0000-4000-8000-000000000f02';
 
-/** A memory data store holding these model rows, `rows` read back in id order. */
-function fakeDb(seed: ModelConfigRow[]) {
-  const store = createMemoryDataStore();
-  store.tables.seed({ llm_model_configs: seed });
-  registerDataStore(store);
+const database = useTestDataStore();
+
+/** The test's data store holding these model rows, `rows()` read back in id order. */
+async function withModels(seed: ModelConfigRow[]) {
+  // Copied into plain objects: an interface is not a seed's row type.
+  await database.seed({ llm_model_configs: seed.map((row) => ({ ...row })) });
   return {
-    get rows() {
-      return store.tables.select('llm_model_configs').sort((a, b) => a.id.localeCompare(b.id));
+    async rows(): Promise<StoredModelRow[]> {
+      const models = await getDataStore().llmModels.list();
+      return models
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((model) => ({
+          id: model.id,
+          label: model.label,
+          provider: model.provider,
+          model: model.model,
+          base_url: model.baseUrl,
+          settings: model.settings,
+          encrypted_secrets: model.encryptedSecrets,
+          enabled: model.enabled,
+          is_default: model.isDefault,
+        }));
     },
   };
 }
@@ -89,10 +107,6 @@ const baseRow: ModelConfigRow = {
   is_default: false,
 };
 
-afterAll(() => {
-  resetDataStore();
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockCheckAccess.mockResolvedValue({ subject: 'auth0|alice' });
@@ -101,7 +115,7 @@ beforeEach(() => {
 
 describe('PUT .../llm-models/[modelId]', () => {
   it('keeps the stored key when apiKey is blank', async () => {
-    const db = fakeDb([{ ...baseRow }]);
+    const db = await withModels([{ ...baseRow }]);
 
     const response = await PUT(
       reqOf({ label: 'Prod Claude (renamed)', provider: 'anthropic', model: 'claude-sonnet-5' }),
@@ -109,14 +123,14 @@ describe('PUT .../llm-models/[modelId]', () => {
     );
 
     expect(response.status).toBe(200);
-    const stored = db.rows[0]!.encrypted_secrets;
+    const stored = (await db.rows())[0]!.encrypted_secrets;
     const decrypted = decryptBoundValue(stored, KEY_BUFFER, aadFor(AAD_PURPOSE.llmModelKey));
     expect(decrypted.ok).toBe(true);
     if (decrypted.ok) expect(JSON.parse(decrypted.val)).toEqual({ apiKey: 'original-secret' });
   });
 
   it('replaces the key when a new one is typed', async () => {
-    const db = fakeDb([{ ...baseRow }]);
+    const db = await withModels([{ ...baseRow }]);
 
     const response = await PUT(
       reqOf({
@@ -130,7 +144,7 @@ describe('PUT .../llm-models/[modelId]', () => {
 
     expect(response.status).toBe(200);
     const decrypted = decryptBoundValue(
-      db.rows[0]!.encrypted_secrets,
+      (await db.rows())[0]!.encrypted_secrets,
       KEY_BUFFER,
       aadFor(AAD_PURPOSE.llmModelKey)
     );
@@ -145,7 +159,7 @@ describe('PUT .../llm-models/[modelId]', () => {
       label: 'Sibling',
       encrypted_secrets: encrypt(JSON.stringify({ apiKey: 'sibling-secret' }), KEY_BUFFER),
     };
-    const db = fakeDb([{ ...baseRow }, sibling]);
+    const db = await withModels([{ ...baseRow }, sibling]);
 
     const response = await PUT(
       reqOf({
@@ -158,11 +172,11 @@ describe('PUT .../llm-models/[modelId]', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(db.rows[0]!.encrypted_secrets).toBe(sibling.encrypted_secrets);
+    expect((await db.rows())[0]!.encrypted_secrets).toBe(sibling.encrypted_secrets);
   });
 
   it('rejects an update when no key is stored and none is provided', async () => {
-    fakeDb([{ ...baseRow, encrypted_secrets: '' }]);
+    await withModels([{ ...baseRow, encrypted_secrets: '' }]);
 
     const response = await PUT(
       reqOf({ label: 'Prod Claude', provider: 'anthropic', model: 'claude-sonnet-5' }),
@@ -172,7 +186,7 @@ describe('PUT .../llm-models/[modelId]', () => {
   });
 
   it('404s for a model that does not exist', async () => {
-    fakeDb([]);
+    await withModels([]);
 
     const response = await PUT(
       reqOf({ label: 'x', provider: 'anthropic', model: 'claude-sonnet-5', apiKey: 'k' }),
@@ -184,7 +198,7 @@ describe('PUT .../llm-models/[modelId]', () => {
 
 describe('PUT then the stored row: an edit replaces the settings the form sent', () => {
   it('stores the new counts and data handling, and drops what the form left blank', async () => {
-    const db = fakeDb([
+    const db = await withModels([
       { ...baseRow, settings: { reasoningEffort: 'low', apiVersion: 'preview' } },
     ]);
 
@@ -202,7 +216,7 @@ describe('PUT then the stored row: an edit replaces the settings the form sent',
     );
 
     expect(response.status).toBe(200);
-    expect(db.rows[0]!.settings).toEqual({
+    expect((await db.rows())[0]!.settings).toEqual({
       contextWindow: 200_000,
       maxOutputTokens: 8000,
       providerRetention: 'none',
@@ -211,7 +225,7 @@ describe('PUT then the stored row: an edit replaces the settings the form sent',
   });
 
   it('an edit that turns a row into an image model takes the default away', async () => {
-    const db = fakeDb([{ ...baseRow, provider: 'openai', is_default: true }]);
+    const db = await withModels([{ ...baseRow, provider: 'openai', is_default: true }]);
 
     const response = await PUT(
       reqOf({
@@ -225,12 +239,12 @@ describe('PUT then the stored row: an edit replaces the settings the form sent',
     );
 
     expect(response.status).toBe(200);
-    expect(db.rows[0]!.is_default).toBe(false);
-    expect(db.rows[0]!.settings).toEqual({ apiSurface: 'images' });
+    expect((await db.rows())[0]!.is_default).toBe(false);
+    expect((await db.rows())[0]!.settings).toEqual({ apiSurface: 'images' });
   });
 
   it('refuses an image surface on Anthropic and leaves the row as it was', async () => {
-    const db = fakeDb([{ ...baseRow }]);
+    const db = await withModels([{ ...baseRow }]);
 
     const response = await PUT(
       reqOf({
@@ -243,21 +257,21 @@ describe('PUT then the stored row: an edit replaces the settings the form sent',
     );
 
     expect(response.status).toBe(400);
-    expect(db.rows[0]!.settings).toEqual({});
+    expect((await db.rows())[0]!.settings).toEqual({});
   });
 });
 
 describe('DELETE .../llm-models/[modelId]', () => {
   it('removes the row', async () => {
-    const db = fakeDb([{ ...baseRow }]);
+    const db = await withModels([{ ...baseRow }]);
 
     const response = await DELETE(reqOf(undefined, 'DELETE'), { params: paramsOf() });
     expect(response.status).toBe(200);
-    expect(db.rows).toHaveLength(0);
+    expect(await db.rows()).toHaveLength(0);
   });
 
   it('404s when nothing matched', async () => {
-    fakeDb([]);
+    await withModels([]);
 
     const response = await DELETE(reqOf(undefined, 'DELETE'), {
       params: paramsOf('00000000-0000-4000-8000-000000000f09'),
@@ -278,7 +292,7 @@ describe('DELETE with people still on the model', () => {
 
   /** ann prefers the model and has a project and a chat on it; bob prefers it for code projects and has a chat. */
   async function inUse() {
-    const db = fakeDb([{ ...baseRow }, other]);
+    const db = await withModels([{ ...baseRow }, other]);
     const store = getDataStore();
     const ann = `auth0|ann-${randomUUID()}`;
     const bob = `auth0|bob-${randomUUID()}`;
@@ -359,7 +373,7 @@ describe('DELETE with people still on the model', () => {
       const response = await DELETE(deleteReq(replaceWith), { params: paramsOf() });
       expect(response.status).toBe(400);
     }
-    expect(world.db.rows).toHaveLength(2);
+    expect(await world.db.rows()).toHaveLength(2);
     expect(await world.headlines(world.ann)).toEqual([]);
   });
 
@@ -387,7 +401,7 @@ describe('DELETE with people still on the model', () => {
   });
 
   it('usage names at most three of the people on a model', async () => {
-    fakeDb([{ ...baseRow }]);
+    await withModels([{ ...baseRow }]);
     const store = getDataStore();
     const run = randomUUID();
     for (const n of [1, 2, 3, 4, 5]) {

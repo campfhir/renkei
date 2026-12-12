@@ -6,12 +6,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { encrypt, isBoundEnvelope, revealContent } from '@renkei/crypto';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   getConnectorConfig,
   setConnectorConfig,
@@ -23,16 +18,10 @@ import {
 
 const KEY = randomBytes(32);
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   invalidateConnectorConfigCache();
-});
-
-afterAll(() => {
-  resetDataStore();
 });
 
 describe('connector config store', () => {
@@ -68,9 +57,7 @@ describe('connector config store', () => {
       KEY
     );
 
-    const stored = String(
-      store.tables.first('connector_configs', (r) => r.connector === 'webex')?.encrypted_secrets
-    );
+    const stored = String((await db.store.connectorConfigs.get('webex'))?.encryptedSecrets);
     expect(stored).not.toContain('super-secret-token');
     expect(stored.startsWith('v3.')).toBe(true);
   });
@@ -99,7 +86,7 @@ describe('connector config store', () => {
       KEY
     );
 
-    const reads = jest.spyOn(store.connectorConfigs, 'get');
+    const reads = jest.spyOn(db.store.connectorConfigs, 'get');
     await readConnectorConfigCached('webex', KEY);
     expect(reads).toHaveBeenCalledTimes(1);
     await readConnectorConfigCached('webex', KEY);
@@ -122,7 +109,7 @@ describe('connector config store', () => {
       { enabled: true, settings: {}, secrets: { botToken: 't' } },
       KEY
     );
-    const reads = jest.spyOn(store.connectorConfigs, 'get');
+    const reads = jest.spyOn(db.store.connectorConfigs, 'get');
     process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
     try {
       await readConnectorConfigCached('webex', KEY);
@@ -137,14 +124,14 @@ describe('connector config store', () => {
 describe('connector secrets are bound to their connector (audit R-04)', () => {
   it('seals as an AAD-bound envelope', async () => {
     await setConnectorConfig('github', { enabled: true, settings: {}, secrets: { s: '1' } }, KEY);
-    const row = await store.connectorConfigs.get('github');
+    const row = await db.store.connectorConfigs.get('github');
     expect(isBoundEnvelope(row?.encryptedSecrets ?? '')).toBe(true);
   });
 
   it('a blob copied to another connector row does not decrypt there', async () => {
     await setConnectorConfig('github', { enabled: true, settings: {}, secrets: { s: '1' } }, KEY);
-    const row = await store.connectorConfigs.get('github');
-    await store.connectorConfigs.upsert({
+    const row = await db.store.connectorConfigs.get('github');
+    await db.store.connectorConfigs.upsert({
       connector: 'jira',
       enabled: true,
       settings: {},
@@ -155,7 +142,7 @@ describe('connector secrets are bound to their connector (audit R-04)', () => {
   });
 
   it('a legacy (no AAD) row still reads', async () => {
-    await store.connectorConfigs.upsert({
+    await db.store.connectorConfigs.upsert({
       connector: 'webex',
       enabled: true,
       settings: {},
@@ -171,7 +158,7 @@ describe('connector secrets are bound to their connector (audit R-04)', () => {
       { enabled: true, settings: {}, secrets: { s: 'hush' } },
       KEY
     );
-    const row = await store.connectorConfigs.get('github');
+    const row = await db.store.connectorConfigs.get('github');
     const shown = revealContent(`renc1:${row?.encryptedSecrets ?? ''}`, KEY);
     expect(shown).toBe('[content unavailable: decryption failed]');
   });

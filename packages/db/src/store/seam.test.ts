@@ -29,12 +29,16 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\bsql`/, 'raw sql``'],
   [/\.(selectFrom|insertInto|updateTable|deleteFrom)\(/, 'a Kysely query builder'],
   [/\bcontext\.db\b/, 'the request context db getter'],
-  [/from\s+['"]@renkei\/db\/[^'"]+['"]/, 'a deep import past @renkei/db'],
+  // @renkei/db/testing is the one subpath: a test's own database or a fake.
+  [/from\s+['"]@renkei\/db\/(?!testing['"])[^'"]+['"]/, 'a deep import past @renkei/db'],
 ];
 
 /** What an e2e directory may not do on top of the rest. */
 const FORBIDDEN_IN_E2E: [RegExp, string][] = [
-  [/from\s+['"]@renkei\/db['"]|import\(\s*['"]@renkei\/db['"]\s*\)/, 'an import from @renkei/db'],
+  [
+    /from\s+['"]@renkei\/db(\/[^'"]*)?['"]|import\(\s*['"]@renkei\/db(\/[^'"]*)?['"]\s*\)/,
+    'an import from @renkei/db',
+  ],
   [/\b(SELECT\s+[\w*].*\bFROM|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b/, 'SQL'],
 ];
 

@@ -12,14 +12,9 @@ jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renke
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getSessionFromRequest } from '@/lib/session';
 import { getOrigin } from '@/lib/get-origin';
 import { hashToken, resolveAccessToken } from '@/lib/mcp-token';
@@ -40,12 +35,14 @@ const TARGET = 'bob@example.com';
 const OTHER = 'ann@example.com';
 const EXPIRES = new Date('2030-01-01T00:00:00.000Z');
 
+const db = useTestDataStore();
+
+const sid = (n: number) => `00000000-0000-4000-8000-00000000050${n}`;
+const rid = (n: number) => `00000000-0000-4000-8000-00000000060${n}`;
+
 /** Two of everything for the target, one of everything for someone else. */
-async function seededStore(): Promise<MemoryDataStore> {
-  const store = createMemoryDataStore();
-  const sid = (n: number) => `00000000-0000-4000-8000-00000000050${n}`;
-  const rid = (n: number) => `00000000-0000-4000-8000-00000000060${n}`;
-  await store.seed({
+async function seeded(): Promise<void> {
+  await db.seed({
     sessions: [
       { id: sid(1), subject: TARGET, expires_at: EXPIRES },
       { id: sid(2), subject: TARGET, expires_at: EXPIRES },
@@ -63,8 +60,6 @@ async function seededStore(): Promise<MemoryDataStore> {
       { token_hash: 'r3', token_id: rid(3), client_id: 'c', subject: OTHER, expires_at: EXPIRES },
     ],
   });
-  registerDataStore(store);
-  return store;
 }
 
 function request(subject = TARGET) {
@@ -77,32 +72,60 @@ function request(subject = TARGET) {
   };
 }
 
-const subjects = (store: MemoryDataStore) => ({
-  sessions: store.tables.select('sessions').map((r) => r.subject),
-  accessTokens: store.tables.select('oauth_access_tokens').map((r) => r.subject),
-  refreshTokens: store.tables.select('oauth_refresh_tokens').map((r) => r.subject),
-});
+/** Whose seeded sessions and tokens are still there, read through the store. */
+async function subjects() {
+  const store = getDataStore();
+  const sessions = await Promise.all(
+    [1, 2, 3].map(async (n) => (await store.sessions.find(sid(n)))?.subject)
+  );
+  const accessTokens = await Promise.all(
+    ['a1', 'a2', 'a3'].map(
+      async (hash) => (await store.oauthTokens.findAccessToken(hash, 'jira'))?.subject
+    )
+  );
+  // A refresh token presented by another client is refused without being
+  // touched, and one that is gone is not found: that tells which are left.
+  const refreshTokens = await Promise.all(
+    [
+      ['r1', TARGET],
+      ['r2', TARGET],
+      ['r3', OTHER],
+    ].map(async ([hash, subject]) => {
+      const { outcome } = await store.oauthTokens.rotateRefreshToken({
+        presentedHash: hash,
+        clientId: 'not-c',
+        now: new Date(),
+        next: { tokenId: randomUUID(), tokenHash: `next-${hash}` },
+        access: { tokenHash: `access-${hash}`, expiresAt: EXPIRES },
+      });
+      return outcome === 'client_mismatch' ? subject : undefined;
+    })
+  );
+  const left = (list: (string | undefined)[]) => list.filter((subject) => subject !== undefined);
+  return {
+    sessions: left(sessions),
+    accessTokens: left(accessTokens),
+    refreshTokens: left(refreshTokens),
+  };
+}
 
 describe('POST /api/admin/access/{subject}/revoke-sessions', () => {
   beforeEach(() => {
     mockCheckAccess.mockReset();
     mockAudit.mockReset();
   });
-  afterAll(() => {
-    resetDataStore();
-  });
 
   it('refuses a caller who is not an operator before touching anything', async () => {
-    const store = await seededStore();
+    await seeded();
     mockCheckAccess.mockResolvedValue(null);
     const { request: req, context } = request();
     const response = await POST(req, context);
     expect(response.status).toBe(401);
-    expect(subjects(store).sessions).toHaveLength(3);
+    expect((await subjects()).sessions).toHaveLength(3);
   });
 
   it("deletes the person's sessions, access tokens and refresh tokens, and audits it", async () => {
-    const store = await seededStore();
+    await seeded();
     mockCheckAccess.mockResolvedValue({ subject: 'op@example.com', roles: ['renkei-operator'] });
     const { request: req, context } = request();
 
@@ -113,7 +136,7 @@ describe('POST /api/admin/access/{subject}/revoke-sessions', () => {
       success: true,
       revoked: { sessions: 2, accessTokens: 2, refreshTokens: 2 },
     });
-    expect(subjects(store)).toEqual({
+    expect(await subjects()).toEqual({
       sessions: [OTHER],
       accessTokens: [OTHER],
       refreshTokens: [OTHER],
@@ -128,13 +151,13 @@ describe('POST /api/admin/access/{subject}/revoke-sessions', () => {
   });
 
   it('will not sign the operator themselves out from here', async () => {
-    const store = await seededStore();
+    await seeded();
     mockCheckAccess.mockResolvedValue({ subject: TARGET, roles: ['renkei-operator'] });
     const { request: req, context } = request(TARGET);
     const response = await POST(req, context);
     expect(response.status).toBe(400);
     expect(mockAudit).not.toHaveBeenCalled();
-    expect(subjects(store).sessions).toHaveLength(3);
+    expect((await subjects()).sessions).toHaveLength(3);
   });
 });
 
@@ -144,8 +167,6 @@ describe('after sign out everywhere, nothing the person held opens anything', ()
   const clientSecret = 'client-secret-for-tests';
   const sessionId = randomUUID();
   const verifier = randomBytes(32).toString('base64url');
-
-  afterEach(() => resetDataStore());
 
   const cookie = { cookie: `renkei_session=${sessionId}` };
 
@@ -160,7 +181,6 @@ describe('after sign out everywhere, nothing the person held opens anything', ()
 
   /** The target signs in and connects an MCP client: consent, then a code for tokens. */
   async function connectClient(): Promise<{ accessToken: string; refreshToken: string }> {
-    registerDataStore(createMemoryDataStore());
     const store = getDataStore();
     await store.sessions.create({
       id: sessionId,

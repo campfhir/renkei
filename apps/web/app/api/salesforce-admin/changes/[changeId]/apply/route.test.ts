@@ -1,6 +1,6 @@
 /**
  * Approving and withdrawing a Salesforce admin change request, run for
- * real on the memory store with requests filed the way the tools file
+ * real on a test database with requests filed the way the tools file
  * them (lib/salesforce-admin/change-requests.ts): only an operator may
  * approve (403), a request in words has nothing to approve (409), nor
  * does one already decided; the person who asked may withdraw their own,
@@ -19,7 +19,7 @@ jest.mock('@/lib/salesforce-admin/apply-job', () => ({ runApplyJob: jest.fn() })
 jest.mock('@/lib/admin-changes/notify', () => ({ notifyChangeOutcome: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   createChangeRequest,
   createRequest,
@@ -79,12 +79,11 @@ const propose = () =>
     payload: { files: { 'package.xml': '<Package/>' } },
   });
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
 });
-
-afterEach(() => resetDataStore());
 
 describe('approving', () => {
   it('is an operator’s alone, whatever the page shows', async () => {

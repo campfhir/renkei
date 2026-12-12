@@ -6,7 +6,7 @@
  * this machine.
  *
  * The person connects Jira Administration through its real connect flow
- * (the in-memory app's fake OAuth, e2e/support/jira-admin.ts) and their
+ * (the suite's fake OAuth, e2e/support/jira-admin.ts) and their
  * assistant proposes: a chat turn on the stand-in model calling
  * jira_admin_propose_option_changes, which reads the field, its contexts
  * and their options from the stand-in Jira (its "Source" select list, with
@@ -52,6 +52,7 @@ import {
 import { addStubModel, removeModel } from './support/stub-model';
 import { test, expect } from './fixtures';
 import { withDetails } from './support/connectors';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -80,7 +81,7 @@ async function liveOptions(subject: string): Promise<string[]> {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

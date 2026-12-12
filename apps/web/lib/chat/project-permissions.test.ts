@@ -1,4 +1,5 @@
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   NO_PROJECT_TOOL_SETTINGS,
   parseProjectToolSettings,
@@ -7,6 +8,8 @@ import {
 } from './project-permissions';
 
 describe('a project’s tool settings for its chats', () => {
+  useTestDataStore();
+
   it('reads what was stored; a name on both lists asks', () => {
     expect(parseProjectToolSettings(null)).toEqual(NO_PROJECT_TOOL_SETTINGS);
     expect(parseProjectToolSettings({ allow: ['b', 'a', 'no name'], ask: ['b'] })).toEqual({
@@ -27,27 +30,20 @@ describe('a project’s tool settings for its chats', () => {
   });
 
   it('is kept on the project', async () => {
-    registerDataStore(createMemoryDataStore());
-    try {
-      const projectId = await getDataStore().chatProjects.create({
-        ownerSubject: 'ann',
-        name: 'Sprint',
-        description: null,
-        toolConfig: null,
-      });
-      expect(await rememberProjectToolRule(projectId, 'jira_search', 'ask')).toEqual({
-        allow: [],
-        ask: ['jira_search'],
-      });
-      expect(
-        parseProjectToolSettings(
-          (await getDataStore().chatProjects.get(projectId))?.toolPermissions
-        )
-      ).toEqual({ allow: [], ask: ['jira_search'] });
-      await rememberProjectToolRule(projectId, 'jira_search', 'clear');
-      expect((await getDataStore().chatProjects.get(projectId))?.toolPermissions).toBeNull();
-    } finally {
-      resetDataStore();
-    }
+    const projectId = await getDataStore().chatProjects.create({
+      ownerSubject: 'ann',
+      name: 'Sprint',
+      description: null,
+      toolConfig: null,
+    });
+    expect(await rememberProjectToolRule(projectId, 'jira_search', 'ask')).toEqual({
+      allow: [],
+      ask: ['jira_search'],
+    });
+    expect(
+      parseProjectToolSettings((await getDataStore().chatProjects.get(projectId))?.toolPermissions)
+    ).toEqual({ allow: [], ask: ['jira_search'] });
+    await rememberProjectToolRule(projectId, 'jira_search', 'clear');
+    expect((await getDataStore().chatProjects.get(projectId))?.toolPermissions).toBeNull();
   });
 });

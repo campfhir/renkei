@@ -10,13 +10,15 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { test, expect } from './fixtures';
 import { createChat } from './support/chat';
 import { connectMachine } from './support/machine';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
+import { reviewShot } from './support/screens';
 
-const SHOTS = process.env.E2E_SHOTS;
+const SHOTS = path.join(import.meta.dirname, '..', 'test-results', 'screens', 'local-code-project');
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -56,7 +58,7 @@ test('a chat in a local code project works in the files of the connected machine
     expect(await resumed.json()).toMatchObject({ chatId, code });
     const unknown = await page.request.get(`/api/code/local/projects/${projectId}/chats/00000000`);
     expect(unknown.status()).toBe(404);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/1-project.png`, caret: 'initial' });
+    await reviewShot(page, { path: `${SHOTS}/1-project.png`, caret: 'initial' });
     await hydrated(page);
     await main.getByTestId('project-code-chats').getByRole('link').first().click();
     await expect(page).toHaveURL(new RegExp(`/chat/${chatId}`));
@@ -89,7 +91,7 @@ test('a chat in a local code project works in the files of the connected machine
         .filter({ visible: true })
         .locator('[data-kind="local"]')
     ).toHaveCount(1);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-chat.png`, caret: 'initial' });
+    await reviewShot(page, { path: `${SHOTS}/2-chat.png`, caret: 'initial' });
 
     // A phone shows the same thread, and a message box to carry on from.
     await page.setViewportSize({ width: 390, height: 844 });

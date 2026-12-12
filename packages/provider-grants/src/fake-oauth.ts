@@ -1,7 +1,7 @@
 /**
- * Fake OAuth for the in-memory app (RENKEI_DATA_STORE=memory, the memory
- * UI suite): no vendor sits in a connect flow there, so the app answers
- * every leg of it itself.
+ * Fake OAuth for the browser suite's server (RENKEI_E2E=1 on a database
+ * named `renkei_e2e_…`): no vendor sits in a connect flow there, so the
+ * app answers every leg of it itself.
  *
  *   1. Consent: where the app would send the browser to a vendor's consent
  *      page, it redirects straight back to its own callback with a code
@@ -21,8 +21,8 @@
  * The callback then stores the grant through its normal code path, so the
  * grant row, its metadata and the connected UI are what production writes.
  *
- * One switch, `fakeOAuthActive()`: on only on the in-memory data store,
- * which is never a deployment (nothing it holds outlives the process). A
+ * One switch, `fakeOAuthActive()`: on only on the suite's own database
+ * (@renkei/db's e2eDatabaseActive), which is never a deployment's. A
  * remote MCP server is left out (`fakeOAuthFor`): its authorization server
  * is the server itself, which checks the tokens it issued, not a vendor.
  */
@@ -30,7 +30,7 @@
 import { randomBytes } from 'node:crypto';
 import { ok } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
-import { memoryDataStoreRequested } from '@renkei/db';
+import { e2eDatabaseActive } from '@renkei/db';
 import type { ProviderAdapter, RefreshedTokens, RefreshError } from './types';
 import {
   fakeAccount,
@@ -45,9 +45,9 @@ import {
 
 export { fakeAccount, fakeAtlassianSite, fakeOrganization, type FakeAccount };
 
-/** Whether connect flows are faked: on the in-memory data store only. */
+/** Whether connect flows are faked: on the browser suite's own database only. */
 export function fakeOAuthActive(): boolean {
-  return memoryDataStoreRequested();
+  return e2eDatabaseActive();
 }
 
 /** Whether this provider's connect flow is faked (never a remote MCP server's). */

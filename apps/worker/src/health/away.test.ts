@@ -2,12 +2,8 @@ jest.mock('../logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { randomUUID } from 'node:crypto';
+import { useTestDataStore } from '@renkei/db/testing';
 import { awayCheck, resetAwayReportsForTests } from './away';
 import { logger } from '../logger';
 
@@ -15,23 +11,24 @@ const DAY = 24 * 60 * 60_000;
 const NOW = new Date('2026-12-01T12:00:00Z');
 const info = jest.mocked(logger.info);
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 /** A person who signed in long ago and last used that session `daysAgo` days back. */
 async function lastSeen(subject: string, daysAgo: number): Promise<void> {
-  const id = `session-${subject}-${daysAgo}`;
-  await store.sessions.create({ id, subject, roles: [], expiresAt: new Date(NOW.getTime() + DAY) });
-  await store.sessions.touch(id, new Date(NOW.getTime() - daysAgo * DAY));
+  const id = randomUUID();
+  await db.store.sessions.create({
+    id,
+    subject,
+    roles: [],
+    expiresAt: new Date(NOW.getTime() + DAY),
+  });
+  await db.store.sessions.touch(id, new Date(NOW.getTime() - daysAgo * DAY));
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   resetAwayReportsForTests();
-  store = createMemoryDataStore();
-  registerDataStore(store);
 });
-
-afterEach(() => resetDataStore());
 
 describe('who a sweep leaves alone', () => {
   it('leaves out someone whose last use is more than a week old, and nobody sooner', async () => {
@@ -56,7 +53,7 @@ describe('who a sweep leaves alone', () => {
 
   it('checks everyone when the sessions cannot be read', async () => {
     await lastSeen('gone', 8);
-    jest.spyOn(store.sessions, 'lastUsedBySubject').mockRejectedValue(new Error('no database'));
+    jest.spyOn(db.store.sessions, 'lastUsedBySubject').mockRejectedValue(new Error('no database'));
     expect((await awayCheck(NOW)).isAway('gone')).toBe(false);
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });

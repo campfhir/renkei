@@ -4,7 +4,7 @@
  * from the real built bundle. The person asks in a chat on the stand-in
  * model and the turn runs for real; what ADManager's preview tool would
  * have answered the model with — it needs an ADManager connection the
- * memory server cannot make — is handed to the page as that turn's rows
+ * suite's server cannot make — is handed to the page as that turn's rows
  * at the stream's browser edge (e2e/support/tool-cards.ts). The confirm
  * button's `tools/call` is answered there too (for real it would reach
  * ADManager); the note and the model's reply after it are real.
@@ -30,6 +30,7 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, sendForCards, widgetUri, type ToolCard } from './support/tool-cards';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const COLD = { timeout: 30_000 };
@@ -107,7 +108,7 @@ async function openCardChat(page: Page, modelId: string, tag: string) {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, name),
     fullPage: true,
   });

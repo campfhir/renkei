@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { appears } from './test-support/appears';
 import {
   addWorktree,
   checkoutExists,
@@ -622,10 +623,26 @@ describe('a cloned workspace', () => {
   it('kills a command tree that outlives its timeout', async () => {
     const dir = workspaceDir(storageKey);
     const started = Date.now();
-    const result = await runShell(
-      { cwd: dir, home: homeDir(storageKey), identity: null, env: {}, timeoutMs: 500 },
-      'sleep 30 & sleep 30; echo never'
-    );
+    // The timeout is this module's own timer, so it runs on the fake clock
+    // (only the timers: the elapsed time below is the real one). The command
+    // marks once its background sleep is started, so the tree is there
+    // when the clock is moved past the timeout.
+    jest.useFakeTimers({
+      doNotFake: ['Date', 'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate'],
+    });
+    const forked = join(root, 'tree-forked');
+    let run: ReturnType<typeof runShell>;
+    try {
+      run = runShell(
+        { cwd: dir, home: homeDir(storageKey), identity: null, env: {}, timeoutMs: 500 },
+        `sleep 30 & touch ${JSON.stringify(forked)}; sleep 30; echo never`
+      );
+      await appears(forked, run);
+      await jest.advanceTimersByTimeAsync(500);
+    } finally {
+      jest.useRealTimers();
+    }
+    const result = await run;
     expect(result.timedOut).toBe(true);
     expect(result.stdout).not.toContain('never');
     expect(Date.now() - started).toBeLessThan(10_000);
@@ -634,12 +651,13 @@ describe('a cloned workspace', () => {
   it('interrupts every running command when the worker stops, and says so in the result', async () => {
     const dir = workspaceDir(storageKey);
     const started = Date.now();
+    const begun = join(root, 'interrupt-begun');
     const run = runShell(
       { cwd: dir, home: homeDir(storageKey), identity: null, env: {}, timeoutMs: 30_000 },
-      'echo begun; sleep 30; echo never'
+      `echo begun; touch ${JSON.stringify(begun)}; sleep 30; echo never`
     );
-    // Let the shell start before pulling the rug.
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // The shell marks that it has begun before the rug is pulled.
+    await appears(begun, run);
     expect(interruptRunningProcesses()).toBe(1);
     const result = await run;
     expect(result.interrupted).toBe(true);

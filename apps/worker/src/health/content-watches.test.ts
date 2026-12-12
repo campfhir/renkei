@@ -2,7 +2,7 @@
  * A source is read once a round, with the connection of one of the people
  * who have it, and the next person's when that one cannot read it. The
  * vendor reads are stubbed; the watches are made the way the app makes
- * them, on the memory store.
+ * them, in a Postgres database of the test's own.
  */
 
 jest.mock('../logger', () => ({
@@ -26,32 +26,25 @@ jest.mock('../handlers/atlassian-watch', () => ({
 jest.mock('../handlers/microsoft-access', () => ({ resolveMicrosoftAccess: jest.fn() }));
 jest.mock('../handlers/sharepoint-watch', () => ({ runDriveWatchSync: jest.fn() }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { WatchRow } from '../handlers/atlassian-watch';
 import { UNREADABLE_SOURCE, sweepContentWatches } from './content-watches';
 
 const ENG = { provider: 'jira', scopeType: 'project', scopeKey: 'ENG', scopeLabel: 'Engineering' };
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 /** A person takes the source up, as adding it on the Sources tab does. */
 async function has(subject: string): Promise<void> {
-  await store.contentWatches.watch({ subject, accountId: `acct-${subject}` }, ENG);
+  await db.store.contentWatches.watch({ subject, accountId: `acct-${subject}` }, ENG);
 }
 
 /** The accounts the source was read as, in order. */
 const readAs = () => runWatchSync.mock.calls.map(([, row]: [unknown, WatchRow]) => row.account_id);
 
-const stateOf = (subject: string) => store.contentWatches.findForSubject(subject, 'jira', 'ENG');
+const stateOf = (subject: string) => db.store.contentWatches.findForSubject(subject, 'jira', 'ENG');
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   resolveAtlassianAccess.mockReset();
   resolveAtlassianAccess.mockImplementation(async (accountId: string) => {
     if (accountId === 'acct-gone') throw new Error('jira grant for acct-gone was revoked');
@@ -60,7 +53,7 @@ beforeEach(() => {
   runWatchSync.mockReset();
   // A read that works records its round, as the handler does.
   runWatchSync.mockImplementation(async (_access: unknown, row: WatchRow) => {
-    await store.contentWatches.recordRound(row.id, {
+    await db.store.contentWatches.recordRound(row.id, {
       cursor: 'next',
       items: 2,
       syncStatus: 'idle',
@@ -68,8 +61,6 @@ beforeEach(() => {
     return { items: 2, titles: ['ENG-1', 'ENG-2'], cursor: 'next' };
   });
 });
-
-afterEach(() => resetDataStore());
 
 describe('sweepContentWatches', () => {
   it('reads a source once however many people have it, and each of them sees the read', async () => {
@@ -101,14 +92,14 @@ describe('sweepContentWatches', () => {
     await has('bob');
     await sweepContentWatches();
 
-    const [source] = await store.contentWatches.listDue(new Date(Date.now() + 60_000), 10);
+    const [source] = await db.store.contentWatches.listDue(new Date(Date.now() + 60_000), 10);
     expect(source.readers.map((reader) => reader.accountId)).toEqual(['acct-bob', 'acct-gone']);
   });
 
   it('a stopped watch is not read with', async () => {
     await has('ann');
     await has('bob');
-    await store.contentWatches.disable('ann', ENG);
+    await db.store.contentWatches.disable('ann', ENG);
 
     await sweepContentWatches();
 

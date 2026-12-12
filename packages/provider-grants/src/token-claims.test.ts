@@ -1,4 +1,4 @@
-import { scopesFromAccessToken } from './token-claims';
+import { scopesFromAccessToken, tokenNamesScopes } from './token-claims';
 
 function jwtWithPayload(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
@@ -57,5 +57,24 @@ describe('scopesFromAccessToken', () => {
   it('ignores a mixed-type array under a scope key', () => {
     const token = jwtWithPayload({ scopes: ['a', 42] });
     expect(scopesFromAccessToken(token)).toBeNull();
+  });
+});
+
+describe('tokenNamesScopes', () => {
+  it('says no for every Atlassian app, whose tokens carry their scopes encoded', () => {
+    for (const provider of [
+      'atlassian',
+      'atlassian-jsm',
+      'atlassian-confluence',
+      'atlassian-admin',
+      'atlassian-bitbucket',
+    ]) {
+      expect(tokenNamesScopes(provider)).toBe(false);
+    }
+  });
+
+  it('says yes for the others', () => {
+    expect(tokenNamesScopes('microsoft')).toBe(true);
+    expect(tokenNamesScopes('zoom')).toBe(true);
   });
 });

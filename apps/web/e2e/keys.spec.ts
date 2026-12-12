@@ -20,7 +20,7 @@
  *   - the removal route (operator-only, never one's own key, the person's
  *     sessions end, the key service down): app/api/admin/access/[subject]/keys/route.test.ts.
  *
- * Driven against the real delegate the memory server runs in-process and
+ * Driven against the real delegate the suite's server runs in-process and
  * the real key routes. Each test's person is its own and signs in
  * unenrolled (`enroll: false`), so the browser enrolls them exactly as on
  * a first sign-in and the key the page shows is the one the test types
@@ -51,6 +51,7 @@ import { createPerson, signIn, type Person } from './support/person';
 import { addStubModel, removeModel } from './support/stub-model';
 import { LLM_STUB_REPLY } from './constants';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -84,7 +85,7 @@ function deviceCodeOf(publicKey: Buffer): string {
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

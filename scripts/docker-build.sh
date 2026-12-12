@@ -98,7 +98,8 @@ echo "🐳  Atlas — Docker Build"
 echo "────────────────────────"
 
 PKG_NAME="$(node -p "require('$ROOT_DIR/apps/web/package.json').name")"
-PKG_VERSION="$(node -p "require('$ROOT_DIR/apps/web/package.json').version")"
+PKG_VERSION="$(git -C "$ROOT_DIR" describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//')"
+PKG_VERSION="${PKG_VERSION:-$(node -p "require('$ROOT_DIR/apps/web/package.json').version")}"
 
 prompt_choice BUILD_ENV "Environment:" "${BUILD_ENV:-dev}"
 prompt_platform BUILD_PLATFORM "${BUILD_PLATFORM:-}"
@@ -119,7 +120,10 @@ VERSION="${ARG_VERSION:-$PKG_VERSION}"
 GIT_COMMIT="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 # The version the web app shows beside the commit (docker/Dockerfile's
 # APP_VERSION build argument; the image sets no npm lifecycle variables).
-APP_VERSION="$(node -p "require('$ROOT_DIR/apps/web/package.json').version" 2>/dev/null || echo dev)"
+# Releases are git tags (scripts/release-version.mjs): the latest one this
+# commit descends from, else package.json's.
+APP_VERSION="$(git -C "$ROOT_DIR" describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//')"
+APP_VERSION="${APP_VERSION:-$(node -p "require('$ROOT_DIR/apps/web/package.json').version" 2>/dev/null || echo dev)}"
 # The full commit, for the orchestrator to have its sandbox image built from
 # (docker/Dockerfile's GIT_SHA). Left empty for a dirty tree: no published
 # image matches it, so the orchestrator says to pin a disk image instead.

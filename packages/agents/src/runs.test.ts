@@ -3,12 +3,7 @@
  * the owner's limit decides whether a new run is made — whoever asked.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { QueueProducer } from '@renkei/queue';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { ok } from '@campfhir/safe-functions/helpers';
@@ -18,7 +13,7 @@ const AGENT = '00000000-0000-4000-8000-000000000001';
 const MODEL = '00000000-0000-4000-8000-000000000901';
 
 describe('createAgentRun under a token limit', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
   let enqueued: number;
   const producer: QueueProducer = {
     enqueue: async () => {
@@ -28,7 +23,7 @@ describe('createAgentRun under a token limit', () => {
   };
 
   async function spend(subject: string, tokens: number) {
-    await store.usage.recordLlmCall({
+    await db.store.usage.recordLlmCall({
       subject,
       agentId: AGENT,
       runId: null,
@@ -56,14 +51,34 @@ describe('createAgentRun under a token limit', () => {
     });
   }
 
-  beforeEach(() => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+  beforeEach(async () => {
     invalidateSettingsCache();
     enqueued = 0;
+    // The spend and the runs name this model and agent, so both must exist.
+    await db.store.llmModels.create(MODEL, {
+      label: 'Model',
+      provider: 'openai',
+      model: 'gpt',
+      baseUrl: null,
+      settings: {},
+      encryptedSecrets: '',
+      enabled: true,
+      isDefault: false,
+    });
+    await db.store.agents.create({
+      id: AGENT,
+      ownerSubject: 'ann',
+      name: 'Limits',
+      instructions: 'Do the thing.',
+      tools: [],
+      llmModelId: MODEL,
+      enabled: true,
+      guardrails: null,
+      canAskQuestions: false,
+      allowedActions: [],
+    });
   });
   afterEach(() => {
-    resetDataStore();
     invalidateSettingsCache();
   });
 
@@ -95,7 +110,7 @@ describe('createAgentRun under a token limit', () => {
   it('an exempt owner runs past the limit', async () => {
     await setOrgSettings({ tokenLimitWeekly: 1000 });
     await spend('ann', 5000);
-    await store.tokenLimits.setExempt('ann', true, 'olive');
+    await db.store.tokenLimits.setExempt('ann', true, 'olive');
     expect((await start('ann')).ok).toBe(true);
   });
 
@@ -108,7 +123,7 @@ describe('createAgentRun under a token limit', () => {
 });
 
 describe('createAgentRun names the task', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
   const producer: QueueProducer = { enqueue: async () => ok() };
 
   async function titleOf(
@@ -123,18 +138,36 @@ describe('createAgentRun names the task', () => {
       ...input,
     });
     if (!result.ok) throw new Error(result.err.type);
-    return (await store.agentRuns.findForExecution(result.val.runId))?.title;
+    return (await db.store.agentRuns.findForExecution(result.val.runId))?.title;
   }
 
-  beforeEach(() => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+  beforeEach(async () => {
     invalidateSettingsCache();
+    // The runs name this model and agent, so both must exist.
+    await db.store.llmModels.create(MODEL, {
+      label: 'Model',
+      provider: 'openai',
+      model: 'gpt',
+      baseUrl: null,
+      settings: {},
+      encryptedSecrets: '',
+      enabled: true,
+      isDefault: false,
+    });
+    await db.store.agents.create({
+      id: AGENT,
+      ownerSubject: 'ann',
+      name: 'Names',
+      instructions: 'Do the thing.',
+      tools: [],
+      llmModelId: MODEL,
+      enabled: true,
+      guardrails: null,
+      canAskQuestions: true,
+      allowedActions: [],
+    });
   });
-  afterEach(() => {
-    resetDataStore();
-    invalidateSettingsCache();
-  });
+  afterEach(() => invalidateSettingsCache());
 
   it('a task asked in a chat is named by what was asked', async () => {
     expect(

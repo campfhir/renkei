@@ -13,13 +13,14 @@
  * the subject.
  *
  * Answers 404 — as if it did not exist — unless this process runs on the
- * memory store (RENKEI_DATA_STORE=memory, see instrumentation.ts) AND the
- * request carries RENKEI_MEMORY_SEED_TOKEN in `x-renkei-seed-token`.
+ * browser suite's own database (RENKEI_E2E=1 and a database named
+ * `renkei_e2e_…`: @renkei/db's e2eDatabaseActive) AND the request carries
+ * RENKEI_E2E_SEED_TOKEN in `x-renkei-seed-token`.
  */
 
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getMemoryDataStore, actorFields, actorFrom } from '@renkei/db';
+import { actorFields, actorFrom, e2eDatabaseActive } from '@renkei/db';
 import { upsertIdentity } from '@/lib/identity';
 import {
   SESSION_TTL_SECONDS,
@@ -33,8 +34,8 @@ const TOKEN_HEADER = 'x-renkei-seed-token';
 const MAX_ROLES = 16;
 
 function authorized(request: NextRequest): boolean {
-  const expected = process.env.RENKEI_MEMORY_SEED_TOKEN ?? '';
-  if (!getMemoryDataStore() || expected.length === 0) return false;
+  const expected = process.env.RENKEI_E2E_SEED_TOKEN ?? '';
+  if (!e2eDatabaseActive() || expected.length === 0) return false;
   const a = Buffer.from(request.headers.get(TOKEN_HEADER) ?? '');
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);

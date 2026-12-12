@@ -1,5 +1,5 @@
 /**
- * Asking for refined project instructions, on the memory store: the
+ * Asking for refined project instructions, on a test database: the
  * draft as it stands in the field goes to the model, the proposal comes
  * back, its tokens are recorded, and nothing is saved.
  */
@@ -16,7 +16,7 @@ jest.mock('@renkei/agents/runs', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createProject, getProjectRow } from '@/lib/chat/projects';
 import { REFINE_TOOL } from '@/lib/chat/refine-instructions';
 import { POST } from './route';
@@ -40,9 +40,10 @@ const ME = 'alice';
 describe('POST /api/chat/projects/:id/instructions/refine', () => {
   const complete = jest.fn();
 
+  useTestDataStore();
+
   beforeEach(() => {
     jest.clearAllMocks();
-    registerDataStore(createMemoryDataStore());
     mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
     complete.mockResolvedValue({
       ok: true,
@@ -69,8 +70,6 @@ describe('POST /api/chat/projects/:id/instructions/refine', () => {
       },
     });
   });
-
-  afterEach(() => resetDataStore());
 
   async function newProject(): Promise<string> {
     const id = await createProject({

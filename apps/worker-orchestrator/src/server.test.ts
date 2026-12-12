@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import { openSandboxEnv } from '@renkei/connector-sandbox';
-import { createHttpStoreTransport, createMemoryDataStore, createRemoteDataStore } from '@renkei/db';
+import { createHttpStoreTransport, createRemoteDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { isRecord } from '@renkei/guards';
 import {
   FakeSandboxProvider,
@@ -20,8 +21,10 @@ async function record(response: Response): Promise<Record<string, unknown>> {
 
 const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
+const db = useTestDataStore();
+
 async function start() {
-  const data = createMemoryDataStore();
+  const data = db.store;
   const provider = new FakeSandboxProvider();
   const orchestrator = new Orchestrator({
     provider,
@@ -409,7 +412,9 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
 
 describe('a test sandbox (Test connection)', () => {
   let running: Awaited<ReturnType<typeof start>>;
-  const id = 'trial-1';
+  // A sandbox id is a uuid, as the sandboxes table holds it; once the test
+  // is over the key is looked up there like any sandbox's.
+  const id = '00000000-0000-4000-8000-0000000000e1';
   const key = sandboxApiKey('master', id);
   const asTrial = (path: string, presented = key) =>
     fetch(`${running.base}/sandbox/v1/${path}`, {

@@ -1,4 +1,4 @@
-import type { Row } from '../../memory/tables';
+import type { Row } from '../../rows';
 import type { ChatAgentAskRecord, ChatMemberRecord, ChatProjectAgentRecord } from './types';
 
 export function askFromRow(row: Row<'chat_agent_asks'>): ChatAgentAskRecord {

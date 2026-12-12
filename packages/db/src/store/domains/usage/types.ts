@@ -12,8 +12,9 @@
 /**
  * A window of whole calendar days in the viewer's zone: `days` of them, the
  * last one `endOffsetDays` before today (`{ days: 1, endOffsetDays: 1 }` is
- * yesterday). A window that runs up to today has an open end, so a row
- * written a second from now still counts.
+ * yesterday), today being the date `now` falls on there. A window that runs
+ * up to today has an open end, so a row written a second after `now` still
+ * counts.
  */
 export interface UsageSpan {
   days: number;
@@ -24,6 +25,8 @@ export interface UsageWindow {
   span: UsageSpan;
   /** An IANA zone name the caller validated. */
   timeZone: string;
+  /** The moment the window is read at: the caller's clock, not the database's. */
+  now: Date;
 }
 
 /** Bucket keys in the viewer's zone: YYYY-MM-DD, or YYYY-MM-DDTHH for an hourly series. */

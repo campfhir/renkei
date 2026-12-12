@@ -20,7 +20,8 @@ jest.mock('@/lib/code/bitbucket-browse', () => ({
 jest.mock('./runners', () => ({ readBitbucketRunners: jest.fn(), readGithubRunners: jest.fn() }));
 
 import { randomBytes } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateConnectorConfigCache } from '@renkei/connector-config';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { readPipelineSpec, type PipelineSpec } from '@renkei/ci-blocks';
@@ -110,8 +111,15 @@ const systemd = {
   commands: 'sudo systemctl restart ${input.service_name}',
 };
 
+/**
+ * Publish this definition as the key's first version. The migrations hold
+ * starter blocks under these keys (183-ci-blocks), so one that is there
+ * makes way for it.
+ */
 async function publish(key: string, name: string, kind: string, draft: unknown) {
   const blocks = getDataStore().ciBlocks;
+  const starter = await blocks.getByKey(key);
+  if (starter) await blocks.delete(starter.id);
   const id = await blocks.create({ key, name, description: null, kind, draft, createdBy: 'ada' });
   await blocks.publish(id, 'ada');
 }
@@ -119,10 +127,28 @@ async function publish(key: string, name: string, kind: string, draft: unknown) 
 beforeAll(() => {
   process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
 });
+
+const db = useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateConnectorConfigCache();
+  // What is saved for a branch belongs to the project's row, which the
+  // database requires to be there.
+  const { id, ownerSubject, name, repo } = project(GITHUB);
+  await db.seed({
+    chat_projects: [
+      {
+        id,
+        owner_subject: ownerSubject,
+        name,
+        kind: 'code',
+        repo_provider: repo.provider,
+        repo_full_name: repo.fullName,
+        repo_branch: repo.branch,
+      },
+    ],
+  });
   await publish('go-test-build', 'Go: vet, test, build', 'build', goBuild);
   await publish('deploy-systemd', 'Deploy with systemd', 'deploy', systemd);
   await getDataStore().ciTargets.create({
@@ -136,7 +162,6 @@ beforeEach(async () => {
     createdBy: 'ada',
   });
 });
-afterEach(() => resetDataStore());
 
 const spec: PipelineSpec = {
   checks: [{ block: 'go-test-build', version: 1, inputs: {} }],

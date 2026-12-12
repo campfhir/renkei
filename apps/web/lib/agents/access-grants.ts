@@ -1,5 +1,5 @@
 /**
- * Sharing a bot with a named person (migrations 064 and 228): the data
+ * Sharing a bot with a named person (migrations 064 and 229): the data
  * layer, and the resolvers every bot surface asks "who is this viewer to
  * this bot?".
  *

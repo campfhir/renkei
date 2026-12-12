@@ -1,5 +1,5 @@
 /**
- * A background sub-agent whose process died, on the memory store: its run
+ * A background sub-agent whose process died, on a test database: its run
  * stops reading "working", the task it was on is failed with the reason,
  * and one still being touched — or under a turn still running — is left
  * alone.
@@ -19,7 +19,8 @@ jest.mock('./store', () => ({
 }));
 jest.mock('./start-turn', () => ({ startChatTurn: jest.fn() }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from './content-crypto';
 import { insertMessage } from './messages';
 import {
@@ -35,11 +36,38 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-const CHAT = '00000000-0000-4000-8000-0000000000c1';
-const TURN = '00000000-0000-4000-8000-0000000000d1';
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
+
+let CHAT: string;
+let TURN: string;
+
+// The chat, and the turn that delegated, which has since ended: a
+// background sub-agent outlives its turn.
+beforeEach(async () => {
+  CHAT = await getDataStore().chats.create({
+    ownerSubject: 'ann',
+    projectId: null,
+    llmModelId: null,
+    toolConfig: null,
+    thinkingEnabled: false,
+    autoMode: false,
+  });
+  TURN = await getDataStore().chatThreads.createTurn({
+    chatId: CHAT,
+    kind: 'chat',
+    llmModelId: null,
+    thinkingBudget: null,
+    runner: null,
+  });
+  await getDataStore().chatThreads.finishTurn(TURN, {
+    status: 'completed',
+    error: null,
+    iterations: 1,
+    inputTokens: 0,
+    outputTokens: 0,
+  });
+});
 
 /** A turn that delegated `task_id` to a background sub-agent, whose run was started. */
 async function delegated(toolUseId: string, taskId?: number) {

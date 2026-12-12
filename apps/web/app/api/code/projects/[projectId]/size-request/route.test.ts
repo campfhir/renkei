@@ -1,6 +1,6 @@
 /**
  * Asking for a larger checkout (POST /api/code/projects/:id/size-request),
- * on the memory store: what sandbox-size-requests.spec.ts checked through
+ * on a test database: what sandbox-size-requests.spec.ts checked through
  * a page before — one open ask per project (409), more than the current
  * limit and at most 64 GB, a reason required, and only a member's project.
  * The dialog's own rules are size-request.model.test.ts.
@@ -10,7 +10,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { latestSizeRequest } from '@/lib/code/size-requests';
 import { POST } from './route';
@@ -22,15 +23,15 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 const GB = 1_073_741_824;
 const ME = 'member@example.com';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

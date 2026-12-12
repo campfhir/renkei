@@ -34,6 +34,7 @@ import {
   createCodeProject,
   prepareCodeHost,
 } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 // The catalog's admin page is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -97,7 +98,7 @@ test.describe('Code project pipelines', () => {
     // A dev server compiles each route the first time it is asked for one.
     test.setTimeout(180_000);
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

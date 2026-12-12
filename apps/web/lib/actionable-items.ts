@@ -10,6 +10,7 @@
  */
 
 import { ATLASSIAN, readAtlassianMetadata } from '@renkei/provider-grants';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { delegateGrants, grantFetch } from '@renkei/delegate-client';
 import { jiraFetch } from '@/lib/mcp-tools/common';
 import { markdownToAdf } from '@/lib/mcp-tools/jira/markdown';
@@ -68,7 +69,7 @@ export async function executeCreateIssue(
     return { ok: false, error: 'Your Jira grant is missing its site id; reconnect Jira.' };
   }
   const auth = grantFetch(ref);
-  const apiBaseUrl = `https://api.atlassian.com/ex/jira/${site.cloudId}`;
+  const apiBaseUrl = `${ATLASSIAN_GATEWAY}/jira/${site.cloudId}`;
 
   try {
     const response = await jiraFetch(`${apiBaseUrl}/rest/api/3/issue`, auth, {

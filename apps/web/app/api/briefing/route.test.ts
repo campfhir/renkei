@@ -1,6 +1,6 @@
 /**
  * A person's briefing through GET /api/briefing and POST
- * /api/briefing/refresh, on the memory store: what Home is told in each
+ * /api/briefing/refresh, on a test database: what Home is told in each
  * state, that a refresh queues the one job, and that changing the times
  * moves when the next is due.
  */
@@ -34,7 +34,8 @@ jest.mock('@renkei/queue', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { GET } from './route';
 import { POST } from './refresh/route';
@@ -53,10 +54,11 @@ const DOCUMENT = {
 let count = 0;
 let subject = '';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   enqueued.length = 0;
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   // A fresh person each test: the preference reader caches per subject.
   count += 1;
@@ -65,7 +67,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

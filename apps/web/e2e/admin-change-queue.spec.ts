@@ -25,7 +25,7 @@
  *
  * Two people of one organization (their email addresses share a domain,
  * so they work in one Jira site), each connected to Jira Administration
- * through the real connect flow (the in-memory app's fake OAuth,
+ * through the real connect flow (the suite's fake OAuth,
  * e2e/support/jira-admin.ts); every request is made the way their
  * assistant makes it: a chat turn on the stand-in model calling
  * jira_admin_request_change or jira_admin_propose_option_changes.
@@ -48,12 +48,13 @@ import {
 import { createPerson, signIn, type Person } from './support/person';
 import { addStubModel, removeModel } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

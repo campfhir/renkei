@@ -5,51 +5,45 @@
  * rows carry names for the leaderboard; and a row outside the span is not
  * counted.
  *
- * Against a fresh memory store, so the organization-wide totals are this
- * suite's alone (the differential suite holds the store's aggregation to
- * Postgres's). The picture from long ago is recorded the app's way, with
- * the clock set back while it is written.
+ * Against a database of this suite's own, so the organization-wide totals
+ * are this suite's alone. The picture from long ago is a row put in dated
+ * back, since the database stamps a row with its own clock when it is
+ * written.
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore, type DataStore, type NewImageUsage } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { recordImageUsage } from '@/lib/image/usage';
 import { getImageTotals, getImageUsers } from './image-usage';
 import { getOrgDailySeries, getSurfaceTokenTotals } from './org-usage';
 
-/** Only `Date` is faked: promises, timers and the rest stay real. */
-const ONLY_DATE = [
-  'hrtime',
-  'nextTick',
-  'performance',
-  'queueMicrotask',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-  'requestIdleCallback',
-  'cancelIdleCallback',
-  'setImmediate',
-  'clearImmediate',
-  'setInterval',
-  'clearInterval',
-  'setTimeout',
-  'clearTimeout',
-] as const;
-
 describe('image usage ledger', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore({ per: 'file' });
+  let store: DataStore;
+  /** What the recorder handed the store to write, in order. */
+  const written: NewImageUsage[] = [];
   const runId = randomUUID();
   const ann = `ann-${runId.slice(0, 8)}`;
   const bo = `bo-${runId.slice(0, 8)}`;
-  const span = { days: 7, endOffsetDays: 0 };
+  // Read at the real clock: the rows the recorder writes are dated by the
+  // database's, and a window open at today's end counts them.
+  const now = new Date();
+  const week = { span: { days: 7, endOffsetDays: 0 }, timeZone: 'UTC', now };
+  const wide = { span: { days: 90, endOffsetDays: 0 }, timeZone: 'UTC', now };
 
   beforeAll(async () => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+    store = db.store;
+    registerDataStore({
+      ...store,
+      usage: {
+        ...store.usage,
+        recordImage: (usage) => {
+          written.push(usage);
+          return store.usage.recordImage(usage);
+        },
+      },
+    });
     await store.identities.upsert({
       subject: ann,
       displayName: 'Ann Example',
@@ -86,30 +80,27 @@ describe('image usage ledger', () => {
       height: 1024,
     });
     // A picture from long ago (60 days back) is outside the span.
-    jest.useFakeTimers({ now: Date.now() - 60 * 86_400_000, doNotFake: [...ONLY_DATE] });
-    try {
-      await recordImageUsage({ ...base, subject: ann, imageBytes: 7_000_000 });
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  afterAll(() => {
-    resetDataStore();
+    await db.seed({
+      image_usage: [
+        {
+          ...base,
+          subject: ann,
+          image_bytes: 7_000_000,
+          created_at: new Date(now.getTime() - 60 * 86_400_000),
+        },
+      ],
+    });
   });
 
   it('stores one content-free row per picture', async () => {
-    // Nothing of the prompt or the picture is a column at all.
-    expect(Object.keys(store.tables.select('image_usage')[0] ?? {}).sort()).toEqual(
+    // Nothing of the prompt or the picture is handed to the store at all.
+    expect(Object.keys(written[0] ?? {}).sort()).toEqual(
       [
-        'created_at',
         'height',
-        'id',
-        'image_bytes',
-        'images',
-        'input_tokens',
+        'imageBytes',
+        'inputTokens',
         'model',
-        'output_tokens',
+        'outputTokens',
         'provider',
         'subject',
         'surface',
@@ -117,7 +108,7 @@ describe('image usage ledger', () => {
       ].sort()
     );
     // Bo's one FLUX picture is one row: one image, its size, no tokens.
-    expect(await getImageTotals(span, 'UTC', bo)).toEqual({
+    expect(await getImageTotals(week, bo)).toEqual({
       images: 1,
       bytes: 500_000,
       inputTokens: 0,
@@ -126,24 +117,24 @@ describe('image usage ledger', () => {
   });
 
   it('totals the org over the span, leaving out old pictures', async () => {
-    const totals = await getImageTotals(span, 'UTC');
+    const totals = await getImageTotals(week);
     expect(totals).toEqual({ images: 3, bytes: 4_500_000, inputTokens: 101, outputTokens: 5160 });
   });
 
   it('totals one person on their own', async () => {
-    expect(await getImageTotals(span, 'UTC', ann)).toEqual({
+    expect(await getImageTotals(week, ann)).toEqual({
       images: 2,
       bytes: 4_000_000,
       inputTokens: 101,
       outputTokens: 5160,
     });
-    expect(await getImageTotals(span, 'UTC', bo)).toEqual({
+    expect(await getImageTotals(week, bo)).toEqual({
       images: 1,
       bytes: 500_000,
       inputTokens: 0,
       outputTokens: 0,
     });
-    expect(await getImageTotals(span, 'UTC', 'nobody')).toEqual({
+    expect(await getImageTotals(week, 'nobody')).toEqual({
       images: 0,
       bytes: 0,
       inputTokens: 0,
@@ -152,7 +143,7 @@ describe('image usage ledger', () => {
   });
 
   it('puts image tokens, pictures and bytes in the org series by the hour and the day', async () => {
-    const hourly = await getOrgDailySeries(span, 'UTC', null, 'hour');
+    const hourly = await getOrgDailySeries(week, null, 'hour');
     const images = hourly.filter((row) => row.images > 0);
     // Every picture was drawn in the current hour.
     expect(images).toHaveLength(1);
@@ -166,11 +157,11 @@ describe('image usage ledger', () => {
     });
     expect(images[0]!.day).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}$/);
 
-    const daily = await getOrgDailySeries(span, 'UTC', null, 'day');
+    const daily = await getOrgDailySeries(week, null, 'day');
     expect(daily.find((row) => row.images > 0)).toMatchObject({ images: 3, imageBytes: 4_500_000 });
 
     // One person: Ann's two pictures, none of Bo's FLUX picture.
-    const mine = await getOrgDailySeries(span, 'UTC', ann, 'day');
+    const mine = await getOrgDailySeries(week, ann, 'day');
     expect(mine.find((row) => row.images > 0)).toMatchObject({
       images: 2,
       imageBytes: 4_000_000,
@@ -181,34 +172,34 @@ describe('image usage ledger', () => {
   });
 
   it('counts the tokens image models billed as their own surface, beside chat and bots', async () => {
-    const org = await getSurfaceTokenTotals(span, 'UTC');
+    const org = await getSurfaceTokenTotals(week);
     expect(org.images).toEqual({ input: 101, output: 5160 });
     // (The chat and agent surfaces are the whole organization's, so other
     // suites' rows in a shared database can land there; they are not judged.)
     // Scoped to a person: Ann's own, and FLUX (which bills no tokens) adds none for Bo.
-    expect((await getSurfaceTokenTotals(span, 'UTC', ann)).images).toEqual({
+    expect((await getSurfaceTokenTotals(week, ann)).images).toEqual({
       input: 101,
       output: 5160,
     });
-    expect((await getSurfaceTokenTotals(span, 'UTC', bo)).images).toEqual({
+    expect((await getSurfaceTokenTotals(week, bo)).images).toEqual({
       input: 0,
       output: 0,
     });
     // The picture from 60 days ago carries no tokens, and a wider span still leaves them as they are.
-    expect((await getSurfaceTokenTotals({ days: 90, endOffsetDays: 0 }, 'UTC')).images).toEqual({
+    expect((await getSurfaceTokenTotals(wide)).images).toEqual({
       input: 101,
       output: 5160,
     });
   });
 
   it('reads a wider span back to include the old picture', async () => {
-    const wide = await getImageTotals({ days: 90, endOffsetDays: 0 }, 'UTC');
-    expect(wide.images).toBe(4);
-    expect(wide.bytes).toBe(11_500_000);
+    const totals = await getImageTotals(wide);
+    expect(totals.images).toBe(4);
+    expect(totals.bytes).toBe(11_500_000);
   });
 
   it('lists everyone with images, named where the org knows them', async () => {
-    const users = await getImageUsers(span, 'UTC');
+    const users = await getImageUsers(week);
     const bySubject = new Map(users.map((u) => [u.subject, u]));
     expect(bySubject.get(ann)).toMatchObject({
       label: 'Ann Example',

@@ -39,13 +39,14 @@ export default async function AdminAgentsPage(): Promise<React.ReactNode> {
   const settingsResult = await getOrgSettings();
 
   // Run and failure buckets over the durable run log (migration 083), cut
-  // on the database session's calendar — the numbers exist to be read
+  // on the UTC calendar at this request — the numbers exist to be read
   // against the per-day cap.
+  const now = new Date();
   const [tallies, tokenTotals, tokensByAgent, tokensByModel, pausedOwners] = await Promise.all([
-    getRunTallies(),
-    getTenantTokenUsage(),
-    getTokenUsageByAgent(),
-    getTokenUsageByModel(null),
+    getRunTallies(now),
+    getTenantTokenUsage(now),
+    getTokenUsageByAgent(now),
+    getTokenUsageByModel(null, now),
     // Whose agents cannot run right now, and why (lib/agents/paused-owners.ts).
     listPausedOwners(),
   ]);

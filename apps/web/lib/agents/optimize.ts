@@ -115,11 +115,12 @@ function clip(value: unknown, max: number): string | null {
   return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }
 
-/** Everything the prompt will be built from. */
+/** Everything the prompt will be built from: the `windowDays` before `now`. */
 export async function gatherOptimizationEvidence(
   ownerSubject: string,
   agent: StoredAgent,
-  windowDays: number
+  windowDays: number,
+  now: Date
 ): Promise<OptimizationEvidence> {
   const [found, failedRuns, settings] = await Promise.all([
     getDataStore().agentRuns.optimizationEvidence({
@@ -128,6 +129,7 @@ export async function gatherOptimizationEvidence(
       days: windowDays,
       maxFailures: MAX_FAILURE_ROWS,
       maxTools: MAX_TOOL_ROWS,
+      now,
     }),
     listRunsForOwner(ownerSubject, agent.id, {
       status: 'failed',
@@ -320,11 +322,15 @@ export type OptimizeOutcome =
     }
   | { error: string; detail?: string };
 
-/** The whole pass: evidence → prompt → the org's model → a parsed report. */
+/**
+ * The whole pass: evidence over the `windowDays` before `now` → prompt →
+ * the org's model → a parsed report.
+ */
 export async function optimizeAgent(
   ownerSubject: string,
   agent: StoredAgent,
-  windowDays: number
+  windowDays: number,
+  now: Date
 ): Promise<OptimizeOutcome> {
   const llmResult = await resolveAgentLlm(agent.llmModelId);
   if (!llmResult.ok) {
@@ -337,7 +343,7 @@ export async function optimizeAgent(
     component: 'agents/optimize',
     ...(await whichAgentOf({ agentId: agent.id, agentName: agent.name, ownerSubject })),
   };
-  const evidence = await gatherOptimizationEvidence(ownerSubject, agent, windowDays);
+  const evidence = await gatherOptimizationEvidence(ownerSubject, agent, windowDays, now);
   if (evidence.stats.runs === 0 && evidence.failures.length === 0) {
     return {
       error: `This bot has not run in the last ${windowDays} days, so there is nothing to analyze yet.`,

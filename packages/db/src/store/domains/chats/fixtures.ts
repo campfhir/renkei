@@ -1,11 +1,11 @@
 /**
- * Shared fixture rows for the chat and code domains' differential
+ * Shared fixture rows for the chat and code domains'
  * scenarios (chats, chat-threads, chat-projects, resource-grants,
  * prompt-libraries, user-memory, artifacts, code-projects): fixed ids and
- * times, so both stores start from identical rows.
+ * times, so every answer is the same from run to run.
  */
 
-import type { Row, TableRows } from '../../memory/tables';
+import type { Row, TableRows } from '../../rows';
 
 /** A fixed v4-shaped uuid per number. */
 export const uid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

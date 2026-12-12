@@ -1,10 +1,10 @@
 /**
  * The event dispatcher inside another process: the events-queue consumer
  * with every handler index.ts registers, running on the host's event
- * loop. For the web app on the in-memory data store
- * (apps/web/lib/memory-workers.ts), where the memory store lives in one
- * process and the consumer has to claim from the queue the web app's
- * routes enqueue into; for nothing in a real deployment, which runs this
+ * loop. For the browser suite's app servers
+ * (apps/web/lib/embedded-workers.ts), where one server is the whole app a
+ * spec drives and the consumer claims, the moment they are enqueued, what
+ * that server's routes put on the queue; for nothing in a real deployment, which runs this
  * worker as its own process (index.ts).
  *
  * Only the events consumer: no provider sweeps, no embedding (ingest) or

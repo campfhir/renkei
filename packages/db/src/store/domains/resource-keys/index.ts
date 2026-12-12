@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryResourceKeys } from './memory';
 import { postgresResourceKeys } from './postgres';
 
-export const resourceKeys = defineDomain({
-  postgres: postgresResourceKeys,
-  memory: memoryResourceKeys,
-});
+export const resourceKeys = defineDomain({ postgres: postgresResourceKeys });
 export type * from './types';

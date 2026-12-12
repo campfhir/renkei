@@ -1,4 +1,5 @@
-import { createMemoryDataStore, registerDataStore, resetDataStore, getDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { badgeCount, badgeLabel, badgeText, readyLine } from './needs-you';
 import { waitingTitles } from './waiting';
 
@@ -29,8 +30,7 @@ describe('Home’s line for what is waiting', () => {
 });
 
 describe('what is waiting on a person', () => {
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('is their undecided cards, and not one they dismissed', async () => {
     const subject = `needs-you-${Date.now()}`;

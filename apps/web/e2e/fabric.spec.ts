@@ -22,7 +22,7 @@
  * Fabric is the sandbox stub's stand-in (e2e/sandbox-stub.mjs,
  * handleFabric, reached through FABRIC_API_BASE_URL): one workspace, the
  * same for everyone, whose notebook definition takes a few seconds. The
- * connect flow is the in-memory app's fake OAuth. The Fabric registration
+ * connect flow is the suite's fake OAuth. The Fabric registration
  * is organization-wide and only this spec writes it; it is switched on and
  * left on, as every registration is.
  */
@@ -37,6 +37,7 @@ import {
   withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -45,7 +46,7 @@ const DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

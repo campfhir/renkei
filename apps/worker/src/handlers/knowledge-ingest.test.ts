@@ -19,12 +19,7 @@ jest.mock('@renkei/connector-webex', () => ({
 }));
 jest.mock('./webex-linked-user', () => ({ resolveLinkedWebexUserAccess: jest.fn() }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { randomBytes } from 'node:crypto';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { encryptContent } from '@renkei/crypto';
@@ -280,7 +275,7 @@ describe('delete.object / purge.prefix', () => {
 describe('enrich.item', () => {
   const ITEM = '00000000-0000-4000-8000-000000000001';
   const DECIDED = '00000000-0000-4000-8000-000000000002';
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
   const payload = {
     itemId: ITEM,
     provider: 'webex',
@@ -289,11 +284,7 @@ describe('enrich.item', () => {
     accessSubject: 'alice@example.com',
   };
 
-  afterEach(() => resetDataStore());
-
   beforeEach(async () => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
     const card = (id: string, status: string) => ({
       id,
       source: 'webex',
@@ -304,7 +295,7 @@ describe('enrich.item', () => {
       evidence: { quote: 'the message text' },
       owner_subject: 'alice',
     });
-    await store.seed({ actionable_items: [card(ITEM, 'suggested'), card(DECIDED, 'approved')] });
+    await db.seed({ actionable_items: [card(ITEM, 'suggested'), card(DECIDED, 'approved')] });
     mockResolveLinkedWebexUserAccess.mockResolvedValue({ auth });
     mockSearchKnowledge.mockResolvedValue(
       ok({
@@ -335,7 +326,7 @@ describe('enrich.item', () => {
       })
     );
     // The related hits land beside the evidence already on the card.
-    const card = await store.actionableItems.findVisible('alice', ITEM);
+    const card = await db.store.actionableItems.findVisible('alice', ITEM);
     expect(card?.evidence).toEqual({
       quote: 'the message text',
       related: [
@@ -353,7 +344,7 @@ describe('enrich.item', () => {
 
   it('leaves a card decided meanwhile alone — the guard is status suggested', async () => {
     await createKnowledgeEnrichItemHandler()(event('enrich.item', { ...payload, itemId: DECIDED }));
-    const card = await store.actionableItems.findVisible('alice', DECIDED);
+    const card = await db.store.actionableItems.findVisible('alice', DECIDED);
     expect(card?.evidence).toEqual({ quote: 'the message text' });
   });
 

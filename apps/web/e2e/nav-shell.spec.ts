@@ -7,6 +7,7 @@
 
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 // The account menu's Organization door, and the Organization page, are an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -19,7 +20,7 @@ test('app menu column: open by default, toggles and is remembered', async ({
   const column = page.getByRole('navigation', { name: 'Application' });
   const mobile = testInfo.project.name === 'mobile';
   const shot = (name: string) =>
-    page.screenshot({
+    reviewShot(page, {
       path: path.join(
         import.meta.dirname,
         '..',

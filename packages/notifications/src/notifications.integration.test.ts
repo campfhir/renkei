@@ -1,8 +1,7 @@
 /**
  * The VAPID pair and a subscription round-trip through the data store (a
- * fresh memory store: the VAPID row is a deployment-wide singleton, so a
- * shared database may hold one this run's key cannot open; the store's
- * Postgres side is held to the same answers by the differential suite),
+ * test database of this file's own: the VAPID row is a deployment-wide
+ * singleton, so a shared database may hold one this run's key cannot open),
  * plus a real `web-push`-signed POST against a throwaway local HTTPS server
  * standing in for a push service. Mocking `web-push` would only restate
  * what it does; this actually proves a send carries valid VAPID auth and
@@ -15,7 +14,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer, Agent, type Server } from 'node:https';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getVapidKeys, invalidateVapidKeyCache } from './vapid';
 import { saveSubscription, listSubscriptions, deleteSubscription } from './subscriptions';
 import { sendPush } from './send';
@@ -24,13 +23,13 @@ describe('@renkei/notifications (store round-trips and a live push)', () => {
   const encryptionKey = randomBytes(32);
   const SUBJECT = 'itest-subject@example.com';
 
+  useTestDataStore({ per: 'file' });
+
   beforeAll(() => {
-    registerDataStore(createMemoryDataStore());
     invalidateVapidKeyCache();
   });
 
   afterAll(() => {
-    resetDataStore();
     invalidateVapidKeyCache();
   });
 

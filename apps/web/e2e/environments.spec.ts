@@ -30,6 +30,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { SANDBOX_STUB_URL } from './constants';
 import { connectBitbucket, createCodeProject, prepareCodeHost } from './support/code-host';
+import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -57,7 +58,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string, whole = true):
 
 async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   const fullPage = false;
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',
@@ -205,6 +206,15 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
       timeout: 30_000,
     });
     const deploys = main.getByRole('region', { name: 'Environment dev' });
+    // The suggestion may already deploy with a starter block the migrations
+    // seed into every organization's catalog; this run deploys with its own.
+    const starters = deploys.getByRole('button', {
+      name: new RegExp(`^(?!${deployName}, ).*, Deploy$`),
+    });
+    while ((await starters.count()) > 0) {
+      await starters.first().click();
+      await deploys.getByRole('button', { name: 'Remove step' }).click();
+    }
     await deploys.getByRole('button', { name: '+ Add block' }).click();
     await deploys.getByRole('button', { name: new RegExp(`^Deploy\\s*${deployName}`) }).click();
     const editor = deploys.getByRole('group', { name: new RegExp(`^${deployName}, dev, step`) });

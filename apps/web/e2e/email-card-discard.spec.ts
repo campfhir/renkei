@@ -36,6 +36,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { pointerReaches } from './support/settle';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, sendForCards, widgetUri, type ToolCard } from './support/tool-cards';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const EMAIL_COMPOSE_URI = widgetUri('email-compose.ts', 'email-compose');
@@ -189,7 +190,7 @@ test('a reply card is a live form in the browser — recipients, subject and tex
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(body).toBeVisible();
     await expect(frame.getByRole('button', { name: 'Send' })).toBeVisible();
-    await page.screenshot({
+    await reviewShot(page, {
       path: path.join(RESULTS, 'screens', testInfo.project.name, 'email-reply-editable.png'),
       fullPage: true,
     });

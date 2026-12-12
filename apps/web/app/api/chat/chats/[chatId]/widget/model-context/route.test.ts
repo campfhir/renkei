@@ -1,6 +1,6 @@
 /**
  * A card's decision, told to the model (POST …/widget/model-context), on
- * the memory store: the note it becomes, and when it opens the model's
+ * a test database: the note it becomes, and when it opens the model's
  * turn. One reply presenting two cards opens exactly one turn, once both
  * are decided — the model must not answer having seen only one of them
  * (widget-tools.ts's waitingOnSiblings). This was widget-card.spec.ts's
@@ -20,7 +20,8 @@ jest.mock('@/lib/chat/start-turn', () => ({ startChatTurn: jest.fn() }));
 import { randomBytes, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { ok } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { insertMessage } from '@/lib/chat/messages';
 import { recordWidgetDecision } from '@/lib/chat/widget-tools';
@@ -39,9 +40,10 @@ const { startChatTurn: mockStartChatTurn } = jest.requireMock<{ startChatTurn: j
 const ME = 'alice';
 const cipher = resourceCipher({ id: randomUUID(), key: randomBytes(32) });
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: [] });
   mockChatCipher.mockResolvedValue(cipher);
   // The turn and its note row, as startChatTurn writes them.
@@ -72,8 +74,6 @@ beforeEach(() => {
     });
   });
 });
-
-afterEach(() => resetDataStore());
 
 async function newChat(owner = ME): Promise<string> {
   return getDataStore().chats.create({

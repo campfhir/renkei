@@ -10,7 +10,7 @@ jest.mock('@renkei/settings', () => ({
   getOrgSettings: () => getOrgSettings(),
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { fits } from './storage-allowance';
 import { storageUse } from './storage-use';
 
@@ -18,7 +18,7 @@ const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0'
 const GB = 1024 ** 3;
 
 async function file(owner: string, n: number, sizeBytes: number) {
-  await createdStore().artifacts.create({
+  await db.store.artifacts.create({
     id: uid(n),
     ownerSubject: owner,
     chatId: null,
@@ -37,7 +37,7 @@ async function file(owner: string, n: number, sizeBytes: number) {
 }
 
 async function upload(owner: string, n: number, sizeBytes: number) {
-  await createdStore().uploads.start({
+  await db.store.uploads.start({
     id: uid(n),
     ownerSubject: owner,
     artifactId: uid(n + 500),
@@ -56,15 +56,11 @@ async function upload(owner: string, n: number, sizeBytes: number) {
   });
 }
 
-let store: ReturnType<typeof createMemoryDataStore>;
-const createdStore = () => store;
+const db = useTestDataStore();
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   getOrgSettings.mockResolvedValue({ ok: true, val: { storageQuotaBytes: 100 * GB } });
 });
-afterEach(() => resetDataStore());
 
 it('counts the person’s files and their uploads on the way, and nobody else’s', async () => {
   await file('ann', 1, 60 * GB);
@@ -84,10 +80,10 @@ it('deleting a file, and giving an upload up, makes room at once', async () => {
   await upload('ann', 3, 30 * GB);
   expect(fits(await storageUse('ann'), 20 * GB)).toBe(false);
 
-  await store.uploads.abandon(uid(3));
+  await db.store.uploads.abandon(uid(3));
   expect(fits(await storageUse('ann'), 20 * GB)).toBe(true);
 
-  await store.artifacts.delete(uid(1));
+  await db.store.artifacts.delete(uid(1));
   expect((await storageUse('ann')).usedBytes).toBe(0);
 });
 

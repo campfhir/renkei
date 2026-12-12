@@ -1,5 +1,5 @@
 /**
- * The web-search form's test-search route, on the memory store, with the
+ * The web-search form's test-search route, on a test database, with the
  * provider answered by a stubbed fetch: that it runs one search with the
  * stored configuration (switched off included), sends what a `web_search`
  * call sends, and reports the answer — or the failure and the endpoint it
@@ -14,7 +14,7 @@ jest.mock('@/lib/access', () => ({
 
 import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { loadKeyring } from '@renkei/crypto';
 import { setConnectorConfig } from '@renkei/connector-config';
 import { POST } from './route';
@@ -69,18 +69,18 @@ const PROVIDER_ANSWER = {
 
 let fetchSpy: jest.SpyInstance;
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
   fetchSpy = jest.spyOn(global, 'fetch');
 });
 
 afterEach(() => {
   fetchSpy.mockRestore();
-  resetDataStore();
 });
 
 describe('POST /api/admin/connectors/web-search/test', () => {

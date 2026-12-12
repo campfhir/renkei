@@ -1,5 +1,5 @@
 /**
- * The organization's code themes route, on the memory store: what an
+ * The organization's code themes route, on a test database: what an
  * organization has before anyone saved (no themes of its own, the app's
  * defaults), a save read back, a refused save leaving the setting as it
  * was, and what a person with no pick is then drawn in. The screen's
@@ -13,7 +13,7 @@ jest.mock('@/lib/access', () => ({
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   DEFAULT_CODE_THEME,
   DEFAULT_ORG_CODE_THEMES,
@@ -50,12 +50,12 @@ const paper = {
   },
 };
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'op-1', roles: ['renkei-operator'] });
   recordAuditEvent.mockClear();
 });
-afterEach(() => resetDataStore());
 
 describe('the organization’s code themes', () => {
   it('are none of its own and the app’s defaults before anyone saves', async () => {

@@ -6,13 +6,8 @@
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import {
-  closeDataStore,
-  createMemoryDataStore,
-  getDataStore,
-  registerDataStore,
-  resetDataStore,
-} from '@renkei/db';
+import { closeDataStore, getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { decrypt, encrypt, isUserSealed } from '@renkei/crypto';
 import { setKeyVault } from '@renkei/user-keys';
 import { enrollTestPerson, registerTestInstance } from '@renkei/user-keys/test-support';
@@ -95,7 +90,6 @@ maybe('provider grant store under per-user keys', () => {
       encryptedAccessToken: encrypt('legacy-access', legacyKey),
       encryptedRefreshToken: encrypt('legacy-refresh', legacyKey),
       expiresAt: new Date(base.expiresAt),
-      grantedScopes: null,
     });
     const got = await getGrant('atlassian', accountId);
     expect(!got.ok && got.err.type).toBe('DECRYPTION_ERROR');
@@ -105,15 +99,13 @@ maybe('provider grant store under per-user keys', () => {
 /**
  * A grant with no owner. No write the application makes leaves one (every
  * connect names its subject); such a row is a pre-ownership leftover, so it
- * is seeded as a stored row into a memory store rather than produced.
+ * is seeded as a stored row into a test database rather than produced.
  */
 describe('a provider grant with no owner', () => {
-  afterEach(() => resetDataStore());
+  const db = useTestDataStore();
 
   it('has no key and does not open', async () => {
-    const store = createMemoryDataStore();
-    registerDataStore(store);
-    await store.seed({
+    await db.seed({
       provider_grants: [
         {
           provider: 'atlassian',

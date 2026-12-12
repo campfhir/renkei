@@ -1,15 +1,11 @@
 /**
- * Bots working together (teammates.ts), on the memory store: who a run may
+ * Bots working together (teammates.ts): who a run may
  * hand part of its task to, and what a hand-off leaves behind.
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import type { DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { QueueProducer } from '@renkei/queue';
 import { invalidateSettingsCache } from '@renkei/settings';
 import { agentDefinitionOf } from '@renkei/agents';
@@ -21,7 +17,8 @@ const ADA = 'ada';
 const GRACE = 'grace';
 
 describe('a bot’s teammates', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
+  let store: DataStore;
   let enqueued: number;
   const producer: QueueProducer = {
     enqueue: async () => {
@@ -31,12 +28,10 @@ describe('a bot’s teammates', () => {
   };
 
   beforeEach(() => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+    store = db.store;
     invalidateSettingsCache();
     enqueued = 0;
   });
-  afterEach(() => resetDataStore());
 
   async function bot(
     ownerSubject: string,

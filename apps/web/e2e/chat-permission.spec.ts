@@ -29,6 +29,7 @@ import { hydrated } from './support/settle';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, readChat, startTurn } from './support/chat';
 import { openToolPermissions } from './support/tools-dialog';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -75,7 +76,7 @@ async function parkedChat(request: APIRequestContext, testInfo: TestInfo): Promi
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

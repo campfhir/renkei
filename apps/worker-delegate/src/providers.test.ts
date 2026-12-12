@@ -6,6 +6,7 @@
 
 import type { ConnectorConfig } from '@renkei/connector-config';
 import {
+  ATLASSIAN_ADMIN,
   FABRIC,
   GITHUB,
   MICROSOFT,
@@ -113,16 +114,48 @@ describe('hostAllowed', () => {
     });
   });
 
-  it('honors it in a production build on the in-memory store, which is never a deployment', () => {
+  it("honors any of a provider's stand-ins: the Atlassian gateway's and Jira administration's", () => {
+    const admin = providerSpec(ATLASSIAN_ADMIN);
+    if (!admin) throw new Error('atlassian-admin spec missing');
+    withEnv(
+      {
+        NODE_ENV: 'test',
+        ATLASSIAN_API_BASE_URL: 'http://127.0.0.1:8092/atlassian',
+        JIRA_ADMIN_API_BASE_URL: 'http://127.0.0.1:8095/jira',
+      },
+      () => {
+        const gateway = new URL('http://127.0.0.1:8092/atlassian/ex/jira/c/rest/api/3/myself');
+        const jira = new URL('http://127.0.0.1:8095/jira/c/rest/api/3/role');
+        expect(hostAllowed(admin, gateway, ATLASSIAN_ADMIN)).toBe(true);
+        expect(hostAllowed(admin, jira, ATLASSIAN_ADMIN)).toBe(true);
+        // Graph's stand-in is not an Atlassian one.
+        expect(hostAllowed(admin, jira, MICROSOFT)).toBe(false);
+      }
+    );
+  });
+
+  it("honors it in a production build on the browser suite's own database, never a deployment's", () => {
     const standIn = new URL('http://127.0.0.1:8092/github/api/user');
     withEnv(
       {
         NODE_ENV: 'production',
-        RENKEI_DATA_STORE: 'memory',
+        RENKEI_E2E: '1',
+        DATABASE_URL: 'postgres://renkei@127.0.0.1:54329/renkei_e2e_w0',
         GITHUB_API_BASE_URL: 'http://127.0.0.1:8092/github',
       },
       () => {
         expect(hostAllowed(github, standIn, GITHUB)).toBe(true);
+      }
+    );
+    withEnv(
+      {
+        NODE_ENV: 'production',
+        RENKEI_E2E: '1',
+        DATABASE_URL: 'postgres://renkei@db:5432/renkei',
+        GITHUB_API_BASE_URL: 'http://127.0.0.1:8092/github',
+      },
+      () => {
+        expect(hostAllowed(github, standIn, GITHUB)).toBe(false);
       }
     );
   });
@@ -248,9 +281,9 @@ describe('standInViolations', () => {
       []
     );
     expect(standInViolations({ NODE_ENV: 'production' })).toEqual([]);
-    // Jira Administration and JSM share one, the Jira gateway's.
-    expect(Object.values(STAND_IN_ENV)).toHaveLength(8);
-    expect(new Set(Object.values(STAND_IN_ENV)).size).toBe(7);
+    // The Atlassian apps share the gateway's, Graph's apps Graph's.
+    expect(Object.values(STAND_IN_ENV)).toHaveLength(11);
+    expect(new Set(Object.values(STAND_IN_ENV).flat()).size).toBe(9);
   });
 });
 

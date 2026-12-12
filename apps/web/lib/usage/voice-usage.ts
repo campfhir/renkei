@@ -9,7 +9,7 @@
 
 import { getDataStore } from '@renkei/db';
 import { labelOf, labelsBySubject } from './org-usage';
-import type { UsageSpan } from './user-utilization';
+import type { UsageWindow } from './user-utilization';
 import type { VoiceUserRow } from './voice-window';
 
 export interface VoiceTotals {
@@ -25,11 +25,10 @@ export const ZERO_VOICE_TOTALS: VoiceTotals = {
 };
 
 export async function getVoiceTotals(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null
 ): Promise<VoiceTotals> {
-  const rows = await getDataStore().usage.voiceByKind({ span, timeZone }, ownerSubject);
+  const rows = await getDataStore().usage.voiceByKind(window, ownerSubject);
   const speech = rows.find((row) => row.kind === 'speech');
   const transcription = rows.find((row) => row.kind === 'transcription');
   return {
@@ -46,9 +45,9 @@ export async function getVoiceTotals(
 }
 
 /** Everyone who used voice in the span, with both measures; unranked. */
-export async function getVoiceUsers(span: UsageSpan, timeZone: string): Promise<VoiceUserRow[]> {
+export async function getVoiceUsers(window: UsageWindow): Promise<VoiceUserRow[]> {
   const [usage, labels] = await Promise.all([
-    getDataStore().usage.voiceBySubject({ span, timeZone }),
+    getDataStore().usage.voiceBySubject(window),
     labelsBySubject(),
   ]);
   const bySubject = new Map<string, VoiceUserRow>();

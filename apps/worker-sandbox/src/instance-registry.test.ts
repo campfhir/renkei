@@ -4,28 +4,17 @@
  */
 
 import { hostname } from 'node:os';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { advertisedAddress, instanceId, startInstanceHeartbeat } from './instance-registry';
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 const ENV = { ...process.env };
 
-beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
 afterEach(() => {
-  resetDataStore();
   process.env = { ...ENV };
 });
 
-const live = () => store.sandboxInstances.listLive(new Date(Date.now() - 60_000));
+const live = () => db.store.sandboxInstances.listLive(new Date(Date.now() - 60_000));
 
 describe('the heartbeat', () => {
   it('writes the instance’s row as it starts, and touches it as it runs', async () => {
@@ -57,7 +46,7 @@ describe('the heartbeat', () => {
     const before = startInstanceHeartbeat({ id: 'sandbox-a', address: 'http://10.0.0.1:8092' });
     await before.beat();
     before.stop();
-    await store.sandboxInstances.assign({
+    await db.store.sandboxInstances.assign({
       subject: 'ann',
       instanceId: 'sandbox-a',
       replacing: null,
@@ -73,7 +62,7 @@ describe('the heartbeat', () => {
 
   it('a database that is away does not stop the instance, and it registers when it is back', async () => {
     const failing = jest
-      .spyOn(store.sandboxInstances, 'heartbeat')
+      .spyOn(db.store.sandboxInstances, 'heartbeat')
       .mockRejectedValueOnce(new Error('db is away'));
     const heartbeat = startInstanceHeartbeat({ id: 'sandbox-a', address: 'http://a:1' });
     await heartbeat.beat();
@@ -84,7 +73,7 @@ describe('the heartbeat', () => {
   });
 
   it('clears rows nobody has touched for a day as it goes', async () => {
-    await store.sandboxInstances.heartbeat({
+    await db.store.sandboxInstances.heartbeat({
       id: 'long-gone',
       address: 'http://old:1',
       startedAt: new Date(Date.now() - 3 * 86_400_000),
@@ -93,7 +82,7 @@ describe('the heartbeat', () => {
     const heartbeat = startInstanceHeartbeat({ id: 'sandbox-a', address: 'http://a:1' });
     await heartbeat.beat();
     heartbeat.stop();
-    expect((await store.sandboxInstances.listLive(new Date(0))).map((row) => row.id)).toEqual([
+    expect((await db.store.sandboxInstances.listLive(new Date(0))).map((row) => row.id)).toEqual([
       'sandbox-a',
     ]);
   });

@@ -43,3 +43,15 @@ export function scopesFromAccessToken(accessToken: string): string[] | null {
   }
   return null;
 }
+
+/**
+ * Whether a provider's tokens name the scopes they carry. Atlassian's —
+ * every Atlassian app, Bitbucket's included — now carry them as one encoded
+ * value ("cwgBEB…"), which read as a single scope no tool gate knows: every
+ * tool that needs a scope stopped registering. Their grants record no
+ * granted scopes (null, unknown), so the gates go by what the person asked
+ * for, and a scope Atlassian did not grant shows as the tool's own error.
+ */
+export function tokenNamesScopes(provider: string): boolean {
+  return !provider.startsWith('atlassian');
+}

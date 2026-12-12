@@ -98,8 +98,9 @@ export interface ProviderGrantStore {
    */
   upsertSealed(provider: string, grant: ProviderGrantSealedInput): Promise<void>;
   /**
-   * A refresh's new sealed tokens and expiry; `grantedScopes` replaces the
-   * stored ones only when given. Returns how many rows changed (0 or 1).
+   * A refresh's new sealed tokens and expiry. `grantedScopes` replaces the
+   * stored ones when a list, clears them when null (unknown), and leaves
+   * them as they are when left out. Returns how many rows changed (0 or 1).
    */
   updateSealedTokens(
     provider: string,
@@ -108,7 +109,7 @@ export interface ProviderGrantStore {
       encryptedAccessToken: string;
       encryptedRefreshToken: string;
       expiresAt: Date;
-      grantedScopes: string[] | null;
+      grantedScopes?: string[] | null;
     }
   ): Promise<number>;
   /** Delete one grant; returns how many went. */

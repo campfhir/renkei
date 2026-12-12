@@ -15,12 +15,7 @@ jest.mock('@renkei/knowledge', () => ({
 }));
 jest.mock('../enqueue', () => ({ enqueueKnowledgeEvent: jest.fn() }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { runWatchSync } from './atlassian-watch';
 import type { AtlassianAccess } from './atlassian-access';
 import type { WatchRow } from './atlassian-watch';
@@ -29,22 +24,16 @@ import { authedFetch } from '@renkei/delegate-client';
 const JIRA_WATCH = '00000000-0000-4000-8000-000000000001';
 const CONFLUENCE_WATCH = '00000000-0000-4000-8000-000000000002';
 
-/** The memory store the round writes its cursor and counters back to. */
-let store: MemoryDataStore;
+/** The test's database, which the round writes its cursor and counters back to. */
+const db = useTestDataStore();
 
 /** The watch row's poller state after the round. */
 async function written(id: string) {
-  return store.contentWatches.getSyncState(id);
+  return db.store.contentWatches.getSyncState(id);
 }
 
-afterEach(() => {
-  resetDataStore();
-});
-
 beforeEach(async () => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({
+  await db.seed({
     content_watches: [
       {
         id: JIRA_WATCH,

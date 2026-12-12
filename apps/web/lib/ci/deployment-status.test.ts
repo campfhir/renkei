@@ -1,6 +1,6 @@
 /**
- * What the deployments tools answer a chat or an agent, on the memory
- * store: the code projects a person owns or was given, each environment
+ * What the deployments tools answer a chat or an agent, on a database
+ * of the test's own: the code projects a person owns or was given, each environment
  * with its last deployment and the health its application reports — and
  * nobody else's projects, no token, no variable.
  */
@@ -10,7 +10,8 @@ jest.mock('./deployment-changes', () => ({
   settleHealth: jest.fn(async () => null),
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { codeProjectsOf, deploymentHistory, projectStatus, statusText } from './deployment-status';
 import { issueHealthToken, recordCheckIn } from './health';
 
@@ -54,8 +55,7 @@ async function deployed(
   });
 }
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 describe('whose projects', () => {
   it('the code projects a person owns and those shared with them, by name', async () => {

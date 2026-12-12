@@ -39,6 +39,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { registerTeamsTools } from './index';
 import { oauthGraphAuth } from '../graph/graph-auth';
 import type { MCPToolContext } from '../common';
+import { settle } from '@/lib/test-support/fake-clock';
 
 type Handler = (args: Record<string, unknown>) => Promise<{
   content: { text: string }[];
@@ -88,11 +89,19 @@ const context = (): MCPToolContext =>
     maxJqlResults: 100,
   }) as unknown as MCPToolContext;
 
+// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
 async function tools(): Promise<Map<string, Handler>> {
   const registered = new Map<string, Handler>();
   const server = {
     registerTool: (name: string, _config: unknown, handler: Handler) => {
-      registered.set(name, handler);
+      registered.set(name, (args) => settle(handler(args)));
     },
   } as unknown as McpServer;
   const ctx = context();

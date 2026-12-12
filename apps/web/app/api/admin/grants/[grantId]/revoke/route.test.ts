@@ -9,12 +9,9 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { randomUUID } from 'node:crypto';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -26,10 +23,11 @@ const { invalidateToolCatalogCache: mockInvalidate } = jest.requireMock<{
 
 const EXPIRES = new Date('2030-01-01T00:00:00.000Z');
 
+const db = useTestDataStore();
+
 /** One microsoft grant (owner `subject`), plus tokens for its owner and for someone else. */
-async function seededStore(subject: string | null): Promise<MemoryDataStore> {
-  const store = createMemoryDataStore();
-  await store.seed({
+async function seeded(subject: string | null): Promise<void> {
+  await db.seed({
     provider_grants: [
       {
         provider: 'microsoft',
@@ -57,8 +55,6 @@ async function seededStore(subject: string | null): Promise<MemoryDataStore> {
       },
     ],
   });
-  registerDataStore(store);
-  return store;
 }
 
 function revoke(provider = 'microsoft') {
@@ -72,11 +68,30 @@ function revoke(provider = 'microsoft') {
   );
 }
 
-const left = (store: MemoryDataStore) => ({
-  grants: store.tables.select('provider_grants').length,
-  accessTokens: store.tables.select('oauth_access_tokens').map((r) => r.subject),
-  refreshTokens: store.tables.select('oauth_refresh_tokens').map((r) => r.subject),
-});
+/** What of the seeded grant and tokens is still there, read through the store. */
+async function left() {
+  const store = getDataStore();
+  const grant = await store.providerGrants.find('microsoft', 'acct-1');
+  const accessTokens = await Promise.all(
+    ['a1', 'a2'].map(
+      async (hash) => (await store.oauthTokens.findAccessToken(hash, 'jira'))?.subject
+    )
+  );
+  // A refresh token presented by another client is refused without being
+  // touched, and one that is gone is not found: that tells whether it is left.
+  const { outcome } = await store.oauthTokens.rotateRefreshToken({
+    presentedHash: 'r1',
+    clientId: 'not-c',
+    now: new Date(),
+    next: { tokenId: randomUUID(), tokenHash: 'next-r1' },
+    access: { tokenHash: 'access-r1', expiresAt: EXPIRES },
+  });
+  return {
+    grants: grant ? 1 : 0,
+    accessTokens: accessTokens.filter((subject) => subject !== undefined),
+    refreshTokens: outcome === 'client_mismatch' ? ['bob@example.com'] : [],
+  };
+}
 
 describe('POST /api/admin/grants/{grantId}/revoke', () => {
   beforeEach(() => {
@@ -85,17 +100,14 @@ describe('POST /api/admin/grants/{grantId}/revoke', () => {
       .mockReset()
       .mockResolvedValue({ subject: 'op@example.com', roles: ['renkei-operator'] });
   });
-  afterAll(() => {
-    resetDataStore();
-  });
 
   it("deletes the grant and the owner's MCP access and refresh tokens", async () => {
-    const store = await seededStore('bob@example.com');
+    await seeded('bob@example.com');
 
     const response = await revoke();
 
     expect(response.status).toBe(200);
-    expect(left(store)).toEqual({
+    expect(await left()).toEqual({
       grants: 0,
       accessTokens: ['ann@example.com'],
       refreshTokens: [],
@@ -104,10 +116,10 @@ describe('POST /api/admin/grants/{grantId}/revoke', () => {
   });
 
   it('leaves tokens alone for a legacy grant with no owning subject', async () => {
-    const store = await seededStore(null);
+    await seeded(null);
     const response = await revoke();
     expect(response.status).toBe(200);
-    expect(left(store)).toEqual({
+    expect(await left()).toEqual({
       grants: 0,
       accessTokens: ['bob@example.com', 'ann@example.com'],
       refreshTokens: ['bob@example.com'],
@@ -115,9 +127,9 @@ describe('POST /api/admin/grants/{grantId}/revoke', () => {
   });
 
   it('404s for a grant of another provider, changing nothing', async () => {
-    const store = await seededStore('bob@example.com');
+    await seeded('bob@example.com');
     const response = await revoke('zoom');
     expect(response.status).toBe(404);
-    expect(left(store).grants).toBe(1);
+    expect((await left()).grants).toBe(1);
   });
 });

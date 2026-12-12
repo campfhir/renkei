@@ -17,6 +17,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { createChat, send } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -71,7 +72,7 @@ test.describe('ordinary chat helper bot', () => {
       await send(page.request, chatId, question, mainModel);
 
       const shot = (name: string) =>
-        page.screenshot({
+        reviewShot(page, {
           path: path.join(
             import.meta.dirname,
             '..',

@@ -26,7 +26,7 @@ jest.mock('../logger', () => ({
 }));
 
 import { authedFetch } from '@renkei/delegate-client';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createAgentRunFailedHandler } from './agent-run-failed';
 import type { ClaimedEvent } from '../queue';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@renkei/user-prefs';
@@ -51,11 +51,11 @@ const OWNER_SUBJECT = 'owner-1';
 const AGENT_ID = '00000000-0000-4000-8000-000000000001';
 const RUN_ID = '00000000-0000-4000-8000-000000000002';
 
-/** The agent, its failed run, and the owner's identity and Outlook grant, in a memory store. */
+const db = useTestDataStore();
+
+/** The agent, its failed run, and the owner's identity and Outlook grant, in the test's database. */
 async function seedStore(): Promise<void> {
-  const store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({
+  await db.seed({
     identities: [{ subject: OWNER_SUBJECT, email: 'owner@example.com' }],
     agents: [{ id: AGENT_ID, name: 'Sweep the queue', owner_subject: OWNER_SUBJECT }],
     agent_runs: [
@@ -104,10 +104,6 @@ function event(): ClaimedEvent {
     },
   };
 }
-
-afterEach(() => {
-  resetDataStore();
-});
 
 beforeEach(async () => {
   jest.clearAllMocks();

@@ -49,6 +49,7 @@ import {
   interruptRunningProcesses,
 } from './workspaces';
 import { resetEnvSecretsKeyForTests, sealEnvValue, envSecretsKey } from './env-secrets';
+import { appears } from './test-support/appears';
 
 const workspaceStore = jest.requireMock<Record<string, jest.Mock>>('./workspace-store');
 const envStore = jest.requireMock<Record<string, jest.Mock>>('./env-secrets-store');
@@ -276,19 +277,24 @@ describe('secrets never leave as text', () => {
 describe('a command whose caller goes away', () => {
   it('is killed when the request is dropped mid-run, instead of running to its timeout', async () => {
     const controller = new AbortController();
+    // The command marks that it has started in a directory of its own
+    // that the caller's uid can reach and write, outside the checkout.
+    const marks = await mkdtemp(join(tmpdir(), 'renkei-wse-marks-'));
+    await chmod(marks, 0o777);
+    const begun = join(marks, 'started');
     const request = fetch(`${enabledBase}/v1/workspaces/exec`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${API_KEY}` },
       body: JSON.stringify({
         subject: 'alice',
         id: 'ws-1',
-        command: 'sleep 30; echo never',
+        command: `touch ${JSON.stringify(begun)}; sleep 30; echo never`,
         timeoutMs: 60_000,
       }),
       signal: controller.signal,
     }).catch(() => null);
-    // Let the command start before the caller walks away.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // The command has started before the caller walks away.
+    await appears(begun, request);
     controller.abort();
     await request;
     // The process tree is gone within the kill grace, not after 30s.
@@ -297,6 +303,7 @@ describe('a command whose caller goes away', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect(Date.now() - started).toBeLessThan(5_000);
+    await rm(marks, { recursive: true, force: true });
   });
 });
 
@@ -1198,27 +1205,38 @@ describe('notebook kernels over the wire', () => {
     envStore.listSealedEnv.mockResolvedValue([]);
     const escaped: unknown[] = [];
     const caught = (error: unknown) => escaped.push(error);
+    const execute = kernels.execute.bind(kernels);
+    const executing = jest.spyOn(kernels, 'execute');
     process.on('uncaughtException', caught);
     process.on('unhandledRejection', caught);
     try {
       const controller = new AbortController();
+      // The caller walks away once the worker is running the cell, which the
+      // scripted host holds for 400ms of its own clock.
+      const running = new Promise<void>((resolve) => {
+        executing.mockImplementationOnce((...args) => {
+          resolve();
+          return execute(...args);
+        });
+      });
       const gone = fetch(`${kernelBase}/v1/workspaces/kernel/execute`, {
         method: 'POST',
         headers: { authorization: `Bearer ${API_KEY}`, 'content-type': 'application/json' },
         body: JSON.stringify({ ...NOTEBOOK, code: 'slow:400' }),
         signal: controller.signal,
       }).catch(() => null);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await running;
       controller.abort();
       await gone;
-      // The cell finishes with nobody to tell.
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      expect(escaped).toEqual([]);
-      // The kernel is still there, and so is what it ran.
+      // The next cell waits its turn behind the slow one, so by its answer the
+      // slow cell has finished with nobody to tell. The kernel is still
+      // there, and so is what it ran.
       const next = await post(kernelBase, 'workspaces/kernel/execute', { ...NOTEBOOK, code: 'x' });
+      expect(escaped).toEqual([]);
       expect(next.status).toBe(200);
       expect(next.json).toMatchObject({ started: false, succeeded: true });
     } finally {
+      executing.mockRestore();
       process.off('uncaughtException', caught);
       process.off('unhandledRejection', caught);
       await post(kernelBase, 'workspaces/kernel/close', NOTEBOOK);

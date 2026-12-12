@@ -5,13 +5,8 @@
  * who wins a race, and what a lost wake is allowed to be called.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type NewRow,
-  type TableRows,
-} from '@renkei/db';
+import { getDataStore, registerDataStore } from '@renkei/db';
+import { useTestDataStore, type SeedRows } from '@renkei/db/testing';
 import type { QueueProducer } from '@renkei/queue';
 import {
   answerQuestion,
@@ -28,7 +23,7 @@ const RUN_2 = id(12);
 const CARD = id(21);
 const QUESTION = id(22);
 
-const store = createMemoryDataStore();
+const db = useTestDataStore();
 
 const producer = (ok: boolean): QueueProducer =>
   ({ enqueue: async () => ({ ok }) }) as unknown as QueueProducer;
@@ -80,7 +75,9 @@ const RUN_DEFAULTS = {
   updated_at: new Date('2026-08-28T08:00:00.000Z'),
 };
 
-function card(n: number, extra: Partial<NewRow<'actionable_items'>>): NewRow<'actionable_items'> {
+type CardRow = Record<string, unknown>;
+
+function card(n: number, extra: CardRow): CardRow {
   return {
     id: id(n),
     owner_subject: 'alice',
@@ -108,7 +105,7 @@ function card(n: number, extra: Partial<NewRow<'actionable_items'>>): NewRow<'ac
   };
 }
 
-function fixture(cards: NewRow<'actionable_items'>[]): TableRows {
+function fixture(cards: CardRow[]): SeedRows {
   return {
     agents: [
       { id: AGENT, owner_subject: 'alice', name: 'Refund triage' },
@@ -137,30 +134,23 @@ function fixture(cards: NewRow<'actionable_items'>[]): TableRows {
   };
 }
 
+/** The card as stored, read the way the feed reads it (every card here is alice's). */
 function storedCard(cardId: string) {
-  return store.tables.first('actionable_items', (row) => row.id === cardId);
+  return getDataStore().actionableItems.findVisible('alice', cardId);
 }
 
 /** The store, except that every claim loses — someone decided in between. */
 function losingClaims() {
+  const store = db.store;
   registerDataStore({
     ...store,
     agentRuns: { ...store.agentRuns, claimCard: async () => false },
   });
 }
 
-beforeEach(() => {
-  store.reset();
-  registerDataStore(store);
-});
-
-afterAll(() => {
-  resetDataStore();
-});
-
 describe('listPendingApprovals', () => {
   it('reads the staged batch the engine recorded on the card, in order', async () => {
-    await store.seed(
+    await db.seed(
       fixture([
         card(21, {}),
         card(23, { suggested_action: {}, created_at: new Date('2026-08-29T09:00:00.000Z') }),
@@ -179,7 +169,7 @@ describe('listPendingApprovals', () => {
   });
 
   it('scopes to the caller and to undecided cards', async () => {
-    await store.seed(
+    await db.seed(
       fixture([
         card(21, {}),
         card(23, { owner_subject: 'bob' }),
@@ -194,14 +184,14 @@ describe('listPendingApprovals', () => {
   });
 
   it('drops a card whose run is gone rather than offering an undecidable one', async () => {
-    await store.seed(fixture([card(21, { run_id: null })]));
+    await db.seed(fixture([card(21, { run_id: null })]));
     expect(await listPendingApprovals('alice')).toEqual([]);
   });
 });
 
 describe('decideApproval', () => {
   it('refuses a card that is not this caller’s', async () => {
-    await store.seed(fixture([card(21, { owner_subject: 'bob' })]));
+    await db.seed(fixture([card(21, { owner_subject: 'bob' })]));
     const result = await decideApproval(producer(true), 'alice', {
       cardId: CARD,
       decision: 'approve',
@@ -210,7 +200,7 @@ describe('decideApproval', () => {
   });
 
   it('refuses an ordinary card, and one already decided', async () => {
-    await store.seed(
+    await db.seed(
       fixture([card(21, { kind: 'info', run_id: null }), card(23, { status: 'expired' })])
     );
     const info = await decideApproval(producer(true), 'alice', {
@@ -229,42 +219,49 @@ describe('decideApproval', () => {
   it('loses the race rather than overwriting a decision that already stands', async () => {
     // The card passed the read, then the claim updated nothing: someone
     // decided, or the sweep expired it, in between.
-    await store.seed(fixture([card(21, {})]));
+    await db.seed(fixture([card(21, {})]));
     losingClaims();
     const result = await decideApproval(producer(true), 'alice', {
       cardId: CARD,
       decision: 'approve',
     });
     expect(result.outcome).toBe('already-decided');
-    expect(storedCard(CARD)?.status).toBe('suggested');
+    expect((await storedCard(CARD))?.status).toBe('suggested');
   });
 
   it('calls a decision decided even when the wake was lost', async () => {
     // The claim is durable and the approval sweep resumes the run. Reporting
     // failure here would have the caller decide twice.
-    await store.seed(fixture([card(21, {})]));
+    await db.seed(fixture([card(21, {})]));
     const result = await decideApproval(producer(false), 'alice', {
       cardId: CARD,
       decision: 'decline',
     });
     expect(result).toEqual({ outcome: 'decided', decision: 'decline', runId: RUN, resumed: false });
-    expect(storedCard(CARD)).toMatchObject({ status: 'declined', decided_by: 'alice' });
-    expect(storedCard(CARD)?.archived_at).toBeInstanceOf(Date);
+    // Who decided is read back from the result, the column the feed returns.
+    expect(await storedCard(CARD)).toMatchObject({
+      status: 'declined',
+      result: { decidedBy: 'alice' },
+    });
+    expect((await storedCard(CARD))?.archivedAt).toBeInstanceOf(Date);
   });
 
   it('records a comment alongside the decision, and wakes the run', async () => {
-    await store.seed(fixture([card(21, {})]));
+    await db.seed(fixture([card(21, {})]));
     const result = await decideApproval(producer(true), 'alice', {
       cardId: CARD,
       decision: 'decline',
       comment: 'wrong ticket',
     });
     expect(result).toMatchObject({ outcome: 'decided', resumed: true });
-    expect(storedCard(CARD)?.result).toEqual({ comment: 'wrong ticket', decidedBy: 'alice' });
+    expect((await storedCard(CARD))?.result).toEqual({
+      comment: 'wrong ticket',
+      decidedBy: 'alice',
+    });
   });
 
   it('refuses a comment past the cap before claiming anything', async () => {
-    await store.seed(fixture([card(21, {})]));
+    await db.seed(fixture([card(21, {})]));
     const result = await decideApproval(producer(true), 'alice', {
       cardId: CARD,
       decision: 'approve',
@@ -272,11 +269,11 @@ describe('decideApproval', () => {
     });
     expect(result.outcome).toBe('comment-too-long');
     // Nothing was written: an over-long comment must not half-decide.
-    expect(storedCard(CARD)?.status).toBe('suggested');
+    expect((await storedCard(CARD))?.status).toBe('suggested');
   });
 });
 
-const questionCard = (extra: Partial<NewRow<'actionable_items'>> = {}) =>
+const questionCard = (extra: CardRow = {}) =>
   card(22, {
     kind: 'question',
     title: 'Sunday Deep Sweep — has a question',
@@ -288,7 +285,7 @@ const questionCard = (extra: Partial<NewRow<'actionable_items'>> = {}) =>
 
 describe('listPendingQuestions', () => {
   it('reads the message and form the engine recorded on the card', async () => {
-    await store.seed(fixture([questionCard()]));
+    await db.seed(fixture([questionCard()]));
     const [question] = await listPendingQuestions('alice');
     expect(question?.message).toBe('Which issue tracks this?');
     expect(question?.form).toEqual(QUESTION_FORM);
@@ -296,7 +293,7 @@ describe('listPendingQuestions', () => {
   });
 
   it('scopes to the caller and to undecided cards', async () => {
-    await store.seed(
+    await db.seed(
       fixture([questionCard(), card(23, { kind: 'question', status: 'answered' }), card(24, {})])
     );
     expect((await listPendingQuestions('alice')).map((row) => row.cardId)).toEqual([QUESTION]);
@@ -304,7 +301,7 @@ describe('listPendingQuestions', () => {
   });
 
   it('drops a card whose run is gone rather than offering an undecidable one', async () => {
-    await store.seed(fixture([questionCard({ run_id: null })]));
+    await db.seed(fixture([questionCard({ run_id: null })]));
     expect(await listPendingQuestions('alice')).toEqual([]);
   });
 });
@@ -348,13 +345,13 @@ describe('answerQuestion', () => {
     });
 
   it('refuses a card that is not this caller’s', async () => {
-    await store.seed(fixture([formCard()]));
+    await db.seed(fixture([formCard()]));
     const result = await answerQuestion(producer(true), 'bob', { cardId: QUESTION, answers: {} });
     expect(result.outcome).toBe('not-found');
   });
 
   it('refuses an ordinary card, and one already decided', async () => {
-    await store.seed(
+    await db.seed(
       fixture([card(21, { kind: 'info', run_id: null }), questionCard({ status: 'expired' })])
     );
     const info = await answerQuestion(producer(true), 'alice', { cardId: CARD, answers: {} });
@@ -365,7 +362,7 @@ describe('answerQuestion', () => {
   });
 
   it('refuses answers the form does not accept, and records nothing', async () => {
-    await store.seed(fixture([formCard()]));
+    await db.seed(fixture([formCard()]));
     const result = await answerQuestion(producer(true), 'alice', {
       cardId: QUESTION,
       answers: { 'the issue key': '', 'the points': 'eight', 'the comments': ['risk 9'] },
@@ -380,11 +377,11 @@ describe('answerQuestion', () => {
     ]);
     // The claim is what makes an answer real; a rejected form must not
     // have made one.
-    expect(storedCard(QUESTION)?.status).toBe('suggested');
+    expect((await storedCard(QUESTION))?.status).toBe('suggested');
   });
 
   it('stores the answers under the same names they arrived with', async () => {
-    await store.seed(fixture([formCard()]));
+    await db.seed(fixture([formCard()]));
     const result = await answerQuestion(producer(true), 'alice', {
       cardId: QUESTION,
       answers: { 'the issue key': 'CIO-12', 'the points': ' 8 ', 'the comments': ['risk 2'] },
@@ -393,14 +390,14 @@ describe('answerQuestion', () => {
     expect(result).toEqual({ outcome: 'answered', runId: RUN_2, resumed: true });
     // The reply IS the key/value pairs: what is stored reads the same as
     // what was sent, and as what the run will bind.
-    expect(storedCard(QUESTION)?.result).toEqual({
+    expect((await storedCard(QUESTION))?.result).toEqual({
       answers: { 'the issue key': 'CIO-12', 'the points': '8', 'the comments': ['risk 2'] },
       decidedBy: 'alice',
     });
   });
 
   it('loses the race rather than overwriting an answer that already stands', async () => {
-    await store.seed(fixture([formCard()]));
+    await db.seed(fixture([formCard()]));
     losingClaims();
     const result = await answerQuestion(producer(true), 'alice', {
       cardId: QUESTION,

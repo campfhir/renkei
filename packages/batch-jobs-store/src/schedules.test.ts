@@ -1,9 +1,8 @@
 /**
- * batch_job_schedules CRUD on the memory data store (the Postgres side of
- * the same store calls is packages/db's differential suite).
+ * batch_job_schedules CRUD on a test database.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   createSchedule,
   getSchedule,
@@ -13,13 +12,7 @@ import {
   isDuplicateScheduleName,
 } from './schedules';
 
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
-});
-
-afterAll(() => {
-  resetDataStore();
-});
+useTestDataStore();
 
 const subject = 'sched-store-subject';
 

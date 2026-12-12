@@ -160,8 +160,9 @@ it finds one that registered long ago but only just came into view.
 - `packages/db` status test picks up migration 114 automatically.
 - `apps/web/lib/route-auth-coverage.test.ts` holds the new page and route
   to a session guard.
-- Playwright `apps/web/e2e/coach-marks.spec.ts`, screenshots under
-  `test-results/screens/<project>/coach-*.png`: welcome tour appears for a
+- Playwright `apps/web/e2e/coach-marks.spec.ts`, screenshots (in a review
+  run, `E2E_SCREENS`) under `test-results/screens/<project>/coach-*.png`:
+  welcome tour appears for a
   fresh person and each step is captured; Finish records `completed` and
   the tour does not return; Skip records `dismissed`; the Tutorials page
   lists status and Replay restarts a completed tour; the auto-show switch

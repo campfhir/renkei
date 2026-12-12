@@ -14,6 +14,7 @@
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const WIDTHS = [
   { name: 'mobile', width: 390, height: 844 },
@@ -26,7 +27,7 @@ const WIDTHS = [
 const WIDE = 1024;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(
       import.meta.dirname,
       '..',

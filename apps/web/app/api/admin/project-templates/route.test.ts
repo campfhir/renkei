@@ -1,5 +1,5 @@
 /**
- * The code-project template catalog's admin routes, on the memory store:
+ * The code-project template catalog's admin routes, on a test database:
  * operator-only, a name and instructions required, a taken name refused,
  * and an edit or delete that finds nothing a 404. project-templates.spec.ts
  * creates one template through the page; the form's own rules are
@@ -12,7 +12,7 @@ jest.mock('@/lib/access', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, POST } from './route';
 import { DELETE, PUT } from './[templateId]/route';
 
@@ -20,13 +20,12 @@ const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mo
   '@/lib/access'
 );
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue(true);
 });
-
-afterEach(() => resetDataStore());
 
 const json = (url: string, method: string, body?: unknown) =>
   new NextRequest(`http://test.local${url}`, {

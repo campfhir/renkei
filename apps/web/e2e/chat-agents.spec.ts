@@ -1,5 +1,5 @@
 /**
- * Agents in chat, end to end on the in-memory app: the person picks one
+ * Agents in chat, end to end on the suite's app: the person picks one
  * of their agents with `@` in a chat's composer, the message goes out
  * addressed to it (the turn request names the agent), the chat hands it
  * the task (`chat_ask_agent`, scripted on the stand-in model) without a
@@ -28,6 +28,7 @@ import { addStubModel, removeModel, scripted, stubScript, toolStep } from './sup
 import { hydrated } from './support/settle';
 import { createAgent } from './support/agents';
 import { createChat } from './support/chat';
+import { reviewShot } from './support/screens';
 
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -98,7 +99,7 @@ test('@-mentioning a bot hands it the task, and its reply lands on the card @smo
       'href',
       new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`)
     );
-    await page.screenshot({ path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
+    await reviewShot(page, { path: shot(testInfo.project.name, 'chat-agents-01-replied.png') });
 
     // It is in the chat now: its face is in the header. And this chat was
     // opened to it, so the next message is for it again without asking.

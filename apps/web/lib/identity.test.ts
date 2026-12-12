@@ -5,12 +5,8 @@
  * yields no identity — recorded as absent, never guessed.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   identityClaimsFromIdToken,
   groupValuesFromIdToken,
@@ -20,16 +16,7 @@ import {
   clearIdpGroups,
 } from './identity';
 
-let store: MemoryDataStore;
-
-beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-});
-
-afterAll(() => {
-  resetDataStore();
-});
+const db = useTestDataStore();
 
 describe('identityClaimsFromIdToken', () => {
   it('prefers the standard email claim, lowercased', () => {
@@ -132,7 +119,7 @@ describe('upsertIdentity / getIdentityEmail', () => {
       idpGroups: ['eng'],
     });
     expect(wrote.ok).toBe(true);
-    expect(await store.identities.get('subject-1')).toEqual({
+    expect(await db.store.identities.get('subject-1')).toEqual({
       subject: 'subject-1',
       email: 'sam@example.com',
       displayName: 'Sam',
@@ -157,11 +144,11 @@ describe('upsertIdentity / getIdentityEmail', () => {
 
     const cleared = await clearIdpGroups('subject-1');
     expect(cleared.ok).toBe(true);
-    expect(await store.identities.get('subject-1')).toMatchObject({
+    expect(await db.store.identities.get('subject-1')).toMatchObject({
       email: 'a@example.com',
       idpGroups: [],
     });
-    expect((await store.identities.get('subject-2'))?.idpGroups).toEqual(['y']);
+    expect((await db.store.identities.get('subject-2'))?.idpGroups).toEqual(['y']);
   });
 
   it('reports null for a subject with no recorded identity', async () => {
@@ -171,8 +158,8 @@ describe('upsertIdentity / getIdentityEmail', () => {
 
   it('fails with DB_ERROR when the store cannot be read', async () => {
     registerDataStore({
-      ...store,
-      identities: { ...store.identities, get: () => Promise.reject(new Error('down')) },
+      ...db.store,
+      identities: { ...db.store.identities, get: () => Promise.reject(new Error('down')) },
     });
     const read = await getIdentityEmail('subject-1');
     expect(read.ok).toBe(false);

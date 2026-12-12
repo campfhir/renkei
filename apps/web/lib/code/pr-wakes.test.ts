@@ -1,6 +1,6 @@
 /**
  * The sweep that wakes a code chat for what arrived on a pull request it
- * subscribed to, on the memory store with the turn opener faked: one turn
+ * subscribed to, on a test database with the turn opener faked: one turn
  * per chat for all its waiting events, the instruction opened under the
  * chat's key, a running chat keeping its events for later, and a chat
  * that is gone marking them skipped.
@@ -16,7 +16,8 @@ jest.mock('@/lib/chat/chat-keys', () => ({
 }));
 jest.mock('@/lib/chat/start-turn', () => ({ startChatTurn: jest.fn() }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { patchCodeWatchPrefs } from '@renkei/user-prefs';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import type { OpenWakeTurn } from '@/lib/chat/tasks/wake';
@@ -27,10 +28,20 @@ const cipher = resourceCipher({
   key: Buffer.alloc(32, 7),
 });
 const ANN = 'ann';
-const PROJECT = '00000000-0000-4000-8000-000000000100';
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
+
+let PROJECT: string;
+
+// The code project the chats and the watches belong to.
+beforeEach(async () => {
+  PROJECT = await getDataStore().chatProjects.create({
+    ownerSubject: ANN,
+    name: 'Site',
+    description: null,
+    toolConfig: null,
+  });
+});
 
 async function chatOf(owner: string): Promise<string> {
   return getDataStore().chats.create({
@@ -194,8 +205,11 @@ describe('firePendingPrWakes', () => {
   });
 
   it('skips the events of a subscription whose chat is gone', async () => {
-    const subscription = await subscribe('00000000-0000-4000-8000-00000000dead', 42, null);
+    const chatId = await chatOf(ANN);
+    const subscription = await subscribe(chatId, 42, null);
     await arrive(subscription, 'run-1', 'pipeline', 'failure');
+    // Deleting the chat leaves the watch with no chat (the reference is set null).
+    expect(await getDataStore().chats.delete(ANN, chatId)).toBe(true);
     const { open, calls } = opener();
 
     expect(await firePendingPrWakes(open)).toBe(0);

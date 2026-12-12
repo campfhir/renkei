@@ -6,7 +6,9 @@
  * to, asked of the stand-in model, scripted in the prompt (./stub-model.ts). The vendor —
  * the voice catalog, synthesis, transcription — and the turn an utterance
  * becomes are answered at the browser edge (`mockVendor`), with the audio
- * the mocked synthesis returns.
+ * the mocked synthesis returns. What the server itself asks Azure (the
+ * voice catalog, read when the service is checked) goes to the sandbox
+ * stub (AZURE_SPEECH_API_BASE_URL, e2e/server-env.ts).
  *
  * The speech service is organization-wide and every voice spec needs it
  * on, side by side, so it is written the same each time and left on: one
@@ -17,6 +19,7 @@ import path from 'node:path';
 import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { addStubModel, scripted } from './stub-model';
 import { createChat, send } from './chat';
+import { reviewShot } from './screens';
 
 export const RESULTS = path.join(import.meta.dirname, '..', '..', 'test-results');
 
@@ -521,7 +524,7 @@ export async function shot(
   name: string,
   fullPage = true
 ): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage,
   });

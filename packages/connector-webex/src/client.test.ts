@@ -8,6 +8,34 @@
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { WebexClient, sendNoteToPerson, webexNextPagePath } from './client';
 
+/**
+ * Every WebexClient in the process shares one rate limiter (client.ts)
+ * whose token buckets refill on the clock: past their burst, each call here
+ * would wait real time. The file runs on Jest's fake timers instead, and
+ * `settle` moves the fake clock from one timer to the next until a call is
+ * done, so the limiter still paces the calls, only not in real time.
+ */
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+async function settle<T>(work: Promise<T>): Promise<T> {
+  let done = false;
+  work.then(
+    () => {
+      done = true;
+    },
+    () => {
+      done = true;
+    }
+  );
+  while (!done) await jest.advanceTimersToNextTimerAsync();
+  return work;
+}
+
 function jsonResponse(body: unknown, status = 200, next?: string): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -53,8 +81,8 @@ describe('WebexClient.listRooms', () => {
     fetchMock.mockResolvedValue(jsonResponse({ items: roomsNamed(1, 3) }));
     const client = new WebexClient('token');
 
-    await client.listRooms(30);
-    await client.listRooms(400);
+    await settle(client.listRooms(30));
+    await settle(client.listRooms(400));
 
     expect(String(fetchMock.mock.calls[0][0])).toBe(
       'https://webexapis.com/v1/rooms?max=30&sortBy=lastactivity'
@@ -72,7 +100,7 @@ describe('WebexClient.listRooms', () => {
         jsonResponse({ items: roomsNamed(201, 300) }, 200, '/rooms?cursor=p4')
       );
 
-    const result = await new WebexClient('token').listRooms(250);
+    const result = await settle(new WebexClient('token').listRooms(250));
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -88,7 +116,7 @@ describe('WebexClient.listRooms', () => {
       .mockResolvedValueOnce(jsonResponse({ items: roomsNamed(1, 100) }, 200, '/rooms?cursor=p2'))
       .mockResolvedValueOnce(jsonResponse({ items: roomsNamed(101, 120) }));
 
-    const result = await new WebexClient('token').listRooms(400);
+    const result = await settle(new WebexClient('token').listRooms(400));
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -101,7 +129,7 @@ describe('WebexClient.listRooms', () => {
       .mockResolvedValueOnce(jsonResponse({ items: roomsNamed(1, 100) }, 200, '/rooms?cursor=p2'))
       .mockResolvedValueOnce(jsonResponse({ message: 'slow down' }, 429));
 
-    const result = await new WebexClient('token').listRooms(400);
+    const result = await settle(new WebexClient('token').listRooms(400));
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -136,7 +164,7 @@ describe('WebexClient.sendNoteToSelf', () => {
     });
 
     const client = new WebexClient('token');
-    const result = await client.sendNoteToSelf('**Hi**');
+    const result = await settle(client.sendNoteToSelf('**Hi**'));
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-1', roomId: 'room-1' } });
     // No POST /rooms — the existing solo room was reused.
@@ -163,7 +191,7 @@ describe('WebexClient.sendNoteToSelf', () => {
     });
 
     const client = new WebexClient('token');
-    const result = await client.sendNoteToSelf('Digest');
+    const result = await settle(client.sendNoteToSelf('Digest'));
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-2', roomId: 'room-new' } });
     const createRoomCall = fetchMock.mock.calls.find((call): call is [unknown, RequestInit] => {
@@ -184,7 +212,7 @@ describe('WebexClient.sendNoteToSelf', () => {
     });
 
     const client = new WebexClient('token');
-    const result = await client.sendNoteToSelf('Hi');
+    const result = await settle(client.sendNoteToSelf('Hi'));
     expect(result.ok).toBe(false);
   });
 
@@ -204,11 +232,13 @@ describe('WebexClient.sendNoteToSelf', () => {
     });
 
     const client = new WebexClient('token');
-    const result = await client.sendNoteToSelf('Digest', {
-      filename: 'report.pdf',
-      contentType: 'application/pdf',
-      bytes: new Uint8Array([1, 2, 3]),
-    });
+    const result = await settle(
+      client.sendNoteToSelf('Digest', {
+        filename: 'report.pdf',
+        contentType: 'application/pdf',
+        bytes: new Uint8Array([1, 2, 3]),
+      })
+    );
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-3', roomId: 'room-1' } });
     const send = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/messages')) as
@@ -236,12 +266,14 @@ describe('sendNoteToPerson', () => {
   });
 
   it('sends a direct message from the bot when there is one and the address is known', async () => {
-    const result = await sendNoteToPerson({
-      bot,
-      user,
-      personEmail: 'alice@example.com',
-      markdown: '**Hi**',
-    });
+    const result = await settle(
+      sendNoteToPerson({
+        bot,
+        user,
+        personEmail: 'alice@example.com',
+        markdown: '**Hi**',
+      })
+    );
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-bot', roomId: 'room-dm', via: 'bot' } });
     expect(bot.postMessage).toHaveBeenCalledWith({
@@ -252,19 +284,21 @@ describe('sendNoteToPerson', () => {
   });
 
   it('posts into the solo space when no bot is configured', async () => {
-    const result = await sendNoteToPerson({
-      bot: null,
-      user,
-      personEmail: 'alice@example.com',
-      markdown: 'Digest',
-    });
+    const result = await settle(
+      sendNoteToPerson({
+        bot: null,
+        user,
+        personEmail: 'alice@example.com',
+        markdown: 'Digest',
+      })
+    );
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-self', roomId: 'room-solo', via: 'self' } });
     expect(user.sendNoteToSelf).toHaveBeenCalledWith('Digest');
   });
 
   it('posts into the solo space when the address is unknown, without asking the bot', async () => {
-    const result = await sendNoteToPerson({ bot, user, personEmail: null, markdown: 'x' });
+    const result = await settle(sendNoteToPerson({ bot, user, personEmail: null, markdown: 'x' }));
 
     expect(result.ok && result.val.via).toBe('self');
     expect(bot.postMessage).not.toHaveBeenCalled();
@@ -273,12 +307,14 @@ describe('sendNoteToPerson', () => {
   it('falls back to the solo space when the bot cannot deliver', async () => {
     bot.postMessage.mockResolvedValue({ ok: false, err: 'WEBEX_API_ERROR' });
 
-    const result = await sendNoteToPerson({
-      bot,
-      user,
-      personEmail: 'alice@example.com',
-      markdown: 'x',
-    });
+    const result = await settle(
+      sendNoteToPerson({
+        bot,
+        user,
+        personEmail: 'alice@example.com',
+        markdown: 'x',
+      })
+    );
 
     expect(result.ok && result.val.via).toBe('self');
     expect(user.sendNoteToSelf).toHaveBeenCalledTimes(1);
@@ -288,12 +324,14 @@ describe('sendNoteToPerson', () => {
     bot.postMessage.mockResolvedValue({ ok: false, err: 'WEBEX_API_ERROR' });
     user.sendNoteToSelf.mockResolvedValue({ ok: false, err: 'WEBEX_API_ERROR' });
 
-    const result = await sendNoteToPerson({
-      bot,
-      user,
-      personEmail: 'alice@example.com',
-      markdown: 'x',
-    });
+    const result = await settle(
+      sendNoteToPerson({
+        bot,
+        user,
+        personEmail: 'alice@example.com',
+        markdown: 'x',
+      })
+    );
 
     expect(result.ok).toBe(false);
   });
@@ -318,7 +356,7 @@ describe('WebexClient credential shapes', () => {
   it('sends a bot token as a Bearer header on global fetch', async () => {
     globalFetch.mockResolvedValue(jsonResponse({ id: 'me', emails: ['bot@webex.bot'] }));
 
-    const result = await new WebexClient('bot-token').getMe();
+    const result = await settle(new WebexClient('bot-token').getMe());
 
     expect(result.ok).toBe(true);
     const [, init] = globalFetch.mock.calls[0] as [string, RequestInit];
@@ -331,8 +369,8 @@ describe('WebexClient credential shapes', () => {
       .mockResolvedValueOnce(jsonResponse({ id: 'msg-1', roomId: 'room-1' }));
 
     const client = new WebexClient(auth, { lane: 'interactive' });
-    const me = await client.getMe();
-    const sent = await client.postMessage({ roomId: 'room-1', markdown: 'Hi' });
+    const me = await settle(client.getMe());
+    const sent = await settle(client.postMessage({ roomId: 'room-1', markdown: 'Hi' }));
 
     expect(me.ok && me.val.emails).toEqual(['alice@example.com']);
     expect(sent).toEqual({ ok: true, val: { id: 'msg-1', roomId: 'room-1' } });
@@ -354,15 +392,17 @@ describe('WebexClient credential shapes', () => {
   it('sends a multipart message for a person through their grant fetcher too', async () => {
     const auth = fakeAuth().mockResolvedValue(jsonResponse({ id: 'msg-2', roomId: 'room-1' }));
 
-    const result = await new WebexClient(auth).postMessage({
-      roomId: 'room-1',
-      markdown: 'see attached',
-      file: {
-        filename: 'notes.txt',
-        contentType: 'text/plain',
-        bytes: new TextEncoder().encode('hi'),
-      },
-    });
+    const result = await settle(
+      new WebexClient(auth).postMessage({
+        roomId: 'room-1',
+        markdown: 'see attached',
+        file: {
+          filename: 'notes.txt',
+          contentType: 'text/plain',
+          bytes: new TextEncoder().encode('hi'),
+        },
+      })
+    );
 
     expect(result).toEqual({ ok: true, val: { id: 'msg-2', roomId: 'room-1' } });
     expect(globalFetch).not.toHaveBeenCalled();
@@ -381,7 +421,7 @@ describe('WebexClient credential shapes', () => {
       )
       .mockResolvedValueOnce(jsonResponse({ items: [{ id: 'room-2', title: 'y' }] }));
 
-    const result = await new WebexClient(auth).listRooms(5);
+    const result = await settle(new WebexClient(auth).listRooms(5));
 
     expect(result.ok && result.val.map((room) => room.id)).toEqual(['room-1', 'room-2']);
     expect(auth.mock.calls[1]![0]).toBe('https://webexapis.com/v1/rooms?cursor=p2');
@@ -394,7 +434,7 @@ describe('WebexClient credential shapes', () => {
     const auth = fakeAuth().mockResolvedValue(
       new Response('{}', { status: 503, headers: { 'x-delegate-error': 'GRANT_REVOKED' } })
     );
-    const result = await new WebexClient(auth).getMe();
+    const result = await settle(new WebexClient(auth).getMe());
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.message).toContain('503');
   });
@@ -412,10 +452,12 @@ describe('WebexClient.postMessage', () => {
       .spyOn(global, 'fetch')
       .mockResolvedValue(jsonResponse({ id: 'msg-1', roomId: 'room-dm' }));
     try {
-      const result = await new WebexClient('bot-token').postMessage({
-        toPersonEmail: 'alice@example.com',
-        markdown: 'Hi',
-      });
+      const result = await settle(
+        new WebexClient('bot-token').postMessage({
+          toPersonEmail: 'alice@example.com',
+          markdown: 'Hi',
+        })
+      );
       expect(result).toEqual({ ok: true, val: { id: 'msg-1', roomId: 'room-dm' } });
       expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
         toPersonEmail: 'alice@example.com',
@@ -431,15 +473,17 @@ describe('WebexClient.postMessage', () => {
       .spyOn(global, 'fetch')
       .mockResolvedValue(jsonResponse({ id: 'msg-2', roomId: 'room-1' }));
     try {
-      const result = await new WebexClient('bot-token').postMessage({
-        roomId: 'room-1',
-        markdown: 'see attached',
-        file: {
-          filename: 'notes.txt',
-          contentType: 'text/plain',
-          bytes: new TextEncoder().encode('hi'),
-        },
-      });
+      const result = await settle(
+        new WebexClient('bot-token').postMessage({
+          roomId: 'room-1',
+          markdown: 'see attached',
+          file: {
+            filename: 'notes.txt',
+            contentType: 'text/plain',
+            bytes: new TextEncoder().encode('hi'),
+          },
+        })
+      );
 
       expect(result).toEqual({ ok: true, val: { id: 'msg-2', roomId: 'room-1' } });
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];

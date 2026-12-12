@@ -20,6 +20,10 @@
  * A custom domain or private endpoint (`endpoint`) replaces the regional
  * hosts: Azure serves the same paths under `{endpoint}/tts/…`,
  * `{endpoint}/stt/…` and `{endpoint}/speechtotext/…` there.
+ * `AZURE_SPEECH_API_BASE_URL` takes the place of both, laid out the same
+ * way: a deployment's stand-in (the browser suite's sandbox stub,
+ * apps/web/e2e/server-env.ts), so a test server reaches no vendor whatever
+ * region or endpoint the organization saved. Unset, as in production.
  *
  * Every call carries the key in `Ocp-Apim-Subscription-Key`. Speed rides
  * inside the SSML as a prosody rate — the vendor renders it, so the audio
@@ -107,7 +111,7 @@ export function buildSsml(
   );
 }
 
-/** The four URLs, regional or under the org's custom endpoint. */
+/** The four URLs: regional, or under the org's custom endpoint or the deployment's stand-in. */
 export function azureEndpoints(config: Pick<VoiceConfig, 'region' | 'endpoint'>): {
   voices: string;
   speech: string;
@@ -115,8 +119,9 @@ export function azureEndpoints(config: Pick<VoiceConfig, 'region' | 'endpoint'>)
   detect: string;
 } {
   const detectPath = `speechtotext/transcriptions:transcribe?api-version=${AZURE_FAST_TRANSCRIPTION_API_VERSION}`;
-  if (config.endpoint) {
-    const base = stripTrailingSlashes(config.endpoint);
+  const endpoint = process.env.AZURE_SPEECH_API_BASE_URL?.trim() || config.endpoint;
+  if (endpoint) {
+    const base = stripTrailingSlashes(endpoint);
     return {
       voices: `${base}/tts/cognitiveservices/voices/list`,
       speech: `${base}/tts/cognitiveservices/v1`,

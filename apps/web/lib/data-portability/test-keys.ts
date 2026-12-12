@@ -1,5 +1,5 @@
 /**
- * Keys for the data-portability route tests, on the memory store: a real
+ * Keys for the data-portability route tests, on Postgres: a real
  * resource cipher per chat or project (one random key each, so a chat's
  * rows really are sealed and opened), and the delegate's person-only
  * sealing as a reversible stand-in. The tests' jest.mock factories call

@@ -1,6 +1,6 @@
 /**
  * What deleting an artifact would touch, and taking a shared one off
- * one's own list, run for real on the memory store (GET …/impact,
+ * one's own list, run for real on a test database (GET …/impact,
  * DELETE …/artifacts/:id). These were artifacts.spec.ts's delete dialog
  * naming the project and the colleague who lose the file, and its
  * "Remove from my artifacts" leaving the owner's file in place; the spec
@@ -20,7 +20,8 @@ jest.mock('@/lib/chat/chat-keys', () => ({
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { grantResourceAccess } from '@/lib/chat/access';
 import { DELETE } from '../route';
 import { GET } from './route';
@@ -33,13 +34,12 @@ const ME = 'owner-subject';
 const PRIYA = 'priya-subject';
 const SAM = 'sam-subject';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   signedIn(ME);
 });
-
-afterEach(() => resetDataStore());
 
 function signedIn(subject: string): void {
   mockGetSession.mockResolvedValue({ subject, roles: ['renkei-user'] });

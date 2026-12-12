@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryProviderGrants } from './memory';
 import { postgresProviderGrants } from './postgres';
 
-export const providerGrants = defineDomain({
-  postgres: postgresProviderGrants,
-  memory: memoryProviderGrants,
-});
+export const providerGrants = defineDomain({ postgres: postgresProviderGrants });
 export type * from './types';

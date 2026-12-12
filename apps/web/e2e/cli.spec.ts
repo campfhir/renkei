@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { test, expect } from './fixtures';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { E2E_CLI_DIST } from './server-env';
 import { sealToPublicKey } from './support/crypto';
 import { hydrated } from './support/settle';
@@ -147,7 +147,7 @@ function hasScript(): boolean {
 async function startLogin(
   configDir: string,
   how: '--no-browser' | '--code' = '--no-browser',
-  server = MEMORY_BASE_URL
+  server = APP_BASE_URL
 ): Promise<{
   url: string;
   code: string;
@@ -219,7 +219,7 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     await page.goto(redirect);
     await expect(page.getByText('This machine is signed in')).toBeVisible();
     const signedIn = await login.ended;
-    expect(signedIn.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
+    expect(signedIn.stdout).toContain(`Signed in to ${APP_BASE_URL}`);
 
     // The folder's project, made the way the command makes one, so that its
     // chats start on this test's model rather than the organization's default.
@@ -356,7 +356,9 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect(save).toBeDisabled();
         await editor.locator('.view-lines').click();
         await page.keyboard.press('Control+End');
-        await page.keyboard.type('edited from the page');
+        // One input, not a key at a time: the editor drops a key now and
+        // then when they come in a burst.
+        await page.keyboard.insertText('edited from the page');
         // The save is held at the browser's edge while the test looks: the
         // spinner says it is being written there.
         let letGo = () => {};
@@ -456,7 +458,7 @@ test('the Connectors page offers the build for the computer the browser is on', 
   await build.selectOption('renkei-linux-amd64');
   await expect(dialog.getByTestId('cli-build-fit')).toContainText('Pick the system');
   await expect(dialog.getByTestId('cli-install')).toContainText(
-    `renkei login --server ${MEMORY_BASE_URL}`
+    `renkei login --server ${APP_BASE_URL}`
   );
   await build.selectOption('renkei-windows-amd64.exe');
 
@@ -507,7 +509,7 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
     login.type(answer.code.toLowerCase().replace('-', ' '));
     const ended = await login.ended;
     expect(ended.stdout).toContain('That is not the code the page is showing.');
-    expect(ended.stdout).toContain(`Signed in to ${MEMORY_BASE_URL}`);
+    expect(ended.stdout).toContain(`Signed in to ${APP_BASE_URL}`);
     expect(ended.code).toBe(0);
   } finally {
     await rm(configDir, { recursive: true, force: true });
@@ -530,7 +532,7 @@ async function cuttableLink(): Promise<{
   /** The first lines of the requests carried so far, and which had their answers lost. */
   carried: { line: string; lost: boolean }[];
 }> {
-  const target = new URL(MEMORY_BASE_URL);
+  const target = new URL(APP_BASE_URL);
   const sockets = new Set<Socket>();
   let server: Server | null = null;
   let port = 0;

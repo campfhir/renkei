@@ -85,7 +85,7 @@ maybe('token usage by model and by run', () => {
   it('splits the whole org by model, chat and optimizer spend included', async () => {
     // Organization-wide, so other suites' rows in a shared database sit
     // beside these; the two models only this suite records are exact.
-    const rows = await getTokenUsageByModel(null);
+    const rows = await getTokenUsageByModel(null, new Date());
     const shaped = rows.map((row) => [
       row.provider,
       row.model,
@@ -106,13 +106,13 @@ maybe('token usage by model and by run', () => {
   });
 
   it('narrows to one bot, leaving the chat out', async () => {
-    const rows = await getTokenUsageByModel(agentId);
+    const rows = await getTokenUsageByModel(agentId, new Date());
     expect(rows.map((row) => [row.model, row.input.allTime])).toEqual([
       [bigModel, 1_200],
       [smallModel, 1_000],
       [null, 7],
     ]);
-    expect(await getTokenUsageByModel([])).toEqual([]);
+    expect(await getTokenUsageByModel([], new Date())).toEqual([]);
   });
 
   it('totals one run at a time for a listing, absent when the ledger has nothing', async () => {

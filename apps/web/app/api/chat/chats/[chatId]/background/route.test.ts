@@ -1,5 +1,5 @@
 /**
- * The background indicator's routes on the memory store: anyone who may
+ * The background indicator's routes on a test database: anyone who may
  * read the chat reads what is going on behind it; only its owner wakes
  * it from a sleep, and the woken turn is told who did; the pull requests
  * it watches are listed, and only its owner stops a watch of their own.
@@ -21,7 +21,8 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { err, ok } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { cancelTaskWait, getTaskWait, suspendOnTasks } from '@/lib/chat/tasks/wake';
 import { GET } from './route';
@@ -41,10 +42,13 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-const CHAT = '00000000-0000-4000-8000-0000000000c2';
-const params = { params: Promise.resolve({ chatId: CHAT }) };
+// Ann's chat in her code project, made for each test (the database holds
+// a wait or a watch only for a chat and a project it has).
+let CHAT: string;
+let PROJECT: string;
+const params = () => ({ params: Promise.resolve({ chatId: CHAT }) });
 const url = (path = '') => `http://test.local/api/chat/chats/${CHAT}/background${path}`;
-const wake = () => WAKE(new NextRequest(url('/wake'), { method: 'POST' }), params);
+const wake = () => WAKE(new NextRequest(url('/wake'), { method: 'POST' }), params());
 
 async function sleep(reason: string | null = 'the staging pipeline') {
   await suspendOnTasks({
@@ -59,9 +63,30 @@ async function sleep(reason: string | null = 'the staging pipeline') {
   });
 }
 
-beforeEach(() => {
+// Declared before the database, so it clears the wait and its timer while the database is still there.
+afterEach(async () => {
+  await cancelTaskWait(CHAT);
+});
+
+useTestDataStore();
+
+beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
+  PROJECT = await getDataStore().chatProjects.create({
+    ownerSubject: 'ann',
+    name: 'Site',
+    description: null,
+    toolConfig: null,
+    repo: { provider: 'github', fullName: 'acme/site', branch: null },
+  });
+  CHAT = await getDataStore().chats.create({
+    ownerSubject: 'ann',
+    projectId: PROJECT,
+    llmModelId: null,
+    toolConfig: null,
+    thinkingEnabled: false,
+    autoMode: false,
+  });
   getSessionFromRequest.mockResolvedValue({
     subject: 'ann',
     name: 'Ann Lee',
@@ -72,28 +97,23 @@ beforeEach(() => {
   startChatTurn.mockResolvedValue(ok({ turnId: 'woken' }));
 });
 
-afterEach(async () => {
-  await cancelTaskWait(CHAT);
-  resetDataStore();
-});
-
 describe('GET background', () => {
   it('answers nothing going on for a chat with no helper bot and no sleep', async () => {
-    const response = await GET(new NextRequest(url()), params);
+    const response = await GET(new NextRequest(url()), params());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ agents: [], sleep: null, watches: [] });
   });
 
   it('answers the sleep and what it is waiting for, to a viewer too', async () => {
     await sleep();
-    const body = await (await GET(new NextRequest(url()), params)).json();
+    const body = await (await GET(new NextRequest(url()), params())).json();
     expect(body.sleep.reason).toBe('the staging pipeline');
     expect(new Date(body.sleep.deadlineAt).getTime()).toBeGreaterThan(Date.now());
   });
 
   it('a chat the person cannot read is not found', async () => {
     resolveChatAccess.mockResolvedValue(null);
-    expect((await GET(new NextRequest(url()), params)).status).toBe(404);
+    expect((await GET(new NextRequest(url()), params())).status).toBe(404);
   });
 });
 
@@ -147,7 +167,7 @@ describe('watched pull requests', () => {
     const store = getDataStore().codeProjects;
     await store.savePrSubscription({
       ...key(subscriberSubject),
-      projectId: '00000000-0000-4000-8000-000000000100',
+      projectId: PROJECT,
       chatId: CHAT,
       watchPipelines: true,
       watchReviews: false,
@@ -166,7 +186,7 @@ describe('watched pull requests', () => {
 
   it('are listed with what is watched and the branch', async () => {
     const id = await watch();
-    const body = await (await GET(new NextRequest(url()), params)).json();
+    const body = await (await GET(new NextRequest(url()), params())).json();
     expect(body.watches).toEqual([
       expect.objectContaining({
         id,
@@ -185,7 +205,7 @@ describe('watched pull requests', () => {
     const response = await stop(id);
     expect(await response.json()).toEqual({ ok: true, stopped: true });
     expect(await getDataStore().codeProjects.getActivePrSubscription(key())).toBeNull();
-    expect((await (await GET(new NextRequest(url()), params)).json()).watches).toEqual([]);
+    expect((await (await GET(new NextRequest(url()), params())).json()).watches).toEqual([]);
     // Already over: the same answer as nothing to stop.
     expect(await (await stop(id)).json()).toEqual({ ok: true, stopped: false });
   });

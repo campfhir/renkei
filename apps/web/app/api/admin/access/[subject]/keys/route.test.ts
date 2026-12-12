@@ -15,7 +15,8 @@ jest.mock('@renkei/delegate-client', () => {
 });
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DELETE } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -33,7 +34,6 @@ const LEAVER = 'bob@example.com';
 const EXPIRES = new Date('2030-01-01T00:00:00.000Z');
 
 async function signedIn(): Promise<void> {
-  registerDataStore(createMemoryDataStore());
   const store = getDataStore();
   for (const [id, subject] of [
     ['00000000-0000-4000-8000-000000000701', LEAVER],
@@ -64,13 +64,14 @@ function remove(subject: string) {
 }
 
 describe('DELETE /api/admin/access/{subject}/keys', () => {
+  useTestDataStore();
+
   beforeEach(async () => {
     mockCheckAccess.mockReset();
     mockAudit.mockReset();
     mockShred.mockReset();
     await signedIn();
   });
-  afterAll(() => resetDataStore());
 
   it('refuses a caller who is not an operator before reaching the key service', async () => {
     mockCheckAccess.mockResolvedValue(null);

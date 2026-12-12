@@ -154,7 +154,7 @@ export function createRemoteDataStore(transport: StoreTransport): DataStore {
     {
       get(target, property) {
         if (property === 'kind') return target.kind;
-        // Not a thenable, not a memory store: only repositories live here.
+        // Not a thenable: only repositories live here.
         if (typeof property !== 'string' || property === 'then') return undefined;
         return domainOf(property);
       },

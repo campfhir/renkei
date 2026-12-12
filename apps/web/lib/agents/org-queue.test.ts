@@ -8,15 +8,16 @@ jest.mock('@renkei/agents/runs', () => ({
 }));
 jest.mock('./run-jobs', () => ({ discardRunJobs: jest.fn(async () => undefined) }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { countOrgQueue, haltAllMatching, haltRunsAsOperator, listOrgQueue } from './org-queue';
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 1, 0, minute));
 
+const db = useTestDataStore();
+
 beforeEach(async () => {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     identities: [{ subject: 'ann', email: 'ann@example.test', display_name: 'Ann' }],
     agents: [
       { id: id(1), owner_subject: 'ann', name: 'Triage' },
@@ -50,10 +51,7 @@ beforeEach(async () => {
       },
     ],
   });
-  registerDataStore(store);
 });
-
-afterEach(() => resetDataStore());
 
 describe('the organization queue', () => {
   it('lists every live run oldest first, with its bot and owner', async () => {

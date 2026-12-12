@@ -1,26 +1,20 @@
 /**
- * The menu's chat list over the data store, on the memory implementation
- * (the Postgres side of the same reads is packages/db's differential
- * suite): the viewer's started chats, the ones shared with them by name
- * and the ones in their projects, each marked with how they got in and
- * the project's name; projects split into chat and code; an unexpired
- * grant only; and the "Load more" cursor when older chats exist.
+ * The menu's chat list over the data store, on a test database: the
+ * viewer's started chats, the ones shared with them by name and the ones
+ * in their projects, each marked with how they got in and the project's
+ * name; projects split into chat and code; an unexpired grant only; and
+ * the "Load more" cursor when older chats exist.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { chatSidebarActiveSince, loadChatSidebar } from './sidebar';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
-/** Seeded rows are stored as given: each carries the columns the reads look at. */
+/** Seeded rows, with the columns the reads look at. */
 const chat = (row: { id: string; owner_subject: string; title: string; updated_at: Date }) => ({
   project_id: null,
   llm_model_id: null,
@@ -63,9 +57,7 @@ const grant = (row: {
 });
 
 beforeEach(async () => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({
+  await db.seed({
     identities: [{ subject: 'bob', email: 'bob@example.test', display_name: 'Bob' }],
     chat_projects: [
       { id: id(1), owner_subject: 'ann', name: 'Alpha' },
@@ -135,10 +127,6 @@ beforeEach(async () => {
       },
     ].map(grant),
   });
-});
-
-afterAll(() => {
-  resetDataStore();
 });
 
 describe('loadChatSidebar', () => {

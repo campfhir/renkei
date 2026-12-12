@@ -31,11 +31,12 @@ const nextConfig: NextConfig = {
     turbopackFileSystemCacheForBuild: process.env.RENKEI_BUILD_CACHE !== 'off',
   },
   // `next build` type-checks after it compiles: about a minute on CI's
-  // runners. The image build skips it when RENKEI_BUILD_TYPECHECK=off,
-  // which CI passes because the docker job only runs after `checks`
-  // (pnpm typecheck) and the e2e build (a full `next build`, route types
-  // included) have passed on the same commit. A local image build
-  // (scripts/docker-build.sh) leaves it on.
+  // runners. CI's builds (the e2e build and the images) skip it with
+  // RENKEI_BUILD_TYPECHECK=off: the web app's own typecheck (`next typegen
+  // && tsc`, the `unit (web)` job) checks the same files, route types
+  // included, on the same commit, and the images are built only once it
+  // has passed. A local build (`pnpm build`, scripts/docker-build.sh)
+  // leaves it on.
   typescript: {
     ignoreBuildErrors: process.env.RENKEI_BUILD_TYPECHECK === 'off',
   },

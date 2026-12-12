@@ -22,7 +22,7 @@
  *    ever on, a schedule's zone), the tool count and its limit, a refused
  *    save's issues — are app/(app)/agents/builder/agent-builder.model.test.ts
  *    and tool-picker.model.test.ts. Drafting itself is the agents worker's
- *    draft sweep, which the memory server does not run.
+ *    draft sweep, which the suite's server does not run.
  *  - What Save stores and reads back, and the 422/400/404 answers, are
  *    app/api/agents/route.test.ts.
  *  - The run timeline's wording (a batch's verdict, how a run finished,
@@ -47,6 +47,7 @@ import { test, expect } from './fixtures';
 import { hydrated } from './support/settle';
 import { addStubModel, toolStep, removeModel, stubScript } from './support/stub-model';
 import { createAgent, feedItems, runAgent } from './support/agents';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -57,7 +58,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const tagOf = (testInfo: TestInfo) => `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `agent-instructions-${name}.png`),
     fullPage: true,
   });

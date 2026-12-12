@@ -4,12 +4,14 @@
  * layout per kind of act (act-card.ts).
  *
  * All of it real: the person connects each vendor through its Connect
- * link (the in-memory app's fake OAuth), a chat turn on the stand-in model
- * calls the previews — which write nothing and reach no vendor, so every
- * card is the app's own builder's — and the real widget route serves the
- * built bundle. Only the confirm button's `tools/call` is answered at the
- * browser edge, since for real it would reach Jira; the note and the
- * model's reply after it are real.
+ * link (the suite's fake OAuth), a chat turn on the stand-in model
+ * calls the previews — which write nothing; a few read the names behind
+ * the ids they carry (an Outlook message's subject, a OneNote section's,
+ * a Confluence page's title) from the vendor, here the sandbox stub
+ * (e2e/sandbox-stub.mjs), so every card is the app's own builder's — and
+ * the real widget route serves the built bundle. Only the confirm button's
+ * `tools/call` is answered at the browser edge, since for real it would
+ * reach Jira; the note and the model's reply after it are real.
  *
  * The card's rules — which words are a box and which read-only, what the
  * twin is sent (the person's words over the model's, an emptied box
@@ -22,8 +24,8 @@
  *    receipt is drawn and the decision opens a turn the model answers,
  *    with what the confirm tool answered in the model's hands and off the
  *    page (model-context.model.ts has the rule);
- *  - every kind of card draws (a gallery of one card per layout, screenshot
- *    for review) and none overflows a phone-width viewport.
+ *  - every kind of card draws (a gallery of one card per layout, a
+ *    screenshot in a review run) and none overflows a phone-width viewport.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -43,6 +45,7 @@ import {
 import { connectCodeHost, prepareCodeHost } from './support/code-host';
 import { readChat, send } from './support/chat';
 import { steady } from './support/settle';
+import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const COLD = { timeout: 30_000 };
@@ -116,7 +119,8 @@ const GALLERY: GalleryCard[] = [
     tool: 'confluence_update_page_preview',
     input: { pageId: '98765', markdown: '# Handbook\n\nThe 2026 edition.', title: 'Handbook 2026' },
     verb: 'Edit',
-    title: 'Edit the page — new title “Handbook 2026”',
+    // The page's title is read from Confluence (the sandbox stub's page 98765).
+    title: 'Edit the page “Team handbook” — new title “Handbook 2026”',
   },
   {
     tool: 'onedrive_move_document_preview',
@@ -168,7 +172,8 @@ const GALLERY: GalleryCard[] = [
     tool: 'outlook_move_message_preview',
     input: { messageId: 'AAMk', destinationFolder: 'archive' },
     verb: 'Move',
-    title: 'Move a message to Archive',
+    // The message's subject is read from Graph (the sandbox stub's message AAMk).
+    title: 'Move “Q3 invoices” to Archive',
   },
   {
     tool: 'bitbucket_delete_branch_preview',
@@ -191,8 +196,8 @@ const GALLERY: GalleryCard[] = [
 ];
 
 /**
- * The comment card as a person meets it: Jira connected (the in-memory
- * app's fake OAuth), and a real turn whose model calls
+ * The comment card as a person meets it: Jira connected (the suite's
+ * fake OAuth), and a real turn whose model calls
  * jira_add_comment_preview — a preview writes nothing and reaches no
  * vendor, so its card is the app's own builder's.
  */
@@ -222,7 +227,7 @@ async function openCommentChat(
 
 /**
  * Every vendor the gallery's cards act on, connected for the person the
- * way their Connect links do it (the in-memory app's fake OAuth), and one
+ * way their Connect links do it (the suite's fake OAuth), and one
  * real turn whose model calls each preview: their cards are the builders'.
  */
 async function openGalleryChat(
@@ -300,7 +305,7 @@ async function openGalleryChat(
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, name),
     fullPage: true,
   });
@@ -434,7 +439,7 @@ test('every kind of card draws, and none overflows a phone', async ({
     await steady(page, heights);
     for (const [index, seeded] of cards.entries()) {
       await frames.nth(index).scrollIntoViewIfNeeded();
-      await frames.nth(index).screenshot({
+      await reviewShot(frames.nth(index), {
         path: path.join(
           RESULTS,
           'screens',

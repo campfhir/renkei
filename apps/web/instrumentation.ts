@@ -3,10 +3,8 @@ import { logger } from '@/lib/logger';
 import {
   checkDataStore,
   createLogAdapter,
-  createMemoryDataStore,
-  memoryDataStoreRequested,
+  e2eDatabaseActive,
   migrateLogTables,
-  registerDataStore,
 } from '@renkei/db';
 import { developmentDelegateKeyRefusal } from '@renkei/delegate-client';
 import { publicBaseUrlRefusal, watchLogLevel } from '@renkei/settings';
@@ -39,35 +37,29 @@ export async function register() {
       process.exit(1);
     }
 
-    // RENKEI_DATA_STORE=memory: the data store is plain JavaScript in this
-    // process (packages/db/src/store/memory.ts), for the UI suite that
-    // needs no database (playwright.config.ts). Nothing here then
-    // has a database to reach — no log table, no schema to check, no turn
-    // or apply-job rows to recover — so boot stops after registering it.
-    // Specs stage their data through the app's own routes, signed in
-    // through app/api/test/session. The delegate runs in this process too
-    // (lib/memory-delegate.ts), on the same store, and so do the agents
-    // worker's consumer and the event dispatcher (lib/memory-workers.ts):
-    // imported only here, so nothing of them loads on Postgres.
-    if (memoryDataStoreRequested()) {
-      registerDataStore(createMemoryDataStore());
-      const { startMemoryDelegate } = await import('@/lib/memory-delegate');
-      await startMemoryDelegate();
-      const { startMemoryWorkers } = await import('@/lib/memory-workers');
-      startMemoryWorkers();
-      watchLogLevel(logger);
-      globalMarks.__renkeiPgLogAdapterAttached = true;
+    // The browser suite's servers (RENKEI_E2E=1 on a renkei_e2e_ database,
+    // playwright.config.ts): one server is the whole app a spec drives, so
+    // the delegate runs in this process (lib/embedded-delegate.ts), and so
+    // do the agents worker's consumer and the event dispatcher
+    // (lib/embedded-workers.ts), on the same database: imported only here,
+    // so nothing of them loads in a deployment. Specs stage their data
+    // through the app's own routes, signed in through app/api/test/session.
+    const e2e = e2eDatabaseActive();
+    if (e2e) {
+      const { startEmbeddedAppDelegate } = await import('@/lib/embedded-delegate');
+      await startEmbeddedAppDelegate();
+      const { startEmbeddedWorkers } = await import('@/lib/embedded-workers');
+      startEmbeddedWorkers();
       logger.warn(
-        'the web app is running on the IN-MEMORY data store: nothing is persisted and no log table is attached',
+        "the web app is running as the browser suite's server: test sign-in and fake connector grants are open",
         { component: 'web/instrumentation' }
       );
-      return;
     }
 
     // The declared public origin: production never derives it from request
     // headers (see getOrigin), so a boot without one stops here. Not asked
-    // of the in-memory store above, which only the UI suite runs.
-    const originRefusal = publicBaseUrlRefusal();
+    // of the browser suite's servers above, which answer on loopback only.
+    const originRefusal = e2e ? null : publicBaseUrlRefusal();
     if (originRefusal) {
       console.error(`FATAL [web/instrumentation]: ${originRefusal}`);
       process.exit(1);

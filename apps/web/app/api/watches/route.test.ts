@@ -2,7 +2,7 @@
  * The Sources tab's two calls on the watch routes: the one read that lists
  * every provider's sources, and taking up again a source the person
  * stopped, and removing one from the person's knowledge. Rows are written the way the app writes them (upsertWatch,
- * disableWatch), on the memory store.
+ * disableWatch), on a test database.
  */
 
 jest.mock('@/lib/session', () => ({
@@ -27,7 +27,7 @@ jest.mock('@renkei/queue', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { disableWatch, upsertWatch } from '@/lib/mcp-tools/content-watches';
 import { DELETE, GET, POST } from './route';
 
@@ -52,8 +52,9 @@ function remove(query: string): Promise<Response> {
   );
 }
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   deleteChunksByMetadata.mockReset();
   deleteChunksByMetadata.mockResolvedValue({ ok: true, val: 12 });
   discardPending.mockReset();
@@ -61,8 +62,6 @@ beforeEach(() => {
   resolveAtlassianUserAccess.mockReset();
   resolveAtlassianUserAccess.mockResolvedValue({ accountId: 'acct-new', cloudId: 'cloud-1' });
 });
-
-afterEach(() => resetDataStore());
 
 describe('GET /api/watches', () => {
   it('lists every provider’s sources in one answer, each naming its provider', async () => {

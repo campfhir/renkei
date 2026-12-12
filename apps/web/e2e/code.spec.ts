@@ -7,8 +7,8 @@
  * made through the form with the repository browsed on Bitbucket, and
  * deletion. The sandbox worker AND Bitbucket are the stub in
  * sandbox-stub.mjs (the app is pointed at it for both), so nothing here
- * needs the network. Screenshots land under
- * test-results/screens/<project>/code-*.png for the eye.
+ * needs the network. Screenshots, in a review run (`E2E_SCREENS`), land
+ * under test-results/screens/<project>/code-*.png for the eye.
  *
  * Everything is the test's own person's, made the way a person makes it
  * (e2e/support/code-host.ts): Bitbucket connected through the real
@@ -29,13 +29,14 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { devices, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { signIn, type Person } from './support/person';
 import { toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
 import { openToolsDialog } from './support/tools-dialog';
 import { hydrated } from './support/settle';
 import { importedTheme, vsCodeTheme } from './support/code-themes';
+import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -113,7 +114,7 @@ async function phonePage(browser: Browser, person: Person): Promise<Page> {
   const context = await browser.newContext({
     reducedMotion: 'reduce',
     ...devices['Pixel 7'],
-    baseURL: MEMORY_BASE_URL,
+    baseURL: APP_BASE_URL,
   });
   await signIn(context, person);
   return context.newPage();
@@ -147,7 +148,7 @@ test.describe('code projects', () => {
     // The phone the old `mobile` project was, as a resized viewport.
     const mobile = testInfo.project.name === 'desktop-dark';
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -578,7 +579,7 @@ test.describe('code projects', () => {
     const mobile = testInfo.project.name === 'desktop-dark';
     const page = mobile ? await phonePage(browser, person) : desktop;
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -853,7 +854,7 @@ test.describe('code projects', () => {
     const mobile = testInfo.project.name === 'desktop-dark';
     const page = mobile ? await phonePage(browser, person) : desktop;
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',
@@ -974,7 +975,7 @@ test.describe('code projects', () => {
 
   test('new project via a freshly created Bitbucket repository', async ({ page }, testInfo) => {
     const shot = (name: string) =>
-      page.screenshot({
+      reviewShot(page, {
         path: path.join(
           import.meta.dirname,
           '..',

@@ -12,7 +12,7 @@
  * are change-actions.model.test.ts beside it.
  *
  * The person connects Jira Administration through its real connect flow
- * (the in-memory app's fake OAuth, e2e/support/jira-admin.ts), and the
+ * (the suite's fake OAuth, e2e/support/jira-admin.ts), and the
  * proposal is made the way their assistant makes it: a chat turn on the
  * stand-in model calling jira_admin_propose_space_field, which reads the
  * space, the field and the screens from the stand-in Jira.
@@ -34,6 +34,7 @@ import {
 } from './support/jira-admin';
 import { addStubModel, removeModel } from './support/stub-model';
 import { test, expect } from './fixtures';
+import { reviewShot } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -42,7 +43,7 @@ const TITLE = 'New field “Vendor” for OPS';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });

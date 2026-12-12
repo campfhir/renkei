@@ -1,5 +1,5 @@
 /**
- * The chat's task tools on the memory store, as a model uses them: a plan
+ * The chat's task tools on a test database, as a model uses them: a plan
  * made with subtasks and dependencies, started only once its dependencies
  * are done, completed and cancelled by the rules; chat_task_wait ending the
  * turn and the chat woken when its tasks finish or the wait times out; and
@@ -19,7 +19,8 @@ jest.mock('../chat-keys', () => ({
 jest.mock('../start-turn', () => ({ startChatTurn: jest.fn() }));
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { LlmProvider, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
 import { resourceCipher } from '../content-crypto';
 import { createLocalToolSet, endsTurn, type LocalToolContext } from '../local-tools';
@@ -32,23 +33,33 @@ import { subagentTaskTools, taskTools, TASK_TOOL_NAMES } from './tools';
 import { cancelTaskWait, getTaskWait, wakeIfReady, wakeSleepNow, type OpenWakeTurn } from './wake';
 import { chatBackground } from '../background';
 
+/** The model the sub-agents run on, as a run records it (a uuid). */
+const MODEL_CONFIG = '00000000-0000-4000-8000-0000000000e1';
+
 const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
 
 let chatId = '';
-let serial = 0;
 
-beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
-  serial += 1;
-  chatId = `00000000-0000-4000-8000-${String(serial).padStart(12, '0')}`;
-});
-
+// The wait is let go before the test's database is dropped (hooks run in
+// the order they are declared).
 afterEach(async () => {
   await cancelTaskWait(chatId);
-  resetDataStore();
+});
+
+useTestDataStore();
+
+beforeEach(async () => {
+  chatId = await getDataStore().chats.create({
+    ownerSubject: 'ann',
+    projectId: null,
+    llmModelId: null,
+    toolConfig: null,
+    thinkingEnabled: false,
+    autoMode: false,
+  });
 });
 
 const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
@@ -60,6 +71,15 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   readOnly: false,
   ...extra,
 });
+
+/**
+ * Turns of the event loop until `check` holds: what a tool started and did
+ * not wait for writes to the database in its own time. A check that never
+ * holds fails on the test's timeout.
+ */
+async function eventually(check: () => boolean | Promise<boolean>): Promise<void> {
+  while (!(await check())) await new Promise((resolve) => setImmediate(resolve));
+}
 
 const tools = createLocalToolSet(taskTools());
 async function call(
@@ -199,6 +219,7 @@ describe('suspending on tasks', () => {
     await call(TASK_TOOL_NAMES.wait, { tasks: [1] });
     expect(await wakeIfReady(chatId)).toBe(false);
     await call(TASK_TOOL_NAMES.complete, { task: 1, result: 'Found it' });
+    await eventually(() => startChatTurn.mock.calls.length > 0);
     await settle();
     expect(startChatTurn).toHaveBeenCalledTimes(1);
     expect(startChatTurn).toHaveBeenCalledWith(
@@ -353,6 +374,7 @@ describe('suspending on tasks', () => {
     await call(TASK_TOOL_NAMES.create, { title: 'Work', start: true });
     await call(TASK_TOOL_NAMES.wait, {});
     await call(TASK_TOOL_NAMES.complete, { task: 1 });
+    await eventually(() => startChatTurn.mock.calls.length > 0);
     await settle();
     expect(startChatTurn).toHaveBeenCalledTimes(1);
     expect(await getTaskWait(chatId)).not.toBeNull();
@@ -395,7 +417,7 @@ describe('a helper bot on a task', () => {
     };
     return {
       provider,
-      modelConfigId: 'model-1',
+      modelConfigId: MODEL_CONFIG,
       providerName: 'anthropic',
       model: 'claude-x',
       maxOutputTokens: 4096,
@@ -480,7 +502,7 @@ describe('a helper bot on a task', () => {
     expect((await listTasks(chatId, cipher))[0].status).toBe('in_progress');
     expect(holds).toEqual(['held']);
     release(done('Nothing alarming.'));
-    for (let i = 0; i < 50 && holds.length < 2; i += 1) await new Promise((r) => setImmediate(r));
+    await eventually(() => holds.length >= 2);
     expect(holds).toEqual(['held', 'released']);
     const [settled] = await listTasks(chatId, cipher);
     expect(settled.status).toBe('completed');
@@ -500,10 +522,14 @@ describe('a helper bot on a task', () => {
           }),
       },
     };
-    const subagents = createSubagentRecorder(
-      { chatId, turnId: '00000000-0000-4000-8000-0000000000aa', cipher },
-      () => {}
-    );
+    const turnId = await getDataStore().chatThreads.createTurn({
+      chatId,
+      kind: 'chat',
+      llmModelId: null,
+      thinkingBudget: null,
+      runner: null,
+    });
+    const subagents = createSubagentRecorder({ chatId, turnId, cipher }, () => {});
     let finished = false;
     await delegate().execute(
       { task: 'Go through the logs for anything alarming', task_id: '#1', background: true },
@@ -514,7 +540,7 @@ describe('a helper bot on a task', () => {
       { task: 'Check one thing', task_id: 2 },
       context({ llm: llmReplying([done('Fine.')]), toolUseId: 'd-fg', subagents })
     );
-    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    await eventually(async () => (await chatBackground(chatId, cipher)).agents.length > 0);
     const working = await chatBackground(chatId, cipher);
     expect(working.agents).toHaveLength(1);
     expect(working.agents[0]).toMatchObject({
@@ -525,7 +551,7 @@ describe('a helper bot on a task', () => {
       readOnly: true,
     });
     release(done('Nothing alarming.'));
-    for (let i = 0; i < 50 && !finished; i += 1) await new Promise((r) => setImmediate(r));
+    await eventually(() => finished);
     expect((await chatBackground(chatId, cipher)).agents).toEqual([]);
   });
 
@@ -556,7 +582,7 @@ describe('a code project’s helper bot handed a task', () => {
             release = (reply) => resolve(ok(reply));
           }),
       },
-      modelConfigId: 'model-1',
+      modelConfigId: MODEL_CONFIG,
       providerName: 'anthropic',
       model: 'claude-x',
       maxOutputTokens: 4096,
@@ -582,9 +608,6 @@ describe('a code project’s helper bot handed a task', () => {
           };
     return { checkout, closed };
   }
-  const settle = async (until: () => boolean) => {
-    for (let i = 0; i < 100 && !until(); i += 1) await new Promise((r) => setImmediate(r));
-  };
 
   it('in the background, answers at once so the orchestrator carries on, and its report and branch land on the task', async () => {
     await call(TASK_TOOL_NAMES.create, { title: 'Build the parser' });
@@ -611,7 +634,7 @@ describe('a code project’s helper bot handed a task', () => {
     expect(closed).toEqual([]);
 
     release(report('The parser is built.'));
-    await settle(() => holds.length === 2);
+    await eventually(() => holds.length === 2);
     expect(holds).toEqual(['held', 'released']);
     expect(closed).toEqual(['d1']);
     const [task] = await listTasks(chatId, cipher);

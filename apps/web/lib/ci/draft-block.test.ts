@@ -11,7 +11,7 @@ jest.mock('@/lib/logger', () => ({
 jest.mock('@renkei/agent-llm', () => ({ resolveAgentLlm: jest.fn() }));
 
 import { resolveAgentLlm } from '@renkei/agent-llm';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { draftBlock } from './draft-block';
 
 const complete = jest.fn();
@@ -26,15 +26,15 @@ const good = {
   definition: { kind: 'deploy', runsOn: { type: 'target' }, commands: 'docker compose up -d' },
 };
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   complete.mockReset();
   jest.mocked(resolveAgentLlm).mockResolvedValue({
     ok: true,
     val: { provider: { complete }, maxOutputTokens: 8000 },
   } as never);
 });
-afterEach(() => resetDataStore());
 
 it('fills the form from a usable answer, even one wrapped in a fence', async () => {
   complete.mockResolvedValueOnce(

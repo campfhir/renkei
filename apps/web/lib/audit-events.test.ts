@@ -8,30 +8,31 @@ jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { recordAuditEvent } from './audit-events';
 import { logger } from '@/lib/logger';
 
-const flush = () => new Promise((resolve) => setImmediate(resolve));
-
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   jest.clearAllMocks();
 });
 
-afterAll(() => {
-  resetDataStore();
-});
+const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-const rows = () => store.tables.select('audit_events');
+/**
+ * The trail once the unawaited write has landed: the recorder does not
+ * hand back its write, so this looks until a row is there (or gives up).
+ */
+async function written() {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const rows = await db.store.auditEvents.listRecent(10);
+    if (rows.length > 0) return rows;
+    await pause();
+  }
+  return [];
+}
 
 describe('recordAuditEvent', () => {
   it('writes an attributed, labelled row', async () => {
@@ -41,13 +42,12 @@ describe('recordAuditEvent', () => {
       targetKind: 'connector',
       targetLabel: 'microsoft',
     });
-    await flush();
 
-    expect(rows()[0]).toMatchObject({
-      actor_subject: 'subject-1',
+    expect((await written())[0]).toMatchObject({
+      actorSubject: 'subject-1',
       action: 'connector.connected',
-      target_kind: 'connector',
-      target_label: 'microsoft',
+      targetKind: 'connector',
+      targetLabel: 'microsoft',
       details: null,
     });
   });
@@ -59,8 +59,7 @@ describe('recordAuditEvent', () => {
       targetKind: 'agent',
       targetLabel: 'x'.repeat(500),
     });
-    await flush();
-    expect(String(rows()[0]!.target_label)).toHaveLength(200);
+    expect(String((await written())[0]!.targetLabel)).toHaveLength(200);
   });
 
   it('stores details as JSON and omits them when absent', async () => {
@@ -71,11 +70,11 @@ describe('recordAuditEvent', () => {
       targetLabel: 'Triage',
       details: { byAdmin: true },
     });
-    await flush();
-    expect(rows()[0]!.details).toEqual({ byAdmin: true });
+    expect((await written())[0]!.details).toEqual({ byAdmin: true });
   });
 
   it('swallows a failed write with a warning, never a throw', async () => {
+    const store = db.store;
     registerDataStore({
       ...store,
       auditEvents: {
@@ -86,8 +85,10 @@ describe('recordAuditEvent', () => {
       },
     });
     expect(() => recordAuditEvent({ actorSubject: null, action: 'user.signed_in' })).not.toThrow();
-    await flush();
+    for (let attempt = 0; attempt < 100 && !jest.mocked(logger.warn).mock.calls.length; attempt++) {
+      await pause();
+    }
     expect(logger.warn).toHaveBeenCalled();
-    expect(rows()).toHaveLength(0);
+    expect(await store.auditEvents.listRecent(10)).toHaveLength(0);
   });
 });

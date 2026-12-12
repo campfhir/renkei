@@ -1,5 +1,5 @@
 /**
- * The per-person ceiling on running replies, on the memory store: the
+ * The per-person ceiling on running replies, on a test database: the
  * check sits right after the access decision, before any model or file work.
  */
 
@@ -11,7 +11,8 @@ jest.mock('./access', () => ({
 }));
 jest.mock('next/server', () => ({ after: jest.fn() }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { MAX_RUNNING_TURNS_PER_SUBJECT, startChatTurn } from './start-turn';
 
 const ME = 'cap-me';
@@ -41,8 +42,7 @@ async function chatWithRunningTurn(owner: string): Promise<string> {
 }
 
 describe('running replies per person', () => {
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('refuses a new reply once the person has the maximum running, and only them', async () => {
     for (let i = 0; i < MAX_RUNNING_TURNS_PER_SUBJECT; i++) await chatWithRunningTurn(ME);

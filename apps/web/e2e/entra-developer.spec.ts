@@ -16,7 +16,7 @@
  * what the save route stores and refuses, and that GET never shows the
  * secret, are app/api/admin/connectors/entra-developer/route.test.ts.
  *
- * Nothing here reaches Microsoft: on the in-memory app the authorize
+ * Nothing here reaches Microsoft: on the suite's app the authorize
  * route's consent is the app's own fake OAuth
  * (packages/provider-grants/src/fake-oauth.ts), which sends the browser
  * straight back to the callback with a code carrying the request
@@ -26,10 +26,10 @@
  *
  * The connector configs are organization-wide (one row each for the whole
  * server): the flow runs once, in desktop-light, with the dark theme as an
- * `emulateMedia` screenshot. Entra Developer's config is put back as it
- * was afterwards (disabled again when the test made it — the admin route
- * has no delete); Microsoft 365's is left on, since other specs connect
- * through it too.
+ * `emulateMedia` screenshot in a review run (`E2E_SCREENS`). Entra
+ * Developer's config is put back as it was afterwards (disabled again when
+ * the test made it — the admin route has no delete); Microsoft 365's is
+ * left on, since other specs connect through it too.
  *
  * Pinned Chromium; "mobile" is a resized viewport, per AGENTS.md.
  */
@@ -46,6 +46,7 @@ import {
   withDetails,
 } from './support/connectors';
 import { test, expect } from './fixtures';
+import { reviewShot, SCREENS } from './support/screens';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -54,7 +55,7 @@ const DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await page.screenshot({
+  await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
     fullPage: true,
   });
@@ -141,9 +142,11 @@ test('entra developer: register the app, connect with narrowed scopes', async ({
     await card.getByRole('checkbox', { name: /Create and change applications/ }).uncheck();
     await expect(connect).not.toHaveAttribute('href', /Application\.ReadWrite\.All/);
     await shot(page, testInfo, 'entra-developer-02-narrowed');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await shot(page, testInfo, 'entra-developer-02-narrowed-dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    if (SCREENS) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await shot(page, testInfo, 'entra-developer-02-narrowed-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
 
     // The authorize route turns the narrowed choice into Microsoft's consent
     // request — read with redirects off, from the fake consent's code —

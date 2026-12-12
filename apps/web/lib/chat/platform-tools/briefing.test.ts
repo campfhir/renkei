@@ -1,5 +1,5 @@
 /**
- * renkei_my_briefing (briefing.ts), on the memory store: whose briefing a
+ * renkei_my_briefing (briefing.ts), on a test database: whose briefing a
  * chat reads, what it is told in each state, and which chats have the
  * tool at all.
  */
@@ -18,7 +18,8 @@ jest.mock('@renkei/delegate-client', () => ({
   }),
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { ROLE_USER } from '@/lib/access';
 import { resourceCipher } from '../content-crypto';
 import { createLocalToolSet, type LocalToolContext } from '../local-tools';
@@ -52,8 +53,7 @@ async function call(context: LocalToolContext = contextFor()) {
   return { text, isError: result.isError === true };
 }
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 describe('the person\u2019s briefing', () => {
   const seal = (value: unknown) => SEAL + Buffer.from(JSON.stringify(value)).toString('base64');
