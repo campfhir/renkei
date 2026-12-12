@@ -1,4 +1,5 @@
 import CoachTarget from '@/components/coach-marks/anchor';
+import FaceButton from '@/components/face-button';
 import BackLink from '@/components/back-link';
 import React from 'react';
 import Link from 'next/link';
@@ -367,7 +368,20 @@ export default async function AgentOverviewPage({
       <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
           <BackLink href={`/agents`} label="All bots" />
-          <BotFace id={agent.id} name={agent.name} size="lg" />
+          {isOwner ? (
+            <FaceButton
+              kind="agent"
+              id={agent.id}
+              label="Change its photo"
+              title={`A photo for ${agent.name}`}
+              endpoint={`/api/agents/${agent.id}/photo`}
+              placeholder={<BotFace id={agent.id} name={agent.name} size="lg" />}
+            >
+              <BotFace id={agent.id} name={agent.name} size="lg" />
+            </FaceButton>
+          ) : (
+            <BotFace id={agent.id} name={agent.name} size="lg" />
+          )}
           <div className="min-w-0">
             <BotName agent={agent} canEdit={isOwner} />
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-gray-600 dark:text-gray-400">

@@ -15,6 +15,8 @@ export const ICONS = {
   share: 'M12 3v12M8 7l4-4 4 4M5 11v9h14v-9',
   /** A padlock — something on that cannot be turned off here. */
   lock: 'M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4',
+  /** A head and shoulders: a person, their profile. */
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20.5a7.5 7.5 0 0 1 15 0',
   /** Two stacked sheets — the clipboard/copy verb. */
   copy: 'M9 9h10v11H9zM5 15V4h10',
   chevron: 'M9 6l6 6-6 6',

@@ -47,11 +47,7 @@ import {
   subscribeStoredThemeMode,
 } from '@/lib/theme';
 
-export default function ThemeSync({
-  mode,
-}: {
-  mode: ThemeMode | null;
-}) {
+export default function ThemeSync({ mode }: { mode: ThemeMode | null }) {
   // The mode this tab is rendering right now: the saved preference until a
   // pick in the Appearance form moves it.
   const [current, setCurrent] = useState<ThemeMode>(mode ?? 'auto');

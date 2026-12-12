@@ -3596,6 +3596,96 @@ exports[`scenarios: m-r phiAccess.record: appended and listed, with the generate
 }
 `;
 
+exports[`scenarios: m-r photos.get: a bot’s, a person’s, and none for one without 1`] = `
+[
+  {
+    "contentType": "image/png",
+    "data": "b25l",
+    "updatedAt": "2026-01-01T00:01:00.000Z",
+  },
+  {
+    "contentType": "image/jpeg",
+    "data": "Ym9i",
+    "updatedAt": "2026-01-01T00:05:00.000Z",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r photos.listVersions: bots first, each kind by id 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-f00000000001",
+    "kind": "agent",
+    "updatedAt": "2026-01-01T00:01:00.000Z",
+  },
+  {
+    "id": "00000000-0000-4000-8000-f00000000003",
+    "kind": "agent",
+    "updatedAt": "2026-01-01T00:03:00.000Z",
+  },
+  {
+    "id": "ann",
+    "kind": "person",
+    "updatedAt": "2026-01-01T00:04:00.000Z",
+  },
+  {
+    "id": "bob",
+    "kind": "person",
+    "updatedAt": "2026-01-01T00:05:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: m-r photos.remove: takes it away once; nothing to take the second time 1`] = `
+[
+  true,
+  false,
+  null,
+  true,
+  false,
+  [
+    {
+      "id": "00000000-0000-4000-8000-f00000000003",
+      "kind": "agent",
+      "updatedAt": "2026-01-01T00:03:00.000Z",
+    },
+    {
+      "id": "ann",
+      "kind": "person",
+      "updatedAt": "2026-01-01T00:04:00.000Z",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r photos.set: a first photo, one in place of another, and no bot to give one to 1`] = `
+[
+  true,
+  {
+    "contentType": "image/png",
+    "data": "dHdv",
+  },
+  true,
+  {
+    "contentType": "image/jpeg",
+    "data": "bmV3",
+  },
+  false,
+  true,
+  {
+    "contentType": "image/webp",
+    "data": "Y2F0",
+  },
+  true,
+  {
+    "contentType": "image/jpeg",
+    "data": "YW5uMg==",
+  },
+]
+`;
+
 exports[`scenarios: m-r platformSettings.get: stored JSON as it is; a missing key reads null 1`] = `
 [
   {

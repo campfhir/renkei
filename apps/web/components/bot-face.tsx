@@ -1,11 +1,15 @@
+'use client';
+
 /**
- * A bot's round badge: its letters on its own colour (lib/bots/bot-face.ts),
- * the same wherever the bot appears. Decoration beside the bot's name, so
- * it is hidden from a screen reader.
+ * A bot's round badge, the same wherever the bot appears: the photo its
+ * owner chose (components/photos.tsx), or its letters on its own colour
+ * (lib/bots/bot-face.ts). Decoration beside the bot's name, so it is
+ * hidden from a screen reader.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { botFace } from '@/lib/bots/bot-face';
+import { usePhoto } from './photos';
 
 const TONES = [
   'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200',
@@ -34,13 +38,25 @@ export default function BotFace({
   className?: string;
 }): React.ReactNode {
   const face = botFace(id, name);
+  const photo = usePhoto('agent', id);
+  // A photo that does not load leaves the letters, which are under it anyway.
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <span
       aria-hidden="true"
       data-bot-face={id}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${SIZES[size]} ${TONES[face.tone]} ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${SIZES[size]} ${TONES[face.tone]} ${className}`}
     >
       {face.letters}
+      {photo && failed !== photo ? (
+        // Plain <img>: a small picture served by the app's own route.
+        <img
+          src={photo}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={() => setFailed(photo)}
+        />
+      ) : null}
     </span>
   );
 }

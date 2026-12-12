@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'added',
+        title: 'A photo for a bot, and one for you',
+        detail:
+          "Press a bot's face at the top of its page to give it a photo; it is shown wherever the bot is. Your own photo is under Preferences, Profile, and takes the place of your initials in the top bar and where a bot is shared with you. A photo is cropped to a square, and everyone in your organization can see it.",
+      },
+      {
         kind: 'changed',
         title: "A bot's page has a Team tab, and no About card",
         detail:
