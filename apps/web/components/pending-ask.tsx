@@ -7,7 +7,8 @@
  * and on the task's page, so nobody is sent somewhere else to decide.
  *
  * The card says whose move it is, then what is asked: the bot's headline
- * and a line per change. Details opens each change laid out in full. The
+ * and a line per change. Details, in the card's top corner, opens a dialog
+ * with each change laid out in full. The
  * person whose decision it is gets Approve and Decline (or the question's
  * form) right on it; anyone else sees the same summary and who it is
  * waiting for, with nothing to press.
@@ -19,6 +20,7 @@
 import React, { useState } from 'react';
 import ApprovalActions from '@/app/(app)/approval-actions';
 import QuestionActions from '@/app/(app)/question-actions';
+import Modal from './modal';
 import ProposedCall from './proposed-call';
 import {
   NOTHING_UNTIL_APPROVED,
@@ -36,6 +38,7 @@ export default function PendingAskCard({
   onDecided?: () => void;
 }): React.ReactNode {
   const [decided, setDecided] = useState<'approve' | 'decline' | 'answer' | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const mine = ask.cardId !== null;
   const heading = askHeading(ask);
   const settle = (decision: 'approve' | 'decline' | 'answer'): void => {
@@ -51,15 +54,24 @@ export default function PendingAskCard({
         mine ? 'border-amber-300 dark:border-amber-800' : 'border-gray-200 dark:border-gray-800'
       }`}
     >
-      <p
-        className={`px-3 py-1.5 text-xs font-semibold ${
+      <div
+        className={`flex items-baseline justify-between gap-3 px-3 py-1.5 text-xs font-semibold ${
           mine
             ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
             : 'bg-gray-50 text-gray-600 dark:bg-gray-900 dark:text-gray-400'
         }`}
       >
-        {heading}
-      </p>
+        <p>{heading}</p>
+        {ask.kind === 'approval' && ask.details.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            className="shrink-0 font-medium text-blue-600 hover:underline dark:text-blue-400"
+          >
+            Details
+          </button>
+        ) : null}
+      </div>
       <div className="space-y-3 px-3 py-3">
         <p className="whitespace-pre-wrap break-words font-semibold text-gray-900 dark:text-gray-100">
           {ask.kind === 'approval' ? ask.headline : ask.message}
@@ -81,29 +93,6 @@ export default function PendingAskCard({
             ))}
           </ul>
         ) : null}
-        {ask.kind === 'approval' && ask.details.length > 0 ? (
-          <details>
-            <summary className="cursor-pointer text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">
-              Details
-            </summary>
-            <ol className="mt-2 space-y-2">
-              {ask.details.map((action, index) => (
-                <li
-                  key={`${index}-${action.tool}`}
-                  className="rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900"
-                >
-                  <p className="font-medium">{action.label}</p>
-                  {action.reason ? (
-                    <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-400">
-                      {action.reason}
-                    </p>
-                  ) : null}
-                  <ProposedCall call={action.call} />
-                </li>
-              ))}
-            </ol>
-          </details>
-        ) : null}
         {decided ? (
           <p role="status" className="font-medium text-gray-700 dark:text-gray-300">
             {decidedLine(decided)}
@@ -121,6 +110,31 @@ export default function PendingAskCard({
           />
         )}
       </div>
+      {detailsOpen && ask.kind === 'approval' ? (
+        <Modal
+          title="What it will do"
+          subtitle={ask.headline}
+          size="lg"
+          onClose={() => setDetailsOpen(false)}
+        >
+          <ol className="space-y-2 text-sm">
+            {ask.details.map((action, index) => (
+              <li
+                key={`${index}-${action.tool}`}
+                className="rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900"
+              >
+                <p className="font-medium">{action.label}</p>
+                {action.reason ? (
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-400">
+                    {action.reason}
+                  </p>
+                ) : null}
+                <ProposedCall call={action.call} />
+              </li>
+            ))}
+          </ol>
+        </Modal>
+      ) : null}
     </section>
   );
 }

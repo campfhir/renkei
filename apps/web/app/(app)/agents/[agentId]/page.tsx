@@ -48,6 +48,7 @@ import ImprovePanel from './improve-panel';
 import BotActions from './bot-actions';
 import BotTabs from './bot-tabs';
 import TasksList from './tasks-list';
+import WhatHoldsIt from './runs/what-holds-it';
 import { taskRows } from './tasks-list.model';
 import WorksWith from './works-with';
 import SharedWithTab from './shared-with-tab';
@@ -440,7 +441,12 @@ export default async function AgentOverviewPage({
 
       <BotTabs
         panels={{
-          tasks: <TasksList agentId={agentId} rows={rows} line={tasks.line} older={tasks.more} />,
+          tasks: (
+            <>
+              <WhatHoldsIt agentId={agentId} />
+              <TasksList agentId={agentId} rows={rows} line={tasks.line} older={tasks.more} />
+            </>
+          ),
           watches: (
             <WatchesTab
               agent={agent}
