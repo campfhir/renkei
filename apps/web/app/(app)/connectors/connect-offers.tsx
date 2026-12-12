@@ -100,8 +100,12 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
   }
 
   if (items.length === 0) {
+    // The page's tour starts here whatever is on offer, even nothing.
     return (
-      <p className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
+      <p
+        {...offersAnchor}
+        className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400"
+      >
         Nothing is available to connect yet. Your organization has not set anything up for you.
       </p>
     );
