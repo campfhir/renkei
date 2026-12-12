@@ -10,7 +10,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
-import { getIdentityEmail } from '@/lib/identity';
 import { resolveAgentAccess } from '@/lib/agents/access-grants';
 import {
   createAgentNote,
@@ -19,6 +18,7 @@ import {
   parseNotePayload,
   MAX_AGENT_NOTE_CHARS,
   MAX_AGENT_NOTE_TITLE_CHARS,
+  noteOwnerOf,
 } from '@/lib/agents/agent-notes';
 import { logger } from '@/lib/logger';
 import { who, whichAgentOf } from '@/lib/log-actor';
@@ -59,8 +59,7 @@ export async function POST(
     );
   }
 
-  const emailResult = await getIdentityEmail(access.ownerSubject);
-  const ownerEmail = emailResult.ok ? emailResult.val : null;
+  const ownerEmail = await noteOwnerOf(access.ownerSubject);
   if (!ownerEmail) {
     return NextResponse.json(
       { error: "No email is on record for the bot owner's identity" },
@@ -130,8 +129,8 @@ export async function DELETE(
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const ownerEmail = await getIdentityEmail(access.ownerSubject);
-  if (!ownerEmail.ok || !ownerEmail.val) {
+  const ownerEmail = await noteOwnerOf(access.ownerSubject);
+  if (!ownerEmail) {
     return NextResponse.json({ error: 'The bot owner has no recorded email' }, { status: 409 });
   }
 
@@ -147,7 +146,7 @@ export async function DELETE(
 
   const result = await deleteAgentNotes({
     agentId,
-    ownerEmail: ownerEmail.val,
+    ownerEmail,
     ...(all ? { all } : { noteIds }),
   });
   return NextResponse.json(result);

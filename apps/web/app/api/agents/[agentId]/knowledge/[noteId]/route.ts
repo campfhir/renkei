@@ -9,9 +9,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest, type Session } from '@/lib/session';
-import { getIdentityEmail } from '@/lib/identity';
 import { resolveAgentAccess, type AgentAccess } from '@/lib/agents/access-grants';
-import { deleteAgentNote, parseNotePayload, updateAgentNote } from '@/lib/agents/agent-notes';
+import {
+  deleteAgentNote,
+  noteOwnerOf,
+  parseNotePayload,
+  updateAgentNote,
+} from '@/lib/agents/agent-notes';
 import { logger } from '@/lib/logger';
 import { who, whichAgentOf } from '@/lib/log-actor';
 
@@ -25,8 +29,7 @@ async function ownedContext(
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const emailResult = await getIdentityEmail(access.ownerSubject);
-  const ownerEmail = emailResult.ok ? emailResult.val : null;
+  const ownerEmail = await noteOwnerOf(access.ownerSubject);
   if (!ownerEmail) {
     return NextResponse.json(
       { error: "No email is on record for the bot owner's identity" },

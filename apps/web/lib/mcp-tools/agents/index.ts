@@ -131,6 +131,7 @@ import {
   MAX_AGENT_NOTE_CHARS,
   MAX_AGENT_NOTE_TITLE_CHARS,
   type AgentNoteError,
+  noteOwnerOf,
 } from '@/lib/agents/agent-notes';
 import { agentDefinition } from '@/lib/agents/definition';
 import {
@@ -2026,8 +2027,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const agent = access.agent;
       // Notes are keyed under the OWNER's email regardless of who writes
       // them — the owner's runs read the notes, whoever authored them.
-      const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
-      const ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
+      const ownerEmail = await noteOwnerOf(access.ownerSubject);
       if (!ownerEmail) {
         return errText("No email is on record for the bot owner's identity.");
       }
@@ -2107,8 +2107,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const access = await agentAccessFor(context, args.agentId);
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
-      const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
-      const ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
+      const ownerEmail = await noteOwnerOf(access.ownerSubject);
       if (!ownerEmail) {
         return errText("No email is on record for the bot owner's identity.");
       }
@@ -2150,8 +2149,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const access = await agentAccessFor(context, args.agentId);
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
-      const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
-      const ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
+      const ownerEmail = await noteOwnerOf(access.ownerSubject);
       if (!ownerEmail) {
         return errText("No email is on record for the bot owner's identity.");
       }
