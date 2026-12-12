@@ -48,19 +48,15 @@ export async function GET(
     if (!found.ok) {
       const failure = clientFailure(found.err);
       if (failure.status !== 400 && failure.status !== 404) {
-        logger[failure.status >= 500 ? 'error' : 'warn'](
-          'Sandbox request failed ({status}): {error}',
-          {
-            component: 'api/code/projects/find',
-            subject: session.subject,
-            projectId,
-            chatId,
-            operation: 'find',
-            status: failure.status,
-            error:
-              'message' in found.err && found.err.message ? found.err.message : failure.message,
-          }
-        );
+        logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
+          component: 'api/code/projects/find',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'find',
+          status: failure.status,
+          error: 'message' in found.err && found.err.message ? found.err.message : failure.message,
+        });
       }
       return jsonError(failure.status, 'find', failure.message);
     }

@@ -52,18 +52,14 @@ export async function GET(
   if (!listed.ok) {
     const failure = clientFailure(listed.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn'](
-        'Sandbox request failed ({status}): {error}',
-        {
-          component: 'api/code/projects/services',
-          subject: ready.context.session.subject,
-          projectId,
-          operation: 'listed',
-          status: failure.status,
-          error:
-            'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
-        }
-      );
+      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
+        component: 'api/code/projects/services',
+        subject: ready.context.session.subject,
+        projectId,
+        operation: 'listed',
+        status: failure.status,
+        error: 'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
+      });
     }
     return jsonError(failure.status, 'sandbox', failure.message);
   }
@@ -95,18 +91,14 @@ export async function POST(
   if (!started.ok) {
     const failure = clientFailure(started.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn'](
-        'Sandbox request failed ({status}): {error}',
-        {
-          component: 'api/code/projects/services',
-          subject: ready.context.session.subject,
-          projectId,
-          operation: 'started',
-          status: failure.status,
-          error:
-            'message' in started.err && started.err.message ? started.err.message : failure.message,
-        }
-      );
+      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
+        component: 'api/code/projects/services',
+        subject: ready.context.session.subject,
+        projectId,
+        operation: 'started',
+        status: failure.status,
+        error: 'message' in started.err && started.err.message ? started.err.message : failure.message,
+      });
     }
     return jsonError(failure.status, 'sandbox', failure.message);
   }

@@ -53,12 +53,7 @@ it('logs the line under the session subject with a client/ component', async () 
   expect(response.status).toBe(200);
   expect(logger.error).toHaveBeenCalledWith(
     'POST /api/chat/attachments/ocr failed (500)',
-    expect.objectContaining({
-      component: 'client/fetch',
-      subject: 'sub-a',
-      status: 500,
-      page: '/chat/c1',
-    })
+    expect.objectContaining({ component: 'client/fetch', subject: 'sub-a', status: 500, page: '/chat/c1' })
   );
 });
 

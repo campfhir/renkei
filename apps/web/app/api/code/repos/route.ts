@@ -12,17 +12,22 @@ import { bitbucketAuthFor, listRepositories } from '@/lib/code/bitbucket-browse'
 
 export type { RepoChoice } from '@/lib/code/bitbucket-browse';
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export async function GET(
+  request: NextRequest
+): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   if (!(await sandboxWorkspacesEnabled()))
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const search = request.nextUrl.searchParams;
-  const listed = await listRepositories(await bitbucketAuthFor(request, session.subject), {
-    workspace: (search.get('workspace') ?? '').trim() || undefined,
-    project: (search.get('project') ?? '').trim() || undefined,
-    query: (search.get('q') ?? '').trim().toLowerCase() || undefined,
-  });
+  const listed = await listRepositories(
+    await bitbucketAuthFor(request, session.subject),
+    {
+      workspace: (search.get('workspace') ?? '').trim() || undefined,
+      project: (search.get('project') ?? '').trim() || undefined,
+      query: (search.get('q') ?? '').trim().toLowerCase() || undefined,
+    }
+  );
   if (!listed.ok) return NextResponse.json({ error: listed.error }, { status: 409 });
   return NextResponse.json({ repos: listed.repos });
 }

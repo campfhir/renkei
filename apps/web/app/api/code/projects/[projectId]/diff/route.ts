@@ -76,19 +76,15 @@ export async function GET(
     if (!shown.ok) {
       const failure = clientFailure(shown.err);
       if (failure.status !== 400 && failure.status !== 404 && failure.status !== 409) {
-        logger[failure.status >= 500 ? 'error' : 'warn'](
-          'Sandbox request failed ({status}): {error}',
-          {
-            component: 'api/code/projects/diff',
-            subject: session.subject,
-            projectId,
-            chatId,
-            operation: 'shown',
-            status: failure.status,
-            error:
-              'message' in shown.err && shown.err.message ? shown.err.message : failure.message,
-          }
-        );
+        logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
+          component: 'api/code/projects/diff',
+          subject: session.subject,
+          projectId,
+          chatId,
+          operation: 'shown',
+          status: failure.status,
+          error: 'message' in shown.err && shown.err.message ? shown.err.message : failure.message,
+        });
       }
       if (failure.status === 404 || failure.status === 409) {
         // The checkout is not there, or no longer has the commit (cloned
@@ -117,19 +113,15 @@ export async function GET(
     // rather than an error: the page's Changes button is best-effort.
     const failure = clientFailure(result.err);
     if (failure.status !== 400 && failure.status !== 404 && failure.status !== 409) {
-      logger[failure.status >= 500 ? 'error' : 'warn'](
-        'Sandbox request failed ({status}): {error}',
-        {
-          component: 'api/code/projects/diff',
-          subject: session.subject,
-          projectId,
-          chatId,
-          operation: 'result',
-          status: failure.status,
-          error:
-            'message' in result.err && result.err.message ? result.err.message : failure.message,
-        }
-      );
+      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
+        component: 'api/code/projects/diff',
+        subject: session.subject,
+        projectId,
+        chatId,
+        operation: 'result',
+        status: failure.status,
+        error: 'message' in result.err && result.err.message ? result.err.message : failure.message,
+      });
     }
     if (failure.status === 404 || failure.status === 409) {
       return NextResponse.json({
