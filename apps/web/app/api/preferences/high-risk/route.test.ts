@@ -1,6 +1,6 @@
 /**
- * A person's high-risk lists (GET/PUT /api/preferences/high-risk), on the
- * memory store: one kind replaced whole, the other left alone, what is
+ * A person's high-risk lists (GET/PUT /api/preferences/high-risk), on a
+ * test database: one kind replaced whole, the other left alone, what is
  * not a list refused.
  */
 
@@ -8,7 +8,7 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, PUT } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -17,13 +17,12 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 
 let me: string;
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   me = `alice-${randomUUID()}`;
   mockGetSession.mockImplementation(async () => ({ subject: me, roles: ['renkei-user'] }));
 });
-
-afterEach(() => resetDataStore());
 
 const put = (body: unknown) =>
   PUT(

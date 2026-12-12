@@ -1,6 +1,6 @@
 /**
  * Answering the ask a turn is parked behind (POST …/turns/:turnId/permission),
- * on the memory store, with the preferences it writes (GET/PUT
+ * on a test database, with the preferences it writes (GET/PUT
  * /api/chat/tool-permissions). These were chat-permission.spec.ts's
  * server checks: Always allow puts the tool on the person's list and
  * reads the ask's notification; a second answer is a 409 that changes
@@ -12,7 +12,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createTurn, requestToolPermission } from '@/lib/chat/turns';
 import { CHAT_PERMISSION_NOTIFICATION_KIND } from '@/lib/chat/permission-notification';
 import { GET as getPrefs, PUT as putPrefs } from '../../../../../tool-permissions/route';
@@ -27,16 +28,16 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 const TOOL = 'chat_memory_remember';
 let me: string;
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   me = `alice-${randomUUID()}`;
   mockGetSession.mockImplementation(async () => ({ subject: me, roles: ['renkei-user'] }));
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

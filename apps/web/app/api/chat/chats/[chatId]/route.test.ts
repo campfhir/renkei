@@ -1,5 +1,5 @@
 /**
- * A temporary chat's rules at the routes, on the memory store: the switch
+ * A temporary chat's rules at the routes, on a test database: the switch
  * changes only while the chat is empty, and a temporary chat is never in a
  * project — not started in one, not moved into one, not switched on in
  * one. These were chat-temporary.spec.ts's requests after the reply.
@@ -14,7 +14,8 @@ jest.mock('@/lib/chat/chat-keys', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createChat } from '@/lib/chat/store';
 import { createProject } from '@/lib/chat/projects';
 import { POST as createPOST } from '../route';
@@ -27,13 +28,12 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 
 const ME = 'alice';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
 });
-
-afterEach(() => resetDataStore());
 
 const params = (chatId: string) => ({ params: Promise.resolve({ chatId }) });
 const request = (method: string, body: unknown) =>

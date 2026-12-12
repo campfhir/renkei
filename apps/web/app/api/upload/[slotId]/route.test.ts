@@ -18,7 +18,7 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { hashUploadToken } from '@/lib/mcp-tools/upload-slots';
 import { GET, POST } from './route';
 
@@ -29,11 +29,11 @@ const { completeUploadSlot: mockCompleteUploadSlot } = jest.requireMock<{
 const SLOT_ID = '00000000-0000-4000-8000-000000000001';
 const TOKEN = 'token-abc';
 
-let store: ReturnType<typeof createMemoryDataStore>;
+const db = useTestDataStore();
 
-/** A memory store holding one slot, minted for TOKEN. */
+/** The test's database holding one slot, minted for TOKEN. */
 async function seedSlot(extra: Record<string, unknown> = {}): Promise<void> {
-  await store.seed({
+  await db.seed({
     upload_slots: [
       {
         id: SLOT_ID,
@@ -74,13 +74,7 @@ function get(): Promise<Response> {
 }
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   mockCompleteUploadSlot.mockReset();
-});
-
-afterAll(() => {
-  resetDataStore();
 });
 
 describe('POST /api/upload/[slotId]', () => {
@@ -89,7 +83,7 @@ describe('POST /api/upload/[slotId]', () => {
     const response = await post('bytes');
     expect(response.status).toBe(401);
     expect(mockCompleteUploadSlot).not.toHaveBeenCalled();
-    expect((await store.uploadSlots.get(SLOT_ID))?.status).toBe('pending');
+    expect((await db.store.uploadSlots.get(SLOT_ID))?.status).toBe('pending');
   });
 
   it('answers 410 for wrong token / expired / reused / missing alike', async () => {
@@ -121,7 +115,7 @@ describe('POST /api/upload/[slotId]', () => {
 
     expect(response.status).toBe(413);
     expect(mockCompleteUploadSlot).not.toHaveBeenCalled();
-    const slot = await store.uploadSlots.get(SLOT_ID);
+    const slot = await db.store.uploadSlots.get(SLOT_ID);
     expect(slot?.status).toBe('failed');
     expect(slot?.result).toContain('10 B limit');
   });
@@ -133,7 +127,7 @@ describe('POST /api/upload/[slotId]', () => {
 
     expect(response.status).toBe(413);
     expect(mockCompleteUploadSlot).not.toHaveBeenCalled();
-    expect((await store.uploadSlots.get(SLOT_ID))?.result).toContain('sent in parts');
+    expect((await db.store.uploadSlots.get(SLOT_ID))?.result).toContain('sent in parts');
   });
 
   it('hands the bytes to completeUploadSlot and reports its outcome', async () => {

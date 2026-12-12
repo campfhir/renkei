@@ -1,6 +1,6 @@
 /**
  * The organization's briefing settings, read and written through the
- * route the admin Briefings page calls, on the memory store.
+ * route the admin Briefings page calls, on a test database.
  */
 
 jest.mock('@/lib/access', () => ({
@@ -10,7 +10,7 @@ jest.mock('@/lib/access', () => ({
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
 import { getOrgSettings, invalidateSettingsCache } from '@renkei/settings';
 import { GET, PUT } from './route';
@@ -22,9 +22,10 @@ const { recordAuditEvent: mockAudit } = jest.requireMock<{ recordAuditEvent: jes
   '@/lib/audit-events'
 );
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   mockCheckAccess.mockResolvedValue({
     subject: 'operator@example.com',
@@ -33,7 +34,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

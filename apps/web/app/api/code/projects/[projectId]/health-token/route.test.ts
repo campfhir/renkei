@@ -1,6 +1,6 @@
 /**
  * Issuing and taking away an environment's health token
- * (POST/DELETE /api/code/projects/:id/health-token), on the memory store:
+ * (POST/DELETE /api/code/projects/:id/health-token), on a test database:
  * who may, for which environments, and that the token is in the answer
  * and nowhere else — not in the audit log. What a token then does is
  * lib/ci/health.test.ts.
@@ -15,7 +15,8 @@ jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/get-origin', () => ({ getOrigin: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { grantResourceAccess } from '@/lib/chat/access';
 import { recordCheckIn } from '@/lib/ci/health';
 import { DELETE, POST } from './route';
@@ -33,9 +34,10 @@ const VIEWER = 'viewer@example.com';
 
 let projectId: string;
 
+useTestDataStore();
+
 beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: OWNER, roles: ['renkei-user'] });
   getOrigin.mockResolvedValue({ ok: true, val: 'https://renkei.example' });
   projectId = await getDataStore().chatProjects.create({
@@ -54,8 +56,6 @@ beforeEach(async () => {
     OWNER
   );
 });
-
-afterEach(() => resetDataStore());
 
 function call(handler: typeof POST, method: 'POST' | 'DELETE', body: unknown) {
   return handler(

@@ -1,6 +1,6 @@
 /**
  * The sandbox setup routes (GET/PUT /api/admin/sandboxes and
- * …/test-connection), on the memory store: what the Sandboxes page's
+ * …/test-connection), on a test database: what the Sandboxes page's
  * Save stores and seals, what it refuses, that no secret's value is ever
  * answered back, and that a test hands the orchestrator the setup about
  * to be saved (sandboxes-form.model.test.ts holds the form's own rules;
@@ -21,7 +21,7 @@ jest.mock('@renkei/sandbox-client', () => ({
 import { NextRequest } from 'next/server';
 import { getConnectorConfig, invalidateConnectorConfigCache } from '@renkei/connector-config';
 import { loadKeyring } from '@renkei/crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, PUT } from './route';
 import { GET as TEST_STATUS, POST as TEST } from './test-connection/route';
 import { POST as CANCEL } from './test-connection/cancel/route';
@@ -70,10 +70,11 @@ async function storedRow() {
 
 const savedKey = process.env.TOKEN_ENCRYPTION_KEY;
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-  registerDataStore(createMemoryDataStore());
   invalidateConnectorConfigCache();
   checkAccess.mockResolvedValue({ subject: 'operator@example.com' });
   client.sandboxOrchestratorStatus!.mockResolvedValue(STATUS);
@@ -81,7 +82,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetDataStore();
   if (savedKey === undefined) delete process.env.TOKEN_ENCRYPTION_KEY;
   else process.env.TOKEN_ENCRYPTION_KEY = savedKey;
 });

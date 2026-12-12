@@ -1,6 +1,6 @@
 /**
  * The Salesforce connectors' admin route (lib/salesforce-connectors-admin.ts),
- * run for real on the memory store, for both types: what the operator's
+ * run for real on a test database, for both types: what the operator's
  * form saves and what the server refuses. These were salesforce.spec.ts's
  * and salesforce-admin.spec.ts's refusals and stored-config reads: a
  * generic login host is not a My Domain, two connectors cannot share an
@@ -16,7 +16,7 @@ jest.mock('@/lib/access', () => ({
 
 import { randomBytes } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { getConnectorConfig } from '@renkei/connector-config';
 import { loadKeyring } from '@renkei/crypto';
 import { DELETE, GET, PUT } from './route';
@@ -70,14 +70,13 @@ const production = {
   enabled: true,
 };
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
   mockCheckAccess.mockResolvedValue({ subject: 'ops@example.com' });
 });
-
-afterEach(() => resetDataStore());
 
 it('refuses anyone but an operator', async () => {
   mockCheckAccess.mockResolvedValue(null);

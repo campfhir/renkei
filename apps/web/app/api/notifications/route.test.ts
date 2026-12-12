@@ -1,6 +1,6 @@
 /**
  * One person's notification feed through its route (GET/POST/DELETE
- * /api/notifications), on the memory store. These were notifications.spec.ts's
+ * /api/notifications), on a test database. These were notifications.spec.ts's
  * and chat-notifications.spec.ts's server answers: the feed newest first,
  * somebody else's rows never shown and never touched, "Mark all as read"
  * reaching rows past the page, "Show more" paging backward, and a delete
@@ -10,7 +10,8 @@
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DELETE, GET, POST } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -20,19 +21,22 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 const ME = 'alice';
 const SOMEBODY_ELSE = 'bob';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
 });
 
-afterEach(() => resetDataStore());
+/** The id of `subject`'s `index`th row: a uuid, as the database keeps it, telling whose it is. */
+const nid = (subject: string, index: number) =>
+  `00000000-0000-4000-8000-${subject === ME ? 'a' : 'b'}${String(index).padStart(11, '0')}`;
 
 /** `count` rows for `subject`, the first the newest, a minute apart. */
-async function seed(subject: string, count: number, prefix = subject): Promise<string[]> {
+async function seed(subject: string, count: number): Promise<string[]> {
   const ids: string[] = [];
   for (let index = 0; index < count; index += 1) {
-    const id = `${prefix}-${String(index).padStart(3, '0')}`;
+    const id = nid(subject, index);
     await getDataStore().notifications.insert({
       id,
       subject,
@@ -75,7 +79,7 @@ it('lists the person’s feed newest first, with the unread total', async () => 
   await seed(ME, 3);
   const { status, body } = await get('?limit=100');
   expect(status).toBe(200);
-  expect(ids(body)).toEqual(['alice-000', 'alice-001', 'alice-002']);
+  expect(ids(body)).toEqual([nid(ME, 0), nid(ME, 1), nid(ME, 2)]);
   expect(body.unread).toBe(3);
 });
 
@@ -88,9 +92,9 @@ it('never shows somebody else’s notifications, and a person with none sees non
 
 it('marks one read and back to unread', async () => {
   await seed(ME, 3);
-  await POST(send('POST', { ids: ['alice-002'] }));
+  await POST(send('POST', { ids: [nid(ME, 2)] }));
   expect((await get()).body.unread).toBe(2);
-  await POST(send('POST', { ids: ['alice-002'], unread: true }));
+  await POST(send('POST', { ids: [nid(ME, 2)], unread: true }));
   expect((await get()).body.unread).toBe(3);
 });
 
@@ -120,7 +124,13 @@ it('"Show more" pages backward from the oldest row, without repeats', async () =
   expect(first.body.notifications).toHaveLength(100);
   const oldest = first.body.notifications[99].createdAt;
   const more = await get(`?limit=100&before=${encodeURIComponent(oldest)}`);
-  expect(ids(more.body)).toEqual(['alice-100', 'alice-101', 'alice-102', 'alice-103', 'alice-104']);
+  expect(ids(more.body)).toEqual([
+    nid(ME, 100),
+    nid(ME, 101),
+    nid(ME, 102),
+    nid(ME, 103),
+    nid(ME, 104),
+  ]);
 });
 
 it('caps a page at 100 rows', async () => {
@@ -131,9 +141,9 @@ it('caps a page at 100 rows', async () => {
 it('a delete sticks, and a borrowed id deletes nothing', async () => {
   await seed(ME, 3);
   const theirs = await seed(SOMEBODY_ELSE, 1);
-  const response = await DELETE(send('DELETE', { ids: ['alice-000', 'alice-002', ...theirs] }));
+  const response = await DELETE(send('DELETE', { ids: [nid(ME, 0), nid(ME, 2), ...theirs] }));
   expect((await response.json()).deleted).toBe(2);
-  expect(ids((await get()).body)).toEqual(['alice-001']);
+  expect(ids((await get()).body)).toEqual([nid(ME, 1)]);
   mockGetSession.mockResolvedValue({ subject: SOMEBODY_ELSE, roles: ['renkei-user'] });
   expect(ids((await get()).body)).toEqual(theirs);
 });

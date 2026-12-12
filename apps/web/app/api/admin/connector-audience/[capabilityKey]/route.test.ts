@@ -1,5 +1,5 @@
 /**
- * A connector's audience route, on the memory store: what the audience
+ * A connector's audience route, on a test database: what the audience
  * control's saves store (the group values trimmed, each once; an emptied
  * list back to everyone), what it refuses, and that a change reaches the
  * tool catalog at once. The control's own rules are
@@ -14,7 +14,7 @@ jest.mock('@/lib/mcp-tools/tool-catalog', () => ({ invalidateToolCatalogCache: j
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createInstance } from '@renkei/connector-mirth';
 import { GET, PUT } from './route';
 
@@ -42,14 +42,13 @@ const stored = async (capabilityKey: string) =>
     )
   ).json();
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.RENKEI_CONFIG_CACHE_TTL_MS = '0';
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 describe('PUT /api/admin/connector-audience/:capabilityKey', () => {
   it('stores the groups trimmed and each once, and refreshes the tool catalog', async () => {

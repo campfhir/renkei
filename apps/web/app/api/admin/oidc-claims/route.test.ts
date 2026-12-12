@@ -1,5 +1,5 @@
 /**
- * The sign-in claim mappings, on the memory store with no identity
+ * The sign-in claim mappings, on a test database with no identity
  * provider set up: GET says nothing is configured (the state the audience
  * control reads as "no groups claim"), and a groups claim cannot be saved
  * until sign-in is. These were connector-audience-hint.spec.ts's requests.
@@ -12,7 +12,7 @@ jest.mock('@/lib/access', () => ({
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, PUT } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -27,13 +27,12 @@ const put = (body: unknown) =>
     })
   );
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 describe('/api/admin/oidc-claims with no identity provider', () => {
   it('reports nothing configured', async () => {

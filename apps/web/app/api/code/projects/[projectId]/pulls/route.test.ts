@@ -1,6 +1,6 @@
 /**
  * A code project's pull requests (GET /api/code/projects/:id/pulls), on
- * the memory store with the code host's adapter stood in: the summary the
+ * a test database with the code host's adapter stood in: the summary the
  * project page's card reads, the full list the Pulls page reads, and a
  * host that cannot be read — no grant, or an API failure — answered as a
  * 502 carrying the host's own reason, which the card and page show
@@ -11,7 +11,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/code/repo-host', () => ({ hostAdapterFor: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { HostPullRequest } from '@/lib/code/repo-host';
 import { GET } from './route';
 
@@ -37,14 +38,13 @@ const pr = (number: number): HostPullRequest => ({
   url: `https://github.com/acme/site/pull/${number}`,
 });
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   mockAdapterFor.mockReturnValue({ listPullRequests });
 });
-
-afterEach(() => resetDataStore());
 
 function codeProject(owner = ME): Promise<string> {
   return getDataStore().chatProjects.create({

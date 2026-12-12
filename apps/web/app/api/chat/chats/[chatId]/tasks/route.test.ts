@@ -1,5 +1,5 @@
 /**
- * The tasks dialog's routes on the memory store: anyone who may read the
+ * The tasks dialog's routes on a test database: anyone who may read the
  * chat reads its list, its wait and the running turn, or the list as a
  * Markdown file; only the owner completes, cancels or deletes a task, by
  * the same rules the model's tools follow (a refusal answers 409 with
@@ -20,7 +20,8 @@ jest.mock('@/lib/chat/start-turn', () => ({ startChatTurn: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { ok } from '@campfhir/safe-functions/helpers';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import { createTask } from '@/lib/chat/tasks/store';
 import { suspendOnTasks, cancelTaskWait } from '@/lib/chat/tasks/wake';
@@ -39,7 +40,8 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-const CHAT = '00000000-0000-4000-8000-0000000000c1';
+// Ann's chat, made for each test: the database keeps tasks only for a chat it has.
+let CHAT: string;
 
 function as(role: 'owner' | 'viewer') {
   resolveChatAccess.mockResolvedValue({
@@ -54,21 +56,30 @@ function as(role: 'owner' | 'viewer') {
   });
 }
 
-beforeEach(() => {
+// Declared before the database, so it clears the wait and its timer while the database is still there.
+afterEach(async () => {
+  await cancelTaskWait(CHAT);
+});
+
+useTestDataStore();
+
+beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
+  CHAT = await getDataStore().chats.create({
+    ownerSubject: 'ann',
+    projectId: null,
+    llmModelId: null,
+    toolConfig: null,
+    thinkingEnabled: false,
+    autoMode: false,
+  });
   getSessionFromRequest.mockResolvedValue({ subject: 'ann', roles: ['renkei-user'] });
   startChatTurn.mockResolvedValue(ok({ turnId: 'woken' }));
   as('owner');
 });
 
-afterEach(async () => {
-  await cancelTaskWait(CHAT);
-  resetDataStore();
-});
-
 const url = (path = '') => `http://test.local/api/chat/chats/${CHAT}/tasks${path}`;
-const listParams = { params: Promise.resolve({ chatId: CHAT }) };
+const listParams = () => ({ params: Promise.resolve({ chatId: CHAT }) });
 const taskParams = (taskId: string) => ({ params: Promise.resolve({ chatId: CHAT, taskId }) });
 const patch = (taskId: string, body: unknown) =>
   PATCH(
@@ -99,7 +110,7 @@ describe('GET tasks', () => {
   it('answers the list opened, with no wait and no turn', async () => {
     await plan();
     as('viewer');
-    const response = await GET(new NextRequest(url()), listParams);
+    const response = await GET(new NextRequest(url()), listParams());
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(
@@ -116,7 +127,7 @@ describe('GET tasks', () => {
 
   it('answers the list as a Markdown file to save', async () => {
     await plan();
-    const response = await GET(new NextRequest(url('?format=markdown')), listParams);
+    const response = await GET(new NextRequest(url('?format=markdown')), listParams());
     expect(response.headers.get('content-type')).toContain('text/markdown');
     expect(response.headers.get('content-disposition')).toContain('tasks.md');
     const text = await response.text();
@@ -126,7 +137,7 @@ describe('GET tasks', () => {
 
   it('a chat the viewer cannot read is not found', async () => {
     resolveChatAccess.mockResolvedValue(null);
-    expect((await GET(new NextRequest(url()), listParams)).status).toBe(404);
+    expect((await GET(new NextRequest(url()), listParams())).status).toBe(404);
   });
 });
 
@@ -155,7 +166,10 @@ describe('the owner acting on a task', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.tasks[1].status).toBe('completed');
-    for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    // The wake runs after the answer, on its own round trips to the database.
+    for (let i = 0; i < 200 && startChatTurn.mock.calls.length === 0; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
     expect(startChatTurn).toHaveBeenCalledWith(
       expect.objectContaining({
         chatId: CHAT,

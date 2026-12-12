@@ -1,5 +1,5 @@
 /**
- * Asking for a refined or drafted library prompt, on the memory store: the
+ * Asking for a refined or drafted library prompt, on a test database: the
  * title and draft as they stand in the editor go to the model, the proposal
  * comes back, its tokens are recorded, and nothing is saved.
  */
@@ -16,7 +16,8 @@ jest.mock('@renkei/agents/runs', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createLibrary, createPrompt, listPrompts } from '@/lib/chat/prompts';
 import { REFINE_PROMPT_TOOL } from '@/lib/chat/refine-prompt';
 import { POST } from './route';
@@ -41,9 +42,10 @@ const PROPOSED = 'Review {{file}} for bugs.\n\n```variables\nfile:\n  required: 
 describe('POST /api/chat/prompt-libraries/:id/prompts/refine', () => {
   const complete = jest.fn();
 
+  useTestDataStore();
+
   beforeEach(() => {
     jest.clearAllMocks();
-    registerDataStore(createMemoryDataStore());
     mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
     complete.mockResolvedValue({
       ok: true,
@@ -70,8 +72,6 @@ describe('POST /api/chat/prompt-libraries/:id/prompts/refine', () => {
       },
     });
   });
-
-  afterEach(() => resetDataStore());
 
   const newLibrary = (scope: 'any' | 'code' = 'code') =>
     createLibrary({ ownerSubject: ME, name: 'Development', description: 'Repo prompts', scope });

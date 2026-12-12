@@ -16,7 +16,8 @@ jest.mock('@/lib/mcp-tools/jira-admin/automation-client', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore, actorFrom } from '@renkei/db';
+import { actorFrom } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST, DELETE } from './route';
 import { getSessionFromRequest } from '@/lib/session';
 import { recordAuditEvent } from '@/lib/audit-events';
@@ -53,11 +54,10 @@ function post(body: unknown) {
   );
 }
 
-afterEach(() => resetDataStore());
+const db = useTestDataStore();
 
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   jest.mocked(getSessionFromRequest).mockResolvedValue({
     id: 'session-1',
     subject: 'owner',
@@ -140,11 +140,9 @@ it('needs the Jira Administration grant first, an email and a token', async () =
 });
 
 it('removes the token through the delegate, and only the caller’s', async () => {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     provider_grants: [tokenGrant('someone-else', 'acct-0'), tokenGrant('owner', 'acct-1')],
   });
-  registerDataStore(store);
   const response = await DELETE(
     new NextRequest('http://localhost/api/atlassian-admin/token', { method: 'DELETE' })
   );

@@ -1,6 +1,6 @@
 /**
  * Every decision that applies to tools in a chat (GET/PUT
- * /api/chat/chats/:chatId/tool-answers), on the memory store: this chat's
+ * /api/chat/chats/:chatId/tool-answers), on a test database: this chat's
  * own, the person's always-lists and the organization's locks in one read;
  * a reset takes one decision back off the list it names; nobody but the
  * owner finds the chat.
@@ -23,7 +23,8 @@ jest.mock('@/lib/chat/permission-catalog', () => ({
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { rememberChatToolAnswer } from '@/lib/chat/chat-permissions';
 import { rememberProjectToolRule } from '@/lib/chat/project-permissions';
@@ -39,15 +40,15 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 
 let me: string;
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   me = `alice-${randomUUID()}`;
   mockGetSession.mockImplementation(async () => ({ subject: me, roles: ['renkei-user'] }));
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

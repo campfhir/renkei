@@ -13,7 +13,8 @@ jest.mock('@/lib/log-encryption', () => ({ resolveLogCipher: () => ({ state: 'of
 jest.mock('@/lib/log-query', () => ({ buildLogQueryOptions: jest.fn(() => ({})) }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -24,35 +25,23 @@ const { buildLogQueryOptions: mockBuildQuery } = jest.requireMock<{
 }>('@/lib/log-query');
 
 /**
- * A memory store holding an Atlassian grant per entry (subject → account),
- * recording which subject the route asked about so a test can prove the
- * identity came from the session.
+ * A store answering the Atlassian account of each entry's subject (subject →
+ * account) and no log rows, recording which subject the route asked about
+ * so a test can prove the identity came from the session.
  */
-async function stubStore(grants: Record<string, string>) {
+function stubStore(grants: Record<string, string>) {
   const asked: string[] = [];
-  const store = createMemoryDataStore();
-  await store.seed({
-    provider_grants: Object.entries(grants).map(([subject, account]) => ({
-      provider: 'atlassian',
-      provider_account_id: account,
-      subject,
-      client_id: 'c',
-      display_name: subject,
-      encrypted_access_token: 'e',
-      encrypted_refresh_token: 'e',
-      expires_at: new Date(Date.now() + 60_000),
-    })),
-  });
-  registerDataStore({
-    ...store,
-    personalAccount: {
-      ...store.personalAccount,
-      providerAccountId: (subject, provider) => {
-        asked.push(subject);
-        return store.personalAccount.providerAccountId(subject, provider);
+  registerDataStore(
+    fakeDataStore({
+      personalAccount: {
+        providerAccountId: async (subject, provider) => {
+          asked.push(subject);
+          return provider === 'atlassian' ? (grants[subject] ?? null) : null;
+        },
       },
-    },
-  });
+      activityLogs: { search: async () => [] },
+    })
+  );
   return { asked };
 }
 
@@ -81,7 +70,7 @@ describe('POST /api/logs/search', () => {
 
   it('rejects a caller with no session', async () => {
     mockGetSession.mockResolvedValue(null);
-    await stubStore({});
+    stubStore({});
 
     const response = await POST(request('?accountId=acc-a'));
 
@@ -90,7 +79,7 @@ describe('POST /api/logs/search', () => {
 
   it('refuses a user asking for another account, having looked up by session subject', async () => {
     mockGetSession.mockResolvedValue(session('user-a@example.com', ['renkei-user']));
-    const { asked } = await stubStore({
+    const { asked } = stubStore({
       'user-a@example.com': 'acc-a',
       'user-b@example.com': 'acc-b',
     });
@@ -105,7 +94,7 @@ describe('POST /api/logs/search', () => {
 
   it('serves a user their own logs, scoped to their own account', async () => {
     mockGetSession.mockResolvedValue(session('user-a@example.com', ['renkei-user']));
-    await stubStore({ 'user-a@example.com': 'acc-a' });
+    stubStore({ 'user-a@example.com': 'acc-a' });
 
     const response = await POST(request('?accountId=acc-a'));
     const body = await response.json();
@@ -120,7 +109,7 @@ describe('POST /api/logs/search', () => {
 
   it('serves a user their own logs even with no accountId in the request', async () => {
     mockGetSession.mockResolvedValue(session('user-a@example.com', ['renkei-user']));
-    await stubStore({ 'user-a@example.com': 'acc-a' });
+    stubStore({ 'user-a@example.com': 'acc-a' });
 
     const response = await POST(request());
 
@@ -133,7 +122,7 @@ describe('POST /api/logs/search', () => {
 
   it('scopes a user with no grant to their own subject alone', async () => {
     mockGetSession.mockResolvedValue(session('user-c@example.com', ['renkei-user']));
-    await stubStore({ 'user-b@example.com': 'acc-b' });
+    stubStore({ 'user-b@example.com': 'acc-b' });
 
     const response = await POST(request());
 

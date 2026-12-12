@@ -1,6 +1,6 @@
 /**
- * Preferences through GET/PATCH /api/preferences, on the
- * memory store: what chat-archive.spec.ts checked through a page before —
+ * Preferences through GET/PATCH /api/preferences, on a
+ * test database: what chat-archive.spec.ts checked through a page before —
  * a window saves and reads back, a window longer than the organization
  * keeps chats is refused (so a stale page cannot save around the field's
  * own check), and null goes back to never. The form's rules are
@@ -10,7 +10,7 @@
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { GET, PATCH } from './route';
 
@@ -20,9 +20,10 @@ const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
 
 let subject = 0;
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   invalidateSettingsCache();
   // A fresh person each test: the preference reader caches per subject.
   subject += 1;
@@ -30,7 +31,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetDataStore();
   invalidateSettingsCache();
 });
 

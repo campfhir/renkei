@@ -1,5 +1,5 @@
 /**
- * The ADManager Plus instance registry's routes, on the memory store:
+ * The ADManager Plus instance registry's routes, on a test database:
  * create, read back, edit (the reset-password template set and cleared),
  * delete, the transport-security guard (plaintext refused for production
  * and for a public host, allowed for a private lab host, and refused again
@@ -16,7 +16,7 @@ jest.mock('@/lib/access', () => ({
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET as list, POST as create } from './route';
 import { DELETE, GET, PATCH } from './[instanceId]/route';
 import { POST as probe } from './probe/route';
@@ -59,15 +59,14 @@ async function read(instanceId: string): Promise<Record<string, unknown>> {
   return (await response.json()).instance;
 }
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
   delete process.env.DELEGATE_WORKER_URL;
   delete process.env.DELEGATE_WORKER_API_KEY;
-  registerDataStore(createMemoryDataStore());
   mockCheckAccess.mockResolvedValue({ subject: 'operator', roles: ['renkei-operator'] });
 });
-
-afterEach(() => resetDataStore());
 
 describe('the registry', () => {
   it('creates an instance with its reset-password template, lists it and reads it back', async () => {

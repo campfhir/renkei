@@ -1,6 +1,6 @@
 /**
- * A code project's commits (GET /api/code/projects/:id/commits), on the
- * memory store with the code host's adapter stood in: the project's own
+ * A code project's commits (GET /api/code/projects/:id/commits), on a
+ * test database with the code host's adapter stood in: the project's own
  * branch, how far the Commits page's "Load more" may ask (`max`, from 30,
  * at most 100), whether there is more, the card's one newest commit, and
  * a host that cannot be read answered as a 502 with its own reason
@@ -11,7 +11,8 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/code/repo-host', () => ({ hostAdapterFor: jest.fn() }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { HostCommit } from '@/lib/code/repo-host';
 import { GET } from './route';
 
@@ -33,15 +34,14 @@ const commit = (sha: string): HostCommit => ({
   url: `https://github.com/acme/site/commit/${sha}`,
 });
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   mockAdapterFor.mockReturnValue({ listCommits });
   listCommits.mockResolvedValue({ ok: true, commits: [commit('a'), commit('b')], hasMore: true });
 });
-
-afterEach(() => resetDataStore());
 
 function codeProject(branch = 'release'): Promise<string> {
   return getDataStore().chatProjects.create({

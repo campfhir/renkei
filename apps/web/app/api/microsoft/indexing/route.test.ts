@@ -1,6 +1,6 @@
 /**
- * The Outlook background opt-in (GET/PUT /api/microsoft/indexing), on the
- * memory store: what outlook-indexing.spec.ts read back through the route
+ * The Outlook background opt-in (GET/PUT /api/microsoft/indexing), on a
+ * test database: what outlook-indexing.spec.ts read back through the route
  * with two polls before — Mail on and off is what the grant then says, a
  * `calendar` or `tasks` flag is dropped (nothing in Outlook is indexed or
  * watched any more), and the save wakes the same bootstrap a fresh
@@ -15,7 +15,8 @@ jest.mock('@renkei/queue', () => {
 });
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, PUT } from './route';
 
 const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
@@ -26,14 +27,13 @@ const { enqueue: mockEnqueue } = jest.requireMock<{ enqueue: jest.Mock }>('@renk
 const ME = 'mail-person@example.com';
 const ACCOUNT = 'ms-account-1';
 
+useTestDataStore();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
   mockEnqueue.mockResolvedValue({ ok: true, val: undefined });
 });
-
-afterEach(() => resetDataStore());
 
 /** A Microsoft connect's write, as the callback stores it. */
 async function connect(metadata: Record<string, unknown> = {}): Promise<void> {

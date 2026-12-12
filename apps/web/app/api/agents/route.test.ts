@@ -1,6 +1,6 @@
 /**
  * What the builder's Save reaches: POST /api/agents creates, PUT
- * /api/agents/:id updates, on the memory store. A save the shared validator
+ * /api/agents/:id updates, on a test database. A save the shared validator
  * refuses is a 422 carrying the per-field issues the builder draws where
  * its own check would; a malformed body is a 400; what was saved reads
  * back through GET as the builder sent it. (agent-instructions.spec.ts
@@ -25,7 +25,7 @@ jest.mock('@/lib/agents/edit-notification', () => ({ notifyAgentEdited: jest.fn(
 
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET as LIST, POST } from './route';
 import { GET, PUT } from './[agentId]/route';
 
@@ -63,13 +63,12 @@ function saveBody(overrides: Record<string, unknown> = {}) {
 
 let subject: string;
 
+useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   subject = `auth0|${randomUUID()}`;
   mockGetSession.mockResolvedValue({ subject });
 });
-
-afterEach(() => resetDataStore());
 
 async function create(overrides: Record<string, unknown> = {}): Promise<string> {
   const response = await POST(request('POST', saveBody(overrides)));
@@ -157,7 +156,10 @@ describe('PUT /api/agents/:id (Update on an existing agent)', () => {
   it('saves the edit and answers the agent as stored', async () => {
     const agentId = await create();
     const response = await PUT(
-      request('PUT', saveBody({ name: 'Renamed', allowedActions: ['agent_get'], tools: ['agent_get'] })),
+      request(
+        'PUT',
+        saveBody({ name: 'Renamed', allowedActions: ['agent_get'], tools: ['agent_get'] })
+      ),
       params(agentId)
     );
     expect(response.status).toBe(200);

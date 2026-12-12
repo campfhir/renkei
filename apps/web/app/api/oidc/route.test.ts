@@ -46,7 +46,8 @@ jest.mock('@/lib/setup-secret', () => ({
 }));
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { GET, POST } from './route';
 const { getSessionFromCookies: mockGetSession } = jest.requireMock<{
   getSessionFromCookies: jest.Mock;
@@ -66,10 +67,12 @@ const SECRET = 'the-setup-secret';
 /** Configuration reads the store saw, for "rejected before reading anything". */
 let oidcReads = 0;
 
+const db = useTestDataStore();
+
 /** The route's one read of its own: the OIDC row GET returns. */
 async function stubDb(options: { existingOidc?: boolean } = {}) {
   const { existingOidc = false } = options;
-  const store = createMemoryDataStore();
+  const store = db.store;
   if (existingOidc) {
     await store.oidcConfig.save({
       id: '00000000-0000-4000-8000-0000000001dc',
@@ -140,8 +143,6 @@ function stubDiscovery(issuer: string | null = 'https://idp.example.com') {
 }
 
 describe('OIDC configuration', () => {
-  afterEach(() => resetDataStore());
-
   beforeEach(() => {
     oidcReads = 0;
     mockGetSession.mockReset();
