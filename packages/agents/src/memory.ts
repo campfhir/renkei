@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { contentEncryptionKey, isUserSealed, revealContent } from '@renkei/crypto';
 import { delegateClient, type KeyOpError } from '@renkei/delegate-client';
+import { keepsItsOwnNotes } from './organization-bot';
 
 /** One memory entry's ceiling — a note, not a document. */
 export const MEMORY_ENTRY_MAX_CHARS = 500;
@@ -179,6 +180,9 @@ export async function appendAgentMemory(input: {
   if (!content) return { inserted: false };
   const owner = await ownerSubjectOf(input.agentId);
   if (owner === null) return { inserted: false };
+  // An organization's bot keeps nothing of its own accord: what it learned
+  // working for one person is not read back to the next.
+  if (!keepsItsOwnNotes(owner)) return { inserted: false };
   // The duplicate check reads the agent's entries back through the owner's
   // key: two seals of one text differ byte for byte, so equality has to be
   // judged on the plaintext. Bounded by MEMORY_HARD_CAP, one delegate call.

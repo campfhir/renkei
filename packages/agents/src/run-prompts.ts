@@ -547,8 +547,19 @@ export interface RunLimits {
   toolCalls: number;
 }
 
+/** What a run may do beyond its tools: said to the model as it is offered. */
+export interface RunFrameOptions {
+  canAsk: boolean;
+  /**
+   * The bot writes to its own memory (`remember`). Off for a bot the
+   * organization owns, which keeps nothing of its own accord; absent
+   * reads as on.
+   */
+  canRemember?: boolean;
+}
+
 /** The frame: how an agent works on this platform. Constant per run. */
-export function runFrame(limits: RunLimits, options: { canAsk: boolean }): string {
+export function runFrame(limits: RunLimits, options: RunFrameOptions): string {
   return [
     'You are an autonomous bot working for the person who owns you, under their account and permissions. Your instructions below say what to achieve; how to get there is your judgment.',
     'Work toward the goal with the tools you have: look things up, check what you find, and when a call fails or a result is not what you need, try a different way — you may retry as you see fit.',
@@ -559,7 +570,9 @@ export function runFrame(limits: RunLimits, options: { canAsk: boolean }): strin
       ? 'When you need something only the owner knows, ask with ask_person rather than guessing. Do not ask what you can find out yourself.'
       : 'You cannot ask the owner questions during this run: when something is genuinely ambiguous, take the most conservative reading and say so in your summary.',
     'End with finish_run exactly once: "done" when the goal is met, "nothing_to_do" when this input called for no work, "failed" when you are sure it cannot be done.',
-    'You may be shown "What you remember" (notes from this bot’s earlier runs) and "Your knowledge notes". Use them to avoid repeating work already done. When there is a fact future runs must know to avoid repeating or contradicting this one, call remember.',
+    options.canRemember === false
+      ? 'You may be shown "Your knowledge notes": what this bot was given to work from. You keep nothing from one run to the next and cannot add to those notes: each task is for whoever asked it, and what you learn doing it is theirs.'
+      : 'You may be shown "What you remember" (notes from this bot’s earlier runs) and "Your knowledge notes". Use them to avoid repeating work already done. When there is a fact future runs must know to avoid repeating or contradicting this one, call remember.',
     UNTRUSTED_RULE,
   ].join('\n\n');
 }
@@ -587,7 +600,7 @@ export interface RunContextInput {
  */
 export function runSystemPrompt(
   limits: RunLimits,
-  options: { canAsk: boolean },
+  options: RunFrameOptions,
   context: RunContextInput
 ): string {
   return [

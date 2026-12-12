@@ -90,6 +90,7 @@ import {
   type ApiTriggerInput,
   type QuestionField,
   type TriggerDraft,
+  keepsItsOwnNotes,
 } from '@renkei/agents';
 import { countAgentMemory, forgetAgentMemory, readAgentMemory } from '@renkei/agents/memory';
 import { createAgentRun, findInProgressRun, resumeAgentRun } from '@renkei/agents/runs';
@@ -241,6 +242,15 @@ async function agentAccessFor(
   if (!id || !context.subject) return null;
   return resolveAgentAccess(context.subject, id);
 }
+
+/**
+ * Said when a note is to be written onto an organization's bot from here.
+ * These tools are a model's hand, the bot's own among them, and what an
+ * organization's bot learns working for one person is not kept for the
+ * next: its notes are an admin's, written on its page.
+ */
+const ORGANIZATION_NOTES =
+  "This bot is the organization's: it keeps no notes of its own, and none can be written onto it from a chat or a task. An admin adds what it should know on the bot's page, under Knowledge. Nothing was saved.";
 
 /** The instructions, verbatim, or a note that there are none yet. */
 function instructionsOf(instructions: string): string {
@@ -2027,6 +2037,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const agent = access.agent;
       // Notes are keyed under the OWNER's email regardless of who writes
       // them — the owner's runs read the notes, whoever authored them.
+      if (!keepsItsOwnNotes(access.ownerSubject)) return errText(ORGANIZATION_NOTES);
       const ownerEmail = await noteOwnerOf(access.ownerSubject);
       if (!ownerEmail) {
         return errText("No email is on record for the bot owner's identity.");
@@ -2107,6 +2118,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const access = await agentAccessFor(context, args.agentId);
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
+      if (!keepsItsOwnNotes(access.ownerSubject)) return errText(ORGANIZATION_NOTES);
       const ownerEmail = await noteOwnerOf(access.ownerSubject);
       if (!ownerEmail) {
         return errText("No email is on record for the bot owner's identity.");

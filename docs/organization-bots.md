@@ -60,9 +60,21 @@ A person's bot may have an organization bot as a teammate when it is open
 to them. For a bot shared with a colleague, it must be open to the owner
 and to the colleague who asked.
 
+## What it keeps
+
+Nothing of its own accord. A person's bot writes down what its next run
+needs (`remember`) and may be handed knowledge notes from a chat; an
+organization's bot works for one person now and another next, so a note
+taken for one would be read back to the other. It is not offered
+`remember`, `appendAgentMemory` writes nothing for it, and
+`agent_knowledge_write` and `agent_knowledge_update` refuse it
+(`keepsItsOwnNotes`, `packages/agents/src/organization-bot.ts`). What it
+knows from one task to the next is what an admin wrote under Knowledge on
+its page.
+
 ## The key
 
-What the bot keeps (its turns, its memory) is sealed under the
+What is stored for the bot (its turns) is sealed under the
 organization's key, which opens through whichever admin's key is held.
 With none held, a task is parked, "needs an admin to sign in", and the
 next admin's sign-in puts it back on the queue.

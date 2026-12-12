@@ -50,6 +50,7 @@ import {
   otherAsker,
   deciderOf,
   isOrganizationBot,
+  keepsItsOwnNotes,
   personAskedFor,
   spenderOf,
   batchReportForAgent,
@@ -903,6 +904,8 @@ export function createAgentRunHandler(deps: EngineDeps) {
       // Every bot may ask its owner a question; a row from when that was
       // a choice may still say otherwise, and is not read.
       const canAsk = true;
+      // An organization's bot keeps nothing of its own accord.
+      const canRemember = keepsItsOwnNotes(run.ownerSubject);
       const offered: LlmToolDef[] = [
         FINISH_RUN_DEF,
         ...(actTools.length > 0
@@ -916,7 +919,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
               ),
             ]
           : []),
-        REMEMBER_DEF,
+        ...(canRemember ? [REMEMBER_DEF] : []),
         RESOLVE_TIME_DEF,
         ...(canAsk ? [ASK_PERSON_DEF] : []),
         // Only worth offering when there is something to read.
@@ -939,6 +942,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           .filter((text) => text.trim().length > 0)
           .join('\n\n'),
         canAsk,
+        canRemember,
         // The actions this agent runs without asking its owner, read live:
         // a batch holding anything else waits, as does one with a tool the
         // organization locks (act-approval.ts).
@@ -976,6 +980,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     agent: AgentFields;
     guardrails: string;
     canAsk: boolean;
+    canRemember: boolean;
     /** The agent's allowed actions: they run without asking its owner. */
     allowedActions: ReadonlySet<string>;
     /** The organization's locked high-risk tools: a batch holding one always waits. */
@@ -1289,7 +1294,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     private systemPrompt(): string {
       return runSystemPrompt(
         this.input.limits,
-        { canAsk: this.input.canAsk },
+        { canAsk: this.input.canAsk, canRemember: this.input.canRemember },
         {
           agentName: this.input.agentName,
           instructions: this.input.definition.instructions,
@@ -2139,6 +2144,12 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
 
     private async remember(input: unknown): Promise<{ text: string; isError: boolean }> {
+      if (!this.input.canRemember) {
+        return {
+          text: 'This bot keeps no memory of its own: nothing was saved.',
+          isError: true,
+        };
+      }
       const remembered = rememberArgsOf(input);
       if (!remembered) return { text: 'remember needs {note}, a non-empty string.', isError: true };
       try {

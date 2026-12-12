@@ -25,6 +25,15 @@ describe('runSystemPrompt', () => {
     );
   });
 
+  it('tells a bot that keeps no memory so, and never to call remember', () => {
+    const context = { agentName: 'Service desk', instructions: '## Goal\n\nHelp.' };
+    const keeps = runSystemPrompt(limits, { canAsk: true }, context);
+    expect(keeps).toContain('call remember');
+    const keepsNothing = runSystemPrompt(limits, { canAsk: true, canRemember: false }, context);
+    expect(keepsNothing).not.toContain('call remember');
+    expect(keepsNothing).toContain('You keep nothing from one run to the next');
+  });
+
   it('puts guardrails before the instructions and memory last', () => {
     const prompt = runSystemPrompt(
       limits,

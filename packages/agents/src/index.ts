@@ -113,6 +113,7 @@ export {
   deciderOf,
   isOpenTo,
   isOrganizationBot,
+  keepsItsOwnNotes,
   mayHandTo,
   personAskedFor,
   spenderOf,

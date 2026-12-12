@@ -22,6 +22,12 @@
  *     a person's bot only when the task came to it from that person's
  *     bot: a bot the organization set going by itself never turns round
  *     and puts a person's bot to work.
+ *   - What it keeps of its own accord. Nothing. A person's bot writes
+ *     down what future runs need, and what it writes is its owner's. An
+ *     organization's bot works for one person now and another next, so a
+ *     note it took for one would be read back to the other: it takes
+ *     none, in its memory or in its knowledge notes. What it knows from
+ *     one task to the next is what an admin wrote on its page.
  *
  * Pure: the engine and the web app read the rows and ask here.
  */
@@ -31,6 +37,14 @@ export const ORGANIZATION_BOT_SUBJECT = 'org:bots';
 
 export function isOrganizationBot(ownerSubject: string): boolean {
   return ownerSubject === ORGANIZATION_BOT_SUBJECT;
+}
+
+/**
+ * Whether the bot may write to its own memory and knowledge notes: a
+ * person's bot may, an organization's never does (above).
+ */
+export function keepsItsOwnNotes(ownerSubject: string): boolean {
+  return !isOrganizationBot(ownerSubject);
 }
 
 /** Who an organization's bot is open to (agents.subjects and agents.idp_groups). */

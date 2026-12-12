@@ -588,6 +588,29 @@ test('agent_knowledge_write reports per-entry results — one failure does not v
   expect(notesMock.createAgentNote).toHaveBeenCalledTimes(2);
 });
 
+test("no note is written onto the organization's bot from a chat or a task: its notes are an admin's, on its page", async () => {
+  accessGrantsMock.resolveAgentAccess.mockResolvedValue({
+    ...ownerAccess(AGENT),
+    ownerSubject: 'org:bots',
+  });
+  const handlers = registerAll({});
+  const written = await handlers.get('agent_knowledge_write')!({
+    agentId: 'agent-1',
+    notes: [{ title: 'Ada', content: 'Ada asked about her leave.' }],
+  });
+  expect(written.isError).toBe(true);
+  expect(written.content[0]?.text).toContain('Nothing was saved.');
+  expect(notesMock.createAgentNote).not.toHaveBeenCalled();
+
+  const rewritten = await handlers.get('agent_knowledge_update')!({
+    agentId: 'agent-1',
+    noteId: 'n-1',
+    content: 'Ada asked about her leave.',
+  });
+  expect(rewritten.isError).toBe(true);
+  expect(notesMock.updateAgentNote).not.toHaveBeenCalled();
+});
+
 test('agent_knowledge_write with every entry failing is an error result', async () => {
   notesMock.createAgentNote.mockResolvedValue('EMBEDDINGS_OFF');
   const handlers = registerAll({});

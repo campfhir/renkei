@@ -41,6 +41,7 @@ import {
   MEMORY_KEEP_RECENT,
   MEMORY_INJECT_MAX_CHARS,
 } from '@renkei/agents/memory';
+import { ORGANIZATION_BOT_SUBJECT } from '@renkei/agents';
 import { createMemoryCompactionSweep } from './memory-compaction';
 
 const { resolveAgentLlm: mockResolveLlm } = jest.requireMock<{ resolveAgentLlm: jest.Mock }>(
@@ -81,6 +82,29 @@ maybe('bot memory', () => {
 
   afterAll(async () => {
     await closeDataStore();
+  });
+
+  it("keeps nothing for a bot the organization owns: what one person's task taught it is not the next person's to read", async () => {
+    const id = randomUUID();
+    await getDataStore().agents.create({
+      id,
+      ownerSubject: ORGANIZATION_BOT_SUBJECT,
+      name: `mem-org-agent-${id.slice(0, 8)}`,
+      instructions: '',
+      tools: [],
+      llmModelId: null,
+      enabled: true,
+      guardrails: null,
+      canAskQuestions: false,
+      allowedActions: [],
+    });
+    expect(await appendAgentMemory({ agentId: id, content: 'Ada asked about her leave' })).toEqual({
+      inserted: false,
+    });
+    expect(await getDataStore().agents.memorySlice(id, 10)).toMatchObject({
+      summary: null,
+      entries: [],
+    });
   });
 
   it('writes an identical entry once — a fact remembered every run is one line', async () => {

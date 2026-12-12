@@ -3,6 +3,7 @@ import {
   deciderOf,
   isOpenTo,
   isOrganizationBot,
+  keepsItsOwnNotes,
   mayHandTo,
   personAskedFor,
   spenderOf,
@@ -47,6 +48,16 @@ describe("an organization's bot", () => {
   it('has its changes approved by the person who asked, and by an admin when nobody did', () => {
     expect(deciderOf({ ownerSubject: ORG, triggeredBySubject: 'ada' })).toBe('ada');
     expect(deciderOf({ ownerSubject: ORG, triggeredBySubject: null })).toBe(ORG);
+  });
+});
+
+describe('what a bot keeps of its own accord', () => {
+  it("a person's bot writes down what its next run needs", () => {
+    expect(keepsItsOwnNotes('auth0|ada')).toBe(true);
+  });
+
+  it("an organization's bot writes nothing down: its next task may be another person's", () => {
+    expect(keepsItsOwnNotes(ORG)).toBe(false);
   });
 });
 
