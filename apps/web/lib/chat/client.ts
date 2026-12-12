@@ -198,10 +198,7 @@ export const chatClient = {
     }),
 
   removeFromSpaceTeam: (spaceId: string, agentId: string) =>
-    sendJsonFull<{ team: SpaceTeamMember[] }>(
-      `/api/spaces/${spaceId}/agents/${agentId}`,
-      'DELETE'
-    ),
+    sendJsonFull<{ team: SpaceTeamMember[] }>(`/api/spaces/${spaceId}/agents/${agentId}`, 'DELETE'),
 
   listSpaces: () => getJson<{ spaces: ChatSidebarData['spaces'] }>(`/api/spaces`),
 
@@ -530,14 +527,10 @@ export const chatClient = {
     }>(`/api/spaces/${spaceId}/artifacts`),
 
   attachArtifact: (spaceId: string, artifactId: string, mode: 'always' | 'on_demand') =>
-    sendJsonFull<{ mode: 'always' | 'on_demand' }>(
-      `/api/spaces/${spaceId}/artifacts`,
-      'POST',
-      {
-        artifactId,
-        mode,
-      }
-    ),
+    sendJsonFull<{ mode: 'always' | 'on_demand' }>(`/api/spaces/${spaceId}/artifacts`, 'POST', {
+      artifactId,
+      mode,
+    }),
 
   setArtifactMode: (spaceId: string, artifactId: string, mode: 'always' | 'on_demand') =>
     sendJsonFull<{ alwaysTokens: number }>(
