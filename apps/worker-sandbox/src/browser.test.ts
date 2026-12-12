@@ -222,6 +222,31 @@ function build(overrides: Partial<ConstructorParameters<typeof BrowserSessions>[
   return { sessions, launch, browsers, clock };
 }
 
+/**
+ * After a click, a key press or a submit, the manager holds the door for a
+ * popup (POPUP_WAIT_MS in browser.ts), and the fake context, like
+ * Playwright, gives up waiting for one only at that timeout. The verb runs
+ * on Jest's fake clock (only the timers), moved on in steps until it
+ * answers, so the wait is kept, and its order against anything else timed
+ * (a popup opening a beat after the click), without sitting it out.
+ */
+async function onFakeClock<T>(verb: () => Promise<T>): Promise<T> {
+  jest.useFakeTimers({
+    doNotFake: ['Date', 'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate'],
+  });
+  try {
+    let settled = false;
+    const answer = verb().finally(() => {
+      settled = true;
+    });
+    answer.catch(() => undefined);
+    while (!settled) await jest.advanceTimersByTimeAsync(100);
+    return await answer;
+  } finally {
+    jest.useRealTimers();
+  }
+}
+
 async function expectBrowserError(
   promise: Promise<unknown>,
   type: string
@@ -501,17 +526,17 @@ describe('refs and actions', () => {
     const locator = fakeLocator(1);
     page.locators.set('[data-renkei-ref="e3"]', locator);
 
-    await sessions.click(ALICE, 'e3', 5000);
+    await onFakeClock(() => sessions.click(ALICE, 'e3', 5000));
     expect(locator.click).toHaveBeenCalledTimes(1);
 
-    await sessions.type(ALICE, 'e3', 'hello', true, 5000);
+    await onFakeClock(() => sessions.type(ALICE, 'e3', 'hello', true, 5000));
     expect(locator.fill).toHaveBeenCalledWith('hello');
     expect(locator.press).toHaveBeenCalledWith('Enter');
 
     await sessions.select(ALICE, 'e3', ['Blue'], 5000);
     expect(locator.selectOption).toHaveBeenCalledWith(['Blue']);
 
-    await sessions.press(ALICE, 'PageDown', 5000);
+    await onFakeClock(() => sessions.press(ALICE, 'PageDown', 5000));
     expect(page.keyboard.press).toHaveBeenCalledWith('PageDown');
 
     const back = await sessions.back(ALICE, 5000);
@@ -600,7 +625,9 @@ describe('refs and actions', () => {
       order.push('walk');
       return page.walk;
     });
-    await Promise.all([sessions.click(ALICE, 'e1', 5000), sessions.snapshot(ALICE, 5000)]);
+    await onFakeClock(() =>
+      Promise.all([sessions.click(ALICE, 'e1', 5000), sessions.snapshot(ALICE, 5000)])
+    );
     expect(order).toEqual(['click-start', 'click-end', 'walk', 'walk']);
     await sessions.shutdown();
   });
@@ -686,16 +713,18 @@ describe('run', () => {
       order.push('scroll');
     });
 
-    const result = await sessions.run(
-      ALICE,
-      [
-        { kind: 'type', ref: 'e1', text: 'Renkei' },
-        { kind: 'select', ref: 'e2', values: ['Blue'] },
-        { kind: 'scroll' },
-        { kind: 'click', ref: 'e3' },
-        { kind: 'wait', ms: 200, text: 'Saved' },
-      ],
-      5000
+    const result = await onFakeClock(() =>
+      sessions.run(
+        ALICE,
+        [
+          { kind: 'type', ref: 'e1', text: 'Renkei' },
+          { kind: 'select', ref: 'e2', values: ['Blue'] },
+          { kind: 'scroll' },
+          { kind: 'click', ref: 'e3' },
+          { kind: 'wait', ms: 200, text: 'Saved' },
+        ],
+        5000
+      )
     );
 
     expect(order).toEqual(['fill:Renkei', 'select:Blue', 'scroll', 'click', 'wait:Saved']);
@@ -767,13 +796,15 @@ describe('run', () => {
       'blocked_url'
     );
     expect(launch).not.toHaveBeenCalled();
-    const result = await sessions.run(
-      ALICE,
-      [
-        { kind: 'navigate', url: 'https://example.com/a' },
-        { kind: 'press', key: 'PageDown' },
-      ],
-      5000
+    const result = await onFakeClock(() =>
+      sessions.run(
+        ALICE,
+        [
+          { kind: 'navigate', url: 'https://example.com/a' },
+          { kind: 'press', key: 'PageDown' },
+        ],
+        5000
+      )
     );
     expect(result.completed).toBe(2);
     expect(result.page?.url).toBe('https://example.com/a');
@@ -793,13 +824,15 @@ describe('run', () => {
       setTimeout(() => context.emit('page', popup), 20);
     });
     page.locators.set('[data-renkei-ref="e1"]', opener);
-    const result = await sessions.run(
-      ALICE,
-      [
-        { kind: 'click', ref: 'e1' },
-        { kind: 'press', key: 'End' },
-      ],
-      5000
+    const result = await onFakeClock(() =>
+      sessions.run(
+        ALICE,
+        [
+          { kind: 'click', ref: 'e1' },
+          { kind: 'press', key: 'End' },
+        ],
+        5000
+      )
     );
     expect(result.completed).toBe(2);
     expect(popup.keyboard.press).toHaveBeenCalledWith('End');
@@ -850,7 +883,7 @@ describe('re-rendering pages', () => {
       // The recovery re-stamps the model's ref on the found element.
       page.locators.set('[data-renkei-ref="e3"]', restamped);
     });
-    await sessions.click(ALICE, 'e3', 5000);
+    await onFakeClock(() => sessions.click(ALICE, 'e3', 5000));
     expect(probed.evaluate).toHaveBeenCalledWith(expect.any(Function), {
       probe: 'data-renkei-probe',
       ref: 'data-renkei-ref',
@@ -954,10 +987,12 @@ describe('secrets', () => {
       page.currentUrl = 'https://portal.vendor.com/?q=hunter2%21';
     });
 
-    const state = await sessions.type(ALICE, 'e2', undefined, true, 5000, {
-      name: 'vendor-portal',
-      field: 'password',
-    });
+    const state = await onFakeClock(() =>
+      sessions.type(ALICE, 'e2', undefined, true, 5000, {
+        name: 'vendor-portal',
+        field: 'password',
+      })
+    );
     expect(secrets).toHaveBeenCalledWith(
       ALICE,
       { name: 'vendor-portal', field: 'password' },

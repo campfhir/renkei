@@ -16,6 +16,7 @@ import {
   type ExecuteOutcome,
   type KernelInput,
 } from './kernel-sessions';
+import { appears } from './test-support/appears';
 
 const OWNER = { subject: 'code-project:p1' };
 const OTHER = { subject: 'code-project:p2' };
@@ -40,7 +41,20 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+// Only the timers are faked, where a test fakes them: the child processes'
+// pipes and the clock this module reads stay real.
+const REAL_TICKS = [
+  'Date',
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'setImmediate',
+  'clearImmediate',
+] as const;
+
 afterEach(() => {
+  jest.useRealTimers();
   sessions?.closeAll();
 });
 
@@ -146,8 +160,15 @@ withPython('a kernel on a real Python', () => {
 
   it('an interrupt stops the running cell and leaves the kernel and its state', async () => {
     ran(await sessions.execute(input(), 'kept = 7', 30_000));
-    const long = sessions.execute(input(), 'import time\ntime.sleep(60)', 120_000);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // The cell marks that it is running before it sleeps, so the interrupt
+    // lands in the cell, not in the host while it is still reading it.
+    const running = join(root, 'interrupt-running');
+    const long = sessions.execute(
+      input(),
+      `import pathlib, time\npathlib.Path(${JSON.stringify(running)}).touch()\ntime.sleep(60)`,
+      120_000
+    );
+    await appears(running, long);
     expect(sessions.interrupt(input())).toBe(true);
     const stopped = ran(await long);
     expect(stopped.succeeded).toBe(false);
@@ -158,8 +179,20 @@ withPython('a kernel on a real Python', () => {
 
   it('a cell past its time limit is interrupted, not the kernel ended', async () => {
     ran(await sessions.execute(input(), 'kept = 9', 30_000));
-    const slow = ran(await sessions.execute(input(), 'import time\ntime.sleep(60)', 500));
+    // The time limit is this module's own timer, so it runs on the fake
+    // clock, moved past the limit once the cell says it is running.
+    jest.useFakeTimers({ doNotFake: [...REAL_TICKS] });
+    const running = join(root, 'limit-running');
+    const pending = sessions.execute(
+      input(),
+      `import pathlib, time\npathlib.Path(${JSON.stringify(running)}).touch()\ntime.sleep(60)`,
+      500
+    );
+    await appears(running, pending);
+    await jest.advanceTimersByTimeAsync(500);
+    const slow = ran(await pending);
     expect(slow).toMatchObject({ timedOut: true, succeeded: false });
+    jest.useRealTimers();
     const after = ran(await sessions.execute(input(), 'kept', 30_000));
     expect(after.outputs).toMatchObject([{ data: { 'text/plain': '9' } }]);
   });
@@ -300,11 +333,15 @@ describe('a scripted host', () => {
   });
 
   it('a host that never says it is ready is given up on', async () => {
+    // The start timeout is this module's own timer: on the fake clock.
+    jest.useFakeTimers({ doNotFake: [...REAL_TICKS] });
     sessions = new KernelSessions({
       spawnKernel: host(`setInterval(() => {}, 1000)`),
       startTimeoutMs: 200,
     });
-    expect(await sessions.execute(input(), '1', 5_000)).toMatchObject({
+    const outcome = sessions.execute(input(), '1', 5_000);
+    await jest.advanceTimersByTimeAsync(200);
+    expect(await outcome).toMatchObject({
       ok: false,
       status: 504,
       type: 'kernel_start_timeout',
@@ -313,14 +350,35 @@ describe('a scripted host', () => {
   });
 
   it('a cell that ignores its interrupt takes the kernel with it', async () => {
-    sessions = new KernelSessions({
-      spawnKernel: host(`
+    // The time limit and the grace after the interrupt are this module's own
+    // timers, so they run on the fake clock. The host prints a line that is
+    // not the protocol once the cell has reached it, and the clock is moved
+    // past both from there.
+    jest.useFakeTimers({ doNotFake: [...REAL_TICKS] });
+    const ignoring = host(`
         process.on('SIGINT', () => {});
         console.log(JSON.stringify({ ready: true, engine: 'builtin', python: '3' }));
-        setInterval(() => {}, 1000);`),
+        process.stdin.on('data', () => console.log('cell received'));
+        setInterval(() => {}, 1000);`);
+    let received: Promise<void> = Promise.resolve();
+    sessions = new KernelSessions({
+      spawnKernel: () => {
+        const child = ignoring();
+        let said = '';
+        received = new Promise((resolve) => {
+          child.stdout.on('data', (chunk: Buffer) => {
+            said += chunk.toString('utf8');
+            if (said.includes('cell received')) resolve();
+          });
+        });
+        return child;
+      },
       interruptGraceMs: 200,
     });
-    expect(await sessions.execute(input(), 'while True: pass', 200)).toMatchObject({
+    const outcome = sessions.execute(input(), 'while True: pass', 200);
+    await received;
+    await jest.advanceTimersByTimeAsync(200 + 200);
+    expect(await outcome).toMatchObject({
       ok: false,
       type: 'kernel_died',
     });

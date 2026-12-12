@@ -146,11 +146,16 @@ export interface PreviewStartInput {
 export class PreviewManager {
   private readonly previews = new Map<string, Running>();
   private readonly ttlMs: number;
+  /** How often a start looks for its first port answering, until it does. */
+  private readonly readyPollMs: number;
   readonly range: PreviewPortRange;
 
-  constructor(options: { ttlMs?: number; portRange?: PreviewPortRange } = {}) {
+  constructor(
+    options: { ttlMs?: number; portRange?: PreviewPortRange; readyPollMs?: number } = {}
+  ) {
     this.ttlMs = options.ttlMs ?? PREVIEW_TTL_MS;
     this.range = options.portRange ?? DEFAULT_PREVIEW_PORT_RANGE;
+    this.readyPollMs = options.readyPollMs ?? READY_POLL_MS;
   }
 
   expiresAt(preview: StoredPreview): Date {
@@ -310,7 +315,7 @@ export class PreviewManager {
     const primary = ports[0]!.port;
     while (preview.status !== 'exited' && Date.now() < deadline) {
       if (await portAccepts(primary)) break;
-      await sleep(READY_POLL_MS);
+      await sleep(this.readyPollMs);
     }
     const listening: string[] = [];
     if (preview.status !== 'exited') {
