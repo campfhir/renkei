@@ -2,15 +2,15 @@
  * Reading GitHub for the Code pages with the signed-in person's own
  * grant: the accounts (organizations/user accounts) Renkei's GitHub App
  * is installed on for them, an account's repositories (or searched by
- * name), a repository's README, and — for the project page's tree and
+ * name), a repository's README, and — for the space page's tree and
  * the code pane, before any chat has cloned — one directory's entries
- * or one file's content on the project's branch. Nothing here writes
+ * or one file's content on the space's branch. Nothing here writes
  * existing content except creating a brand-new repository for the
- * new-project form's "Create new repository" tab, and every call is
- * bounded — a picker and a project page, not a mirror.
+ * new-space form's "Create new repository" tab, and every call is
+ * bounded — a picker and a space page, not a mirror.
  *
  * GitHub has no grouping above a repository the way Bitbucket has
- * projects — repositories sit directly under an account — so this
+ * spaces — repositories sit directly under an account — so this
  * module's shape is the Bitbucket browser's minus that one layer.
  */
 
@@ -37,7 +37,7 @@ async function refOf(auth: GitHubAuth, base: string, branch: string): Promise<st
   return str(rec(info.body).default_branch) || null;
 }
 
-/** A project's branch, or the repository's default when the project names none; null when unread. */
+/** A space's branch, or the repository's default when the space names none; null when unread. */
 export async function branchToRead(
   auth: GitHubAuth,
   fullName: string,
@@ -137,7 +137,7 @@ export async function listRepositories(
 }
 
 /**
- * A brand-new, empty repository under an account — for the new-project
+ * A brand-new, empty repository under an account — for the new-space
  * form's "Create new repository" tab. The repository starts private with
  * one initial commit (a README) on its default branch, so there is a
  * branch for a pull request to target from the start.
@@ -180,13 +180,13 @@ export async function createRepository(
 /**
  * The repository's README on a branch (or the repository's default
  * branch), as Markdown text — or null when there is none, the branch is
- * unknown, or GitHub cannot be read. Best effort: a project page never
+ * unknown, or GitHub cannot be read. Best effort: a space page never
  * fails for want of a README.
  *
  * One call: GitHub's own README endpoint finds the file whatever it is
  * named (README.md, readme, README.rst…), where probing the contents
  * endpoint name by name cost up to six round trips — each through the
- * delegate — on every project page open, and all six for a repository
+ * delegate — on every space page open, and all six for a repository
  * without one. The JSON answer carries the path and the content in
  * base64; a README too large for that (over a megabyte, so content
  * comes back empty) is read raw in a second call.
@@ -220,7 +220,7 @@ export async function readReadme(
 
 /**
  * One directory of the repository as GitHub has it on a branch — the
- * tree a project page shows before anything is cloned. Directories
+ * tree a space page shows before anything is cloned. Directories
  * first, then files with sizes.
  */
 export async function listSource(

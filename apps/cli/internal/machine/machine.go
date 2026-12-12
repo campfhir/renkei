@@ -1,9 +1,9 @@
 // Package machine holds this machine on the line for a local code
-// project.
+// space.
 //
 // One event stream stays open to the web app for as long as the CLI runs
-// (POST /api/code/local/projects/:id/machine). Down it come the tool calls
-// of the person's chats in the project; each is run in the folder
+// (POST /api/code/local/spaces/:id/machine). Down it come the tool calls
+// of the person's chats in the space; each is run in the folder
 // (package tools) and its answer posted back. A "cancel" — Stop was
 // pressed, or the call's time ran out — kills what is running for that
 // call.
@@ -41,7 +41,7 @@ const (
 // Line is the state of the line, as the terminal is told it.
 type Line struct {
 	// Connected, or Refused (the server will not have this machine: signed
-	// out, the project gone; no retry), or neither: off the line and
+	// out, the space gone; no retry), or neither: off the line and
 	// trying again.
 	Connected bool
 	Refused   bool
@@ -57,7 +57,7 @@ type Line struct {
 type Runner func(ctx context.Context, root, tool string, in tools.Input) tools.Answer
 
 type Options struct {
-	ProjectID string
+	SpaceID string
 	Root      string
 	Run       Runner
 	// OnLine hears each change of the line's state.
@@ -65,7 +65,7 @@ type Options struct {
 	// SendsQueue tells the server this machine sends its chats' queue
 	// when a reply ends (the full screen does), so the page holds back.
 	SendsQueue bool
-	// Watch tells the server when the folder changes, for a project page
+	// Watch tells the server when the folder changes, for a space page
 	// open on its files (package watch).
 	Watch bool
 }
@@ -219,7 +219,7 @@ func Hold(ctx context.Context, client *api.Client, options Options) <-chan Line 
 	}
 	label, _ := os.Hostname()
 	hello := map[string]any{"label": label, "root": options.Root, "sendsQueue": options.SendsQueue}
-	path := fmt.Sprintf("/api/code/local/projects/%s/machine", options.ProjectID)
+	path := fmt.Sprintf("/api/code/local/spaces/%s/machine", options.SpaceID)
 
 	go func() {
 		wait := retryFirst

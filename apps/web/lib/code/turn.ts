@@ -1,26 +1,26 @@
 /**
- * What a chat turn inside a code project gets: the code_* tools bound to
- * the project's checkout, and what the system prompt says about the
+ * What a chat turn inside a code space gets: the code_* tools bound to
+ * the space's checkout, and what the system prompt says about the
  * repository. Asked once per turn, because the checkout's state lives on
  * the sandbox worker — and because the checkout is made here: nothing is
- * cloned when a project is created; the first turn that needs it clones
- * the repository with the chatting person's own grant on the project's
+ * cloned when a space is created; the first turn that needs it clones
+ * the repository with the chatting person's own grant on the space's
  * git host and hands the turn a step that waits for it — shown in the chat like a
  * tool call, "Cloning the repository", right after the prompt — so the
  * tools are usable by the time the model speaks. A checkout the worker's
  * sweep retired, or whose clone failed, is cloned again the same way.
  *
- * The tools never work in that clone itself: it is the project's base,
+ * The tools never work in that clone itself: it is the space's base,
  * left alone. Each chat works in a git worktree of it, made here on the
- * chat's first turn (`startChatWorktree`, lib/code/projects.ts) and
- * recorded on the chat, so chats in one project run at the same time
- * without seeing each other's files or branch switches. A new project's
+ * chat's first turn (`startChatWorktree`, lib/code/spaces.ts) and
+ * recorded on the chat, so chats in one space run at the same time
+ * without seeing each other's files or branch switches. A new space's
  * first turn waits for the clone, then makes the worktree, in the same
  * step.
  *
  * A checkout can also go mid-turn — the worker's volume replaced, its row
  * retired, another chat's clone replacing it. The tools are handed a way
- * back (`recover`, lib/code/tools.ts): re-read the project, adopt a newer
+ * back (`recover`, lib/code/tools.ts): re-read the space, adopt a newer
  * clone if one is there, otherwise clone again with the same grant, make
  * the chat's worktree in it, wait as the first step would, and let the
  * call that hit the wall run again.
@@ -35,11 +35,11 @@ import {
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { listChatModels } from '@/lib/chat/models';
 import { SANDBOX_STARTING_ADVICE } from '@/lib/chat/request-builder';
-import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow, type SpaceRow } from '@/lib/chat/spaces';
 import { getChatRow } from '@/lib/chat/store';
 import type { PreludeStep, TurnLimits } from '@/lib/chat/turn-runner';
 import { ensureChatWorktree } from './worktree';
-import { codeProjectTarget } from './scope';
+import { codeSpaceTarget } from './scope';
 import { codeTools, type CheckoutRecovery } from './tools';
 import type { ResourceRole } from '@/lib/chat/access';
 import { getCodeWatchPrefs } from '@renkei/user-prefs';
@@ -74,23 +74,23 @@ function bytes(value: number): string {
 }
 
 /**
- * Bring a chat's checkout back for the tools mid-turn. The project row
+ * Bring a chat's checkout back for the tools mid-turn. The space row
  * and the chat are read again first: another chat may already have cloned
- * the project anew (its id is adopted, its clone waited on) — only a
+ * the space anew (its id is adopted, its clone waited on) — only a
  * base that is truly gone or failed is cloned again, with the chatting
  * person's grant — and the chat's worktree is then made in it.
  */
 async function recoverCheckout(
-  project: ProjectRow,
+  space: SpaceRow,
   chat: Chat,
   actor: Actor,
   target: Target,
   lostId: string
 ): Promise<CheckoutRecovery> {
-  if (!project.repo) return { ok: false, message: 'the project names no repository.' };
+  if (!space.repo) return { ok: false, message: 'the space names no repository.' };
   const started = Date.now();
   const seconds = () => Math.round((Date.now() - started) / 1000);
-  const fresh = (await getProjectRow(project.id)) ?? project;
+  const fresh = (await getSpaceRow(space.id)) ?? space;
   const freshChat = (await getChatRow(chat.id)) ?? chat;
   // The lost id is the chat's worktree or the base under it; the base is
   // only cloned again when the worker no longer has it.
@@ -149,8 +149,8 @@ export function codeToolsRefusal(prompt: {
 }): Pick<ReadonlyMap<string, string>, 'has' | 'get'> {
   const why = prompt.notReady ?? 'not ready';
   const message = prompt.starting
-    ? `No code_* tool can run in this turn: the project’s sandbox is still starting (${why}). Do not call another. ${SANDBOX_STARTING_ADVICE}`
-    : `No code_* tool can run in this turn: the project’s checkout is not usable right now (${why}). Do not call another; tell the person, and the next message tries again.`;
+    ? `No code_* tool can run in this turn: the space’s sandbox is still starting (${why}). Do not call another. ${SANDBOX_STARTING_ADVICE}`
+    : `No code_* tool can run in this turn: the space’s checkout is not usable right now (${why}). Do not call another; tell the person, and the next message tries again.`;
   const isCodeTool = (name: string) => name.startsWith('code_');
   return { has: isCodeTool, get: (name) => (isCodeTool(name) ? message : undefined) };
 }
@@ -163,7 +163,7 @@ export interface CodeTurnContext {
     ready: boolean;
     notReady: string | null;
     /**
-     * Not ready because the project's sandbox is still coming up (after a
+     * Not ready because the space's sandbox is still coming up (after a
      * release, a restart): the model is told to sleep and look again
      * rather than to give up on the repository.
      */
@@ -176,9 +176,9 @@ export interface CodeTurnContext {
     /** The person's setting: the chat watches the pipeline of a pull request it opens, unasked. */
     watchPullRequests: boolean;
     /**
-     * A local code project (lib/code/local/turn.ts): the person's own
+     * A local code space (lib/code/local/turn.ts): the person's own
      * machine the tools run on, null while none is connected. Absent for
-     * a project with a checkout.
+     * a space with a checkout.
      */
     machine?: { label: string; root: string } | null;
   };
@@ -186,8 +186,8 @@ export interface CodeTurnContext {
   prelude: PreludeStep | null;
 }
 
-export async function codeProjectContext(
-  project: ProjectRow,
+export async function codeSpaceContext(
+  space: SpaceRow,
   actor: {
     subject: string;
     origin?: string;
@@ -196,25 +196,25 @@ export async function codeProjectContext(
     /** The session's roles, for the note turn that wakes the chat when its checkout is ready. */
     roles?: string[];
     /**
-     * The chatting person's role on the project. A viewer's chat gets the
+     * The chatting person's role on the space. A viewer's chat gets the
      * tools that read the checkout and none that change it, the repository
-     * or its pipelines — the same line the project's own routes draw
+     * or its pipelines — the same line the space's own routes draw
      * (route-access.ts, pipelines-access.ts). Absent means unrestricted.
      */
-    projectRole?: ResourceRole;
+    spaceRole?: ResourceRole;
   },
   options: { quickWaitMs?: number } = {}
 ): Promise<CodeTurnContext | null> {
-  if (project.kind !== 'code' || !project.repo) return null;
-  const target = codeProjectTarget(project.id);
+  if (space.kind !== 'code' || !space.repo) return null;
+  const target = codeSpaceTarget(space.id);
   const envNamesNone: string[] = [];
   const servicesEnabled = await sandboxServicesEnabled();
   // Read each turn, so switching it in Preferences shows in the next message.
   const watchPullRequests = (await getCodeWatchPrefs(actor.subject, { fresh: true }))
     .watchPipelines;
   const base = {
-    repoFullName: project.repo.fullName,
-    branch: project.repo.branch,
+    repoFullName: space.repo.fullName,
+    branch: space.repo.branch,
     envNames: envNamesNone,
     clonedNow: false,
     servicesEnabled,
@@ -229,9 +229,9 @@ export async function codeProjectContext(
     return unavailable('code workspaces are not enabled for this organization');
   }
 
-  // The project's clone as it is: present and usable, still cloning, or
+  // The space's clone as it is: present and usable, still cloning, or
   // gone (never cloned, failed, or retired by the worker's sweep).
-  const resolvedBase = await resolveBase(project, actor, target);
+  const resolvedBase = await resolveBase(space, actor, target);
   if (!resolvedBase.ok) {
     // Either the sandbox gave no answer about the checkout it has, or there
     // was none and the clone could not be started: the message says which.
@@ -246,14 +246,14 @@ export async function codeProjectContext(
   // ready, or by the first step below once it is.
   let workspace = baseWorkspace;
   if (baseWorkspace.status === 'ready') {
-    const worktree = await ensureChatWorktree(project, actor.chat, baseWorkspace, actor);
+    const worktree = await ensureChatWorktree(space, actor.chat, baseWorkspace, actor);
     if (worktree.ok) {
       workspace = worktree.val;
     } else if (baseLost(worktree)) {
       // The clone's row reads ready and the worker no longer has its files
       // (a sandbox restarted or replaced without them): cloned again here,
       // and the turn's first step below waits for it as for any clone.
-      const again = await resolveBase(project, actor, target, { notId: baseWorkspace.id });
+      const again = await resolveBase(space, actor, target, { notId: baseWorkspace.id });
       if (!again.ok) {
         return unavailable(`the repository could not be cloned again: ${again.message}`, {
           starting: again.starting === true,
@@ -284,11 +284,11 @@ export async function codeProjectContext(
     target,
     workspaceId: workspace.id,
     workspaceRef,
-    repoFullName: project.repo.fullName,
-    repoProvider: project.repo.provider,
+    repoFullName: space.repo.fullName,
+    repoProvider: space.repo.provider,
     origin: actor.origin ?? getPublicBaseUrl() ?? '',
     ...(previewHost ? { previewHost } : {}),
-    recover: (lostId) => recoverCheckout(project, actor.chat, actor, target, lostId),
+    recover: (lostId) => recoverCheckout(space, actor.chat, actor, target, lostId),
     servicesEnabled,
     ...(salesforce ? { salesforce: true } : {}),
     ...(actor.auto ? { auto: true } : {}),
@@ -301,7 +301,7 @@ export async function codeProjectContext(
     })),
   });
   const tools =
-    actor.projectRole === 'viewer' ? allTools.filter((tool) => tool.readOnly === true) : allTools;
+    actor.spaceRole === 'viewer' ? allTools.filter((tool) => tool.readOnly === true) : allTools;
 
   // A clone in flight — this turn's or an earlier one's — is the turn's
   // first step: it waits a little, makes the chat's worktree, and answers
@@ -309,14 +309,14 @@ export async function codeProjectContext(
   // the background (checkout.ts): the model is told to say so and end its
   // turn, and a note turn wakes the chat when the checkout is ready.
   if (baseWorkspace.status === 'cloning') {
-    const repoFullName = project.repo.fullName;
+    const repoFullName = space.repo.fullName;
     const started = Date.now();
     const quickWaitMs = options.quickWaitMs ?? CLONE_QUICK_WAIT_MS;
     const prelude: PreludeStep = {
       name: CLONE_STEP_NAME,
       input: {
         repository: repoFullName,
-        branch: project.repo.branch || '(default)',
+        branch: space.repo.branch || '(default)',
         ...(clonedNow ? {} : { resumed: true }),
       },
       async run() {
@@ -324,7 +324,7 @@ export async function codeProjectContext(
         if (!current) return errorResult('The checkout disappeared while cloning.');
         const seconds = Math.round((Date.now() - started) / 1000);
         if (current.status === 'ready') {
-          const worktree = await ensureChatWorktree(project, actor.chat, current, actor);
+          const worktree = await ensureChatWorktree(space, actor.chat, current, actor);
           if (!worktree.ok) {
             return errorResult(
               `The repository was cloned, but this chat's worktree could not be made: ${worktree.message}. The code_* tools cannot work until it is; the next turn tries again.`

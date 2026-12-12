@@ -15,7 +15,7 @@ import {
 
 const deployed = (over: Partial<DeploymentChange> = {}): DeploymentChange => ({
   kind: 'deployment',
-  projectId: 'p1',
+  spaceId: 'p1',
   environment: 'production',
   status: 'failed',
   deploymentId: 'd1',
@@ -29,7 +29,7 @@ const deployed = (over: Partial<DeploymentChange> = {}): DeploymentChange => ({
 
 const health = (over: Partial<HealthChanged> = {}): HealthChanged => ({
   kind: 'health',
-  projectId: 'p1',
+  spaceId: 'p1',
   environment: 'production',
   state: 'error',
   previous: 'healthy',
@@ -46,8 +46,8 @@ describe('a change on the queue', () => {
     expect(readChange({ ...health() })).toEqual(health());
   });
 
-  it('is refused when it names no project, or a status or state nobody knows', () => {
-    expect(readChange({ ...deployed(), projectId: '' })).toBeNull();
+  it('is refused when it names no space, or a status or state nobody knows', () => {
+    expect(readChange({ ...deployed(), spaceId: '' })).toBeNull();
     expect(readChange({ ...deployed(), status: 'exploded' })).toBeNull();
     expect(readChange({ ...health(), state: 'waiting' })).toBeNull();
     expect(readChange('health')).toBeNull();
@@ -105,7 +105,7 @@ describe('which setting decides who hears of it', () => {
 });
 
 describe('how a change reads', () => {
-  it('a failed deployment names the environment, the project and the commit', () => {
+  it('a failed deployment names the environment, the space and the commit', () => {
     expect(changeHeadline(deployed(), 'Shop')).toBe('Deploying production of “Shop” failed');
     expect(changeDetail(deployed({ detail: 'exit code 1' }))).toBe(
       'Commit 5c1d9e7 on main. exit code 1'
@@ -135,7 +135,7 @@ describe('how a change reads', () => {
     );
   });
 
-  it('opens on the environment, on the project’s page', () => {
+  it('opens on the environment, on the space’s page', () => {
     expect(changePath(health({ environment: 'test lab' }))).toBe(
       '/code/p1/environments?env=test%20lab'
     );
@@ -143,13 +143,13 @@ describe('how a change reads', () => {
 });
 
 describe('what a woken bot is handed', () => {
-  const project = { name: 'Shop', repository: 'acme/shop' };
+  const space = { name: 'Shop', repository: 'acme/shop' };
 
   it('a deployment: where, what came of it and the commit, all as text', () => {
-    expect(changeVariables(deployed(), project)).toEqual({
+    expect(changeVariables(deployed(), space)).toEqual({
       changeId: 'deployment:d1:failed',
-      projectId: 'p1',
-      project: 'Shop',
+      spaceId: 'p1',
+      space: 'Shop',
       repository: 'acme/shop',
       environment: 'production',
       summary: 'Deploying production of “Shop” failed. Commit 5c1d9e7 on main.',
@@ -163,7 +163,7 @@ describe('what a woken bot is handed', () => {
   });
 
   it('a health change: the state, the one before, and what the application said', () => {
-    expect(changeVariables(health(), project)).toMatchObject({
+    expect(changeVariables(health(), space)).toMatchObject({
       state: 'error',
       previous: 'healthy',
       missed: '0',

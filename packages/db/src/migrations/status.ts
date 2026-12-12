@@ -259,6 +259,7 @@ export const EXPECTED_MIGRATIONS = [
   '233-organization-bot-audience',
   '234-run-log-asked-by',
   '235-photos',
+  '236-spaces',
 ];
 
 export interface MigrationStatus {

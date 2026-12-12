@@ -1,10 +1,10 @@
 /**
- * A local code project's Files tab (local-files.tsx): the folder on the
+ * A local code space's Files tab (local-files.tsx): the folder on the
  * person's own machine as a tree, one file open to read and edit, and
  * saving it back there.
  *
  * The component reads folders and files, sends saves and listens to the
- * project's files watch; everything decided from what it has — which
+ * space's files watch; everything decided from what it has — which
  * rows the tree shows, whether Save is on, what the status line says, a
  * save refused because the file changed on the machine, a change heard
  * while the person is editing — is here, and tested in
@@ -98,7 +98,7 @@ export function initialFilesState(machine: Machine | null | undefined = undefine
   return { machine, listings: {}, open: { '': true }, file: null, savedAt: null };
 }
 
-/** A child's path in the folder at `parent` ('' for the project folder). */
+/** A child's path in the folder at `parent` ('' for the space folder). */
 export function childPath(parent: string, name: string): string {
   return parent ? `${parent}/${name}` : name;
 }
@@ -336,7 +336,7 @@ export function statusLine(
 export function emptyNotice(state: FilesState): string | null {
   if (state.machine === undefined) return null;
   if (state.machine === null) {
-    return 'No machine has been connected to this project yet. Start the Renkei CLI in the project’s folder to see its files here.';
+    return 'No machine has been connected to this space yet. Start the Renkei CLI in the space’s folder to see its files here.';
   }
   if (!state.machine.connected) {
     return `${state.machine.label} is not connected. Start the Renkei CLI in ${state.machine.root} to see and edit its files here.`;

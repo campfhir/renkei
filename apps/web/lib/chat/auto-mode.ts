@@ -1,7 +1,7 @@
 /**
  * Auto mode: a chat given a task and left to finish it, the way Claude
  * Code's auto mode works a task through without stopping at every
- * permission prompt. Two things change when a code project's chat has
+ * permission prompt. Two things change when a code space's chat has
  * it on (`chats.auto_mode`, migration 111):
  *
  *  - Nothing asks. Every tool the chat may call runs without the card —
@@ -23,7 +23,7 @@
  *    is — only a sub-agent leaves something that can be mid-flight when
  *    the model stops talking (turn-runner.ts's `spawnedSubagent`).
  *
- * Only a code project's chat honours the switch (start-turn.ts): its
+ * Only a code space's chat honours the switch (start-turn.ts): its
  * turns already run under working-session limits (lib/code/turn.ts),
  * and its act tools are the repository's. An ordinary chat stores the
  * flag and ignores it.
@@ -50,7 +50,7 @@ export const AUTO_NUDGE_TEXT =
 
 /** The system prompt's brief for an auto-mode turn (request-builder.ts). */
 export const AUTO_BRIEF =
-  'Auto mode is on: you are working unattended on the task the person gave you, and your tools run without asking for permission. Work it through to completion in this reply — decide rather than ask, act rather than propose, verify with the project’s own checks, and keep going after a setback. ' +
+  'Auto mode is on: you are working unattended on the task the person gave you, and your tools run without asking for permission. Work it through to completion in this reply — decide rather than ask, act rather than propose, verify with the space’s own checks, and keep going after a setback. ' +
   `${TASK_COMPLETE_TOOL} only matters once you have delegated part of the task to a helper bot (code_delegate): once every helper bot you started has reported and its work is verified, call it with outcome "done" and a short summary of what changed and what you ran; if you truly cannot proceed without the person (a missing credential, a choice with material consequences that the task leaves open), call it with outcome "needs_input" and say exactly what you need instead. ` +
   `If a turn that started a helper bot stops without calling ${TASK_COMPLETE_TOOL}, you will simply be told to continue. A reply that answers directly, or that does the work itself without delegating, needs no ${TASK_COMPLETE_TOOL} call at all — just answer normally.`;
 

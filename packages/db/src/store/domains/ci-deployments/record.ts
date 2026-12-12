@@ -5,7 +5,7 @@ import type { CiDeploymentRecord } from './types';
 export function ciDeploymentFromRow(row: Selectable<CiDeployments>): CiDeploymentRecord {
   return {
     id: row.id,
-    projectId: row.project_id,
+    spaceId: row.space_id,
     environment: row.environment,
     status: row.status,
     commitSha: row.commit_sha,

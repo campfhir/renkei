@@ -4,7 +4,7 @@
  * not enabled, an image outside the organization's rules refused before
  * anything is pulled, an allowed one pulled with its registry's
  * credential and started as a plain container on the services network,
- * its address announced to the project's commands (and winning over the
+ * its address announced to the space's commands (and winning over the
  * `.env`), a container that dies at once reported with its last lines,
  * a stop that removes it, and a rule's secret sealed and never echoed.
  */
@@ -451,7 +451,7 @@ describe('start', () => {
     expect(spec.labels['renkei.sandbox.service']).toBe('1');
     expect(spec.labels['renkei.sandbox.name']).toBe('db');
     // The subject is labelled by its hash, never in the clear.
-    expect(spec.labels['renkei.sandbox.subject']).not.toContain('code-project');
+    expect(spec.labels['renkei.sandbox.subject']).not.toContain('code-space');
   });
 
   it('pulls a private registry image with its rule’s credential, never echoing it', async () => {
@@ -546,7 +546,7 @@ describe('start', () => {
   });
 });
 
-describe('a running service and the project’s commands', () => {
+describe('a running service and the space’s commands', () => {
   it('its address and exports are in a command’s environment, over the .env', async () => {
     envStore.listSealedEnv.mockResolvedValue([
       {
@@ -641,7 +641,7 @@ describe('a running service and the project’s commands', () => {
     expect((await post(enabledBase, 'services/stop', { ...TARGET, name: 'db' })).status).toBe(404);
   });
 
-  it('another project never sees it', async () => {
+  it('another space never sees it', async () => {
     await post(enabledBase, 'services/start', { ...TARGET, name: 'db', image: 'postgres' });
     const other = await post(enabledBase, 'services/list', {
       subject: 'code-project:p2',

@@ -23,7 +23,7 @@ export function str(value: unknown): string {
  * The sandbox instance assignment an agent's calls go by. An agent acts
  * as its owner — the owner's scratch space, grants and uid — but its runs
  * are served by an instance of the agent's own choosing, the same one run
- * after run, as a code project's are: a person's agents do not all pile
+ * after run, as a code space's are: a person's agents do not all pile
  * onto the instance their own chats use, and one agent's browser and
  * working files stay where its last run left them.
  */
@@ -32,7 +32,7 @@ export function agentRoute(agentId: string): string {
 }
 
 /**
- * The caller's scratch space: their subject, in the chat or project their
+ * The caller's scratch space: their subject, in the chat or space their
  * token names (migration 169) — routed by the acting agent's assignment
  * when an agent is calling, by the person's own otherwise.
  */

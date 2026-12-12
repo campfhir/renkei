@@ -11,7 +11,7 @@
  *
  * The routes' rules — the switch refused once the chat has a message, and
  * a temporary chat never started in, moved into or switched on in a
- * project — are route tests now (app/api/chat/chats/[chatId]/route.test.ts).
+ * space — are route tests now (app/api/chat/chats/[chatId]/route.test.ts).
  * The tools a temporary chat is offered are lib/chat/temporary.test.ts's.
  *
  * The deletion after a quiet day is the worker's retention sweep

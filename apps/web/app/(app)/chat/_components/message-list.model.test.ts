@@ -381,7 +381,7 @@ describe('a tool call’s line', () => {
     expect(callSubject('chat_task_create', { title: 'Write the notes', detail: 'Long…' })).toBe(
       'Write the notes'
     );
-    expect(callSubject('project_memory_remember', { note: 'Sprints close on Fridays' })).toBe(
+    expect(callSubject('space_memory_remember', { note: 'Sprints close on Fridays' })).toBe(
       'Sprints close on Fridays'
     );
     // Nothing telling in the input: the name alone.
@@ -403,7 +403,7 @@ describe('a tool call’s line', () => {
 
   it('marks memory, recall, renames, git, helper bots and images with their own icons', () => {
     expect(toolIconFor('chat_memory_remember')).toBe('memory');
-    expect(toolIconFor('project_memory_forget')).toBe('memory');
+    expect(toolIconFor('space_memory_forget')).toBe('memory');
     expect(toolIconFor('chat_recall_chats')).toBe('history');
     expect(toolIconFor('chat_rename')).toBe('pencil');
     expect(toolIconFor('chat_compact')).toBe('package');
@@ -520,7 +520,7 @@ describe('a run of work, folded', () => {
       kind: 'summary',
       text: '3 tool calls',
     });
-    const code = segment(messages, results, { codeProject: true });
+    const code = segment(messages, results, { codeSpace: true });
     expect(kinds(code)).toEqual(['work', 'milestone', 'text']);
     const card = code[1];
     if (card.kind !== 'milestone') throw new Error('expected a milestone');

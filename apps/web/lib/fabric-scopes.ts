@@ -1,6 +1,6 @@
 /**
  * The Microsoft Fabric delegated scopes Renkei's Fabric connector uses to
- * READ — changes to Fabric go through a code project's pipeline (pull
+ * READ — changes to Fabric go through a code space's pipeline (pull
  * requests the tools open, deployed by the "Fabric: deploy items" block as
  * its own identity), so no option here writes —
  * grouped checkboxes via ScopePicker, the entra-developer-scopes.ts shape.
@@ -80,7 +80,7 @@ export const FABRIC_SCOPE_OPTIONS: ScopeOption[] = [
     hint:
       'fabric_get_notebook_definition (the notebook as Jupyter .ipynb or Fabric’s git source — ' +
       'Fabric serves definitions as a long-running operation, so this may finish later and ' +
-      'notify the person) and fabric_export_items_preview for notebooks (into a code project as ' +
+      'notify the person) and fabric_export_items_preview for notebooks (into a code space as ' +
       'a pull request). Fabric requires read-and-write permission even to read a definition; ' +
       'Renkei never writes with it — changes go through CI.',
     userHint:

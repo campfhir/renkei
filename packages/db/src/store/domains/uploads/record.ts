@@ -8,7 +8,7 @@ export function uploadFromRow(row: Selectable<Uploads>): UploadRecord {
     ownerSubject: row.owner_subject,
     artifactId: row.artifact_id,
     chatId: row.chat_id,
-    projectId: row.project_id,
+    spaceId: row.space_id,
     mode: row.mode,
     keyKind: row.key_kind,
     blobKey: row.blob_key,

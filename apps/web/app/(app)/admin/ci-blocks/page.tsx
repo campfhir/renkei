@@ -7,7 +7,7 @@ import { buttonClass } from '@renkei/ui';
 
 /**
  * The organization's CI building blocks (lib/ci/blocks.ts): the steps code
- * projects build pipelines from, each written once and rendered for
+ * spaces build pipelines from, each written once and rendered for
  * Bitbucket Pipelines or GitHub Actions. Operators only.
  */
 export default async function AdminCiBlocksPage(): Promise<React.ReactNode> {
@@ -19,7 +19,7 @@ export default async function AdminCiBlocksPage(): Promise<React.ReactNode> {
           <h1 className="mb-1 text-xl font-bold">Building blocks</h1>
           <p className="max-w-2xl text-sm text-gray-600 dark:text-gray-400">
             The steps your organization builds pipelines from. Each block is written once and works
-            on Bitbucket Pipelines and GitHub Actions; code projects assemble them, and the bot uses
+            on Bitbucket Pipelines and GitHub Actions; code spaces assemble them, and the bot uses
             the same catalogue.
           </p>
         </div>

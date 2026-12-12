@@ -1,8 +1,8 @@
 /**
- * The model's hands on a project's artifacts beyond reading one
+ * The model's hands on a space's artifacts beyond reading one
  * (attachment-tools.ts, chat_read_attachment):
  *
- *   - artifact_search: the passages across the project's on-demand
+ *   - artifact_search: the passages across the space's on-demand
  *     artifacts (and the chat's own files) that match a question, so a
  *     48-page guide is consulted, not read end to end. Lexical: each
  *     file's extracted text is cut into windows and scored by the query's
@@ -11,8 +11,8 @@
  *     nothing to be out of date; the org's knowledge index is for
  *     connector content and stays separate.
  *   - artifact_attach: keeps a file of this chat — one the person dropped,
- *     or one a tool wrote — as a project artifact, so every chat in the
- *     project has it from now on.
+ *     or one a tool wrote — as a space artifact, so every chat in the
+ *     space has it from now on.
  *   - artifact_share: lets a person use an artifact the chat's owner owns.
  *   - artifact_rename, artifact_delete: the owner's changes to a file of
  *     this chat, refused while anyone else uses it (artifactDeleteTool).
@@ -25,7 +25,7 @@
 import {
   getAttachmentText,
   listAttachments,
-  listProjectArtifacts,
+  listSpaceArtifacts,
   type AttachmentRow,
   findChatAttachment,
 } from './attachments';
@@ -34,7 +34,7 @@ import { storeDigest } from './artifact-digest';
 import { DIGEST_INPUT_PROPERTIES, parseDigest } from './artifact-digest-input';
 import {
   artifactImpact,
-  attachToProject,
+  attachToSpace,
   deleteArtifact,
   renameArtifact,
   shareArtifact,
@@ -48,7 +48,7 @@ const DEFAULT_HITS = 6;
 const MAX_HITS = 12;
 /**
  * How many files one search opens before the rest are left for a
- * narrower call. A batch dropped into a project can run to hundreds; the
+ * narrower call. A batch dropped into a space can run to hundreds; the
  * model is told how many were not reached, never shown a subset as if
  * it were the whole.
  */
@@ -120,11 +120,11 @@ export function scoreText(
   return kept;
 }
 
-/** The files a search covers: the project's on-demand artifacts, then the chat's own files. */
+/** The files a search covers: the space's on-demand artifacts, then the chat's own files. */
 async function searchableFiles(context: LocalToolContext): Promise<AttachmentRow[]> {
   const own = await listAttachments({ chatId: context.chatId });
-  if (!context.projectId) return own;
-  const held = await listProjectArtifacts(context.projectId);
+  if (!context.spaceId) return own;
+  const held = await listSpaceArtifacts(context.spaceId);
   // "Always" artifacts are in the prompt already; searching them again adds nothing.
   return [
     ...held.filter((row) => row.mode !== 'always'),
@@ -151,7 +151,7 @@ export async function searchArtifacts(
     const cipher =
       row.keyKind === 'chat' && row.keyRef === context.chatId
         ? context.cipher
-        : ((await resolveArtifactAccess(context.subject, row, context.projectId))?.cipher ?? null);
+        : ((await resolveArtifactAccess(context.subject, row, context.spaceId))?.cipher ?? null);
     const text = cipher ? await getAttachmentText(row.id, cipher) : null;
     if (!text || text.startsWith('[content unavailable')) {
       unreadable.push(row.filename);
@@ -176,7 +176,7 @@ export function artifactSearchTool(): LocalTool {
     def: {
       name: 'artifact_search',
       description:
-        "Find the passages in this project's artifacts (and this chat's files) that match a question — manuals, guides, design docs — before reading one in full. Returns the best-matching excerpts with the file and character offset each sits at; read on from an offset with chat_read_attachment.",
+        "Find the passages in this space's artifacts (and this chat's files) that match a question — manuals, guides, design docs — before reading one in full. Returns the best-matching excerpts with the file and character offset each sits at; read on from an offset with chat_read_attachment.",
       inputSchema: {
         type: 'object',
         properties: {
@@ -188,7 +188,7 @@ export function artifactSearchTool(): LocalTool {
             type: 'array',
             items: { type: 'string' },
             description:
-              'Search only these files (ids from the project artifacts list); all by default.',
+              'Search only these files (ids from the space artifacts list); all by default.',
           },
           limit: {
             type: 'integer',
@@ -213,7 +213,7 @@ export function artifactSearchTool(): LocalTool {
         : null;
       const result = await searchArtifacts(context, query, limit, onlyIds);
       if (result.searched === 0) {
-        return textResult('No artifacts with extracted text to search in this project or chat.');
+        return textResult('No artifacts with extracted text to search in this space or chat.');
       }
       const lines = result.passages.map(
         (passage, index) =>
@@ -240,7 +240,7 @@ export function artifactAttachTool(): LocalTool {
     def: {
       name: 'artifact_attach',
       description:
-        "Keep a file of this chat — one the person uploaded, or one you wrote — as an artifact of this project, so every chat in the project can read it from now on. mode 'always' puts its full text in every turn (short guides and conventions); 'on_demand' (the default) leaves it to artifact_search and chat_read_attachment. Do this when the person asks for it.",
+        "Keep a file of this chat — one the person uploaded, or one you wrote — as an artifact of this space, so every chat in the space can read it from now on. mode 'always' puts its full text in every turn (short guides and conventions); 'on_demand' (the default) leaves it to artifact_search and chat_read_attachment. Do this when the person asks for it.",
       inputSchema: {
         type: 'object',
         properties: {
@@ -253,36 +253,36 @@ export function artifactAttachTool(): LocalTool {
     readOnly: false,
     async execute(input, context) {
       if (context.readOnly) return errorResult('Read-only mode: nothing can be attached.');
-      if (!context.projectId) return errorResult('This chat is not in a project.');
+      if (!context.spaceId) return errorResult('This chat is not in a space.');
       const id = typeof input.attachmentId === 'string' ? input.attachmentId : '';
-      const result = await attachToProject({
+      const result = await attachToSpace({
         actorSubject: context.subject,
         artifactId: id,
-        projectId: context.projectId,
+        spaceId: context.spaceId,
         mode: input.mode === 'always' ? 'always' : 'on_demand',
       });
       if (!result.ok) {
         switch (result.err.type) {
           case 'BUDGET':
             return errorResult(
-              "Keeping it in every turn would exceed the project's always-in-context budget; attach it on demand instead."
+              "Keeping it in every turn would exceed the space's always-in-context budget; attach it on demand instead."
             );
           case 'INVALID':
             return errorResult(
               'That file has no extracted text, so it cannot be kept in context; attach it on demand.'
             );
           case 'FORBIDDEN':
-            return errorResult('Only the project’s owner and editors can attach files to it.');
+            return errorResult('Only the space’s owner and editors can attach files to it.');
           case 'CONTENT_KEY':
             return errorResult(
-              'The file could not be re-keyed for the project; its owner has to be signed in.'
+              'The file could not be re-keyed for the space; its owner has to be signed in.'
             );
           default:
             return errorResult('No such file in this chat.');
         }
       }
       return textResult(
-        `Attached to the project (${result.val.mode === 'always' ? 'kept in context every turn' : 'searched and read on demand'}).`
+        `Attached to the space (${result.val.mode === 'always' ? 'kept in context every turn' : 'searched and read on demand'}).`
       );
     },
   };
@@ -293,7 +293,7 @@ export function artifactShareTool(): LocalTool {
     def: {
       name: 'artifact_share',
       description:
-        "Share an artifact this person owns with a colleague, by email: they may then read it and use it in their own projects, not change it. Only when the person asks; find the colleague's email with the directory tools if you have only a name.",
+        "Share an artifact this person owns with a colleague, by email: they may then read it and use it in their own spaces, not change it. Only when the person asks; find the colleague's email with the directory tools if you have only a name.",
       inputSchema: {
         type: 'object',
         properties: {
@@ -330,7 +330,7 @@ export function artifactShareTool(): LocalTool {
         }
       }
       return textResult(
-        `Shared with ${person.displayName ?? email}; they can use it in their own projects.`
+        `Shared with ${person.displayName ?? email}; they can use it in their own spaces.`
       );
     },
   };
@@ -340,7 +340,7 @@ export function artifactShareTool(): LocalTool {
  * artifact_rename and artifact_delete: the owner's two changes to a file of
  * this chat, through the same library calls the Artifacts page makes. The
  * page's delete dialog warns who loses the file and offers a hand-over; a
- * chat cannot hold that conversation, so delete refuses while a project or a
+ * chat cannot hold that conversation, so delete refuses while a space or a
  * colleague still uses the file and says who, and the person finishes it on
  * the Artifacts page. Both are asked of the person first, as any change is.
  */
@@ -349,7 +349,7 @@ export function artifactRenameTool(): LocalTool {
     def: {
       name: 'artifact_rename',
       description:
-        'Rename a file of this chat that this person owns. Its bytes and every project and share stay as they are. Only when the person asks. Name the file by id, or by its current name.',
+        'Rename a file of this chat that this person owns. Its bytes and every space and share stay as they are. Only when the person asks. Name the file by id, or by its current name.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -388,7 +388,7 @@ export function artifactDeleteTool(): LocalTool {
     def: {
       name: 'artifact_delete',
       description:
-        'Delete a file of this chat that this person owns, for everyone. Only when the person asks for it by name. Refused while a project or a colleague still uses the file; then say who, and that the person can hand it over or detach it on the Artifacts page.',
+        'Delete a file of this chat that this person owns, for everyone. Only when the person asks for it by name. Refused while a space or a colleague still uses the file; then say who, and that the person can hand it over or detach it on the Artifacts page.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -408,9 +408,9 @@ export function artifactDeleteTool(): LocalTool {
       });
       if (!row) return errorResult('No such file of yours in this chat; name it by id or name.');
       const impact = await artifactImpact(row);
-      if (impact.projects.length > 0 || impact.sharedWith.length > 0) {
+      if (impact.spaces.length > 0 || impact.sharedWith.length > 0) {
         const users = [
-          ...impact.projects.map((project) => `project ${project.name}`),
+          ...impact.spaces.map((space) => `space ${space.name}`),
           ...impact.sharedWith.map((person) => person.name ?? person.email ?? 'a colleague'),
         ];
         return errorResult(
@@ -468,9 +468,9 @@ export function artifactDescribeTool(): LocalTool {
   };
 }
 
-export function artifactTools(input: { inProject: boolean }): LocalTool[] {
+export function artifactTools(input: { inSpace: boolean }): LocalTool[] {
   const owned = [artifactRenameTool(), artifactDeleteTool()];
-  return input.inProject
+  return input.inSpace
     ? [artifactSearchTool(), artifactAttachTool(), artifactShareTool(), ...owned]
     : [artifactSearchTool(), artifactShareTool(), ...owned];
 }

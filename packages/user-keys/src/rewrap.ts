@@ -2,7 +2,7 @@
  * Rotating an org-level root key (DEPLOYMENT.md, "Rotating
  * TOKEN_ENCRYPTION_KEY"): every value the deployment keys seal — connector
  * secrets, model API keys, OIDC client secrets, the VAPID private key,
- * knowledge chunks, a code project's environment secrets and registry
+ * knowledge chunks, a code space's environment secrets and registry
  * credentials, a remote MCP server's client secret and the delegate's
  * signing key — is re-encrypted under the CURRENT key of its ring. A ring
  * is `<current>,<previous>,...` (`TOKEN_ENCRYPTION_KEYS` and the like,
@@ -123,7 +123,7 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     // Purpose only: the chunk id is assigned after sealing.
     aad: () => aadFor(AAD_PURPOSE.knowledgeChunk),
   },
-  // apps/worker-sandbox/src/env-secrets.ts: a code project's environment values.
+  // apps/worker-sandbox/src/env-secrets.ts: a code space's environment values.
   {
     table: 'sandbox_env_secrets',
     idColumns: ['id'],

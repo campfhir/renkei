@@ -1,7 +1,7 @@
 /**
  * A public preview, by its share link: everything under
  * `/api/code/preview/[token]/` is relayed to the preview the token names
- * — no session, no project in the address. The token is the whole
+ * — no session, no space in the address. The token is the whole
  * secret (32 random bytes, minted when the preview was started public),
  * it stops working the moment the preview is stopped or expires, and the
  * worker answers nothing for one it does not hold. A link is for a

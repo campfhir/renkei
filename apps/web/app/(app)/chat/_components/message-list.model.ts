@@ -391,7 +391,7 @@ export function toolIconFor(name: string): ToolIcon {
   if (name === 'chat_compact') return 'package';
   if (name === TASK_COMPLETE_TOOL) return 'check';
   if (name === CHAT_RENAME_TOOL) return 'pencil';
-  if (name.startsWith('project_memory_') || name.startsWith('chat_memory_')) return 'memory';
+  if (name.startsWith('space_memory_') || name.startsWith('chat_memory_')) return 'memory';
   const git = gitGlyphFor(name);
   if (git) return GIT_ICONS[git];
   if (name === 'code_write_file' || name === 'code_edit_file') return 'diff';
@@ -668,7 +668,7 @@ function firstLine(text: string): string {
 export interface SubagentCardView {
   task: string;
   instructions: string;
-  /** An ordinary chat's sub-agent only ever reads; a code project's says so per task. */
+  /** An ordinary chat's sub-agent only ever reads; a code space's says so per task. */
   readOnly: boolean;
   /** The model the orchestrator picked, when it picked one. */
   model: string;

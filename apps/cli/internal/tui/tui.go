@@ -35,11 +35,11 @@ import (
 // Options is what the screen is started with.
 type Options struct {
 	Chat chat.Client
-	// Root is the project's folder, and Server where Renkei is.
+	// Root is the space's folder, and Server where Renkei is.
 	Root    string
 	Server  string
 	Version string
-	// NewChat starts another chat in the folder's project and answers
+	// NewChat starts another chat in the folder's space and answers
 	// its id; Resume finds one by its resume code.
 	NewChat func(ctx context.Context) (string, error)
 	Resume  func(ctx context.Context, code string) (string, error)

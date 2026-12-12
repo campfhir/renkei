@@ -450,7 +450,7 @@ describe('a first pipeline', () => {
   });
 });
 
-describe('blocks of the project’s own', () => {
+describe('blocks of the space’s own', () => {
   const ownDeploy = {
     key: 'deploy-sync-worker',
     name: 'Deploy sync-worker',
@@ -493,11 +493,11 @@ describe('blocks of the project’s own', () => {
     expect(bad.ok ? [] : bad.errors).toEqual([
       'Bad needs a key: lower case letters, digits and -, starting with a letter.',
       'Half done: The block needs at least one command.',
-      'The project has two blocks keyed deploy-sync-worker.',
+      'The space has two blocks keyed deploy-sync-worker.',
     ]);
   });
 
-  it('render in place of the organization’s, marked as the project’s own, whatever version the step names', () => {
+  it('render in place of the organization’s, marked as the space’s own, whatever version the step names', () => {
     const rendered = renderPipeline(
       {
         ...tailored,
@@ -516,7 +516,7 @@ describe('blocks of the project’s own', () => {
     if (!rendered.ok) throw new Error(rendered.errors.join('\n'));
     expect(rendered.value).toContain('curl -fsS localhost:8080/health');
     expect(rendered.value).toContain(
-      '# block: deploy-sync-worker@v2, this project’s own, target onprem-workers'
+      '# block: deploy-sync-worker@v2, this space’s own, target onprem-workers'
     );
   });
 

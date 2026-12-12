@@ -144,7 +144,7 @@ export function checkInExample(
 }
 
 /**
- * What saving the token for the application sends to the project's
+ * What saving the token for the application sends to the space's
  * variables route: the address as a plain variable and the token as a
  * secret, in the environment's own set.
  */

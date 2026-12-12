@@ -1,5 +1,5 @@
 /**
- * The Code project model section of Preferences (code-model-form.model.ts),
+ * The Code space model section of Preferences (code-model-form.model.ts),
  * as a person using it would describe it.
  */
 
@@ -49,8 +49,8 @@ describe('the picker', () => {
     expect(pickerValue(open('removed'))).toBe('');
   });
 
-  it('says projects come first, what none picked means, and what happens when the model is removed', () => {
-    expect(pickerHint(MODELS)).toMatch(/unless the project names its own/);
+  it('says spaces come first, what none picked means, and what happens when the model is removed', () => {
+    expect(pickerHint(MODELS)).toMatch(/unless the space names its own/);
     expect(pickerHint(MODELS)).toMatch(/your chat model, else the organization default/);
     expect(pickerHint(MODELS)).toMatch(/told what replaced it/);
     expect(pickerHint([HAIKU])).toMatch(/one chat model/);
@@ -67,7 +67,7 @@ describe('saving', () => {
     ).toBe(false);
   });
 
-  it('sends the picked model as the code project model preference, and null for none', () => {
+  it('sends the picked model as the code space model preference, and null for none', () => {
     expect(requestBody(after(open(), { type: 'picked', value: 'opus' }))).toEqual({
       codeModel: { modelId: 'opus' },
     });

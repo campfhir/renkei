@@ -155,7 +155,7 @@ export interface SandboxServerDeps {
   /**
    * The manager over the Docker engine, or null, which answers every
    * service verb 503. A running service's variables join the environment
-   * of every command a project runs (workspace-endpoints.ts).
+   * of every command a space runs (workspace-endpoints.ts).
    */
   services?: ServiceManager | null;
   /** The language server sessions behind `workspaces/lsp/*`; made here when not given (tests script one). */

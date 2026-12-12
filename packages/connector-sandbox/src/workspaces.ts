@@ -1,7 +1,7 @@
 /**
  * Code workspaces — a repository a person cloned into the sandbox so a
  * model can work in it the way a developer would: list and search files,
- * read and edit them, run the project's own commands, commit and push.
+ * read and edit them, run the space's own commands, commit and push.
  * The pure half: bounds, the vocabulary the worker and the web app both
  * speak, and the validators that keep a caller-supplied path, ref, name
  * or command inside the lines. Disk, git and processes are
@@ -23,7 +23,7 @@ import { createHash } from 'node:crypto';
 /** Workspaces one (tenantId, subject) may hold at once. */
 export const WORKSPACE_MAX_PER_SUBJECT = 3;
 
-/** Worktrees one subject may hold at once — one per chat working in a code project, apart from the clones above. */
+/** Worktrees one subject may hold at once — one per chat working in a code space, apart from the clones above. */
 export const WORKTREE_MAX_PER_SUBJECT = 50;
 
 /** A checkout's lifetime since its last use; the worker's sweep removes it after. */
@@ -62,7 +62,7 @@ export const READ_MAX_CHARS = 200_000;
 /** A file the read tool refuses outright — a binary or a bundle is not something to read as text. */
 export const READ_MAX_BYTES = 4 * 1_048_576;
 export const WRITE_MAX_CHARS = 1_000_000;
-/** A file a person uploads into the checkout from the project page, as bytes. */
+/** A file a person uploads into the checkout from the space page, as bytes. */
 export const UPLOAD_MAX_BYTES = 50 * 1_048_576;
 export const FIND_MAX_RESULTS = 500;
 export const GREP_MAX_MATCHES = 200;

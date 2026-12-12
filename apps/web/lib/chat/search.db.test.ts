@@ -64,7 +64,7 @@ maybe('searchChatMessages', () => {
     const newChat = async (title: string) => {
       const id = await store.chats.create({
         ownerSubject: subject,
-        projectId: null,
+        spaceId: null,
         llmModelId: null,
         toolConfig: null,
         thinkingEnabled: false,

@@ -4,7 +4,7 @@
  * The transfers list: the person's stored files on their way somewhere
  * in the background, with how far each has got and pause, resume and
  * cancel. The Artifacts page shows all of them, handed over by the
- * server; a code project's pane shows its own (`source`), read when the
+ * server; a code space's pane shows its own (`source`), read when the
  * pane opens and again each time a turn ends (`refreshKey`), since a
  * chat's tool may have started one. What it shows and what a press does
  * is transfers-panel.model.ts; this holds the reducer, asks the server

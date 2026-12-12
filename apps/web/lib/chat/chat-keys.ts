@@ -5,15 +5,15 @@
  *
  * Three kinds of key, one rule each:
  *
- *   - A CHAT's key, and a PROJECT's key, are resource keys: minted with
+ *   - A CHAT's key, and a SPACE's key, are resource keys: minted with
  *     the resource, held wrapped by each person who may open it. The
  *     OWNER opens with their own wrapping (and a resource from before keys
  *     gets one on the owner's first act, wrapped for everyone it was
  *     already shared with). A NAMED VIEWER (`resource_access_grants`)
  *     opens with the wrapping the share made for them; a wrapping that is
  *     missing while the grant stands is healed on the spot — the grant is
- *     the decision, the wrapping follows it. A PROJECT MEMBER reading a
- *     fellow member's chat, a reader of a PUBLISHED project, and every
+ *     the decision, the wrapping follows it. A SPACE MEMBER reading a
+ *     fellow member's chat, a reader of a PUBLISHED space, and every
  *     process acting while nobody is signed in (a resumed turn, a
  *     worker's note, a sweep) open AS THE OWNER.
  *   - A PERSON's key is theirs alone: their own memory is sealed directly
@@ -30,7 +30,7 @@
  * browser session's delegation while they are signed in, their automation
  * delegation for the chats their agents write into while they are away.
  * A viewer therefore opens a shared chat through their own wrapping first
- * (a sealed box to their public key, or the project key's wrapping of a
+ * (a sealed box to their public key, or the space key's wrapping of a
  * member's chat); only a reader with no wrapping of their own falls back
  * to the owner. When nothing opens, the cipher says why —
  * `unavailableCipher('delegation')` or `('not-enrolled')` — reads as a
@@ -55,7 +55,7 @@ export interface KeyedResource {
   ownerSubject: string;
 }
 
-export type KeyedKind = Extract<ResourceKeyKind, 'chat' | 'chat_project' | 'artifact'>;
+export type KeyedKind = Extract<ResourceKeyKind, 'chat' | 'space' | 'artifact'>;
 
 const ref = (kind: KeyedKind, resourceId: string): ResourceRef => ({
   kind,
@@ -141,20 +141,17 @@ async function ensureKey(
 }
 
 /**
- * A chat's key under its project's (docs/delegate-key-design.md, phase 4):
- * whoever opens the project opens the chat, with no wrapping per member.
- * Done when a chat is created in or moved into a project, as its owner;
+ * A chat's key under its space's (docs/delegate-key-design.md, phase 4):
+ * whoever opens the space opens the chat, with no wrapping per member.
+ * Done when a chat is created in or moved into a space, as its owner;
  * best effort — a member's first read heals a missing one (cipherFor).
  */
-export async function wrapKeyUnderProject(
-  chat: KeyedResource,
-  projectId: string
-): Promise<boolean> {
-  return wrapKeyUnder('chat', chat, ref('chat_project', projectId), chat.ownerSubject);
+export async function wrapKeyUnderSpace(chat: KeyedResource, spaceId: string): Promise<boolean> {
+  return wrapKeyUnder('chat', chat, ref('space', spaceId), chat.ownerSubject);
 }
 
 /**
- * One resource's key under another's — an artifact's under the project
+ * One resource's key under another's — an artifact's under the space
  * (or the chat) that uses it, so whoever opens the parent opens it.
  * Both keys are opened as `bySubject`: the owner, or a person who holds
  * a wrapping of the child (a share) and may open the parent (a member).
@@ -211,7 +208,7 @@ export async function createKey(
 /**
  * The cipher for one person opening one resource, given how access.ts let
  * them in. Owners mint. Everyone else opens through a wrapping of their
- * own first — the share's sealed box, or the project key's wrapping of a
+ * own first — the share's sealed box, or the space key's wrapping of a
  * member's chat — and a wrapping that is missing while the access stands
  * is healed on the spot when the owner's key is delegated: the grant is
  * the decision, the wrapping follows it. Only when nothing of the
@@ -221,8 +218,8 @@ export async function cipherFor(
   kind: KeyedKind,
   resource: KeyedResource,
   viewerSubject: string,
-  via: 'owner' | 'grant' | 'project' | 'chat',
-  /** The project (via 'project') or chat (via 'chat') whose key wraps this one. */
+  via: 'owner' | 'grant' | 'space' | 'chat',
+  /** The space (via 'space') or chat (via 'chat') whose key wraps this one. */
   parentId: string | null = null
 ): Promise<ContentCipher> {
   const target = ref(kind, resource.id);
@@ -241,11 +238,11 @@ export async function cipherFor(
     const minted = await ensureKey(kind, resource);
     if (typeof minted !== 'string') {
       const healed =
-        (via === 'project' || via === 'chat') && parentId
+        (via === 'space' || via === 'chat') && parentId
           ? await keys.wrapResourceKeyUnder(
               target,
               resource.ownerSubject,
-              ref(via === 'project' ? 'chat_project' : 'chat', parentId)
+              ref(via === 'space' ? 'space' : 'chat', parentId)
             )
           : await keys.shareResourceKey(target, resource.ownerSubject, viewerSubject);
       if (healed.ok) {
@@ -280,20 +277,20 @@ export async function chatCipherById(chatId: string): Promise<ContentCipher> {
   return cipherAsOwner('chat', { id: chatId, ownerSubject: chat.ownerSubject });
 }
 
-/** `cipherAsOwner` for a project, by id. */
-export async function projectCipherById(projectId: string): Promise<ContentCipher> {
-  const project = await getDataStore().chatProjects.get(projectId);
-  if (!project) return unavailableCipher('no-key');
-  return cipherAsOwner('chat_project', {
-    id: projectId,
-    ownerSubject: project.ownerSubject,
+/** `cipherAsOwner` for a space, by id. */
+export async function spaceCipherById(spaceId: string): Promise<ContentCipher> {
+  const space = await getDataStore().spaces.get(spaceId);
+  if (!space) return unavailableCipher('no-key');
+  return cipherAsOwner('space', {
+    id: spaceId,
+    ownerSubject: space.ownerSubject,
   });
 }
 
 /**
  * Ciphers for many chats one person may read — the sidebar's set, for
  * search. Each chat is first tried as the viewer (their own chats and
- * the ones shared with them), then as its owner (the project members'
+ * the ones shared with them), then as its owner (the space members'
  * chats). A chat that opens neither way gets an unavailable cipher.
  */
 export async function chatCiphersFor(

@@ -1,5 +1,5 @@
 /**
- * Code-project previews on a host of their own.
+ * Code-space previews on a host of their own.
  *
  * A preview is a repository's or a model's code answering in a browser.
  * Served on the app's origin, its script runs where the app's session is
@@ -15,9 +15,9 @@
  * (app/api/code/preview-host/[[...path]]/route.ts). On the preview host:
  *
  *   /t/<token>/…                               a share link (the token is the secret)
- *   /p/<projectId>/<name>/app/…                a member's preview, first port
- *   /p/<projectId>/<name>/ports/<port>/…       … a named port
- *   /p/<projectId>/c/<chatId>/<name>/app/…     … of a chat's worktree
+ *   /p/<spaceId>/<name>/app/…                a member's preview, first port
+ *   /p/<spaceId>/<name>/ports/<port>/…       … a named port
+ *   /p/<spaceId>/c/<chatId>/<name>/app/…     … of a chat's worktree
  *   /enter?ticket=…&to=…                       the sign-in handoff (below)
  *
  * The app's session cookie does not exist on the preview host, so a member
@@ -26,7 +26,7 @@
  * a member's preview without it redirects to the app's
  * `/api/code/preview-enter` (the app's session is checked there), which
  * redirects back to `/enter` with a ticket that lives a minute and names
- * the subject; `/enter` sets the cookie and goes on to the preview. Project
+ * the subject; `/enter` sets the cookie and goes on to the preview. Space
  * access is checked on every request against that subject, as the app's
  * own routes check it. The cookie is HttpOnly and is neither forwarded to a
  * preview nor settable by one; previews on the one host can otherwise see
@@ -97,7 +97,7 @@ export function previewHostBase(host: string): string {
 // ── layout ──────────────────────────────────────────────────────────────────
 
 export interface MemberPreviewRef {
-  projectId: string;
+  spaceId: string;
   chatId?: string | null;
   name: string;
   /** A named port; absent means the first port's `app/` address. */
@@ -108,7 +108,7 @@ export interface MemberPreviewRef {
 export function hostMemberPath(ref: MemberPreviewRef): string {
   const chat = ref.chatId ? `/c/${ref.chatId}` : '';
   const tail = ref.port ? `ports/${ref.port}` : 'app';
-  return `/p/${ref.projectId}${chat}/${ref.name}/${tail}/`;
+  return `/p/${ref.spaceId}${chat}/${ref.name}/${tail}/`;
 }
 
 /** A share link as the preview host addresses it. */
@@ -121,7 +121,7 @@ export type PreviewHostRoute =
   | { kind: 'token'; token: string; prefix: string; rest: string[] }
   | {
       kind: 'member';
-      projectId: string;
+      spaceId: string;
       chatId: string | null;
       name: string;
       port: string | null;
@@ -144,10 +144,10 @@ export function parsePreviewHostPath(segments: readonly string[]): PreviewHostRo
     return { kind: 'token', token, prefix: hostTokenPath(token), rest };
   }
   if (head !== 'p') return null;
-  const [projectId, ...afterProject] = tail;
-  if (!projectId) return null;
+  const [spaceId, ...afterSpace] = tail;
+  if (!spaceId) return null;
   let chatId: string | null = null;
-  let remaining = afterProject;
+  let remaining = afterSpace;
   if (remaining[0] === 'c') {
     chatId = remaining[1] ?? null;
     if (!chatId) return null;
@@ -158,11 +158,11 @@ export function parsePreviewHostPath(segments: readonly string[]): PreviewHostRo
   if (mode === 'app') {
     return {
       kind: 'member',
-      projectId,
+      spaceId,
       chatId,
       name,
       port: null,
-      prefix: hostMemberPath({ projectId, chatId, name }),
+      prefix: hostMemberPath({ spaceId, chatId, name }),
       rest: afterMode,
     };
   }
@@ -171,11 +171,11 @@ export function parsePreviewHostPath(segments: readonly string[]): PreviewHostRo
     if (!port) return null;
     return {
       kind: 'member',
-      projectId,
+      spaceId,
       chatId,
       name,
       port,
-      prefix: hostMemberPath({ projectId, chatId, name, port }),
+      prefix: hostMemberPath({ spaceId, chatId, name, port }),
       rest,
     };
   }

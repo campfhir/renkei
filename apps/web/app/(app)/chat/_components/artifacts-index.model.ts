@@ -51,7 +51,7 @@ export interface IndexState {
    *  whichever page is showing. */
   picked: readonly LibraryItem[];
   bulk: Bulk | null;
-  /** The detach in flight, as "file:project". */
+  /** The detach in flight, as "file:space". */
   detaching: string | null;
 }
 
@@ -90,13 +90,13 @@ export type IndexAction =
 
 export const filtersOf = (query: LibraryQuery): LibraryFilters => ({
   show: query.show,
-  projectId: query.projectId,
+  spaceId: query.spaceId,
   query: query.query,
 });
 
 /** The filters as one string: what tells the page's own navigation from the back button. */
 export const keyOf = (filters: LibraryFilters): string =>
-  `${filters.show}|${filters.projectId ?? ''}|${filters.query}`;
+  `${filters.show}|${filters.spaceId ?? ''}|${filters.query}`;
 
 export function initialIndex({
   query,
@@ -212,7 +212,7 @@ export function indexReducer(state: IndexState, action: IndexAction): IndexState
 
 /**
  * A filter change starts over at the first page of what it shows. The
- * search box waits for typing to pause; a tab or the project asks at once.
+ * search box waits for typing to pause; a tab or the space asks at once.
  */
 export function filterStep(
   state: IndexState,
@@ -405,9 +405,9 @@ export function rowOrigin(item: Pick<LibraryItem, 'origin' | 'chat' | 'ownerName
   );
 }
 
-/** The projects a wide row names (two at most), and how many more it holds. */
-export function rowProjects<P>(projects: readonly P[]): { named: P[]; more: number } {
-  return { named: projects.slice(0, 2), more: Math.max(0, projects.length - 2) };
+/** The spaces a wide row names (two at most), and how many more it holds. */
+export function rowSpaces<P>(spaces: readonly P[]): { named: P[]; more: number } {
+  return { named: spaces.slice(0, 2), more: Math.max(0, spaces.length - 2) };
 }
 
 /** "generated" or "uploaded", in the details' byline. */
@@ -420,34 +420,34 @@ export function ownerLabel(item: Pick<LibraryItem, 'via' | 'ownerName'>): string
   return item.via === 'owner' ? 'owned by you' : `${item.ownerName ?? 'someone'}’s`;
 }
 
-/** What "Used in" says when no project holds the file. */
+/** What "Used in" says when no space holds the file. */
 export function usedInNowhere(item: Pick<LibraryItem, 'chat'>): string {
   return item.chat
-    ? 'In its chat only; it goes when the chat does unless a project takes it.'
-    : 'Not attached to a project.';
+    ? 'In its chat only; it goes when the chat does unless a space takes it.'
+    : 'Not attached to a space.';
 }
 
-/** Whether "Attach to a project…" is offered: the viewer has a project, and owns or was given the file. */
-export function canAttach(item: Pick<LibraryItem, 'via'>, projectCount: number): boolean {
-  return projectCount > 0 && (item.via === 'owner' || item.via === 'grant');
+/** Whether "Attach to a space…" is offered: the viewer has a space, and owns or was given the file. */
+export function canAttach(item: Pick<LibraryItem, 'via'>, spaceCount: number): boolean {
+  return spaceCount > 0 && (item.via === 'owner' || item.via === 'grant');
 }
 
 /** What the Access section says about who may do what. */
-export function accessLine(item: Pick<LibraryItem, 'via' | 'sharedWith' | 'projects'>): string {
+export function accessLine(item: Pick<LibraryItem, 'via' | 'sharedWith' | 'spaces'>): string {
   if (item.via === 'owner') {
     const shared =
       item.sharedWith > 0
         ? `; shared with ${item.sharedWith} ${item.sharedWith === 1 ? 'person' : 'people'}`
         : '';
-    const projects =
-      item.projects.length > 0
-        ? 'Everyone in the projects above reads it; their owners and editors may detach it.'
+    const spaces =
+      item.spaces.length > 0
+        ? 'Everyone in the spaces above reads it; their owners and editors may detach it.'
         : '';
-    return `You own it${shared}. ${projects}`;
+    return `You own it${shared}. ${spaces}`;
   }
   return item.via === 'grant'
-    ? 'Shared with you: use it in your own projects, read it, copy it. Only its owner changes it.'
-    : 'You read it through a project or chat it is used in.';
+    ? 'Shared with you: use it in your own spaces, read it, copy it. Only its owner changes it.'
+    : 'You read it through a space or chat it is used in.';
 }
 
 export interface Acts {
@@ -478,7 +478,7 @@ export function acts(item: Pick<LibraryItem, 'via'>): Acts {
 
 type Job = Pick<
   BulkJobView,
-  'action' | 'status' | 'projectId' | 'total' | 'answered' | 'pendingIds' | 'failures' | 'lastError'
+  'action' | 'status' | 'spaceId' | 'total' | 'answered' | 'pendingIds' | 'failures' | 'lastError'
 >;
 
 const isLive = (job: Pick<BulkJobView, 'status'>) =>
@@ -503,15 +503,15 @@ export interface JobLine {
 }
 
 /** What a bulk job's line above the list says. */
-export function jobLine(job: Job, projects: readonly { id: string; name: string }[]): JobLine {
-  const project = projects.find((p) => p.id === job.projectId)?.name ?? 'a project';
+export function jobLine(job: Job, spaces: readonly { id: string; name: string }[]): JobLine {
+  const space = spaces.find((p) => p.id === job.spaceId)?.name ?? 'a space';
   if (isLive(job)) {
     const doing =
       job.action === 'delete'
         ? `Deleting ${files(job.total)}`
         : job.action === 'ocr'
           ? `Running OCR on ${files(job.total)}`
-          : `Adding ${files(job.total)} to ${project}`;
+          : `Adding ${files(job.total)} to ${space}`;
     return {
       text: doing,
       progress:
@@ -524,7 +524,7 @@ export function jobLine(job: Job, projects: readonly { id: string; name: string 
     };
   }
   const verb =
-    job.action === 'delete' ? 'deleted' : job.action === 'ocr' ? 'read' : `added to ${project}`;
+    job.action === 'delete' ? 'deleted' : job.action === 'ocr' ? 'read' : `added to ${space}`;
   const failed = job.failures.length;
   const named = job.failures
     .slice(0, FAILURES_NAMED)
@@ -551,11 +551,11 @@ export function jobLine(job: Job, projects: readonly { id: string; name: string 
 export function rowJobStatus(
   id: string,
   jobs: readonly Job[],
-  projects: readonly { id: string; name: string }[]
+  spaces: readonly { id: string; name: string }[]
 ): string | null {
   const job = jobs.find((candidate) => isLive(candidate) && candidate.pendingIds.includes(id));
   if (!job) return null;
   if (job.action === 'delete') return 'Deleting…';
   if (job.action === 'ocr') return 'Waiting for OCR';
-  return `Adding to ${projects.find((p) => p.id === job.projectId)?.name ?? 'a project'}…`;
+  return `Adding to ${spaces.find((p) => p.id === job.spaceId)?.name ?? 'a space'}…`;
 }

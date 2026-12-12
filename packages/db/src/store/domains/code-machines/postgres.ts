@@ -12,7 +12,7 @@ export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
           const row = await trx
             .insertInto('code_machines')
             .values({
-              project_id: input.projectId,
+              space_id: input.spaceId,
               subject: input.subject,
               label: input.label,
               root: input.root,
@@ -23,7 +23,7 @@ export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
               disconnected_at: null,
             })
             .onConflict((oc) =>
-              oc.columns(['project_id', 'subject']).doUpdateSet({
+              oc.columns(['space_id', 'subject']).doUpdateSet({
                 label: input.label,
                 root: input.root,
                 connection: input.connection,
@@ -70,22 +70,22 @@ export function postgresCodeMachines(db: () => Kysely<DB>): CodeMachineStore {
           }
         });
     },
-    async getForProject(projectId, subject, since) {
+    async getForSpace(spaceId, subject, since) {
       const row = await db()
         .selectFrom('code_machines')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('subject', '=', subject)
         .where('seen_at', '>=', since)
         .where('disconnected_at', 'is', null)
         .executeTakeFirst();
       return row ? codeMachineFromRow(row) : null;
     },
-    async getLastForProject(projectId, subject) {
+    async getLastForSpace(spaceId, subject) {
       const row = await db()
         .selectFrom('code_machines')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('subject', '=', subject)
         .executeTakeFirst();
       return row ? codeMachineFromRow(row) : null;

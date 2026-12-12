@@ -11,7 +11,7 @@ import { getDataStore } from '@renkei/db';
 import { validateWorkspacePath } from '@renkei/connector-sandbox';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { getAttachment } from '@/lib/chat/attachments';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { whoIs } from '@/lib/log-actor';
 import { readableByteSize } from '@/lib/byte-size';
 import { startWorkspaceTransfer } from '@/lib/transfers/transfers';
@@ -24,7 +24,7 @@ export function transferTools(binding: { ref: { id: string } }): LocalTool[] {
       def: {
         name: 'code_add_chat_file',
         description:
-          'Put a file attached to this chat or its project into the checkout at a path, by ' +
+          'Put a file attached to this chat or its space into the checkout at a path, by ' +
           'attachment id — for a file of any size, including ones too large to read ' +
           '(an archive, a data set). The copy runs in the background and this answers at once: ' +
           'the chat gets a note when the file is there, and the person can pause or cancel it. ' +
@@ -46,26 +46,26 @@ export function transferTools(binding: { ref: { id: string } }): LocalTool[] {
       },
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
-        if (!context.projectId) return errorResult('This chat has no code project.');
+        if (!context.spaceId) return errorResult('This chat has no code space.');
         const path = validateWorkspacePath(str(input.path), { forWrite: true });
         if (!path.ok || !path.path) {
           return errorResult(path.ok ? 'Say where the file goes.' : path.message);
         }
-        // The chat's own file, or one its project holds; anything else is "not found".
+        // The chat's own file, or one its space holds; anything else is "not found".
         const row = await getAttachment(str(input.attachmentId));
         const held =
           row &&
           (row.chatId === context.chatId ||
-            (await getDataStore().artifacts.getForProject(context.projectId, row.id)) !== null);
-        if (!row || !held) return errorResult('No such attachment in this chat or its project.');
-        const project = await getProjectRow(context.projectId);
-        if (!project) return errorResult('This chat has no code project.');
+            (await getDataStore().artifacts.getForSpace(context.spaceId, row.id)) !== null);
+        if (!row || !held) return errorResult('No such attachment in this chat or its space.');
+        const space = await getSpaceRow(context.spaceId);
+        if (!space) return errorResult('This chat has no code space.');
         const started = await startWorkspaceTransfer(
           context.actor ?? (await whoIs(context.subject)),
           {
             artifactId: row.id,
-            projectId: project.id,
-            projectName: project.name,
+            spaceId: space.id,
+            spaceName: space.name,
             workspaceId: binding.ref.id,
             path: path.path,
             chatId: context.chatId,

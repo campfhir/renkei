@@ -2,7 +2,7 @@
 
 import { Icon, ICONS } from '@/components/icons';
 import Link from 'next/link';
-import type { ProjectListItem } from '@/lib/chat/sidebar';
+import type { SpaceListItem } from '@/lib/chat/sidebar';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { DataFrame, DataTable, Pager, Th } from '@/components/data-table';
 import {
@@ -16,15 +16,15 @@ import CodeSearch from './code-search';
 import { buttonClass } from '@renkei/ui';
 
 export default function CodeIndex({
-  projects,
+  spaces,
   query,
   view,
   enabled,
   canCreate,
   accessNotice,
 }: {
-  /** Every project the person can open (what the search and pages slice). */
-  projects: ProjectListItem[];
+  /** Every space the person can open (what the search and pages slice). */
+  spaces: SpaceListItem[];
   query: CodeIndexQuery;
   view: CodeIndexView;
   /** The deployment runs code workspaces; without them nothing here can be made. */
@@ -41,13 +41,13 @@ export default function CodeIndex({
         <h1 className="flex-1 text-sm font-semibold">Code</h1>
         {enabled && canCreate ? (
           <Link href={`/code/new`} className={buttonClass()} {...newAnchor}>
-            New code project
+            New code space
           </Link>
         ) : null}
       </header>
       <div className="mx-auto max-w-3xl space-y-6 p-4">
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          A code project is a repository from Bitbucket or GitHub, cloned into the sandbox, with the
+          A code space is a repository from Bitbucket or GitHub, cloned into the sandbox, with the
           environment its commands need. Chats inside it can read and change the code, run the
           project’s own tests and builds, commit, and push a branch for a pull request — with Jira
           and your other connectors beside them.
@@ -66,22 +66,22 @@ export default function CodeIndex({
             <Link href={`/connectors`} className="underline">
               Open Connectors
             </Link>
-            . A code project clones, pushes and opens pull requests with your own access on the
+            . A code space clones, pushes and opens pull requests with your own access on the
             repository’s host.
           </p>
         ) : null}
-        {projects.length > 0 ? <CodeSearch initialQ={query.q} /> : null}
-        <ProjectTable
+        {spaces.length > 0 ? <CodeSearch initialQ={query.q} /> : null}
+        <SpaceTable
           title="Mine"
-          label="Code projects"
+          label="Code spaces"
           group={view.mine}
           showOwner={false}
-          empty="You have no code projects yet."
+          empty="You have no code spaces yet."
           hrefFor={(page) => codeIndexHref({ ...query, page })}
         />
-        <ProjectTable
+        <SpaceTable
           title="Shared with me"
-          label="Shared code projects"
+          label="Shared code spaces"
           group={view.shared}
           showOwner
           empty="Nothing has been shared with you."
@@ -92,8 +92,8 @@ export default function CodeIndex({
   );
 }
 
-/** One table of projects with its own pager: mine, or the ones shared with me (with their owner). */
-function ProjectTable({
+/** One table of spaces with its own pager: mine, or the ones shared with me (with their owner). */
+function SpaceTable({
   title,
   label,
   group,
@@ -122,7 +122,7 @@ function ProjectTable({
         empty={
           group.empty ? (
             <p className="p-4 text-sm text-gray-500">
-              {group.empty === 'no-match' ? 'No projects match your search.' : empty}
+              {group.empty === 'no-match' ? 'No spaces match your search.' : empty}
             </p>
           ) : undefined
         }
@@ -130,21 +130,21 @@ function ProjectTable({
           <DataTable
             head={
               <>
-                <Th className={showOwner ? 'w-[40%]' : 'w-[55%]'}>Project</Th>
+                <Th className={showOwner ? 'w-[40%]' : 'w-[55%]'}>Space</Th>
                 <Th>Repository</Th>
                 {showOwner ? <Th className="w-[20%]">Owner</Th> : null}
               </>
             }
           >
-            {paging.rows.map((project) => (
-              <Row key={project.id} project={project} showOwner={showOwner} />
+            {paging.rows.map((space) => (
+              <Row key={space.id} space={space} showOwner={showOwner} />
             ))}
           </DataTable>
         }
         cards={
           <>
-            {paging.rows.map((project) => (
-              <Card key={project.id} project={project} showOwner={showOwner} />
+            {paging.rows.map((space) => (
+              <Card key={space.id} space={space} showOwner={showOwner} />
             ))}
           </>
         }
@@ -152,7 +152,7 @@ function ProjectTable({
           paging.range ? (
             <Pager
               label={`${label} pages`}
-              range={`Projects ${paging.range}`}
+              range={`Spaces ${paging.range}`}
               previousHref={paging.hasPrevious ? hrefFor(paging.page - 1) : null}
               nextHref={paging.hasNext ? hrefFor(paging.page + 1) : null}
             />
@@ -176,78 +176,78 @@ const CARD_HEIGHT = 'h-[5.75rem]';
 const MINE_BODY = 'h-[31.75rem] sm:h-[19.6rem]';
 const SHARED_BODY = 'h-[19.25rem] sm:h-[12.6rem]';
 
-/** One project as a table row: from the `sm` breakpoint up. */
-function Row({ project, showOwner }: { project: ProjectListItem; showOwner: boolean }) {
+/** One space as a table row: from the `sm` breakpoint up. */
+function Row({ space, showOwner }: { space: SpaceListItem; showOwner: boolean }) {
   return (
     <tr className={`${ROW_HEIGHT} border-t border-gray-100 dark:border-gray-800`}>
       <td className="px-3 align-middle">
         <Link
-          href={`/code/${project.id}`}
-          title={project.name}
+          href={`/code/${space.id}`}
+          title={space.name}
           className="block truncate font-medium text-gray-900 hover:text-blue-700 hover:underline dark:text-gray-100 dark:hover:text-blue-400"
         >
-          {project.name}
+          {space.name}
         </Link>
-        {project.description ? (
+        {space.description ? (
           <span
-            title={project.description}
+            title={space.description}
             className="block truncate text-xs text-gray-600 dark:text-gray-400"
           >
-            {project.description}
+            {space.description}
           </span>
         ) : null}
       </td>
       <td className="truncate px-3 align-middle font-mono text-xs text-gray-600 dark:text-gray-400">
-        {project.local ? (
+        {space.local ? (
           <span className="inline-flex items-center gap-1.5 font-sans">
             <Icon path={ICONS.computer} className="h-4 w-4 shrink-0" />
             On your machine
           </span>
         ) : (
-          (project.repoFullName ?? '—')
+          (space.repoFullName ?? '—')
         )}
       </td>
       {showOwner ? (
         <td className="truncate px-3 align-middle text-gray-600 dark:text-gray-400">
-          {ownerLabel(project)}
+          {ownerLabel(space)}
         </td>
       ) : null}
     </tr>
   );
 }
 
-/** One project as a card, on a phone: the whole card is the link. */
-function Card({ project, showOwner }: { project: ProjectListItem; showOwner: boolean }) {
+/** One space as a card, on a phone: the whole card is the link. */
+function Card({ space, showOwner }: { space: SpaceListItem; showOwner: boolean }) {
   return (
     <li className={CARD_HEIGHT}>
       <Link
-        href={`/code/${project.id}`}
-        title={project.name}
+        href={`/code/${space.id}`}
+        title={space.name}
         className="flex h-full flex-col justify-center gap-0.5 rounded-lg border border-gray-200 px-3 hover:border-blue-400 dark:border-gray-800"
       >
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate font-medium text-gray-900 dark:text-gray-100">
-            {project.name}
+            {space.name}
           </span>
           {showOwner ? (
             <span className="ml-auto shrink-0 text-xs text-gray-500 dark:text-gray-400">
-              {ownerLabel(project)}
+              {ownerLabel(space)}
             </span>
           ) : null}
         </span>
-        {project.local ? (
+        {space.local ? (
           <span className="flex items-center gap-1.5 text-xs text-gray-500">
             <Icon path={ICONS.computer} className="h-4 w-4 shrink-0" />
             On your machine
           </span>
         ) : (
           <span className="truncate font-mono text-xs text-gray-500">
-            {project.repoFullName ?? ''}
+            {space.repoFullName ?? ''}
           </span>
         )}
-        {project.description ? (
+        {space.description ? (
           <span className="truncate text-xs text-gray-600 dark:text-gray-400">
-            {project.description}
+            {space.description}
           </span>
         ) : null}
       </Link>

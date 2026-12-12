@@ -6,7 +6,7 @@ const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
 const SANDBOX = {
   ann: '00000000-0000-4000-8000-000000000011',
   agent: '00000000-0000-4000-8000-000000000012',
-  project: '00000000-0000-4000-8000-000000000013',
+  space: '00000000-0000-4000-8000-000000000013',
   next: '00000000-0000-4000-8000-000000000014',
 };
 
@@ -28,7 +28,7 @@ const fixture = {
     },
     {
       route_key: 'code-project:p1',
-      sandbox_id: SANDBOX.project,
+      sandbox_id: SANDBOX.space,
       blob_key: 'sandbox-archives/c/three.tar.zst',
       size_bytes: '0',
       created_at: at(10),

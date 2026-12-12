@@ -7,14 +7,14 @@
  *   - the picker — what a search keeps, what the arrow keys and Enter act
  *     on, when a pick closes the menu, where the menu sits and how tall it
  *     may be — is chat/_components/model-select.model.test.ts;
- *   - which model a new chat starts on (its project's, else in a code
- *     project its owner's preferred code project model, else its owner's
+ *   - which model a new chat starts on (its space's, else in a code
+ *     space its owner's preferred code space model, else its owner's
  *     preferred chat model, else the organization default; a pick no
  *     longer on offer passed over) is lib/chat/preferred-model.test.ts,
  *     and the pickers that set them are
  *     preferences/chat-model-form.model.test.ts,
  *     preferences/code-model-form.model.test.ts and
- *     chat/_components/project-model.model.test.ts;
+ *     chat/_components/space-model.model.test.ts;
  *   - the removal dialog's wording, options and request are
  *     admin/llm-models/model-forms.model.test.ts; what the server moves,
  *     refuses and writes to each person is
@@ -23,7 +23,7 @@
  *
  * What stays is what only a browser shows: the menu inside a phone's
  * screen with its list scrolling in it, a searched pick reaching the
- * server, a saved preference and a project's model on the next chat's
+ * server, a saved preference and a space's model on the next chat's
  * composer, and the removal end to end — the dialog, the delete, the
  * note on the other person's Notifications page.
  *
@@ -39,7 +39,7 @@ import { addStubModel, removeModel } from './support/stub-model';
 import {
   connectBitbucket,
   createChat,
-  createCodeProject,
+  createCodeSpace,
   prepareCodeHost,
 } from './support/code-host';
 
@@ -134,12 +134,12 @@ test('chat: the model picker searches a long roster and stays inside a phone scr
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test('chat: a new chat starts on the preferred model, and on its project’s own first', async ({
+test('chat: a new chat starts on the preferred model, and on its space’s own first', async ({
   page,
   person: _person,
 }) => {
   const preferred = await addModel(page, 'Preferred');
-  const projects = await addModel(page, 'Projects');
+  const spaces = await addModel(page, 'Spaces');
 
   // Preferences: pick the model new chats start on.
   await page.goto('/preferences/models');
@@ -152,33 +152,32 @@ test('chat: a new chat starts on the preferred model, and on its project’s own
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}/);
   await expect(modelButton(page)).toContainText(preferred.label);
 
-  // A project with no model of its own: its chats take the preference.
-  const created = await page.request.post('/api/chat/projects', {
-    data: { name: `Model project ${tag}` },
+  // A space with no model of its own: its chats take the preference.
+  const created = await page.request.post('/api/spaces', {
+    data: { name: `Model space ${tag}` },
   });
   expect(created.status()).toBe(201);
-  const { projectId } = await created.json();
-  await page.goto(`/chat/new?project=${projectId}`);
+  const { spaceId } = await created.json();
+  await page.goto(`/chat/new?space=${spaceId}`);
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}/);
   await expect(modelButton(page)).toContainText(preferred.label);
 
-  // Give the project its own model: its next chat starts on that one.
-  await page.goto(`/chat/projects/${projectId}?tab=settings`);
-  const picker = page.getByLabel('Model — what new chats in this project start on');
+  // Give the space its own model: its next chat starts on that one.
+  await page.goto(`/spaces/${spaceId}?tab=settings`);
+  const picker = page.getByLabel('Model — what new chats in this space start on');
   const patched = page.waitForResponse(
     (response) =>
-      response.url().endsWith(`/api/chat/projects/${projectId}`) &&
-      response.request().method() === 'PATCH'
+      response.url().endsWith(`/api/spaces/${spaceId}`) && response.request().method() === 'PATCH'
   );
-  await picker.selectOption(projects.id);
+  await picker.selectOption(spaces.id);
   expect((await patched).ok()).toBe(true);
   await expect(picker).toBeEnabled();
   await page.getByRole('main').getByRole('link', { name: 'New chat', exact: true }).click();
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}/);
-  await expect(modelButton(page)).toContainText(projects.label);
+  await expect(modelButton(page)).toContainText(spaces.label);
 });
 
-test('code: a new chat in a code project starts on the preferred code project model', async ({
+test('code: a new chat in a code space starts on the preferred code space model', async ({
   page,
   request,
   person: _person,
@@ -187,8 +186,8 @@ test('code: a new chat in a code project starts on the preferred code project mo
   const code = await addModel(page, 'Code');
   await prepareCodeHost(request);
   await connectBitbucket(page);
-  const projectId = await createCodeProject(page.request, {
-    name: `Model code project ${tag}`,
+  const spaceId = await createCodeSpace(page.request, {
+    name: `Model code space ${tag}`,
     repository: `acme/model-${tag}`,
     branch: 'main',
   });
@@ -197,14 +196,14 @@ test('code: a new chat in a code project starts on the preferred code project mo
   });
   expect(preferring.ok(), await preferring.text()).toBe(true);
 
-  // With no code project model picked, a code chat takes the chat model.
-  await page.goto(`/chat/${await createChat(page.request, { projectId })}`);
+  // With no code space model picked, a code chat takes the chat model.
+  await page.goto(`/chat/${await createChat(page.request, { spaceId })}`);
   await expect(modelButton(page)).toContainText(chats.label);
 
-  // Preferences › Code projects: "same as my chat model" names it; pick another.
+  // Preferences › Code spaces: "same as my chat model" names it; pick another.
   await page.goto('/preferences/code');
-  const section = page.getByRole('region', { name: 'Code project model' });
-  const picker = section.getByLabel('Preferred code project model');
+  const section = page.getByRole('region', { name: 'Code space model' });
+  const picker = section.getByLabel('Preferred code space model');
   await expect(picker.locator('option').first()).toHaveText(
     `Same as my chat model (${chats.label})`
   );
@@ -217,8 +216,8 @@ test('code: a new chat in a code project starts on the preferred code project mo
   expect((await saved).request().postDataJSON()).toEqual({ codeModel: { modelId: code.id } });
   await expect(section.getByText('Saved.')).toBeVisible();
 
-  // The next chat in the code project starts on it; a chat outside one does not.
-  await page.goto(`/chat/${await createChat(page.request, { projectId })}`);
+  // The next chat in the code space starts on it; a chat outside one does not.
+  await page.goto(`/chat/${await createChat(page.request, { spaceId })}`);
   await expect(modelButton(page)).toContainText(code.label);
   await page.goto('/chat/new');
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}/);

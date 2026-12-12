@@ -1,6 +1,6 @@
 /**
- * Organization-wide utilization: tokens by surface (chat, chat projects,
- * code projects, agents) and by model, how much of the org is actually
+ * Organization-wide utilization: tokens by surface (chat, chat spaces,
+ * code spaces, agents) and by model, how much of the org is actually
  * using it, and the leaderboards an operator needs — who spends the most,
  * which agents cost the most, and which agents get the most tool-call
  * work done per token. The tenant-wide counterpart to
@@ -17,10 +17,10 @@
  *
  * The one thing `llm_calls` (085) cannot say on its own is which CHAT a
  * `purpose = 'chat'` row belongs to — that ledger carries no chat id, only
- * a subject. So the chat/chat-project/code-project split is read instead
+ * a subject. So the chat/space/code-space split is read instead
  * from `chat_turns` (092), which already carries `input_tokens` and
- * `output_tokens` per turn and links back through `chats.project_id` to a
- * `chat_projects.kind`. Both ledgers are written from the same accumulated
+ * `output_tokens` per turn and links back through `chats.space_id` to a
+ * `spaces.kind`. Both ledgers are written from the same accumulated
  * totals at the end of a turn (`turn-runner.ts`), so they agree; only the
  * grouping differs.
  */
@@ -43,7 +43,7 @@ import type {
  * (packages/db/src/store/domains/usage/types.ts):
  *
  *   - OrgTokenTotals: every kind of spend the org has — chat, chat
- *     projects, code projects, agents, images (only models that report
+ *     spaces, code spaces, agents, images (only models that report
  *     tokens count: gpt-image does, FLUX does not) and documents (summaries
  *     and picture descriptions; OCR bills pages, counted on the Documents
  *     card instead);
@@ -66,7 +66,7 @@ export type {
 
 /**
  * Token totals by surface — org-wide when `ownerSubject` is null, or
- * narrowed to one person's own chats, projects and agents when it isn't.
+ * narrowed to one person's own chats, spaces and agents when it isn't.
  */
 export async function getSurfaceTokenTotals(
   window: UsageWindow,
@@ -109,7 +109,7 @@ export async function getOrgDailySeries(
 export interface TopUserRow {
   subject: string;
   label: string;
-  /** Tokens across the person's own chats, chat projects and code projects. */
+  /** Tokens across the person's own chats, chat spaces and code spaces. */
   chatTokens: number;
   /** Tokens across the agents this person owns — separate, foldable into the rank on request. */
   agentTokens: number;
@@ -134,8 +134,8 @@ export function labelOf(labels: Map<string, string>, subject: string): string {
 }
 
 /**
- * People ranked by how much they've spent — chat, chat-project and
- * code-project tokens by default, with agent spend folded into the same
+ * People ranked by how much they've spent — chat, space and
+ * code-space tokens by default, with agent spend folded into the same
  * rank when `includeAgents` is set. Both figures are always returned so a
  * UI can show the split even while ranking on the combined total. With no
  * `limit` every spender comes back, ranked, so a caller can find where

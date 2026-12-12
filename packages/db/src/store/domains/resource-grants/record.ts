@@ -18,11 +18,11 @@ export function grantFromRow(row: Selectable<ResourceAccessGrants>): ResourceGra
 /** The table a resource of this kind lives in. */
 export function tableOfKind(
   kind: GrantResourceKind
-): 'chats' | 'chat_projects' | 'artifacts' | 'prompt_libraries' {
+): 'chats' | 'spaces' | 'artifacts' | 'prompt_libraries' {
   return kind === 'chat'
     ? 'chats'
-    : kind === 'chat_project'
-      ? 'chat_projects'
+    : kind === 'space'
+      ? 'spaces'
       : kind === 'artifact'
         ? 'artifacts'
         : 'prompt_libraries';

@@ -137,7 +137,7 @@ export default function BlocksList() {
       )}
       <p className="text-xs text-gray-500">
         Changing a block publishes a new version. Pipelines keep the version they were built with
-        until someone updates them from the code project.
+        until someone updates them from the code space.
       </p>
     </div>
   );

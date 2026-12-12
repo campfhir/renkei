@@ -1,16 +1,16 @@
 /**
  * The chat's own tools, chosen per turn from what the chat has: reading
  * and staging its attachments, writing a file for the person to keep,
- * remembering things for its project or (outside a project) for the
+ * remembering things for its space or (outside a space) for the
  * person across every chat they own, recalling their other chats,
  * showing a mockup inline (mockup-tools.ts), settling its preview cards
  * on the person's word (widget-state-tools.ts),
  * acting in Renkei itself for the person (platform-tools/: links, usage,
- * preferences, projects, prompt libraries),
+ * preferences, spaces, prompt libraries),
  * and compacting its own history (chat_compact, offered unconditionally —
- * see below). Each of the others is registered only when it can do something — no project, no
- * project memory tools; a chat in a project, no personal memory or recall
- * tools either, since a project is self-contained and does not reach
+ * see below). Each of the others is registered only when it can do something — no space, no
+ * space memory tools; a chat in a space, no personal memory or recall
+ * tools either, since a space is self-contained and does not reach
  * outside itself; no attachments, no attachment tools; no file store, no
  * writing; no chart renderer, no charts; no sandbox in the toolset, no
  * doors to it (sandbox-file-tools.ts) — so the model is never offered a
@@ -48,26 +48,26 @@ export async function chatLocalTools(
   filesAllowed: boolean
 ): Promise<LocalTool[]> {
   // chat_compact acts on the chat's own stored messages, never an
-  // organization system, so every chat gets it — no project or
+  // organization system, so every chat gets it — no space or
   // read-only gate, unlike the tools below.
   const tools: LocalTool[] = [...compactionTools(), chatRenameTool()];
   // A mockup is drawn from the call's own input and needs no store, no
-  // worker and no project — every chat, a code project's included, can
+  // worker and no space — every chat, a code space's included, can
   // show one (mockup-tools.ts).
   tools.push(...mockupTools());
   // A form of questions drawn in the thread, answered as the person's next
   // message (ask-form-tool.ts): asking changes nothing, so every chat has it.
   tools.push(...askFormTools());
-  // A file of the chat's own, or one its project holds.
+  // A file of the chat's own, or one its space holds.
   const hasFiles =
     (await getDataStore().artifacts.listByChat(context.chatId)).length > 0 ||
-    (context.projectId !== null &&
-      (await getDataStore().artifacts.listForProject(context.projectId)).length > 0);
+    (context.spaceId !== null &&
+      (await getDataStore().artifacts.listForSpace(context.spaceId)).length > 0);
   if (hasFiles) {
     tools.push(...attachmentTools());
-    // Searching across them, keeping one for the project, sharing one
+    // Searching across them, keeping one for the space, sharing one
     // (artifact-tools.ts) — the same acts the Artifacts pages offer.
-    tools.push(...artifactTools({ inProject: context.projectId !== null }));
+    tools.push(...artifactTools({ inSpace: context.spaceId !== null }));
   }
   // A summary and keywords for a file of this chat that got none as it
   // was written: offered wherever a file can be here, now or by the end
@@ -113,12 +113,12 @@ export async function chatLocalTools(
   // recall the person's other chats either (temporary.ts).
   if (context.temporary) {
     // Nothing of memory.
-  } else if (context.projectId) {
+  } else if (context.spaceId) {
     if (!context.readOnly) tools.push(...memoryTools());
   } else if (!context.readOnly) {
     tools.push(...userMemoryTools());
   }
-  // Recall sees the project's own chats in a project, the person's own
+  // Recall sees the space's own chats in a space, the person's own
   // outside one — the tool decides from the context (recall-tools.ts).
   if (!context.temporary) tools.push(...recallTools());
   // The preview cards' state (widget-state-tools.ts): listing is always
@@ -126,7 +126,7 @@ export async function chatLocalTools(
   // chat's own decision row — the tool refuses under read-only itself.
   tools.push(...widgetStateTools());
   // Renkei itself (platform-tools/): links into the app, the person's usage
-  // and preferences up front; projects, prompt libraries and the
+  // and preferences up front; spaces, prompt libraries and the
   // organization's usage behind find_tools. Every chat has them.
   tools.push(...(await platformTools(context)));
   return tools;

@@ -55,7 +55,7 @@ export async function POST(
     actorSubject: access.subject,
     action: 'code.size_request_decided',
     targetKind: 'code_project',
-    targetLabel: outcome.request.projectName,
+    targetLabel: outcome.request.spaceName,
     details: {
       decision,
       requestedBytes: outcome.request.requestedBytes,

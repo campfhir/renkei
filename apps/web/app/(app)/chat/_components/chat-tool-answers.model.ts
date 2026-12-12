@@ -3,13 +3,13 @@
  * something has been decided for in this chat, one row each, saying the
  * decision that applies and which layer made it — the same rule a turn
  * follows (lib/chat/tool-decision.ts): blocked here or always, locked by
- * the organization, this chat's Ask or Allow, the project's Ask or Allow,
+ * the organization, this chat's Ask or Allow, the space's Ask or Allow,
  * the person's always-allow for this kind of chat. A tool nothing decides
  * is not listed: an act tool asks, a read tool runs.
  *
  * Each row's tag explains itself in a tip floating beside it (hover, or
  * press to pin). Reset takes back a decision this chat or the person made
- * (the project's are changed in the project's settings, the
+ * (the space's are changed in the space's settings, the
  * organization's on Settings). "Set a tool" is a small dialog of its own:
  * pick a tool, choose this chat (Allow an act tool, make a read tool Ask,
  * or Block) or every chat of this kind (Allow or Block), Save — the tool
@@ -26,7 +26,7 @@ import { toolLabel } from './message-list.model';
 export interface ToolLayerLists {
   kind: ChatSessionKind;
   chat: { allow: string[]; deny: string[]; ask: string[] };
-  project: { name: string; allow: string[]; ask: string[] } | null;
+  space: { name: string; allow: string[]; ask: string[] } | null;
   always: { allow: string[]; deny: string[] };
   locked: string[];
   tools: ActToolGroup[];
@@ -123,21 +123,21 @@ function groupsOf(raw: unknown): ActToolGroup[] {
 
 function read(raw: unknown): ToolLayerLists {
   const kind = field(raw, 'kind');
-  const project = field(raw, 'project');
-  const projectName = field(project, 'name');
+  const space = field(raw, 'space');
+  const spaceName = field(space, 'name');
   return {
-    kind: kind === 'project' || kind === 'code' ? kind : 'chat',
+    kind: kind === 'space' || kind === 'code' ? kind : 'chat',
     chat: {
       allow: listOf(field(field(raw, 'chat'), 'allow')),
       deny: listOf(field(field(raw, 'chat'), 'deny')),
       ask: listOf(field(field(raw, 'chat'), 'ask')),
     },
-    project:
-      typeof projectName === 'string'
+    space:
+      typeof spaceName === 'string'
         ? {
-            name: projectName,
-            allow: listOf(field(project, 'allow')),
-            ask: listOf(field(project, 'ask')),
+            name: spaceName,
+            allow: listOf(field(space, 'allow')),
+            ask: listOf(field(space, 'ask')),
           }
         : null,
     always: {
@@ -197,8 +197,8 @@ export function layersOf(lists: ToolLayerLists): ToolLayers {
   return {
     locked: new Set(lists.locked),
     user: { allow: new Set(lists.always.allow), deny: new Set(lists.always.deny) },
-    project: lists.project
-      ? { allow: new Set(lists.project.allow), ask: new Set(lists.project.ask) }
+    space: lists.space
+      ? { allow: new Set(lists.space.allow), ask: new Set(lists.space.ask) }
       : null,
     session: {
       allow: new Set(lists.chat.allow),
@@ -214,10 +214,10 @@ export type TagTone = 'blocked' | 'asks' | 'allowed';
 
 /** What "always" reaches from this kind of chat. */
 export function kindPhrase(kind: ChatSessionKind): string {
-  return kind === 'project'
-    ? 'every chat in a chat project'
+  return kind === 'space'
+    ? 'every chat in a chat space'
     : kind === 'code'
-      ? 'every code project chat'
+      ? 'every code space chat'
       : 'every chat';
 }
 
@@ -225,10 +225,10 @@ export function kindPhrase(kind: ChatSessionKind): string {
 export function tagFor(
   by: Exclude<DecidedBy, 'default'>,
   kind: ChatSessionKind,
-  projectName: string | null
+  spaceName: string | null
 ): { text: string; glyph: TagGlyph; tone: TagTone; meaning: string } {
   const every = kindPhrase(kind);
-  const project = projectName ? `“${projectName}”` : 'The project';
+  const space = spaceName ? `“${spaceName}”` : 'The space';
   switch (by) {
     case 'blocked-here':
       return {
@@ -266,19 +266,19 @@ export function tagFor(
         tone: 'allowed',
         meaning: 'In this chat the model calls it without waiting for you to allow it.',
       };
-    case 'project-ask':
+    case 'space-ask':
       return {
-        text: 'Project asks',
+        text: 'Space asks',
         glyph: 'question',
         tone: 'asks',
-        meaning: `${project} makes it wait for you before it runs in its chats. This chat can still block it.`,
+        meaning: `${space} makes it wait for you before it runs in its chats. This chat can still block it.`,
       };
-    case 'project-allow':
+    case 'space-allow':
       return {
-        text: 'Project allows',
+        text: 'Space allows',
         glyph: 'check',
         tone: 'allowed',
-        meaning: `${project} lets it run without asking in its chats. This chat can still make it ask, or block it.`,
+        meaning: `${space} lets it run without asking in its chats. This chat can still make it ask, or block it.`,
       };
     case 'always-allowed':
       return {
@@ -323,9 +323,9 @@ const ORDER: Exclude<DecidedBy, 'default'>[] = [
   'always-blocked',
   'locked',
   'ask-here',
-  'project-ask',
+  'space-ask',
   'allowed-here',
-  'project-allow',
+  'space-allow',
   'always-allowed',
 ];
 
@@ -351,8 +351,8 @@ export function chatToolAnswerRows(state: ChatToolAnswersState): ChatToolAnswerR
     ...lists.chat.allow,
     ...lists.chat.deny,
     ...lists.chat.ask,
-    ...(lists.project?.allow ?? []),
-    ...(lists.project?.ask ?? []),
+    ...(lists.space?.allow ?? []),
+    ...(lists.space?.ask ?? []),
     ...lists.always.allow,
     ...lists.always.deny,
   ]);
@@ -365,7 +365,7 @@ export function chatToolAnswerRows(state: ChatToolAnswersState): ChatToolAnswerR
           name,
           label: labelOf(lists, name),
           by,
-          tag: tagFor(by, lists.kind, lists.project?.name ?? null),
+          tag: tagFor(by, lists.kind, lists.space?.name ?? null),
           scope: SCOPES[by] ?? null,
           explained: state.explaining === name,
           busy: state.resetting === name,

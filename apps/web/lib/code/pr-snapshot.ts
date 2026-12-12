@@ -166,7 +166,7 @@ async function readBitbucket(context: PrHostContext, number: number): Promise<Re
 export function readPrSnapshot(context: PrHostContext, number: number): Promise<Read> {
   if (context.provider === GITHUB) return readGitHub(context, number);
   if (context.provider === ATLASSIAN_BITBUCKET) return readBitbucket(context, number);
-  return Promise.resolve({ ok: false, error: 'This project’s host is not supported.' });
+  return Promise.resolve({ ok: false, error: 'This space’s host is not supported.' });
 }
 
 /**

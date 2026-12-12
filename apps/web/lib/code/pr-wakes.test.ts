@@ -31,11 +31,11 @@ const ANN = 'ann';
 
 useTestDataStore();
 
-let PROJECT: string;
+let SPACE: string;
 
-// The code project the chats and the watches belong to.
+// The code space the chats and the watches belong to.
 beforeEach(async () => {
-  PROJECT = await getDataStore().chatProjects.create({
+  SPACE = await getDataStore().spaces.create({
     ownerSubject: ANN,
     name: 'Site',
     description: null,
@@ -46,7 +46,7 @@ beforeEach(async () => {
 async function chatOf(owner: string): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: owner,
-    projectId: PROJECT,
+    spaceId: SPACE,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -63,9 +63,9 @@ async function subscribe(chatId: string | null, prNumber: number, instruction: s
     subscriberSubject: ANN,
   };
   const sealed = instruction ? cipher.seal(instruction) : null;
-  await getDataStore().codeProjects.savePrSubscription({
+  await getDataStore().codeSpaces.savePrSubscription({
     ...key,
-    projectId: PROJECT,
+    spaceId: SPACE,
     chatId,
     watchPipelines: true,
     watchReviews: true,
@@ -75,7 +75,7 @@ async function subscribe(chatId: string | null, prNumber: number, instruction: s
     expiresAt: new Date(Date.now() + 60_000),
     sourceBranch: null,
   });
-  return (await getDataStore().codeProjects.getActivePrSubscription(key))!.id;
+  return (await getDataStore().codeSpaces.getActivePrSubscription(key))!.id;
 }
 
 async function arrive(
@@ -84,7 +84,7 @@ async function arrive(
   kind: 'pipeline' | 'review',
   conclusion: string
 ) {
-  await getDataStore().codeProjects.recordPrPipelineEvent({
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
     subscriptionId,
     providerRunId: runId,
     conclusion,
@@ -121,7 +121,7 @@ describe('firePendingPrWakes', () => {
     expect(calls[0]!.text).toContain('erin requested changes.');
     expect(calls[0]!.text).toContain('“Fix it when red.”');
     expect(calls[0]!.text).toContain('1 of 3');
-    expect(await getDataStore().codeProjects.listPendingPrWakes(10)).toEqual([]);
+    expect(await getDataStore().codeSpaces.listPendingPrWakes(10)).toEqual([]);
     expect(await firePendingPrWakes(open)).toBe(0);
   });
 
@@ -131,7 +131,7 @@ describe('firePendingPrWakes', () => {
     await arrive(subscription, 'run-1', 'pipeline', 'success');
 
     expect(await firePendingPrWakes(opener({ ok: false, running: true }).open)).toBe(0);
-    expect(await getDataStore().codeProjects.listPendingPrWakes(10)).toHaveLength(1);
+    expect(await getDataStore().codeSpaces.listPendingPrWakes(10)).toHaveLength(1);
 
     const { open, calls } = opener();
     expect(await firePendingPrWakes(open)).toBe(1);
@@ -142,7 +142,7 @@ describe('firePendingPrWakes', () => {
     const chatId = await chatOf(ANN);
     const subscription = await subscribe(chatId, 42, null);
     await arrive(subscription, 'run-1', 'pipeline', 'success');
-    await getDataStore().codeProjects.recordPrPipelineEvent({
+    await getDataStore().codeSpaces.recordPrPipelineEvent({
       subscriptionId: subscription,
       providerRunId: 'stopped:now',
       conclusion: 'stopped',
@@ -151,7 +151,7 @@ describe('firePendingPrWakes', () => {
       kind: 'stopped',
       wakeState: 'pending',
     });
-    await getDataStore().codeProjects.cancelPrSubscription({
+    await getDataStore().codeSpaces.cancelPrSubscription({
       provider: 'github',
       repoFullName: 'acme/site',
       prNumber: 42,
@@ -171,7 +171,7 @@ describe('firePendingPrWakes', () => {
   it('a stop with nothing else waiting is the whole note', async () => {
     const chatId = await chatOf(ANN);
     const subscription = await subscribe(chatId, 7, 'Fix it when red.');
-    await getDataStore().codeProjects.recordPrPipelineEvent({
+    await getDataStore().codeSpaces.recordPrPipelineEvent({
       subscriptionId: subscription,
       providerRunId: 'stopped:now',
       conclusion: 'stopped',
@@ -215,7 +215,7 @@ describe('firePendingPrWakes', () => {
     expect(await firePendingPrWakes(open)).toBe(0);
 
     expect(calls).toHaveLength(0);
-    const [event] = await getDataStore().codeProjects.listPrEvents(subscription, 1);
+    const [event] = await getDataStore().codeSpaces.listPrEvents(subscription, 1);
     expect(event!.wakeState).toBe('skipped');
   });
 });

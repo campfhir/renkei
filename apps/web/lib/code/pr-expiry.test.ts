@@ -28,7 +28,7 @@ const cipher = resourceCipher({
   key: Buffer.alloc(32, 7),
 });
 const ANN = 'ann';
-let PROJECT = '';
+let SPACE = '';
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const PAST = new Date('2026-12-10T11:00:00.000Z');
 const LATER = new Date('2026-12-12T12:00:00.000Z');
@@ -38,8 +38,8 @@ useTestDataStore();
 beforeEach(async () => {
   jest.clearAllMocks();
   readPrSnapshot.mockResolvedValue({ ok: true, pr: { state: 'open' } });
-  // The code project the chats and the watches belong to.
-  PROJECT = await getDataStore().chatProjects.create({
+  // The code space the chats and the watches belong to.
+  SPACE = await getDataStore().spaces.create({
     ownerSubject: ANN,
     name: 'Site',
     description: null,
@@ -50,7 +50,7 @@ beforeEach(async () => {
 function chatOf(owner: string): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: owner,
-    projectId: PROJECT,
+    spaceId: SPACE,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -66,9 +66,9 @@ const keyOf = (prNumber: number, provider = GITHUB) => ({
 });
 
 async function watch(chatId: string | null, prNumber: number, expiresAt: Date, provider = GITHUB) {
-  await getDataStore().codeProjects.savePrSubscription({
+  await getDataStore().codeSpaces.savePrSubscription({
     ...keyOf(prNumber, provider),
-    projectId: PROJECT,
+    spaceId: SPACE,
     chatId,
     watchPipelines: true,
     watchReviews: false,
@@ -99,7 +99,7 @@ describe('endExpiredPrWatches', () => {
 
     expect(await endExpiredPrWatches(NOW)).toBe(1);
 
-    expect(await getDataStore().codeProjects.getActivePrSubscription(keyOf(42))).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(keyOf(42))).toBeNull();
     expect(await notesIn(chatId)).toEqual([
       'Stopped watching pull request #42 (acme/site): nothing arrived for it in a week. Ask here to watch it again.',
     ]);
@@ -115,7 +115,7 @@ describe('endExpiredPrWatches', () => {
 
     expect(await endExpiredPrWatches(NOW)).toBe(1);
 
-    expect(await getDataStore().codeProjects.getActivePrSubscription(keyOf(42))).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(keyOf(42))).toBeNull();
     expect(await notesIn(chatId)).toEqual([]);
   });
 
@@ -134,14 +134,14 @@ describe('endExpiredPrWatches', () => {
 
     expect(await endExpiredPrWatches(NOW)).toBe(0);
 
-    expect(await getDataStore().codeProjects.getActivePrSubscription(keyOf(42))).not.toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(keyOf(42))).not.toBeNull();
     expect(readPrSnapshot).not.toHaveBeenCalled();
   });
 
   it('ends a watch with no chat left to tell', async () => {
     await watch(null, 42, PAST);
     expect(await endExpiredPrWatches(NOW)).toBe(1);
-    expect(await getDataStore().codeProjects.getActivePrSubscription(keyOf(42))).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(keyOf(42))).toBeNull();
   });
 });
 
@@ -153,7 +153,7 @@ describe('expiryNoteText', () => {
       prNumber: 7,
     });
     expect(note).toContain('Stopped watching pull request #7 (acme/site)');
-    expect(note).toContain('Code projects → Targets');
+    expect(note).toContain('Code spaces → Targets');
     expect(
       expiryNoteText({ provider: GITHUB, repoFullName: 'acme/site', prNumber: 7 })
     ).not.toContain('webhook');

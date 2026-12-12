@@ -1,5 +1,5 @@
 /**
- * The Pulls card on a code project's page (pulls-summary.tsx): how many
+ * The Pulls card on a code space's page (pulls-summary.tsx): how many
  * are open, the most recently updated one, and — when the host cannot be
  * read — the host's own reason, shown on the card rather than hiding it
  * ("GitHub is not connected. Connect it on the Connectors page, then try

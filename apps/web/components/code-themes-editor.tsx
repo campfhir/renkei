@@ -10,7 +10,7 @@
  * one).
  *
  * One screen for two owners (code-themes-editor.model.ts, which holds
- * what it may do and what Save sends). On Preferences › Code projects,
+ * what it may do and what Save sends). On Preferences › Code spaces,
  * under Appearance, a person picks from the predefined themes, the
  * organization's and the ones they imported. On Settings › General an
  * administrator imports the organization's themes and picks its default

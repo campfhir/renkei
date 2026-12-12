@@ -1,7 +1,7 @@
 /**
  * From stored rows to the request a model accepts.
  *
- * The system prompt is assembled from what the chat is (its project's
+ * The system prompt is assembled from what the chat is (its space's
  * instructions and memory, the files at hand, the person) and a short
  * standing brief. The history is the chat's rows in order, with the
  * repairs a provider insists on: thinking blocks only travel back to the
@@ -18,11 +18,11 @@ import type { StoredMessage } from './messages';
 export interface SystemPromptInput {
   personName: string | null;
   orgName: string | null;
-  project: {
+  space: {
     name: string;
     instructions: string | null;
     memoryText: string | null;
-    /** The artifacts the project holds, and how its chats use each: `always` in full, `on_demand` by search and reads. */
+    /** The artifacts the space holds, and how its chats use each: `always` in full, `on_demand` by search and reads. */
     files: {
       id: string;
       filename: string;
@@ -32,7 +32,7 @@ export interface SystemPromptInput {
     }[];
     /** The full text of the `always` artifacts, in the same order. */
     alwaysFiles?: { id: string; filename: string; text: string }[];
-    /** A code project: the repository the code_* tools work in, and its environment's names. */
+    /** A code space: the repository the code_* tools work in, and its environment's names. */
     code?: {
       repoFullName: string;
       branch: string;
@@ -50,13 +50,13 @@ export interface SystemPromptInput {
       /** The person's setting: the chat watches the pipeline of a pull request it opens, unasked. */
       watchPullRequests?: boolean;
       /**
-       * A local code project: the person's own machine the code_* tools run
-       * on, null while none is connected. Absent for a project with a checkout.
+       * A local code space: the person's own machine the code_* tools run
+       * on, null while none is connected. Absent for a space with a checkout.
        */
       machine?: { label: string; root: string } | null;
     } | null;
   } | null;
-  /** Memory carried across every chat this person owns; null inside a project. */
+  /** Memory carried across every chat this person owns; null inside a space. */
   userMemoryText: string | null;
   /** The chat's rolling compaction summary (compaction.ts); null until one exists. */
   chatSummary: string | null;
@@ -83,7 +83,7 @@ export interface SystemPromptInput {
    * reading work to a sub-agent, and the brief says to — so the
    * conversation stays a conversation, and in voice mode the person is
    * not left listening to silence while the main model works through
-   * a dozen calls. Absent in a code project's chat, where code_delegate
+   * a dozen calls. Absent in a code space's chat, where code_delegate
    * and CODE_BRIEF cover delegating.
    */
   hasDelegate?: boolean;
@@ -93,7 +93,7 @@ export interface SystemPromptInput {
    * The platform tools are among the tools (platform-tools/): the brief
    * then names what the chat can do in Renkei itself, and that the rest of
    * it waits behind find_tools — the only signal the model has that a
-   * project or a prompt library can be made from here.
+   * space or a prompt library can be made from here.
    */
   hasPlatformTools?: boolean;
   /**
@@ -105,7 +105,7 @@ export interface SystemPromptInput {
   hasDirectory?: boolean;
   hasSandbox: boolean;
   /**
-   * chat_memory_remember (outside a project) or project_memory_remember (in
+   * chat_memory_remember (outside a space) or space_memory_remember (in
    * one) is among the tools: the org is not read-only. The brief then
    * says to save durable facts unprompted. Optional so callers/fixtures
    * that predate this flag keep compiling; absent, it is not mentioned.
@@ -124,7 +124,7 @@ export interface SystemPromptInput {
   /**
    * Auto mode (auto-mode.ts): the turn works unattended, its tools run
    * unasked, and the model ends the task with task_complete — the brief
-   * says so, right after the project it works in.
+   * says so, right after the space it works in.
    */
   autoMode?: boolean;
   /**
@@ -219,9 +219,9 @@ function directoryBrief(hasKnowledge: boolean): string {
 const DISCOVERY_BRIEF = `This chat has connectors enabled beyond the tools listed here — schemas the model does not see until it asks for them. Before asking the person for something a tool could look up (a colleague's email or user id, an issue key, a document link), saying a capability is unavailable, or reaching for search_knowledge or another already-active tool for something a specific connector would answer more directly and currently (a live status, a person's real profile, a record as it stands now, not as it was indexed), call find_tools with a short description of what you need, or a connector name — matching tools become callable right away, for the cost of one extra call.`;
 
 /**
- * A code project is a way of working, not just a tool family: the model
+ * A code space is a way of working, not just a tool family: the model
  * that treats the checkout like a careful developer would (look before
- * editing, run the project's own checks, commit small, never paste a
+ * editing, run the space's own checks, commit small, never paste a
  * secret) does well; the one that guesses at files or asks for a token
  * does not. Work that is only in the worktree is one sandbox restart
  * from gone, so the brief says to commit and push as the work goes —
@@ -230,19 +230,19 @@ const DISCOVERY_BRIEF = `This chat has connectors enabled beyond the tools liste
  */
 /**
  * Said only while the person's setting has it on (Preferences › Code
- * projects, CodeWatchPrefs.watchPipelines): the chat watches the pipeline
+ * spaces, CodeWatchPrefs.watchPipelines): the chat watches the pipeline
  * of a pull request it opens without being asked. What it does when the
  * watch wakes it is said then, in the update itself (pr-wake-note.ts).
  */
-const PR_WATCH_BRIEF = `Watch the pull requests you open. Right after a pull request is opened from this chat, call code_pr_subscribe for it with no watch (its pipeline and its reviews are both watched) and no instruction, and say in one line that you are watching it. Do not when the person, or this project's memory, says not to watch pull requests here. A watch you started this way is for reporting: when it wakes you, say what arrived (how the pipeline ended, who approved or asked for changes, that it was merged or declined) and what you would do next, and change or merge nothing unless the update itself says you may.`;
+const PR_WATCH_BRIEF = `Watch the pull requests you open. Right after a pull request is opened from this chat, call code_pr_subscribe for it with no watch (its pipeline and its reviews are both watched) and no instruction, and say in one line that you are watching it. Do not when the person, or this space's memory, says not to watch pull requests here. A watch you started this way is for reporting: when it wakes you, say what arrived (how the pipeline ended, who approved or asked for changes, that it was merged or declined) and what you would do next, and change or merge nothing unless the update itself says you may.`;
 
 /**
- * How a local code project is worked in (lib/code/local/tools.ts): the
+ * How a local code space is worked in (lib/code/local/tools.ts): the
  * same code_* file and command tools, run on the person's own machine.
  */
-const LOCAL_CODE_BRIEF = `The code_* tools work in that folder, on the person's machine, as the person: there is no sandbox and no copy. Every write, delete and command changes their real files at once, the files may not be under version control, and a command runs in their own shell with their own logins and nothing confining it to the folder. Nothing holds the file tools to the folder either: a path is taken relative to the project folder, and one with .. or an absolute one reaches wherever it says. So work in the project folder, and go outside it only when the work calls for it — a sibling repository the person points at, a config file they ask about — never to look around; say so when you do, and leave the rest of the machine alone. Work the way a careful developer would on someone else's computer: read the files you will change and the project's own conventions first (code_ls, code_find, code_grep, code_read_file), make changes with code_edit_file rather than rewriting whole files (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one), and run the project's own tests, lint or build with code_run and read what they say. What is installed is whatever the person has: look before assuming a toolchain, and ask before installing anything outside the project. If the folder is a git repository, the code_git_* tools run the person's own git there, with their own remotes and logins (a description that speaks of a checkout, a worktree or a credential handed over means the folder and their own git setup); in a folder that is not one they answer so. Commit when the person asks or the work calls for it, and push only when they say so. Never ask for a secret's value and never print one. The person may be working in the same files in their editor while you do: read a file again before editing it if time has passed. If a tool answers that the machine is no longer connected, stop and say so; nothing more can run until their CLI is back.
+const LOCAL_CODE_BRIEF = `The code_* tools work in that folder, on the person's machine, as the person: there is no sandbox and no copy. Every write, delete and command changes their real files at once, the files may not be under version control, and a command runs in their own shell with their own logins and nothing confining it to the folder. Nothing holds the file tools to the folder either: a path is taken relative to the space folder, and one with .. or an absolute one reaches wherever it says. So work in the space folder, and go outside it only when the work calls for it — a sibling repository the person points at, a config file they ask about — never to look around; say so when you do, and leave the rest of the machine alone. Work the way a careful developer would on someone else's computer: read the files you will change and the space's own conventions first (code_ls, code_find, code_grep, code_read_file), make changes with code_edit_file rather than rewriting whole files (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one), and run the space's own tests, lint or build with code_run and read what they say. What is installed is whatever the person has: look before assuming a toolchain, and ask before installing anything outside the space. If the folder is a git repository, the code_git_* tools run the person's own git there, with their own remotes and logins (a description that speaks of a checkout, a worktree or a credential handed over means the folder and their own git setup); in a folder that is not one they answer so. Commit when the person asks or the work calls for it, and push only when they say so. Never ask for a secret's value and never print one. The person may be working in the same files in their editor while you do: read a file again before editing it if time has passed. If a tool answers that the machine is no longer connected, stop and say so; nothing more can run until their CLI is back.
 
-Whenever you name a file of the project in a reply, give its path relative to the project folder (absolute for a file outside it), with the line where you are pointing at something (src/auth/login.ts:42), taken from what you read, not from memory.`;
+Whenever you name a file of the space in a reply, give its path relative to the space folder (absolute for a file outside it), with the line where you are pointing at something (src/auth/login.ts:42), taken from what you read, not from memory.`;
 
 const CODE_BRIEF = `The code_* tools work in this chat's own git worktree of the repository on the sandbox, on a branch of its own started from the repository's default branch. Other chats in this project work in worktrees of theirs at the same time, so your edits and branch switches never touch theirs and theirs never touch yours; work reaches another chat only once it is committed, pushed and merged. Work the way a careful developer would: read the files you will change and the project's own conventions first (code_ls, code_find, code_grep, code_read_file — the repository is already checked out here, so read and search it with these and never through the Bitbucket or GitHub file, source-browsing or code-search tools, which are slower and see the remote branch rather than this working tree), make changes with code_edit_file rather than rewriting whole files (code_write_file for a new file, code_delete_file and code_move_file to remove or rename one — the repository is yours to reshape, deletions and new files included, as any change on a branch is), run the project's own tests, lint or build with code_run and read what they say, then commit with a clear message (code_git_commit) and push (code_git_push); a pull request is bitbucket_create_pull_request. Commit and push as the work goes, not once at the end: the worktree lives on the sandbox, and a restart of the sandbox or the server in the middle of a run loses whatever was never pushed — the remote is the only copy that survives. So each time a piece of the work stands (a step done, a test passing, a helper bot's report checked), commit it and push the branch, work in progress included; an unfinished branch on the remote costs nothing and is picked up again, lost work is not. Whether to work on a new branch is your call from what the person asks: a change meant for review goes on a branch of its own, a quick fix or an experiment they want on the current branch stays there. The rest of git is there when the work calls for it: code_git_log for the history, code_git_fetch and code_git_branch for the remote's branches and your own, code_git_rebase and code_git_merge (both stop on conflicts and tell you which files — fix each with the file tools, then continue; abort to go back), code_git_stash to set work aside, code_git_reset and code_git_clean to undo (dry by default; both discard work, so say what will go before you do), and code_git_sparse_checkout to narrow a large repository's working tree to the directories the task touches. After a rebase the remote branch has to be replaced: code_git_push with forceWithLease, on your own branch only.
 
@@ -253,26 +253,26 @@ The sandbox the commands run in has the internet and a full toolchain (Python 3 
 Whenever you name a file of this repository in a reply — what you read, what you changed, where a bug or a definition is — write it as a Markdown link, never as bare text or inline code: the link's text is the path as an editor prints it and its target is the same repository-relative path with the place after a #. A line is [src/auth/login.ts:42](src/auth/login.ts#L42), a line and column [src/auth/login.ts:42:7](src/auth/login.ts#L42C7), a range [src/auth/login.ts:42-58](src/auth/login.ts#L42-L58), and a file with no particular place [src/auth/login.ts](src/auth/login.ts). The person presses the link and the file opens at that place in the code pane beside the chat; a path written any other way is only text to them. Give the line whenever you are pointing at something in the file, taken from what you read (code_read_file and code_grep number their lines), not from memory; paths are relative to the repository's root, with no leading slash and no scheme. This is for your replies to the person: tool arguments, commit messages and files you write take plain paths.`;
 
 /**
- * Health check-ins: always there for a code project, and only ever used
+ * Health check-ins: always there for a code space, and only ever used
  * when the application's developer wants them — so the model knows the
  * interface without reaching for it unasked (lib/ci/health-rules.ts).
  */
-const HEALTH_BRIEF = `Renkei can show how the deployed application is, when the application tells it: a health check-in, always available and entirely optional. Build it in when the person asks for health checks, monitoring or a heartbeat, or mention it when you set up a deployment; do not add it unasked. The application POSTs JSON to the URL in the environment variable RENKEI_HEALTH_URL with the header "Authorization: Bearer $RENKEI_HEALTH_TOKEN": {"status": "starting" | "healthy" | "degraded" | "error" | "stopping", "message"?: a short line, "version"?: a version or commit, "sentAt"?: the time it was sent (ISO 8601, so time on the network is not counted), "nextCheckInSeconds"?: when to expect the next (30 seconds to a week; 60 minutes when left out)}. A late check-in shows the environment as potentially failing and three missed in a row as failed, so check in on a timer comfortably inside the interval you name, "starting" at boot and "stopping" on a clean shutdown. A check-in must never take the application down: send it in the background with a short timeout, ignore its failure, and skip it when either variable is unset. Both are read from the environment, never written into code: the person issues the token for an environment on the project's Environments page, where it can be saved as that environment's variables; you never see or handle the token.`;
+const HEALTH_BRIEF = `Renkei can show how the deployed application is, when the application tells it: a health check-in, always available and entirely optional. Build it in when the person asks for health checks, monitoring or a heartbeat, or mention it when you set up a deployment; do not add it unasked. The application POSTs JSON to the URL in the environment variable RENKEI_HEALTH_URL with the header "Authorization: Bearer $RENKEI_HEALTH_TOKEN": {"status": "starting" | "healthy" | "degraded" | "error" | "stopping", "message"?: a short line, "version"?: a version or commit, "sentAt"?: the time it was sent (ISO 8601, so time on the network is not counted), "nextCheckInSeconds"?: when to expect the next (30 seconds to a week; 60 minutes when left out)}. A late check-in shows the environment as potentially failing and three missed in a row as failed, so check in on a timer comfortably inside the interval you name, "starting" at boot and "stopping" on a clean shutdown. A check-in must never take the application down: send it in the background with a short timeout, ignore its failure, and skip it when either variable is unset. Both are read from the environment, never written into code: the person issues the token for an environment on the space's Environments page, where it can be saved as that environment's variables; you never see or handle the token.`;
 
 /**
- * Services: a project whose tests need a database or a cache gets one
+ * Services: a space whose tests need a database or a cache gets one
  * beside the checkout, from the organization's allowed images — said
  * only when the deployment offers the tools, so a model never reaches
  * for a verb it does not have.
  */
-const SERVICES_BRIEF = `When the project's tests or commands need a service — a database, a cache, a message broker — start one beside the checkout with code_service_start from an image the organization allows (a refusal names what is allowed; do not work around it, tell the person). Set the container's own variables in env with a throwaway password, and export what the project expects (DATABASE_URL, REDIS_URL) as templates over {host} and {port}; those variables are then set for every code_run command, over the project's .env. Wait for the service to be ready (its logs, or a readiness command such as pg_isready) before running tests against it, and stop it with code_service_stop when the work is done. code_services lists what is running. When reading a service's logs, ask for what you need rather than everything: match narrows to lines that match a word or pattern ("error|fatal"), since to lines after a stamp from an earlier answer or a duration ("5m"); without a name every service's lines come interleaved.`;
+const SERVICES_BRIEF = `When the space's tests or commands need a service — a database, a cache, a message broker — start one beside the checkout with code_service_start from an image the organization allows (a refusal names what is allowed; do not work around it, tell the person). Set the container's own variables in env with a throwaway password, and export what the space expects (DATABASE_URL, REDIS_URL) as templates over {host} and {port}; those variables are then set for every code_run command, over the space's .env. Wait for the service to be ready (its logs, or a readiness command such as pg_isready) before running tests against it, and stop it with code_service_stop when the work is done. code_services lists what is running. When reading a service's logs, ask for what you need rather than everything: match narrows to lines that match a word or pattern ("error|fatal"), since to lines after a stamp from an earlier answer or a duration ("5m"); without a name every service's lines come interleaved.`;
 
 /**
- * Previews: the project's own server, run in the checkout and served by
+ * Previews: the space's own server, run in the checkout and served by
  * this app, so what the chat built can be opened in a browser — and the
  * one place the model is told to hand the person a link.
  */
-const PREVIEWS_BRIEF = `To show the person what the code does — a web app, an API, a static site — start it as a preview with code_preview_start: the project's own start command (pnpm dev, npm start, python -m http.server, uvicorn …), which runs in this checkout with the project's environment and PORT set to the port it must listen on. Ports are the sandbox's own small pool, never a number of your choosing: a server must bind $PORT (and 0.0.0.0), so a project that hard-codes 3000 is told its port through the environment or a flag (--port $PORT). A project with several processes — a UI and an API, a monorepo's apps — is one preview with several named ports (ports: ["web", "api"]: each is PORT_<NAME>, PORT_WEB and PORT_API, with an address of its own in the answer) when one script starts them all, or several previews when they start separately; previews learn each other's ports and addresses as PREVIEW_<NAME>_PORT / PREVIEW_<NAME>_URL (and per port, PREVIEW_<NAME>_<PORT>_PORT). Tell the UI where its API is from those (a dev server that proxies /api uses the loopback port; a UI the browser runs uses the API's URL, e.g. VITE_API_URL=$PREVIEW_API_URL or, on one preview, the api port's RENKEI_PREVIEW_URL_API). The answer carries the address the person opens, signed in; with public true also a share link per port anyone holding it can open for a few hours, for a phone, a colleague or a webhook. Give the person the address as a plain link, say when the server is still starting (code_preview_logs shows its output; you can also reach it yourself from code_run — curl http://127.0.0.1:$PREVIEW_WEB_PORT/), and stop it with code_preview_stop when they are done or before starting it again after a change that needs a restart. A preview lives a few hours past its last request and dies with the sandbox worker; it is for looking, not for hosting.`;
+const PREVIEWS_BRIEF = `To show the person what the code does — a web app, an API, a static site — start it as a preview with code_preview_start: the space's own start command (pnpm dev, npm start, python -m http.server, uvicorn …), which runs in this checkout with the space's environment and PORT set to the port it must listen on. Ports are the sandbox's own small pool, never a number of your choosing: a server must bind $PORT (and 0.0.0.0), so a space that hard-codes 3000 is told its port through the environment or a flag (--port $PORT). A space with several processes — a UI and an API, a monorepo's apps — is one preview with several named ports (ports: ["web", "api"]: each is PORT_<NAME>, PORT_WEB and PORT_API, with an address of its own in the answer) when one script starts them all, or several previews when they start separately; previews learn each other's ports and addresses as PREVIEW_<NAME>_PORT / PREVIEW_<NAME>_URL (and per port, PREVIEW_<NAME>_<PORT>_PORT). Tell the UI where its API is from those (a dev server that proxies /api uses the loopback port; a UI the browser runs uses the API's URL, e.g. VITE_API_URL=$PREVIEW_API_URL or, on one preview, the api port's RENKEI_PREVIEW_URL_API). The answer carries the address the person opens, signed in; with public true also a share link per port anyone holding it can open for a few hours, for a phone, a colleague or a webhook. Give the person the address as a plain link, say when the server is still starting (code_preview_logs shows its output; you can also reach it yourself from code_run — curl http://127.0.0.1:$PREVIEW_WEB_PORT/), and stop it with code_preview_stop when they are done or before starting it again after a change that needs a restart. A preview lives a few hours past its last request and dies with the sandbox worker; it is for looking, not for hosting.`;
 
 /**
  * A voice conversation has no transcript to glance at while the reply is
@@ -314,8 +314,8 @@ export const SANDBOX_STARTING_SLEEP_MINUTES = 3;
  * sandbox still down after two sleeps is one an operator has to look at.
  */
 export const SANDBOX_STARTING_ADVICE =
-  `Tell the person in a sentence that the project’s sandbox is still starting, then call chat_sleep (minutes ${SANDBOX_STARTING_SLEEP_MINUTES}, ` +
-  'reason “the project’s sandbox to start”) as your last call: you are woken then, the code_* tools are back once the sandbox is up, and you carry on with what they asked without asking again. ' +
+  `Tell the person in a sentence that the space’s sandbox is still starting, then call chat_sleep (minutes ${SANDBOX_STARTING_SLEEP_MINUTES}, ` +
+  'reason “the space’s sandbox to start”) as your last call: you are woken then, the code_* tools are back once the sandbox is up, and you carry on with what they asked without asking again. ' +
   'If you have already slept on this twice in a row and it is still not up, do not sleep again: say it is still down and that an administrator can check Organization → Sandboxes.';
 
 /**
@@ -329,7 +329,7 @@ export const SANDBOX_STARTING_ADVICE =
  * model that was never told to look, so this names them and the words
  * that find them.
  */
-export const PLATFORM_BRIEF = `You can act in Renkei itself for this person, on their own things. For a link to a page, a setting, or one of their projects or prompt libraries, call renkei_link and hand over the link it returns — never write a Renkei address from memory. renkei_my_usage answers how much they have used; renkei_get_preferences and renkei_set_preferences read and change their preferences (dark mode, line numbers in code, the tools a new chat starts with), and the page they have open follows a change at once. More waits behind find_tools: listing their chat and code projects (their own and shared) and setting one up, reading and keeping prompts in their prompt libraries, and for an operator the organization's usage — search for it ("project", "prompt library", "organization usage") when they ask. Before making a project, list the ones they have: a second project on the same repository is refused.`;
+export const PLATFORM_BRIEF = `You can act in Renkei itself for this person, on their own things. For a link to a page, a setting, or one of their spaces or prompt libraries, call renkei_link and hand over the link it returns — never write a Renkei address from memory. renkei_my_usage answers how much they have used; renkei_get_preferences and renkei_set_preferences read and change their preferences (dark mode, line numbers in code, the tools a new chat starts with), and the page they have open follows a change at once. More waits behind find_tools: listing their chat and code spaces (their own and shared) and setting one up, reading and keeping prompts in their prompt libraries, and for an operator the organization's usage — search for it ("space", "prompt library", "organization usage") when they ask. Before making a space, list the ones they have: a second space on the same repository is refused.`;
 
 export const TASKS_BRIEF = `This chat keeps a task list (chat_task_*). For work of several steps, plan it there before you start: one task per step, subtasks for the parts of a step, depends_on for what must finish first. Mark a task in progress as you start it, report progress on long ones, and complete it with its result (or fail or cancel it, saying why) — the person can open the list from the chat's menu at any time, so keep it true. Skip it for a question you answer in a reply or two. To wait for something outside this chat — a build, a deployment, a job that takes minutes — say what you are waiting for and call chat_sleep with the minutes, and a few words of \`reason\` the person sees beside the countdown, as your last call: the reply ends, the person can write meanwhile, and you are woken when the time has passed (or when they wake you early) to look again. Never pass the time by running \`sleep\` in a command.`;
 
@@ -337,7 +337,7 @@ export const TASKS_BRIEF = `This chat keeps a task list (chat_task_*). For work 
 export const TASKS_DELEGATE_BRIEF = `To hand a task to a helper bot, give chat_delegate its number as \`task_id\`: the task goes in progress, the helper bot can record subtasks and progress on it, and its report completes the task. With \`background\` true the helper bot works while you carry on — start several side by side for independent tasks — and when nothing is left for you to do until they land, tell the person what you are waiting for and call chat_task_wait as your last call: the reply ends, and you are woken with each task's result when they finish (or one fails, or the timeout passes). When the person asks you to stop a helper bot, cancel its task with chat_task_cancel: that stops it within moments.`;
 
 /**
- * A code project's half of the same: code_delegate in the background, so
+ * A code space's half of the same: code_delegate in the background, so
  * the orchestrator is not held in one long tool call — it goes on with
  * its own work, and once it suspends the person can write to it.
  */
@@ -351,14 +351,14 @@ export const CODE_TASKS_DELEGATE_BRIEF = `A code_delegate call you wait on holds
  * sparingly, because every note is carried into every later request, and
  * a notebook of trivia and guesses crowds out the facts that matter.
  * Named per chat kind because the two tools write different notebooks: the
- * person's own, or the project's, which the project's other members read.
+ * person's own, or the space's, which the space's other members read.
  */
-function memoryBrief(inProject: boolean): string {
-  const tool = inProject ? 'project_memory_remember' : 'chat_memory_remember';
-  const whose = inProject
-    ? "this project's memory, which every member's chats read, so keep to facts about the project and its work and leave out personal details about any one person"
+function memoryBrief(inSpace: boolean): string {
+  const tool = inSpace ? 'space_memory_remember' : 'chat_memory_remember';
+  const whose = inSpace
+    ? "this space's memory, which every member's chats read, so keep to facts about the space and its work and leave out personal details about any one person"
     : "the person's memory, which every chat they have sees";
-  return `You keep notes in ${whose}. Without being asked, save a note with ${tool} when the conversation reveals something durable that would help in a later chat: ${inProject ? 'a decision, a convention, a constraint, who owns what, the goal behind the work' : 'their role, team or projects, a standing preference about how you answer, a tool or format they work in, a recurring responsibility'}. Do it in the same turn as the answer, with no announcement beyond at most a few words, and never let it replace or delay the answer. Save only what the person said or plainly showed, never a guess; skip anything passing, already in memory, or only about the current question; never save secrets, credentials, health, financial or other sensitive personal details unless they ask. One short sentence per note. If a note proves wrong or out of date, fix it with the forget tool and save the correction. When they ask you to remember or forget something, do so.`;
+  return `You keep notes in ${whose}. Without being asked, save a note with ${tool} when the conversation reveals something durable that would help in a later chat: ${inSpace ? 'a decision, a convention, a constraint, who owns what, the goal behind the work' : 'their role, team or spaces, a standing preference about how you answer, a tool or format they work in, a recurring responsibility'}. Do it in the same turn as the answer, with no announcement beyond at most a few words, and never let it replace or delay the answer. Save only what the person said or plainly showed, never a guess; skip anything passing, already in memory, or only about the current question; never save secrets, credentials, health, financial or other sensitive personal details unless they ask. One short sentence per note. If a note proves wrong or out of date, fix it with the forget tool and save the correction. When they ask you to remember or forget something, do so.`;
 }
 
 /** `2026-09-04T10:00Z`: the ISO stamp with minutes and seconds dropped. */
@@ -424,22 +424,22 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     );
   }
 
-  if (input.project) {
-    const project: string[] = [`This chat belongs to the project "${input.project.name}".`];
-    if (input.project.instructions) {
-      project.push(`Project instructions:\n${input.project.instructions}`);
+  if (input.space) {
+    const space: string[] = [`This chat belongs to the space "${input.space.name}".`];
+    if (input.space.instructions) {
+      space.push(`Space instructions:\n${input.space.instructions}`);
     }
-    if (input.project.memoryText) {
-      project.push(
-        `Project memory (notes kept across this project's chats, newest last):\n${input.project.memoryText}`
+    if (input.space.memoryText) {
+      space.push(
+        `Space memory (notes kept across this space's chats, newest last):\n${input.space.memoryText}`
       );
     }
-    const always = input.project.alwaysFiles ?? [];
+    const always = input.space.alwaysFiles ?? [];
     const alwaysIds = new Set(always.map((file) => file.id));
-    const onDemand = input.project.files.filter((file) => !alwaysIds.has(file.id));
+    const onDemand = input.space.files.filter((file) => !alwaysIds.has(file.id));
     if (always.length > 0) {
-      project.push(
-        `Project artifacts kept in context — their full text follows; cite one by name when you lean on it (stage its bytes into the sandbox with chat_attach_to_sandbox):\n` +
+      space.push(
+        `Space artifacts kept in context — their full text follows; cite one by name when you lean on it (stage its bytes into the sandbox with chat_attach_to_sandbox):\n` +
           always
             .map(
               (file) =>
@@ -449,21 +449,21 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
       );
     }
     if (onDemand.length > 0) {
-      project.push(
-        `Project artifacts to consult on demand (artifact_search finds the passages across them that match a question; chat_read_attachment reads one by id, in pages; chat_attach_to_sandbox stages its bytes into the sandbox):\n${onDemand.map(fileLine).join('\n')}`
+      space.push(
+        `Space artifacts to consult on demand (artifact_search finds the passages across them that match a question; chat_read_attachment reads one by id, in pages; chat_attach_to_sandbox stages its bytes into the sandbox):\n${onDemand.map(fileLine).join('\n')}`
       );
     }
-    if (input.project.code?.machine !== undefined) {
-      const machine = input.project.code.machine;
-      project.push(
+    if (input.space.code?.machine !== undefined) {
+      const machine = input.space.code.machine;
+      space.push(
         machine
-          ? `This is a code project on the person’s own machine: the folder ${machine.root} on ${machine.label}, connected through their Renkei CLI.\n\n${LOCAL_CODE_BRIEF}`
-          : 'This is a code project on the person’s own machine, and no machine is connected to it right now, so the code_* tools are not available in this turn. If the person asks for work in the project, say that their Renkei CLI has to be running in the project’s folder, and that the next message tries again.'
+          ? `This is a code space on the person’s own machine: the folder ${machine.root} on ${machine.label}, connected through their Renkei CLI.\n\n${LOCAL_CODE_BRIEF}`
+          : 'This is a code space on the person’s own machine, and no machine is connected to it right now, so the code_* tools are not available in this turn. If the person asks for work in the space, say that their Renkei CLI has to be running in the space’s folder, and that the next message tries again.'
       );
-    } else if (input.project.code) {
-      const code = input.project.code;
-      project.push(
-        `This is a code project on the repository ${code.repoFullName}` +
+    } else if (input.space.code) {
+      const code = input.space.code;
+      space.push(
+        `This is a code space on the repository ${code.repoFullName}` +
           (code.branch ? ` (branch ${code.branch})` : '') +
           (code.ready
             ? `.${code.clonedNow ? ' It is being cloned into the sandbox as this turn’s first step; that step’s result says whether the checkout is usable.' : ''}${code.envNames.length ? ` Its environment sets: ${code.envNames.join(', ')}.` : ' It has no environment variables.'}\n\n${CODE_BRIEF}\n\n${PREVIEWS_BRIEF}\n\n${HEALTH_BRIEF}${code.servicesEnabled ? `\n\n${SERVICES_BRIEF}` : ''}${code.watchPullRequests ? `\n\n${PR_WATCH_BRIEF}` : ''}`
@@ -472,7 +472,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
               : `. Its checkout is not usable right now (${code.notReady ?? 'not ready'}), so the code_* tools are not available in this turn; say so if the person asks for work in the repository.`)
       );
     }
-    sections.push(project.join('\n\n'));
+    sections.push(space.join('\n\n'));
     if (input.autoMode) sections.push(AUTO_BRIEF);
   } else if (input.userMemoryText) {
     sections.push(
@@ -480,7 +480,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     );
   }
   if (input.canRemember) {
-    sections.push(memoryBrief(input.project !== null));
+    sections.push(memoryBrief(input.space !== null));
   }
   if (input.chatFiles.length > 0) {
     sections.push(
@@ -507,7 +507,7 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     sections.push(
       input.hasDelegate
         ? `${TASKS_BRIEF}\n\n${TASKS_DELEGATE_BRIEF}`
-        : input.project?.code?.ready && input.project.code.machine === undefined
+        : input.space?.code?.ready && input.space.code.machine === undefined
           ? `${TASKS_BRIEF}\n\n${CODE_TASKS_DELEGATE_BRIEF}`
           : TASKS_BRIEF
     );

@@ -4,7 +4,7 @@
  * past its day is deleted — gone, not archived — with its grants, while
  * an ordinary chat as idle, a temporary one touched within the day, and a
  * temporary one with a reply running are left alone. And retention's
- * files: a chat's own are deleted with it, bytes first, while one a project
+ * files: a chat's own are deleted with it, bytes first, while one a space
  * holds or someone else owns outlives it, detached.
  */
 
@@ -41,7 +41,7 @@ const HOUR_MS = 60 * 60_000;
 async function newChat(temporary: boolean): Promise<string> {
   const id = await getDataStore().chats.create({
     ownerSubject: OWNER,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -137,7 +137,7 @@ describe("retention and a chat's files", () => {
     const own = await file(chat, OWNER, 'chat');
     const held = await file(chat, OWNER, 'artifact');
     const foreign = await file(chat, 'someone-else', 'artifact');
-    const project = await getDataStore().chatProjects.create({
+    const space = await getDataStore().spaces.create({
       ownerSubject: OWNER,
       name: 'P',
       description: null,
@@ -145,7 +145,7 @@ describe("retention and a chat's files", () => {
     });
     await getDataStore().artifacts.addReference({
       artifactId: held.id,
-      projectId: project,
+      spaceId: space,
       mode: 'on_demand',
       addedBy: OWNER,
     });

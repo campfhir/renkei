@@ -1,0 +1,151 @@
+/**
+ * Asking for refined space instructions, on a test database: the
+ * draft as it stands in the field goes to the model, the proposal comes
+ * back, its tokens are recorded, and nothing is saved.
+ */
+
+jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
+jest.mock('@/lib/token-limits/refusal', () => ({ tokenLimitRefusal: jest.fn(async () => null) }));
+jest.mock('@renkei/agent-llm', () => ({
+  ...jest.requireActual('@renkei/agent-llm'),
+  resolveAgentLlm: jest.fn(),
+}));
+jest.mock('@renkei/agents/runs', () => ({
+  ...jest.requireActual('@renkei/agents/runs'),
+  recordLlmCall: jest.fn(),
+}));
+
+import { NextRequest } from 'next/server';
+import { useTestDataStore } from '@renkei/db/testing';
+import { createSpace, getSpaceRow } from '@/lib/chat/spaces';
+import { REFINE_TOOL } from '@/lib/chat/refine-instructions';
+import { POST } from './route';
+
+const { tokenLimitRefusal: mockRefusal } = jest.requireMock<{ tokenLimitRefusal: jest.Mock }>(
+  '@/lib/token-limits/refusal'
+);
+
+const { getSessionFromRequest: mockGetSession } = jest.requireMock<{
+  getSessionFromRequest: jest.Mock;
+}>('@/lib/session');
+const { resolveAgentLlm: mockResolve } = jest.requireMock<{ resolveAgentLlm: jest.Mock }>(
+  '@renkei/agent-llm'
+);
+const { recordLlmCall: mockRecord } = jest.requireMock<{ recordLlmCall: jest.Mock }>(
+  '@renkei/agents/runs'
+);
+
+const ME = 'alice';
+
+describe('POST /api/spaces/:id/instructions/refine', () => {
+  const complete = jest.fn();
+
+  useTestDataStore();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
+    complete.mockResolvedValue({
+      ok: true,
+      val: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 't1',
+            name: REFINE_TOOL,
+            input: { instructions: 'You help with hiring.' },
+          },
+        ],
+        usage: { inputTokens: 120, outputTokens: 30 },
+      },
+    });
+    mockResolve.mockResolvedValue({
+      ok: true,
+      val: {
+        provider: { complete },
+        providerName: 'openai',
+        model: 'stub-model',
+        modelConfigId: null,
+        maxOutputTokens: 4_096,
+      },
+    });
+  });
+
+  async function newSpace(): Promise<string> {
+    const id = await createSpace({
+      ownerSubject: ME,
+      name: 'Hiring',
+      description: null,
+      instructions: null,
+      toolConfig: null,
+    });
+    if (!id) throw new Error('space not created');
+    return id;
+  }
+
+  const ask = (spaceId: string, body: unknown) =>
+    POST(
+      new NextRequest(`http://test.local/api/spaces/${spaceId}/instructions/refine`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ spaceId }) }
+    );
+
+  it('answers the rewrite of the draft sent, records its tokens and saves nothing', async () => {
+    const spaceId = await newSpace();
+    const response = await ask(spaceId, { instructions: 'help w/ hiring', guidance: 'shorter' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      instructions: 'You help with hiring.',
+    });
+    const sent = complete.mock.calls[0][0];
+    expect(sent.toolChoice).toEqual({ name: REFINE_TOOL });
+    expect(sent.messages[0].content[0].text).toContain('help w/ hiring');
+    expect(mockRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: ME, purpose: 'instructions_refine', inputTokens: 120 })
+    );
+    expect(mockResolve).toHaveBeenCalledWith(null);
+    expect((await getSpaceRow(spaceId))?.sealedInstructions).toBeNull();
+  });
+
+  it('refuses an empty draft without asking the model', async () => {
+    const spaceId = await newSpace();
+    const response = await ask(spaceId, { instructions: '   ' });
+    expect(response.status).toBe(400);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('refuses a model that is not on the roster', async () => {
+    const spaceId = await newSpace();
+    const response = await ask(spaceId, { instructions: 'x', llmModelId: 'nope' });
+    expect(response.status).toBe(400);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('is not found for someone the space is not shared with', async () => {
+    const spaceId = await newSpace();
+    mockGetSession.mockResolvedValue({ subject: 'mallory', roles: ['renkei-user'] });
+    const response = await ask(spaceId, { instructions: 'x' });
+    expect(response.status).toBe(404);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('says so when the model fails', async () => {
+    const spaceId = await newSpace();
+    complete.mockResolvedValue({ ok: false, err: { type: 'server', message: 'boom' } });
+    const response = await ask(spaceId, { instructions: 'x' });
+    expect(response.status).toBe(502);
+    expect((await response.json()).error).toMatch(/could not refine/);
+    expect(mockRecord).not.toHaveBeenCalled();
+  });
+
+  it('is refused for a person at their token limit, without asking the model', async () => {
+    const id = await newSpace();
+    mockRefusal.mockResolvedValueOnce('You have reached the weekly token limit.');
+    const response = await ask(id, { instructions: 'Be brief.' });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ code: 'token-limit' });
+    expect(complete).not.toHaveBeenCalled();
+  });
+});

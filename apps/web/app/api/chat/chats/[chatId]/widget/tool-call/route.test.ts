@@ -56,7 +56,7 @@ beforeEach(() => {
 async function newChat(owner = ME): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: owner,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

@@ -21,14 +21,14 @@ import type { SubagentRunView } from './subagent-runs';
 import type { ConnectorOption } from './tool-surface';
 import type { GrantView, GrantRole, ResourceKind } from './access';
 import type { ArtifactImpact, LibraryItem } from './artifact-library';
-import type { ProjectArtifactListItem, QueuedSend } from './views';
+import type { SpaceArtifactListItem, QueuedSend } from './views';
 import type { StartedTurn } from './start-turn';
 import type { ChatSearchHit } from './search-text';
 import type { VoiceAvailability } from '@/lib/voice/availability';
 import type { WidgetModelContextOutcome } from './widget-tools';
 import type { ChatTaskView, TaskWaitView } from './tasks/graph';
 import type { TurnView } from './views';
-import type { AgentAskView, AskableAgent, ChatMember, ProjectTeamMember } from './agent-ask-view';
+import type { AgentAskView, AskableAgent, ChatMember, SpaceTeamMember } from './agent-ask-view';
 
 const base = () => `/api/chat`;
 
@@ -128,10 +128,10 @@ export const chatClient = {
     ),
 
   /**
-   * A new chat, in a project or not. In a code project each chat works
+   * A new chat, in a space or not. In a code space each chat works
    * in a worktree of its own, so any number may be open at once.
    */
-  createChat: (input: { projectId?: string | null }) =>
+  createChat: (input: { spaceId?: string | null }) =>
     sendJsonFull<{ chatId: string; llmModelId?: string | null; code?: string }>(
       `${base()}/chats`,
       'POST',
@@ -157,11 +157,11 @@ export const chatClient = {
 
   deleteChat: (chatId: string) => sendJsonFull(`${base()}/chats/${chatId}`, 'DELETE'),
 
-  /** The chat projects a chat can be moved into. */
-  /** The agents this person may ask from a chat; `projectId` puts its team first. */
-  askableAgents: (projectId: string | null, chatId: string | null = null) => {
+  /** The chat spaces a chat can be moved into. */
+  /** The agents this person may ask from a chat; `spaceId` puts its team first. */
+  askableAgents: (spaceId: string | null, chatId: string | null = null) => {
     const query = new URLSearchParams();
-    if (projectId) query.set('projectId', projectId);
+    if (spaceId) query.set('spaceId', spaceId);
     if (chatId) query.set('chatId', chatId);
     const search = query.toString();
     return getJson<{ agents: AskableAgent[] }>(`${base()}/agents${search ? `?${search}` : ''}`);
@@ -188,25 +188,25 @@ export const chatClient = {
       `${base()}/chats/${chatId}/agent-asks/${encodeURIComponent(toolUseId)}`
     ),
 
-  /** A chat project's team. */
-  projectTeam: (projectId: string) =>
-    getJson<{ team: ProjectTeamMember[] }>(`${base()}/projects/${projectId}/agents`),
+  /** A chat space's team. */
+  spaceTeam: (spaceId: string) =>
+    getJson<{ team: SpaceTeamMember[] }>(`/api/spaces/${spaceId}/agents`),
 
-  addToProjectTeam: (projectId: string, agentId: string) =>
-    sendJsonFull<{ team: ProjectTeamMember[] }>(`${base()}/projects/${projectId}/agents`, 'POST', {
+  addToSpaceTeam: (spaceId: string, agentId: string) =>
+    sendJsonFull<{ team: SpaceTeamMember[] }>(`/api/spaces/${spaceId}/agents`, 'POST', {
       agentId,
     }),
 
-  removeFromProjectTeam: (projectId: string, agentId: string) =>
-    sendJsonFull<{ team: ProjectTeamMember[] }>(
-      `${base()}/projects/${projectId}/agents/${agentId}`,
+  removeFromSpaceTeam: (spaceId: string, agentId: string) =>
+    sendJsonFull<{ team: SpaceTeamMember[] }>(
+      `/api/spaces/${spaceId}/agents/${agentId}`,
       'DELETE'
     ),
 
-  listProjects: () => getJson<{ projects: ChatSidebarData['projects'] }>(`${base()}/projects`),
+  listSpaces: () => getJson<{ spaces: ChatSidebarData['spaces'] }>(`/api/spaces`),
 
-  moveChat: (chatId: string, projectId: string | null) =>
-    sendJsonFull(`${base()}/chats/${chatId}/move`, 'POST', { projectId }),
+  moveChat: (chatId: string, spaceId: string | null) =>
+    sendJsonFull(`${base()}/chats/${chatId}/move`, 'POST', { spaceId }),
 
   sendTurn: (
     chatId: string,
@@ -317,7 +317,7 @@ export const chatClient = {
 
   setToolPermissions: (
     prefs: { alwaysAllow: string[]; alwaysDeny: string[] },
-    kind: 'chat' | 'project' | 'code' = 'chat'
+    kind: 'chat' | 'space' | 'code' = 'chat'
   ) =>
     sendJsonFull<{ alwaysAllow: string[]; alwaysDeny: string[] }>(
       `${base()}/tool-permissions`,
@@ -345,24 +345,24 @@ export const chatClient = {
     getJson<{
       connectors: ConnectorOption[];
       core: string[];
-      /** Where a code project starts when the person has no code default of their own. */
+      /** Where a code space starts when the person has no code default of their own. */
       codeDefault?: string[];
-      /** The person's saved default for new code projects, if any. */
+      /** The person's saved default for new code spaces, if any. */
       userCodeDefault?: { connectors: string[] } | null;
       userDefault: { connectors: string[] } | null;
     }>(`${base()}/tools`),
 
   /** Save (or, with null, clear) this person's default chat toolset. */
-  /** Save or clear one of the person's defaults: for new chats, or for new code projects. */
+  /** Save or clear one of the person's defaults: for new chats, or for new code spaces. */
   setDefaultTools: (connectors: string[] | null, kind: 'chat' | 'code' = 'chat') =>
     sendJsonFull<{ userDefault: { connectors: string[] } | null }>(`${base()}/tools`, 'PUT', {
       userDefault: connectors ? { connectors } : null,
       kind,
     }),
 
-  /** A chat's own file, or a project's: sent in parts (lib/uploads/send-upload.ts). */
+  /** A chat's own file, or a space's: sent in parts (lib/uploads/send-upload.ts). */
   uploadAttachment: async (
-    home: { chatId: string } | { projectId: string },
+    home: { chatId: string } | { spaceId: string },
     file: File
   ): Promise<{ data: AttachmentView | null; error: string | null }> => {
     const sent = await uploadInParts(home, file);
@@ -405,10 +405,10 @@ export const chatClient = {
   deleteAttachment: (attachmentId: string) =>
     sendJsonFull(`${base()}/attachments/${attachmentId}`, 'DELETE'),
 
-  /** A project editor lets go of a file someone else owns: detached, not deleted. */
-  detachAttachment: (attachmentId: string, projectId: string) =>
+  /** A space editor lets go of a file someone else owns: detached, not deleted. */
+  detachAttachment: (attachmentId: string, spaceId: string) =>
     sendJsonFull(
-      `${base()}/attachments/${attachmentId}?${new URLSearchParams({ projectId }).toString()}`,
+      `${base()}/attachments/${attachmentId}?${new URLSearchParams({ spaceId }).toString()}`,
       'DELETE'
     ),
 
@@ -428,14 +428,14 @@ export const chatClient = {
   artifact: (artifactId: string) =>
     getJson<{
       artifact: LibraryItem;
-      access: { role: 'owner' | 'use' | 'read'; via: string; projectId: string | null };
+      access: { role: 'owner' | 'use' | 'read'; via: string; spaceId: string | null };
       impact: ArtifactImpact | null;
       grants: GrantView[];
     }>(`${base()}/artifacts/${artifactId}`),
 
-  /** Upload into the library (no home), a project, or a chat; `keep` makes a chat upload an artifact too. */
+  /** Upload into the library (no home), a space, or a chat; `keep` makes a chat upload an artifact too. */
   uploadArtifact: async (
-    home: { projectId?: string; chatId?: string; keep?: boolean; mode?: 'always' | 'on_demand' },
+    home: { spaceId?: string; chatId?: string; keep?: boolean; mode?: 'always' | 'on_demand' },
     file: File,
     onProgress?: (loaded: number, total: number) => void
   ): Promise<{
@@ -496,7 +496,7 @@ export const chatClient = {
       | {
           action: 'attach';
           artifactIds: string[];
-          projectId: string;
+          spaceId: string;
           mode: 'always' | 'on_demand';
         }
   ) => sendJsonFull<{ jobId: string }>(`${base()}/artifacts/bulk`, 'POST', request),
@@ -513,7 +513,7 @@ export const chatClient = {
 
   copyArtifact: (
     artifactId: string,
-    input: { filename?: string; attachProjectId?: string | null; mode?: 'always' | 'on_demand' }
+    input: { filename?: string; attachSpaceId?: string | null; mode?: 'always' | 'on_demand' }
   ) =>
     // A file over the direct limit answers with the transfer making the copy.
     sendJsonFull<{ artifactId?: string; transfer?: { id: string } }>(
@@ -522,16 +522,16 @@ export const chatClient = {
       input
     ),
 
-  projectArtifacts: (projectId: string) =>
+  spaceArtifacts: (spaceId: string) =>
     getJson<{
-      artifacts: ProjectArtifactListItem[];
+      artifacts: SpaceArtifactListItem[];
       alwaysTokens: { used: number; budget: number };
       role: 'owner' | 'editor' | 'viewer';
-    }>(`${base()}/projects/${projectId}/artifacts`),
+    }>(`/api/spaces/${spaceId}/artifacts`),
 
-  attachArtifact: (projectId: string, artifactId: string, mode: 'always' | 'on_demand') =>
+  attachArtifact: (spaceId: string, artifactId: string, mode: 'always' | 'on_demand') =>
     sendJsonFull<{ mode: 'always' | 'on_demand' }>(
-      `${base()}/projects/${projectId}/artifacts`,
+      `/api/spaces/${spaceId}/artifacts`,
       'POST',
       {
         artifactId,
@@ -539,15 +539,15 @@ export const chatClient = {
       }
     ),
 
-  setArtifactMode: (projectId: string, artifactId: string, mode: 'always' | 'on_demand') =>
+  setArtifactMode: (spaceId: string, artifactId: string, mode: 'always' | 'on_demand') =>
     sendJsonFull<{ alwaysTokens: number }>(
-      `${base()}/projects/${projectId}/artifacts/${artifactId}`,
+      `/api/spaces/${spaceId}/artifacts/${artifactId}`,
       'PATCH',
       { mode }
     ),
 
-  detachArtifact: (projectId: string, artifactId: string) =>
-    sendJsonFull(`${base()}/projects/${projectId}/artifacts/${artifactId}`, 'DELETE'),
+  detachArtifact: (spaceId: string, artifactId: string) =>
+    sendJsonFull(`/api/spaces/${spaceId}/artifacts/${artifactId}`, 'DELETE'),
 
   attachmentUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}`,
   /** The text the file holds (its OCR read, or the text it had), as a download. */
@@ -637,8 +637,8 @@ function grantPath(kind: ResourceKind, resourceId: string): string {
   switch (kind) {
     case 'chat':
       return `chats/${resourceId}/grants`;
-    case 'chat_project':
-      return `projects/${resourceId}/grants`;
+    case 'space':
+      return `spaces/${resourceId}/grants`;
     case 'prompt_library':
       return `prompt-libraries/${resourceId}/grants`;
     case 'artifact':

@@ -122,7 +122,7 @@ const RUN_EVENTS = [
 ] as const satisfies readonly [key: RunEvent, label: string, hint: string | null][];
 
 /**
- * Deployments and application health, for the code projects a person owns
+ * Deployments and application health, for the code spaces a person owns
  * or was given (apps/worker/src/deployments/changes.ts sends them). Shown
  * only to someone with a Bitbucket or GitHub connection.
  */
@@ -593,8 +593,8 @@ export default function PreferencesForm({
                 Deployments
               </h3>
               <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-                For the code projects you own or were given: when a pipeline’s deploy step reports
-                how a deployment went, and when a deployed application that sends health check-ins
+                For the code spaces you own or were given: when a pipeline’s deploy step reports how
+                a deployment went, and when a deployed application that sends health check-ins
                 changes. Failures, stops and reported problems are on unless you switch them off.
               </p>
             </div>

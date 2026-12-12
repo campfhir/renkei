@@ -1,5 +1,5 @@
 /**
- * A code project's Environments page, end to end in a browser, on a
+ * A code space's Environments page, end to end in a browser, on a
  * Bitbucket repository: from the project page to the page; production
  * given its one branch; a second environment added and given a branch of
  * the remote; that branch's pipeline built from blocks and put in a pull
@@ -29,7 +29,7 @@ import { randomUUID } from 'node:crypto';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { SANDBOX_STUB_URL } from './constants';
-import { connectBitbucket, createCodeProject, prepareCodeHost } from './support/code-host';
+import { connectBitbucket, createCodeSpace, prepareCodeHost } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -150,20 +150,20 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
       description: null,
       labels: { bitbucket: ['self.hosted', target], github: [] },
     });
-    const projectId = await createCodeProject(page.request, {
+    const spaceId = await createCodeSpace(page.request, {
       name: `Environments demo (${tag})`,
       repository: repo,
       branch: 'main',
     });
 
-    // From the project page to its Environments.
-    await page.goto(`/code/${projectId}`);
+    // From the space page to its Environments.
+    await page.goto(`/code/${spaceId}`);
     const main = page.getByRole('main');
     await main
       .getByTestId('code-repo-strip')
       .getByRole('link', { name: 'Pipelines', exact: true })
       .click();
-    await expect(page).toHaveURL(new RegExp(`/code/${projectId}/environments`), {
+    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments`), {
       timeout: 30_000,
     });
     await expect(main.getByRole('heading', { name: 'Environments', level: 1 })).toBeVisible({
@@ -185,7 +185,7 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     ).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Replace the branch' })).toBeVisible();
 
-    // A second environment, named by the project, with a branch of its own.
+    // A second environment, named by the space, with a branch of its own.
     await environments.getByRole('button', { name: '+ Add an environment' }).click();
     const form = main.getByRole('form', { name: 'Add an environment' });
     await form.getByRole('textbox').fill('dev');
@@ -226,7 +226,7 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     await expect(editor.getByTestId('step-commands')).toHaveText('sudo systemctl restart billing');
     await editor.getByRole('button', { name: 'Done' }).click();
 
-    // A custom step, for what no block does: written where it is, kept with this project.
+    // A custom step, for what no block does: written where it is, kept with this space.
     await deploys.getByRole('button', { name: '+ Add block' }).click();
     await deploys.getByRole('button', { name: /A custom step/ }).click();
     const custom = deploys.getByRole('group', { name: /, dev, step \d+$/ });
@@ -278,7 +278,7 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     await devVariables.getByRole('button', { name: 'REGION is a secret' }).click();
     await shot(page, testInfo, 'environments-03-variables');
     const saved = page.waitForRequest(
-      (r) => r.url().endsWith(`/api/code/projects/${projectId}/variables`) && r.method() === 'PUT'
+      (r) => r.url().endsWith(`/api/code/spaces/${spaceId}/variables`) && r.method() === 'PUT'
     );
     await devVariables.getByRole('button', { name: 'Save' }).click();
     expect((await saved).postDataJSON()).toEqual({
@@ -337,8 +337,8 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     expect(refused.status()).toBe(401);
 
     // The old address lands here; the address keeps what was picked.
-    await page.goto(`/deployments/${projectId}/runs`);
-    await expect(page).toHaveURL(new RegExp(`/code/${projectId}/environments`));
+    await page.goto(`/deployments/${spaceId}/runs`);
+    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments`));
     await environments.getByRole('button', { name: /^dev/ }).click();
     await expect(dev).toContainText('Healthy', { timeout: 30_000 });
     await expect(dev).toContainText('8e41c2a');

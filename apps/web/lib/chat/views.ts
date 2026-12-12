@@ -112,8 +112,8 @@ export interface AttachmentView {
   messageId?: string | null;
 }
 
-/** An artifact as a project page lists it: the file, how the project's chats use it, where else it lives. */
-export interface ProjectArtifactView extends AttachmentView {
+/** An artifact as a space page lists it: the file, how the space's chats use it, where else it lives. */
+export interface SpaceArtifactView extends AttachmentView {
   mode: 'always' | 'on_demand';
   /** `upload` or `model`. */
   origin: string;
@@ -121,15 +121,15 @@ export interface ProjectArtifactView extends AttachmentView {
   ownerName: string | null;
   /** The chat it was produced in, when a model wrote it and that chat still exists. */
   chat: { id: string; title: string | null } | null;
-  /** How many projects hold it, this one included. */
-  projectsUsing: number;
+  /** How many spaces hold it, this one included. */
+  spacesUsing: number;
   /** Tokens its text takes when kept in context (chars / 4); 0 when there is no text. */
   tokens: number;
   createdAt: string;
 }
 
-/** One row of a project's artifacts list (the API's shape; the page view adds names and usage). */
-export interface ProjectArtifactListItem extends AttachmentView {
+/** One row of a space's artifacts list (the API's shape; the page view adds names and usage). */
+export interface SpaceArtifactListItem extends AttachmentView {
   origin: string;
   ownerSubject: string;
   mode: 'always' | 'on_demand';
@@ -198,12 +198,12 @@ export interface ChatToolConfigView {
 export interface ChatView {
   id: string;
   title: string | null;
-  projectId: string | null;
-  projectName: string | null;
-  /** Which section the project lives under; null outside a project. */
-  projectKind: 'chat' | 'code' | null;
+  spaceId: string | null;
+  spaceName: string | null;
+  /** Which section the space lives under; null outside a space. */
+  spaceKind: 'chat' | 'code' | null;
   /**
-   * The chat sits in a local code project (lib/code/local/): its code_*
+   * The chat sits in a local code space (lib/code/local/): its code_*
    * tools run on the person's own machine, so there is no checkout here
    * to show beside the thread.
    */
@@ -214,19 +214,19 @@ export interface ChatView {
    * keeps it current; a turn starts only while it is there.
    */
   machine?: { label: string; root: string; sendsQueue: boolean } | null;
-  /** The host of a code project's repository, which names its pipelines: Actions on GitHub, Pipelines on Bitbucket. */
-  projectHost?: 'github' | 'bitbucket' | null;
+  /** The host of a code space's repository, which names its pipelines: Actions on GitHub, Pipelines on Bitbucket. */
+  spaceHost?: 'github' | 'bitbucket' | null;
   /** The branch of a code chat's worktree as the worker last saw it; null when it has none yet. */
-  projectBranch: string | null;
+  spaceBranch: string | null;
   llmModelId: string | null;
   toolConfig: ChatToolConfigView | null;
-  /** The project's own toolset, for the Tools popover's fallback chain; null outside a project or when the project has none. */
-  projectToolConfig: ChatToolConfigView | null;
+  /** The space's own toolset, for the Tools popover's fallback chain; null outside a space or when the space has none. */
+  spaceToolConfig: ChatToolConfigView | null;
   thinkingEnabled: boolean;
   /**
    * Auto mode (auto-mode.ts): the chat's tools run without asking and a
    * turn carries on until the model marks the task complete. Only a code
-   * project's chat honours it; elsewhere it is stored and ignored.
+   * space's chat honours it; elsewhere it is stored and ignored.
    */
   autoMode: boolean;
   ownerSubject: string;
@@ -289,7 +289,7 @@ export type QueuedSend = (
   | { id: number; kind: 'compact' }
 ) & {
   /**
-   * Queued in the Renkei CLI, on the machine. A local code project's chat
+   * Queued in the Renkei CLI, on the machine. A local code space's chat
    * sends these before the page's when both are waiting: the person at
    * the machine wins a tie.
    */
@@ -305,16 +305,16 @@ export type QueuedSend = (
 export interface ChatListItem {
   id: string;
   title: string | null;
-  projectId: string | null;
-  /** The project's name; null outside a project. */
-  projectName: string | null;
-  /** Which kind of project that is — a chat in a code project is listed
-   *  with a different mark than one in a chat project. Null outside one. */
-  projectKind: 'chat' | 'code' | null;
-  /** That project is a local code project: its files are on the person's own machine. */
-  projectLocal?: boolean;
-  /** A code project's checkout branch, named under the title beside the project. */
-  projectBranch: string | null;
+  spaceId: string | null;
+  /** The space's name; null outside a space. */
+  spaceName: string | null;
+  /** Which kind of space that is — a chat in a code space is listed
+   *  with a different mark than one in a chat space. Null outside one. */
+  spaceKind: 'chat' | 'code' | null;
+  /** That space is a local code space: its files are on the person's own machine. */
+  spaceLocal?: boolean;
+  /** A code space's checkout branch, named under the title beside the space. */
+  spaceBranch: string | null;
   updatedAt: string;
   lastMessageAt: string | null;
   archived: boolean;
@@ -322,8 +322,8 @@ export interface ChatListItem {
   temporary: boolean;
   ownerSubject: string;
   ownerName: string | null;
-  /** How the viewer sees it: theirs, shared by name, or via a project. */
-  via: 'owner' | 'grant' | 'project';
+  /** How the viewer sees it: theirs, shared by name, or via a space. */
+  via: 'owner' | 'grant' | 'space';
 }
 
 export interface ModelOption {

@@ -7,7 +7,7 @@
  *
  *   vendors   connectors to other companies' systems: Jira, Microsoft,
  *             Salesforce, Fabric and Power BI, ADManager, file shares
- *   code      code projects: checkouts, pipelines, environments, git hosts
+ *   code      code spaces: checkouts, pipelines, environments, git hosts
  *   cli       the renkei command against the real server
  *   platform  everything else: chat, agents, admin, navigation, the crawl
  *
@@ -59,8 +59,8 @@ const NAMED: Record<Named, readonly string[]> = {
     'code-notebook',
     'code-pane-layout',
     'code-pipelines',
-    'code-project-artifacts',
-    'code-projects-list',
+    'code-space-artifacts',
+    'code-spaces-list',
     'code-services',
     'code-services-page',
     'code-subagent',
@@ -71,16 +71,16 @@ const NAMED: Record<Named, readonly string[]> = {
     'existing-pipeline',
     'health-checkins',
     'host-tool-cards',
-    'local-code-project',
+    'local-code-space',
     'pipeline-assistant',
     'pipeline-secrets-card',
     'pipeline-set-variable',
     'pr-watch',
-    'project-instructions',
-    'project-pulls-commits',
-    'project-tabs',
-    'project-templates',
-    'project-tools-popover',
+    'space-instructions',
+    'space-pulls-commits',
+    'space-tabs',
+    'space-templates',
+    'space-tools-popover',
     'sandbox-size-requests',
     'transfers',
   ],

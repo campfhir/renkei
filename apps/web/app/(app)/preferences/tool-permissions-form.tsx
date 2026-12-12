@@ -5,7 +5,7 @@
  * per tool, ahead of time.
  *
  * Every act tool the person can reach is listed (permission-catalog.ts),
- * one fold per connector plus the chat's own tools and a code project's,
+ * one fold per connector plus the chat's own tools and a code space's,
  * shut by default: there are a couple of hundred act tools across the
  * connectors, and a page that laid them all out flat would be a wall.
  * Each fold's line says how many of its tools are allowed or blocked, so
@@ -58,8 +58,8 @@ export default function ToolPermissionsForm({
   locked = [],
   kind = 'chat',
 }: {
-  /** Which kind of chat these lists are for (ordinary, chat project, code project). */
-  kind?: 'chat' | 'project' | 'code';
+  /** Which kind of chat these lists are for (ordinary, chat space, code space). */
+  kind?: 'chat' | 'space' | 'code';
   groups: ActToolGroup[];
   initial: ChatToolPermissionPrefs;
   /** The organization's locked high-risk tools: Allow is not offered for them. */

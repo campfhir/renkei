@@ -12,7 +12,7 @@ describe('sandbox file store scopes', () => {
   const subject = `store-test-${randomUUID()}`;
   const chatA = { subject, scope: `chat:${randomUUID()}` };
   const chatB = { subject, scope: `chat:${randomUUID()}` };
-  const project = { subject, scope: `project:${randomUUID()}` };
+  const space = { subject, scope: `project:${randomUUID()}` };
   const personal = { subject };
 
   useTestDataStore({ per: 'file' });
@@ -29,17 +29,17 @@ describe('sandbox file store scopes', () => {
       expiresAt: new Date(Date.now() + 60_000),
     });
 
-  it('keeps one chat’s files out of another’s, a project’s and the personal space', async () => {
+  it('keeps one chat’s files out of another’s, a space’s and the personal space', async () => {
     const file = await stage(chatA, 'a.txt');
-    await stage(project, 'p.txt');
+    await stage(space, 'p.txt');
 
     expect((await store.listFiles(chatA)).map((f) => f.filename)).toEqual(['a.txt']);
     expect(await store.listFiles(chatB)).toEqual([]);
     expect(await store.listFiles(personal)).toEqual([]);
-    expect((await store.listFiles(project)).map((f) => f.filename)).toEqual(['p.txt']);
+    expect((await store.listFiles(space)).map((f) => f.filename)).toEqual(['p.txt']);
 
     expect(await store.getFile(chatB, file.id)).toBeUndefined();
-    expect(await store.getFile(project, file.id)).toBeUndefined();
+    expect(await store.getFile(space, file.id)).toBeUndefined();
     expect(await store.deleteFile(chatB, file.id)).toBeUndefined();
     expect((await store.getFile(chatA, file.id))?.filename).toBe('a.txt');
 

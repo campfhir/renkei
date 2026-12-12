@@ -52,7 +52,7 @@ func TestASwitchTakesAWordOrFlips(t *testing.T) {
 	}
 }
 
-func TestTabOffersCommandsAndTheProjectsFiles(t *testing.T) {
+func TestTabOffersCommandsAndTheSpacesFiles(t *testing.T) {
 	root := t.TempDir()
 	for _, file := range []string{"main.go", "main_test.go", "docs/cli.md", ".env"} {
 		path := filepath.Join(root, filepath.FromSlash(file))

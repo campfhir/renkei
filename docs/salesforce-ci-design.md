@@ -11,7 +11,7 @@ The Salesforce Admin connector writes to an org itself: a `salesforce_admin_prop
 a package, an operator approves the change request, and Renkei deploys it. That covers what is
 built without code (objects, fields, picklists, validation rules, record types, layouts,
 permission sets, report types and reports — not yet record pages, apps or promotion between orgs)
-and nothing that is code: no Lightning web components, no Apex, no static resources. Code projects,
+and nothing that is code: no Lightning web components, no Apex, no static resources. Code spaces,
 CI building blocks and the Deployments page have landed since, and Fabric already moved onto
 them.
 
@@ -35,7 +35,7 @@ rather than a second implementation of the Metadata API.
 
 ### Branches are orgs
 
-A code project's Environments page already assigns branches to environments. For Salesforce an
+A code space's Environments page already assigns branches to environments. For Salesforce an
 environment is an org: `develop` deploys to a sandbox, `main` to production. Promotion is a merge.
 
 ### The pipeline signs in as an integration user
@@ -54,7 +54,7 @@ key signs in with the JWT bearer flow as the user the step's `username` input na
 tells one from the other by the PEM header, so one block serves both and an organization picks
 per org. Salesforce has no federation for a CI host's OpenID Connect token, which is why a secret
 is stored at all; it is stored on the host (a Bitbucket secured variable, a GitHub secret), written
-through the project's Variables page and never read back.
+through the space's Variables page and never read back.
 
 A check on a pull request gets only the repository's variables, so those name the org pull
 requests are checked against (a sandbox). An environment's own variables name the org its deploy
@@ -77,8 +77,8 @@ works out what a merge removed.
 
 - The sandbox image carries the Salesforce CLI for offline work on a checkout (converting pulled
   metadata to source format). Nothing signs it in to an org.
-- A code project's default instructions say deploys are the pipeline's: never sign in to a
-  deployment target from the checkout, never put its credentials in the project's environment.
+- A code space's default instructions say deploys are the pipeline's: never sign in to a
+  deployment target from the checkout, never put its credentials in the space's environment.
   This is an instruction, not a block; a credential that leaks is rotated.
 - A pipeline step can read the secret, so a change to the pipeline file is where it could be
   misused. Those changes arrive as pull requests a person merges, and that review is the control.
@@ -87,14 +87,14 @@ works out what a merge removed.
 
 1. **Foundations** (this change). The two blocks, the CLI in the sandbox image, Apex colouring in
    the code pane, the default instruction. The connector is unchanged.
-2. **Org to repository.** `code_salesforce_pull`, a tool in a code project's chat, pulls named
+2. **Org to repository.** `code_salesforce_pull`, a tool in a code space's chat, pulls named
    metadata through the delegate on the person's admin connection (the Metadata API's `retrieve`,
    which the delegate now allows beside `readMetadata` — both read), puts the zip in the chat's
    checkout, and runs `sf project convert mdapi` there, offline, to write source format. It leaves
    uncommitted files; the chat commits them and opens the pull request. The connector is
    unchanged, so both routes work. `code_salesforce_setup_pipeline` puts the two blocks on each
    environment's branch and opens the pipeline builder's pull requests, as
-   `fabric_setup_pipeline` does. Both tools are in a code project's turn only for someone with a
+   `fabric_setup_pipeline` does. Both tools are in a code space's turn only for someone with a
    Salesforce Admin connection, and neither is a sub-agent's.
 3. **Proposals become pull requests.** The `salesforce_admin_propose_*` tools commit source to a
    branch and open a pull request, reports and dashboards included. A draft report in the admin's

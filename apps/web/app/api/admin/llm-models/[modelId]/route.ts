@@ -3,7 +3,7 @@
  *
  * PUT merges a blank apiKey with the stored secret (the embeddings-route
  * rule: settings-only saves must not wipe the key). DELETE is allowed with
- * people still on the model: the projects, chats and agents set to it, and
+ * people still on the model: the spaces, chats and agents set to it, and
  * the chat model preferences naming it, move to the model named in
  * `?replaceWith=`, or with none to "no model", which means the org default.
  * Either way each person it touched is told their model changed.
@@ -171,7 +171,7 @@ export async function DELETE(
   const unmoved = moved.filter((result) => !result.ok).length;
   if (unmoved > 0) {
     logger.warn(
-      '{actor} removed the LLM model "{label}", but {unmoved} of the {preferring} chat and code project model preferences naming it could not be rewritten; those people start new chats on the organization default',
+      '{actor} removed the LLM model "{label}", but {unmoved} of the {preferring} chat and code space model preferences naming it could not be rewritten; those people start new chats on the organization default',
       {
         component: 'api/admin/llm-models',
         ...who(session),

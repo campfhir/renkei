@@ -45,7 +45,7 @@ afterEach(() => {
 async function parked(owner: string) {
   const chatId = await getDataStore().chats.create({
     ownerSubject: owner,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

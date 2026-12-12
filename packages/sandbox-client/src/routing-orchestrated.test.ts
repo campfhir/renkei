@@ -97,7 +97,7 @@ describe('with an orchestrator', () => {
     expect(again && sandboxAuthHeaders(again)).toEqual(guarded && sandboxAuthHeaders(guarded));
   });
 
-  it('a person, a bot and a code project are each asked for by their own scope', async () => {
+  it('a person, a bot and a code space are each asked for by their own scope', async () => {
     await sandboxEndpointFor('ann', T0);
     await sandboxEndpointFor('agent:a1', T0);
     await sandboxEndpointFor('code-project:p1', T0);
@@ -107,7 +107,7 @@ describe('with an orchestrator', () => {
   it('the orchestrator is told whom the call is for, so the sandbox’s own data calls can be held to them', async () => {
     await sandboxEndpointFor('code-project:p1', T0, 'ann');
     expect(asked[0]?.body).toEqual({ key: 'code-project:p1', subject: 'ann' });
-    // Another member in the same project is asked for separately: each is named once.
+    // Another member in the same space is asked for separately: each is named once.
     await sandboxEndpointFor('code-project:p1', T0, 'bob');
     await sandboxEndpointFor('code-project:p1', T0 + 1_000, 'ann');
     expect(asked.map((request) => request.body)).toEqual([
@@ -187,7 +187,7 @@ describe('with an orchestrator', () => {
     expect(asked[0]?.url).toBe(`${ORCHESTRATOR}/v1/list`);
   });
 
-  it('a call in a code project’s scratch space is served by the project’s sandbox; a bot’s by the bot’s', async () => {
+  it('a call in a code space’s scratch space is served by the space’s sandbox; a bot’s by the bot’s', async () => {
     expect(await sandboxRouteKey({ subject: 'ann' })).toBe('ann');
     expect(await sandboxRouteKey({ subject: 'ann', scope: 'project:p1' })).toBe('code-project:p1');
     expect(await sandboxRouteKey({ subject: 'code-project:p1', scope: 'project:p1' })).toBe(
@@ -201,12 +201,12 @@ describe('with an orchestrator', () => {
 
 describe('a chat, with an orchestrator', () => {
   const db = useTestDataStore();
-  let chatProject: string;
-  let codeProject: string;
-  const chatIn = async (owner: string, projectId: string | null) => {
+  let space: string;
+  let codeSpace: string;
+  const chatIn = async (owner: string, spaceId: string | null) => {
     return db.store.chats.create({
       ownerSubject: owner,
-      projectId,
+      spaceId,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
@@ -215,13 +215,13 @@ describe('a chat, with an orchestrator', () => {
   };
 
   beforeEach(async () => {
-    chatProject = await db.store.chatProjects.create({
+    space = await db.store.spaces.create({
       ownerSubject: 'ann',
       name: 'Shared research',
       description: null,
       toolConfig: {},
     });
-    codeProject = await db.store.chatProjects.create({
+    codeSpace = await db.store.spaces.create({
       ownerSubject: 'ann',
       name: 'The app',
       description: null,
@@ -230,43 +230,43 @@ describe('a chat, with an orchestrator', () => {
     });
   });
 
-  it('of nobody’s project is served by its person’s own sandbox', async () => {
+  it('of nobody’s space is served by its person’s own sandbox', async () => {
     const chat = await chatIn('ann', null);
     expect(await sandboxRouteKey({ subject: 'ann', scope: `chat:${chat}` })).toBe('ann');
   });
 
-  it('in a chat project is served by the project’s sandbox, whoever in the project is chatting', async () => {
-    const hers = await chatIn('ann', chatProject);
-    const his = await chatIn('bob', chatProject);
+  it('in a chat space is served by the space’s sandbox, whoever in the space is chatting', async () => {
+    const hers = await chatIn('ann', space);
+    const his = await chatIn('bob', space);
     expect(await sandboxRouteKey({ subject: 'ann', scope: `chat:${hers}` })).toBe(
-      `chat-project:${chatProject}`
+      `chat-project:${space}`
     );
     expect(await sandboxRouteKey({ subject: 'bob', scope: `chat:${his}` })).toBe(
-      `chat-project:${chatProject}`
+      `chat-project:${space}`
     );
   });
 
-  it('in a code project is served by that project’s sandbox, beside its checkout', async () => {
-    const chat = await chatIn('ann', codeProject);
+  it('in a code space is served by that space’s sandbox, beside its checkout', async () => {
+    const chat = await chatIn('ann', codeSpace);
     expect(await sandboxRouteKey({ subject: 'ann', scope: `chat:${chat}` })).toBe(
-      `code-project:${codeProject}`
+      `code-project:${codeSpace}`
     );
   });
 
   it('run by a bot is still served by the bot’s', async () => {
-    const chat = await chatIn('ann', chatProject);
+    const chat = await chatIn('ann', space);
     expect(
       await sandboxRouteKey({ subject: 'ann', scope: `chat:${chat}`, route: 'agent:a1' })
     ).toBe('agent:a1');
   });
 
-  it('moved into a project is served there within a minute', async () => {
+  it('moved into a space is served there within a minute', async () => {
     const chat = await chatIn('ann', null);
     const target = { subject: 'ann', scope: `chat:${chat}` };
     expect(await sandboxRouteKey(target, T0)).toBe('ann');
-    await db.store.chats.move('ann', chat, chatProject);
+    await db.store.chats.move('ann', chat, space);
     expect(await sandboxRouteKey(target, T0 + 30_000)).toBe('ann');
-    expect(await sandboxRouteKey(target, T0 + 61_000)).toBe(`chat-project:${chatProject}`);
+    expect(await sandboxRouteKey(target, T0 + 61_000)).toBe(`chat-project:${space}`);
   });
 
   it('that cannot be found is served as its person’s own', async () => {
@@ -308,7 +308,7 @@ describe('a port opened to people’s own browsers', () => {
 });
 
 describe('without an orchestrator', () => {
-  it('a code project’s scratch space stays with the caller, as it always was, and no port is opened', async () => {
+  it('a code space’s scratch space stays with the caller, as it always was, and no port is opened', async () => {
     delete process.env.SANDBOX_ORCHESTRATOR_URL;
     expect(await sandboxRouteKey({ subject: 'ann', scope: 'project:p1' })).toBe('ann');
     expect(await exposeSandboxPort('code-project:p1', 5173, ['a@b.c'])).toEqual({

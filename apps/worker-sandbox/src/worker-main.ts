@@ -46,7 +46,7 @@
  *   SANDBOX_ENV_SECRETS_KEY — seals workspace environment secrets; falls
  *     back to TOKEN_ENCRYPTION_KEY, and without either the env verbs are
  *     closed.
- *   SANDBOX_DOCKER_HOST — where the Docker engine for code project
+ *   SANDBOX_DOCKER_HOST — where the Docker engine for code space
  *     services (containers beside a checkout — services.ts) is:
  *     `unix:///var/run/docker.sock` (the default) or `tcp://host:port` for
  *     a socket proxy in front of it. An engine that does not answer at
@@ -73,7 +73,7 @@
  *   SANDBOX_ORCHESTRATED — `1` when the sandbox orchestrator made this
  *     worker's machine for one scope (it sets this, with a bearer key of
  *     the sandbox's own): the worker does not register as a shared
- *     instance, and its code project services run on a container engine
+ *     instance, and its code space services run on a container engine
  *     INSIDE the sandbox (Podman's Docker-compatible socket, started by
  *     the image's entrypoint, which points SANDBOX_DOCKER_HOST at it) —
  *     never the host's. Such a sandbox is created with its own key, its
@@ -139,7 +139,7 @@ function fatal(message: string): never {
 
 /**
  * This worker's own container, as the engine knows it — the one to put
- * on the services network so every project's commands (which run in it)
+ * on the services network so every space's commands (which run in it)
  * can reach a service by address. SANDBOX_CONTAINER_ID when set (compose
  * can name the container); else the hostname, which Docker sets to the
  * container id unless told otherwise, checked against the engine. Null
@@ -220,7 +220,7 @@ async function main(): Promise<void> {
   if (!ready.ok) fatal(`database unavailable: ${String(ready.err)}`);
 
   // Made by the sandbox orchestrator for ONE scope (a person, an agent, a
-  // project), which sets this: no shared-instance registration, no
+  // space), which sets this: no shared-instance registration, no
   // container engine.
   const orchestrated = process.env.SANDBOX_ORCHESTRATED === '1';
 
@@ -280,7 +280,7 @@ async function main(): Promise<void> {
     servers: servers.length ? servers.join(', ') : 'none',
   });
 
-  // Code project services: containers beside a checkout, from the
+  // Code space services: containers beside a checkout, from the
   // organization's allowed images. Available when the engine answers now
   // — a socket that is not mounted would otherwise show up as a failed
   // start on the first service anyone asks for. A deployment without an

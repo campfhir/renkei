@@ -1,17 +1,17 @@
 'use client';
 
 /**
- * A code project's Services page: the containers running beside the
+ * A code space's Services page: the containers running beside the
  * checkout — each with its image, status, address, the variables it
  * sets for every command, when it expires — every service's log lines
  * in one time-ordered tail that follows as they write (filtered to one
  * service when wanted), a Stop that removes it with its data, and a form to start
  * one: name, image, the container's own variables and what to export
- * into the project's commands, both as text (`KEY=value` a line, as a
+ * into the space's commands, both as text (`KEY=value` a line, as a
  * `.env` reads). What may be started is the organization's allow-list,
  * shown as patterns so the image field is not a guess. Read on open and
  * after every change; the worker is the truth, and checks each service
- * against the engine as it lists it. Its summary card on the project
+ * against the engine as it lists it. Its summary card on the space
  * page is services-summary.tsx.
  *
  * The same verbs the chat has (code_service_start, code_service_stop,
@@ -60,20 +60,20 @@ const linkButtonClass =
   'text-xs font-medium whitespace-nowrap text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-400';
 
 export default function ServicesPage({
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   repoFullName,
   enabled,
   canEdit,
 }: {
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   repoFullName: string;
   /** The deployment offers services at all; off, the page says how to turn them on. */
   enabled: boolean;
   canEdit: boolean;
 }) {
-  const url = `/api/code/projects/${projectId}/services`;
+  const url = `/api/code/spaces/${spaceId}/services`;
   const [state, dispatch] = useReducer(servicesReducer, initialServices);
   const { view, loadError, error, busy, draft, started } = state;
 
@@ -117,14 +117,14 @@ export default function ServicesPage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <BackLink href={`/code/${projectId}?tab=repository`} label={projectName} />
+        <BackLink href={`/code/${spaceId}?tab=repository`} label={spaceName} />
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 text-sm font-semibold">
             <span className="truncate">Services</span>
             {view ? <Pill tone={heading.tone}>{heading.label}</Pill> : null}
           </h1>
           <p className="truncate text-xs text-gray-500">
-            {projectName} · <span className="font-mono">{repoFullName}</span>
+            {spaceName} · <span className="font-mono">{repoFullName}</span>
           </p>
         </div>
         {enabled ? (
@@ -141,19 +141,19 @@ export default function ServicesPage({
 
       <div className="mx-auto max-w-4xl space-y-4 p-4">
         <p className="text-xs text-gray-500">
-          Containers running beside this project&rsquo;s checkout for its tests &mdash; a database,
-          a cache, a broker &mdash; from the images the organization allows. Every command a chat
-          runs in the project gets each running service&rsquo;s address and what it exports. A chat
-          can start and stop them too; here you can have one up before asking for the work, and
-          clean up what a chat left behind.
+          Containers running beside this space&rsquo;s checkout for its tests &mdash; a database, a
+          cache, a broker &mdash; from the images the organization allows. Every command a chat runs
+          in the space gets each running service&rsquo;s address and what it exports. A chat can
+          start and stop them too; here you can have one up before asking for the work, and clean up
+          what a chat left behind.
         </p>
         {!enabled ? (
           <p
             role="status"
             className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
           >
-            Code project services are not enabled for this organization. An operator turns on code
-            workspaces and code project services under Settings → Sandbox, and gives the sandbox
+            Code space services are not enabled for this organization. An operator turns on code
+            workspaces and code space services under Settings → Sandbox, and gives the sandbox
             worker its Docker engine (see DEPLOYMENT.md).
           </p>
         ) : null}
@@ -208,7 +208,7 @@ export default function ServicesPage({
               {services.length === 0 ? (
                 <p className="text-sm text-gray-500">
                   No services.{' '}
-                  {canEdit ? 'Start one here, or ask a chat in the project for one.' : ''}
+                  {canEdit ? 'Start one here, or ask a chat in the space for one.' : ''}
                 </p>
               ) : (
                 <ul className="space-y-3" aria-label="Services">

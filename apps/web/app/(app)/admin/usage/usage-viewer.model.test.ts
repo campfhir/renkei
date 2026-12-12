@@ -40,10 +40,10 @@ function report(overrides: Partial<OrgUsageReport> = {}): OrgUsageReport {
     ],
     tokens: {
       chat: zero,
-      chatProjects: zero,
+      spaces: zero,
       images: zero,
       documents: zero,
-      codeProjects: zero,
+      codeSpaces: zero,
       agents: zero,
     },
     activity: {
@@ -215,10 +215,10 @@ describe('organization usage: what the page shows', () => {
     const r = report({
       tokens: {
         chat: { input: 1000, output: 500 },
-        chatProjects: { input: 500, output: 0 },
+        spaces: { input: 500, output: 0 },
         images: { input: 0, output: 1000 },
         documents: { input: 9_000_000, output: 0 },
-        codeProjects: zero,
+        codeSpaces: zero,
         agents: { input: 2000, output: 1000 },
       },
     });
@@ -361,10 +361,10 @@ describe('organization usage: the top users board', () => {
 
   it('says what it counts, by the toggle', () => {
     expect(topUsersHint(init(report()))).toBe(
-      'Chat, chat-project and code-project tokens — toggle above to fold in their bots. Pick a name to scope the page to that person.'
+      'Chat, space and code-space tokens — toggle above to fold in their bots. Pick a name to scope the page to that person.'
     );
     expect(topUsersHint(init(report({ includeAgentsInTopUsers: true })))).toBe(
-      'Chat, chat-project, code-project and bot tokens combined. Pick a name to scope the page to that person.'
+      'Chat, space, code-space and bot tokens combined. Pick a name to scope the page to that person.'
     );
   });
 
@@ -374,7 +374,7 @@ describe('organization usage: the top users board', () => {
       person: profile('ada', 'Ada Lovelace'),
     });
     expect(topUsersHint(init(r))).toBe(
-      'Ada Lovelace spent no tokens in this period. Chat, chat-project and code-project tokens — toggle above to fold in their bots.'
+      'Ada Lovelace spent no tokens in this period. Chat, space and code-space tokens — toggle above to fold in their bots.'
     );
   });
 });

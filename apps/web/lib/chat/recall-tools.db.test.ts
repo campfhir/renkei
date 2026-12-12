@@ -1,8 +1,8 @@
 /**
  * chat_recall_chats against a real database (skipped without
- * DATABASE_URL): in a project it lists, searches and reads the project's
+ * DATABASE_URL): in a space it lists, searches and reads the space's
  * own chats — every member's — and nothing outside them, whatever id the
- * model hands in; outside a project it stays with the person's own chats.
+ * model hands in; outside a space it stays with the person's own chats.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -30,26 +30,26 @@ maybe('chat_recall_chats', () => {
   const suiteId = randomUUID();
   const me = `me-${suiteId.slice(0, 8)}`;
   const colleague = `colleague-${suiteId.slice(0, 8)}`;
-  let projectId = '';
-  let otherProjectId = '';
-  /** This conversation, in the project. */
+  let spaceId = '';
+  let otherSpaceId = '';
+  /** This conversation, in the space. */
   let thisChat = '';
-  /** A colleague's earlier chat in the same project. */
+  /** A colleague's earlier chat in the same space. */
   let siblingChat = '';
-  /** My own chat outside any project. */
+  /** My own chat outside any space. */
   let myOtherChat = '';
-  /** My own chat in another project. */
+  /** My own chat in another space. */
   let elsewhereChat = '';
-  /** A chat in the project nothing was ever said in. */
+  /** A chat in the space nothing was ever said in. */
   let emptyChat = '';
 
   const tool = recallTools()[0]!;
-  const contextFor = (chatId: string, inProject: string | null): LocalToolContext => ({
+  const contextFor = (chatId: string, inSpace: string | null): LocalToolContext => ({
     subject: me,
     chatId,
     // The tool reads other chats as their owners; this chat's own cipher is unused here.
     cipher: unavailableCipher('no-key'),
-    projectId: inProject,
+    spaceId: inSpace,
     readOnly: false,
   });
   const call = (context: LocalToolContext, input: Record<string, unknown>) =>
@@ -59,24 +59,24 @@ maybe('chat_recall_chats', () => {
     const store = getDataStore();
     await delegate.enroll(me);
     await delegate.enroll(colleague);
-    // A code project (a repository on it) and a plain chat project.
-    projectId = await store.chatProjects.create({
+    // A code space (a repository on it) and a plain chat space.
+    spaceId = await store.spaces.create({
       ownerSubject: me,
       name: 'Ledger',
       description: null,
       toolConfig: null,
       repo: { provider: 'github', fullName: 'acme/ledger', branch: null },
     });
-    otherProjectId = await store.chatProjects.create({
+    otherSpaceId = await store.spaces.create({
       ownerSubject: me,
       name: 'Billing',
       description: null,
       toolConfig: null,
     });
-    const chat = async (owner: string, project: string | null, title: string) => {
+    const chat = async (owner: string, space: string | null, title: string) => {
       const id = await store.chats.create({
         ownerSubject: owner,
-        projectId: project,
+        spaceId: space,
         llmModelId: null,
         toolConfig: null,
         thinkingEnabled: false,
@@ -85,11 +85,11 @@ maybe('chat_recall_chats', () => {
       await store.chats.update(owner, id, { title });
       return id;
     };
-    thisChat = await chat(me, projectId, 'Month-end close');
-    siblingChat = await chat(colleague, projectId, 'Refund postings');
+    thisChat = await chat(me, spaceId, 'Month-end close');
+    siblingChat = await chat(colleague, spaceId, 'Refund postings');
     myOtherChat = await chat(me, null, 'Refund policy email');
-    elsewhereChat = await chat(me, otherProjectId, 'Refund invoices');
-    emptyChat = await chat(me, projectId, 'Nothing here');
+    elsewhereChat = await chat(me, otherSpaceId, 'Refund invoices');
+    emptyChat = await chat(me, spaceId, 'Nothing here');
     const say = async (chatId: string, text: string) => {
       const row = await insertMessage({
         chatId,
@@ -110,11 +110,11 @@ maybe('chat_recall_chats', () => {
     await say(elsewhereChat, 'Refund the duplicate invoices from April.');
   });
 
-  it('in a project, lists only the project’s other started chats', async () => {
-    const result = await call(contextFor(thisChat, projectId), {});
+  it('in a space, lists only the space’s other started chats', async () => {
+    const result = await call(contextFor(thisChat, spaceId), {});
     expect(result.isError).toBe(false);
     const text = textOf(result);
-    expect(text).toContain('other chats in this project');
+    expect(text).toContain('other chats in this space');
     expect(text).toContain(siblingChat);
     expect(text).not.toContain(thisChat);
     expect(text).not.toContain(emptyChat);
@@ -122,8 +122,8 @@ maybe('chat_recall_chats', () => {
     expect(text).not.toContain(elsewhereChat);
   });
 
-  it('in a project, a search matches only within the project', async () => {
-    const result = await call(contextFor(thisChat, projectId), { query: 'refund' });
+  it('in a space, a search matches only within the space', async () => {
+    const result = await call(contextFor(thisChat, spaceId), { query: 'refund' });
     expect(result.isError).toBe(false);
     const text = textOf(result);
     expect(text).toContain(siblingChat);
@@ -131,12 +131,12 @@ maybe('chat_recall_chats', () => {
     expect(text).not.toContain(elsewhereChat);
   });
 
-  it('in a project, reads a member’s chat in the project and nothing outside it', async () => {
-    const context = contextFor(thisChat, projectId);
+  it('in a space, reads a member’s chat in the space and nothing outside it', async () => {
+    const context = contextFor(thisChat, spaceId);
     const ok = await call(context, { chatId: siblingChat });
     expect(ok.isError).toBe(false);
     expect(textOf(ok)).toContain('clearing account');
-    // My own chats elsewhere are outside the project: the same answer as
+    // My own chats elsewhere are outside the space: the same answer as
     // for an id that does not exist.
     for (const outside of [myOtherChat, elsewhereChat, randomUUID()]) {
       const refused = await call(context, { chatId: outside });
@@ -145,7 +145,7 @@ maybe('chat_recall_chats', () => {
     }
   });
 
-  it('outside a project, stays with the person’s own chats', async () => {
+  it('outside a space, stays with the person’s own chats', async () => {
     const context = contextFor(myOtherChat, null);
     const listed = textOf(await call(context, {}));
     expect(listed).toContain(elsewhereChat);

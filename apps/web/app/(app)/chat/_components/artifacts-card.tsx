@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * A project's artifacts, on its page: what it holds, how its chats use
+ * A space's artifacts, on its page: what it holds, how its chats use
  * each (Always, in full every turn, against a budget; On demand, searched
  * and read when asked), where else each lives, and the three ways in —
  * attach from the library, upload, drop. Owners and editors change it;
- * viewers read it. The data is the page's (project-view.ts); every change
- * goes through the API and refreshes the page. A project can hold hundreds
+ * viewers read it. The data is the page's (space-view.ts); every change
+ * goes through the API and refreshes the page. A space can hold hundreds
  * (a batch dropped in at once), so the list shows them a page at a time.
  * What the card decides is artifacts-card.model.ts.
  */
@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
 import DownloadLink from '@/components/download-link';
 import { chatClient } from '@/lib/chat/client';
-import type { ProjectArtifactView } from '@/lib/chat/views';
+import type { SpaceArtifactView } from '@/lib/chat/views';
 import AttachArtifactsModal from './attach-artifacts-modal';
 import { ModeToggle, sizeOf, statusLabel, tokensLabel, TypeBadge } from './artifact-bits';
 import {
@@ -38,17 +38,17 @@ const pagerButton =
   'flex h-7 w-7 items-center justify-center rounded-md border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900';
 
 export default function ArtifactsCard({
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   files: serverFiles,
   alwaysTokens,
   canEdit,
   viewerSubject,
   className,
 }: {
-  projectId: string;
-  projectName: string;
-  files: ProjectArtifactView[];
+  spaceId: string;
+  spaceName: string;
+  files: SpaceArtifactView[];
   alwaysTokens: { used: number; budget: number };
   canEdit: boolean;
   viewerSubject: string;
@@ -71,23 +71,23 @@ export default function ArtifactsCard({
     if (items.length === 0) return;
     dispatch({ type: 'uploadStarted', count: items.length });
     for (const file of items) {
-      const result = await chatClient.uploadArtifact({ projectId }, file);
+      const result = await chatClient.uploadArtifact({ spaceId }, file);
       dispatch({ type: 'fileUploaded', name: file.name, error: result.error });
     }
     router.refresh();
   };
 
-  const setMode = async (file: ProjectArtifactView, mode: 'always' | 'on_demand') => {
+  const setMode = async (file: SpaceArtifactView, mode: 'always' | 'on_demand') => {
     dispatch({ type: 'modeSent', id: file.id });
-    const result = await chatClient.setArtifactMode(projectId, file.id, mode);
+    const result = await chatClient.setArtifactMode(spaceId, file.id, mode);
     dispatch({ type: 'modeAnswered', error: result.error });
     router.refresh();
   };
 
-  const detach = async (file: ProjectArtifactView) => {
+  const detach = async (file: SpaceArtifactView) => {
     if (!detachSends(state, file.id)) return;
     dispatch({ type: 'detachSent', id: file.id });
-    const result = await chatClient.detachArtifact(projectId, file.id);
+    const result = await chatClient.detachArtifact(spaceId, file.id);
     dispatch({ type: 'detachAnswered', id: file.id, error: result.error });
     router.refresh();
   };
@@ -194,12 +194,12 @@ export default function ArtifactsCard({
                         </Link>
                       </>
                     ) : null}
-                    {file.projectsUsing > 1 ? ` · in ${file.projectsUsing} projects` : ''}
+                    {file.spacesUsing > 1 ? ` · in ${file.spacesUsing} spaces` : ''}
                     {file.ownerName ? ` · ${file.ownerName}’s` : ''}
                   </span>
                 </span>
                 <ModeToggle
-                  label={`How this project's chats use ${file.filename}`}
+                  label={`How this space's chats use ${file.filename}`}
                   value={file.mode}
                   disabled={!canEdit || state.busyId === file.id}
                   onChange={(mode) => void setMode(file, mode)}
@@ -209,8 +209,8 @@ export default function ArtifactsCard({
                     type="button"
                     disabled={state.busyId === file.id}
                     onClick={() => void detach(file)}
-                    aria-label={`Remove ${file.filename} from ${projectName}`}
-                    data-tip="Detach from this project. The file stays in its owner’s artifacts."
+                    aria-label={`Remove ${file.filename} from ${spaceName}`}
+                    data-tip="Detach from this space. The file stays in its owner’s artifacts."
                     className={iconButtonClass()}
                   >
                     <Icon path={ICONS.close} className="h-4 w-4" />
@@ -282,7 +282,7 @@ export default function ArtifactsCard({
       {canEdit ? (
         <div className="mt-3 flex items-center justify-center gap-2 rounded-md border-2 border-dashed border-gray-300 px-3 py-2.5 text-xs text-gray-500 dark:border-gray-700">
           <Icon path={ICONS.upload} className="h-3.5 w-3.5" />
-          Drop files here to upload and attach them to {projectName}
+          Drop files here to upload and attach them to {spaceName}
         </div>
       ) : null}
       {state.error ? (
@@ -292,8 +292,8 @@ export default function ArtifactsCard({
       ) : null}
       {state.picking ? (
         <AttachArtifactsModal
-          projectId={projectId}
-          projectName={projectName}
+          spaceId={spaceId}
+          spaceName={spaceName}
           attachedIds={files.map((file) => file.id)}
           onAttached={() => router.refresh()}
           onClose={() => dispatch({ type: 'pickerClosed' })}

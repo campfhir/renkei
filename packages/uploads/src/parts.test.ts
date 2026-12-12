@@ -44,7 +44,7 @@ async function started(sizeBytes: number): Promise<UploadRecord> {
     ownerSubject: 'ann',
     artifactId: randomUUID(),
     chatId: null,
-    projectId: null,
+    spaceId: null,
     mode: null,
     keyKind: 'artifact',
     blobKey: `chat/test/${id}`,

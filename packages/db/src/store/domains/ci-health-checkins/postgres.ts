@@ -5,20 +5,20 @@ import type { CiHealthStore } from './types';
 
 export function postgresCiHealth(db: () => Kysely<DB>): CiHealthStore {
   return {
-    async listForProject(projectId) {
+    async listForSpace(spaceId) {
       const rows = await db()
         .selectFrom('ci_health_checkins')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .orderBy('environment')
         .execute();
       return rows.map(ciHealthFromRow);
     },
-    async issueToken(projectId, environment, token) {
+    async issueToken(spaceId, environment, token) {
       await db()
         .insertInto('ci_health_checkins')
         .values({
-          project_id: projectId,
+          space_id: spaceId,
           environment,
           token_hash: token.hash,
           token_hint: token.hint,
@@ -26,7 +26,7 @@ export function postgresCiHealth(db: () => Kysely<DB>): CiHealthStore {
           issued_at: token.at,
         })
         .onConflict((oc) =>
-          oc.columns(['project_id', 'environment']).doUpdateSet({
+          oc.columns(['space_id', 'environment']).doUpdateSet({
             token_hash: token.hash,
             token_hint: token.hint,
             issued_by: token.issuedBy,
@@ -35,10 +35,10 @@ export function postgresCiHealth(db: () => Kysely<DB>): CiHealthStore {
         )
         .execute();
     },
-    async revoke(projectId, environment) {
+    async revoke(spaceId, environment) {
       const result = await db()
         .deleteFrom('ci_health_checkins')
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('environment', '=', environment)
         .executeTakeFirst();
       return Number(result.numDeletedRows ?? 0) > 0;
@@ -65,16 +65,16 @@ export function postgresCiHealth(db: () => Kysely<DB>): CiHealthStore {
         .selectFrom('ci_health_checkins')
         .selectAll()
         .where('status', 'is not', null)
-        .orderBy('project_id')
+        .orderBy('space_id')
         .orderBy('environment')
         .execute();
       return rows.map(ciHealthFromRow);
     },
-    async announce(projectId, environment, from, to) {
+    async announce(spaceId, environment, from, to) {
       const result = await db()
         .updateTable('ci_health_checkins')
         .set({ announced_state: to })
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('environment', '=', environment)
         .where((eb) =>
           from === null ? eb('announced_state', 'is', null) : eb('announced_state', '=', from)

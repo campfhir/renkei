@@ -18,7 +18,7 @@
  * marked the same way.
  */
 
-import { codeProjectUrl } from '@/lib/code/urls';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getJson, reportFetchFailure } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
@@ -141,13 +141,13 @@ function readTabs(chatId: string): { tabs: string[]; active: string | null } {
 }
 
 export function useCodePane({
-  projectId,
+  spaceId,
   chatId,
   enabled,
   refreshKey,
   onNote,
 }: {
-  projectId: string | null;
+  spaceId: string | null;
   chatId: string;
   /** The pane is on screen somewhere; nothing is fetched before it is. */
   enabled: boolean;
@@ -156,7 +156,7 @@ export function useCodePane({
   /** Tell the chat what was done to the checkout (a note row). */
   onNote: (note: ChatNote) => void;
 }): CodePaneHandle {
-  const base = codeProjectUrl(projectId ?? '', chatId);
+  const base = codeSpaceUrl(spaceId ?? '', chatId);
   const [tabs, setTabs] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [files, setFiles] = useState<Record<string, CodePaneFile>>({});
@@ -172,20 +172,20 @@ export function useCodePane({
   // The open files of this chat, from the last visit in this tab.
   const restored = useRef(false);
   useEffect(() => {
-    if (!projectId || restored.current) return;
+    if (!spaceId || restored.current) return;
     restored.current = true;
     const saved = readTabs(chatId);
     setTabs(saved.tabs);
     setActive(saved.active);
-  }, [chatId, projectId]);
+  }, [chatId, spaceId]);
   useEffect(() => {
-    if (!projectId || !restored.current) return;
+    if (!spaceId || !restored.current) return;
     try {
       sessionStorage.setItem(tabsKey(chatId), JSON.stringify({ tabs, active }));
     } catch {
       // Storage may be unavailable; the tabs are then this visit's only.
     }
-  }, [chatId, projectId, tabs, active]);
+  }, [chatId, spaceId, tabs, active]);
 
   const patch = useCallback((path: string, update: (file: CodePaneFile) => CodePaneFile) => {
     setFiles((current) => {
@@ -240,17 +240,17 @@ export function useCodePane({
   );
 
   const refreshChanged = useCallback(async () => {
-    if (!projectId) return;
+    if (!spaceId) return;
     const result = await getJson<StatPayload>(`${base}/diff?context=0&stat=1`);
     if (!result.data) return;
     setAvailable(result.data.available);
     setBranch(result.data.branch || null);
     setChanged(result.data.available ? result.data.files : []);
-  }, [base, projectId]);
+  }, [base, spaceId]);
 
   useEffect(() => {
-    if (enabled && projectId) void refreshChanged();
-  }, [enabled, projectId, refreshChanged]);
+    if (enabled && spaceId) void refreshChanged();
+  }, [enabled, spaceId, refreshChanged]);
 
   const openTab = useCallback(
     (path: string) => {
@@ -270,7 +270,7 @@ export function useCodePane({
   openRef.current = openTab;
   const lsp = useLanguageServers({
     base,
-    enabled: enabled && projectId !== null,
+    enabled: enabled && spaceId !== null,
     checkoutReady: available,
     openFile: (path) => openRef.current(path),
   });

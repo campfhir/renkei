@@ -12,7 +12,7 @@
  *     /api/oauth/callback, where the grant is stored as production stores
  *     it; the repository APIs the token is then used on are the sandbox
  *     stub's (BITBUCKET_API_BASE_URL, GITHUB_API_BASE_URL);
- *   - a code project (POST /api/code/projects), chats in it
+ *   - a code space (POST /api/code/spaces), chats in it
  *     (POST /api/chat/chats), and turns asked in them
  *     (POST …/turns) — a code chat's first turn clones the repository
  *     and gives the chat its worktree, as it does for a person.
@@ -53,7 +53,7 @@ const HOSTS = {
       // Every scope the catalog offers, the admin bundle included (the
       // Pipelines switch stands on it): a connect without narrowing gets them all.
       scopes:
-        'account repository project repository:write pullrequest pullrequest:write ' +
+        'account repository space repository:write pullrequest pullrequest:write ' +
         'project:admin repository:admin pipeline pipeline:write pipeline:variable',
     },
     authorize: '/api/atlassian-bitbucket/authorize',
@@ -138,7 +138,7 @@ export async function connectBitbucket(page: Page): Promise<void> {
   await connectCodeHost(page, 'bitbucket');
 }
 
-export interface CodeProjectInput {
+export interface CodeSpaceInput {
   /** Bitbucket unless named. */
   provider?: 'atlassian-bitbucket' | 'github';
   name: string;
@@ -149,26 +149,26 @@ export interface CodeProjectInput {
   env?: string;
 }
 
-/** A code project, the way the new-project form makes one; answers its id. */
-export async function createCodeProject(
+/** A code space, the way the new-space form makes one; answers its id. */
+export async function createCodeSpace(
   request: APIRequestContext,
-  input: CodeProjectInput
+  input: CodeSpaceInput
 ): Promise<string> {
   const body = await ok(
-    await request.post('/api/code/projects', {
+    await request.post('/api/code/spaces', {
       data: { provider: 'atlassian-bitbucket', ...input },
     }),
-    'POST /api/code/projects'
+    'POST /api/code/spaces'
   );
-  const id = field(body, 'projectId');
-  if (typeof id !== 'string') throw new Error(`no projectId in ${JSON.stringify(body)}`);
+  const id = field(body, 'spaceId');
+  if (typeof id !== 'string') throw new Error(`no spaceId in ${JSON.stringify(body)}`);
   return id;
 }
 
-/** A chat (in a project when one is named), as "New chat" makes it, then titled; answers its id. */
+/** A chat (in a space when one is named), as "New chat" makes it, then titled; answers its id. */
 export async function createChat(
   request: APIRequestContext,
-  input: { projectId?: string; title?: string; llmModelId?: string }
+  input: { spaceId?: string; title?: string; llmModelId?: string }
 ): Promise<string> {
   const { title, ...create } = input;
   const body = await ok(
@@ -188,7 +188,7 @@ export async function createChat(
 
 /**
  * A turn asked in a chat (the composer's send) and waited out: in a code
- * project the first one clones the repository and gives the chat its
+ * space the first one clones the repository and gives the chat its
  * worktree (lib/code/turn.ts) before the model answers. The stand-in
  * model calls tools when the prompt scripts them (`scripted`,
  * ./stub-model.ts); a call the turn parks behind a
@@ -246,30 +246,30 @@ export async function setUpCode(
   return addStubModel(page.request, tag);
 }
 
-export interface StagedCodeProject {
-  projectId: string;
+export interface StagedCodeSpace {
+  spaceId: string;
   /** In the order their titles were given. */
   chatIds: string[];
 }
 
 /**
- * A code project with chats in it. With `clone`, a turn is asked in each
- * chat first, so the project has its checkout and every chat its own
+ * A code space with chats in it. With `clone`, a turn is asked in each
+ * chat first, so the space has its checkout and every chat its own
  * worktree, as a first chat leaves them.
  */
-export async function stageCodeProject(
+export async function stageCodeSpace(
   request: APIRequestContext,
-  input: CodeProjectInput & { chats?: string[]; clone?: boolean; llmModelId: string }
-): Promise<StagedCodeProject> {
-  const { chats = [], clone = false, llmModelId, ...project } = input;
-  const projectId = await createCodeProject(request, project);
+  input: CodeSpaceInput & { chats?: string[]; clone?: boolean; llmModelId: string }
+): Promise<StagedCodeSpace> {
+  const { chats = [], clone = false, llmModelId, ...space } = input;
+  const spaceId = await createCodeSpace(request, space);
   const chatIds: string[] = [];
   for (const title of chats) {
-    const chatId = await createChat(request, { projectId, title, llmModelId });
+    const chatId = await createChat(request, { spaceId, title, llmModelId });
     if (clone) await askAndWait(request, chatId, { text: 'Clone it, please.', llmModelId });
     chatIds.push(chatId);
   }
-  return { projectId, chatIds };
+  return { spaceId, chatIds };
 }
 
 export interface StagedEnvironment {
@@ -279,17 +279,17 @@ export interface StagedEnvironment {
 }
 
 /**
- * The project's environments and the branches assigned to them, as its
+ * The space's environments and the branches assigned to them, as its
  * Environments page saves them. With none given: production, deploying
  * from main.
  */
 export async function assignEnvironments(
   request: APIRequestContext,
-  projectId: string,
+  spaceId: string,
   environments: StagedEnvironment[] = [{ name: 'production', production: true, branches: ['main'] }]
 ): Promise<void> {
   await ok(
-    await request.put(`/api/code/projects/${projectId}/environments`, {
+    await request.put(`/api/code/spaces/${spaceId}/environments`, {
       data: {
         environments: environments.map((environment) => ({
           production: false,
@@ -297,15 +297,11 @@ export async function assignEnvironments(
         })),
       },
     }),
-    'PUT /api/code/projects/:id/environments'
+    'PUT /api/code/spaces/:id/environments'
   );
 }
 
-/** A branch's pipeline tab on the project's Environments page. */
-export function pipelineTab(
-  projectId: string,
-  environment = 'production',
-  branch = 'main'
-): string {
-  return `/code/${projectId}/environments?env=${encodeURIComponent(environment)}&branch=${encodeURIComponent(branch)}`;
+/** A branch's pipeline tab on the space's Environments page. */
+export function pipelineTab(spaceId: string, environment = 'production', branch = 'main'): string {
+  return `/code/${spaceId}/environments?env=${encodeURIComponent(environment)}&branch=${encodeURIComponent(branch)}`;
 }

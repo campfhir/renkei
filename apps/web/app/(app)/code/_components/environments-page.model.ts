@@ -1,6 +1,6 @@
 /**
- * A code project's Environments page (environments-page.tsx): the
- * project's environments — production and whatever else it names — the
+ * A code space's Environments page (environments-page.tsx): the
+ * space's environments — production and whatever else it names — the
  * branches of the repository assigned to each, and, for the environment
  * and branch picked, that branch's pipeline, runs and variables (each its
  * own component). Here: what is picked, the forms that add and rename an
@@ -21,7 +21,7 @@ import {
   withEnvironment,
   withoutBranch,
   withoutEnvironment,
-  type ProjectEnvironment,
+  type SpaceEnvironment,
 } from '@/lib/ci/environment-rules';
 
 export interface DeploymentView {
@@ -54,10 +54,10 @@ export interface EnvironmentView {
   health?: HealthView | null;
 }
 
-/** What GET and PUT /api/code/projects/[id]/environments answer. */
+/** What GET and PUT /api/code/spaces/[id]/environments answer. */
 export interface EnvironmentsData {
   host: 'bitbucket' | 'github';
-  project: { name: string; repo: string };
+  space: { name: string; repo: string };
   canEdit: boolean;
   environments: EnvironmentView[];
   remoteBranches: string[] | null;
@@ -275,7 +275,7 @@ export function branchRows(state: PageState): BranchRow[] {
   }));
 }
 
-function listOf(state: PageState): ProjectEnvironment[] {
+function listOf(state: PageState): SpaceEnvironment[] {
   return (state.data?.environments ?? []).map((e) => ({
     name: e.name,
     production: e.production,
@@ -335,7 +335,7 @@ export function assignQuestion(state: PageState, branch: string): string | null 
 }
 
 export interface SaveRequest {
-  environments: ProjectEnvironment[];
+  environments: SpaceEnvironment[];
 }
 
 export function assignRequest(state: PageState, branch: string): SaveRequest | null {

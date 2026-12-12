@@ -1,6 +1,6 @@
 /**
  * Which of Monaco's built-in languages a file is written in, by its
- * name — for the code pane's colouring only. There is no project-wide
+ * name — for the code pane's colouring only. There is no space-wide
  * type information on the client, so nothing here decides anything
  * smarter than a tokenizer; an unknown extension is plain text. The
  * highlighter takes these names as they are, or under the few it spells

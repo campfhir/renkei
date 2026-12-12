@@ -1,18 +1,18 @@
 /**
- * Code project services — the I/O half: a container the Docker engine
- * runs beside a project's checkout, from an image the organization's
- * allow-list admits (image-rules-store.ts), reachable from the project's
+ * Code space services — the I/O half: a container the Docker engine
+ * runs beside a space's checkout, from an image the organization's
+ * allow-list admits (image-rules-store.ts), reachable from the space's
  * commands by address on a network of its own. The pure half (the
  * reference, the rules, the environment a service announces itself
  * with) is @renkei/connector-sandbox's services.ts; the HTTP surface is
  * service-endpoints.ts.
  *
- * Where the containment lives, since a project's command now has a
+ * Where the containment lives, since a space's command now has a
  * neighbour:
  *
  *  - The engine answers to THIS process. The socket (or the proxy in
  *    front of it) is root's; a caller's uid cannot open it. What a
- *    project may start is decided here, against the organization's
+ *    space may start is decided here, against the organization's
  *    rules, never by anything a command can run.
  *  - The image is the boundary. A rule allows a registry, a namespace or
  *    a repository — never "anything"; the most specific rule wins and
@@ -26,12 +26,12 @@
  *    turned out to be more than a database cannot reach the internet or
  *    the other compose services from there. It is reached by address from
  *    this worker's own container (connected to the same network at
- *    boot), which is where every project's commands run — so, as with
- *    the checkouts' shared network, one project can reach another's
+ *    boot), which is where every space's commands run — so, as with
+ *    the checkouts' shared network, one space can reach another's
  *    service if it knows the address and the password; the password is
- *    the project's own, never shared.
+ *    the space's own, never shared.
  *  - Lifetime. A service lives SERVICE_TTL_MS past its last use (any
- *    command in the project); the sweep stops and removes it after,
+ *    command in the space); the sweep stops and removes it after,
  *    with its anonymous volumes, and removes any container carrying our
  *    label that no row claims.
  */
@@ -197,7 +197,7 @@ export class ServiceManager {
     if (running.length >= SERVICE_MAX_PER_SUBJECT) {
       throw new ServiceOpError(
         'quota_exceeded',
-        `A project runs at most ${SERVICE_MAX_PER_SUBJECT} services at once; stop one first.`
+        `A space runs at most ${SERVICE_MAX_PER_SUBJECT} services at once; stop one first.`
       );
     }
     const { auth } = await this.admit(image);
@@ -410,7 +410,7 @@ export class ServiceManager {
 
   /**
    * Every service's recent lines in one time-ordered stream, for the
-   * project's Services page: `lines` from each container (the running
+   * space's Services page: `lines` from each container (the running
    * and the stopped alike, while the container is there), stamped by
    * the engine so they interleave, and only those after `since` when
    * the page is following. A service whose logs cannot be read is
@@ -469,7 +469,7 @@ export class ServiceManager {
   }
 
   /**
-   * What a command in the project runs with, from its running services:
+   * What a command in the space runs with, from its running services:
    * `SERVICE_<NAME>_HOST` and friends and each service's exports. A use
    * extends every running service's lifetime.
    */

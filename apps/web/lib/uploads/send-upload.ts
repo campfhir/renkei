@@ -28,7 +28,7 @@ import { partLength } from './plan';
 /** Where an upload lands, as the one-shot upload's query says it. */
 export interface UploadHome {
   chatId?: string;
-  projectId?: string;
+  spaceId?: string;
   /** A chat upload that is also made the person's artifact. */
   keep?: boolean;
   mode?: 'always' | 'on_demand';

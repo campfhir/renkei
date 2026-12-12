@@ -6,7 +6,7 @@
  * edit box — the set as `.env` text, where lines add and replace and a
  * commented line removes — all read here, in the browser: nothing leaves
  * until Save, and Save sends the change
- * straight to the project's variables route (never to a model).
+ * straight to the space's variables route (never to a model).
  *
  * A secret's value is write-only: the host never sends one back, so a
  * secret row starts empty and a typed value replaces what the host has.
@@ -431,7 +431,7 @@ export function changes(state: Pick<EditorState, 'rows'>): Changes {
 /** The body of the save: which set, and the change. */
 export function saveRequest(
   state: Pick<EditorState, 'rows'>,
-  /** The project's environment whose set this is; null for the repository's. */
+  /** The space's environment whose set this is; null for the repository's. */
   environment: string | null
 ): Changes & { scope: 'repository' | 'environment'; environment?: string } {
   return {

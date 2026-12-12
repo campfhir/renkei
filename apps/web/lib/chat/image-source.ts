@@ -8,7 +8,7 @@
  * metadata too) before it goes to the image model.
  *
  * Only PNG and JPEG, which every image model's edit takes. Only this chat's
- * files: nothing from another chat or a project is reachable by name.
+ * files: nothing from another chat or a space is reachable by name.
  */
 
 import { sanitizeBytes } from '@renkei/document-render';
@@ -82,7 +82,7 @@ export interface SourceScope {
   chatId: string;
   /** The chat's cipher: what opens a picture still under the chat's key. */
   cipher: ContentCipher;
-  projectId?: string | null;
+  spaceId?: string | null;
 }
 
 /** Reads the named picture back from the store and rebuilds it; or says why it cannot. */

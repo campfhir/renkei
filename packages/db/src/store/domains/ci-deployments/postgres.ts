@@ -10,7 +10,7 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
       const row = await db()
         .insertInto('ci_deployments')
         .values({
-          project_id: report.projectId,
+          space_id: report.spaceId,
           environment: report.environment,
           status: report.status,
           commit_sha: report.commitSha,
@@ -24,7 +24,7 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
           finished_at: finished,
         })
         .onConflict((oc) =>
-          oc.columns(['project_id', 'environment', 'run_id']).doUpdateSet(
+          oc.columns(['space_id', 'environment', 'run_id']).doUpdateSet(
             report.status === 'started'
               ? // A late start keeps an outcome already in.
                 { updated_at: sql`NOW()` }
@@ -42,26 +42,26 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
         .executeTakeFirstOrThrow();
       return row.id;
     },
-    async latest(projectIds) {
-      if (projectIds.length === 0) return [];
+    async latest(spaceIds) {
+      if (spaceIds.length === 0) return [];
       const rows = await db()
         .selectFrom('ci_deployments')
         .selectAll()
-        .distinctOn(['project_id', 'environment'])
-        .where('project_id', 'in', projectIds)
-        .orderBy('project_id')
+        .distinctOn(['space_id', 'environment'])
+        .where('space_id', 'in', spaceIds)
+        .orderBy('space_id')
         .orderBy('environment')
         .orderBy('started_at', 'desc')
         .orderBy('id', 'desc')
         .execute();
       return rows.map(ciDeploymentFromRow);
     },
-    async recent(projectIds, limit) {
-      if (projectIds.length === 0) return [];
+    async recent(spaceIds, limit) {
+      if (spaceIds.length === 0) return [];
       const rows = await db()
         .selectFrom('ci_deployments')
         .selectAll()
-        .where('project_id', 'in', projectIds)
+        .where('space_id', 'in', spaceIds)
         .orderBy('started_at', 'desc')
         .orderBy('id', 'desc')
         .limit(limit)

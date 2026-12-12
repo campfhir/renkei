@@ -45,7 +45,7 @@ function filterWhere(eb: ExpressionBuilder<DB, 'artifacts'>, filter: LibraryFilt
       conditions.push(shared);
       break;
   }
-  if (filter.projectId) {
+  if (filter.spaceId) {
     conditions.push(
       eb(
         'id',
@@ -53,7 +53,7 @@ function filterWhere(eb: ExpressionBuilder<DB, 'artifacts'>, filter: LibraryFilt
         eb
           .selectFrom('artifact_references')
           .select('artifact_id')
-          .where('project_id', '=', filter.projectId)
+          .where('space_id', '=', filter.spaceId)
       )
     );
   }
@@ -139,7 +139,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .execute();
       return rows.map((row) => ({ id: row.id, chars: Number(row.chars) }));
     },
-    async alwaysTextLengths(projectId, exceptId) {
+    async alwaysTextLengths(spaceId, exceptId) {
       const rows = await db()
         .selectFrom('artifact_references as r')
         .innerJoin('artifacts as a', 'a.id', 'r.artifact_id')
@@ -147,19 +147,19 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
           'a.id',
           eb.fn.coalesce(eb.fn('length', ['a.extracted_text']), sql<number>`0`).as('chars'),
         ])
-        .where('r.project_id', '=', projectId)
+        .where('r.space_id', '=', spaceId)
         .where('r.mode', '=', 'always')
         .where('a.id', '!=', exceptId ?? '00000000-0000-0000-0000-000000000000')
         .orderBy('a.id')
         .execute();
       return rows.map((row) => ({ id: row.id, chars: Number(row.chars) }));
     },
-    async listForProject(projectId) {
+    async listForSpace(spaceId) {
       const rows = await db()
         .selectFrom('artifact_references as r')
         .innerJoin('artifacts as a', 'a.id', 'r.artifact_id')
         .select(REFERENCE_COLUMNS)
-        .where('r.project_id', '=', projectId)
+        .where('r.space_id', '=', spaceId)
         .orderBy('r.created_at', 'asc')
         .orderBy('r.id')
         .execute();
@@ -170,12 +170,12 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         addedBy: row.added_by,
       }));
     },
-    async getForProject(projectId, artifactId) {
+    async getForSpace(spaceId, artifactId) {
       const row = await db()
         .selectFrom('artifact_references as r')
         .innerJoin('artifacts as a', 'a.id', 'r.artifact_id')
         .select(REFERENCE_COLUMNS)
-        .where('r.project_id', '=', projectId)
+        .where('r.space_id', '=', spaceId)
         .where('r.artifact_id', '=', artifactId)
         .executeTakeFirst();
       return row
@@ -190,14 +190,14 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
     async listReferences(artifactId) {
       const rows = await db()
         .selectFrom('artifact_references')
-        .select(['id', 'project_id', 'mode', 'added_by'])
+        .select(['id', 'space_id', 'mode', 'added_by'])
         .where('artifact_id', '=', artifactId)
         .orderBy('created_at', 'asc')
         .orderBy('id')
         .execute();
       return rows.map((row) => ({
         referenceId: row.id,
-        projectId: row.project_id,
+        spaceId: row.space_id,
         mode: row.mode,
         addedBy: row.added_by,
       }));
@@ -213,11 +213,11 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .execute();
       return rows.map((row) => ({ artifactId: row.artifact_id, count: Number(row.count) }));
     },
-    async projectsUsing(artifactIds) {
+    async spacesUsing(artifactIds) {
       if (artifactIds.length === 0) return [];
       const rows = await db()
         .selectFrom('artifact_references as r')
-        .innerJoin('chat_projects as p', 'p.id', 'r.project_id')
+        .innerJoin('spaces as p', 'p.id', 'r.space_id')
         .select(['r.artifact_id', 'r.mode', 'p.id', 'p.name', 'p.kind'])
         .where('r.artifact_id', 'in', artifactIds)
         .orderBy('r.created_at', 'asc')
@@ -226,7 +226,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
       return rows.map((row) => ({
         artifactId: row.artifact_id,
         mode: row.mode,
-        projectId: row.id,
+        spaceId: row.id,
         name: row.name,
         kind: row.kind,
       }));
@@ -528,12 +528,12 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .insertInto('artifact_references')
         .values({
           artifact_id: input.artifactId,
-          project_id: input.projectId,
+          space_id: input.spaceId,
           mode: input.mode,
           added_by: input.addedBy,
         })
         .onConflict((oc) =>
-          oc.columns(['artifact_id', 'project_id']).doUpdateSet({ mode: input.mode })
+          oc.columns(['artifact_id', 'space_id']).doUpdateSet({ mode: input.mode })
         )
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -544,7 +544,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
         .updateTable('artifact_references')
         .set({ mode: input.mode })
         .where('artifact_id', '=', input.artifactId)
-        .where('project_id', '=', input.projectId)
+        .where('space_id', '=', input.spaceId)
         .executeTakeFirst();
       return Number(result.numUpdatedRows) > 0;
     },
@@ -552,7 +552,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
       const result = await db()
         .deleteFrom('artifact_references')
         .where('artifact_id', '=', input.artifactId)
-        .where('project_id', '=', input.projectId)
+        .where('space_id', '=', input.spaceId)
         .executeTakeFirst();
       return Number(result.numDeletedRows) > 0;
     },

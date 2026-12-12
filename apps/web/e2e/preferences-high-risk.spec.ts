@@ -1,6 +1,6 @@
 /**
  * The high-risk lists, in a browser: a tool the organization locks shows
- * switched on and unchangeable on a person's Code projects list, a switch
+ * switched on and unchangeable on a person's Code spaces list, a switch
  * the person flips is saved by Save and read back after a reload, and the
  * operators' card on Settings sends the whole locked list.
  *
@@ -29,7 +29,7 @@ async function pinLocked(request: APIRequestContext): Promise<void> {
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-test('Code projects: a locked tool stays on, and a tool I mark is saved and read back', async ({
+test('Code spaces: a locked tool stays on, and a tool I mark is saved and read back', async ({
   page,
   person: _person,
 }) => {

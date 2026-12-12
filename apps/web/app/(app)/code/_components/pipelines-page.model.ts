@@ -227,7 +227,7 @@ export function pipelinesUrl(repoFullName: string): string | null {
     : null;
 }
 
-/** The project's branch as sentences name it. */
+/** The space's branch as sentences name it. */
 export function branchLabel(branch: string): string {
   return branch || 'the default branch';
 }

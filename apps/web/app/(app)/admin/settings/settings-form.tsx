@@ -542,7 +542,7 @@ export function SettingsForm({
           </Row>
           <Row
             label="Code workspaces"
-            hint="Code projects: a repository cloned on the sandbox worker, where a project's chats read, edit, run its commands, commit and push. Turns on the Code section."
+            hint="Code spaces: a repository cloned on the sandbox worker, where a space's chats read, edit, run its commands, commit and push. Turns on the Code section."
           >
             <Toggle
               on={values.sandboxWorkspacesEnabled}
@@ -551,13 +551,13 @@ export function SettingsForm({
             />
           </Row>
           <Row
-            label="Code project services"
-            hint="Containers a code project's chat may start beside its checkout (a database, a cache) from the images allowed on the Code services page. Needs code workspaces, and a Docker engine on the worker."
+            label="Code space services"
+            hint="Containers a code space's chat may start beside its checkout (a database, a cache) from the images allowed on the Code services page. Needs code workspaces, and a Docker engine on the worker."
           >
             <Toggle
               on={values.sandboxServicesEnabled}
               onChange={(next) => set('sandboxServicesEnabled', next)}
-              label="Code project services"
+              label="Code space services"
             />
           </Row>
           <Row
@@ -582,7 +582,7 @@ export function SettingsForm({
           </Row>
           <Row
             label="Checkout size limit (GB)"
-            hint="How large one code project's checkout on the sandbox may grow before commands and writes in it are refused. People can ask for more on a project's page; you approve or deny those requests below, and an approval raises that project only."
+            hint="How large one code space's checkout on the sandbox may grow before commands and writes in it are refused. People can ask for more on a space's page; you approve or deny those requests below, and an approval raises that space only."
           >
             <span className="flex items-center gap-2">
               <input
@@ -618,7 +618,7 @@ export function SettingsForm({
           </Row>
           <Row
             label="Service memory (MB)"
-            hint="The memory ceiling of each container a code project starts beside its checkout. Applies to containers started after the save."
+            hint="The memory ceiling of each container a code space starts beside its checkout. Applies to containers started after the save."
           >
             <span className="flex items-center gap-2">
               <input
@@ -638,7 +638,7 @@ export function SettingsForm({
           </Row>
           <Row
             label="Service process limit"
-            hint="How many processes each code project service container may run at once."
+            hint="How many processes each code space service container may run at once."
           >
             <span className="flex items-center gap-2">
               <input
@@ -703,7 +703,7 @@ export function SettingsForm({
         <Section title="Code previews">
           <Row
             label="Preview host"
-            hint="A host name of its own for code-project previews, such as preview.example.com, so a preview's pages never run on this app's address. Point your reverse proxy for that host at this app's /api/code/preview-host/ path (keep the rest of the path, and send the original host as X-Forwarded-Host). Leave empty to serve previews on this app's own address."
+            hint="A host name of its own for code-space previews, such as preview.example.com, so a preview's pages never run on this app's address. Point your reverse proxy for that host at this app's /api/code/preview-host/ path (keep the rest of the path, and send the original host as X-Forwarded-Host). Leave empty to serve previews on this app's own address."
           >
             <input
               type="text"

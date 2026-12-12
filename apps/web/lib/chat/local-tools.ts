@@ -1,6 +1,6 @@
 /**
  * Tools the chat executes in-process rather than over MCP: they act on
- * chat-owned state (attachments, project memory) that the MCP surface has
+ * chat-owned state (attachments, space memory) that the MCP surface has
  * no reason to know about. Each is an ordinary tool definition the model
  * sees alongside the MCP ones, plus an executor the runner dispatches to
  * first — a local name shadows nothing, because none of them collide with
@@ -47,7 +47,7 @@ export interface LocalToolContext {
   chatId: string;
   /** How this chat's rows are sealed and opened (access.cipher). */
   cipher: ContentCipher;
-  projectId: string | null;
+  spaceId: string | null;
   /** A temporary chat (temporary.ts): no memory or recall tools. */
   temporary?: boolean;
   /**
@@ -55,8 +55,8 @@ export interface LocalToolContext {
    * same one its token gives the sandbox_* tools; absent, the person's own.
    */
   sandboxScope?: string;
-  /** The project's cipher (its memory and files), when the chat is in one. */
-  projectCipher?: ContentCipher;
+  /** The space's cipher (its memory and files), when the chat is in one. */
+  spaceCipher?: ContentCipher;
   /**
    * Where the person reaches the app, scheme and host with no trailing
    * slash (lib/get-origin.ts) — what a link handed to them starts with,
@@ -73,7 +73,7 @@ export interface LocalToolContext {
   readOnly: boolean;
   /**
    * The model answering this turn, for a tool that runs a bounded loop
-   * of its own (a code project's sub-agent); absent, such tools refuse.
+   * of its own (a code space's sub-agent); absent, such tools refuse.
    */
   llm?: ResolvedLlm;
   /**
@@ -147,7 +147,7 @@ export interface LocalTool {
   /**
    * The tool acts, but several calls of it in one round do not depend on
    * each other, so the runner runs them side by side rather than one
-   * after another (a code project's sub-agents: each is a loop of its
+   * after another (a code space's sub-agents: each is a loop of its
    * own that can run for an hour). Each call is still asked for where
    * acting calls are.
    */
@@ -155,7 +155,7 @@ export interface LocalTool {
   /**
    * Overrides the turn's own `toolTimeoutMs` for this call. Almost every
    * local tool finishes in seconds and is well served by the turn's
-   * default; a tool that runs a bounded loop of its own (a code project's
+   * default; a tool that runs a bounded loop of its own (a code space's
    * sub-agent) can legitimately take far longer, and racing it against
    * the ordinary default would abandon it mid-work — orphaning it to keep
    * running unseen while the caller is told it failed. Absent, the turn's

@@ -44,8 +44,8 @@ describe('the picker', () => {
     expect(pickerValue(open('removed'))).toBe('');
   });
 
-  it('says projects come first, and what happens when the model is removed', () => {
-    expect(pickerHint(MODELS)).toMatch(/unless their project names its own/);
+  it('says spaces come first, and what happens when the model is removed', () => {
+    expect(pickerHint(MODELS)).toMatch(/unless their space names its own/);
     expect(pickerHint(MODELS)).toMatch(/told what replaced it/);
     expect(pickerHint([HAIKU])).toMatch(/one chat model/);
   });

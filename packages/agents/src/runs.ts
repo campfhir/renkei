@@ -448,7 +448,7 @@ export interface RecordLlmCallInput {
    * `context_window`: a call made beside a chat's turn rather than as one —
    * the automatic title (chat-title-tools.ts). Counted in the totals, never
    * in a chat's own turns or the auto-compaction budget.
-   * `instructions_refine`: a project's instructions rewritten on an
+   * `instructions_refine`: a space's instructions rewritten on an
    * editor's ask (apps/web/lib/chat/refine-instructions.ts).
    * `prompt_refine`: a library prompt rewritten or drafted on an editor's
    * ask (apps/web/lib/chat/refine-prompt.ts), one row per model call.

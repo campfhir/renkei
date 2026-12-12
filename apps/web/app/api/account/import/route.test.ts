@@ -13,7 +13,7 @@ jest.mock('@/lib/chat/chat-keys', () => ({
   ...jest.requireActual('@/lib/chat/chat-keys'),
   createKey: (kind: string, resource: { id: string }) =>
     jest.requireActual('@/lib/data-portability/test-keys').testCreateKey(kind, resource),
-  wrapKeyUnderProject: jest.fn(),
+  wrapKeyUnderSpace: jest.fn(),
   cipherFor: (kind: string, resource: { id: string }) =>
     jest.requireActual('@/lib/data-portability/test-keys').testCipherFor(kind, resource),
 }));
@@ -190,7 +190,7 @@ describe('importing', () => {
     expect(chat).toMatchObject({
       title: 'Marathon training · ChatGPT',
       archivedAt: null,
-      projectId: null,
+      spaceId: null,
     });
     expect(chat.lastMessageAt).not.toBeNull();
     expect(await textsOf(chat.id)).toEqual([

@@ -1,12 +1,12 @@
 /**
- * Whether this person may make a code project on a given git host: a
+ * Whether this person may make a code space on a given git host: a
  * connection of their own that carries what the feature runs on. A code
- * project is cloned with their grant (`repository`), pushed with it
+ * space is cloned with their grant (`repository`), pushed with it
  * (`repository:write`) and opens its pull requests with it
  * (`pullrequest:write`); a connection missing any of these makes a
- * project that stalls at the first step needing it. So the Code page
- * says what to connect before it offers "New code project", the
- * new-project page sends the person back until then, and the create
+ * space that stalls at the first step needing it. So the Code page
+ * says what to connect before it offers "New code space", the
+ * new-space page sends the person back until then, and the create
  * route refuses.
  *
  * The scopes a connection carries are read with the tool registry's own
@@ -35,17 +35,17 @@ import { GITHUB_SCOPE_OPTIONS } from '@/lib/github-scopes';
 import type { ScopeOption } from '@/lib/scope-catalog';
 import { narrowedScopes } from '@/lib/mcp-tools/narrowed-scopes';
 
-/** What a code project's clone, push and pull request stand on, in that order. */
-export const CODE_PROJECT_SCOPES: readonly string[] = [
+/** What a code space's clone, push and pull request stand on, in that order. */
+export const CODE_SPACE_SCOPES: readonly string[] = [
   'repository',
   'repository:write',
   'pullrequest:write',
 ];
 
-export interface CodeProjectAccess {
+export interface CodeSpaceAccess {
   /** The person has connected this provider at all. */
   connected: boolean;
-  /** Of CODE_PROJECT_SCOPES, what the connection does not carry. */
+  /** Of CODE_SPACE_SCOPES, what the connection does not carry. */
   missingScopes: string[];
   /**
    * The Connectors page's checkbox labels that would supply the missing
@@ -85,20 +85,20 @@ export function scopeOptionLabels(
 }
 
 /** The access a grant row (or none) gives — pure, for the page and the route alike. */
-export function codeProjectAccessOf(
+export function codeSpaceAccessOf(
   row: GrantScopes | undefined,
   provider: string = ATLASSIAN_BITBUCKET
-): CodeProjectAccess {
+): CodeSpaceAccess {
   if (!row) {
     return {
       connected: false,
-      missingScopes: [...CODE_PROJECT_SCOPES],
-      missingOptions: scopeOptionLabels(CODE_PROJECT_SCOPES, provider),
+      missingScopes: [...CODE_SPACE_SCOPES],
+      missingOptions: scopeOptionLabels(CODE_SPACE_SCOPES, provider),
       ok: false,
     };
   }
   const carried = new Set(grantScopesOf(row));
-  const missingScopes = CODE_PROJECT_SCOPES.filter((scope) => !carried.has(scope));
+  const missingScopes = CODE_SPACE_SCOPES.filter((scope) => !carried.has(scope));
   return {
     connected: true,
     missingScopes,
@@ -110,7 +110,7 @@ export function codeProjectAccessOf(
 /**
  * The scopes one person's connection to a host carries, by the same rule
  * — or null when they have not connected it. For a page that stands on
- * scopes beyond CODE_PROJECT_SCOPES (a project's Pipelines setup) and
+ * scopes beyond CODE_SPACE_SCOPES (a space's Pipelines setup) and
  * wants to say, in the Connectors page's words, what is missing.
  */
 export async function grantScopes(
@@ -123,26 +123,26 @@ export async function grantScopes(
 
 /** The scope columns of the person's connection to one host, or undefined without one. */
 async function grantScopeRow(subject: string, provider: string): Promise<GrantScopes | undefined> {
-  const row = await getDataStore().codeProjects.providerGrantScopes(subject, provider);
+  const row = await getDataStore().codeSpaces.providerGrantScopes(subject, provider);
   return row
     ? { requested_scopes: row.requestedScopes, granted_scopes: row.grantedScopes }
     : undefined;
 }
 
-export async function codeProjectAccess(
+export async function codeSpaceAccess(
   subject: string,
   provider: string = ATLASSIAN_BITBUCKET
-): Promise<CodeProjectAccess> {
-  return codeProjectAccessOf(await grantScopeRow(subject, provider), provider);
+): Promise<CodeSpaceAccess> {
+  return codeSpaceAccessOf(await grantScopeRow(subject, provider), provider);
 }
 
-/** Access on every git host a code project can use, keyed by provider — for the Code page. */
-export async function codeProjectProviderAccess(
+/** Access on every git host a code space can use, keyed by provider — for the Code page. */
+export async function codeSpaceProviderAccess(
   subject: string
-): Promise<Record<string, CodeProjectAccess>> {
+): Promise<Record<string, CodeSpaceAccess>> {
   const [bitbucket, github] = await Promise.all([
-    codeProjectAccess(subject, ATLASSIAN_BITBUCKET),
-    codeProjectAccess(subject, GITHUB),
+    codeSpaceAccess(subject, ATLASSIAN_BITBUCKET),
+    codeSpaceAccess(subject, GITHUB),
   ]);
   return { [ATLASSIAN_BITBUCKET]: bitbucket, [GITHUB]: github };
 }
@@ -165,16 +165,16 @@ export async function hasCodeHost(subject: string): Promise<boolean> {
  * One sentence saying what to do, for the page and the route's refusal:
  * connect the host, or reconnect it with the missing checkboxes on.
  */
-export function codeProjectAccessMessage(
-  access: CodeProjectAccess,
+export function codeSpaceAccessMessage(
+  access: CodeSpaceAccess,
   provider: string = ATLASSIAN_BITBUCKET
 ): string | null {
   if (access.ok) return null;
   const label = catalogFor(provider).label;
   const list = joinNames(access.missingOptions);
   return access.connected
-    ? `Your ${label} connection does not carry ${list}. Reconnect ${label} on the Connectors page with ${access.missingOptions.length === 1 ? 'that' : 'those'} enabled to make code projects.`
-    : `Connect ${label} on the Connectors page, with ${list} enabled, to make code projects.`;
+    ? `Your ${label} connection does not carry ${list}. Reconnect ${label} on the Connectors page with ${access.missingOptions.length === 1 ? 'that' : 'those'} enabled to make code spaces.`
+    : `Connect ${label} on the Connectors page, with ${list} enabled, to make code spaces.`;
 }
 
 function joinNames(names: string[]): string {

@@ -174,12 +174,12 @@ describe('a call for a scope', () => {
     expect(await orchestrator.authenticate(ann.sandboxId, ann.key)).toBeNull();
   });
 
-  it('gives a person, a bot and a project each a sandbox of their own, and the same one on the next call', async () => {
+  it('gives a person, a bot and a space each a sandbox of their own, and the same one on the next call', async () => {
     const { orchestrator, provider, data } = setup();
     const person = await orchestrator.ensure('ann');
     const agent = await orchestrator.ensure('agent:a1');
-    const project = await orchestrator.ensure('code-project:p1');
-    expect(new Set([person.url, agent.url, project.url]).size).toBe(3);
+    const space = await orchestrator.ensure('code-project:p1');
+    expect(new Set([person.url, agent.url, space.url]).size).toBe(3);
     expect((await orchestrator.ensure('ann')).url).toBe(person.url);
     expect(provider.machines.size).toBe(3);
     expect((await data.sandboxes.live('agent:a1'))?.kind).toBe('agent');
@@ -750,7 +750,7 @@ describe('whom a sandbox serves', () => {
     expect(Orchestrator.servedBy(row!)).toEqual(['ann']);
   });
 
-  it('a project’s sandbox serves the project’s checkout and each member a caller has named, once each', async () => {
+  it('a space’s sandbox serves the space’s checkout and each member a caller has named, once each', async () => {
     const { orchestrator, data } = setup();
     await orchestrator.ensure('code-project:p1', { subject: 'ann' });
     await orchestrator.ensure('code-project:p1', { subject: 'bob' });

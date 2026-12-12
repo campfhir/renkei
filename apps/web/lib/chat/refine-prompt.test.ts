@@ -45,7 +45,7 @@ describe('what the model is sent', () => {
     const text = buildRefinePromptMessage({ ...INPUT, guidance: '  ask which file  ' });
     expect(text).toContain('Library: Development');
     expect(text).toContain('Description: Prompts for working in a repository');
-    expect(text).toContain('code projects only');
+    expect(text).toContain('code spaces only');
     expect(text).toContain('Title: Review a file');
     expect(text).toContain('<draft>\nreview the file for bugs\n</draft>');
     expect(text).toContain('What the editor wants changed:\nask which file');

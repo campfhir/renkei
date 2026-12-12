@@ -6,7 +6,7 @@
  * `KERNEL_LAUNCH` is the shell that picks the Python and starts the host
  * on it, as the checkout's own uid in the checkout:
  *  - the repository's own environment when it has one (`.venv/bin/python`
- *    or `venv/bin/python`), so a notebook sees what the project installs;
+ *    or `venv/bin/python`), so a notebook sees what the space installs;
  *  - otherwise a notebook environment of the caller's own, made once
  *    under their home (`~/.renkei/notebook-env`, a venv over the system
  *    Python) — a place `%pip install` can write to, kept from one kernel

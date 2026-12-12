@@ -82,7 +82,7 @@ export function noteLanguageGap(input: {
     const available = await availableServers(input.target);
     const reason = gapReason(input.language, available);
     if (!reason) return;
-    await getDataStore().codeProjects.noteLanguageGap({
+    await getDataStore().codeSpaces.noteLanguageGap({
       extension: extensionOf(input.path),
       language: input.language.slice(0, 64),
       reason,

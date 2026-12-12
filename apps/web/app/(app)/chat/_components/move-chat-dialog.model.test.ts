@@ -1,4 +1,4 @@
-import type { ProjectListItem } from '@/lib/chat/sidebar';
+import type { SpaceListItem } from '@/lib/chat/sidebar';
 import {
   initialMoveChat,
   moveChatReducer,
@@ -8,7 +8,7 @@ import {
   type MoveChatState,
 } from './move-chat-dialog.model';
 
-const project = (id: string, name: string): ProjectListItem => ({
+const space = (id: string, name: string): SpaceListItem => ({
   id,
   name,
   ownerSubject: 'alice',
@@ -19,49 +19,46 @@ const project = (id: string, name: string): ProjectListItem => ({
   local: false,
   description: null,
 });
-const HIRING = project('p-hiring', 'Hiring');
-const BUDGET = project('p-budget', 'Budget');
+const HIRING = space('p-hiring', 'Hiring');
+const BUDGET = space('p-budget', 'Budget');
 
 const fold = (state: MoveChatState, ...actions: MoveChatAction[]) =>
   actions.reduce(moveChatReducer, state);
 
-describe('the Move to project dialog', () => {
-  it('offers every project to a chat in none, with No project marked where it is', () => {
+describe('the Move to space dialog', () => {
+  it('offers every space to a chat in none, with No space marked where it is', () => {
     const targets = moveTargets(initialMoveChat([HIRING, BUDGET]), null);
     expect(targets.map((target) => [target.label, target.current, target.disabled])).toEqual([
-      ['No project', true, true],
+      ['No space', true, true],
       ['Hiring', false, false],
       ['Budget', false, false],
     ]);
   });
 
-  it('offers taking a chat in a project back out, and not its own project again', () => {
+  it('offers taking a chat in a space back out, and not its own space again', () => {
     const targets = moveTargets(initialMoveChat([HIRING, BUDGET]), HIRING.id);
-    expect(targets.find((target) => target.projectId === null)?.disabled).toBe(false);
-    expect(targets.find((target) => target.projectId === HIRING.id)).toMatchObject({
+    expect(targets.find((target) => target.spaceId === null)?.disabled).toBe(false);
+    expect(targets.find((target) => target.spaceId === HIRING.id)).toMatchObject({
       current: true,
       disabled: true,
     });
   });
 
-  it('opened from the chat itself, loads its projects before offering them', () => {
+  it('opened from the chat itself, loads its spaces before offering them', () => {
     const loading = initialMoveChat(null);
-    expect(moveEmptyNote(loading)).toBe('Loading projects…');
-    expect(moveTargets(loading, null).map((target) => target.label)).toEqual(['No project']);
-    const loaded = fold(loading, { type: 'projectsLoaded', projects: [HIRING] });
+    expect(moveEmptyNote(loading)).toBe('Loading spaces…');
+    expect(moveTargets(loading, null).map((target) => target.label)).toEqual(['No space']);
+    const loaded = fold(loading, { type: 'spacesLoaded', spaces: [HIRING] });
     expect(moveEmptyNote(loaded)).toBeNull();
-    expect(moveTargets(loaded, null).map((target) => target.label)).toEqual([
-      'No project',
-      'Hiring',
-    ]);
+    expect(moveTargets(loaded, null).map((target) => target.label)).toEqual(['No space', 'Hiring']);
   });
 
-  it('says how to get a project when there are none', () => {
-    expect(moveEmptyNote(initialMoveChat([]))).toMatch(/no projects yet/);
+  it('says how to get a space when there are none', () => {
+    expect(moveEmptyNote(initialMoveChat([]))).toMatch(/no spaces yet/);
   });
 
-  it('a list that fails to load says why, not that there are no projects', () => {
-    const state = fold(initialMoveChat(null), { type: 'projectsFailed', error: 'Offline' });
+  it('a list that fails to load says why, not that there are no spaces', () => {
+    const state = fold(initialMoveChat(null), { type: 'spacesFailed', error: 'Offline' });
     expect(state.error).toBe('Offline');
     expect(moveEmptyNote(state)).toBeNull();
   });
@@ -69,22 +66,22 @@ describe('the Move to project dialog', () => {
   it('holds every choice while a move is in flight, and a second press sends nothing', () => {
     const moving = fold(initialMoveChat([HIRING, BUDGET]), {
       type: 'moveStarted',
-      projectId: HIRING.id,
+      spaceId: HIRING.id,
     });
     expect(moveTargets(moving, null).every((target) => target.disabled)).toBe(true);
-    expect(moveChatReducer(moving, { type: 'moveStarted', projectId: BUDGET.id })).toBe(moving);
+    expect(moveChatReducer(moving, { type: 'moveStarted', spaceId: BUDGET.id })).toBe(moving);
   });
 
   it('a refused move keeps the dialog open, says why, and lets the person choose again', () => {
     const state = fold(
       initialMoveChat([HIRING]),
-      { type: 'moveStarted', projectId: HIRING.id },
+      { type: 'moveStarted', spaceId: HIRING.id },
       { type: 'moveFailed', error: 'Wait for the current reply to finish first.' }
     );
     expect(state.error).toBe('Wait for the current reply to finish first.');
-    expect(
-      moveTargets(state, null).find((target) => target.projectId === HIRING.id)?.disabled
-    ).toBe(false);
-    expect(fold(state, { type: 'moveStarted', projectId: HIRING.id }).error).toBeNull();
+    expect(moveTargets(state, null).find((target) => target.spaceId === HIRING.id)?.disabled).toBe(
+      false
+    );
+    expect(fold(state, { type: 'moveStarted', spaceId: HIRING.id }).error).toBeNull();
   });
 });

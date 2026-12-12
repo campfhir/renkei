@@ -34,13 +34,13 @@ import {
   type OmniAction,
   type OmniArtifact,
   type OmniPage,
-  type OmniProject,
+  type OmniSpace,
   type OmniState,
   type Result,
   type SectionInput,
 } from './omni-search.model';
 
-const ICONS = { chat: 'i-chat', pages: 'i-pages', code: 'i-code', artifact: 'i-artifact' };
+const ICONS = { chat: 'i-chat', space: 'i-space', code: 'i-code', artifact: 'i-artifact' };
 
 const PAGES: OmniPage[] = [
   { label: 'Home', href: '/', icon: 'i-home' },
@@ -52,10 +52,10 @@ function chat(n: number, over: Partial<ChatListItem> = {}): ChatListItem {
   return {
     id: `chat-${n}`,
     title: `Chat ${n}`,
-    projectId: null,
-    projectName: null,
-    projectKind: null,
-    projectBranch: null,
+    spaceId: null,
+    spaceName: null,
+    spaceKind: null,
+    spaceBranch: null,
     updatedAt: '2026-10-01T09:00:00.000Z',
     lastMessageAt: null,
     archived: false,
@@ -67,9 +67,9 @@ function chat(n: number, over: Partial<ChatListItem> = {}): ChatListItem {
   };
 }
 
-const project = (over: Partial<OmniProject>): OmniProject => ({
+const space = (over: Partial<OmniSpace>): OmniSpace => ({
   id: 'p1',
-  name: 'Project',
+  name: 'Space',
   repoFullName: null,
   ...over,
 });
@@ -92,7 +92,7 @@ function search(raw: string, over: Partial<SectionInput> = {}, isOperator = fals
     query,
     artifacts: [],
     pages: PAGES,
-    projects: [],
+    spaces: [],
     chats: [],
     hits: new Map(),
     places: matchPlaces(query, isOperator),
@@ -163,31 +163,31 @@ describe('finding', () => {
     expect(withFind('/connectors#connector-x', 'x')).toBe('/connectors?find=x#connector-x');
   });
 
-  it('finds chat projects and code projects by name, each opened where it lives', () => {
-    const projects = [
-      project({ id: 'p1', name: 'Budget planning', repoFullName: null }),
-      project({ id: 'p2', name: 'Budget service', repoFullName: 'acme/budget' }),
+  it('finds chat spaces and code spaces by name, each opened where it lives', () => {
+    const spaces = [
+      space({ id: 'p1', name: 'Budget planning', repoFullName: null }),
+      space({ id: 'p2', name: 'Budget service', repoFullName: 'acme/budget' }),
     ];
-    expect(section(search('budget', { projects }), 'Projects')).toEqual([
+    expect(section(search('budget', { spaces }), 'Spaces')).toEqual([
       {
-        href: '/chat/projects/p1',
+        href: '/spaces/p1',
         label: 'Budget planning',
-        detail: 'Chat project',
-        icon: 'i-pages',
+        detail: 'Chat space',
+        icon: 'i-space',
       },
       { href: '/code/p2', label: 'Budget service', detail: 'acme/budget', icon: 'i-code' },
     ]);
   });
 
-  it('finds a chat by its title or by its project, with the project under it', () => {
+  it('finds a chat by its title or by its space, with the space under it', () => {
     const chats = [
       chat(1, { title: 'Quarterly report draft' }),
-      chat(2, { title: 'Untitled', projectId: 'p', projectKind: 'chat', projectName: 'Reports' }),
+      chat(2, { title: 'Untitled', spaceId: 'p', spaceKind: 'chat', spaceName: 'Reports' }),
       chat(3, { title: 'Lunch' }),
     ];
     expect(section(search('report', { chats }), 'Chats')).toEqual([
       { href: '/chat/chat-1', label: 'Quarterly report draft', detail: undefined, icon: 'i-chat' },
-      { href: '/chat/chat-2', label: 'Untitled', detail: 'Reports', icon: 'i-pages' },
+      { href: '/chat/chat-2', label: 'Untitled', detail: 'Reports', icon: 'i-space' },
     ]);
   });
 
@@ -213,8 +213,8 @@ describe('finding', () => {
     ]);
   });
 
-  it('shows a code project chat with the code mark', () => {
-    const chats = [chat(1, { title: 'Fix the build', projectId: 'p', projectKind: 'code' })];
+  it('shows a code space chat with the code mark', () => {
+    const chats = [chat(1, { title: 'Fix the build', spaceId: 'p', spaceKind: 'code' })];
     expect(section(search('build', { chats }), 'Chats')[0].icon).toBe('i-code');
   });
 
@@ -228,7 +228,7 @@ describe('finding', () => {
       artifact({
         id: 'a2',
         filename: 'notes.txt',
-        chat: { id: 'c', title: 'Standup', projectId: null },
+        chat: { id: 'c', title: 'Standup', spaceId: null },
       }),
       artifact({ id: 'a3', filename: 'loose.txt' }),
     ];
@@ -254,20 +254,20 @@ describe('finding', () => {
     ]);
   });
 
-  it('lists the sections in a fixed order: chats, artifacts, projects, pages, then places', () => {
+  it('lists the sections in a fixed order: chats, artifacts, spaces, pages, then places', () => {
     const sections = search(
       'connect',
       {
         chats: [chat(1, { title: 'Connect the CRM' })],
         artifacts: [artifact({ filename: 'connect.md' })],
-        projects: [project({ name: 'Connectors rollout', repoFullName: null })],
+        spaces: [space({ name: 'Connectors rollout', repoFullName: null })],
       },
       true
     );
     const order = [
       'Chats',
       'Artifacts',
-      'Projects',
+      'Spaces',
       'Pages',
       'Organization',
       'Connectors',
@@ -283,12 +283,12 @@ describe('finding', () => {
     const sections = search('item', {
       chats: many.map((i) => chat(i, { title: `item ${i}` })),
       artifacts: many.map((i) => artifact({ id: `a${i}`, filename: `item-${i}` })),
-      projects: many.map((i) => project({ id: `p${i}`, name: `item ${i}`, repoFullName: null })),
+      spaces: many.map((i) => space({ id: `p${i}`, name: `item ${i}`, repoFullName: null })),
       pages: many.map((i) => ({ label: `item ${i}`, href: `/item/${i}`, icon: 'i' })),
     });
     expect(section(sections, 'Chats')).toHaveLength(LIMITS.chats);
     expect(section(sections, 'Artifacts')).toHaveLength(LIMITS.artifacts);
-    expect(section(sections, 'Projects')).toHaveLength(LIMITS.projects);
+    expect(section(sections, 'Spaces')).toHaveLength(LIMITS.spaces);
     expect(section(sections, 'Pages')).toHaveLength(LIMITS.pages);
   });
 });

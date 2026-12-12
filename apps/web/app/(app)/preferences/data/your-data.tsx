@@ -96,7 +96,7 @@ export default function YourData() {
           Export
         </h2>
         <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-          The zip has every chat you own, your memory, projects and preferences. The profile is a
+          The zip has every chat you own, your memory, spaces and preferences. The profile is a
           summary of you to paste into or upload to ChatGPT, Claude or Gemini.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">

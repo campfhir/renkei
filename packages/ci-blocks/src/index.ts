@@ -49,13 +49,13 @@ export {
 export {
   HOST_LABEL,
   MAX_ENVIRONMENTS,
-  MAX_PROJECT_BLOCKS,
+  MAX_SPACE_BLOCKS,
   MAX_STEPS,
   PIPELINE_FILE,
   blockOfStep,
   partName,
   pipelineChecks,
-  readProjectBlocks,
+  readSpaceBlocks,
   readPipelineSpec,
   renderPipeline,
   suggestPipeline,
@@ -69,7 +69,7 @@ export {
   type PipelineEnvironment,
   type PipelineSpec,
   type PipelineStep,
-  type ProjectBlock,
+  type SpaceBlock,
   type Suggestion,
 } from './pipeline';
 export {

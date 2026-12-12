@@ -107,7 +107,7 @@ export function adminSections(): AdminSection[] {
           icon: 'package',
           label: 'Sandboxes',
           detail:
-            'Where each person’s, bot’s and project’s sandbox is made, and what it starts with.',
+            'Where each person’s, bot’s and space’s sandbox is made, and what it starts with.',
         },
       ],
     },
@@ -129,27 +129,27 @@ export function adminSections(): AdminSection[] {
       ],
     },
     {
-      label: 'Code projects',
+      label: 'Code spaces',
       areas: [
         {
-          href: `${admin}/project-templates`,
+          href: `${admin}/space-templates`,
           icon: 'fileText',
-          label: 'Project templates',
-          detail: 'The starting instructions offered when someone creates a code project.',
+          label: 'Space templates',
+          detail: 'The starting instructions offered when someone creates a code space.',
         },
         {
           href: `${admin}/code-services`,
           icon: 'layers',
           label: 'Code services',
           detail:
-            'The container images a code project may start beside its checkout — your own registry, or the public ones by name.',
+            'The container images a code space may start beside its checkout — your own registry, or the public ones by name.',
         },
         {
           href: `${admin}/ci-blocks`,
           icon: 'puzzle',
           label: 'Building blocks',
           detail:
-            'The pipeline steps code projects build from — written once, for Bitbucket Pipelines and GitHub Actions.',
+            'The pipeline steps code spaces build from — written once, for Bitbucket Pipelines and GitHub Actions.',
         },
         {
           href: `${admin}/ci-targets`,

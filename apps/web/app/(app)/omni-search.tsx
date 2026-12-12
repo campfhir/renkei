@@ -2,7 +2,7 @@
 
 /**
  * The search in the top bar: one box for what a person is after — a page
- * or a setting in the menu, a chat project or code project, a chat by its
+ * or a setting in the menu, a chat space or code space, a chat by its
  * title or by what was said in it. Ctrl/⌘K (⌘ on a Mac) moves to it from anywhere, and
  * the arrow keys and Enter pick a result. The chats searched are the whole
  * history, fetched on first focus (the menu only carries the recent window);
@@ -43,7 +43,7 @@ export type { OmniPage };
 
 const RESULT_ICONS = {
   chat: ICONS.chat,
-  pages: ICONS.pages,
+  space: ICONS.planet,
   code: ICONS.code,
   artifact: ICONS.layers,
 };
@@ -132,8 +132,8 @@ export function OmniSearch({
     query: text,
     artifacts: currentArtifacts(state),
     pages,
-    // Chat projects and code projects come in separate lists from the sidebar.
-    projects: [...(chats?.projects ?? []), ...(chats?.code.projects ?? [])],
+    // Chat spaces and code spaces come in separate lists from the sidebar.
+    spaces: [...(chats?.spaces ?? []), ...(chats?.code.spaces ?? [])],
     chats: allChats ?? chats?.chats ?? [],
     hits: currentHits(state),
     places: matchPlaces(text, isOperator, new Set(connected)),
@@ -209,7 +209,7 @@ export function OmniSearch({
                 dispatch({ type: 'escape' });
               }
             }}
-            placeholder="Search chats, projects, settings…"
+            placeholder="Search chats, spaces, settings…"
             autoComplete="off"
             className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
           />

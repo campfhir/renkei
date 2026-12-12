@@ -392,7 +392,7 @@ export async function subjectsPreferringChatModel(modelId: string): Promise<stri
 const codeModelCache = new Map<string, { value: CodeModelPrefs; expiresAt: number }>();
 
 /**
- * Which model this person's new chats in a code project start on. Same
+ * Which model this person's new chats in a code space start on. Same
  * cache and `fresh` discipline as the chat model preference. Never fails
  * loudly: a database problem reads as "no preference", which is the
  * person's preferred chat model, else the organization's default.
@@ -416,7 +416,7 @@ export async function getCodeModelPrefs(
   return value;
 }
 
-/** Change this person's code project model preference: the fields given, nothing else (see mergePrefs). */
+/** Change this person's code space model preference: the fields given, nothing else (see mergePrefs). */
 export async function patchCodeModelPrefs(
   subject: string,
   patch: Partial<CodeModelPrefs>
@@ -425,7 +425,7 @@ export async function patchCodeModelPrefs(
 }
 
 /**
- * Everyone whose preferred code project model is this one, by subject:
+ * Everyone whose preferred code space model is this one, by subject:
  * who a model's removal leaves without their pick.
  */
 export async function subjectsPreferringCodeModel(modelId: string): Promise<string[]> {
@@ -584,7 +584,7 @@ const highRiskCache = new Map<string, { value: HighRiskPrefs; expiresAt: number 
  * start; the Preferences page and the route that saves pass `fresh`.
  * Never fails loudly: a database problem reads as the default, which for
  * agents leaves the organization's locked list in charge and for code
- * projects asks before everything but the checkout's own work.
+ * spaces asks before everything but the checkout's own work.
  */
 export async function getHighRiskPrefs(
   subject: string,

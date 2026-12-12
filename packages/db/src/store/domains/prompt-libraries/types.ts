@@ -1,6 +1,6 @@
 /** Prompt libraries and their prompts (migration 093): plaintext templates people share. */
 
-/** Where a library's prompts are offered: every chat's picker, or a code project's chat only. */
+/** Where a library's prompts are offered: every chat's picker, or a code space's chat only. */
 export type PromptLibraryScope = 'any' | 'code';
 
 export interface PromptLibraryRecord {

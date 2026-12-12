@@ -5,7 +5,7 @@
  * finds its pages here. Tested in nav.model.test.ts.
  *
  * The column is the handful of places a person works, in one list with no
- * headings: Home, New chat, Agents, Library, Projects and Code. What a person
+ * headings: Home, New chat, Agents, Library, Spaces and Code. What a person
  * sets up or looks back on is behind the avatar. Knowledge, Artifacts and
  * Files are one place, the Library, and each keeps its own address under
  * it (components/library-tabs.tsx moves between them).
@@ -23,6 +23,7 @@ export type NavIcon =
   | 'layers'
   | 'folder'
   | 'pages'
+  | 'planet'
   | 'code'
   | 'changeRequest'
   | 'bell'
@@ -134,8 +135,8 @@ export function columnPlaces(facts: NavFacts, pathname: string): NavPlace[] {
       icon: 'book',
       also: LIBRARY_PAGES.map((page) => page.href),
     },
-    { href: '/chat/projects', label: 'Projects', icon: 'pages' },
-    // Code projects: a repository to work in. A row of its own because the
+    { href: '/spaces', label: 'Spaces', icon: 'planet' },
+    // Code spaces: a repository to work in. A row of its own because the
     // people who use it use it all day.
     { href: '/code', label: 'Code', icon: 'code' },
   ];

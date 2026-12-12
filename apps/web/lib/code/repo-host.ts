@@ -1,10 +1,10 @@
 /**
- * One interface over a code project's repository host — GitHub or
+ * One interface over a code space's repository host — GitHub or
  * Bitbucket — so a route or component asks for branches, pull requests,
  * commits or pipeline runs once and gets the same shape back regardless
- * of which host the project points at. `hostAdapterFor` picks the
+ * of which host the space points at. `hostAdapterFor` picks the
  * implementation (repo-host-github.ts / repo-host-bitbucket.ts) by
- * `chat_projects.repo_provider`; everything above this file is
+ * `spaces.repo_provider`; everything above this file is
  * provider-blind.
  *
  * Every method follows the "hide if no token or API failure" shape the
@@ -72,7 +72,9 @@ export interface RepoHostAdapter {
   listPullRequests(
     fullName: string,
     options?: { state?: 'open' | 'closed' | 'all'; max?: number }
-  ): Promise<{ ok: true; pullRequests: HostPullRequest[]; hasMore: boolean } | { ok: false; error: string }>;
+  ): Promise<
+    { ok: true; pullRequests: HostPullRequest[]; hasMore: boolean } | { ok: false; error: string }
+  >;
   getPullRequest(
     fullName: string,
     number: number
@@ -92,9 +94,9 @@ export interface RepoHostAdapter {
 }
 
 /**
- * The adapter for one project's host, given the caller's own identity.
- * `provider` is `chat_projects.repo_provider`, which the project-creation
- * route (api/tenant/[tenantId]/code/projects/route.ts) writes as the
+ * The adapter for one space's host, given the caller's own identity.
+ * `provider` is `spaces.repo_provider`, which the space-creation
+ * route (api/tenant/[tenantId]/code/spaces/route.ts) writes as the
  * provider-grants constant itself — GITHUB ('github') or
  * ATLASSIAN_BITBUCKET ('atlassian-bitbucket'), never the bare word
  * 'bitbucket'. Matching against a literal 'bitbucket' here made every
@@ -102,10 +104,7 @@ export interface RepoHostAdapter {
  * supported": PipelinesSummary/pipelines-access.ts already checked
  * ATLASSIAN_BITBUCKET directly and worked, which is what hid this.
  */
-export function hostAdapterFor(
-  provider: string,
-  context: RepoHostContext
-): RepoHostAdapter | null {
+export function hostAdapterFor(provider: string, context: RepoHostContext): RepoHostAdapter | null {
   if (provider === GITHUB) return githubHostAdapter(context);
   if (provider === ATLASSIAN_BITBUCKET) return bitbucketHostAdapter(context);
   return null;

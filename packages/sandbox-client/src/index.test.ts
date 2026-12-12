@@ -1454,7 +1454,7 @@ describe('previews', () => {
           name: 'app',
           port: 10000,
           token: null,
-          url: 'https://app.example/api/code/projects/p1/previews/web/app/',
+          url: 'https://app.example/api/code/spaces/p1/previews/web/app/',
         },
         {
           name: 'api',
@@ -1495,7 +1495,7 @@ describe('previews', () => {
           ...preview,
           port: 10000,
           token: null,
-          url: 'https://app.example/api/code/projects/p1/previews/web/app/',
+          url: 'https://app.example/api/code/spaces/p1/previews/web/app/',
         },
         listening: ['app'],
         logs: 'ready',

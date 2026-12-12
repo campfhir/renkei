@@ -29,7 +29,7 @@ describe('languageForPath, the longer tail', () => {
     expect(languageForPath('samples/adt.hl7')).toBe('plaintext');
   });
 
-  it('knows a Salesforce project’s Apex and SOQL', () => {
+  it('knows a Salesforce space’s Apex and SOQL', () => {
     expect(languageForPath('force-app/main/default/classes/AccountService.cls')).toBe('apex');
     expect(languageForPath('force-app/main/default/triggers/AccountTrigger.trigger')).toBe('apex');
     expect(languageForPath('scripts/apex/hello.apex')).toBe('apex');

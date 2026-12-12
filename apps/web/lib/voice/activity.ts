@@ -177,7 +177,7 @@ export function spokenActivity(name: string): string {
       .trim();
     return noun ? `${doing} ${connector} ${noun}` : `${doing} in ${connector}`;
   }
-  if (prefix === 'chat' || prefix === 'project' || prefix === 'user') {
+  if (prefix === 'chat' || prefix === 'space' || prefix === 'user') {
     if (name.includes('memory'))
       return name.includes('write') ? 'Saving a memory' : 'Recalling memories';
     if (name.includes('recall')) return 'Recalling earlier chats';

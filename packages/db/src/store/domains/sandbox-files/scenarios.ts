@@ -5,7 +5,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
 const BATCH = '00000000-0000-4000-8000-0000000000b1';
 const CHAT = 'chat:00000000-0000-4000-8000-0000000000c1';
-const PROJECT = 'project:00000000-0000-4000-8000-0000000000d1';
+const SPACE = 'project:00000000-0000-4000-8000-0000000000d1';
 
 function row(
   n: number,
@@ -38,8 +38,8 @@ const fixture = {
     row(4, 'ann', 2, 40, BATCH),
     row(5, 'bob', 5, 50, BATCH),
     row(6, 'ann', 4, 60, null, CHAT),
-    row(7, 'ann', 6, 70, BATCH, PROJECT),
-    row(8, 'ann', 7, 80, null, PROJECT),
+    row(7, 'ann', 6, 70, BATCH, SPACE),
+    row(8, 'ann', 7, 80, null, SPACE),
   ],
 };
 
@@ -79,9 +79,9 @@ export const sandboxFileScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.sandboxFiles.list('ann', ''),
       (await store.sandboxFiles.list('ann', CHAT)).map((file) => file.id),
-      (await store.sandboxFiles.list('ann', PROJECT)).map((file) => file.id),
+      (await store.sandboxFiles.list('ann', SPACE)).map((file) => file.id),
       await store.sandboxFiles.list('ann', CHAT, BATCH),
-      await store.sandboxFiles.list('bob', PROJECT),
+      await store.sandboxFiles.list('bob', SPACE),
       await store.sandboxFiles.list('nobody', ''),
     ],
   },
@@ -132,7 +132,7 @@ export const sandboxFileScenarios: Scenario<DataStore>[] = [
       await store.sandboxFiles.get('ann', CHAT, id(1)),
       await store.sandboxFiles.get('bob', '', id(1)),
       (await store.sandboxFiles.get('ann', CHAT, id(6)))?.id,
-      await store.sandboxFiles.get('ann', PROJECT, id(6)),
+      await store.sandboxFiles.get('ann', SPACE, id(6)),
       (await store.sandboxFiles.get('ann', CHAT, id(7)))?.id,
       await store.sandboxFiles.get('ann', '', id(99)),
     ],
@@ -146,7 +146,7 @@ export const sandboxFileScenarios: Scenario<DataStore>[] = [
       await store.sandboxFiles.delete('ann', CHAT, id(1)),
       await store.sandboxFiles.delete('ann', '', id(1)),
       await store.sandboxFiles.delete('ann', '', id(1)),
-      await store.sandboxFiles.delete('ann', PROJECT, id(6)),
+      await store.sandboxFiles.delete('ann', SPACE, id(6)),
       (await store.sandboxFiles.delete('ann', CHAT, id(7)))?.id,
       (await store.sandboxFiles.list('ann', '')).map((file) => file.id),
       (await store.sandboxFiles.list('ann', CHAT)).map((file) => file.id),

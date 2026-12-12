@@ -45,7 +45,7 @@ describe('formatShortcut', () => {
     expect(formatShortcut('preferences', 'mac')).toBe('⌥ ,');
     expect(formatShortcut('preferences', 'other')).toBe('Alt ,');
     expect(formatShortcut('home', 'mac')).toBe('⌥ H');
-    expect(formatShortcut('projects', 'other')).toBe('Alt P');
+    expect(formatShortcut('spaces', 'other')).toBe('Alt P');
     expect(formatShortcut('artifacts', 'mac')).toBe('⌥ A');
   });
 
@@ -98,9 +98,9 @@ describe('matchesShortcut', () => {
   it('reads the Option letters by the physical key, not the character they type', () => {
     expect(matchesShortcut('home', press('KeyH', { altKey: true }), 'mac')).toBe(true);
     expect(matchesShortcut('home', press('KeyH', {}), 'mac')).toBe(false);
-    expect(
-      matchesShortcut('projects', press('KeyP', { altKey: true, shiftKey: true }), 'mac')
-    ).toBe(false);
+    expect(matchesShortcut('spaces', press('KeyP', { altKey: true, shiftKey: true }), 'mac')).toBe(
+      false
+    );
   });
 
   it('reads ⌥ ! as Option and Shift on the 1 key, and ⌘ ` on the backquote key', () => {

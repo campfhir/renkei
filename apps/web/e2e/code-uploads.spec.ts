@@ -1,5 +1,5 @@
 /**
- * Getting files into a code project's checkout, and moving them about,
+ * Getting files into a code space's checkout, and moving them about,
  * in a browser:
  *
  * - Add files (the chat's title-bar button): three files into a folder of
@@ -20,13 +20,13 @@
  * each row's state, retry and stop, a clean batch clearing itself, the
  * table's summary and Failed filter, and every state of the indicator
  * (uploading, failed, uploaded) are components/uploads/upload-queue.model.test.ts;
- * the empty-file refusal is app/api/code/projects/[projectId]/files/route.test.ts;
+ * the empty-file refusal is app/api/code/spaces/[spaceId]/files/route.test.ts;
  * where a drop or a move lands is repo-tree.model.test.ts.
  *
  * Real routes and the real (stubbed) sandbox worker throughout —
  * sandbox-stub.mjs's upload/ls/mv/find verbs carry the same overlay a
  * real checkout would. Staged the way people make it: the person's
- * code project through the Code routes after connecting Bitbucket
+ * code space through the Code routes after connecting Bitbucket
  * (e2e/support/code-host.ts), a first turn cloning it. The phone pass
  * is a resized viewport at the end (AGENTS.md).
  */
@@ -36,7 +36,7 @@ import { randomUUID } from 'node:crypto';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -45,9 +45,9 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
-  projectId: string;
+  spaceId: string;
   chatId: string;
-  projectName: string;
+  spaceName: string;
   chatTitle: string;
   modelId: string;
 }
@@ -84,17 +84,17 @@ test.describe('code uploads and the tree', () => {
     test.setTimeout(240_000);
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
     const modelId = await setUpCode(page, request, tag);
-    const projectName = `Uploads project (${tag})`;
+    const spaceName = `Uploads space (${tag})`;
     const chatTitle = `Uploads chat (${tag})`;
-    const { projectId, chatIds } = await stageCodeProject(page.request, {
-      name: projectName,
+    const { spaceId, chatIds } = await stageCodeSpace(page.request, {
+      name: spaceName,
       repository: 'acme/billing-service',
       branch: 'main',
       chats: [chatTitle],
       clone: true,
       llmModelId: modelId,
     });
-    ids = { projectId, chatId: chatIds[0], projectName, chatTitle, modelId };
+    ids = { spaceId, chatId: chatIds[0], spaceName, chatTitle, modelId };
   });
   test.afterEach(async ({ page }) => {
     await removeModel(page.request, ids.modelId);

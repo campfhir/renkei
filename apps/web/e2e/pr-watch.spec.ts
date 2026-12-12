@@ -1,5 +1,5 @@
 /**
- * Watching a pull request, end to end: a chat in a code project
+ * Watching a pull request, end to end: a chat in a code space
  * subscribes to a pull request's pipeline (code_pr_subscribe, called by
  * the scripted stand-in model), and from then on the indicator above the
  * message box says so — a pill with the count, and a row that names the
@@ -7,7 +7,7 @@
  * ends it, the row and the pill go, and the server agrees. A turn the
  * server starts while the page is open — as what arrives on the pull
  * request does — does not refuse the person's next message: it waits
- * behind that turn and goes out when it ends. Then the setting behind the automatic watch: Preferences › Code projects saves
+ * behind that turn and goes out when it ends. Then the setting behind the automatic watch: Preferences › Code spaces saves
  * "Fix a failing pipeline" and shows it again after a reload.
  *
  * Bitbucket is the sandbox stub's (`acme/pipeline-demo-watched-*` starts
@@ -25,7 +25,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { releaseStub, removeModel, scripted, toolStep } from './support/stub-model';
-import { askAndWait, createChat, createCodeProject, setUpCode } from './support/code-host';
+import { askAndWait, createChat, createCodeSpace, setUpCode } from './support/code-host';
 import { settled } from './support/chat';
 import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
@@ -45,13 +45,13 @@ test('a chat watching a pull request says so above the message box, and Stop wat
   const model = await setUpCode(page, request, tag);
   const hold = `pr-watch-${tag}`;
   try {
-    const projectId = await createCodeProject(page.request, {
+    const spaceId = await createCodeSpace(page.request, {
       name: `Watched ${tag}`,
       repository: repo,
       branch: 'main',
     });
     const chatId = await createChat(page.request, {
-      projectId,
+      spaceId,
       title: `Cap the retries ${tag}`,
       llmModelId: model,
     });

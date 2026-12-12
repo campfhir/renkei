@@ -24,11 +24,11 @@ export interface LlmModelConfigInput {
   isDefault: boolean;
 }
 
-/** One person whose projects, chats or agents name a model. */
+/** One person whose spaces, chats or agents name a model. */
 export interface LlmModelUse {
   subject: string;
-  /** How many of their projects (chat and code) start their chats on it. */
-  projects: number;
+  /** How many of their spaces (chat and code) start their chats on it. */
+  spaces: number;
   /** How many of their chats are set to it. */
   chats: number;
   /** How many of their agents are pinned to it. */
@@ -50,13 +50,13 @@ export interface LlmModelStore {
     input: LlmModelConfigInput
   ): Promise<'updated' | 'not-found' | 'duplicate-label'>;
   /**
-   * Delete one; false when there was no such model. The projects, chats and
+   * Delete one; false when there was no such model. The spaces, chats and
    * agents that named it move to `replacementId` in the same step; without one
    * they name no model, which reads as the org default.
    */
   delete(id: string, replacementId?: string | null): Promise<boolean>;
   /**
-   * Who owns a project or chat set to this model or an agent pinned to it,
+   * Who owns a space or chat set to this model or an agent pinned to it,
    * with how many of each, by subject.
    */
   usedBy(id: string): Promise<LlmModelUse[]>;

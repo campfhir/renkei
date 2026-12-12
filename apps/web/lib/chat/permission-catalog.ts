@@ -1,7 +1,7 @@
 /**
  * Every act tool a chat of this person's could call, grouped the way the
  * Preferences page lists them: one fold per connector, plus the chat's
- * own tools and a code project's. The list a person decides against
+ * own tools and a code space's. The list a person decides against
  * ahead of time (permission-prefs.ts) — allow or block a tool before it
  * has ever been called, rather than only at the card.
  *
@@ -28,7 +28,7 @@ import { memoryTools } from './memory-tools';
 import { sandboxFileTools } from './sandbox-file-tools';
 import { userMemoryTools } from './user-memory-tools';
 import { platformToolsFor } from './platform-tools';
-import { CODE_HOSTS } from '@/lib/code/create-project';
+import { CODE_HOSTS } from '@/lib/code/create-space';
 import type { LocalTool } from './local-tools';
 import {
   CHAT_OWN_TOOLS_KEY,
@@ -68,7 +68,7 @@ export function chatOwnActTools(reads = false): ActToolEntry[] {
     ...actNamesOf(userMemoryTools(), reads),
     // Handing one of the person's agents a task (agent-asks.ts).
     ...actNamesOf(
-      chatBotTools({ chat: { id: '', title: null, projectId: null }, addressedAgentId: null }),
+      chatBotTools({ chat: { id: '', title: null, spaceId: null }, addressedAgentId: null }),
       reads
     ),
     // Listed whether or not this person has a git host connected: the catalog is of tools that exist.
@@ -79,7 +79,7 @@ export function chatOwnActTools(reads = false): ActToolEntry[] {
   ]);
 }
 
-/** A code project's act tools, delegation included (and its read tools, with `reads`). */
+/** A code space's act tools, delegation included (and its read tools, with `reads`). */
 export function codeActTools(reads = false): ActToolEntry[] {
   const bound = codeTools({
     target: { subject: '' },
@@ -138,7 +138,7 @@ export async function listChatToolGroups(
  *  - 'agents': what an agent can stage — every connector's act tools,
  *    preview tools included (an agent stages a directory write through its
  *    preview), and none of a chat's own;
- *  - 'code': what a code project's chat can call — the chat's own list
+ *  - 'code': what a code space's chat can call — the chat's own list
  *    (connectors without previews, the chat's own tools, the checkout's);
  *  - 'org': everything either can, for the organization's locked list.
  */
@@ -187,7 +187,7 @@ async function listActToolGroups(
   if (include.code) {
     groups.push({
       key: CODE_TOOLS_KEY,
-      label: 'Code projects',
+      label: 'Code spaces',
       tools: codeActTools(include.reads),
     });
   }

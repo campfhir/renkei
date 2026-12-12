@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A branch's pipeline builder, the "Pipeline" tab of a code project's
+ * A branch's pipeline builder, the "Pipeline" tab of a code space's
  * Environments page (environments-page.tsx picks the environment and the
  * branch): what was found on the branch, its pipeline as rows of the
  * organization's blocks — on every pull request into it, then on a merge
@@ -102,16 +102,16 @@ const CHECK_LOOK = {
 const chip = `${badgeClass()} inline-flex items-center`;
 
 export default function PipelineBuilder({
-  projectId,
+  spaceId,
   host,
   branch,
   operator,
 }: {
-  projectId: string;
+  spaceId: string;
   host: 'bitbucket' | 'github';
   /** The branch whose pipeline this is; it is assigned to an environment. */
   branch: string;
-  /** Offers making one of the project's blocks a building block for every project. */
+  /** Offers making one of the space's blocks a building block for every space. */
   operator: boolean;
 }) {
   const [state, dispatch] = useReducer(builderReducer, initialBuilder);
@@ -120,7 +120,7 @@ export default function PipelineBuilder({
   const [existing, existingDispatch] = useReducer(existingReducer, initialExisting);
   const nextId = useRef(0);
   const dock = useAssistantDock();
-  const url = `/api/code/projects/${projectId}/pipeline-builder`;
+  const url = `/api/code/spaces/${spaceId}/pipeline-builder`;
   const onBranch = `?branch=${encodeURIComponent(branch)}`;
 
   const load = useCallback(
@@ -319,7 +319,7 @@ export default function PipelineBuilder({
           <ExistingPipeline
             state={existing}
             dispatch={existingDispatch}
-            projectId={projectId}
+            spaceId={spaceId}
             host={host}
             branch={branch}
             environment={data.environment}
@@ -366,8 +366,8 @@ export default function PipelineBuilder({
                 {data.suggested
                   ? 'The pipeline below was suggested from the organization’s blocks. Change it here; nothing reaches the repository until you open the pull request.'
                   : 'The pipeline saved for this branch. Nothing reaches the repository until you open the pull request.'}{' '}
-                The file lives on <span className="font-mono">{data.project.branch}</span>, so a
-                merge to it is what runs {hostName}’s pipeline and deploys {data.environment}.
+                The file lives on <span className="font-mono">{data.space.branch}</span>, so a merge
+                to it is what runs {hostName}’s pipeline and deploys {data.environment}.
               </p>
               {data.unread.length > 0 ? (
                 <p className="text-xs text-amber-700 dark:text-amber-400">
@@ -451,7 +451,7 @@ export default function PipelineBuilder({
               </div>
 
               <aside className="min-w-0 space-y-4">
-                <ChecksPanel state={state} dispatch={dispatch} projectId={projectId} host={host} />
+                <ChecksPanel state={state} dispatch={dispatch} spaceId={spaceId} host={host} />
                 <section className={`${cardClass} space-y-2`} aria-label="Open a pull request">
                   <button
                     type="button"
@@ -587,7 +587,7 @@ function StepTile({
         {step.kind ? KIND_LABEL[step.kind] : 'Missing'}
         {step.own ? (
           <span className="ml-2 normal-case text-violet-700 dark:text-violet-400">
-            this project’s own
+            this space’s own
           </span>
         ) : null}
         {step.newer ? (
@@ -654,7 +654,7 @@ function Picker({
             </span>
             <span className="text-sm font-medium">A custom step</span>
             <span className="text-xs text-gray-500">
-              Your own commands, for this project only: say where it runs and what it runs.
+              Your own commands, for this space only: say where it runs and what it runs.
             </span>
           </button>
         </li>
@@ -669,7 +669,7 @@ function Picker({
                 {KIND_LABEL[choice.kind]}
                 {choice.own ? (
                   <span className="ml-2 normal-case text-violet-700 dark:text-violet-400">
-                    this project’s own
+                    this space’s own
                   </span>
                 ) : null}
               </span>
@@ -811,7 +811,7 @@ function Editor({
 const fieldLabelClass =
   'flex flex-col gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300';
 
-/** One of the project's own blocks, changed where its step is: its name, where it runs and its commands. */
+/** One of the space's own blocks, changed where its step is: its name, where it runs and its commands. */
 function OwnBlockFields({
   own,
   dispatch,
@@ -824,7 +824,7 @@ function OwnBlockFields({
     <div className="space-y-3 rounded-md border border-violet-200 p-3 dark:border-violet-900">
       <p className="text-xs text-gray-500">
         <span className="font-semibold text-violet-700 dark:text-violet-400">
-          This project’s own.
+          This space’s own.
         </span>{' '}
         Written here and kept with this pipeline; a change shows in every step that uses it.
       </p>
@@ -918,7 +918,7 @@ function OwnBlockFields({
   );
 }
 
-/** The blocks the assistant wrote for this project, and making one reusable (operators). */
+/** The blocks the assistant wrote for this space, and making one reusable (operators). */
 function OwnBlocks({
   state,
   operator,
@@ -933,8 +933,8 @@ function OwnBlocks({
   const blocks = ownBlocks(state);
   if (blocks.length === 0) return null;
   return (
-    <section aria-label="This project’s own blocks" className={`${cardClass} space-y-2`}>
-      <h2 className="text-sm font-semibold">This project’s own blocks</h2>
+    <section aria-label="This space’s own blocks" className={`${cardClass} space-y-2`}>
+      <h2 className="text-sm font-semibold">This space’s own blocks</h2>
       <p className="text-xs text-gray-500">
         Written for this repository and kept with its pipeline, not in the organization’s building
         blocks.
@@ -1015,21 +1015,21 @@ function FileView({ state }: { state: BuilderState }) {
 function ChecksPanel({
   state,
   dispatch,
-  projectId,
+  spaceId,
   host,
 }: {
   state: BuilderState;
   dispatch: Dispatch<BuilderAction>;
-  projectId: string;
+  spaceId: string;
   host: 'bitbucket' | 'github';
 }) {
   const list = checks(state);
   const at = {
-    projectId,
+    spaceId,
     environment: state.data?.environment ?? '',
-    branch: state.data?.project.branch ?? '',
+    branch: state.data?.space.branch ?? '',
   };
-  const variablesHref = `/code/${projectId}/environments?${new URLSearchParams({
+  const variablesHref = `/code/${spaceId}/environments?${new URLSearchParams({
     env: at.environment,
     branch: at.branch,
     tab: 'variables',

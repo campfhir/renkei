@@ -1,6 +1,6 @@
 /**
- * The Pulls card on the project page (pulls-summary.model.ts). The browser
- * spec (project-pulls-commits.spec.ts) keeps the card rendering on the real
+ * The Pulls card on the space page (pulls-summary.model.ts). The browser
+ * spec (space-pulls-commits.spec.ts) keeps the card rendering on the real
  * server, and the not-connected reason reaching it.
  */
 

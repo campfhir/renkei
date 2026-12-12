@@ -1,10 +1,10 @@
 /**
- * The variables a code project's pipelines run with, as its host keeps
+ * The variables a code space's pipelines run with, as its host keeps
  * them — Bitbucket Pipelines' or GitHub Actions' — read and changed for
- * the Variables tab of the project's Environments page. Two sets: the
+ * the Variables tab of the space's Environments page. Two sets: the
  * repository's own, which every branch's runs get, and one deployment
  * environment's (the host's environment of the same name as the
- * project's), which only the jobs deploying it get.
+ * space's), which only the jobs deploying it get.
  *
  * A change is a list: names to set, each with its value and whether it is
  * a secret, and names to remove. The page builds it — by hand, or from a
@@ -62,7 +62,7 @@ export interface VariableSet {
   error: string | null;
 }
 
-/** What GET /api/code/projects/[id]/variables answers. */
+/** What GET /api/code/spaces/[id]/variables answers. */
 export interface VariablesPage {
   host: VariablesHost;
   repository: VariableSet;

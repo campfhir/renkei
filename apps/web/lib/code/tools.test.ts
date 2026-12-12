@@ -1,6 +1,6 @@
 /**
  * The code_* tools against a scripted worker client: every verb reaches
- * the worker under the PROJECT's target with the bound checkout (no
+ * the worker under the SPACE's target with the bound checkout (no
  * argument names a workspace), reads are marked read-only, a run's
  * answer carries the verdict and both streams (an error result on a
  * non-zero exit), a push spends the chatting person's own credential and
@@ -63,7 +63,7 @@ jest.mock('./branch-cleanup', () => ({
   ...jest.requireActual('./branch-cleanup'),
   deleteRemoteBranch: jest.fn(),
 }));
-jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 
 import {
@@ -95,7 +95,7 @@ const context: LocalToolContext = {
   subject: 'auth0|alice',
   chatId: 'chat-1',
   cipher: testCipher,
-  projectId: 'p1',
+  spaceId: 'p1',
   userEmail: 'alice@example.com',
   readOnly: false,
 };
@@ -475,7 +475,7 @@ describe('file changes carry their diff', () => {
 });
 
 describe('code_run', () => {
-  it('reaches the worker under the project target and answers both streams', async () => {
+  it('reaches the worker under the space target and answers both streams', async () => {
     client.sbWorkspaceExec.mockResolvedValue({
       ok: true,
       val: {
@@ -899,7 +899,7 @@ describe('previews', () => {
     name: 'app',
     port: 10000,
     token: null,
-    url: 'https://r.example/api/code/projects/p1/chats/chat-1/previews/web/app/',
+    url: 'https://r.example/api/code/spaces/p1/chats/chat-1/previews/web/app/',
   };
   const PREVIEW = {
     id: 'pv1',
@@ -975,10 +975,10 @@ describe('previews', () => {
     const text = result.content[0].type === 'text' ? result.content[0].text : '';
     expect(text).toContain('Started and listening on web (not yet on api');
     expect(text).toContain(
-      'web (port 10000, PORT): open https://r.example/api/code/projects/p1/chats/chat-1/previews/full/app/'
+      'web (port 10000, PORT): open https://r.example/api/code/spaces/p1/chats/chat-1/previews/full/app/'
     );
     expect(text).toContain(
-      'api (port 10001): open https://r.example/api/code/projects/p1/chats/chat-1/previews/full/ports/api/'
+      'api (port 10001): open https://r.example/api/code/spaces/p1/chats/chat-1/previews/full/ports/api/'
     );
     expect(text).toContain(
       `share link (no sign-in): https://r.example/api/code/preview/${sent.ports[1].token}/`
@@ -1181,7 +1181,7 @@ describe('a helper bot’s own worktree', () => {
 describe('code_git_cleanup_branch', () => {
   const host = jest.requireMock<{ hostAdapterFor: jest.Mock }>('./repo-host');
   const cleanup = jest.requireMock<{ deleteRemoteBranch: jest.Mock }>('./branch-cleanup');
-  const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
+  const spaces = jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces');
   // The context's chat is chat-1, so its own branch is renkei/chat-1.
   const openPullRequests = (sourceBranches: string[]) =>
     host.hostAdapterFor.mockReturnValue({
@@ -1199,7 +1199,7 @@ describe('code_git_cleanup_branch', () => {
     result.content.map((block) => block.text ?? '').join('');
 
   beforeEach(() => {
-    projects.getProjectRow.mockResolvedValue({ id: 'p1', repo: { branch: 'main' } });
+    spaces.getSpaceRow.mockResolvedValue({ id: 'p1', repo: { branch: 'main' } });
     openPullRequests([]);
     cleanup.deleteRemoteBranch.mockResolvedValue({ ok: true, existed: true });
     client.sbWorkspaceGitBranch.mockResolvedValue({

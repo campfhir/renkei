@@ -1,5 +1,5 @@
 /**
- * A sub-agent for a code project: `code_delegate` hands one bounded task
+ * A sub-agent for a code space: `code_delegate` hands one bounded task
  * to a fresh model loop with its own instructions and the same checkout
  * tools, and answers with that loop's final report. The orchestrating
  * chat stays in charge — it decides what to delegate, reads the report
@@ -120,7 +120,7 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   // Reading a Salesforce org is on the person's own connection and lands a
   // whole tree of files: the orchestrator's call, made where the person sees it.
   'code_salesforce_pull',
-  // Setting up the pipeline saves the project's environments and opens pull
+  // Setting up the pipeline saves the space's environments and opens pull
   // requests: the orchestrator's, like the pipeline's variables.
   'code_salesforce_setup_pipeline',
   // Throwing work away is too: a hard reset or a clean undoes what the
@@ -131,7 +131,7 @@ export const WITHHELD_FROM_SUBAGENTS: ReadonlySet<string> = new Set([
   'code_git_clean',
 ]);
 
-const SUB_AGENT_BRIEF = `You are a helper bot working in a repository's checkout on behalf of an orchestrating assistant, which gave you one task and will read your report. Use the code_* tools to do the task yourself: look before you change anything, make the change, run what proves it (the project's tests, lint or build) and read the output; git is yours too — fetch, branches, stash, rebase or merge when the task calls for it (a rebase or merge that stops on conflicts names the files: fix them and continue, or abort). Save your work as you go: the checkout lives on a sandbox that can restart mid-task, and whatever was never pushed is lost with it. So when you change files, commit each piece that stands (code_git_commit, with a message that says what changed and why) and push it straight away (code_git_push) — every few edits on a long task, work in progress included, and always before your report — on the branch the checkout is already on unless the task names another. Never replace a remote branch (no forced push); if a push is refused, say so in your report and carry on. Do not open pull requests, do not ask questions — decide, act, and report. Your final message is your report: what you did, which files you changed, what you ran and what it said, what you committed and whether it is pushed, and anything you could not do or are unsure of. Be concrete and brief.`;
+const SUB_AGENT_BRIEF = `You are a helper bot working in a repository's checkout on behalf of an orchestrating assistant, which gave you one task and will read your report. Use the code_* tools to do the task yourself: look before you change anything, make the change, run what proves it (the space's tests, lint or build) and read the output; git is yours too — fetch, branches, stash, rebase or merge when the task calls for it (a rebase or merge that stops on conflicts names the files: fix them and continue, or abort). Save your work as you go: the checkout lives on a sandbox that can restart mid-task, and whatever was never pushed is lost with it. So when you change files, commit each piece that stands (code_git_commit, with a message that says what changed and why) and push it straight away (code_git_push) — every few edits on a long task, work in progress included, and always before your report — on the branch the checkout is already on unless the task names another. Never replace a remote branch (no forced push); if a push is refused, say so in your report and carry on. Do not open pull requests, do not ask questions — decide, act, and report. Your final message is your report: what you did, which files you changed, what you ran and what it said, what you committed and whether it is pushed, and anything you could not do or are unsure of. Be concrete and brief.`;
 
 /** Told to a sub-agent that works in a worktree of its own. */
 function ownWorktreeNote(checkout: { branch: string; from: string }): string {
@@ -147,7 +147,7 @@ const SHARED_CHECKOUT_NOTE = `You work in the orchestrator's own checkout, and o
  * put away.
  */
 export interface SubagentCheckout {
-  /** The project's code tools, bound to this worktree. */
+  /** The space's code tools, bound to this worktree. */
   tools: LocalTool[];
   /** The sub-agent's branch. */
   branch: string;
@@ -184,7 +184,7 @@ export function subagentBranchName(from: string, key: string): string {
 const PUSH_TOOL = 'code_git_push';
 
 /**
- * A sub-agent's push: the project's own, minus replacing a remote branch.
+ * A sub-agent's push: the space's own, minus replacing a remote branch.
  * A forced push rewrites what the orchestrator and other chats may have
  * fetched, and nobody is asked before a sub-agent's call, so that one
  * stays with the orchestrator.
@@ -230,7 +230,7 @@ export interface DelegateOptions {
 
 /**
  * The delegate tool over the given checkout tools. `tools` is the full
- * code_* set for the project; the sub-agent gets it minus what is withheld,
+ * code_* set for the space; the sub-agent gets it minus what is withheld,
  * and only the read-only part when the task says so.
  */
 export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = {}): LocalTool {

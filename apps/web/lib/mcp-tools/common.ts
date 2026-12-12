@@ -203,7 +203,7 @@ export interface MCPToolContext {
   /**
    * The sandbox scratch space this caller stages in and reads from
    * (migration 169): a chat turn's token names its chat (`chat:<id>`) or
-   * its code project (`project:<id>`), so one chat never lists another's
+   * its code space (`project:<id>`), so one chat never lists another's
    * files. Absent = the person's own scratch space ('').
    */
   sandboxScope?: string;
@@ -234,7 +234,7 @@ export const issueKeySchema = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]*-\d+$/, 'must look like PROJ-123 (uppercase project key, dash, number)');
 
-/** Project keys without the issue number, for creation. */
+/** Space keys without the issue number, for creation. */
 export const projectKeySchema = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]*$/, 'must be an uppercase project key, e.g. SCRUM');

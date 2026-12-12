@@ -17,7 +17,7 @@ jest.mock('@renkei/blob-store', () => ({ resolveTenantBlobStore: jest.fn() }));
 jest.mock('./attachments', () => ({
   ...jest.requireActual<typeof import('./attachments')>('./attachments'),
   listAttachments: jest.fn(),
-  listProjectArtifacts: jest.fn(),
+  listSpaceArtifacts: jest.fn(),
 }));
 jest.mock('./attachment-tools', () => ({ findAttachment: jest.fn() }));
 jest.mock('./artifact-access', () => ({ fileCipherFor: jest.fn() }));
@@ -30,7 +30,7 @@ import { sbReadFile, sbWriteFile } from '@renkei/sandbox-client';
 import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { findAttachment } from './attachment-tools';
 import { fileCipherFor } from './artifact-access';
-import { listAttachments, listProjectArtifacts, type AttachmentRow } from './attachments';
+import { listAttachments, listSpaceArtifacts, type AttachmentRow } from './attachments';
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import {
   ATTACH_FROM_SANDBOX_TOOL,
@@ -44,7 +44,7 @@ const readMock = jest.mocked(sbReadFile);
 const writeMock = jest.mocked(sbWriteFile);
 const storeMock = jest.mocked(resolveTenantBlobStore);
 const listMock = jest.mocked(listAttachments);
-const listProjectMock = jest.mocked(listProjectArtifacts);
+const listSpaceMock = jest.mocked(listSpaceArtifacts);
 const findMock = jest.mocked(findAttachment);
 const cipherMock = jest.mocked(fileCipherFor);
 
@@ -58,7 +58,7 @@ function context(extra: Partial<LocalToolContext> = {}): LocalToolContext {
     subject: 'auth0|alice',
     chatId: 'chat-1',
     cipher: testCipher,
-    projectId: null,
+    spaceId: null,
     readOnly: false,
     ...extra,
   };
@@ -263,11 +263,11 @@ describe(ATTACH_TO_SANDBOX_TOOL, () => {
     );
   });
 
-  it('stages a file found by name among the chat’s and its project’s files', async () => {
+  it('stages a file found by name among the chat’s and its space’s files', async () => {
     listMock.mockResolvedValue([
       row('cover.png', { at: 2, origin: 'model', contentType: 'image/png' }),
     ]);
-    listProjectMock.mockResolvedValue([
+    listSpaceMock.mockResolvedValue([
       {
         ...row('template.docx', { at: 1, chatId: null, keyKind: 'artifact', keyRef: null }),
         referenceId: 'ref-1',
@@ -278,11 +278,11 @@ describe(ATTACH_TO_SANDBOX_TOOL, () => {
     const result = await tools.run(
       ATTACH_TO_SANDBOX_TOOL,
       { filename: 'template' },
-      context({ projectId: 'p1' })
+      context({ spaceId: 'p1' })
     );
     expect(result.isError).toBe(false);
     expect(listMock).toHaveBeenCalledWith({ chatId: 'chat-1' });
-    expect(listProjectMock).toHaveBeenCalledWith('p1');
+    expect(listSpaceMock).toHaveBeenCalledWith('p1');
     expect(writeMock).toHaveBeenCalledWith(
       { subject: 'auth0|alice' },
       expect.objectContaining({ filename: 'template.docx' }),
@@ -290,7 +290,7 @@ describe(ATTACH_TO_SANDBOX_TOOL, () => {
     );
     expect(findMock).not.toHaveBeenCalled();
     expect(cipherMock).toHaveBeenCalledWith(
-      expect.objectContaining({ chatId: 'chat-1', projectId: 'p1' }),
+      expect.objectContaining({ chatId: 'chat-1', spaceId: 'p1' }),
       expect.objectContaining({ filename: 'template.docx' })
     );
     expect(putMock).not.toHaveBeenCalled();

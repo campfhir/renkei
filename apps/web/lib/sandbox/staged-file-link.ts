@@ -4,7 +4,7 @@
  * drawing the document, and what the route reads back out of it.
  *
  * A staged file is found by whose it is, the scratch space it was staged
- * in (a chat's or a project's) and, for an agent's run, the instance the
+ * in (a chat's or a space's) and, for an agent's run, the instance the
  * agent is served by. The person is the session's; the other two ride in
  * the link.
  */

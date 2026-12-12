@@ -2,13 +2,13 @@
  * A person's artifacts as a library (docs/artifacts-design.md): the files
  * they own and the ones shared with them, where each is used, and the
  * acts on one that go beyond a chat's attach-and-send — attach it to a
- * project, share it, hand it over, copy it, delete it with its impact
+ * space, share it, hand it over, copy it, delete it with its impact
  * known. attachments.ts holds the rows; artifact-access.ts says who may;
  * this is what a route does once they may.
  *
  * Keys follow the rules in artifact-access.ts: an artifact with a key of
- * its own is wrapped under every project that holds it and to every
- * person it is shared with; one still sealed under the chat or project
+ * its own is wrapped under every space that holds it and to every
+ * person it is shared with; one still sealed under the chat or space
  * it was uploaded to is RE-SEALED under a key of its own the first time
  * it is shared or attached anywhere else (`promoteKey`), so a chat's
  * upload never has to leave the chat's key until it does.
@@ -31,7 +31,7 @@ import {
   type GrantView,
 } from './access';
 import {
-  addProjectReference,
+  addSpaceReference,
   cleanFilename,
   createAttachment,
   deleteAttachment,
@@ -41,7 +41,7 @@ import {
   listReferencesOf,
   readAttachmentBytes,
   storeSealed,
-  removeProjectReference,
+  removeSpaceReference,
   setReferenceMode,
   type AttachmentError,
   type AttachmentRow,
@@ -72,13 +72,13 @@ export type ArtifactActError =
   | 'BUDGET'
   | 'INVALID';
 
-/** How large "always in context" may grow per project, in tokens (chars / 4). */
+/** How large "always in context" may grow per space, in tokens (chars / 4). */
 export const ALWAYS_BUDGET_TOKENS = 24_000;
 export const tokensOf = (chars: number): number => Math.ceil(chars / 4);
 
 /**
  * A new artifact under a key of its own, owned by `ownerSubject`: a
- * library upload, a project upload, or a chat upload the person asked to
+ * library upload, a space upload, or a chat upload the person asked to
  * keep. The key is minted first so the text seals under it; a row that
  * then fails to insert leaves a key the sweep prunes.
  */
@@ -126,8 +126,8 @@ export async function createOwnedArtifact(input: {
 }
 
 /**
- * Re-seals a row still under its chat's or project's key under a key of
- * its own, wrapped under the chat it lives in and every project that
+ * Re-seals a row still under its chat's or space's key under a key of
+ * its own, wrapped under the chat it lives in and every space that
  * holds it. Needs the owner's key (minting is the owner's) and a cipher
  * that opens the text and the bytes as they are — the caller's access.
  * The bytes go first: a row that says `artifact` must find its file under
@@ -176,21 +176,21 @@ export async function promoteKey(
   }
   for (const reference of await listReferencesOf(row.id)) {
     await wrapKeyUnder('artifact', resource, {
-      kind: 'chat_project',
-      resourceId: reference.projectId,
+      kind: 'space',
+      resourceId: reference.spaceId,
     });
   }
   const promoted = await getAttachment(row.id);
   return promoted ? ok(promoted) : err('CONTENT_KEY' as const);
 }
 
-/** Tokens the project's "always" artifacts already take, with `except` left out. */
+/** Tokens the space's "always" artifacts already take, with `except` left out. */
 export async function alwaysTokensOf(
-  projectId: string,
+  spaceId: string,
   except: string | null = null
 ): Promise<number> {
   const rows = await getDataStore().artifacts.alwaysTextLengths(
-    projectId,
+    spaceId,
     except && isUuid(except) ? except : null
   );
   // Sealed text is base64 over the plaintext, so this slightly overstates.
@@ -199,120 +199,120 @@ export async function alwaysTokensOf(
 
 /**
  * Attaches an artifact the actor may USE (owns, or was shared) to a
- * project the actor may edit. Legacy keys are promoted first; the
- * artifact's key is then wrapped under the project's so every member
- * opens it. `always` is refused past the project's budget.
+ * space the actor may edit. Legacy keys are promoted first; the
+ * artifact's key is then wrapped under the space's so every member
+ * opens it. `always` is refused past the space's budget.
  */
-export async function attachToProject(input: {
+export async function attachToSpace(input: {
   actorSubject: string;
   artifactId: string;
-  projectId: string;
+  spaceId: string;
   mode: ReferenceMode;
 }): Promise<Result<{ referenceId: string; mode: ReferenceMode }, ArtifactActError>> {
   const access = await resolveArtifactAccess(input.actorSubject, input.artifactId);
   if (!access) return err('NOT_FOUND' as const);
-  const project = await resolveResourceAccess(input.actorSubject, 'chat_project', input.projectId);
-  if (!project) return err('NOT_FOUND' as const);
-  if (project.role === 'viewer') return err('FORBIDDEN' as const);
-  // A member may re-attach a project's own artifact (say, to another of
-  // the same owner's projects) only when they may use it.
-  if (!mayUse(access) && access.projectId !== input.projectId) return err('FORBIDDEN' as const);
+  const space = await resolveResourceAccess(input.actorSubject, 'space', input.spaceId);
+  if (!space) return err('NOT_FOUND' as const);
+  if (space.role === 'viewer') return err('FORBIDDEN' as const);
+  // A member may re-attach a space's own artifact (say, to another of
+  // the same owner's spaces) only when they may use it.
+  if (!mayUse(access) && access.spaceId !== input.spaceId) return err('FORBIDDEN' as const);
   if (input.mode === 'always') {
-    const budget = await alwaysBudgetCheck(access.row, input.projectId);
+    const budget = await alwaysBudgetCheck(access.row, input.spaceId);
     if (!budget.ok) return budget;
   }
   const promoted = await promoteKey(access);
   if (!promoted.ok) return err('CONTENT_KEY' as const);
-  const reference = await addProjectReference({
+  const reference = await addSpaceReference({
     artifactId: input.artifactId,
-    projectId: input.projectId,
+    spaceId: input.spaceId,
     mode: input.mode,
     addedBy: input.actorSubject,
   });
   await wrapKeyUnder(
     'artifact',
     { id: access.row.id, ownerSubject: access.row.ownerSubject },
-    { kind: 'chat_project', resourceId: input.projectId },
+    { kind: 'space', resourceId: input.spaceId },
     input.actorSubject
   );
   return ok({ referenceId: reference.referenceId, mode: input.mode });
 }
 
 /**
- * A file just uploaded for a project, attached to it the way the
+ * A file just uploaded for a space, attached to it the way the
  * uploader asked, or on demand when "always" would not fit the budget:
  * over the budget, it still lands. Null when it could not be attached.
  */
-export async function attachUploadToProject(input: {
+export async function attachUploadToSpace(input: {
   actorSubject: string;
   artifactId: string;
-  projectId: string;
+  spaceId: string;
   mode: ReferenceMode;
 }): Promise<{ mode: ReferenceMode } | null> {
-  const result = await attachToProject(input);
+  const result = await attachToSpace(input);
   if (result.ok) return { mode: result.val.mode };
   if (result.err.type !== 'BUDGET' && result.err.type !== 'INVALID') return null;
-  const onDemand = await attachToProject({ ...input, mode: 'on_demand' });
+  const onDemand = await attachToSpace({ ...input, mode: 'on_demand' });
   return onDemand.ok ? { mode: 'on_demand' } : null;
 }
 
 async function alwaysBudgetCheck(
   row: AttachmentRow,
-  projectId: string
+  spaceId: string
 ): Promise<Result<void, ArtifactActError>> {
   if (row.extractStatus !== 'done') return err('INVALID' as const);
   const [stored] = await getDataStore().artifacts.textLengths([row.id]);
-  const used = await alwaysTokensOf(projectId, row.id);
+  const used = await alwaysTokensOf(spaceId, row.id);
   if (used + tokensOf(stored?.chars ?? 0) > ALWAYS_BUDGET_TOKENS) return err('BUDGET' as const);
   return ok();
 }
 
-/** Project owner or editor, or the artifact's owner: sets how the project's chats use it. */
-export async function setProjectArtifactMode(input: {
+/** Space owner or editor, or the artifact's owner: sets how the space's chats use it. */
+export async function setSpaceArtifactMode(input: {
   actorSubject: string;
   artifactId: string;
-  projectId: string;
+  spaceId: string;
   mode: ReferenceMode;
 }): Promise<Result<void, ArtifactActError>> {
-  const allowed = await mayManageInProject(input.actorSubject, input.artifactId, input.projectId);
+  const allowed = await mayManageInSpace(input.actorSubject, input.artifactId, input.spaceId);
   if (!allowed.ok) return allowed;
   if (input.mode === 'always') {
-    const budget = await alwaysBudgetCheck(allowed.val, input.projectId);
+    const budget = await alwaysBudgetCheck(allowed.val, input.spaceId);
     if (!budget.ok) return budget;
   }
   const changed = await setReferenceMode({
     artifactId: input.artifactId,
-    projectId: input.projectId,
+    spaceId: input.spaceId,
     mode: input.mode,
   });
   return changed ? ok() : err('NOT_FOUND' as const);
 }
 
-/** Project owner or editor, or the artifact's owner: the project lets go of it; the file stays. */
-export async function detachFromProject(input: {
+/** Space owner or editor, or the artifact's owner: the space lets go of it; the file stays. */
+export async function detachFromSpace(input: {
   actorSubject: string;
   artifactId: string;
-  projectId: string;
+  spaceId: string;
 }): Promise<Result<void, ArtifactActError>> {
-  const allowed = await mayManageInProject(input.actorSubject, input.artifactId, input.projectId);
+  const allowed = await mayManageInSpace(input.actorSubject, input.artifactId, input.spaceId);
   if (!allowed.ok) return allowed;
-  const removed = await removeProjectReference({
+  const removed = await removeSpaceReference({
     artifactId: input.artifactId,
-    projectId: input.projectId,
+    spaceId: input.spaceId,
   });
   return removed ? ok() : err('NOT_FOUND' as const);
 }
 
-async function mayManageInProject(
+async function mayManageInSpace(
   actorSubject: string,
   artifactId: string,
-  projectId: string
+  spaceId: string
 ): Promise<Result<AttachmentRow, ArtifactActError>> {
   const row = await getAttachment(artifactId);
   if (!row) return err('NOT_FOUND' as const);
-  const project = await resolveResourceAccess(actorSubject, 'chat_project', projectId);
-  if (!project) return err('NOT_FOUND' as const);
-  if (project.role === 'viewer' && row.ownerSubject !== actorSubject) {
+  const space = await resolveResourceAccess(actorSubject, 'space', spaceId);
+  if (!space) return err('NOT_FOUND' as const);
+  if (space.role === 'viewer' && row.ownerSubject !== actorSubject) {
     return err('FORBIDDEN' as const);
   }
   return ok(row);
@@ -393,7 +393,7 @@ export async function leaveArtifact(input: {
 }
 
 export interface ArtifactImpact {
-  projects: { id: string; name: string; kind: string; members: number; mode: ReferenceMode }[];
+  spaces: { id: string; name: string; kind: string; members: number; mode: ReferenceMode }[];
   sharedWith: { subject: string; name: string | null; email: string | null }[];
   chat: { id: string; title: string | null } | null;
 }
@@ -402,21 +402,21 @@ export interface ArtifactImpact {
 export async function artifactImpact(row: AttachmentRow): Promise<ArtifactImpact> {
   const store = getDataStore();
   const references = await listReferencesOf(row.id);
-  const projects =
+  const spaces =
     references.length > 0
-      ? await store.chatProjects.withGrantCounts(references.map((reference) => reference.projectId))
+      ? await store.spaces.withGrantCounts(references.map((reference) => reference.spaceId))
       : [];
-  const modes = new Map(references.map((reference) => [reference.projectId, reference.mode]));
+  const modes = new Map(references.map((reference) => [reference.spaceId, reference.mode]));
   const grants = await listResourceGrants(row.ownerSubject, 'artifact', row.id);
   const chat = row.chatId && isUuid(row.chatId) ? await store.chats.get(row.chatId) : null;
   return {
-    projects: projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      kind: project.kind,
+    spaces: spaces.map((space) => ({
+      id: space.id,
+      name: space.name,
+      kind: space.kind,
       // The owner and the people granted access.
-      members: project.grants + 1,
-      mode: modes.get(project.id) ?? 'on_demand',
+      members: space.grants + 1,
+      mode: modes.get(space.id) ?? 'on_demand',
     })),
     sharedWith: grants
       .filter((grant) => !grant.expired)
@@ -439,7 +439,7 @@ export async function deleteArtifact(row: AttachmentRow): Promise<boolean> {
 }
 
 /**
- * Owner hands it over: the new owner keeps the file, every project
+ * Owner hands it over: the new owner keeps the file, every space
  * attachment and every share; the old owner's own access ends (they can
  * be shared it back). The new owner opens it through the share's sealed
  * box, which their next signed-in read turns into a wrapping of their own.
@@ -473,14 +473,14 @@ export async function transferArtifact(input: {
 /**
  * A person it is shared with (or a member reading it) makes a copy they
  * own: the same bytes under a new row and key of their own, optionally
- * attached to one of their projects in place of the original. The
+ * attached to one of their spaces in place of the original. The
  * original's owner is told.
  */
 export async function copyArtifact(input: {
   actorSubject: string;
   artifactId: string;
   filename: string | null;
-  attachProjectId: string | null;
+  attachSpaceId: string | null;
   mode: ReferenceMode;
   maxBytes: number;
   redactor: OutboundRedactor | null;
@@ -544,19 +544,19 @@ export async function copyArtifact(input: {
       keywords: access.row.keywords,
     });
   }
-  if (input.attachProjectId) {
-    await attachToProject({
+  if (input.attachSpaceId) {
+    await attachToSpace({
       actorSubject: input.actorSubject,
       artifactId: created.val.id,
-      projectId: input.attachProjectId,
+      spaceId: input.attachSpaceId,
       mode: input.mode,
     });
-    if (access.projectId === input.attachProjectId || access.role === 'use') {
+    if (access.spaceId === input.attachSpaceId || access.role === 'use') {
       // In place of the original where this person may let go of it.
-      await detachFromProject({
+      await detachFromSpace({
         actorSubject: input.actorSubject,
         artifactId: access.row.id,
-        projectId: input.attachProjectId,
+        spaceId: input.attachSpaceId,
       });
     }
   }
@@ -598,11 +598,11 @@ export interface LibraryItem {
   origin: string;
   ownerSubject: string;
   ownerName: string | null;
-  /** How the viewer holds it: theirs, shared with them, or read through a project or chat. */
-  via: 'owner' | 'grant' | 'project' | 'chat';
+  /** How the viewer holds it: theirs, shared with them, or read through a space or chat. */
+  via: 'owner' | 'grant' | 'space' | 'chat';
   /** The chat it came from, when that chat still exists. */
-  chat: { id: string; title: string | null; projectId: string | null } | null;
-  projects: { id: string; name: string; kind: string; mode: ReferenceMode }[];
+  chat: { id: string; title: string | null; spaceId: string | null } | null;
+  spaces: { id: string; name: string; kind: string; mode: ReferenceMode }[];
   /** People it is shared with — the owner's view only. */
   sharedWith: number;
   /** The digest for the search index (artifact-digest.ts), when the model has written it. */
@@ -651,7 +651,7 @@ export async function libraryItemFor(
 export async function libraryItems(
   viewerSubject: string,
   rows: ArtifactRecord[],
-  viaOf: (row: { id: string }) => 'grant' | 'project' | 'chat'
+  viaOf: (row: { id: string }) => 'grant' | 'space' | 'chat'
 ): Promise<LibraryItem[]> {
   if (rows.length === 0) return [];
   const store = getDataStore();
@@ -663,16 +663,16 @@ export async function libraryItems(
   const chatIds = [...new Set(rows.flatMap((row) => (row.chatId ? [row.chatId] : [])))];
   const owners = [...new Set(sharedRows.map((row) => row.ownerSubject))];
   const [references, shares, chats, identities] = await Promise.all([
-    store.artifacts.projectsUsing(ids),
+    store.artifacts.spacesUsing(ids),
     store.resourceGrants.countActive('artifact', ids),
     chatIds.length > 0 ? store.chats.listByIds(chatIds) : Promise.resolve([]),
     owners.length > 0 ? store.identities.listBySubjects(owners) : Promise.resolve([]),
   ]);
-  const byArtifact = new Map<string, LibraryItem['projects']>();
+  const byArtifact = new Map<string, LibraryItem['spaces']>();
   for (const reference of references) {
     const list = byArtifact.get(reference.artifactId) ?? [];
     list.push({
-      id: reference.projectId,
+      id: reference.spaceId,
       name: reference.name,
       kind: reference.kind,
       mode: reference.mode === 'always' ? 'always' : 'on_demand',
@@ -694,8 +694,8 @@ export async function libraryItems(
       ownerSubject: row.ownerSubject,
       ownerName: row.ownerSubject === viewerSubject ? null : (names.get(row.ownerSubject) ?? null),
       via: row.ownerSubject === viewerSubject ? 'owner' : viaOf(row),
-      chat: chat ? { id: chat.id, title: chat.title, projectId: chat.projectId } : null,
-      projects: byArtifact.get(row.id) ?? [],
+      chat: chat ? { id: chat.id, title: chat.title, spaceId: chat.spaceId } : null,
+      spaces: byArtifact.get(row.id) ?? [],
       sharedWith: row.ownerSubject === viewerSubject ? (shareCounts.get(row.id) ?? 0) : 0,
       summary: row.summary,
       keywords: row.keywords,

@@ -1,5 +1,5 @@
 /**
- * The composer row of a code project at phone width: attaching a file,
+ * The composer row of a code space at phone width: attaching a file,
  * prompt libraries and the speaker fold into one "+" button with a
  * two-level menu (composer-tools-menu.tsx), and the Auto switch folds into
  * the model picker's settings card (model-select.tsx), so the row keeps
@@ -17,7 +17,7 @@
  * voice conversation from the panel is the voice specs'.
  *
  * "Phone width" is a resized Chromium viewport, not a device descriptor.
- * The code project and its chat are the test's own person's
+ * The code space and its chat are the test's own person's
  * (e2e/support/code-host.ts); the speech service and the person's voice
  * are staged as e2e/support/voice.ts stages them, the vendor answered at
  * the browser edge, and the microphone is Chromium's fake device.
@@ -27,7 +27,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { createChat, createCodeProject, setUpCode } from './support/code-host';
+import { createChat, createCodeSpace, setUpCode } from './support/code-host';
 import { VOICE_PREFS, enableVoiceService, mockVendor, shot } from './support/voice';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -57,14 +57,14 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
   const prefs = await page.request.patch('/api/preferences', { data: { voice: VOICE_PREFS } });
   expect(prefs.ok(), await prefs.text()).toBe(true);
   modelId = await setUpCode(page, request, tag);
-  const projectId = await createCodeProject(page.request, {
+  const spaceId = await createCodeSpace(page.request, {
     name: `Tools menu service (${tag})`,
     repository: 'acme/tools-menu',
     branch: 'main',
-    description: 'A code project.',
+    description: 'A code space.',
   });
   chatId = await createChat(page.request, {
-    projectId,
+    spaceId,
     title: `Which endpoint posts refunds? (${tag})`,
     llmModelId: modelId,
   });

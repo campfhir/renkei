@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The turn's view of a code project's checkout: usable at once, or made
+ * The turn's view of a code space's checkout: usable at once, or made
  * usable by a clone the turn runs as its first step — a step that waits
  * for the worker and answers like a tool.
  */
@@ -12,14 +12,14 @@ jest.mock('@renkei/sandbox-client', () => ({
   sbWorkspaceGet: jest.fn(),
   clientFailure: jest.fn(() => ({ status: 400, message: 'failed' })),
 }));
-jest.mock('./projects', () => ({ startProjectClone: jest.fn(), startChatWorktree: jest.fn() }));
+jest.mock('./spaces', () => ({ startSpaceClone: jest.fn(), startChatWorktree: jest.fn() }));
 jest.mock('@/lib/chat/tasks/wake', () => ({ openNoteTurn: jest.fn() }));
 jest.mock('./checkout', () => ({
   ...jest.requireActual('./checkout'),
   registerCheckoutWake: jest.fn(),
 }));
 jest.mock('@/lib/chat/store', () => ({ getChatRow: jest.fn() }));
-jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 // Previews on the app's own origin: no preview host is set here.
 jest.mock('./preview-host-server', () => ({ codePreviewHost: jest.fn(async () => '') }));
 jest.mock('./salesforce-pull', () => ({
@@ -63,23 +63,23 @@ jest.mock('@/lib/chat/models', () => ({
 }));
 
 import { clientFailure, sbWorkspaceGet } from '@renkei/sandbox-client';
-import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
-import { startChatWorktree, startProjectClone } from './projects';
+import { getSpaceRow, type SpaceRow } from '@/lib/chat/spaces';
+import { startChatWorktree, startSpaceClone } from './spaces';
 import { getChatRow } from '@/lib/chat/store';
 import { codeTools, type CodeToolBinding } from './tools';
-import { CLONE_STEP_NAME, codeProjectContext, codeToolsRefusal } from './turn';
+import { CLONE_STEP_NAME, codeSpaceContext, codeToolsRefusal } from './turn';
 import { settle } from '@/lib/test-support/fake-clock';
 import { registerCheckoutWake } from './checkout';
 
 const get = sbWorkspaceGet as jest.MockedFunction<typeof sbWorkspaceGet>;
 const failure = clientFailure as jest.MockedFunction<typeof clientFailure>;
-const clone = startProjectClone as jest.MockedFunction<typeof startProjectClone>;
+const clone = startSpaceClone as jest.MockedFunction<typeof startSpaceClone>;
 const worktree = startChatWorktree as jest.MockedFunction<typeof startChatWorktree>;
 const chatRow = getChatRow as jest.MockedFunction<typeof getChatRow>;
-const row = getProjectRow as jest.MockedFunction<typeof getProjectRow>;
+const row = getSpaceRow as jest.MockedFunction<typeof getSpaceRow>;
 const bound = () => (codeTools as jest.Mock).mock.calls[0]![0] as CodeToolBinding;
 
-function project(workspaceId: string | null): ProjectRow {
+function space(workspaceId: string | null): SpaceRow {
   return {
     id: 'p1',
     ownerSubject: 'alice',
@@ -92,7 +92,7 @@ function project(workspaceId: string | null): ProjectRow {
     workspaceId,
     createdAt: new Date(),
     updatedAt: new Date(),
-  } as ProjectRow;
+  } as SpaceRow;
 }
 
 const workspace = (
@@ -132,20 +132,20 @@ const actor = (workspaceId: string | null = null) => ({
 const treeOf = (extra: Record<string, unknown> = {}) =>
   workspace('ready', { id: 'wt-1', parentId: 'ws-1', branch: 'renkei/c1234567', ...extra });
 
-describe('codeProjectContext', () => {
-  it('gives a project viewer the tools that read and none that change anything', async () => {
+describe('codeSpaceContext', () => {
+  it('gives a space viewer the tools that read and none that change anything', async () => {
     const both = [
       { def: { name: 'code_read' }, readOnly: true, execute: jest.fn() },
       { def: { name: 'code_write' }, execute: jest.fn() },
       { def: { name: 'code_pipeline_set_variables' }, execute: jest.fn() },
     ];
-    for (const projectRole of ['viewer', 'editor', 'owner'] as const) {
+    for (const spaceRole of ['viewer', 'editor', 'owner'] as const) {
       (codeTools as jest.Mock).mockReturnValueOnce(both);
       get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
       get.mockResolvedValueOnce({ ok: true, val: treeOf() });
-      const context = await codeProjectContext(project('ws-1'), { ...actor('wt-1'), projectRole });
+      const context = await codeSpaceContext(space('ws-1'), { ...actor('wt-1'), spaceRole });
       expect(context?.tools.map((tool) => tool.def.name)).toEqual(
-        projectRole === 'viewer'
+        spaceRole === 'viewer'
           ? ['code_read']
           : ['code_read', 'code_write', 'code_pipeline_set_variables']
       );
@@ -155,7 +155,7 @@ describe('codeProjectContext', () => {
   it('binds a ready chat worktree at once, with no step', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
-    const context = await codeProjectContext(project('ws-1'), actor('wt-1'));
+    const context = await codeSpaceContext(space('ws-1'), actor('wt-1'));
     expect(context?.prelude).toBeNull();
     expect(context?.prompt).toMatchObject({
       ready: true,
@@ -174,7 +174,7 @@ describe('codeProjectContext', () => {
   it('makes the chat its own worktree of the ready clone on its first turn', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValue({ ok: true, val: treeOf() });
-    const context = await codeProjectContext(project('ws-1'), actor());
+    const context = await codeSpaceContext(space('ws-1'), actor());
     expect(worktree).toHaveBeenCalledTimes(1);
     expect(worktree.mock.calls[0]![1]).toBe('c1234567-0000');
     expect(worktree.mock.calls[0]![2]).toMatchObject({ id: 'ws-1' });
@@ -189,7 +189,7 @@ describe('codeProjectContext', () => {
     // The chat names a worktree of an older clone: not its own any more.
     get.mockResolvedValueOnce({ ok: true, val: treeOf({ parentId: 'ws-old' }) });
     worktree.mockResolvedValue({ ok: true, val: treeOf({ id: 'wt-2' }) });
-    await codeProjectContext(project('ws-1'), actor('wt-1'));
+    await codeSpaceContext(space('ws-1'), actor('wt-1'));
     expect(worktree).toHaveBeenCalledTimes(1);
     expect(bound().workspaceId).toBe('wt-2');
   });
@@ -199,7 +199,7 @@ describe('codeProjectContext', () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('cloning') });
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready', { worker: 'sbx-7f3a' }) });
     worktree.mockResolvedValue({ ok: true, val: treeOf() });
-    const context = await codeProjectContext(project(null), actor());
+    const context = await codeSpaceContext(space(null), actor());
     expect(clone).toHaveBeenCalledTimes(1);
     expect(worktree).not.toHaveBeenCalled();
     expect(context?.prompt).toMatchObject({ ready: true, clonedNow: true });
@@ -228,15 +228,15 @@ describe('codeProjectContext', () => {
       ok: true,
       val: workspace('failed', { error: 'repository not found' }),
     });
-    const context = await codeProjectContext(project('ws-old'), actor());
+    const context = await codeSpaceContext(space('ws-old'), actor());
     const result = await settle(context!.prelude!.run());
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain('The clone failed: repository not found');
     expect(worktree).not.toHaveBeenCalled();
   });
 
-  it('keeps the project’s checkout when the sandbox gives no answer about it, and says why', async () => {
-    // A release just went out and the project's sandbox is not up yet.
+  it('keeps the space’s checkout when the sandbox gives no answer about it, and says why', async () => {
+    // A release just went out and the space's sandbox is not up yet.
     failure.mockReturnValueOnce({
       status: 503,
       message: 'The sandbox is still starting. Try again in a moment.',
@@ -245,7 +245,7 @@ describe('codeProjectContext', () => {
       ok: false,
       err: { kind: 'op', type: 'sandbox_starting', message: undefined, status: 503 },
     });
-    const context = await codeProjectContext(project('ws-1'), actor());
+    const context = await codeSpaceContext(space('ws-1'), actor());
     expect(clone).not.toHaveBeenCalled();
     expect(context?.tools).toEqual([]);
     expect(context?.prompt).toMatchObject({
@@ -262,14 +262,14 @@ describe('codeProjectContext', () => {
       ok: false,
       err: { kind: 'op', type: 'sandbox_unavailable', message: undefined, status: 502 },
     });
-    const context = await codeProjectContext(project('ws-1'), actor());
+    const context = await codeSpaceContext(space('ws-1'), actor());
     expect(clone).not.toHaveBeenCalled();
     expect(context?.prompt).toMatchObject({ ready: false, starting: false });
   });
 
-  it('a project with no checkout yet, on a sandbox still starting, waits too', async () => {
+  it('a space with no checkout yet, on a sandbox still starting, waits too', async () => {
     clone.mockResolvedValue({ ok: false, status: 503, message: 'The sandbox is still starting.' });
-    const context = await codeProjectContext(project(null), actor());
+    const context = await codeSpaceContext(space(null), actor());
     expect(context?.tools).toEqual([]);
     expect(context?.prompt).toMatchObject({ ready: false, starting: true });
   });
@@ -278,7 +278,7 @@ describe('codeProjectContext', () => {
     clone.mockResolvedValue({ ok: true, val: workspace('cloning') });
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValue({ ok: false, status: 409, message: 'the branch is taken' });
-    const context = await codeProjectContext(project(null), actor());
+    const context = await codeSpaceContext(space(null), actor());
     const result = await settle(context!.prelude!.run());
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain('worktree could not be made: the branch is taken');
@@ -287,13 +287,13 @@ describe('codeProjectContext', () => {
   it('says so, with no tools, when the worktree cannot be made for a ready clone', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValue({ ok: false, status: 409, message: 'the branch is taken' });
-    const context = await codeProjectContext(project('ws-1'), actor());
+    const context = await codeSpaceContext(space('ws-1'), actor());
     expect(context?.tools).toEqual([]);
     expect(context?.prompt).toMatchObject({ ready: false });
   });
 
   it('clones again at the start of a turn when the ready clone’s files are gone from the worker', async () => {
-    // A sandbox restarted without the project's files: the row still says ready.
+    // A sandbox restarted without the space's files: the row still says ready.
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValueOnce({
       ok: false,
@@ -301,7 +301,7 @@ describe('codeProjectContext', () => {
       message: 'The base checkout is not ready.',
     });
     clone.mockResolvedValue({ ok: true, val: workspace('cloning', { id: 'ws-2' }) });
-    const context = await codeProjectContext(project('ws-1'), actor());
+    const context = await codeSpaceContext(space('ws-1'), actor());
     expect(clone).toHaveBeenCalledTimes(1);
     expect(context?.tools).toHaveLength(1);
     expect(context?.prompt).toMatchObject({ ready: true, clonedNow: true });
@@ -318,8 +318,8 @@ describe('codeProjectContext', () => {
   it('brings back a chat whose worktree and base are both gone: the base reads ready until a worktree is asked of it', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
-    await codeProjectContext(project('ws-1'), actor('wt-1'));
-    row.mockResolvedValue(project('ws-1'));
+    await codeSpaceContext(space('ws-1'), actor('wt-1'));
+    row.mockResolvedValue(space('ws-1'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
     // The base row still reads ready; the chat's worktree row is the one marked failed.
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
@@ -341,10 +341,10 @@ describe('codeProjectContext', () => {
   it('hands the tools a way back: a lost checkout is cloned again and the chat gets a worktree in it', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
-    const context = await codeProjectContext(project('ws-1'), actor('wt-1'));
+    const context = await codeSpaceContext(space('ws-1'), actor('wt-1'));
     expect(context?.tools).toHaveLength(1);
     // The row still names the lost clone: nothing newer to adopt.
-    row.mockResolvedValue(project('ws-1'));
+    row.mockResolvedValue(space('ws-1'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
     get.mockResolvedValueOnce({
       ok: false,
@@ -366,8 +366,8 @@ describe('codeProjectContext', () => {
   it('adopts a newer clone another chat already made instead of cloning again', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
-    await codeProjectContext(project('ws-1'), actor('wt-1'));
-    row.mockResolvedValue(project('ws-9'));
+    await codeSpaceContext(space('ws-1'), actor('wt-1'));
+    row.mockResolvedValue(space('ws-9'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready', { id: 'ws-9' }) });
     // The chat's recorded worktree hangs off the lost clone, so it gets a new one.
@@ -381,8 +381,8 @@ describe('codeProjectContext', () => {
   it('says why when the checkout cannot come back', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
-    await codeProjectContext(project('ws-1'), actor('wt-1'));
-    row.mockResolvedValue(project('ws-1'));
+    await codeSpaceContext(space('ws-1'), actor('wt-1'));
+    row.mockResolvedValue(space('ws-1'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
     get.mockResolvedValueOnce({
       ok: false,
@@ -402,8 +402,8 @@ describe('codeProjectContext', () => {
 
   it('hands a slow clone to the background: the model is told to end its turn, and a wake is left', async () => {
     get.mockResolvedValue({ ok: true, val: workspace('cloning') });
-    const context = await codeProjectContext(
-      project('ws-1'),
+    const context = await codeSpaceContext(
+      space('ws-1'),
       { ...actor(), roles: ['renkei-user'], origin: 'https://r.example' },
       { quickWaitMs: 1 }
     );
@@ -424,7 +424,7 @@ describe('codeProjectContext', () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('cloning') });
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValue({ ok: true, val: treeOf() });
-    const context = await codeProjectContext(project('ws-1'), actor());
+    const context = await codeSpaceContext(space('ws-1'), actor());
     expect(clone).not.toHaveBeenCalled();
     expect(context?.prelude?.input).toMatchObject({ resumed: true });
     expect(context?.prompt.clonedNow).toBe(false);

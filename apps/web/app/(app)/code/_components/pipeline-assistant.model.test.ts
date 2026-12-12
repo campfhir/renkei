@@ -82,7 +82,7 @@ describe('asking', () => {
     ]);
     expect(state.draft).toBe('half a thought');
     expect(state.messages[0].text).toBe(
-      'Turn the project’s block “Build billing” (build-billing) into a building block other projects can reuse.'
+      'Turn the space’s block “Build billing” (build-billing) into a building block other spaces can reuse.'
     );
   });
 
@@ -169,7 +169,7 @@ describe('asking', () => {
 });
 
 describe('a proposal', () => {
-  it('shows each row, the blocks it writes for the project, and what is still to do', () => {
+  it('shows each row, the blocks it writes for the space, and what is still to do', () => {
     const state = run([
       { type: 'asked', id: 'q1', text: 'Build with pnpm' },
       {
@@ -218,7 +218,7 @@ describe('a proposal', () => {
   });
 });
 
-describe('a building block for every project (operators)', () => {
+describe('a building block for every space (operators)', () => {
   const general = {
     key: 'node-pnpm-build',
     name: 'Node: build with pnpm',

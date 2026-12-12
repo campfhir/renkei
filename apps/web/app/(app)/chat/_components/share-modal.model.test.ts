@@ -96,8 +96,8 @@ describe('Share', () => {
     expect(hasRoles('chat')).toBe(false);
     expect(grantRequest('artifact', editor)?.role).toBe('viewer');
     expect(grantRequest('chat', editor)?.role).toBe('viewer');
-    expect(hasRoles('chat_project')).toBe(true);
-    expect(grantRequest('chat_project', editor)?.role).toBe('editor');
+    expect(hasRoles('space')).toBe(true);
+    expect(grantRequest('space', editor)?.role).toBe('editor');
   });
 
   it('sends the person and no expiry, or the expiry as an instant', () => {
@@ -146,7 +146,7 @@ describe('who has access', () => {
   it('says a share on an artifact lets its person use it', () => {
     expect(grantAbility('artifact', grant())).toBe('use');
     expect(grantAbility('chat', grant())).toBe('view');
-    expect(grantAbility('chat_project', grant({ role: 'editor' }))).toBe('edit');
+    expect(grantAbility('space', grant({ role: 'editor' }))).toBe('edit');
   });
 
   it('names the person by name, then email, then subject', () => {
@@ -171,6 +171,6 @@ describe('what sharing means', () => {
   it('an artifact says sharing lets a person use it, never change it', () => {
     expect(shareIntro('artifact')).toMatch(/Sharing lets a person use it/);
     expect(shareIntro('chat')).toMatch(/Only you can continue it/);
-    expect(shareIntro('chat_project')).toMatch(/keyed to them/);
+    expect(shareIntro('space')).toMatch(/keyed to them/);
   });
 });

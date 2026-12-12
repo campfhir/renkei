@@ -159,7 +159,7 @@ export interface PromptActions {
   onEdit: (message: ChatMessageView) => void;
 }
 
-/** What a code project's chat can do from a milestone card. */
+/** What a code space's chat can do from a milestone card. */
 export interface CodeActions {
   /** Open the Changes panel on this commit's diff. */
   onShowCommit: (sha: string) => void;
@@ -214,7 +214,7 @@ export default function MessageList({
   speech?: ReplySpeech | null;
   /** The tool call the running turn is waiting on, shown inline in that reply. */
   permission?: PermissionPrompt | null;
-  /** In a code project's chat: what a milestone card can open. */
+  /** In a code space's chat: what a milestone card can open. */
   code?: CodeActions | null;
   /** Sub-agents' live state by delegating call, from the stream (stream-events.ts). */
   subagents?: Record<string, SubagentProgress>;
@@ -623,11 +623,11 @@ function Reply({
   artifacts: AttachmentView[];
   resultRows: Map<string, string>;
 }) {
-  // Milestone cards are a code project's: `code` is there exactly then.
-  const codeProject = code !== null;
+  // Milestone cards are a code space's: `code` is there exactly then.
+  const codeSpace = code !== null;
   const segments = useMemo(
-    () => segment(messages, results, { codeProject }),
-    [messages, results, codeProject]
+    () => segment(messages, results, { codeSpace }),
+    [messages, results, codeSpace]
   );
   // The call the ask is about, for the card to show its input.
   const askedCall = useMemo(

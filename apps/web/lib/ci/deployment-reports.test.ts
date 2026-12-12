@@ -1,13 +1,13 @@
 /**
  * Deployment reports from pipeline steps, with tokens signed here as each
  * host signs them: a GitHub job's token (Renkei as its audience) and a
- * Bitbucket step's (its repository's UUID) land on the code project whose
+ * Bitbucket step's (its repository's UUID) land on the code space whose
  * builder wrote one of that repository's pipelines (there is one a
  * branch) — a start, then its outcome on the same row — and everything
  * else is refused with nothing recorded: no token, a token another issuer
  * or key signed, one for another audience or repository, an environment
- * the project does not have. Each report that changes a deployment's
- * status is raised as a change, for the project's people and their agents.
+ * the space does not have. Each report that changes a deployment's
+ * status is raised as a change, for the space's people and their agents.
  */
 
 jest.mock('./deployment-changes', () => ({ raiseChange: jest.fn(async () => true) }));
@@ -58,14 +58,14 @@ const specFor = (environment: string, branch: string) => ({
 });
 
 /**
- * A code project with dev on develop and production on main: its
+ * A code space with dev on develop and production on main: its
  * environments, and a pipeline for each branch — main's in a pull request,
  * so the host's name for the repository is known.
  */
-async function codeProject(provider: string, fullName: string, repoKey: string): Promise<string> {
+async function codeSpace(provider: string, fullName: string, repoKey: string): Promise<string> {
   const store = getDataStore();
   const host = provider === GITHUB ? 'github' : 'bitbucket';
-  const id = await store.chatProjects.create({
+  const id = await store.spaces.create({
     ownerSubject: 'auth0|ada',
     name: fullName.split('/')[1],
     description: null,
@@ -134,12 +134,12 @@ describe('a GitHub job’s report', () => {
     actor: 'jordan',
   };
 
-  it('lands on the project, the token’s commit and run winning; its outcome updates the same row', async () => {
-    const projectId = await codeProject(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
+  it('lands on the space, the token’s commit and run winning; its outcome updates the same row', async () => {
+    const spaceId = await codeSpace(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
     const started = await report(await token(claims), body());
     expect(started).toMatchObject({
       ok: true,
-      projectId,
+      spaceId,
       environment: 'production',
       status: 'started',
     });
@@ -149,7 +149,7 @@ describe('a GitHub job’s report', () => {
       body({ status: 'failed', detail: 'failure' }),
       new Date('2026-11-18T10:03:00.000Z')
     );
-    const rows = await getDataStore().ciDeployments.recent([projectId], 10);
+    const rows = await getDataStore().ciDeployments.recent([spaceId], 10);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       environment: 'production',
@@ -167,7 +167,7 @@ describe('a GitHub job’s report', () => {
   });
 
   it('is refused when asked for another audience, or signed by another key', async () => {
-    await codeProject(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
+    await codeSpace(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
     expect(await report(await token({ ...claims, aud: 'https://elsewhere.test' }), body())).toEqual(
       {
         ok: false,
@@ -198,14 +198,14 @@ describe('a report as a change', () => {
   const raised = () => raiseChange.mock.calls.map(([change]) => change);
 
   it('a start and its outcome are each raised once, as the same deployment', async () => {
-    const projectId = await codeProject(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
+    const spaceId = await codeSpace(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
     await report(await token(claims), body());
     await report(await token(claims), body({ status: 'failed', detail: 'exit code 1' }));
-    const [row] = await getDataStore().ciDeployments.recent([projectId], 10);
+    const [row] = await getDataStore().ciDeployments.recent([spaceId], 10);
     expect(raised()).toEqual([
       expect.objectContaining({
         kind: 'deployment',
-        projectId,
+        spaceId,
         environment: 'production',
         status: 'started',
         deploymentId: row?.id,
@@ -219,14 +219,14 @@ describe('a report as a change', () => {
   });
 
   it('the same outcome reported again is not a change', async () => {
-    await codeProject(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
+    await codeSpace(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
     await report(await token(claims), body({ status: 'failed' }));
     await report(await token(claims), body({ status: 'failed' }));
     expect(raised().map((change) => change.status)).toEqual(['failed']);
   });
 
   it('a start that arrives after the end is not one either', async () => {
-    await codeProject(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
+    await codeSpace(GITHUB, 'acme/sync-worker', 'acme/sync-worker');
     await report(await token(claims), body({ status: 'succeeded' }));
     await report(await token(claims), body());
     expect(raised().map((change) => change.status)).toEqual(['succeeded']);
@@ -246,8 +246,8 @@ describe('a Bitbucket step’s report', () => {
     branchName: 'develop',
   };
 
-  it('lands on the project by the repository’s UUID, with the keys fetched from its issuer', async () => {
-    const projectId = await codeProject(
+  it('lands on the space by the repository’s UUID, with the keys fetched from its issuer', async () => {
+    const spaceId = await codeSpace(
       ATLASSIAN_BITBUCKET,
       'acme/portal-web',
       '8f2c1a9e-0000-4000-8000-00000000abcd'
@@ -256,9 +256,9 @@ describe('a Bitbucket step’s report', () => {
       await token(claims),
       body({ environment: 'Dev', status: 'succeeded' })
     );
-    expect(outcome).toMatchObject({ ok: true, projectId, environment: 'dev', status: 'succeeded' });
+    expect(outcome).toMatchObject({ ok: true, spaceId, environment: 'dev', status: 'succeeded' });
     expect(asked).toEqual([`${BITBUCKET_ISSUER}/keys.json`]);
-    const [row] = await getDataStore().ciDeployments.recent([projectId], 1);
+    const [row] = await getDataStore().ciDeployments.recent([spaceId], 1);
     expect(row).toMatchObject({
       branch: 'develop',
       runId: 'bitbucket:412',
@@ -267,28 +267,24 @@ describe('a Bitbucket step’s report', () => {
     });
   });
 
-  it('is refused for a repository no project built a pipeline for, or an environment the project does not have', async () => {
-    await codeProject(
-      ATLASSIAN_BITBUCKET,
-      'acme/portal-web',
-      '8f2c1a9e-0000-4000-8000-00000000abcd'
-    );
+  it('is refused for a repository no space built a pipeline for, or an environment the space does not have', async () => {
+    await codeSpace(ATLASSIAN_BITBUCKET, 'acme/portal-web', '8f2c1a9e-0000-4000-8000-00000000abcd');
     expect(
       await report(await token({ ...claims, repositoryUuid: '{0000}' }), body())
     ).toMatchObject({ ok: false, status: 404 });
     expect(await report(await token(claims), body({ environment: 'qa' }))).toEqual({
       ok: false,
       status: 400,
-      error: 'The project Renkei keeps for acme/portal-web has no environment qa.',
+      error: 'The space Renkei keeps for acme/portal-web has no environment qa.',
     });
     expect(await getDataStore().ciDeployments.recent([], 10)).toEqual([]);
   });
 
-  it('is taken for an environment the project has, whichever branch’s pipeline deploys it', async () => {
+  it('is taken for an environment the space has, whichever branch’s pipeline deploys it', async () => {
     // Only develop has a pipeline here, never put in a pull request: the
-    // report for production still finds the project through that row.
+    // report for production still finds the space through that row.
     const store = getDataStore();
-    const id = await store.chatProjects.create({
+    const id = await store.spaces.create({
       ownerSubject: 'auth0|ada',
       name: 'intake',
       description: null,
@@ -311,16 +307,16 @@ describe('a Bitbucket step’s report', () => {
     await store.ciPipelines.setRepoKey(id, '8f2c1a9e-0000-4000-8000-00000000abcd');
     expect(await report(await token(claims), body({ status: 'succeeded' }))).toMatchObject({
       ok: true,
-      projectId: id,
+      spaceId: id,
       environment: 'production',
     });
-    // A second branch of dev reports to dev, under the project's spelling.
+    // A second branch of dev reports to dev, under the space's spelling.
     expect(
       await report(
         await token({ ...claims, branchName: 'feature/intake' }),
         body({ environment: 'DEV', status: 'succeeded', run: '413' })
       )
-    ).toMatchObject({ ok: true, projectId: id, environment: 'dev' });
+    ).toMatchObject({ ok: true, spaceId: id, environment: 'dev' });
     const rows = await store.ciDeployments.recent([id], 10);
     expect(rows.map((r) => [r.environment, r.branch]).sort()).toEqual([
       ['dev', 'feature/intake'],
@@ -328,9 +324,9 @@ describe('a Bitbucket step’s report', () => {
     ]);
   });
 
-  it('a project that named no environments has its production one, and only that', async () => {
+  it('a space that named no environments has its production one, and only that', async () => {
     const store = getDataStore();
-    const id = await store.chatProjects.create({
+    const id = await store.spaces.create({
       ownerSubject: 'auth0|ada',
       name: 'bare',
       description: null,
@@ -382,10 +378,10 @@ describe('a pipeline written by hand', () => {
     actor: 'jordan',
   };
 
-  /** A code project with its environments and no pipeline built here. */
+  /** A code space with its environments and no pipeline built here. */
   async function handmade(name: string, environments: string[]): Promise<string> {
     const store = getDataStore();
-    const id = await store.chatProjects.create({
+    const id = await store.spaces.create({
       ownerSubject: 'auth0|ada',
       name,
       description: null,
@@ -404,25 +400,25 @@ describe('a pipeline written by hand', () => {
     return id;
   }
 
-  it('reports nowhere until the report step is taken for its project, and says how', async () => {
+  it('reports nowhere until the report step is taken for its space, and says how', async () => {
     const id = await handmade('handmade', ['production', 'dev']);
     const before = await report(await token(claims), body({ environment: 'dev' }));
     expect(before).toEqual({
       ok: false,
       status: 404,
       error:
-        'No code project in Renkei reports for this repository: build its pipeline in Renkei, or take the report step from the project’s Pipeline tab.',
+        'No code space in Renkei reports for this repository: build its pipeline in Renkei, or take the report step from the space’s Pipeline tab.',
     });
     expect(await getDataStore().ciDeployments.recent([id], 10)).toEqual([]);
   });
 
-  it('is taken once the project records how the host names its repository, with no pipeline built here', async () => {
+  it('is taken once the space records how the host names its repository, with no pipeline built here', async () => {
     const id = await handmade('handmade', ['production', 'dev']);
     await getDataStore().ciRepoKeys.set(id, 'github', 'acme/handmade');
     const started = await report(await token(claims), body({ environment: 'Dev' }));
     expect(started).toMatchObject({
       ok: true,
-      projectId: id,
+      spaceId: id,
       environment: 'dev',
       status: 'started',
       host: 'github',
@@ -439,16 +435,16 @@ describe('a pipeline written by hand', () => {
       actor: 'jordan',
     });
     // No pipeline row was made for it along the way.
-    expect(await getDataStore().ciPipelines.listForProject(id)).toEqual([]);
+    expect(await getDataStore().ciPipelines.listForSpace(id)).toEqual([]);
   });
 
-  it('still refuses an environment the project does not have', async () => {
+  it('still refuses an environment the space does not have', async () => {
     const id = await handmade('handmade', ['production']);
     await getDataStore().ciRepoKeys.set(id, 'github', 'acme/handmade');
     expect(await report(await token(claims), body({ environment: 'qa' }))).toEqual({
       ok: false,
       status: 400,
-      error: 'The project Renkei keeps for acme/handmade has no environment qa.',
+      error: 'The space Renkei keeps for acme/handmade has no environment qa.',
     });
   });
 
@@ -461,24 +457,24 @@ describe('a pipeline written by hand', () => {
     });
   });
 
-  it('of two projects on the repository, the one that has the environment reported gets it', async () => {
+  it('of two spaces on the repository, the one that has the environment reported gets it', async () => {
     const live = await handmade('live', ['production']);
     const staging = await handmade('staging', ['production', 'staging']);
     // The one without the environment is the last recorded, so the first asked.
     await getDataStore().ciRepoKeys.set(staging, 'github', 'acme/handmade');
     await getDataStore().ciRepoKeys.set(live, 'github', 'acme/handmade');
     const taken = await report(await token(claims), body({ environment: 'staging' }));
-    expect(taken).toMatchObject({ ok: true, projectId: staging, environment: 'staging' });
+    expect(taken).toMatchObject({ ok: true, spaceId: staging, environment: 'staging' });
     expect(await getDataStore().ciDeployments.recent([live], 10)).toEqual([]);
     expect(await getDataStore().ciDeployments.recent([staging], 10)).toHaveLength(1);
   });
 
-  it('a project whose builder wrote a pipeline for the repository comes before one that only took the step', async () => {
-    const built = await codeProject(GITHUB, 'acme/handmade', 'acme/handmade');
+  it('a space whose builder wrote a pipeline for the repository comes before one that only took the step', async () => {
+    const built = await codeSpace(GITHUB, 'acme/handmade', 'acme/handmade');
     const stepOnly = await handmade('step-only', ['production', 'dev']);
     await getDataStore().ciRepoKeys.set(stepOnly, 'github', 'acme/handmade');
     const taken = await report(await token(claims), body({ environment: 'dev' }));
-    expect(taken).toMatchObject({ ok: true, projectId: built });
+    expect(taken).toMatchObject({ ok: true, spaceId: built });
   });
 });
 

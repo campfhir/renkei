@@ -9,7 +9,7 @@
 
 jest.mock('./attachments', () => ({
   listAttachments: jest.fn(),
-  listProjectArtifacts: jest.fn(),
+  listSpaceArtifacts: jest.fn(),
   getAttachmentText: jest.fn(),
   findChatAttachment: jest.fn(),
 }));
@@ -17,7 +17,7 @@ jest.mock('./artifact-access', () => ({ resolveArtifactAccess: jest.fn() }));
 // The library calls below still take a database handle; the mocks never touch it.
 jest.mock('./artifact-library', () => ({
   artifactImpact: jest.fn(),
-  attachToProject: jest.fn(),
+  attachToSpace: jest.fn(),
   deleteArtifact: jest.fn(),
   renameArtifact: jest.fn(),
   shareArtifact: jest.fn(),
@@ -28,25 +28,20 @@ import {
   findChatAttachment,
   getAttachmentText,
   listAttachments,
-  listProjectArtifacts,
+  listSpaceArtifacts,
 } from './attachments';
 import { resolveArtifactAccess } from './artifact-access';
-import {
-  artifactImpact,
-  attachToProject,
-  deleteArtifact,
-  renameArtifact,
-} from './artifact-library';
+import { artifactImpact, attachToSpace, deleteArtifact, renameArtifact } from './artifact-library';
 import { storeDigest } from './artifact-digest';
 import { artifactDescribeTool, artifactTools, scoreText, termsOf } from './artifact-tools';
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import { resourceCipher } from './content-crypto';
 
 const listMock = jest.mocked(listAttachments);
-const listProjectMock = jest.mocked(listProjectArtifacts);
+const listSpaceMock = jest.mocked(listSpaceArtifacts);
 const textMock = jest.mocked(getAttachmentText);
 const accessMock = jest.mocked(resolveArtifactAccess);
-const attachMock = jest.mocked(attachToProject);
+const attachMock = jest.mocked(attachToSpace);
 const findMock = jest.mocked(findChatAttachment);
 const storeDigestMock = jest.mocked(storeDigest);
 
@@ -60,7 +55,7 @@ function context(extra: Partial<LocalToolContext> = {}): LocalToolContext {
     subject: 'auth0|alice',
     chatId: 'chat-1',
     cipher,
-    projectId: 'proj-1',
+    spaceId: 'proj-1',
     readOnly: false,
     ...extra,
   };
@@ -130,15 +125,15 @@ describe('artifact_search', () => {
     accessMock.mockResolvedValue({ cipher } as never);
   });
 
-  it('searches the project’s on-demand artifacts and reports file and offset', async () => {
-    listProjectMock.mockResolvedValue([
+  it('searches the space’s on-demand artifacts and reports file and offset', async () => {
+    listSpaceMock.mockResolvedValue([
       row('a1', 'guide.pdf'),
       row('a2', 'always.md', { mode: 'always' }),
     ]);
     textMock.mockImplementation(async (id) =>
       id === 'a1' ? 'Intro. Monetary columns are numeric(12,4); round half to even.' : 'never read'
     );
-    const tools = createLocalToolSet(artifactTools({ inProject: true }));
+    const tools = createLocalToolSet(artifactTools({ inSpace: true }));
     const result = await tools.run('artifact_search', { query: 'round half even' }, context());
     const text = result.content.map((c) => ('text' in c ? c.text : '')).join('');
     expect(text).toContain('guide.pdf (artifact id a1, offset 0)');
@@ -148,9 +143,9 @@ describe('artifact_search', () => {
   });
 
   it('says so when nothing matches', async () => {
-    listProjectMock.mockResolvedValue([row('a1', 'guide.pdf')]);
+    listSpaceMock.mockResolvedValue([row('a1', 'guide.pdf')]);
     textMock.mockResolvedValue('Nothing relevant here.');
-    const tools = createLocalToolSet(artifactTools({ inProject: true }));
+    const tools = createLocalToolSet(artifactTools({ inSpace: true }));
     const result = await tools.run('artifact_search', { query: 'rounding' }, context());
     const text = result.content.map((c) => ('text' in c ? c.text : '')).join('');
     expect(text).toContain('Nothing in 1 file(s) matched');
@@ -158,8 +153,8 @@ describe('artifact_search', () => {
 });
 
 describe('artifact_attach', () => {
-  it('refuses under read-only mode and outside a project', async () => {
-    const tools = createLocalToolSet(artifactTools({ inProject: true }));
+  it('refuses under read-only mode and outside a space', async () => {
+    const tools = createLocalToolSet(artifactTools({ inSpace: true }));
     const readOnly = await tools.run(
       'artifact_attach',
       { attachmentId: 'a1' },
@@ -169,7 +164,7 @@ describe('artifact_attach', () => {
     const none = await tools.run(
       'artifact_attach',
       { attachmentId: 'a1' },
-      context({ projectId: null })
+      context({ spaceId: null })
     );
     expect(none.isError).toBe(true);
     expect(attachMock).not.toHaveBeenCalled();
@@ -180,13 +175,13 @@ describe('artifact_attach', () => {
       ok: true,
       val: { referenceId: 'r', mode: 'on_demand' },
     } as never);
-    const tools = createLocalToolSet(artifactTools({ inProject: true }));
+    const tools = createLocalToolSet(artifactTools({ inSpace: true }));
     const done = await tools.run('artifact_attach', { attachmentId: 'a1' }, context());
     expect(done.isError).toBeFalsy();
     expect(attachMock).toHaveBeenCalledWith({
       actorSubject: 'auth0|alice',
       artifactId: 'a1',
-      projectId: 'proj-1',
+      spaceId: 'proj-1',
       mode: 'on_demand',
     });
     attachMock.mockResolvedValueOnce({ ok: false, err: { type: 'BUDGET' } } as never);
@@ -261,7 +256,7 @@ describe('artifact_rename and artifact_delete', () => {
   const impactMock = jest.mocked(artifactImpact);
   const deleteMock = jest.mocked(deleteArtifact);
   const renameMock = jest.mocked(renameArtifact);
-  const none = { projects: [], sharedWith: [], chat: null };
+  const none = { spaces: [], sharedWith: [], chat: null };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -270,7 +265,7 @@ describe('artifact_rename and artifact_delete', () => {
 
   it('renames an owned file through the library, and refuses under read-only mode', async () => {
     renameMock.mockResolvedValue(true);
-    const tools = createLocalToolSet(artifactTools({ inProject: true }));
+    const tools = createLocalToolSet(artifactTools({ inSpace: true }));
     const done = await tools.run(
       'artifact_rename',
       { attachmentId: 'a1', newName: 'plan.txt' },
@@ -296,22 +291,22 @@ describe('artifact_rename and artifact_delete', () => {
   it('deletes a file nobody else uses', async () => {
     impactMock.mockResolvedValue(none);
     deleteMock.mockResolvedValue(true);
-    const tools = createLocalToolSet(artifactTools({ inProject: false }));
+    const tools = createLocalToolSet(artifactTools({ inSpace: false }));
     const done = await tools.run('artifact_delete', { attachmentId: 'a1' }, context());
     expect(done.isError).toBeFalsy();
     expect(deleteMock).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses to delete a file a project or a colleague still uses, and says who', async () => {
+  it('refuses to delete a file a space or a colleague still uses, and says who', async () => {
     impactMock.mockResolvedValue({
-      projects: [{ id: 'p1', name: 'Rollout', kind: 'chat', members: 3, mode: 'on_demand' }],
+      spaces: [{ id: 'p1', name: 'Rollout', kind: 'chat', members: 3, mode: 'on_demand' }],
       sharedWith: [{ subject: 'auth0|bob', name: 'Bob', email: 'bob@example.com' }],
       chat: null,
     });
-    const tools = createLocalToolSet(artifactTools({ inProject: true }));
+    const tools = createLocalToolSet(artifactTools({ inSpace: true }));
     const refused = await tools.run('artifact_delete', { attachmentId: 'a1' }, context());
     expect(refused.isError).toBe(true);
-    expect(refused.content[0]?.text).toContain('project Rollout');
+    expect(refused.content[0]?.text).toContain('space Rollout');
     expect(refused.content[0]?.text).toContain('Bob');
     expect(deleteMock).not.toHaveBeenCalled();
   });

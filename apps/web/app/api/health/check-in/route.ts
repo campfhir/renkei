@@ -1,14 +1,14 @@
 /**
  * POST: an application checks in — it says how it is (lib/ci/health-rules.ts
  * has the interface). No session: the bearer token is the one issued for
- * one environment of one code project, kept only as a hash, and all it can
+ * one environment of one code space, kept only as a hash, and all it can
  * do is this. It answers when the next check-in is expected, so an
  * application can pace itself from the answer.
  */
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { recordCheckIn } from '@/lib/ci/health';
 import { DEFAULT_INTERVAL_SECONDS } from '@/lib/ci/health-rules';
 import { logger } from '@/lib/logger';
@@ -49,13 +49,13 @@ export async function POST(request: NextRequest): Promise<Response> {
   const { record } = outcome;
   // The first check-in, and any that is not plain good news, is worth a line; a steady heartbeat is not.
   if (record.checkins === 1 || (record.status !== 'healthy' && record.status !== 'starting')) {
-    const project = await getProjectRow(record.projectId);
+    const space = await getSpaceRow(record.spaceId);
     logger.info(
-      'The application of the project "{project}" checked in from {environment} as {status}',
+      'The application of the space "{space}" checked in from {environment} as {status}',
       {
         component: 'api/health/check-in',
-        projectId: record.projectId,
-        project: project?.name ?? record.projectId,
+        spaceId: record.spaceId,
+        space: space?.name ?? record.spaceId,
         environment: record.environment,
         status: record.status,
         checkins: record.checkins,

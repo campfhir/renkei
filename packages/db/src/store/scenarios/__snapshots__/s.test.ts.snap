@@ -3598,7 +3598,7 @@ exports[`scenarios: s sandboxes.allowSubject: a subject is added once, in the or
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "provider": "docker",
-    "providerId": "c-project",
+    "providerId": "c-space",
     "routeKey": "code-project:p1",
     "state": "running",
     "stateChangedAt": {
@@ -3710,7 +3710,7 @@ exports[`scenarios: s sandboxes.get: by id, deleted ones included 1`] = `
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "provider": "docker",
-    "providerId": "c-project",
+    "providerId": "c-space",
     "routeKey": "code-project:p1",
     "state": "running",
     "stateChangedAt": {
@@ -3792,7 +3792,7 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
-      "providerId": "c-project",
+      "providerId": "c-space",
       "routeKey": "code-project:p1",
       "state": "running",
       "stateChangedAt": {
@@ -3895,7 +3895,7 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
-      "providerId": "c-project",
+      "providerId": "c-space",
       "routeKey": "code-project:p1",
       "state": "running",
       "stateChangedAt": {
@@ -3974,7 +3974,7 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
-      "providerId": "c-project",
+      "providerId": "c-space",
       "routeKey": "code-project:p1",
       "state": "running",
       "stateChangedAt": {
@@ -4028,7 +4028,7 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
-      "providerId": "c-project",
+      "providerId": "c-space",
       "routeKey": "code-project:p1",
       "state": "running",
       "stateChangedAt": {
@@ -4169,7 +4169,7 @@ exports[`scenarios: s sandboxes.purgeDeleted: deleted rows strictly before the c
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
-      "providerId": "c-project",
+      "providerId": "c-space",
       "routeKey": "code-project:p1",
       "state": "running",
       "stateChangedAt": {
@@ -4274,7 +4274,7 @@ exports[`scenarios: s sandboxes.touch: last activity moves forward, never back 1
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "provider": "docker",
-    "providerId": "c-project",
+    "providerId": "c-space",
     "routeKey": "code-project:p1",
     "state": "running",
     "stateChangedAt": {
@@ -4857,5 +4857,347 @@ exports[`scenarios: s settings.set: inserts and replaces 1`] = `
       },
     },
   ],
+]
+`;
+
+exports[`scenarios: s spaces.appendMemory: appends and trims the oldest entries beyond keep 1`] = `
+{
+  "bob": [
+    "00000000-0000-4000-8000-000000000805",
+  ],
+  "rows": [
+    [
+      "entry",
+      "sealed-new",
+      "00000000-0000-4000-8000-000000000201",
+    ],
+    [
+      "entry",
+      "sealed-2",
+      null,
+    ],
+    [
+      "summary",
+      "sealed-4",
+      null,
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: s spaces.create: chat, code and local code spaces 1`] = `
+[
+  {
+    "description": null,
+    "instructions": null,
+    "kind": "chat",
+    "local": false,
+    "name": "n",
+    "repo": [
+      null,
+      null,
+      null,
+    ],
+    "toolConfig": {
+      "connectors": [],
+    },
+    "workspaceId": null,
+  },
+  {
+    "description": "d",
+    "instructions": null,
+    "kind": "code",
+    "local": false,
+    "name": "c",
+    "repo": [
+      "github",
+      "a/b",
+      null,
+    ],
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+  {
+    "description": null,
+    "instructions": null,
+    "kind": "code",
+    "local": true,
+    "name": "l",
+    "repo": [
+      null,
+      null,
+      null,
+    ],
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+]
+`;
+
+exports[`scenarios: s spaces.delete: owner only; memory goes, chats stay outside 1`] = `
+[
+  false,
+  true,
+  null,
+  [],
+  null,
+]
+`;
+
+exports[`scenarios: s spaces.forgetMemory: by id within the space, or all 1`] = `
+[
+  0,
+  1,
+  [
+    "00000000-0000-4000-8000-000000000802",
+    "00000000-0000-4000-8000-000000000803",
+    "00000000-0000-4000-8000-000000000804",
+  ],
+  3,
+  [
+    "00000000-0000-4000-8000-000000000805",
+  ],
+]
+`;
+
+exports[`scenarios: s spaces.get: chat and code spaces; missing 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "description": "first",
+    "id": "00000000-0000-4000-8000-000000000101",
+    "instructions": "sealed-instructions",
+    "kind": "chat",
+    "llmModelId": null,
+    "local": false,
+    "name": "alpha",
+    "ownerSubject": "ann",
+    "repoBranch": null,
+    "repoFullName": null,
+    "repoProvider": null,
+    "toolConfig": {
+      "connectors": [
+        "jira",
+      ],
+    },
+    "toolPermissions": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "workspaceId": null,
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "description": null,
+    "id": "00000000-0000-4000-8000-000000000102",
+    "instructions": null,
+    "kind": "code",
+    "llmModelId": null,
+    "local": false,
+    "name": "beta",
+    "ownerSubject": "ann",
+    "repoBranch": "main",
+    "repoFullName": "acme/beta",
+    "repoProvider": "github",
+    "toolConfig": null,
+    "toolPermissions": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "workspaceId": "00000000-0000-4000-8000-000000000901",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: s spaces.listByIds: by update or by name; unknown ids left out 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000101",
+    "00000000-0000-4000-8000-000000000102",
+    "00000000-0000-4000-8000-000000000103",
+  ],
+  [
+    "alpha",
+    "beta",
+    "gamma",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s spaces.listMemory: newest first, ties by id, bounded 1`] = `
+[
+  [
+    {
+      "authorSubject": "bob",
+      "chatId": null,
+      "content": "sealed-2",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000802",
+      "kind": "entry",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "authorSubject": "ann",
+      "chatId": null,
+      "content": "sealed-3",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000803",
+      "kind": "entry",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "authorSubject": "bob",
+      "chatId": null,
+      "content": "sealed-4",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000804",
+      "kind": "summary",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "authorSubject": "ann",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000801",
+      "kind": "entry",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000802",
+    "00000000-0000-4000-8000-000000000803",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s spaces.listOwned: newest first with id ties 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000101",
+    "00000000-0000-4000-8000-000000000102",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: s spaces.update: a model of its own, set and then cleared 1`] = `
+{
+  "before": null,
+  "cleared": null,
+  "kept": "00000000-0000-4000-8000-000000000901",
+  "set": "00000000-0000-4000-8000-000000000901",
+}
+`;
+
+exports[`scenarios: s spaces.update: fields set, others kept; missing is false 1`] = `
+{
+  "a": {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "description": null,
+    "id": "00000000-0000-4000-8000-000000000102",
+    "instructions": "sealed",
+    "kind": "code",
+    "llmModelId": null,
+    "local": false,
+    "name": "beta",
+    "ownerSubject": "ann",
+    "repoBranch": null,
+    "repoFullName": "acme/gamma",
+    "repoProvider": "github",
+    "toolConfig": null,
+    "toolPermissions": null,
+    "workspaceId": null,
+  },
+  "b": {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "description": "first",
+    "id": "00000000-0000-4000-8000-000000000101",
+    "instructions": null,
+    "kind": "chat",
+    "llmModelId": null,
+    "local": false,
+    "name": "renamed",
+    "ownerSubject": "ann",
+    "repoBranch": null,
+    "repoFullName": null,
+    "repoProvider": null,
+    "toolConfig": null,
+    "toolPermissions": null,
+    "workspaceId": null,
+  },
+  "results": [
+    true,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: s spaces.update: keepUpdatedAt leaves the timestamp; a plain update moves it 1`] = `
+{
+  "kept": true,
+  "moved": true,
+  "quietDescription": "quiet",
+}
+`;
+
+exports[`scenarios: s spaces.update: tool settings for its chats, set and read back, then cleared, updatedAt kept 1`] = `
+[
+  {
+    "allow": [
+      "jira_create_issue",
+    ],
+    "ask": [
+      "jira_search",
+    ],
+  },
+  true,
+  null,
+]
+`;
+
+exports[`scenarios: s spaces.withGrantCounts: unexpired grants counted, none is zero 1`] = `
+[
+  [
+    {
+      "grants": 1,
+      "id": "00000000-0000-4000-8000-000000000101",
+      "kind": "chat",
+      "name": "alpha",
+    },
+    {
+      "grants": 0,
+      "id": "00000000-0000-4000-8000-000000000102",
+      "kind": "code",
+      "name": "beta",
+    },
+    {
+      "grants": 1,
+      "id": "00000000-0000-4000-8000-000000000103",
+      "kind": "chat",
+      "name": "gamma",
+    },
+  ],
+  [],
 ]
 `;

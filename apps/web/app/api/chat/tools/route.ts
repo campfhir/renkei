@@ -2,7 +2,7 @@
  * The toolset picker's data: connectors this person can offer a chat, with
  * tool counts, which ones are on by default, and their own saved defaults
  * (if they have any — see tool-prefs.ts): one for new chats, one for new
- * code projects. PUT saves or clears one of them (`kind`, 'chat' unless
+ * code spaces. PUT saves or clears one of them (`kind`, 'chat' unless
  * 'code'); it is not a chat's own toolset, which is set on the chat itself.
  */
 
@@ -12,7 +12,7 @@ import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-su
 import { listChatConnectors } from '@/lib/chat/tool-surface';
 import {
   CHAT_CORE_CONNECTORS,
-  CODE_PROJECT_DEFAULT_CONNECTORS,
+  CODE_SPACE_DEFAULT_CONNECTORS,
   parseToolConfig,
   toolConfigJson,
 } from '@/lib/chat/tool-config';
@@ -32,8 +32,8 @@ export async function GET(request: NextRequest): Promise<Response> {
   return NextResponse.json({
     connectors,
     core: CHAT_CORE_CONNECTORS,
-    // Where a code project starts when the person has no code default of their own.
-    codeDefault: CODE_PROJECT_DEFAULT_CONNECTORS,
+    // Where a code space starts when the person has no code default of their own.
+    codeDefault: CODE_SPACE_DEFAULT_CONNECTORS,
     userDefault: userDefault ? toolConfigJson(userDefault) : null,
     userCodeDefault: userCodeDefault ? toolConfigJson(userCodeDefault) : null,
   });
@@ -47,7 +47,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
   const kind = body.kind === 'code' ? 'code' : 'chat';
 
   // null clears the saved default (back to "no opinion" — falls through to
-  // the project's toolset, then the built-in default); anything else must parse.
+  // the space's toolset, then the built-in default); anything else must parse.
   if (body.userDefault !== null && body.userDefault !== undefined) {
     const config = parseToolConfig(body.userDefault);
     if (!config) return jsonError(400, 'invalid-tool-config', 'Invalid tool configuration');

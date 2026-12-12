@@ -40,7 +40,7 @@ export function expiryNoteText(watch: {
     'for it in a week.' +
     (watch.provider === ATLASSIAN_BITBUCKET
       ? ' If its pipeline did run, the workspace has no webhook to Renkei sending build status: ' +
-        'an operator registers it under Code projects → Targets.'
+        'an operator registers it under Code spaces → Targets.'
       : '') +
     ' Ask here to watch it again.'
   );
@@ -79,11 +79,11 @@ async function tellChat(watch: ExpiredPrSubscriptionRecord, chatId: string): Pro
 
 /** One pass over the watches past their window, as of `now`; how many were ended. */
 export async function endExpiredPrWatches(now: Date = new Date()): Promise<number> {
-  const expired = await getDataStore().codeProjects.listExpiredPrSubscriptions(now, PASS_LIMIT);
+  const expired = await getDataStore().codeSpaces.listExpiredPrSubscriptions(now, PASS_LIMIT);
   let ended = 0;
   for (const watch of expired) {
     const over = await isOver(watch);
-    const claimed = await getDataStore().codeProjects.endPrSubscription(
+    const claimed = await getDataStore().codeSpaces.endPrSubscription(
       watch.id,
       over ? 'resolved' : 'expired'
     );

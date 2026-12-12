@@ -1,6 +1,6 @@
 /**
  * The Pulls page's behaviour (pulls-page.model.ts). The browser spec
- * (project-pulls-commits.spec.ts) keeps the page rendering the rows, in
+ * (space-pulls-commits.spec.ts) keeps the page rendering the rows, in
  * whichever layout fits the width.
  */
 

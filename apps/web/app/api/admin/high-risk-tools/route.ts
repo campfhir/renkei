@@ -4,7 +4,7 @@
  * "Locked high-risk tools" card. Operators only.
  *
  * A locked tool is high risk for everyone whatever their own lists say:
- * an agent batch holding one waits for a person, a code project's Auto
+ * an agent batch holding one waits for a person, a code space's Auto
  * mode asks before it, and no chat can be told to always allow it. So the
  * write is audited with what was added and what was taken off, the same
  * way the settings route records the knobs it turns.

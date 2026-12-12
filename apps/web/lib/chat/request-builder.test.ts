@@ -261,11 +261,11 @@ describe('buildHistory', () => {
 });
 
 describe('buildSystemPrompt', () => {
-  it('mentions the project, its memory and files, and the person', () => {
+  it('mentions the space, its memory and files, and the person', () => {
     const prompt = buildSystemPrompt({
       personName: 'Dana',
       orgName: null,
-      project: {
+      space: {
         name: 'Launch',
         instructions: 'Be brief.',
         memoryText: '- [2026-09-01 10:00] Ship date is Friday',
@@ -284,7 +284,7 @@ describe('buildSystemPrompt', () => {
       now: new Date('2026-09-04T10:00:00Z'),
     });
     expect(prompt).toContain('Dana');
-    expect(prompt).toContain('project "Launch"');
+    expect(prompt).toContain('space "Launch"');
     expect(prompt).toContain('Be brief.');
     expect(prompt).toContain('Ship date is Friday');
     expect(prompt).toContain('plan.pdf');
@@ -296,7 +296,7 @@ describe('buildSystemPrompt', () => {
     const prompt = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: {
+      space: {
         name: 'Billing',
         instructions: null,
         memoryText: null,
@@ -327,7 +327,7 @@ describe('buildSystemPrompt', () => {
     const base = {
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -349,7 +349,7 @@ describe('buildSystemPrompt', () => {
     const base = {
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -396,7 +396,7 @@ describe('buildSystemPrompt', () => {
     const base = {
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -416,7 +416,7 @@ describe('buildSystemPrompt', () => {
     const base = {
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -440,7 +440,7 @@ describe('buildSystemPrompt', () => {
     expect(buildSystemPrompt({ ...base, voice: true })).not.toContain('waiting on the line');
   });
 
-  it('describes a code project’s repository and how to work in it', () => {
+  it('describes a code space’s repository and how to work in it', () => {
     const base = {
       personName: null,
       orgName: null,
@@ -456,7 +456,7 @@ describe('buildSystemPrompt', () => {
     };
     const ready = buildSystemPrompt({
       ...base,
-      project: {
+      space: {
         name: 'Billing',
         instructions: null,
         memoryText: null,
@@ -470,12 +470,12 @@ describe('buildSystemPrompt', () => {
         },
       },
     });
-    expect(ready).toContain('code project on the repository acme/billing (branch main)');
+    expect(ready).toContain('code space on the repository acme/billing (branch main)');
     // Watching the pull requests it opens is said only while the person's setting has it on.
     expect(ready).not.toContain('Watch the pull requests you open');
     const watching = buildSystemPrompt({
       ...base,
-      project: {
+      space: {
         name: 'Billing',
         instructions: null,
         memoryText: null,
@@ -491,11 +491,11 @@ describe('buildSystemPrompt', () => {
       },
     });
     expect(watching).toContain('Watch the pull requests you open');
-    expect(watching).toContain("this project's memory, says not to watch");
+    expect(watching).toContain("this space's memory, says not to watch");
     expect(ready).toContain('NPM_TOKEN');
     expect(ready).toContain('code_edit_file');
     expect(ready).toContain('code_delete_file and code_move_file');
-    // Health check-ins: always on offer in a code project, never added unasked.
+    // Health check-ins: always on offer in a code space, never added unasked.
     expect(ready).toContain('RENKEI_HEALTH_URL');
     expect(ready).toContain('Authorization: Bearer $RENKEI_HEALTH_TOKEN');
     expect(ready).toContain('"starting" | "healthy" | "degraded" | "error" | "stopping"');
@@ -507,7 +507,7 @@ describe('buildSystemPrompt', () => {
 
     const cloning = buildSystemPrompt({
       ...base,
-      project: {
+      space: {
         name: 'Billing',
         instructions: null,
         memoryText: null,
@@ -529,7 +529,7 @@ describe('buildSystemPrompt', () => {
     // A sandbox still starting is waited on: the model is told to sleep and look again.
     const starting = buildSystemPrompt({
       ...base,
-      project: {
+      space: {
         name: 'Billing',
         instructions: null,
         memoryText: null,
@@ -548,20 +548,20 @@ describe('buildSystemPrompt', () => {
     expect(starting).toContain('chat_sleep (minutes 3');
     expect(starting).toContain('do not sleep again');
 
-    // A chat outside a code project is told nothing of it.
+    // A chat outside a code space is told nothing of it.
     const plain = buildSystemPrompt({
       ...base,
-      project: { name: 'Launch', instructions: null, memoryText: null, files: [] },
+      space: { name: 'Launch', instructions: null, memoryText: null, files: [] },
     });
     expect(plain).not.toContain('RENKEI_HEALTH_URL');
-    expect(buildSystemPrompt({ ...base, project: null })).not.toContain('health check-in');
+    expect(buildSystemPrompt({ ...base, space: null })).not.toContain('health check-in');
   });
 
   it('says how to hand the person a file, and which formats it can be', () => {
     const prompt = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -584,7 +584,7 @@ describe('buildSystemPrompt', () => {
     const prompt = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -609,7 +609,7 @@ describe('buildSystemPrompt with search_knowledge', () => {
   const base = {
     personName: null,
     orgName: null,
-    project: null,
+    space: null,
     userMemoryText: null,
     chatSummary: null,
     chatFiles: [],
@@ -663,7 +663,7 @@ describe('buildSystemPrompt with the employee directory', () => {
   const base = {
     personName: null,
     orgName: null,
-    project: null,
+    space: null,
     userMemoryText: null,
     chatSummary: null,
     chatFiles: [],
@@ -693,7 +693,7 @@ describe('buildSystemPrompt with find_tools', () => {
   const base = {
     personName: null,
     orgName: null,
-    project: null,
+    space: null,
     userMemoryText: null,
     chatSummary: null,
     chatFiles: [],
@@ -720,7 +720,7 @@ describe('buildSystemPrompt without file storage', () => {
     const prompt = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -742,7 +742,7 @@ describe('buildSystemPrompt with a chat summary', () => {
     const withSummary = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: 'Set up the repo and fixed the failing build.',
       chatFiles: [],
@@ -759,7 +759,7 @@ describe('buildSystemPrompt with a chat summary', () => {
     const without = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -775,11 +775,11 @@ describe('buildSystemPrompt with a chat summary', () => {
 });
 
 describe('buildSystemPrompt with user memory', () => {
-  it('mentions memory only outside a project', () => {
+  it('mentions memory only outside a space', () => {
     const withMemory = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: '- [2026-09-01 10:00] Prefers concise answers',
       chatSummary: null,
       chatFiles: [],
@@ -792,10 +792,10 @@ describe('buildSystemPrompt with user memory', () => {
     });
     expect(withMemory).toContain('Prefers concise answers');
 
-    const inProject = buildSystemPrompt({
+    const inSpace = buildSystemPrompt({
       personName: null,
       orgName: null,
-      project: { name: 'Launch', instructions: null, memoryText: null, files: [] },
+      space: { name: 'Launch', instructions: null, memoryText: null, files: [] },
       userMemoryText: '- [2026-09-01 10:00] Prefers concise answers',
       chatSummary: null,
       chatFiles: [],
@@ -806,14 +806,14 @@ describe('buildSystemPrompt with user memory', () => {
       filesAllowed: true,
       now: new Date('2026-09-04T00:00:00Z'),
     });
-    expect(inProject).not.toContain('Prefers concise answers');
+    expect(inSpace).not.toContain('Prefers concise answers');
   });
 
   it('tells the model to save notes unprompted only when it can', () => {
     const base = {
       personName: null,
       orgName: null,
-      project: null,
+      space: null,
       userMemoryText: null,
       chatSummary: null,
       chatFiles: [],
@@ -826,15 +826,15 @@ describe('buildSystemPrompt with user memory', () => {
     };
     const own = buildSystemPrompt({ ...base, canRemember: true });
     expect(own).toContain('Without being asked, save a note with chat_memory_remember');
-    expect(own).not.toContain('project_memory_remember');
+    expect(own).not.toContain('space_memory_remember');
 
-    const inProject = buildSystemPrompt({
+    const inSpace = buildSystemPrompt({
       ...base,
-      project: { name: 'Launch', instructions: null, memoryText: null, files: [] },
+      space: { name: 'Launch', instructions: null, memoryText: null, files: [] },
       canRemember: true,
     });
-    expect(inProject).toContain('Without being asked, save a note with project_memory_remember');
-    expect(inProject).not.toContain('chat_memory_remember');
+    expect(inSpace).toContain('Without being asked, save a note with space_memory_remember');
+    expect(inSpace).not.toContain('chat_memory_remember');
 
     expect(buildSystemPrompt({ ...base, canRemember: false })).not.toContain('_memory_remember');
     expect(buildSystemPrompt(base)).not.toContain('_memory_remember');
@@ -854,7 +854,7 @@ describe('buildSystemPrompt in auto mode', () => {
     hasSandbox: false,
     filesAllowed: false,
     now: new Date('2026-09-04T10:00:00Z'),
-    project: {
+    space: {
       name: 'Billing',
       instructions: null,
       memoryText: null,
@@ -873,9 +873,7 @@ describe('buildSystemPrompt in auto mode', () => {
     const on = buildSystemPrompt({ ...base, autoMode: true });
     expect(on).toContain('Auto mode is on');
     expect(on).toContain('task_complete');
-    expect(on.indexOf('code project on the repository')).toBeLessThan(
-      on.indexOf('Auto mode is on')
-    );
+    expect(on.indexOf('code space on the repository')).toBeLessThan(on.indexOf('Auto mode is on'));
     const off = buildSystemPrompt(base);
     expect(off).not.toContain('Auto mode');
     expect(off).not.toContain('task_complete');
@@ -997,7 +995,7 @@ describe('buildSystemPrompt’s code brief', () => {
       hasSandbox: false,
       filesAllowed: false,
       now: new Date('2026-09-04T10:00:00Z'),
-      project: {
+      space: {
         name: 'Billing',
         instructions: null,
         memoryText: null,

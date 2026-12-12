@@ -1,6 +1,6 @@
 /**
  * One page of a person's library, chosen in the database: what they own
- * and what is shared with them, narrowed by kind, by project and by
+ * and what is shared with them, narrowed by kind, by space and by
  * words — a word in the file's name (a substring, so `invoice` finds
  * `invoices-march.csv`) or in its digest, the summary and keywords the
  * organization's model wrote for it (artifact-digest.ts), matched as
@@ -47,7 +47,7 @@ export async function queryLibrary(
     viewerSubject,
     sharedIds,
     show: query.show,
-    projectId: query.projectId && isUuid(query.projectId) ? query.projectId : null,
+    spaceId: query.spaceId && isUuid(query.spaceId) ? query.spaceId : null,
     query: terms.length > 0 ? query.query : '',
     terms,
   };

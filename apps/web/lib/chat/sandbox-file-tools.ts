@@ -2,7 +2,7 @@
  * chat_attach_to_sandbox / chat_attach_from_sandbox — the two doors between
  * a chat's files and the person's sandbox scratch space, one each way.
  *
- * TO the sandbox: a file of this chat or its project — a person's upload,
+ * TO the sandbox: a file of this chat or its space — a person's upload,
  * or a file a tool handed back (a picture chat_generate_image drew, a
  * chart, a document chat_write_file wrote) — copied in so every sandbox_*
  * tool can act on its bytes: read or OCR it, send it to an upload slot,
@@ -31,7 +31,7 @@ import { findAttachment } from './attachment-tools';
 import { fileCipherFor } from './artifact-access';
 import {
   listAttachments,
-  listProjectArtifacts,
+  listSpaceArtifacts,
   readAttachmentBytes,
   type AttachmentRow,
 } from './attachments';
@@ -92,18 +92,18 @@ export function pickByName<T extends NamedFile>(files: readonly T[], wanted: str
   };
 }
 
-/** The chat's sandbox scratch space: its own, or its code project's (sandbox-scope.ts). */
+/** The chat's sandbox scratch space: its own, or its code space's (sandbox-scope.ts). */
 function sandboxTargetOf(context: LocalToolContext): SandboxTarget {
   return context.sandboxScope
     ? { subject: context.subject, scope: context.sandboxScope }
     : { subject: context.subject };
 }
 
-/** The chat's own files, then its project's, oldest first within each. */
+/** The chat's own files, then its space's, oldest first within each. */
 async function filesOf(context: LocalToolContext): Promise<AttachmentRow[]> {
   const own = await listAttachments({ chatId: context.chatId });
-  if (!context.projectId) return own;
-  const shared = await listProjectArtifacts(context.projectId);
+  if (!context.spaceId) return own;
+  const shared = await listSpaceArtifacts(context.spaceId);
   return [...shared, ...own];
 }
 
@@ -113,7 +113,7 @@ export function sandboxFileTools(): LocalTool[] {
       def: {
         name: ATTACH_TO_SANDBOX_TOOL,
         description:
-          'Copy a file of this chat or its project into your sandbox scratch space, so the ' +
+          'Copy a file of this chat or its space into your sandbox scratch space, so the ' +
           'sandbox_* tools can work with its bytes: read or OCR it, send it to an upload, and ' +
           'above all hand it to sandbox_run_python — the way a picture (one chat_generate_image ' +
           'drew, a chart, an upload) gets placed inside a document, or a file the person gave ' +

@@ -4,12 +4,12 @@
  * branch-switcher.tsx's `BranchPickerModal`. There is no other picker:
  * the title bar has no reliable room for an inline one (a wide viewport
  * still narrows this column when the code pane sits beside it), so the
- * modal is the one path at every width, and the project screen carries
+ * modal is the one path at every width, and the space screen carries
  * no branch picker, or mention of a branch, at all — it is about the
- * repository as a whole. Every chat in a project has its own worktree
+ * repository as a whole. Every chat in a space has its own worktree
  * and so its own switcher.
  *
- * The project and its two chats are the test's own person's, made through
+ * The space and its two chats are the test's own person's, made through
  * the Code routes after connecting Bitbucket (e2e/support/code-host.ts);
  * a first turn in each chat clones the repository and gives the chat its
  * worktree, as it does for a person. The branch routes themselves are
@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -35,16 +35,16 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
-  projectId: string;
+  spaceId: string;
   activeChatId: string;
   otherChatId: string;
-  projectName: string;
+  spaceName: string;
   activeChatTitle: string;
   otherChatTitle: string;
   modelId: string;
 }
 
-/** The project, both chats, each with its own worktree off a ready checkout. */
+/** The space, both chats, each with its own worktree off a ready checkout. */
 async function stage(
   page: Page,
   request: import('@playwright/test').APIRequestContext,
@@ -53,24 +53,24 @@ async function stage(
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await setUpCode(page, request, tag);
   const names = {
-    projectName: `Branch switcher project (${tag})`,
+    spaceName: `Branch switcher space (${tag})`,
     activeChatTitle: `Active chat (${tag})`,
     otherChatTitle: `Other chat (${tag})`,
   };
-  const { projectId, chatIds } = await stageCodeProject(page.request, {
-    name: names.projectName,
+  const { spaceId, chatIds } = await stageCodeSpace(page.request, {
+    name: names.spaceName,
     repository: 'acme/billing-service',
     branch: 'main',
     chats: [names.activeChatTitle, names.otherChatTitle],
     clone: true,
     llmModelId: modelId,
   });
-  return { ...names, projectId, activeChatId: chatIds[0], otherChatId: chatIds[1], modelId };
+  return { ...names, spaceId, activeChatId: chatIds[0], otherChatId: chatIds[1], modelId };
 }
 
 /** The branch route, mocked: `feature/x` is offered and switching to it succeeds. */
-async function mockBranchRoute(page: Page, projectId: string): Promise<void> {
-  await page.route(`**/api/code/projects/${projectId}/chats/*/branch`, async (route) => {
+async function mockBranchRoute(page: Page, spaceId: string): Promise<void> {
+  await page.route(`**/api/code/spaces/${spaceId}/chats/*/branch`, async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill({
         status: 200,
@@ -121,19 +121,19 @@ test.describe('branch switcher', () => {
     await removeModel(page.request, ids.modelId);
   });
 
-  test('the project screen carries no branch mention; each chat switches its own worktree through its overflow menu', async ({
+  test('the space screen carries no branch mention; each chat switches its own worktree through its overflow menu', async ({
     page,
   }, testInfo) => {
     // The phone width the old `mobile` project gave, as a resized viewport on one project.
     const mobile = testInfo.project.name === 'desktop-dark';
     if (mobile) await page.setViewportSize(MOBILE_VIEWPORT);
-    await mockBranchRoute(page, ids.projectId);
+    await mockBranchRoute(page, ids.spaceId);
     const main = page.getByRole('main');
 
-    // ── The project screen: about the repository as a whole, no branch
+    // ── The space screen: about the repository as a whole, no branch
     //    picker or mention of one in the Repository card ──
-    await page.goto(`/code/${ids.projectId}`);
-    await expect(page.getByRole('heading', { level: 1, name: ids.projectName })).toBeVisible();
+    await page.goto(`/code/${ids.spaceId}`);
+    await expect(page.getByRole('heading', { level: 1, name: ids.spaceName })).toBeVisible();
     const repository = main.locator('section', {
       has: page.getByRole('heading', { level: 2, name: 'Repository' }),
     });
@@ -144,7 +144,7 @@ test.describe('branch switcher', () => {
       repository.getByRole('button').filter({ hasNotText: 'Ask for more space' })
     ).toHaveCount(0);
     await expect(repository.getByText(/main|feature/)).toHaveCount(0);
-    await shot(page, testInfo, 'branch-switcher-project-no-mention.png');
+    await shot(page, testInfo, 'branch-switcher-space-no-mention.png');
 
     // ── The active chat's title bar: a plain read-only label, and
     //    "Switch branch" in the overflow menu opens the picker as a
@@ -165,7 +165,7 @@ test.describe('branch switcher', () => {
     await expect(chatBranch).toContainText('feature/x');
     await shot(page, testInfo, 'branch-switcher-chat-switched.png');
 
-    // ── Another chat in the same project has its own worktree, so its own
+    // ── Another chat in the same space has its own worktree, so its own
     //    label and its own "Switch branch" entry ──
     await page.goto(`/chat/${ids.otherChatId}`);
     await expect(page.getByRole('heading', { name: ids.otherChatTitle })).toBeVisible();

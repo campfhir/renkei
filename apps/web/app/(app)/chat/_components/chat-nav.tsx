@@ -5,8 +5,8 @@
  * grouped by day (archived ones behind a switch), then the ones shared
  * with me. A row leads with a mark for what it is — a round bubble for an
  * ordinary chat, a ghost for a temporary one (its tooltip says what that
- * means), fanned pages for one in a chat project, angle brackets for one
- * in a code project — then its title, with the project's name
+ * means), fanned pages for one in a chat space, angle brackets for one
+ * in a code space — then its title, with the space's name
  * beneath when it sits in one (no owner line: the chat's own title bar
  * carries that). Row actions live behind a "⋯" menu — the notifications
  * list's idiom — and every mutation goes through a route and then
@@ -31,7 +31,7 @@ import { Icon, ICONS } from '@/components/icons';
 import Modal from '@/components/modal';
 import { TEMPORARY_NOTICE } from './temporary-chat';
 import { chatClient } from '@/lib/chat/client';
-import type { ChatSidebarData, ProjectListItem } from '@/lib/chat/sidebar';
+import type { ChatSidebarData, SpaceListItem } from '@/lib/chat/sidebar';
 import type { ChatListItem } from '@/lib/chat/views';
 import ShareModal from './share-modal';
 import MoveChatDialog from './move-chat-dialog';
@@ -111,7 +111,7 @@ export function ChatList({ data }: { data: ChatSidebarData }) {
               <ChatRow
                 key={chat.id}
                 chat={chat}
-                projects={data.projects}
+                spaces={data.spaces}
                 active={currentPath === `/chat/${chat.id}`}
                 onDeleted={removeExtraChat}
               />
@@ -125,7 +125,7 @@ export function ChatList({ data }: { data: ChatSidebarData }) {
               <ChatRow
                 key={chat.id}
                 chat={chat}
-                projects={data.projects}
+                spaces={data.spaces}
                 active={currentPath === `/chat/${chat.id}`}
                 onDeleted={removeExtraChat}
               />
@@ -216,7 +216,7 @@ function StateFilter({
 /** The mark at the head of a row, by the kind of chat it is (`rowKind`). */
 const KIND_ICON: Record<ChatRowKind, string> = {
   chat: ICONS.chat,
-  project: ICONS.pages,
+  space: ICONS.planet,
   code: ICONS.code,
   local: ICONS.computer,
   temporary: ICONS.ghost,
@@ -245,12 +245,12 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 function ChatRow({
   chat,
-  projects,
+  spaces,
   active,
   onDeleted,
 }: {
   chat: ChatListItem;
-  projects: ProjectListItem[];
+  spaces: SpaceListItem[];
   active: boolean;
   /** A delete that succeeds calls this too — see ChatList's `extraChats` comment. */
   onDeleted: (chatId: string) => void;
@@ -317,13 +317,13 @@ function ChatRow({
               </span>
             ) : null}
           </span>
-          {chat.projectName ? (
+          {chat.spaceName ? (
             <span className="block truncate text-[11px] font-normal leading-tight text-gray-500">
-              {chat.projectName}
-              {chat.projectBranch ? (
-                <span className="font-mono" title={`The checkout is on ${chat.projectBranch}`}>
+              {chat.spaceName}
+              {chat.spaceBranch ? (
+                <span className="font-mono" title={`The checkout is on ${chat.spaceBranch}`}>
                   {' · '}
-                  {chat.projectBranch}
+                  {chat.spaceBranch}
                 </span>
               ) : null}
             </span>
@@ -367,7 +367,7 @@ function ChatRow({
                   {item === 'rename'
                     ? 'Rename'
                     : item === 'move'
-                      ? 'Move to project…'
+                      ? 'Move to space…'
                       : item === 'share'
                         ? 'Share…'
                         : item === 'archive'
@@ -410,8 +410,8 @@ function ChatRow({
       {dialog === 'move' ? (
         <MoveChatDialog
           chatId={chat.id}
-          currentProjectId={chat.projectId}
-          projects={projects}
+          currentSpaceId={chat.spaceId}
+          spaces={spaces}
           onMoved={() => {
             setDialog(null);
             router.refresh();

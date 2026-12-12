@@ -17,7 +17,7 @@
  *   reply under that call, the chat's next turns read it
  *   (agentAsksBrief), and the run's end notifies whoever asked
  *   (worker-agents' chat-ask-notification.ts).
- * - A chat project names a team (chat_project_agents): its chats offer
+ * - A chat space names a team (space_agents): its chats offer
  *   those agents first. Anyone may still ask any agent they could run.
  * - A chat has members (chat_members): the bots added to it. Asking a bot
  *   puts it in the chat; the chat's model hands work to members freely
@@ -50,7 +50,7 @@ import {
   type AgentAskView,
   type AskableAgent,
   type ChatMember,
-  type ProjectTeamMember,
+  type SpaceTeamMember,
 } from './agent-ask-view';
 
 /** How much of a task the agent is handed; the rest is the chat's to summarize. */
@@ -62,17 +62,17 @@ const EARLIER_ASKS = 3;
 
 /**
  * The agents this person may ask from a chat: those already in `chatId`
- * first, then `projectId`'s team, then the rest.
+ * first, then `spaceId`'s team, then the rest.
  */
 export async function listAskableAgents(
   subject: string,
-  projectId: string | null,
+  spaceId: string | null,
   chatId: string | null = null
 ): Promise<AskableAgent[]> {
   const [own, shared, team, members] = await Promise.all([
     listAgents(subject),
     listAgentsSharedWith(subject),
-    projectId ? getDataStore().chatAgents.listProjectAgents(projectId) : Promise.resolve([]),
+    spaceId ? getDataStore().chatAgents.listSpaceAgents(spaceId) : Promise.resolve([]),
     chatId ? getDataStore().chatAgents.listMembers(chatId) : Promise.resolve([]),
   ]);
   const inChat = new Set(members.map((member) => member.agentId));
@@ -340,11 +340,11 @@ const BRIEF_AGENTS = 15;
 export async function agentAsksBrief(input: {
   subject: string;
   chatId: string;
-  projectId: string | null;
+  spaceId: string | null;
   addressedAgentId: string | null;
 }): Promise<{ brief: string; addressedAgentId: string | null } | null> {
   const [agents, asks] = await Promise.all([
-    listAskableAgents(input.subject, input.projectId, input.chatId),
+    listAskableAgents(input.subject, input.spaceId, input.chatId),
     getDataStore().chatAgents.listAsks(input.chatId),
   ]);
   // A bot's hand-off to a teammate is reported under the bot that made it.
@@ -366,7 +366,7 @@ export async function agentAsksBrief(input: {
   ];
   const line = (agent: AskableAgent) => {
     const tags = [
-      agent.onTeam ? 'on this project’s team' : null,
+      agent.onTeam ? 'on this space’s team' : null,
       agent.ownerName ? `shared by ${agent.ownerName}` : null,
     ].filter(Boolean);
     return `- ${agent.name} (id ${agent.id})${tags.length ? ` — ${tags.join(', ')}` : ''}${agent.description ? `: ${agent.description}` : ''}`;
@@ -497,14 +497,11 @@ export async function removeChatMember(
   return { ok: true, agentName: typeof names.agent === 'string' ? names.agent : 'The bot' };
 }
 
-/** A project's team, in the order it was put together, as `subject` sees it. */
-export async function listProjectTeam(
-  subject: string,
-  projectId: string
-): Promise<ProjectTeamMember[]> {
+/** A space's team, in the order it was put together, as `subject` sees it. */
+export async function listSpaceTeam(subject: string, spaceId: string): Promise<SpaceTeamMember[]> {
   const store = getDataStore();
-  const members = await store.chatAgents.listProjectAgents(projectId);
-  const team: ProjectTeamMember[] = [];
+  const members = await store.chatAgents.listSpaceAgents(spaceId);
+  const team: SpaceTeamMember[] = [];
   for (const member of members) {
     const agent = await store.agents.find(member.agentId);
     if (!agent) continue;
@@ -528,19 +525,19 @@ export async function listProjectTeam(
 
 export type TeamChange = { ok: true } | { ok: false; status: 404 | 409; message: string };
 
-/** Put an agent the person may ask on the project's team. */
-export async function addToProjectTeam(
+/** Put an agent the person may ask on the space's team. */
+export async function addToSpaceTeam(
   subject: string,
-  projectId: string,
+  spaceId: string,
   agentId: string
 ): Promise<TeamChange> {
   const access = isUuid(agentId) ? await resolveAgentUse(subject, agentId) : null;
   if (!access) return { ok: false, status: 404, message: 'No such bot' };
-  const added = await getDataStore().chatAgents.addProjectAgent(projectId, agentId, subject);
+  const added = await getDataStore().chatAgents.addSpaceAgent(spaceId, agentId, subject);
   if (!added) {
     return { ok: false, status: 409, message: `${access.agent.name} is already on this team.` };
   }
-  logger.info('{actor} put agent "{agent}" of {owner} on a project\'s team', {
+  logger.info('{actor} put agent "{agent}" of {owner} on a space\'s team', {
     component: 'chat/agent-asks',
     ...(await whoIs(subject)),
     ...(await whichAgentOf({
@@ -548,25 +545,25 @@ export async function addToProjectTeam(
       agentName: access.agent.name,
       ownerSubject: access.ownerSubject,
     })),
-    projectId,
+    spaceId,
   });
   return { ok: true };
 }
 
-/** Take an agent off the project's team (any editor may, whoever's agent it is). */
-export async function removeFromProjectTeam(
+/** Take an agent off the space's team (any editor may, whoever's agent it is). */
+export async function removeFromSpaceTeam(
   subject: string,
-  projectId: string,
+  spaceId: string,
   agentId: string
 ): Promise<TeamChange> {
   if (!isUuid(agentId)) return { ok: false, status: 404, message: 'Not on this team' };
-  const removed = await getDataStore().chatAgents.removeProjectAgent(projectId, agentId);
+  const removed = await getDataStore().chatAgents.removeSpaceAgent(spaceId, agentId);
   if (!removed) return { ok: false, status: 404, message: 'Not on this team' };
-  logger.info('{actor} took agent "{agent}" of {owner} off a project\'s team', {
+  logger.info('{actor} took agent "{agent}" of {owner} off a space\'s team', {
     component: 'chat/agent-asks',
     ...(await whoIs(subject)),
     ...(await whichAgent(agentId)),
-    projectId,
+    spaceId,
   });
   return { ok: true };
 }

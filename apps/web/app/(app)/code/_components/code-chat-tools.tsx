@@ -1,17 +1,17 @@
 'use client';
 
 /**
- * A code project's chat gets three actions in its title bar, beside
+ * A code space's chat gets three actions in its title bar, beside
  * Tools — their own buttons on a wide screen, items of the overflow menu
- * on a narrow one: **Environment** — the project's variables, to look
+ * on a narrow one: **Environment** — the space's variables, to look
  * at, replace by pasting a `.env`, or prune, without leaving the chat;
  * and, in the overflow menu, **Pipelines** (**Actions** on GitHub)
- * (chat-thread.tsx) — the project's Environments page, in a new tab,
+ * (chat-thread.tsx) — the space's Environments page, in a new tab,
  * where a person sees, by branch, the workflow a chat drafted and the
  * variables it set;
  * **Add files**, which puts files a person picks or drops into the
  * checkout, untracked, for the chat's tools to read, use and commit —
- * or among the project's artifacts instead (add-files-modal.tsx);
+ * or among the space's artifacts instead (add-files-modal.tsx);
  * and **Changes** — everything this chat did to the repository. Its
  * button carries the checkout's uncommitted +added −deleted and the
  * count of commits the chat made; the panel shows the uncommitted diff
@@ -25,7 +25,7 @@
  * when the checkout changes.
  */
 
-import { codeProjectUrl } from '@/lib/code/urls';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import {
   useCallback,
   useEffect,
@@ -110,7 +110,7 @@ export interface CodeChatToolsHandle {
   commits: ChatCommit[];
   /** The branch the checkout is on, as of the last look at it; null before the first. */
   branch: string | null;
-  /** The project's previews that are up — "Open preview" items for the menu (code-chat-previews.model.ts). */
+  /** The space's previews that are up — "Open preview" items for the menu (code-chat-previews.model.ts). */
   previews: PreviewMenuItem[];
   openEnvironment: () => void;
   openFiles: () => void;
@@ -124,24 +124,24 @@ export interface CodeChatToolsHandle {
  * The state and dialogs behind a code chat's title-bar actions. The bar
  * decides where the triggers go (its own buttons on a wide screen, an
  * overflow menu on a narrow one); the dialogs live here, outside either,
- * so a menu closing never takes an open dialog with it. With no project
+ * so a menu closing never takes an open dialog with it. With no space
  * the hook is inert.
  */
 export function useCodeChatTools({
-  projectId,
+  spaceId,
   chatId,
   canEdit,
   running,
   messages,
   onAsk,
-  projectName,
+  spaceName,
   onCheckoutChanged,
 }: {
-  projectId: string | null;
+  spaceId: string | null;
   /** The chat whose worktree the tools show. */
   chatId: string;
   /** For the Add files dialog's words and the upload indicator's. */
-  projectName?: string | null;
+  spaceName?: string | null;
   /**
    * A file landed in the checkout from outside a turn (Add files): the
    * tree and the pane's marks are read again.
@@ -156,9 +156,9 @@ export function useCodeChatTools({
   /** Sends a message to the chat as the person — the pull request ask. */
   onAsk: ((text: string) => Promise<boolean>) | null;
 }): CodeChatToolsHandle {
-  const base = codeProjectUrl(projectId ?? '', chatId);
-  // The environment belongs to the project, not to a chat's worktree.
-  const envBase = codeProjectUrl(projectId ?? '');
+  const base = codeSpaceUrl(spaceId ?? '', chatId);
+  // The environment belongs to the space, not to a chat's worktree.
+  const envBase = codeSpaceUrl(spaceId ?? '');
   const [stat, setStat] = useState<{ added: number; deleted: number; files: number } | null>(null);
   // Closed, or open — on the working tree, or on one commit's diff.
   const [changes, setChanges] = useState<{ open: boolean; commit: string | null }>({
@@ -173,12 +173,12 @@ export function useCodeChatTools({
     initialCodeChatPreviews
   );
   const commits = useMemo(
-    () => (projectId ? commitsInTranscript(messages) : []),
-    [projectId, messages]
+    () => (spaceId ? commitsInTranscript(messages) : []),
+    [spaceId, messages]
   );
 
   const refreshStat = useCallback(async () => {
-    if (!projectId) return;
+    if (!spaceId) return;
     const result = await getJson<DiffPayload>(`${base}/diff?context=0&stat=1`);
     if (!result.data || !result.data.available) {
       setStat(null);
@@ -195,18 +195,18 @@ export function useCodeChatTools({
         { added: 0, deleted: 0, files: 0 }
       )
     );
-  }, [base, projectId]);
+  }, [base, spaceId]);
 
   // The previews, read when the counts are: a turn that ends may have
   // started or stopped one.
   const refreshPreviews = useCallback(async () => {
-    if (!projectId) {
+    if (!spaceId) {
       dispatchPreviews({ type: 'cleared' });
       return;
     }
     const result = await getJson<unknown>(`${base}/previews`);
     dispatchPreviews({ type: 'loaded', previews: previewEntriesOf(result.data) });
-  }, [base, projectId]);
+  }, [base, spaceId]);
 
   useEffect(() => {
     if (!running) {
@@ -215,7 +215,7 @@ export function useCodeChatTools({
     }
   }, [running, refreshStat, refreshPreviews]);
 
-  const modals = projectId ? (
+  const modals = spaceId ? (
     <>
       {changes.open ? (
         <ChangesModal
@@ -242,8 +242,8 @@ export function useCodeChatTools({
       {filesOpen ? (
         <AddFilesModal
           base={base}
-          projectId={projectId}
-          projectName={projectName ?? 'the project'}
+          spaceId={spaceId}
+          spaceName={spaceName ?? 'the space'}
           onUploaded={() => {
             onCheckoutChanged?.();
             void refreshStat();
@@ -313,7 +313,7 @@ export function CodeChatButtons({
         type="button"
         onClick={tools.openEnvironment}
         aria-label="Environment"
-        title="The project's environment variables"
+        title="The space's environment variables"
         className={toolButtonClass}
       >
         <Icon path={ICONS.chip} className="h-4 w-4" />
@@ -747,7 +747,7 @@ function EnvironmentModal({
   return (
     <Modal title="Environment" onClose={onClose}>
       <p className="mb-2 text-xs text-gray-500">
-        What the project’s commands run with. Values are never shown — not here, not to the model.
+        What the space’s commands run with. Values are never shown — not here, not to the model.
       </p>
       {variables === null ? (
         <LoadingLine label="Loading variables…" />

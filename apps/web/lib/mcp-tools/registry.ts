@@ -300,7 +300,7 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
 
 // The "requested ∩ granted, or requested alone when granted is unrecognized"
 // rule for Zoom and Bitbucket lives in narrowed-scopes.ts so that the
-// code-project access check can share it without importing every tool;
+// code-space access check can share it without importing every tool;
 // re-exported here for the callers that reach it through the registry.
 export { narrowedScopes };
 
@@ -1052,7 +1052,7 @@ export async function registerRenkeiTools(
     );
   }
   if (bitbucketAvailable || githubAvailable) {
-    // How the caller's code projects stand — deployments reported, health
+    // How the caller's code spaces stand — deployments reported, health
     // check-ins — from Renkei's own rows, for someone with a code host.
     registerDeploymentsTools(
       withCapabilityGate(server, projection, DEPLOYMENTS_CONNECTOR),

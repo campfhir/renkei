@@ -1,28 +1,26 @@
 import { redirect } from 'next/navigation';
 import { sandboxWorkspacesEnabled } from '@renkei/sandbox-client';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
-import { codeProjectProviderAccess } from '@/lib/code/access';
+import { codeSpaceProviderAccess } from '@/lib/code/access';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import NewCodeProject from '../_components/new-code-project';
+import NewCodeSpace from '../_components/new-code-space';
 
 /**
- * A new code project: a name, a repository from the person's own
+ * A new code space: a name, a repository from the person's own
  * Bitbucket or GitHub, a branch, the `.env` its commands run with, and
  * the instructions every chat in it should know. Creating it starts the
- * clone; the project page follows it. Without a connection on at least
- * one host that carries what a project runs on (lib/code/access.ts) the
+ * clone; the space page follows it. Without a connection on at least
+ * one host that carries what a space runs on (lib/code/access.ts) the
  * person is sent back to the Code page, which says what to connect.
  */
-export default async function NewCodeProjectPage() {
+export default async function NewCodeSpacePage() {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/code/new`));
   if (!(await sandboxWorkspacesEnabled())) redirect(`/code`);
-  const access = await codeProjectProviderAccess(session.subject);
+  const access = await codeSpaceProviderAccess(session.subject);
   const bitbucketConnected = access[ATLASSIAN_BITBUCKET]!.ok;
   const githubConnected = access[GITHUB]!.ok;
   if (!bitbucketConnected && !githubConnected) redirect(`/code`);
-  return (
-    <NewCodeProject bitbucketConnected={bitbucketConnected} githubConnected={githubConnected} />
-  );
+  return <NewCodeSpace bitbucketConnected={bitbucketConnected} githubConnected={githubConnected} />;
 }

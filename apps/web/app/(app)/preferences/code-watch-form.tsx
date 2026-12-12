@@ -4,7 +4,7 @@
  * What a code chat does, unasked, about the pull requests it opens: watch
  * the pipeline (on unless switched off here), and fix a failing one (off
  * unless switched on here). What a person tells a chat about one pull
- * request, or about a project, comes before both; neither ever merges.
+ * request, or about a space, comes before both; neither ever merges.
  *
  * What it decides — which box can be changed, Save on or off, what Save
  * sends — is code-watch-form.model.ts, tested in node.
@@ -70,7 +70,7 @@ export default function CodeWatchForm({ initial }: { initial: CodeWatchPrefs }) 
           <span className="block text-xs text-gray-500 dark:text-gray-400">
             The chat is woken when the pipeline passes or fails, when someone approves it, asks for
             changes or comments, and when it is merged or declined, and says what happened. A watch
-            ends on its own after a week with no news. Tell a chat to skip it for one project and it
+            ends on its own after a week with no news. Tell a chat to skip it for one space and it
             will.
           </span>
         </span>

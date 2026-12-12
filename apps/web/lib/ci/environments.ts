@@ -1,5 +1,5 @@
 /**
- * A code project's environments, on the server: the list as the project
+ * A code space's environments, on the server: the list as the space
  * keeps it (environment-rules.ts holds the rules), saving it against the
  * branches the repository's host lists, and the Environments page's data —
  * each environment with its branches, what the builder keeps for each
@@ -18,7 +18,7 @@ import {
   assignedBranches,
   environmentProblems,
   normalizeEnvironments,
-  type ProjectEnvironment,
+  type SpaceEnvironment,
 } from './environment-rules';
 
 export interface Caller {
@@ -26,7 +26,7 @@ export interface Caller {
   origin: string;
 }
 
-interface RepoProject {
+interface RepoSpace {
   id: string;
   name: string;
   repo: { fullName: string; branch: string };
@@ -66,10 +66,10 @@ export interface EnvironmentView {
   health: HealthView | null;
 }
 
-/** What GET /api/code/projects/[id]/environments answers. */
+/** What GET /api/code/spaces/[id]/environments answers. */
 export interface EnvironmentsPage {
   host: Host;
-  project: { name: string; repo: string };
+  space: { name: string; repo: string };
   canEdit: boolean;
   environments: EnvironmentView[];
   /** The repository's branches as its host lists them; null when it could not. */
@@ -104,9 +104,9 @@ function healthOf(records: CiHealthRecord[], environment: string): HealthView | 
   return found ? healthView(found) : null;
 }
 
-/** The project's environments, as the rules hold them; a project that saved none has its production one. */
-export async function projectEnvironments(projectId: string): Promise<ProjectEnvironment[]> {
-  const records = await getDataStore().ciEnvironments.list(projectId);
+/** The space's environments, as the rules hold them; a space that saved none has its production one. */
+export async function spaceEnvironments(spaceId: string): Promise<SpaceEnvironment[]> {
+  const records = await getDataStore().ciEnvironments.list(spaceId);
   return normalizeEnvironments(
     records.map((r) => ({ name: r.name, production: r.production, branches: r.branches }))
   );
@@ -125,16 +125,16 @@ export async function remoteBranches(
 export async function environmentsPage(
   host: Host,
   caller: Caller,
-  project: RepoProject,
+  space: RepoSpace,
   canEdit: boolean
 ): Promise<EnvironmentsPage> {
   const store = getDataStore();
   const [environments, pipelines, deployments, remote, health] = await Promise.all([
-    projectEnvironments(project.id),
-    store.ciPipelines.listForProject(project.id),
-    store.ciDeployments.recent([project.id], HISTORY),
-    remoteBranches(host, caller, project.repo.fullName),
-    store.ciHealth.listForProject(project.id),
+    spaceEnvironments(space.id),
+    store.ciPipelines.listForSpace(space.id),
+    store.ciDeployments.recent([space.id], HISTORY),
+    remoteBranches(host, caller, space.repo.fullName),
+    store.ciHealth.listForSpace(space.id),
   ]);
   const listed = remote.ok ? new Set(remote.branches) : null;
   // An application that went quiet is noticed by the worker's sweep; a
@@ -143,7 +143,7 @@ export async function environmentsPage(
   await Promise.all(health.map((record) => settleHealth(record, now)));
   return {
     host,
-    project: { name: project.name, repo: project.repo.fullName },
+    space: { name: space.name, repo: space.repo.fullName },
     canEdit,
     environments: environments.map((environment) => {
       const here = deployments.filter(
@@ -179,25 +179,25 @@ export async function environmentsPage(
 }
 
 export type SaveOutcome =
-  | { ok: true; environments: ProjectEnvironment[]; before: ProjectEnvironment[] }
+  | { ok: true; environments: SpaceEnvironment[]; before: SpaceEnvironment[] }
   | { ok: false; problems: string[] };
 
 /**
- * Save the project's list, when the rules hold for it: a branch newly
+ * Save the space's list, when the rules hold for it: a branch newly
  * assigned must be one the host lists (one assigned before is kept even
  * when it has since gone, so a deleted branch can still be taken off).
  */
 export async function saveEnvironments(
   host: Host,
   caller: Caller,
-  project: RepoProject,
-  list: ProjectEnvironment[]
+  space: RepoSpace,
+  list: SpaceEnvironment[]
 ): Promise<SaveOutcome> {
-  const before = await projectEnvironments(project.id);
+  const before = await spaceEnvironments(space.id);
   const assignedBefore = assignedBranches(before);
   const fresh = assignedBranches(list).some((branch) => !assignedBefore.includes(branch));
   // The host is asked only when a branch is being assigned.
-  const remote = fresh ? await remoteBranches(host, caller, project.repo.fullName) : null;
+  const remote = fresh ? await remoteBranches(host, caller, space.repo.fullName) : null;
   if (remote && !remote.ok) {
     return {
       ok: false,
@@ -211,16 +211,16 @@ export async function saveEnvironments(
     assignedBefore,
   });
   if (problems.length > 0) return { ok: false, problems };
-  await getDataStore().ciEnvironments.replace(project.id, list, caller.subject);
+  await getDataStore().ciEnvironments.replace(space.id, list, caller.subject);
   return { ok: true, environments: list, before };
 }
 
 /** One line a change, for the audit log: what was added, removed, renamed away, assigned and taken off. */
 export function environmentChanges(
-  before: readonly ProjectEnvironment[],
-  after: readonly ProjectEnvironment[]
+  before: readonly SpaceEnvironment[],
+  after: readonly SpaceEnvironment[]
 ): string[] {
-  const names = (list: readonly ProjectEnvironment[]) => list.map((e) => e.name.toLowerCase());
+  const names = (list: readonly SpaceEnvironment[]) => list.map((e) => e.name.toLowerCase());
   const changes: string[] = [];
   for (const e of after) {
     if (!names(before).includes(e.name.toLowerCase())) changes.push(`added ${e.name}`);

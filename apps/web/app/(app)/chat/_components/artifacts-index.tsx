@@ -45,7 +45,7 @@ import {
 import type { LibraryPage } from '@/lib/chat/artifact-library-query';
 import { useMediaQuery } from '@/lib/use-media-query';
 import ShareModal from './share-modal';
-import AttachArtifactsPicker from './attach-to-project-modal';
+import AttachArtifactsPicker from './attach-to-space-modal';
 import { CopyArtifactModal, DeleteArtifactModal, RenameArtifactModal } from './artifact-dialogs';
 import { BulkAddModal, BulkDeleteModal } from './artifact-bulk-dialogs';
 import type { BulkJobView } from '@/lib/chat/artifact-bulk-job';
@@ -80,7 +80,7 @@ import {
   pickedItems as pickedOn,
   rowOrigin,
   rowPress,
-  rowProjects,
+  rowSpaces,
   seenReading,
   showsAbout,
   toolbar,
@@ -112,7 +112,7 @@ export default function ArtifactsIndex({
   query,
   uploads,
   digests,
-  projects,
+  spaces,
   selectedId,
   jobs,
   transfers,
@@ -126,7 +126,7 @@ export default function ArtifactsIndex({
   uploads: boolean;
   /** Whether the organization has the model write a digest for each file (admin → Settings). */
   digests: boolean;
-  projects: { id: string; name: string; kind: string }[];
+  spaces: { id: string; name: string; kind: string }[];
   selectedId: string | null;
   /** This person's bulk jobs on the server: live ones, and finished ones with failures not closed. */
   jobs: BulkJobView[];
@@ -281,15 +281,15 @@ export default function ArtifactsIndex({
     await act(() => chatClient.replaceArtifact(current.id, file));
   };
 
-  const setMode = (item: LibraryItem, projectId: string, mode: 'always' | 'on_demand') =>
-    act(() => chatClient.setArtifactMode(projectId, item.id, mode));
+  const setMode = (item: LibraryItem, spaceId: string, mode: 'always' | 'on_demand') =>
+    act(() => chatClient.setArtifactMode(spaceId, item.id, mode));
 
-  const detach = async (item: LibraryItem, projectId: string) => {
-    const key = `${item.id}:${projectId}`;
+  const detach = async (item: LibraryItem, spaceId: string) => {
+    const key = `${item.id}:${spaceId}`;
     if (!detachSends(latest.current, key)) return;
     dispatch({ type: 'detachSent', key });
     latest.current = { ...latest.current, detaching: key };
-    const result = await chatClient.detachArtifact(projectId, item.id);
+    const result = await chatClient.detachArtifact(spaceId, item.id);
     if (result.error) dispatch({ type: 'detachFailed', error: result.error });
     reload();
   };
@@ -411,34 +411,32 @@ export default function ArtifactsIndex({
 
       <div className="border-t border-gray-100 px-4 py-3 dark:border-gray-900">
         <h3 className="mb-2 text-xs font-semibold text-gray-500">Used in</h3>
-        {current.projects.length === 0 ? (
+        {current.spaces.length === 0 ? (
           <p className="text-xs text-gray-500">{usedInNowhere(current)}</p>
         ) : (
           <ul className="space-y-1.5">
-            {current.projects.map((project) => (
-              <li key={project.id} className="flex items-center gap-2 text-sm">
+            {current.spaces.map((space) => (
+              <li key={space.id} className="flex items-center gap-2 text-sm">
                 <Icon
-                  path={project.kind === 'code' ? ICONS.code : ICONS.pages}
+                  path={space.kind === 'code' ? ICONS.code : ICONS.planet}
                   className="h-3.5 w-3.5 shrink-0 text-gray-400"
                 />
                 <Link
-                  href={
-                    project.kind === 'code' ? `/code/${project.id}` : `/chat/projects/${project.id}`
-                  }
+                  href={space.kind === 'code' ? `/code/${space.id}` : `/spaces/${space.id}`}
                   className="min-w-0 flex-1 truncate hover:underline"
                 >
-                  {project.name}
+                  {space.name}
                 </Link>
                 <ModeToggle
-                  label={`How ${project.name} uses ${current.filename}`}
-                  value={project.mode}
-                  onChange={(mode) => void setMode(current, project.id, mode)}
+                  label={`How ${space.name} uses ${current.filename}`}
+                  value={space.mode}
+                  onChange={(mode) => void setMode(current, space.id, mode)}
                 />
                 <button
                   type="button"
-                  onClick={() => void detach(current, project.id)}
-                  disabled={detaching === `${current.id}:${project.id}`}
-                  aria-label={`Detach from ${project.name}`}
+                  onClick={() => void detach(current, space.id)}
+                  disabled={detaching === `${current.id}:${space.id}`}
+                  aria-label={`Detach from ${space.name}`}
                   className={iconButtonClass('sm')}
                 >
                   <Icon path={ICONS.close} className="h-3.5 w-3.5" />
@@ -455,13 +453,13 @@ export default function ArtifactsIndex({
             </Link>
           </p>
         ) : null}
-        {canAttach(current, projects.length) ? (
+        {canAttach(current, spaces.length) ? (
           <button
             type="button"
             onClick={() => dispatch({ type: 'dialogOpened', dialog: 'attach' })}
             className="mt-2 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
           >
-            + Attach to a project…
+            + Attach to a space…
           </button>
         ) : null}
       </div>
@@ -567,7 +565,7 @@ export default function ArtifactsIndex({
       {bulk === 'add' && pickedItems.length > 0 ? (
         <BulkAddModal
           items={pickedItems}
-          projects={projects}
+          spaces={spaces}
           onDone={reload}
           onClose={() => dispatch({ type: 'bulkClosed' })}
         />
@@ -597,7 +595,7 @@ export default function ArtifactsIndex({
       {dialog === 'copy' && current ? (
         <CopyArtifactModal
           item={current}
-          projects={projects}
+          spaces={spaces}
           onDone={(artifactId) => reveal(artifactId)}
           onStarted={() => setTransferTick((tick) => tick + 1)}
           onClose={() => dispatch({ type: 'dialogClosed' })}
@@ -613,7 +611,7 @@ export default function ArtifactsIndex({
       {dialog === 'attach' && current ? (
         <AttachArtifactsPicker
           item={current}
-          projects={projects}
+          spaces={spaces}
           onDone={reload}
           onClose={() => dispatch({ type: 'dialogClosed' })}
         />
@@ -704,8 +702,8 @@ export default function ArtifactsIndex({
         <LibraryTabs current="/chat/artifacts" className="" />
         <p className="hidden shrink-0 text-sm text-gray-600 md:block dark:text-gray-400">
           Files you upload and files chats generate: manuals, design docs, style guides, reports.
-          Stored once, under you, outside every repository; a project holds one by reference, so the
-          same file serves any number of projects.
+          Stored once, under you, outside every repository; a space holds one by reference, so the
+          same file serves any number of spaces.
           {digests ? ' Search finds a file by its name or by what it is about.' : ''}
           {!uploads
             ? ' File storage is not set up for this organization, so nothing can be uploaded yet.'
@@ -736,17 +734,17 @@ export default function ArtifactsIndex({
             {tab('generated', 'Generated')}
             {tab('shared', 'Shared with me')}
           </div>
-          {projects.length > 0 ? (
+          {spaces.length > 0 ? (
             <select
-              value={filters.projectId ?? ''}
-              onChange={(event) => filter({ projectId: event.target.value || null })}
-              aria-label="Used in project"
+              value={filters.spaceId ?? ''}
+              onChange={(event) => filter({ spaceId: event.target.value || null })}
+              aria-label="Used in space"
               className={fieldClass('xs', true)}
             >
-              <option value="">Any project</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
+              <option value="">Any space</option>
+              {spaces.map((space) => (
+                <option key={space.id} value={space.id}>
+                  {space.name}
                 </option>
               ))}
             </select>
@@ -768,7 +766,7 @@ export default function ArtifactsIndex({
         {jobs.length > 0 ? (
           <ul aria-label="Bulk jobs" className="flex shrink-0 flex-col gap-2">
             {jobs.map((job) => {
-              const line = jobLine(job, projects);
+              const line = jobLine(job, spaces);
               return (
                 <li
                   key={job.id}
@@ -857,7 +855,7 @@ export default function ArtifactsIndex({
                     onClick={() => dispatch({ type: 'bulkOpened', bulk: 'add' })}
                     className={`${smallButton} disabled:opacity-40`}
                   >
-                    Add to project…
+                    Add to space…
                   </button>
                   <button
                     type="button"
@@ -907,11 +905,11 @@ export default function ArtifactsIndex({
               >
                 {items.map((item) => {
                   const status =
-                    rowJobStatus(item.id, jobs, projects) ??
+                    rowJobStatus(item.id, jobs, spaces) ??
                     (item.ocr ? 'OCR running' : statusFor(item.extractStatus, item.contentType));
                   const isSelected = item.id === selected;
                   const ticked = isPicked(state, item.id);
-                  const shownProjects = rowProjects(item.projects);
+                  const shownSpaces = rowSpaces(item.spaces);
                   // In select mode the whole row is the checkmark: a click
                   // ticks or unticks it and never opens the details.
                   const highlighted = selecting ? ticked : isSelected;
@@ -962,7 +960,7 @@ export default function ArtifactsIndex({
                             ) : null}
                           </span>
                           <span className="hidden min-w-0 max-w-[14rem] shrink-0 flex-wrap justify-end gap-1 md:flex">
-                            {item.projects.length === 0 ? (
+                            {item.spaces.length === 0 ? (
                               item.chat ? (
                                 <span
                                   className={`${badgeClass('neutral', 'outline')} inline-flex max-w-full items-center gap-1 truncate`}
@@ -975,18 +973,18 @@ export default function ArtifactsIndex({
                                 <span className="text-xs text-gray-400">Not attached</span>
                               )
                             ) : (
-                              shownProjects.named.map((project) => (
+                              shownSpaces.named.map((space) => (
                                 <span
-                                  key={project.id}
+                                  key={space.id}
                                   className={`${badgeClass('neutral', 'outline')} truncate`}
                                 >
-                                  {project.name}
+                                  {space.name}
                                 </span>
                               ))
                             )}
-                            {shownProjects.more > 0 ? (
+                            {shownSpaces.more > 0 ? (
                               <span className={badgeClass('neutral', 'outline')}>
-                                +{shownProjects.more}
+                                +{shownSpaces.more}
                               </span>
                             ) : null}
                           </span>

@@ -36,7 +36,7 @@ export function postgresUploads(db: () => Kysely<DB>): UploadStore {
           owner_subject: input.ownerSubject,
           artifact_id: input.artifactId,
           chat_id: input.chatId,
-          project_id: input.projectId,
+          space_id: input.spaceId,
           mode: input.mode,
           key_kind: input.keyKind,
           blob_key: input.blobKey,

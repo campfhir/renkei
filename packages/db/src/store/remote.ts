@@ -176,7 +176,7 @@ export interface StoreCaller {
   kind: 'user' | 'agent' | 'project' | 'system';
   /**
    * The subjects whose rows it may touch: the people, and the code
-   * project, it has been asked to work for (`sandboxes.subjects`).
+   * space, it has been asked to work for (`sandboxes.subjects`).
    */
   subjects: readonly string[];
 }
@@ -361,7 +361,7 @@ export const SANDBOX_STORE_POLICY: StorePolicy = {
     insertMissing: SYSTEM,
   },
   settings: { all: OPEN, get: OPEN },
-  codeProjects: { approvedSizes: subject(0) },
+  codeSpaces: { approvedSizes: subject(0) },
 };
 
 /** A call that is not allowed, is not this sandbox's, or names nothing the store has. */

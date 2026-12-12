@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Variables tab of a code project's Environments page: the variables
+ * The Variables tab of a code space's Environments page: the variables
  * its pipelines run with, on its host — Bitbucket Pipelines or GitHub
  * Actions. Two sets, each a card of rows: the repository's own, which
  * every branch's runs get, and the deployment environment's (the host's
@@ -13,7 +13,7 @@
  * `.env` file the person picks, or the bulk edit box (the set as `.env`
  * text: lines add and replace, a commented line removes): either is read
  * and parsed here in the browser, its rows land in the table to be looked
- * over and locked, and nothing is sent until Save — which goes to the project's
+ * over and locked, and nothing is sent until Save — which goes to the space's
  * variables route and from there to the host. No model takes part.
  *
  * What the editor decides — what a file adds, what Save sends, when it
@@ -58,7 +58,7 @@ interface VariableSet {
   error: string | null;
 }
 
-/** What GET /api/code/projects/[id]/variables answers. */
+/** What GET /api/code/spaces/[id]/variables answers. */
 interface VariablesData {
   host: 'bitbucket' | 'github';
   repository: VariableSet;
@@ -81,16 +81,16 @@ const STATE_PILL = {
 } as const;
 
 export default function VariablesEditor({
-  projectId,
+  spaceId,
   environment,
   ask = null,
 }: {
-  projectId: string;
-  /** The project's environment picked on the page. */
+  spaceId: string;
+  /** The space's environment picked on the page. */
   environment: string;
   ask?: VariableAsk | null;
 }) {
-  const url = `/api/code/projects/${projectId}/variables`;
+  const url = `/api/code/spaces/${spaceId}/variables`;
   const [data, setData] = useState<VariablesData | { error: string } | null>(null);
 
   const load = useCallback(async (): Promise<VariablesData | null> => {
@@ -176,7 +176,7 @@ function VariableSetCard({
   set: VariableSet;
   /** The host's name, when it has no deployment environment of this name yet. */
   missingOn?: string | null;
-  /** The project's environment whose set this is; null for the repository's. */
+  /** The space's environment whose set this is; null for the repository's. */
   environment: string | null;
   canEdit: boolean;
   ask: VariableAsk | null;

@@ -1,8 +1,8 @@
 /**
  * The lines every pipeline builder route starts with: the session and the
- * person's access to the code project (codeProjectContext), the host the
+ * person's access to the code space (codeSpaceContext), the host the
  * repository is on, and — for a save or a pull request — that the person
- * is an editor and the organization not read-only. Not codeProjectContext's
+ * is an editor and the organization not read-only. Not codeSpaceContext's
  * own `write` option: that gates on the sandbox worker, which the builder
  * never touches.
  */
@@ -13,14 +13,14 @@ import type { Host } from '@renkei/ci-blocks';
 import { getOrgSettings } from '@renkei/settings';
 import { jsonError } from '@/lib/chat/route-support';
 import { grantScopes } from '@/lib/code/access';
-import { codeProjectContext } from '@/lib/code/route-access';
+import { codeSpaceContext } from '@/lib/code/route-access';
 import { getOrigin } from '@/lib/get-origin';
 import { environmentOfBranch } from './environment-rules';
-import { projectEnvironments } from './environments';
-import { hostOf, onBranch, type CodeRepoProject } from './pipeline-builder';
+import { spaceEnvironments } from './environments';
+import { hostOf, onBranch, type CodeRepoSpace } from './pipeline-builder';
 
 export interface BuilderContext {
-  project: CodeRepoProject;
+  space: CodeRepoSpace;
   subject: string;
   origin: string;
   host: Host;
@@ -31,14 +31,14 @@ export interface BuilderContext {
 
 export async function builderContext(
   request: NextRequest,
-  projectId: string,
+  spaceId: string,
   options: { write?: boolean } = {}
 ): Promise<{ ok: true; context: BuilderContext } | { ok: false; response: NextResponse }> {
-  const ready = await codeProjectContext(request, projectId);
+  const ready = await codeSpaceContext(request, spaceId);
   if (!ready.ok) return ready;
-  const { session, access, project } = ready.context;
-  const host = project.repo ? hostOf(project.repo.provider) : null;
-  if (!project.repo || !host) {
+  const { session, access, space } = ready.context;
+  const host = space.repo ? hostOf(space.repo.provider) : null;
+  if (!space.repo || !host) {
     return {
       ok: false,
       response: jsonError(409, 'host', 'Only a Bitbucket or GitHub repository has a pipeline.'),
@@ -49,7 +49,7 @@ export async function builderContext(
     if (!canEdit) {
       return {
         ok: false,
-        response: jsonError(403, 'read-only', 'Only editors can change this project’s pipeline.'),
+        response: jsonError(403, 'read-only', 'Only editors can change this space’s pipeline.'),
       };
     }
     const settings = await getOrgSettings();
@@ -64,18 +64,18 @@ export async function builderContext(
   return {
     ok: true,
     context: {
-      project: { ...project, repo: project.repo },
+      space: { ...space, repo: space.repo },
       subject: session.subject,
       origin: origin.ok ? origin.val : '',
       host,
       canEdit,
-      scopes: options.write ? await grantScopes(session.subject, project.repo.provider) : null,
+      scopes: options.write ? await grantScopes(session.subject, space.repo.provider) : null,
     },
   };
 }
 
 export interface BranchContext extends BuilderContext {
-  /** The branch asked about; `project.repo.branch` is it too. */
+  /** The branch asked about; `space.repo.branch` is it too. */
   branch: string;
   /** The environment the branch is assigned to. */
   environment: string;
@@ -90,15 +90,15 @@ export function branchAsked(request: NextRequest): string | null {
 
 /**
  * builderContext for a route about one branch's pipeline: the branch is
- * named in the query and must be assigned to one of the project's
+ * named in the query and must be assigned to one of the space's
  * environments, since the environment is what its pipeline deploys.
  */
 export async function branchContext(
   request: NextRequest,
-  projectId: string,
+  spaceId: string,
   options: { write?: boolean } = {}
 ): Promise<{ ok: true; context: BranchContext } | { ok: false; response: NextResponse }> {
-  const found = await builderContext(request, projectId, options);
+  const found = await builderContext(request, spaceId, options);
   if (!found.ok) return found;
   const branch = branchAsked(request);
   if (!branch) {
@@ -107,14 +107,14 @@ export async function branchContext(
       response: jsonError(400, 'branch', 'Name the branch whose pipeline this is.'),
     };
   }
-  const environment = environmentOfBranch(await projectEnvironments(projectId), branch);
+  const environment = environmentOfBranch(await spaceEnvironments(spaceId), branch);
   if (!environment) {
     return {
       ok: false,
       response: jsonError(
         409,
         'unassigned',
-        `${branch} is not assigned to an environment; assign it on the project’s Environments page first.`
+        `${branch} is not assigned to an environment; assign it on the space’s Environments page first.`
       ),
     };
   }
@@ -122,7 +122,7 @@ export async function branchContext(
     ok: true,
     context: {
       ...found.context,
-      project: onBranch(found.context.project, branch),
+      space: onBranch(found.context.space, branch),
       branch,
       environment: environment.name,
       production: environment.production,

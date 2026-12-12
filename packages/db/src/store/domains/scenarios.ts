@@ -40,13 +40,13 @@ import { mailReviewScenarios } from './mail-review/scenarios';
 import { resourceGrantScenarios } from './resource-grants/scenarios';
 import { chatScenarios } from './chats/scenarios';
 import { chatThreadScenarios } from './chat-threads/scenarios';
-import { chatProjectScenarios } from './chat-projects/scenarios';
+import { spaceScenarios } from './spaces/scenarios';
 import { promptLibraryScenarios } from './prompt-libraries/scenarios';
 import { userMemoryScenarios } from './user-memory/scenarios';
 import { chatTaskScenarios } from './chat-tasks/scenarios';
 import { chatAgentScenarios } from './chat-agents/scenarios';
 import { artifactScenarios } from './artifacts/scenarios';
-import { codeProjectScenarios } from './code-projects/scenarios';
+import { codeSpaceScenarios } from './code-spaces/scenarios';
 import { codeTemplateScenarios } from './code-templates/scenarios';
 import { ciBlockScenarios } from './ci-blocks/scenarios';
 import { ciDeploymentScenarios } from './ci-deployments/scenarios';
@@ -151,13 +151,13 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...resourceGrantScenarios,
   ...chatScenarios,
   ...chatThreadScenarios,
-  ...chatProjectScenarios,
+  ...spaceScenarios,
   ...promptLibraryScenarios,
   ...userMemoryScenarios,
   ...chatTaskScenarios,
   ...chatAgentScenarios,
   ...artifactScenarios,
-  ...codeProjectScenarios,
+  ...codeSpaceScenarios,
   ...codeTemplateScenarios,
   ...ciBlockScenarios,
   ...ciDeploymentScenarios,

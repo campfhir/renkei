@@ -1,6 +1,6 @@
 /**
  * Artifacts — the files people upload and their chats produce — and the
- * projects that hold them (artifact_references), as the chat and the
+ * spaces that hold them (artifact_references), as the chat and the
  * library read them (migrations 163, 164, 167). The extracted text comes
  * back only through `getText`, sealed as stored; who may see a row is
  * apps/web/lib/chat/artifact-access.ts's decision.
@@ -30,8 +30,8 @@ export interface ArtifactRecord {
   updatedAt: Date;
 }
 
-/** An artifact as one project holds it. */
-export interface ProjectArtifactRecord extends ArtifactRecord {
+/** An artifact as one space holds it. */
+export interface SpaceArtifactRecord extends ArtifactRecord {
   referenceId: string;
   mode: string;
   addedBy: string;
@@ -41,13 +41,13 @@ export type LibraryShowFilter = 'all' | 'uploaded' | 'generated' | 'shared';
 
 /**
  * Which rows of a person's library a page shows: theirs and the ones
- * shared with them (`sharedIds`), narrowed by kind, project and words.
+ * shared with them (`sharedIds`), narrowed by kind, space and words.
  */
 export interface LibraryFilter {
   viewerSubject: string;
   sharedIds: string[];
   show: LibraryShowFilter;
-  projectId: string | null;
+  spaceId: string | null;
   /**
    * The search as typed, matched against the digest with Postgres's
    * websearch_to_tsquery('english'); empty when `terms` is empty.
@@ -127,29 +127,29 @@ export interface ArtifactStore {
   /** The length of each one's extracted text (0 without), by id ascending. */
   textLengths(artifactIds: string[]): Promise<{ id: string; chars: number }[]>;
   /**
-   * The text length of each artifact the project holds in `always` mode,
+   * The text length of each artifact the space holds in `always` mode,
    * `exceptId` left out, by artifact id.
    */
   alwaysTextLengths(
-    projectId: string,
+    spaceId: string,
     exceptId: string | null
   ): Promise<{ id: string; chars: number }[]>;
-  /** The artifacts one project holds, in the order they were attached (ties by reference id). */
-  listForProject(projectId: string): Promise<ProjectArtifactRecord[]>;
-  getForProject(projectId: string, artifactId: string): Promise<ProjectArtifactRecord | null>;
-  /** The projects holding one artifact, in the order it was attached (ties by reference id). */
+  /** The artifacts one space holds, in the order they were attached (ties by reference id). */
+  listForSpace(spaceId: string): Promise<SpaceArtifactRecord[]>;
+  getForSpace(spaceId: string, artifactId: string): Promise<SpaceArtifactRecord | null>;
+  /** The spaces holding one artifact, in the order it was attached (ties by reference id). */
   listReferences(
     artifactId: string
-  ): Promise<{ referenceId: string; projectId: string; mode: string; addedBy: string }[]>;
-  /** How many projects hold each of these, for the ones held anywhere, by artifact id. */
+  ): Promise<{ referenceId: string; spaceId: string; mode: string; addedBy: string }[]>;
+  /** How many spaces hold each of these, for the ones held anywhere, by artifact id. */
   referenceCounts(artifactIds: string[]): Promise<{ artifactId: string; count: number }[]>;
   /**
-   * Every project holding each of these artifacts, with the project's
+   * Every space holding each of these artifacts, with the space's
    * name and kind, in the order attached (ties by reference id).
    */
-  projectsUsing(
+  spacesUsing(
     artifactIds: string[]
-  ): Promise<{ artifactId: string; mode: string; projectId: string; name: string; kind: string }[]>;
+  ): Promise<{ artifactId: string; mode: string; spaceId: string; name: string; kind: string }[]>;
   /** A person's own files, newest first (ties by id). */
   listOwned(ownerSubject: string): Promise<ArtifactRecord[]>;
   /** Timings of the latest finished OCR runs org-wide (newest finish first, ties by id). */
@@ -232,27 +232,23 @@ export interface ArtifactStore {
   claimOcr(artifactId: string, now: Date, staleBefore: Date): Promise<boolean>;
 
   /**
-   * Attaches an artifact to a project, or — already attached — sets the
+   * Attaches an artifact to a space, or — already attached — sets the
    * mode, keeping the row. Returns the reference's id.
    */
   addReference(input: {
     artifactId: string;
-    projectId: string;
+    spaceId: string;
     mode: string;
     addedBy: string;
   }): Promise<string>;
-  /** False when the project does not hold the artifact. */
-  setReferenceMode(input: {
-    artifactId: string;
-    projectId: string;
-    mode: string;
-  }): Promise<boolean>;
-  /** Detaches; false when the project did not hold it. */
-  removeReference(input: { artifactId: string; projectId: string }): Promise<boolean>;
+  /** False when the space does not hold the artifact. */
+  setReferenceMode(input: { artifactId: string; spaceId: string; mode: string }): Promise<boolean>;
+  /** Detaches; false when the space did not hold it. */
+  removeReference(input: { artifactId: string; spaceId: string }): Promise<boolean>;
   /** The stored objects of every attachment in these chats, by id; an empty list reads none. */
   listBlobsInChats(chatIds: readonly string[]): Promise<ArtifactBlobRecord[]>;
   /**
-   * The artifacts in these chats that must outlive them, by id: a project
+   * The artifacts in these chats that must outlive them, by id: a space
    * holds one, a person is shared it, or someone other than the chat's
    * owner owns it. An empty list reads none.
    */

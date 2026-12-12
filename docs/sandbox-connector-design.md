@@ -268,7 +268,7 @@ org agents get `sandbox_generate_image` (below). How the chat's behaves:
   in KB/MB/GB, tokens), and the org page ranks who has the most. The tokens
   are a surface of their own — an Images row in "Tokens by surface", included
   in the org headline total — and a pink **Images segment in the Tokens chart**
-  beside chat, chat projects, code projects and agents, by the hour for a
+  beside chat, chat spaces, code spaces and agents, by the hour for a
   one-day window and by the day, week or month otherwise; its tooltip adds how
   many pictures and how many bytes. (There is no separate Images chart or
   switch. A model that bills no tokens, like FLUX, draws no segment, though its

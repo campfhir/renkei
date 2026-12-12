@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The Commits card on a code project's page: the newest commit on the
- * project's branch, with its own scrolling Commits page a click away.
+ * The Commits card on a code space's page: the newest commit on the
+ * space's branch, with its own scrolling Commits page a click away.
  * Read once on open, with the person's own grant on whichever host the
  * repository is on (repo-host.ts) — on no usable token or an API
  * failure, the card stays and shows the reason (pulls-summary.tsx's own
@@ -21,11 +21,11 @@ const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800
 
 export default function CommitsSummary({
   href,
-  projectId,
+  spaceId,
 }: {
-  /** The project's Commits page. */
+  /** The space's Commits page. */
   href: string;
-  projectId: string;
+  spaceId: string;
 }) {
   const [mostRecent, setMostRecent] = useState<HostCommit | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export default function CommitsSummary({
     let cancelled = false;
     void (async () => {
       const result = await getJson<{ mostRecent: HostCommit | null }>(
-        `/api/code/projects/${projectId}/commits?view=summary`
+        `/api/code/spaces/${spaceId}/commits?view=summary`
       );
       if (cancelled) return;
       if (result.data) setMostRecent(result.data.mostRecent);
@@ -43,7 +43,7 @@ export default function CommitsSummary({
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [spaceId]);
 
   return (
     <section className={sectionClass} aria-busy={mostRecent === undefined && !error}>
@@ -58,7 +58,7 @@ export default function CommitsSummary({
             <Icon path={ICONS.arrowRight} className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="text-xs text-gray-500">The most recent commit on the project's branch.</p>
+        <p className="text-xs text-gray-500">The most recent commit on the space's branch.</p>
       </div>
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">

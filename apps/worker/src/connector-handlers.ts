@@ -109,7 +109,7 @@ export function registerConnectorHandlers(): void {
   registerHandler('domain', 'job.completed', dispatch);
   // A deployment reported, or a deployed application's health changed
   // (enqueued by the web app, and by the deployment-health sweep when an
-  // application goes quiet): tell the project's people and wake their agents.
+  // application goes quiet): tell the space's people and wake their agents.
   const deployments = createDeploymentsChangeHandler();
   registerHandler(DEPLOYMENTS_SOURCE, DEPLOYMENT_CHANGED, deployments);
   registerHandler(DEPLOYMENTS_SOURCE, HEALTH_CHANGED, deployments);

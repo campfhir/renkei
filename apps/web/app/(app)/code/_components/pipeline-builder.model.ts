@@ -2,7 +2,7 @@
  * The pipeline builder (pipeline-builder.tsx): one branch's pipeline as
  * rows of the organization's blocks — the pull-request checks, then the
  * steps that deploy the environment the branch is assigned to — the file
- * it writes onto that branch for the project's host, the checks before it
+ * it writes onto that branch for the space's host, the checks before it
  * runs, and what Save and "Open a pull request" send. Which environment a
  * branch deploys is the Environments page's (environments-page.model.ts),
  * not the builder's. Tested in pipeline-builder.model.test.ts.
@@ -16,7 +16,7 @@
 import {
   BLOCK_KINDS,
   HOST_LABEL,
-  MAX_PROJECT_BLOCKS,
+  MAX_SPACE_BLOCKS,
   blockOfStep,
   partName,
   pipelineChecks,
@@ -36,7 +36,7 @@ import {
   type ReportTo,
 } from '@renkei/ci-blocks';
 
-/** What GET /api/code/projects/[id]/pipeline-builder?branch= answers. */
+/** What GET /api/code/spaces/[id]/pipeline-builder?branch= answers. */
 export interface BuilderData {
   host: Host;
   file: string;
@@ -53,7 +53,7 @@ export interface BuilderData {
   /** Where each deploy step reports to; null writes no reports. */
   report: ReportTo | null;
   canEdit: boolean;
-  project: { name: string; repo: string; branch: string };
+  space: { name: string; repo: string; branch: string };
   /** The pipeline files on the branch that the builder did not write, by name. */
   handwritten?: string[];
 }
@@ -101,9 +101,9 @@ export type BuilderAction =
   | { type: 'openPicker'; part: Part }
   | { type: 'closePicker' }
   | { type: 'addStep'; part: Part; block: string }
-  /** A step of the project's own, written here: a block kept with this pipeline, opened to be filled in. */
+  /** A step of the space's own, written here: a block kept with this pipeline, opened to be filled in. */
   | { type: 'addCustomStep'; part: Part }
-  /** A change to one of the project's own blocks, as its step's editor makes it. */
+  /** A change to one of the space's own blocks, as its step's editor makes it. */
   | { type: 'editOwnBlock'; key: string; patch: OwnBlockPatch }
   | { type: 'removeStep'; step: StepRef }
   | { type: 'moveStep'; step: StepRef; by: -1 | 1 }
@@ -150,7 +150,7 @@ export const initialBuilder: BuilderState = {
 
 // ——— editing the spec ———
 
-/** The block to add for a key: the project's own, else the organization's latest. */
+/** The block to add for a key: the space's own, else the organization's latest. */
 function latestOf(
   data: BuilderData,
   key: string,
@@ -163,7 +163,7 @@ function latestOf(
       name: own.name,
       version: own.version,
       definition: own.definition,
-      project: true,
+      space: true,
     };
   return data.blocks.filter((b) => b.key === key).sort((a, b) => b.version - a.version)[0] ?? null;
 }
@@ -206,7 +206,7 @@ function defaultTarget(data: BuilderData): string | undefined {
   )?.name;
 }
 
-/** A key and name no block of the project or the organization has: `custom-step`, then `custom-step-2`. */
+/** A key and name no block of the space or the organization has: `custom-step`, then `custom-step-2`. */
 function customIdentity(data: BuilderData, spec: PipelineSpec): { key: string; name: string } {
   const taken = new Set([...(spec.blocks ?? []), ...data.blocks].map((b) => b.key));
   let n = 1;
@@ -216,7 +216,7 @@ function customIdentity(data: BuilderData, spec: PipelineSpec): { key: string; n
     : { key: `custom-step-${n}`, name: `Custom step ${n}` };
 }
 
-/** One of the project's own block definitions with a patch from its editor applied. */
+/** One of the space's own block definitions with a patch from its editor applied. */
 function patched(definition: BlockDefinition, patch: OwnBlockPatch): BlockDefinition {
   let runsOn = definition.runsOn;
   if (patch.runsOn === 'target') runsOn = { type: 'target' };
@@ -308,11 +308,11 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
       if (!data || !spec) return state;
       const steps = stepsOf(spec, action.part);
       if (!steps) return state;
-      if ((spec.blocks ?? []).length >= MAX_PROJECT_BLOCKS) {
+      if ((spec.blocks ?? []).length >= MAX_SPACE_BLOCKS) {
         return {
           ...state,
           picking: null,
-          error: `A pipeline keeps at most ${MAX_PROJECT_BLOCKS} blocks of its own; nothing was added. Change one of them, or make one reusable and use it from the organization’s blocks.`,
+          error: `A pipeline keeps at most ${MAX_SPACE_BLOCKS} blocks of its own; nothing was added. Change one of them, or make one reusable and use it from the organization’s blocks.`,
         };
       }
       const { key, name } = customIdentity(data, spec);
@@ -479,7 +479,7 @@ export function pullRequestNotice(updated: boolean): string {
  */
 function onItsBranch(spec: PipelineSpec, data: BuilderData | null): PipelineSpec {
   if (!data) return spec;
-  const branch = data.project.branch;
+  const branch = data.space.branch;
   const steps =
     (
       spec.environments.find((e) => e.branch === branch) ??
@@ -493,7 +493,7 @@ function organizationBlock(data: BuilderData) {
     data.blocks.find((b) => b.key === key && b.version === version) ?? null;
 }
 
-/** For the renderer and the checks, which find the project's own blocks in the spec themselves. */
+/** For the renderer and the checks, which find the space's own blocks in the spec themselves. */
 function context(data: BuilderData) {
   return {
     host: data.host,
@@ -530,7 +530,7 @@ export function checks(state: BuilderState): PipelineCheck[] {
  */
 export function variableLinks(
   check: PipelineCheck,
-  at: { projectId: string; environment: string; branch: string }
+  at: { spaceId: string; environment: string; branch: string }
 ): { label: string; href: string }[] {
   const variable = check.variable;
   if (check.fix !== 'variables' || !variable) return [];
@@ -546,7 +546,7 @@ export function variableLinks(
     return {
       label:
         variable.missingIn.length === 1 ? 'Set it' : `Set for ${environment ?? 'the repository'}`,
-      href: `/code/${at.projectId}/environments?${query.toString()}`,
+      href: `/code/${at.spaceId}/environments?${query.toString()}`,
     };
   });
 }
@@ -566,7 +566,7 @@ export function canOpenPullRequest(state: BuilderState): boolean {
 
 /** Under the button: what still needs doing before the pipeline can run. */
 export function pullRequestNote(state: BuilderState): string {
-  if (!state.data?.canEdit) return 'Only the project’s editors change its pipeline.';
+  if (!state.data?.canEdit) return 'Only the space’s editors change its pipeline.';
   const file = fileText(state);
   if (file && !file.ok) return 'Fill in what the checks mark as needing fixing first.';
   const failing = checks(state).filter((c) => c.state === 'fail').length;
@@ -588,7 +588,7 @@ export interface StepCard {
   target: string | null;
   /** True when the block is not among the organization's any more. */
   missing: boolean;
-  /** A block of the project's own (the assistant wrote it). */
+  /** A block of the space's own (the assistant wrote it). */
   own: boolean;
   /** The newer published version, when there is one. */
   newer: number | null;
@@ -626,7 +626,7 @@ function stepCard(
         ? values.join(' · ')
         : 'No inputs'
       : `The organization has no ${step.block} v${step.version}.`,
-    own: Boolean(block?.project),
+    own: Boolean(block?.space),
     target: block?.definition.runsOn.type === 'target' ? (step.target ?? null) : null,
     missing: !block,
     newer: latest && latest.version > step.version ? latest.version : null,
@@ -669,7 +669,7 @@ export function blockChoices(
     (key) => !own.some((b) => b.key === key)
   );
   const fits = (kind: BlockKind) => part !== null || kind !== 'deploy';
-  // The project's own first, then the organization's, each by name.
+  // The space's own first, then the organization's, each by name.
   return [
     ...own
       .filter((b) => fits(b.definition.kind))
@@ -705,7 +705,7 @@ export interface OwnBlockCard {
   usedIn: string[];
 }
 
-/** The blocks the project keeps of its own, with where each is used. */
+/** The blocks the space keeps of its own, with where each is used. */
 export function ownBlocks(state: BuilderState): OwnBlockCard[] {
   const spec = state.spec;
   if (!spec?.blocks) return [];
@@ -745,7 +745,7 @@ export interface StepEditor {
   canMoveBack: boolean;
   canMoveOn: boolean;
   newer: number | null;
-  /** The block itself, for one of the project's own: changed here, in every step that uses it. Null for an organization block. */
+  /** The block itself, for one of the space's own: changed here, in every step that uses it. Null for an organization block. */
   own: OwnBlockEditor | null;
 }
 
@@ -810,7 +810,7 @@ export function stepEditor(state: BuilderState): StepEditor | null {
     canMoveBack: selected.index > 0,
     canMoveOn: selected.index < steps.length - 1,
     newer: latest && latest.version > step.version ? latest.version : null,
-    own: block.project ? ownBlockEditor(spec, block) : null,
+    own: block.space ? ownBlockEditor(spec, block) : null,
   };
 }
 

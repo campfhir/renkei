@@ -15,7 +15,7 @@ describe('high-risk lists', () => {
     expect(isHighRisk(DEFAULT_HIGH_RISK_PREFS, 'agents', 'outlook_send_mail', LOCKED)).toBe(true);
   });
 
-  it("for code projects, everything is high risk but the checkout's, the sandbox's and the chat's own tools", () => {
+  it("for code spaces, everything is high risk but the checkout's, the sandbox's and the chat's own tools", () => {
     for (const work of [
       'code_git_commit',
       'code_git_push',

@@ -1,7 +1,7 @@
 /**
- * code_salesforce_pull: how a chat in a code project brings what a
+ * code_salesforce_pull: how a chat in a code space brings what a
  * Salesforce org holds into the repository, as source — the first half of
- * "changes to Salesforce go through the project's pipeline"
+ * "changes to Salesforce go through the space's pipeline"
  * (docs/salesforce-ci-design.md). A local tool bound to ONE checkout, like
  * the rest of the code_* set (tools.ts).
  *
@@ -75,10 +75,10 @@ export const SALESFORCE_PULL_TIMEOUT_MS = RETRIEVE_WAIT_MS + CONVERT_TIMEOUT_MS 
 const ZIP_PATH = '.renkei-salesforce-pull.zip';
 
 /**
- * Unpacks the zip outside the checkout, converts it into the project's
+ * Unpacks the zip outside the checkout, converts it into the space's
  * default package directory, and leaves neither the zip nor the unpacked
  * copy behind however it ends. A repository that is not a Salesforce DX
- * project yet becomes one, and a package directory the project names but
+ * space yet becomes one, and a package directory the space names but
  * does not have yet is made.
  */
 const CONVERT = [
@@ -90,7 +90,7 @@ const CONVERT = [
   'export SHELL=/bin/sh',
   `zip=${ZIP_PATH}`,
   // Unpacked outside the checkout, and not under a dot directory: once a
-  // project has a .forceignore the CLI also ignores every dot path beneath
+  // space has a .forceignore the CLI also ignores every dot path beneath
   // it, and a copy unpacked there converts to nothing.
   'dir=$(mktemp -d)',
   'trap \'rm -rf "$zip" "$dir"\' EXIT',
@@ -110,7 +110,7 @@ const CONVERT = [
     "\"' '}' > sfdx-project.json",
   "  echo 'Started a Salesforce DX project here: sfdx-project.json and force-app/.'",
   'fi',
-  // The CLI refuses a project whose package directory is not there yet, as in
+  // The CLI refuses a space whose package directory is not there yet, as in
   // one that has only its sfdx-project.json. A file it cannot read is the
   // CLI's to report, in its own words.
   'node -e \'for (const d of JSON.parse(require("fs").readFileSync("sfdx-project.json", "utf8")).packageDirectories || []) if (typeof d.path === "string" && d.path) console.log(d.path)\' 2>/dev/null | while IFS= read -r package_dir; do',
@@ -225,7 +225,7 @@ async function retrieve(
 /**
  * Whether the person has connected a Salesforce Admin connector the
  * organization still has: what puts the code_salesforce_* tools in a code
- * project's turn (turn.ts). Anything that cannot be read is a no.
+ * space's turn (turn.ts). Anything that cannot be read is a no.
  */
 export async function hasSalesforceAdminConnection(subject: string): Promise<boolean> {
   try {
@@ -259,7 +259,7 @@ export function salesforcePullTools(deps: SalesforcePullDeps): LocalTool[] {
       def: {
         name: SALESFORCE_PULL_TOOL,
         description:
-          'Pull metadata from one of the organization’s Salesforce orgs into this checkout as Salesforce DX source (under the project’s package directory, force-app by default), using your Salesforce Admin connection: custom objects and fields, layouts, Apex classes and triggers, Lightning web components, permission sets, reports, and any other metadata type by its Metadata API name. It only reads the org and writes files here, uncommitted; look at what changed, commit it on your branch and open a pull request. Use it to bring an existing org into the repository, or to bring in what someone changed in the org by hand. Changes go to an org only through the project’s pipeline, never from here.',
+          'Pull metadata from one of the organization’s Salesforce orgs into this checkout as Salesforce DX source (under the space’s package directory, force-app by default), using your Salesforce Admin connection: custom objects and fields, layouts, Apex classes and triggers, Lightning web components, permission sets, reports, and any other metadata type by its Metadata API name. It only reads the org and writes files here, uncommitted; look at what changed, commit it on your branch and open a pull request. Use it to bring an existing org into the repository, or to bring in what someone changed in the org by hand. Changes go to an org only through the space’s pipeline, never from here.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -351,7 +351,7 @@ export function salesforcePullTools(deps: SalesforcePullDeps): LocalTool[] {
           targetKind: 'code_project',
           targetLabel: deps.repoFullName,
           details: {
-            projectId: context.projectId,
+            spaceId: context.spaceId,
             repository: deps.repoFullName,
             org: access.connector,
             orgName: access.connectorName,
@@ -372,7 +372,7 @@ export function salesforcePullTools(deps: SalesforcePullDeps): LocalTool[] {
             '',
             output,
             '',
-            'Nothing is committed. Read what changed, commit it on your branch, and open a pull request; the org changes only when the project’s pipeline deploys a merge.',
+            'Nothing is committed. Read what changed, commit it on your branch, and open a pull request; the org changes only when the space’s pipeline deploys a merge.',
           ].join('\n')
         );
       },

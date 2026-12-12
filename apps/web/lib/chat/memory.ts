@@ -1,5 +1,5 @@
 /**
- * Project memory — what a project's chats carry between conversations,
+ * Space memory — what a space's chats carry between conversations,
  * shaped exactly like agent memory (packages/agents/src/memory.ts):
  * append-only entries plus one rolling summary, rendered into the prompt
  * under a fixed character budget, newest entries winning the leftover.
@@ -12,13 +12,13 @@ import { getDataStore } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
 import { openText, sealText, type ContentCipher } from './content-crypto';
 
-export const PROJECT_MEMORY_ENTRY_MAX_CHARS = 500;
-export const PROJECT_MEMORY_SUMMARY_MAX_CHARS = 3_000;
-export const PROJECT_MEMORY_INJECT_MAX_CHARS = 4_000;
-export const PROJECT_MEMORY_INJECT_MAX_ENTRIES = 40;
-export const PROJECT_MEMORY_HARD_CAP = 300;
+export const SPACE_MEMORY_ENTRY_MAX_CHARS = 500;
+export const SPACE_MEMORY_SUMMARY_MAX_CHARS = 3_000;
+export const SPACE_MEMORY_INJECT_MAX_CHARS = 4_000;
+export const SPACE_MEMORY_INJECT_MAX_ENTRIES = 40;
+export const SPACE_MEMORY_HARD_CAP = 300;
 
-export interface ProjectMemoryEntry {
+export interface SpaceMemoryEntry {
   id: string;
   content: string;
   authorSubject: string | null;
@@ -26,32 +26,32 @@ export interface ProjectMemoryEntry {
   createdAt: Date;
 }
 
-export interface ProjectMemory {
+export interface SpaceMemory {
   summary: string | null;
   /** Newest first. */
-  entries: ProjectMemoryEntry[];
+  entries: SpaceMemoryEntry[];
 }
 
 function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-export async function readProjectMemory(
-  projectId: string,
+export async function readSpaceMemory(
+  spaceId: string,
   cipher: ContentCipher,
   options: { maxEntries?: number } = {}
-): Promise<ProjectMemory> {
-  if (!isUuid(projectId)) return { summary: null, entries: [] };
-  const rows = await getDataStore().chatProjects.listMemory(
-    projectId,
-    (options.maxEntries ?? PROJECT_MEMORY_INJECT_MAX_ENTRIES) + 1
+): Promise<SpaceMemory> {
+  if (!isUuid(spaceId)) return { summary: null, entries: [] };
+  const rows = await getDataStore().spaces.listMemory(
+    spaceId,
+    (options.maxEntries ?? SPACE_MEMORY_INJECT_MAX_ENTRIES) + 1
   );
   const summary = rows.find((row) => row.kind === 'summary');
   return {
     summary: summary ? openText(summary.content, cipher) : null,
     entries: rows
       .filter((row) => row.kind === 'entry')
-      .slice(0, options.maxEntries ?? PROJECT_MEMORY_INJECT_MAX_ENTRIES)
+      .slice(0, options.maxEntries ?? SPACE_MEMORY_INJECT_MAX_ENTRIES)
       .map((row) => ({
         id: row.id,
         content: openText(row.content, cipher),
@@ -62,18 +62,18 @@ export async function readProjectMemory(
   };
 }
 
-export function renderProjectMemory(memory: ProjectMemory): string | null {
+export function renderSpaceMemory(memory: SpaceMemory): string | null {
   const lines: string[] = [];
   let spent = 0;
   if (memory.summary) {
-    const summary = clip(memory.summary, PROJECT_MEMORY_SUMMARY_MAX_CHARS);
+    const summary = clip(memory.summary, SPACE_MEMORY_SUMMARY_MAX_CHARS);
     lines.push(summary);
     spent += summary.length + 1;
   }
   const kept: string[] = [];
   for (const entry of memory.entries) {
     const line = `- [${entry.createdAt.toISOString().slice(0, 16).replace('T', ' ')}] ${entry.content}`;
-    if (spent + line.length + 1 > PROJECT_MEMORY_INJECT_MAX_CHARS) break;
+    if (spent + line.length + 1 > SPACE_MEMORY_INJECT_MAX_CHARS) break;
     kept.push(line);
     spent += line.length + 1;
   }
@@ -81,38 +81,38 @@ export function renderProjectMemory(memory: ProjectMemory): string | null {
   return lines.length > 0 ? lines.join('\n') : null;
 }
 
-export async function appendProjectMemory(input: {
-  projectId: string;
+export async function appendSpaceMemory(input: {
+  spaceId: string;
   content: string;
   authorSubject: string;
   chatId: string | null;
-  /** The project's cipher (access.ts's ProjectAccess, or LocalToolContext.projectCipher). */
+  /** The space's cipher (access.ts's SpaceAccess, or LocalToolContext.spaceCipher). */
   cipher: ContentCipher;
 }): Promise<string | null> {
-  const content = clip(input.content.trim(), PROJECT_MEMORY_ENTRY_MAX_CHARS);
+  const content = clip(input.content.trim(), SPACE_MEMORY_ENTRY_MAX_CHARS);
   if (!content) return null;
   const sealed = sealText(content, input.cipher);
   if (!sealed.ok) return null;
-  // A hard cap keeps a busy project from growing without bound; the oldest
+  // A hard cap keeps a busy space from growing without bound; the oldest
   // entries go first.
-  return getDataStore().chatProjects.appendMemory({
-    projectId: input.projectId,
+  return getDataStore().spaces.appendMemory({
+    spaceId: input.spaceId,
     content: sealed.val,
     authorSubject: input.authorSubject,
     chatId: input.chatId,
-    keep: PROJECT_MEMORY_HARD_CAP,
+    keep: SPACE_MEMORY_HARD_CAP,
   });
 }
 
-export async function forgetProjectMemory(
-  projectId: string,
+export async function forgetSpaceMemory(
+  spaceId: string,
   target: { kind: 'all' } | { kind: 'entries'; ids: string[] }
 ): Promise<number> {
-  if (!isUuid(projectId)) return 0;
+  if (!isUuid(spaceId)) return 0;
   if (target.kind === 'entries') {
     const ids = target.ids.filter(isUuid);
     if (ids.length === 0) return 0;
-    return getDataStore().chatProjects.forgetMemory(projectId, { kind: 'entries', ids });
+    return getDataStore().spaces.forgetMemory(spaceId, { kind: 'entries', ids });
   }
-  return getDataStore().chatProjects.forgetMemory(projectId, target);
+  return getDataStore().spaces.forgetMemory(spaceId, target);
 }

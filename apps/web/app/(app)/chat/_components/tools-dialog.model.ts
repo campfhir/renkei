@@ -1,15 +1,15 @@
 /**
- * The Tools dialog (tools-dialog.tsx): which connectors a chat, a project
- * or a new code project may use. The dialog loads the person's catalog
+ * The Tools dialog (tools-dialog.tsx): which connectors a chat, a space
+ * or a new code space may use. The dialog loads the person's catalog
  * and their saved defaults, makes the calls and dispatches what the
  * person did and what the server answered; what it decides from that is
  * here, and tested in tools-dialog.model.test.ts:
  *
  * - which boxes are checked when nothing is chosen — the chain the server
  *   follows (tool-config.ts's effectiveToolConfig): the chat's own list,
- *   else its project's toolset, else the person's default for this kind,
+ *   else its space's toolset, else the person's default for this kind,
  *   else the built-in set (core for a chat, the code default for code);
- *   connectors the project requires (`locked`) are always checked;
+ *   connectors the space requires (`locked`) are always checked;
  * - what a toggle hands the caller (the whole list, sorted) and what
  *   "Save as my default" sends;
  * - what the search shows, and which required connectors are missing;
@@ -35,15 +35,15 @@ export function optionLabel(option: Pick<ConnectorOption, 'key' | 'label'>): str
 
 /** What the dialog is given by the page that holds it. */
 export interface ToolsDialogProps {
-  /** The chat's (or project's) own list; null = nothing chosen. */
+  /** The chat's (or space's) own list; null = nothing chosen. */
   selected: string[] | null;
-  context: 'chat' | 'project';
+  context: 'chat' | 'space';
   kind: 'chat' | 'code';
   /** Offer the personal-default actions whatever the context. */
   saveDefault?: boolean;
-  /** The chat's project's toolset; null outside a project or when it has none. */
-  projectDefault: string[] | null;
-  /** Connectors always on here (a code project's code hosts). */
+  /** The chat's space's toolset; null outside a space or when it has none. */
+  spaceDefault: string[] | null;
+  /** Connectors always on here (a code space's code hosts). */
   locked: readonly string[];
 }
 
@@ -163,10 +163,10 @@ export function personalDefault(state: ToolsDialogState, props: ToolsDialogProps
   return props.kind === 'code' ? state.userCodeDefault : state.userDefault;
 }
 
-/** What applies when nothing is chosen: project ?? personal ?? built-in. */
+/** What applies when nothing is chosen: space ?? personal ?? built-in. */
 export function fallbackTools(state: ToolsDialogState, props: ToolsDialogProps): string[] {
   return (
-    props.projectDefault ??
+    props.spaceDefault ??
     personalDefault(state, props) ??
     (props.kind === 'code' ? state.codeDefault : state.core)
   );
@@ -285,16 +285,16 @@ export function triggerCount(props: ToolsDialogProps): number | null {
 
 /** The line above the list. */
 export function explanation(props: ToolsDialogProps): string {
-  if (props.context === 'project') {
+  if (props.context === 'space') {
     return props.kind === 'code'
-      ? 'Connectors chats in this project start with, unless a chat picks its own — from your default for code projects, or the code default.'
-      : 'Connectors chats in this project start with, unless a chat picks its own.';
+      ? 'Connectors chats in this space start with, unless a chat picks its own — from your default for code spaces, or the code default.'
+      : 'Connectors chats in this space start with, unless a chat picks its own.';
   }
   if (props.kind === 'code') {
-    return 'Connectors the assistant may use in this chat. A code project’s chat starts from the project’s toolset, else your default for code projects, else the code default.';
+    return 'Connectors the assistant may use in this chat. A code space’s chat starts from the space’s toolset, else your default for code spaces, else the code default.';
   }
-  return props.projectDefault
-    ? 'Connectors the assistant may use in this chat. Starts from this project’s toolset, unless you pick your own.'
+  return props.spaceDefault
+    ? 'Connectors the assistant may use in this chat. Starts from this space’s toolset, unless you pick your own.'
     : 'Connectors the assistant may use in this chat.';
 }
 
@@ -306,8 +306,8 @@ export interface ToolsFooter {
   save: { label: string; disabled: boolean } | null;
   /** "Clear my default", when one is saved. */
   clear: { disabled: boolean } | null;
-  /** In a project's own dialog: "saved on the project as you toggle". */
-  projectNote: boolean;
+  /** In a space's own dialog: "saved on the space as you toggle". */
+  spaceNote: boolean;
 }
 
 export function footer(state: ToolsDialogState, props: ToolsDialogProps): ToolsFooter {
@@ -321,12 +321,12 @@ export function footer(state: ToolsDialogState, props: ToolsDialogProps): ToolsF
           label: state.savingDefault
             ? 'Saving…'
             : props.kind === 'code'
-              ? 'Save as my default for code projects'
+              ? 'Save as my default for code spaces'
               : 'Save as my default',
           disabled: state.savingDefault,
         }
       : null,
     clear: offer && personalDefault(state, props) ? { disabled: state.savingDefault } : null,
-    projectNote: props.context === 'project' && !offersDefault && any,
+    spaceNote: props.context === 'space' && !offersDefault && any,
   };
 }

@@ -1,19 +1,19 @@
 /**
- * How a person's code projects stand, for the tools that answer a chat or
- * an agent (lib/mcp-tools/deployments): each project's environments with
+ * How a person's code spaces stand, for the tools that answer a chat or
+ * an agent (lib/mcp-tools/deployments): each space's environments with
  * their branches, the last deployment a pipeline reported, what is running
  * there, and how the deployed application says it is — the same reading
  * the Environments page shows (health-rules.ts), from Renkei's own rows.
  *
  * Nothing here calls a code host, and nothing here is secret: no variable,
- * no token (not even its hint), no pipeline text. A project is the
+ * no token (not even its hint), no pipeline text. A space is the
  * person's when they own it or it is shared with them.
  */
 
 import { getDataStore, type CiDeploymentRecord } from '@renkei/db';
-import { listAccessibleProjectIds } from '@/lib/chat/access';
-import { listProjectsById, type ProjectRow } from '@/lib/chat/projects';
-import { projectEnvironments } from './environments';
+import { listAccessibleSpaceIds } from '@/lib/chat/access';
+import { listSpacesById, type SpaceRow } from '@/lib/chat/spaces';
+import { spaceEnvironments } from './environments';
 import { healthView } from './health';
 import { readHealth, spanLabel, type HealthState } from './health-rules';
 
@@ -47,7 +47,7 @@ export interface EnvironmentStatus {
   } | null;
 }
 
-export interface ProjectStatus {
+export interface SpaceStatus {
   id: string;
   name: string;
   repository: string;
@@ -66,26 +66,26 @@ function line(record: CiDeploymentRecord): DeploymentLine {
   };
 }
 
-/** The code projects this person can open — all of them, or the one asked for. */
-export async function codeProjectsOf(subject: string, projectId?: string): Promise<ProjectRow[]> {
-  const ids = await listAccessibleProjectIds(subject);
-  const wanted = projectId ? ids.filter((id) => id === projectId) : ids;
-  return (await listProjectsById(wanted, { orderBy: 'name' })).filter((p) => p.repo !== null);
+/** The code spaces this person can open — all of them, or the one asked for. */
+export async function codeSpacesOf(subject: string, spaceId?: string): Promise<SpaceRow[]> {
+  const ids = await listAccessibleSpaceIds(subject);
+  const wanted = spaceId ? ids.filter((id) => id === spaceId) : ids;
+  return (await listSpacesById(wanted, { orderBy: 'name' })).filter((p) => p.repo !== null);
 }
 
 const HISTORY = 50;
 
-export async function projectStatus(project: ProjectRow, now: Date): Promise<ProjectStatus> {
+export async function spaceStatus(space: SpaceRow, now: Date): Promise<SpaceStatus> {
   const store = getDataStore();
   const [environments, deployments, health] = await Promise.all([
-    projectEnvironments(project.id),
-    store.ciDeployments.recent([project.id], HISTORY),
-    store.ciHealth.listForProject(project.id),
+    spaceEnvironments(space.id),
+    store.ciDeployments.recent([space.id], HISTORY),
+    store.ciHealth.listForSpace(space.id),
   ]);
   return {
-    id: project.id,
-    name: project.name,
-    repository: project.repo?.fullName ?? '',
+    id: space.id,
+    name: space.name,
+    repository: space.repo?.fullName ?? '',
     environments: environments.map((environment) => {
       const same = (name: string) => name.toLowerCase() === environment.name.toLowerCase();
       const here = deployments.filter((d) => same(d.environment));
@@ -116,13 +116,13 @@ export async function projectStatus(project: ProjectRow, now: Date): Promise<Pro
   };
 }
 
-/** One project's deployments as pipelines reported them, newest first. */
+/** One space's deployments as pipelines reported them, newest first. */
 export async function deploymentHistory(
-  projectId: string,
+  spaceId: string,
   environment: string | null,
   limit: number
 ): Promise<(DeploymentLine & { environment: string })[]> {
-  const rows = await getDataStore().ciDeployments.recent([projectId], environment ? 200 : limit);
+  const rows = await getDataStore().ciDeployments.recent([spaceId], environment ? 200 : limit);
   return rows
     .filter((d) => !environment || d.environment.toLowerCase() === environment.toLowerCase())
     .slice(0, limit)
@@ -153,13 +153,13 @@ function deploymentWords(d: DeploymentLine): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** The status as a model reads it: plain lines, one project after another. */
-export function statusText(projects: ProjectStatus[]): string {
-  if (projects.length === 0) return 'No code project of yours has anything to show.';
+/** The status as a model reads it: plain lines, one space after another. */
+export function statusText(spaces: SpaceStatus[]): string {
+  if (spaces.length === 0) return 'No code space of yours has anything to show.';
   const lines: string[] = [];
-  for (const project of projects) {
-    lines.push(`Project "${project.name}" (${project.repository}) — id ${project.id}`);
-    for (const environment of project.environments) {
+  for (const space of spaces) {
+    lines.push(`Space "${space.name}" (${space.repository}) — id ${space.id}`);
+    for (const environment of space.environments) {
       const branches = environment.branches.length
         ? `branches: ${environment.branches.join(', ')}`
         : 'no branch assigned';

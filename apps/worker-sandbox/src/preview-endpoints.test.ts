@@ -107,7 +107,7 @@ print('listening on', os.environ['PORT'], flush=True)
 HTTPServer(('0.0.0.0', int(os.environ['PORT'])), H).serve_forever()
 `;
 
-/** A start body's ports: one, `app`, at a project address, unless named. */
+/** A start body's ports: one, `app`, at a space address, unless named. */
 function portsFor(
   name: string,
   ports: Array<{ name: string; token?: string }> = [{ name: 'app' }]
@@ -117,8 +117,8 @@ function portsFor(
     ...(port.token ? { token: port.token } : {}),
     url:
       port.name === 'app'
-        ? `https://app.example/api/code/projects/p1/previews/${name}/app/`
-        : `https://app.example/api/code/projects/p1/previews/${name}/ports/${port.name}/`,
+        ? `https://app.example/api/code/spaces/p1/previews/${name}/app/`
+        : `https://app.example/api/code/spaces/p1/previews/${name}/ports/${port.name}/`,
   }));
 }
 
@@ -242,7 +242,7 @@ describe('a preview', () => {
         name: 'app',
         port: 10_000,
         token: null,
-        url: 'https://app.example/api/code/projects/p1/previews/web/app/',
+        url: 'https://app.example/api/code/spaces/p1/previews/web/app/',
       },
     ]);
     expect(started.json.logs).toContain(`listening on ${port}`);
@@ -252,12 +252,12 @@ describe('a preview', () => {
     expect(hello.text).toBe(`hi /hello/there?x=1 host=127.0.0.1:${port}`);
 
     // The worker's own bearer key and trusted subject stop at the worker:
-    // the server behind the proxy runs the project's code.
+    // the server behind the proxy runs the space's code.
     expect((await through('/v1/previews/proxy/web/headers')).text).toBe('auth=None subject=None');
 
     const env = await through('/v1/previews/proxy/web/env');
     expect(env.text).toBe(
-      `PORT=${port} URL=https://app.example/api/code/projects/p1/previews/web/app/ SECRET=tok-preview-secret`
+      `PORT=${port} URL=https://app.example/api/code/spaces/p1/previews/web/app/ SECRET=tok-preview-secret`
     );
 
     const echoed = await through('/v1/previews/proxy/web/post', {
@@ -321,7 +321,7 @@ describe('a preview', () => {
     expect(web.status).toBe(201);
     const apiPort = api.json.preview.port;
     const webPort = web.json.preview.port;
-    const apiUrl = 'https://app.example/api/code/projects/p1/previews/api/app/';
+    const apiUrl = 'https://app.example/api/code/spaces/p1/previews/api/app/';
     const seen = await through('/v1/previews/proxy/web/neighbours');
     expect(seen.text).toBe(
       `PREVIEW_API_APP_PORT=${apiPort} PREVIEW_API_APP_URL=${apiUrl} PREVIEW_API_PORT=${apiPort} PREVIEW_API_URL=${apiUrl}`
@@ -334,9 +334,9 @@ describe('a preview', () => {
       `PREVIEW_API_PORT=${apiPort}`,
       `PREVIEW_API_URL=${apiUrl}`,
       `PREVIEW_WEB_APP_PORT=${webPort}`,
-      'PREVIEW_WEB_APP_URL=https://app.example/api/code/projects/p1/previews/web/app/',
+      'PREVIEW_WEB_APP_URL=https://app.example/api/code/spaces/p1/previews/web/app/',
       `PREVIEW_WEB_PORT=${webPort}`,
-      'PREVIEW_WEB_URL=https://app.example/api/code/projects/p1/previews/web/app/',
+      'PREVIEW_WEB_URL=https://app.example/api/code/spaces/p1/previews/web/app/',
     ]);
     await post('previews/stop', { name: 'api' });
     await post('previews/stop', { name: 'web' });

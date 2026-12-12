@@ -5,16 +5,16 @@
  *   - its OWNER (the person who uploaded it, or whose chat produced it):
  *     everything — rename, replace, share, hand over, delete;
  *   - a person it is SHARED with (resource_access_grants, kind
- *     `artifact`): may USE it — read it, attach it to their own projects,
+ *     `artifact`): may USE it — read it, attach it to their own spaces,
  *     copy it, take it off their own list — never change it;
- *   - a MEMBER of a project that holds it: may READ it in that project;
- *     the project's owner and editors also attach, detach and set how the
- *     project's chats use it;
+ *   - a MEMBER of a space that holds it: may READ it in that space;
+ *     the space's owner and editors also attach, detach and set how the
+ *     space's chats use it;
  *   - a READER of the chat it was uploaded to or produced in.
  *
  * The cipher follows the row's `key_kind`: its own key (opened as the
- * owner, through the share's wrapping, or through the project's or chat's
- * wrapping of it — chat-keys.ts), or the chat's or project's key for a
+ * owner, through the share's wrapping, or through the space's or chat's
+ * wrapping of it — chat-keys.ts), or the chat's or space's key for a
  * row that still lives under where it was uploaded. Nobody else
  * resolves: null, which routes surface as 404.
  */
@@ -22,7 +22,7 @@
 import { isUuid } from '@/lib/uuid';
 import { activeGrant, resolveChatAccess, resolveResourceAccess, type ResourceRole } from './access';
 import { getAttachment, listReferencesOf, type AttachmentRow } from './attachments';
-import { chatCipherById, cipherFor, projectCipherById } from './chat-keys';
+import { chatCipherById, cipherFor, spaceCipherById } from './chat-keys';
 import { unavailableCipher, type ContentCipher } from './content-crypto';
 
 export type ArtifactRole = 'owner' | 'use' | 'read';
@@ -30,10 +30,10 @@ export type ArtifactRole = 'owner' | 'use' | 'read';
 export interface ArtifactAccess {
   row: AttachmentRow;
   role: ArtifactRole;
-  via: 'owner' | 'grant' | 'project' | 'chat';
-  /** The project the viewer reads it through, with the viewer's role there. */
-  projectId: string | null;
-  projectRole: ResourceRole | null;
+  via: 'owner' | 'grant' | 'space' | 'chat';
+  /** The space the viewer reads it through, with the viewer's role there. */
+  spaceId: string | null;
+  spaceRole: ResourceRole | null;
   cipher: ContentCipher;
 }
 
@@ -52,18 +52,18 @@ export async function artifactCipher(
     // the row reached another way: as the chat's owner, if that still opens.
     return chatCipherById(row.keyRef);
   }
-  if (row.keyKind === 'chat_project') {
+  if (row.keyKind === 'space') {
     if (!row.keyRef) return unavailableCipher('no-key');
-    const project = await resolveResourceAccess(viewerSubject, 'chat_project', row.keyRef);
-    if (project) {
+    const space = await resolveResourceAccess(viewerSubject, 'space', row.keyRef);
+    if (space) {
       return cipherFor(
-        'chat_project',
-        { id: row.keyRef, ownerSubject: project.ownerSubject },
+        'space',
+        { id: row.keyRef, ownerSubject: space.ownerSubject },
         viewerSubject,
-        project.via
+        space.via
       );
     }
-    return projectCipherById(row.keyRef);
+    return spaceCipherById(row.keyRef);
   }
   return cipherFor(
     'artifact',
@@ -75,34 +75,34 @@ export async function artifactCipher(
 }
 
 /**
- * How this viewer may reach the artifact, or null. `preferProjectId`
- * names the project the viewer is working in, so a member reads a file
- * through the project they are in rather than another that also holds it.
+ * How this viewer may reach the artifact, or null. `preferSpaceId`
+ * names the space the viewer is working in, so a member reads a file
+ * through the space they are in rather than another that also holds it.
  */
 export async function resolveArtifactAccess(
   viewerSubject: string,
   artifact: string | AttachmentRow,
-  preferProjectId: string | null = null
+  preferSpaceId: string | null = null
 ): Promise<ArtifactAccess | null> {
   const row = typeof artifact === 'string' ? await getAttachment(artifact) : artifact;
   if (!row) return null;
   const done = async (
     role: ArtifactRole,
     via: ArtifactAccess['via'],
-    projectId: string | null,
-    projectRole: ResourceRole | null,
+    spaceId: string | null,
+    spaceRole: ResourceRole | null,
     chatId: string | null
   ): Promise<ArtifactAccess> => ({
     row,
     role,
     via,
-    projectId,
-    projectRole,
+    spaceId,
+    spaceRole,
     cipher: await artifactCipher(
       row,
       viewerSubject,
       via,
-      via === 'project' ? projectId : via === 'chat' ? chatId : null
+      via === 'space' ? spaceId : via === 'chat' ? chatId : null
     ),
   });
   if (row.ownerSubject === viewerSubject) return done('owner', 'owner', null, 'owner', null);
@@ -110,15 +110,15 @@ export async function resolveArtifactAccess(
     return done('use', 'grant', null, null, null);
   }
   const references = await listReferencesOf(row.id);
-  const ordered = preferProjectId
+  const ordered = preferSpaceId
     ? [
-        ...references.filter((r) => r.projectId === preferProjectId),
-        ...references.filter((r) => r.projectId !== preferProjectId),
+        ...references.filter((r) => r.spaceId === preferSpaceId),
+        ...references.filter((r) => r.spaceId !== preferSpaceId),
       ]
     : references;
   for (const reference of ordered) {
-    const project = await resolveResourceAccess(viewerSubject, 'chat_project', reference.projectId);
-    if (project) return done('read', 'project', reference.projectId, project.role, null);
+    const space = await resolveResourceAccess(viewerSubject, 'space', reference.spaceId);
+    if (space) return done('read', 'space', reference.spaceId, space.role, null);
   }
   if (row.chatId && isUuid(row.chatId)) {
     const chat = await resolveChatAccess(viewerSubject, row.chatId);
@@ -137,7 +137,7 @@ export async function attachmentCipherFor(
 }
 
 /**
- * The cipher a turn's tool opens one of the chat's or its project's files
+ * The cipher a turn's tool opens one of the chat's or its space's files
  * with: the chat's own cipher, which the turn already holds, for a file
  * still under the chat's key; else whatever access the person has to it.
  */
@@ -146,16 +146,16 @@ export async function fileCipherFor(
     subject: string;
     chatId: string;
     cipher: ContentCipher;
-    projectId?: string | null;
+    spaceId?: string | null;
   },
   row: AttachmentRow
 ): Promise<ContentCipher | null> {
   if (row.keyKind === 'chat' && row.keyRef === scope.chatId) return scope.cipher;
-  const access = await resolveArtifactAccess(scope.subject, row, scope.projectId ?? null);
+  const access = await resolveArtifactAccess(scope.subject, row, scope.spaceId ?? null);
   return access?.cipher ?? null;
 }
 
-/** Owner, or a person it is shared with: the two who may attach it to their own projects. */
+/** Owner, or a person it is shared with: the two who may attach it to their own spaces. */
 export function mayUse(access: ArtifactAccess): boolean {
   return access.role === 'owner' || access.role === 'use';
 }

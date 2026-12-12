@@ -13,7 +13,7 @@ function transfer(id: string, owner: string, created: Date, extra: Record<string
     owner_subject: owner,
     artifact_id: uid(100 + Number(id.slice(-2))),
     destination_kind: 'workspace',
-    destination: { projectId: uid(60), path: 'data/scan.tiff' },
+    destination: { spaceId: uid(60), path: 'data/scan.tiff' },
     filename: 'scan.tiff',
     // Past what a 32-bit column holds: a file of several terabytes.
     size_bytes: '3298534883328',
@@ -60,7 +60,7 @@ export const fileTransferScenarios: Scenario<DataStore>[] = [
         ownerSubject: 'ann',
         artifactId: uid(101),
         destinationKind: 'workspace',
-        destination: { projectId: uid(60), path: 'notes.txt' },
+        destination: { spaceId: uid(60), path: 'notes.txt' },
         filename: 'notes.txt',
         sizeBytes: 5,
       };

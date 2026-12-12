@@ -1,5 +1,5 @@
 /**
- * A project's Artifacts card (artifacts-card.tsx): the files the page
+ * A space's Artifacts card (artifacts-card.tsx): the files the page
  * gave it, less any taken off before the server has said so, a page of
  * ten at a time, the uploads in flight, the one row whose mode is being
  * set, and the error line.
@@ -14,7 +14,7 @@
 /** Rows the list shows at once. */
 export const ARTIFACTS_PAGE_SIZE = 10;
 
-/** The fields of a project's file the card decides anything from. */
+/** The fields of a space's file the card decides anything from. */
 export interface CardFile {
   id: string;
   mode: 'always' | 'on_demand';

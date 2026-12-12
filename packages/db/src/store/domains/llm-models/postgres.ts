@@ -105,7 +105,7 @@ export function postgresLlmModels(db: () => Kysely<DB>): LlmModelStore {
         .execute(async (trx) => {
           if (replacementId) {
             // Before the delete: its foreign keys would null these first.
-            for (const table of ['chat_projects', 'chats', 'agents'] as const) {
+            for (const table of ['spaces', 'chats', 'agents'] as const) {
               await trx
                 .updateTable(table)
                 .set({ llm_model_id: replacementId })
@@ -121,8 +121,8 @@ export function postgresLlmModels(db: () => Kysely<DB>): LlmModelStore {
         });
     },
     async usedBy(id) {
-      const [projects, chats, agents] = await Promise.all(
-        (['chat_projects', 'chats', 'agents'] as const).map((table) =>
+      const [spaces, chats, agents] = await Promise.all(
+        (['spaces', 'chats', 'agents'] as const).map((table) =>
           db()
             .selectFrom(table)
             .select(['owner_subject', (eb) => eb.fn.countAll<string>().as('count')])
@@ -133,11 +133,11 @@ export function postgresLlmModels(db: () => Kysely<DB>): LlmModelStore {
       );
       const uses = new Map<string, LlmModelUse>();
       const use = (subject: string) => {
-        const found = uses.get(subject) ?? { subject, projects: 0, chats: 0, agents: 0 };
+        const found = uses.get(subject) ?? { subject, spaces: 0, chats: 0, agents: 0 };
         uses.set(subject, found);
         return found;
       };
-      for (const row of projects ?? []) use(row.owner_subject).projects = Number(row.count);
+      for (const row of spaces ?? []) use(row.owner_subject).spaces = Number(row.count);
       for (const row of chats ?? []) use(row.owner_subject).chats = Number(row.count);
       for (const row of agents ?? []) use(row.owner_subject).agents = Number(row.count);
       return [...uses.values()].sort((a, b) =>

@@ -2,7 +2,7 @@
  * renkei_get_preferences and renkei_set_preferences — the person's own
  * preferences, read and changed from a chat: appearance (theme, the
  * line-number gutter), voice, the image model, the tours, chat archiving,
- * notifications, and the toolsets a new chat and a new code project start
+ * notifications, and the toolsets a new chat and a new code space start
  * with.
  *
  * Strictly the person's own: the subject is the turn's, never an input.
@@ -70,7 +70,7 @@ async function getPreferences(input: Record<string, unknown>, context: LocalTool
   return textResult(
     `This person's preferences (null means "no choice saved": the organization's or the built-in default applies):\n` +
       `${JSON.stringify(shown, null, 2)}\n\n` +
-      `${DEFAULT_TOOLS_DOCUMENT} lists connector keys a new chat ("chat") or a new code project ("code") starts with. ` +
+      `${DEFAULT_TOOLS_DOCUMENT} lists connector keys a new chat ("chat") or a new code space ("code") starts with. ` +
       `toolPermissions is read-only here. ` +
       (input.includeNotifications === true
         ? ''
@@ -172,7 +172,7 @@ async function setPreferences(input: Record<string, unknown>, context: LocalTool
         // What the earlier documents saved still moved: say so on the stream.
         if (changed.length > 0) context.emitPreferencesChanged?.({ documents: changed });
         return errorResult(
-          `The default tools for ${change.kind === 'code' ? 'code projects' : 'new chats'} could not be saved. Tell the person it failed${changed.length > 0 ? `; ${changed.join(', ')} was saved` : ''}.`
+          `The default tools for ${change.kind === 'code' ? 'code spaces' : 'new chats'} could not be saved. Tell the person it failed${changed.length > 0 ? `; ${changed.join(', ')} was saved` : ''}.`
         );
       }
     }
@@ -199,7 +199,7 @@ export function preferenceTools(): LocalTool[] {
       def: {
         name: GET_PREFERENCES_TOOL,
         description:
-          "This person's own Renkei preferences as now saved: appearance (theme mode, line numbers in code blocks), voice, image model, tours, chat archiving, the default tools a new chat and a new code project start with, and which tools may run without asking. Call it before changing a preference, to see the fields and their current values. Notification settings are long and included only with includeNotifications.",
+          "This person's own Renkei preferences as now saved: appearance (theme mode, line numbers in code blocks), voice, image model, tours, chat archiving, the default tools a new chat and a new code space start with, and which tools may run without asking. Call it before changing a preference, to see the fields and their current values. Notification settings are long and included only with includeNotifications.",
         inputSchema: {
           type: 'object',
           properties: {
@@ -252,7 +252,7 @@ export function preferenceTools(): LocalTool[] {
             },
             chatModel: {
               type: 'object',
-              description: 'The chat model new chats start on, unless their project names its own.',
+              description: 'The chat model new chats start on, unless their space names its own.',
               properties: {
                 modelId: {
                   type: ['string', 'null'],
@@ -263,7 +263,7 @@ export function preferenceTools(): LocalTool[] {
             codeModel: {
               type: 'object',
               description:
-                'The model new chats in a code project start on, unless the project names its own.',
+                'The model new chats in a code space start on, unless the space names its own.',
               properties: {
                 modelId: {
                   type: ['string', 'null'],
@@ -310,7 +310,7 @@ export function preferenceTools(): LocalTool[] {
             [DEFAULT_TOOLS_DOCUMENT]: {
               type: 'object',
               description:
-                'The connectors a new chat ("chat") or a new code project ("code") starts with: a list of connector keys, or null to go back to the built-in default.',
+                'The connectors a new chat ("chat") or a new code space ("code") starts with: a list of connector keys, or null to go back to the built-in default.',
               properties: {
                 chat: { type: ['array', 'null'], items: { type: 'string' } },
                 code: { type: ['array', 'null'], items: { type: 'string' } },

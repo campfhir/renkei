@@ -1,5 +1,5 @@
 /**
- * Code project services — the `sandbox_services` row (migration 122) that
+ * Code space services — the `sandbox_services` row (migration 122) that
  * describes a container this worker created on its Docker engine
  * (services.ts), through the data store (`sandboxServices`). Every read and
  * write is scoped by subject, the same no-cross-caller discipline as
@@ -94,7 +94,7 @@ export async function updateService(
   await services().update(id, input);
 }
 
-/** Any use extends the lifetime: a service the project's commands are talking to is not stale. */
+/** Any use extends the lifetime: a service the space's commands are talking to is not stale. */
 export async function touchServices(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await services().touch(ids, { lastUsedAt: new Date(), expiresAt: expiryFromNow() });

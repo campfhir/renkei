@@ -143,7 +143,7 @@ describe('switching', () => {
     expect(blockedNotice(other)?.discard).toBeNull();
   });
 
-  it('follows the project when its branch moves for another reason', () => {
+  it('follows the space when its branch moves for another reason', () => {
     expect(run([{ type: 'branchChanged', branch: 'release' }], listed).shown).toBe('release');
   });
 });

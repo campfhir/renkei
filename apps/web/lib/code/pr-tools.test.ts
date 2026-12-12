@@ -33,7 +33,7 @@ const cipher = resourceCipher({
 });
 let CHAT = '';
 let OTHER_CHAT = '';
-let PROJECT = '';
+let SPACE = '';
 
 const pr = (extra: Partial<PrSnapshot> = {}): PrSnapshot => ({
   number: 42,
@@ -55,7 +55,7 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   actor: { subject: 'ann', user: 'Ann', email: 'ann@example.com', actor: 'Ann (ann@example.com)' },
   chatId: CHAT,
   cipher,
-  projectId: PROJECT,
+  spaceId: SPACE,
   readOnly: false,
   ...extra,
 });
@@ -85,9 +85,9 @@ beforeEach(async () => {
   jest.clearAllMocks();
   readPrSnapshot.mockResolvedValue({ ok: true, pr: pr() });
   hasPipelineConfig.mockResolvedValue(true);
-  // Ann's code project, and two chats of hers in it.
+  // Ann's code space, and two chats of hers in it.
   const store = getDataStore();
-  PROJECT = await store.chatProjects.create({
+  SPACE = await store.spaces.create({
     ownerSubject: 'ann',
     name: 'Site',
     description: null,
@@ -97,7 +97,7 @@ beforeEach(async () => {
   const chat = () =>
     store.chats.create({
       ownerSubject: 'ann',
-      projectId: PROJECT,
+      spaceId: SPACE,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
@@ -123,7 +123,7 @@ describe('code_pr_subscribe', () => {
     expect(subscribed.isError).toBe(false);
     expect(subscribed.text).toContain('woken when its pipeline finishes or a review is submitted');
 
-    const row = await getDataStore().codeProjects.getActivePrSubscription({
+    const row = await getDataStore().codeSpaces.getActivePrSubscription({
       provider: GITHUB,
       repoFullName: 'acme/site',
       prNumber: 42,
@@ -131,7 +131,7 @@ describe('code_pr_subscribe', () => {
     });
     expect(row).toMatchObject({
       chatId: CHAT,
-      projectId: PROJECT,
+      spaceId: SPACE,
       watchPipelines: true,
       watchReviews: true,
       wakeChat: true,
@@ -155,13 +155,13 @@ describe('code_pr_subscribe', () => {
       prNumber: 42,
       subscriberSubject: 'ann',
     };
-    expect(await getDataStore().codeProjects.getActivePrSubscription(key)).toMatchObject({
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(key)).toMatchObject({
       watchPipelines: false,
       watchReviews: true,
       autoMerge: false,
     });
     await call('code_pr_subscribe', { number: 42, mergeWhenGreen: true });
-    expect(await getDataStore().codeProjects.getActivePrSubscription(key)).toMatchObject({
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(key)).toMatchObject({
       autoMerge: true,
     });
   });
@@ -177,7 +177,7 @@ describe('code_pr_subscribe', () => {
     const before = Date.now();
     const subscribed = await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] });
     expect(subscribed.text).toContain('ends on its own after a week');
-    const row = await getDataStore().codeProjects.getActivePrSubscription(KEY);
+    const row = await getDataStore().codeSpaces.getActivePrSubscription(KEY);
     const week = 7 * 24 * 60 * 60 * 1000;
     expect(row!.expiresAt.getTime()).toBeGreaterThanOrEqual(before + week);
     expect(row!.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + week);
@@ -189,7 +189,7 @@ describe('code_pr_subscribe', () => {
     const result = await call('code_pr_subscribe', { number: 42, watch: ['pipelines'] });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('no pipeline to watch');
-    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toBeNull();
   });
 
   it('watches all the same when a check has reported, the host could not say, or reviews are watched too', async () => {
@@ -230,13 +230,13 @@ describe('code_pr_status', () => {
 
   it('lists what arrived, newest first', async () => {
     await call('code_pr_subscribe', { number: 42 });
-    const row = await getDataStore().codeProjects.getActivePrSubscription({
+    const row = await getDataStore().codeSpaces.getActivePrSubscription({
       provider: GITHUB,
       repoFullName: 'acme/site',
       prNumber: 42,
       subscriberSubject: 'ann',
     });
-    await getDataStore().codeProjects.recordPrPipelineEvent({
+    await getDataStore().codeSpaces.recordPrPipelineEvent({
       subscriptionId: row!.id,
       providerRunId: 'review:5',
       conclusion: 'approved',
@@ -257,14 +257,14 @@ describe('a pull request that is over', () => {
     readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'merged' }) });
     const status = await call('code_pr_status', { number: 42 });
     expect(status.text).toContain('It is merged, so this chat has stopped watching it.');
-    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toBeNull();
   });
 
   it('leaves a watch from another chat alone', async () => {
     await call('code_pr_subscribe', { number: 42 });
     readPrSnapshot.mockResolvedValue({ ok: true, pr: pr({ state: 'closed' }) });
     await call('code_pr_status', { number: 42 }, { chatId: OTHER_CHAT });
-    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).not.toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).not.toBeNull();
   });
 });
 
@@ -314,7 +314,7 @@ describe('code_pr_merge', () => {
     });
     const result = await call('code_pr_merge', { number: 42 });
     expect(result.text).toContain('It is no longer watched.');
-    expect(await getDataStore().codeProjects.getActivePrSubscription(KEY)).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(KEY)).toBeNull();
   });
 
   it('passes on the host refusing the merge', async () => {

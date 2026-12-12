@@ -49,14 +49,14 @@ export interface PipelineSpec {
   checks: PipelineStep[];
   environments: PipelineEnvironment[];
   /**
-   * Blocks of this project's own — written for its source (the pipeline
+   * Blocks of this space's own — written for its source (the pipeline
    * builder's assistant drafts them) and kept with its pipeline, not in
    * the organization's catalogue. A step names one by its key, and it
    * comes before an organization block of the same key; its version is
    * the draft's, and a step uses whichever the pipeline holds. Left out
    * when there are none.
    */
-  blocks?: ProjectBlock[];
+  blocks?: SpaceBlock[];
 }
 
 /** A block as the pipeline needs it: what the store keeps at one version. */
@@ -65,12 +65,12 @@ export interface PipelineBlock {
   name: string;
   version: number;
   definition: BlockDefinition;
-  /** True for a block of the project's own (PipelineSpec.blocks). */
-  project?: true;
+  /** True for a block of the space's own (PipelineSpec.blocks). */
+  space?: true;
 }
 
-/** A block of the project's own, as its pipeline keeps it. */
-export interface ProjectBlock {
+/** A block of the space's own, as its pipeline keeps it. */
+export interface SpaceBlock {
   key: string;
   name: string;
   /** What it does, and anything a person must check. */
@@ -97,7 +97,7 @@ export const PIPELINE_FILE: Record<Host, string> = {
 export const HOST_LABEL: Record<Host, string> = { bitbucket: 'Bitbucket', github: 'GitHub' };
 
 const FILE_HEADER =
-  ' Built in Renkei from the organization’s blocks, in the project’s pipeline builder.\n' +
+  ' Built in Renkei from the organization’s blocks, in the space’s pipeline builder.\n' +
   ' Change it there: the builder writes the whole file again, so an edit made here is replaced.';
 
 const ENVIRONMENT_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
@@ -105,7 +105,7 @@ const BRANCH_NAME = /^(?!\/|.*\/\/|.*\.\.|.*\/$)[A-Za-z0-9._/-]{1,200}$/;
 const BLOCK_KEY = /^[a-z][a-z0-9-]{0,79}$/;
 export const MAX_STEPS = 12;
 export const MAX_ENVIRONMENTS = 6;
-export const MAX_PROJECT_BLOCKS = 12;
+export const MAX_SPACE_BLOCKS = 12;
 
 /** Where a step sits, as a person would say it: “Pull requests, step 1”. */
 export function partName(environment: string | null): string {
@@ -183,7 +183,7 @@ export function readPipelineSpec(value: unknown): Read<PipelineSpec> {
       steps: readSteps(raw.steps, name || 'An environment', errors),
     });
   }
-  const blocks = readProjectBlocks(value.blocks, errors);
+  const blocks = readSpaceBlocks(value.blocks, errors);
   return errors.length > 0
     ? { ok: false, errors }
     : {
@@ -193,20 +193,20 @@ export function readPipelineSpec(value: unknown): Read<PipelineSpec> {
 }
 
 /** A pipeline's own blocks, each definition read whole as a published one is. */
-export function readProjectBlocks(value: unknown, errors: string[]): ProjectBlock[] {
+export function readSpaceBlocks(value: unknown, errors: string[]): SpaceBlock[] {
   const list = Array.isArray(value) ? value : [];
-  if (list.length > MAX_PROJECT_BLOCKS) {
-    errors.push(`A pipeline keeps at most ${MAX_PROJECT_BLOCKS} blocks of its own.`);
+  if (list.length > MAX_SPACE_BLOCKS) {
+    errors.push(`A pipeline keeps at most ${MAX_SPACE_BLOCKS} blocks of its own.`);
   }
-  const blocks: ProjectBlock[] = [];
-  for (const raw of list.slice(0, MAX_PROJECT_BLOCKS)) {
+  const blocks: SpaceBlock[] = [];
+  for (const raw of list.slice(0, MAX_SPACE_BLOCKS)) {
     if (!isRecord(raw)) {
-      errors.push('A block of the project’s own is not one.');
+      errors.push('A block of the space’s own is not one.');
       continue;
     }
     const key = typeof raw.key === 'string' ? raw.key.trim() : '';
     const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 200) : '';
-    const label = name || key || 'A block of the project’s own';
+    const label = name || key || 'A block of the space’s own';
     if (!BLOCK_KEY.test(key)) {
       errors.push(
         `${label} needs a key: lower case letters, digits and -, starting with a letter.`
@@ -214,10 +214,10 @@ export function readProjectBlocks(value: unknown, errors: string[]): ProjectBloc
       continue;
     }
     if (blocks.some((b) => b.key === key)) {
-      errors.push(`The project has two blocks keyed ${key}.`);
+      errors.push(`The space has two blocks keyed ${key}.`);
       continue;
     }
-    if (!name) errors.push(`The project’s block ${key} needs a name.`);
+    if (!name) errors.push(`The space’s block ${key} needs a name.`);
     const version =
       typeof raw.version === 'number' && Number.isInteger(raw.version) && raw.version >= 1
         ? raw.version
@@ -241,7 +241,7 @@ export function readProjectBlocks(value: unknown, errors: string[]): ProjectBloc
 }
 
 /**
- * The block a step uses: the project's own of that key, at whatever
+ * The block a step uses: the space's own of that key, at whatever
  * version the pipeline holds, else the organization's at the step's.
  */
 export function blockOfStep(
@@ -256,7 +256,7 @@ export function blockOfStep(
         name: own.name,
         version: own.version,
         definition: own.definition,
-        project: true,
+        space: true,
       };
     }
     return organization(key, version);
@@ -340,7 +340,7 @@ const NO_ALIASES = { aliasDuplicateObjects: false } as const;
 
 function marker(rendered: RenderedStep): string {
   const target = rendered.step.target ? `, target ${rendered.step.target}` : '';
-  const own = rendered.block.project ? ', this project’s own' : '';
+  const own = rendered.block.space ? ', this space’s own' : '';
   return ` block: ${rendered.block.key}@v${rendered.block.version}${own}${target}`;
 }
 
@@ -551,7 +551,7 @@ export function renderPipeline(spec: PipelineSpec, context: PipelineContext): Re
 /** What the host says, as the checks need it. */
 export interface HostFacts {
   host: Host;
-  /** The project's branch: where the pull request goes. */
+  /** The space's branch: where the pull request goes. */
   branch: string;
   /** The repository's variables and secrets, by name; null when they could not be read. */
   repoVariables: string[] | null;
@@ -559,7 +559,7 @@ export interface HostFacts {
   environments: { name: string; variables: string[] }[] | null;
   /** The repository's branches; null when unread. */
   branches: string[] | null;
-  /** The pipeline file on the project's branch; null when there is none. */
+  /** The pipeline file on the space's branch; null when there is none. */
   existingFile: string | null;
   /** What Renkei last wrote to that file; null when it never has. */
   lastWritten: string | null;
@@ -635,8 +635,8 @@ export function pipelineChecks(
       const at = { environment: environmentName, index };
       const block = blockAt(step.block, step.version);
       if (!block) return; // said above
-      // A project's own block has no published versions to fall behind.
-      const latest = block.project ? null : blocks.latest(step.block);
+      // A space's own block has no published versions to fall behind.
+      const latest = block.space ? null : blocks.latest(step.block);
       if (latest && latest.version > step.version) {
         add(
           'warn',
@@ -824,14 +824,14 @@ function blocksFor(language: string, blocks: PipelineBlock[]): PipelineBlock[] {
 /**
  * A first pipeline from the repository's top-level files and the
  * organization's blocks: each language's test and build blocks on pull
- * requests; dev from `develop` and production from the project's branch,
+ * requests; dev from `develop` and production from the space's branch,
  * each building then deploying to a target that has runners on this host.
  */
 export function suggestPipeline(input: {
   host: Host;
   /** File names at the repository's top level. */
   files: string[];
-  /** The project's branch: production deploys from it. */
+  /** The space's branch: production deploys from it. */
   branch: string;
   repoName: string;
   /** The organization's published blocks, at their latest versions. */

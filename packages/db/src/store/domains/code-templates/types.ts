@@ -1,10 +1,10 @@
 /**
- * The admin-managed catalog behind the new code project form's picker:
- * project instruction templates (code_project_templates). A duplicate
+ * The admin-managed catalog behind the new code space form's picker:
+ * space instruction templates (code_space_templates). A duplicate
  * name is refused with 23505, as the unique index refuses it.
  */
 
-export interface CodeProjectTemplateRecord {
+export interface CodeSpaceTemplateRecord {
   id: string;
   name: string;
   description: string | null;
@@ -12,10 +12,10 @@ export interface CodeProjectTemplateRecord {
 }
 
 export interface CodeTemplateStore {
-  /** Every project template, by name (ties by id). */
-  listProjectTemplates(): Promise<CodeProjectTemplateRecord[]>;
-  createProjectTemplate(input: Omit<CodeProjectTemplateRecord, 'id'>): Promise<string>;
+  /** Every space template, by name (ties by id). */
+  listSpaceTemplates(): Promise<CodeSpaceTemplateRecord[]>;
+  createSpaceTemplate(input: Omit<CodeSpaceTemplateRecord, 'id'>): Promise<string>;
   /** False when there is no such template. */
-  updateProjectTemplate(id: string, input: Omit<CodeProjectTemplateRecord, 'id'>): Promise<boolean>;
-  deleteProjectTemplate(id: string): Promise<boolean>;
+  updateSpaceTemplate(id: string, input: Omit<CodeSpaceTemplateRecord, 'id'>): Promise<boolean>;
+  deleteSpaceTemplate(id: string): Promise<boolean>;
 }

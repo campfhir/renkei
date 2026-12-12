@@ -1,6 +1,6 @@
 /**
  * What the Artifacts page asks the library for, as the URL carries it
- * (`/chat/artifacts?q=…&show=…&project=…&page=…`): the parsing the page
+ * (`/chat/artifacts?q=…&show=…&space=…&page=…`): the parsing the page
  * and the route share, and the query string the client builds. Pure, so
  * the browser bundle can hold it; the query itself is
  * artifact-library-query.ts.
@@ -10,8 +10,8 @@ export type LibraryShow = 'all' | 'uploaded' | 'generated' | 'shared';
 
 export interface LibraryFilters {
   show: LibraryShow;
-  /** Only files this project holds. */
-  projectId: string | null;
+  /** Only files this space holds. */
+  spaceId: string | null;
   /** Words to find in a file's name, summary or keywords. */
   query: string;
 }
@@ -49,12 +49,12 @@ function read(params: Params, key: string): string | null {
 /** The URL's parameters as a query; anything malformed falls back to the default. */
 export function parseLibraryQuery(params: Params): LibraryQuery {
   const show = read(params, 'show');
-  const project = read(params, 'project') ?? '';
+  const space = read(params, 'space') ?? '';
   const page = Number(read(params, 'page') ?? '1');
   const focus = read(params, 'artifact') ?? '';
   return {
     show: isLibraryShow(show) ? show : 'all',
-    projectId: UUID_RE.test(project) ? project : null,
+    spaceId: UUID_RE.test(space) ? space : null,
     query: (read(params, 'q') ?? '').trim().slice(0, QUERY_MAX_CHARS),
     page: Number.isInteger(page) && page >= 1 ? page : 1,
     focus: UUID_RE.test(focus) ? focus : null,
@@ -70,7 +70,7 @@ export function libraryQueryString(
   const params = new URLSearchParams();
   if (filters.query.trim()) params.set('q', filters.query.trim());
   if (filters.show !== 'all') params.set('show', filters.show);
-  if (filters.projectId) params.set('project', filters.projectId);
+  if (filters.spaceId) params.set('space', filters.spaceId);
   if (page > 1) params.set('page', String(page));
   if (focus) params.set('artifact', focus);
   const string = params.toString();

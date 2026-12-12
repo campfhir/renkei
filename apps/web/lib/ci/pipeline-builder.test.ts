@@ -34,7 +34,7 @@ import {
   pullRequestText,
   savePipeline,
   specForBranch,
-  type CodeRepoProject,
+  type CodeRepoSpace,
 } from './pipeline-builder';
 
 const githubBrowse = jest.requireMock<{ githubAuthOf: jest.Mock }>('@/lib/code/github-browse');
@@ -74,7 +74,7 @@ function host(answers: Record<string, { status?: number; body: unknown }>) {
 }
 
 const caller = { subject: 'auth0|ada', origin: 'https://renkei.example' };
-const project = (provider: string): CodeRepoProject => ({
+const space = (provider: string): CodeRepoSpace => ({
   id: '00000000-0000-4000-8000-000000000c0d',
   ownerSubject: caller.subject,
   kind: 'code',
@@ -133,11 +133,11 @@ const db = useTestDataStore();
 beforeEach(async () => {
   jest.clearAllMocks();
   invalidateConnectorConfigCache();
-  // What is saved for a branch belongs to the project's row, which the
+  // What is saved for a branch belongs to the space's row, which the
   // database requires to be there.
-  const { id, ownerSubject, name, repo } = project(GITHUB);
+  const { id, ownerSubject, name, repo } = space(GITHUB);
   await db.seed({
-    chat_projects: [
+    spaces: [
       {
         id,
         owner_subject: ownerSubject,
@@ -218,7 +218,7 @@ describe('on GitHub', () => {
 
   it('suggests a pipeline from the branch’s files, for the one environment it deploys, with what the host says for the checks', async () => {
     githubBrowse.githubAuthOf.mockReturnValue(host(answers));
-    const page = await builderPage(caller, project(GITHUB), 'production');
+    const page = await builderPage(caller, space(GITHUB), 'production');
     expect(page).toMatchObject({
       host: 'github',
       file: '.github/workflows/pipeline.yml',
@@ -246,22 +246,22 @@ describe('on GitHub', () => {
 
   it('a branch assigned to an environment of another name deploys that one', async () => {
     githubBrowse.githubAuthOf.mockReturnValue(host(answers));
-    const page = await builderPage(caller, onBranch(project(GITHUB), 'develop'), 'staging');
+    const page = await builderPage(caller, onBranch(space(GITHUB), 'develop'), 'staging');
     expect(page.spec.environments.map((e) => [e.name, e.branch])).toEqual([['staging', 'develop']]);
     expect(page.facts.branch).toBe('develop');
   });
 
   it('a pipeline saved for one branch is that branch’s alone', async () => {
     githubBrowse.githubAuthOf.mockReturnValue(host(answers));
-    await savePipeline(project(GITHUB), spec, caller.subject);
-    const main = await builderPage(caller, project(GITHUB), 'production');
+    await savePipeline(space(GITHUB), spec, caller.subject);
+    const main = await builderPage(caller, space(GITHUB), 'production');
     expect(main.suggested).toBe(false);
     expect(main.spec).toEqual(spec);
-    const develop = await builderPage(caller, onBranch(project(GITHUB), 'develop'), 'dev');
+    const develop = await builderPage(caller, onBranch(space(GITHUB), 'develop'), 'dev');
     expect(develop.suggested).toBe(true);
-    expect(await getDataStore().ciPipelines.get(project(GITHUB).id, 'develop')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(space(GITHUB).id, 'develop')).toBeNull();
     expect(
-      (await getDataStore().ciPipelines.listForProject(project(GITHUB).id)).map((p) => p.branch)
+      (await getDataStore().ciPipelines.listForSpace(space(GITHUB).id)).map((p) => p.branch)
     ).toEqual(['main']);
   });
 
@@ -274,7 +274,7 @@ describe('on GitHub', () => {
     };
     const opened = await openPipelinePullRequest(
       caller,
-      onBranch(project(GITHUB), 'develop'),
+      onBranch(space(GITHUB), 'develop'),
       devSpec,
       new Date()
     );
@@ -286,10 +286,10 @@ describe('on GitHub', () => {
       github.calls.find((c) => c.method === 'POST' && c.path.endsWith('/pulls'))?.json
     ).toMatchObject({ base: 'develop' });
     // Written for develop; main has no pipeline here.
-    const saved = await getDataStore().ciPipelines.get(project(GITHUB).id, 'develop');
+    const saved = await getDataStore().ciPipelines.get(space(GITHUB).id, 'develop');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/sync-worker/pull/7');
     expect(saved?.writtenText).toContain('dev-deploy-systemd:');
-    expect(await getDataStore().ciPipelines.get(project(GITHUB).id, 'main')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(space(GITHUB).id, 'main')).toBeNull();
   });
 
   it('a branch the host does not list has nothing to open the pull request against', async () => {
@@ -297,7 +297,7 @@ describe('on GitHub', () => {
     githubBrowse.githubAuthOf.mockReturnValue(github);
     const opened = await openPipelinePullRequest(
       caller,
-      onBranch(project(GITHUB), 'release'),
+      onBranch(space(GITHUB), 'release'),
       specForBranch(spec, 'production', 'release'),
       new Date()
     );
@@ -314,7 +314,7 @@ describe('on GitHub', () => {
     const github = host(answers);
     githubBrowse.githubAuthOf.mockReturnValue(github);
     const now = new Date('2026-11-18T10:00:00Z');
-    const opened = await openPipelinePullRequest(caller, project(GITHUB), spec, now);
+    const opened = await openPipelinePullRequest(caller, space(GITHUB), spec, now);
     expect(opened).toMatchObject({
       ok: true,
       url: 'https://github.com/acme/sync-worker/pull/7',
@@ -334,7 +334,7 @@ describe('on GitHub', () => {
       head: 'renkei/pipeline',
       base: 'main',
     });
-    const saved = await getDataStore().ciPipelines.get(project(GITHUB).id, 'main');
+    const saved = await getDataStore().ciPipelines.get(space(GITHUB).id, 'main');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/sync-worker/pull/7');
     expect(saved?.writtenText).toContain('production-deploy-systemd:');
     expect(saved?.writtenText).toContain('https://renkei.example/api/deployments/report');
@@ -355,7 +355,7 @@ describe('on GitHub', () => {
       },
     });
     githubBrowse.githubAuthOf.mockReturnValue(again);
-    const updated = await openPipelinePullRequest(caller, project(GITHUB), spec, now);
+    const updated = await openPipelinePullRequest(caller, space(GITHUB), spec, now);
     expect(updated).toMatchObject({ ok: true, updated: true, branch: 'renkei/pipeline' });
     expect(
       again.calls
@@ -373,7 +373,7 @@ describe('on GitHub', () => {
         { ...spec.environments[0], steps: [{ block: 'deploy-systemd', version: 1, inputs: {} }] },
       ],
     };
-    const outcome = await openPipelinePullRequest(caller, project(GITHUB), unfilled, new Date());
+    const outcome = await openPipelinePullRequest(caller, space(GITHUB), unfilled, new Date());
     expect(outcome).toEqual({
       ok: false,
       status: 400,
@@ -384,7 +384,7 @@ describe('on GitHub', () => {
       ],
     });
     expect(github.calls).toEqual([]);
-    expect(await getDataStore().ciPipelines.get(project(GITHUB).id, 'main')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(space(GITHUB).id, 'main')).toBeNull();
   });
 });
 
@@ -412,7 +412,7 @@ describe('on Bitbucket', () => {
     });
     bitbucketBrowse.bitbucketAuthOf.mockReturnValue(bitbucket);
     const now = new Date('2026-11-18T10:04:00Z');
-    const opened = await openPipelinePullRequest(caller, project(ATLASSIAN_BITBUCKET), spec, now);
+    const opened = await openPipelinePullRequest(caller, space(ATLASSIAN_BITBUCKET), spec, now);
     // renkei/pipeline is taken by an old branch with no open pull request: a fresh one.
     expect(opened).toMatchObject({
       ok: true,
@@ -471,7 +471,7 @@ describe('a pipeline as one branch holds it', () => {
     ]);
   });
 
-  it('keeps the project’s own blocks', () => {
+  it('keeps the space’s own blocks', () => {
     const own = { ...both, blocks: [] };
     expect(specForBranch(own, 'dev', 'develop').blocks).toEqual([]);
   });

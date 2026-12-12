@@ -3,7 +3,7 @@
 /**
  * A branch's pipeline that was not built here — a
  * `bitbucket-pipelines.yml` or GitHub workflows written in another editor,
- * or before the project came to Renkei — as the Pipeline tab opens on it
+ * or before the space came to Renkei — as the Pipeline tab opens on it
  * (pipeline-builder.tsx decides when; existing-pipeline.model.ts holds
  * what this shows and sends).
  *
@@ -47,7 +47,7 @@ const HOST = { bitbucket: 'Bitbucket', github: 'GitHub' } as const;
 export default function ExistingPipeline({
   state,
   dispatch,
-  projectId,
+  spaceId,
   host,
   branch,
   environment,
@@ -57,7 +57,7 @@ export default function ExistingPipeline({
 }: {
   state: ExistingState;
   dispatch: Dispatch<ExistingAction>;
-  projectId: string;
+  spaceId: string;
   host: ExistingHost;
   branch: string;
   /** The environment the branch is assigned to. */
@@ -69,7 +69,7 @@ export default function ExistingPipeline({
   onAskAssistant: () => void;
 }) {
   const selected = state.selected;
-  const url = selected ? fileUrl(host, projectId, branch, selected) : null;
+  const url = selected ? fileUrl(host, spaceId, branch, selected) : null;
 
   // The file open, as it is on the branch.
   useEffect(() => {
@@ -106,7 +106,7 @@ export default function ExistingPipeline({
   const takeReportStep = async () => {
     dispatch({ type: 'reportAsked' });
     const result = await sendJsonFull<ReportStep>(
-      `/api/code/projects/${projectId}/report-step?branch=${encodeURIComponent(branch)}`,
+      `/api/code/spaces/${spaceId}/report-step?branch=${encodeURIComponent(branch)}`,
       'POST'
     );
     if (result.error || !result.data) {
@@ -120,7 +120,7 @@ export default function ExistingPipeline({
   };
 
   // The block is there to copy as soon as the file is: preparing it also
-  // tells Renkei which repository's reports are this project's.
+  // tells Renkei which repository's reports are this space's.
   const wanted = canEdit && !state.report && !state.reportBusy && !state.reportError;
   useEffect(() => {
     if (wanted) void takeReportStep();
@@ -327,7 +327,7 @@ export default function ExistingPipeline({
             <p className="text-xs text-gray-500">{state.report.where}</p>
           </>
         ) : !canEdit ? (
-          <p className="text-xs text-gray-500">An editor of the project gets the block here.</p>
+          <p className="text-xs text-gray-500">An editor of the space gets the block here.</p>
         ) : null}
       </section>
 

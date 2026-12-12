@@ -1,5 +1,5 @@
 /**
- * The project page's Pipelines readers and writers against a stubbed
+ * The space page's Pipelines readers and writers against a stubbed
  * BitbucketAuth — the seam the bitbucket_ tool suite and
  * bitbucket-browse.test.ts use. What earns a pin: a secured variable's
  * value is null however Bitbucket answers, the switch is not read when
@@ -218,7 +218,7 @@ describe('readPipelineSetup', () => {
     expect(read.ok && summarize(read.setup).lastRun).toBeNull();
   });
 
-  it('resolves the repository’s main branch when the project names none', async () => {
+  it('resolves the repository’s main branch when the space names none', async () => {
     routes = [
       { match: `${REPO}/pipelines_config/variables`, body: { values: [] } },
       { match: `${REPO}/pipelines_config`, status: 403, body: { error: { message: 'Forbidden' } } },
@@ -533,7 +533,7 @@ describe('the pipeline file', () => {
     expect(absent).toEqual({ ok: true, ref: 'develop', text: null });
   });
 
-  it('commits it as the src form post, on the project’s branch, under repository:write', async () => {
+  it('commits it as the src form post, on the space’s branch, under repository:write', async () => {
     routes = [{ match: `${REPO}/src`, method: 'POST', status: 201, text: '' }];
     const committed = await commitPipelineConfigFile(
       stubAuth,
@@ -553,7 +553,7 @@ describe('the pipeline file', () => {
     expect(calls[0].scopes).toEqual(['repository:write']);
   });
 
-  it('resolves the main branch first when the project names none', async () => {
+  it('resolves the main branch first when the space names none', async () => {
     routes = [
       { match: `${REPO}/src`, method: 'POST', status: 201, text: '' },
       { match: REPO, body: { mainbranch: { name: 'develop' } } },

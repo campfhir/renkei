@@ -5,7 +5,7 @@
  * person's Appearance preference (see ThemePrefs.codeLineNumbers),
  * read once by the tenant layout and handed down here so every place
  * that renders the chat's Markdown (the thread, a sub-agent's
- * transcript, a code project's README) agrees without each one
+ * transcript, a code space's README) agrees without each one
  * threading the value through its own props.
  *
  * A layout does not re-render on a client-side navigation (see its own

@@ -1,15 +1,15 @@
 /**
  * Cleaning up after a chat's work: which branches a chat may delete, and
- * deleting one on the project's host (code_git_cleanup_branch,
+ * deleting one on the space's host (code_git_cleanup_branch,
  * git-tools.ts, makes the call and takes the local branch and worktree
  * with it).
  *
  * A chat may delete only branches named for it — deterministic names, so
  * the rule needs no record of who made what: its own branch
- * (`renkei/<last 12 of the chat id>`, projects.ts's chatBranchName) and
+ * (`renkei/<last 12 of the chat id>`, spaces.ts's chatBranchName) and
  * any branch starting with it and a dash (`renkei/abcdef123456-sub-…`, a
  * sub-agent's, delegate.ts's subagentBranchName; `renkei/abcdef123456-fix-login`,
- * one the chat made). Every other branch — the project's base branch,
+ * one the chat made). Every other branch — the space's base branch,
  * another chat's, a person's, `renkei/pipeline` — is refused. So is a
  * branch with an open pull request: deleting its source branch closes the
  * pull request on the host.
@@ -26,13 +26,13 @@ import { githubAuthOf } from './github-browse';
 import { bitbucketAuthOf } from './bitbucket-browse';
 import { ownerRepoOf } from './github-actions';
 import { repoBase } from './bitbucket-pipelines';
-import { chatBranchName } from './projects';
+import { chatBranchName } from './spaces';
 
 /** Why the chat may not delete this branch; null when it may. */
 export function cleanupRefusal(input: {
   branch: string;
   chatId: string;
-  /** The project's base branch, never deleted. */
+  /** The space's base branch, never deleted. */
   baseBranch: string | null;
   /** Source branches of the repository's open pull requests. */
   openPullRequestBranches: string[];
@@ -41,7 +41,7 @@ export function cleanupRefusal(input: {
   const { branch } = input;
   if (!branch) return 'Name the branch to clean up.';
   if (branch === input.baseBranch)
-    return `${branch} is the project’s base branch; it is never deleted.`;
+    return `${branch} is the space’s base branch; it is never deleted.`;
   if (branch !== own && !branch.startsWith(`${own}-`)) {
     return (
       `${branch} is not this chat’s: a chat cleans up only its own branch, ${own}, and branches ` +
@@ -93,5 +93,5 @@ export async function deleteRemoteBranch(input: {
     if (deleted.ok) return { ok: true, existed: true };
     return gone(deleted.error) ? { ok: true, existed: false } : deleted;
   }
-  return { ok: false, error: 'This project’s host is not supported.' };
+  return { ok: false, error: 'This space’s host is not supported.' };
 }

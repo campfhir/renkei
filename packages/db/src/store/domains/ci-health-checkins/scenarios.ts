@@ -1,15 +1,15 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, PROJECT, at, projectRow } from '../chats/fixtures';
+import { ANN, SPACE, at, spaceRow } from '../chats/fixtures';
 
 const fixture = {
-  chat_projects: [
-    projectRow({ id: PROJECT.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
-    projectRow({ id: PROJECT.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
+  spaces: [
+    spaceRow({ id: SPACE.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
+    spaceRow({ id: SPACE.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
   ],
   ci_health_checkins: [
     {
-      project_id: PROJECT.annCode,
+      space_id: SPACE.annCode,
       environment: 'production',
       token_hash: 'a'.repeat(64),
       token_hint: 'x9k2',
@@ -25,7 +25,7 @@ const fixture = {
       announced_state: 'healthy',
     },
     {
-      project_id: PROJECT.annCode,
+      space_id: SPACE.annCode,
       environment: 'dev',
       token_hash: 'b'.repeat(64),
       token_hint: 'q1w2',
@@ -55,25 +55,25 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
     name: 'moves the announced state once: the caller that finds it as expected, and no other',
     fixture,
     run: async (store) => [
-      await store.ciHealth.announce(PROJECT.annCode, 'production', 'healthy', 'late'),
+      await store.ciHealth.announce(SPACE.annCode, 'production', 'healthy', 'late'),
       // A second caller that also read "healthy" does not move it again.
-      await store.ciHealth.announce(PROJECT.annCode, 'production', 'healthy', 'late'),
-      await store.ciHealth.announce(PROJECT.annCode, 'dev', null, 'starting'),
-      await store.ciHealth.announce(PROJECT.annCode, 'dev', null, 'healthy'),
-      await store.ciHealth.announce(PROJECT.annCode, 'staging', null, 'healthy'),
-      (await store.ciHealth.listForProject(PROJECT.annCode)).map((r) => [
+      await store.ciHealth.announce(SPACE.annCode, 'production', 'healthy', 'late'),
+      await store.ciHealth.announce(SPACE.annCode, 'dev', null, 'starting'),
+      await store.ciHealth.announce(SPACE.annCode, 'dev', null, 'healthy'),
+      await store.ciHealth.announce(SPACE.annCode, 'staging', null, 'healthy'),
+      (await store.ciHealth.listForSpace(SPACE.annCode)).map((r) => [
         r.environment,
         r.announcedState,
       ]),
     ],
   },
   {
-    method: 'ciHealth.listForProject',
-    name: 'a project’s environments with a token, by environment, and none for another',
+    method: 'ciHealth.listForSpace',
+    name: 'a space’s environments with a token, by environment, and none for another',
     fixture,
     run: async (store) => [
-      await store.ciHealth.listForProject(PROJECT.annCode),
-      await store.ciHealth.listForProject(PROJECT.annChat),
+      await store.ciHealth.listForSpace(SPACE.annCode),
+      await store.ciHealth.listForSpace(SPACE.annChat),
     ],
   },
   {
@@ -81,13 +81,13 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
     name: 'a first token, and one in place of another that keeps the last check-in',
     fixture,
     run: async (store) => {
-      await store.ciHealth.issueToken(PROJECT.annChat, 'production', {
+      await store.ciHealth.issueToken(SPACE.annChat, 'production', {
         hash: 'c'.repeat(64),
         hint: 'new1',
         issuedBy: 'bob',
         at: at(40),
       });
-      await store.ciHealth.issueToken(PROJECT.annCode, 'production', {
+      await store.ciHealth.issueToken(SPACE.annCode, 'production', {
         hash: 'd'.repeat(64),
         hint: 'new2',
         issuedBy: 'bob',
@@ -102,8 +102,8 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
         intervalSeconds: null,
       };
       return [
-        await store.ciHealth.listForProject(PROJECT.annChat),
-        await store.ciHealth.listForProject(PROJECT.annCode),
+        await store.ciHealth.listForSpace(SPACE.annChat),
+        await store.ciHealth.listForSpace(SPACE.annCode),
         // The token it replaced no longer checks in.
         await store.ciHealth.checkIn('a'.repeat(64), checkin),
       ];
@@ -114,9 +114,9 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
     name: 'takes the token and its check-in away, and says when there was none',
     fixture,
     run: async (store) => [
-      await store.ciHealth.revoke(PROJECT.annCode, 'production'),
-      await store.ciHealth.revoke(PROJECT.annCode, 'staging'),
-      await store.ciHealth.listForProject(PROJECT.annCode),
+      await store.ciHealth.revoke(SPACE.annCode, 'production'),
+      await store.ciHealth.revoke(SPACE.annCode, 'staging'),
+      await store.ciHealth.listForSpace(SPACE.annCode),
     ],
   },
   {
@@ -148,7 +148,7 @@ export const ciHealthScenarios: Scenario<DataStore>[] = [
         receivedAt: at(63),
         intervalSeconds: null,
       }),
-      await store.ciHealth.listForProject(PROJECT.annCode),
+      await store.ciHealth.listForSpace(SPACE.annCode),
     ],
   },
 ];

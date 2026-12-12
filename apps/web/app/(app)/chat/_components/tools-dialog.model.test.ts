@@ -34,7 +34,7 @@ const chatProps = (over: Partial<ToolsDialogProps> = {}): ToolsDialogProps => ({
   selected: null,
   context: 'chat',
   kind: 'chat',
-  projectDefault: null,
+  spaceDefault: null,
   locked: [],
   ...over,
 });
@@ -50,19 +50,19 @@ const checked = (state: ToolsDialogState, props: ToolsDialogProps) =>
   [...effectiveTools(state, props)].sort();
 
 describe('which boxes a chat starts with', () => {
-  test('a new chat in a project starts from the project’s toolset, not the person’s default or the core set', () => {
-    const props = chatProps({ projectDefault: ['agents'] });
+  test('a new chat in a space starts from the space’s toolset, not the person’s default or the core set', () => {
+    const props = chatProps({ spaceDefault: ['agents'] });
     expect(checked(loaded(), props)).toEqual(['agents']);
-    expect(explanation(props)).toContain('Starts from this project’s toolset');
+    expect(explanation(props)).toContain('Starts from this space’s toolset');
   });
 
-  test('outside a project the person’s own default applies, else the core set', () => {
+  test('outside a space the person’s own default applies, else the core set', () => {
     expect(checked(loaded(), chatProps())).toEqual(['cards']);
     expect(checked(loaded({ userDefault: null }), chatProps())).toEqual(answer.core);
   });
 
   test('what the chat has chosen wins over every default', () => {
-    const props = chatProps({ selected: ['sandbox'], projectDefault: ['agents'] });
+    const props = chatProps({ selected: ['sandbox'], spaceDefault: ['agents'] });
     expect(checked(loaded(), props)).toEqual(['sandbox']);
   });
 
@@ -74,7 +74,7 @@ describe('which boxes a chat starts with', () => {
     ]);
   });
 
-  test('a connector the project requires is always checked, whatever is chosen', () => {
+  test('a connector the space requires is always checked, whatever is chosen', () => {
     const props = chatProps({ kind: 'code', selected: ['cards'], locked: ['github'] });
     expect(checked(loaded(), props)).toEqual(['cards', 'github']);
   });
@@ -82,7 +82,7 @@ describe('which boxes a chat starts with', () => {
 
 describe('ticking a box', () => {
   test('pins the whole list shown on the chat, sorted', () => {
-    const props = chatProps({ projectDefault: ['sandbox', 'agents'] });
+    const props = chatProps({ spaceDefault: ['sandbox', 'agents'] });
     expect(toggledTools(loaded(), props, 'cards', true)).toEqual(['agents', 'cards', 'sandbox']);
     expect(toggledTools(loaded(), props, 'sandbox', false)).toEqual(['agents']);
   });
@@ -180,22 +180,22 @@ describe('the footer', () => {
     expect(saved.reset).toBe(true);
   });
 
-  test('a code chat names the code-projects default', () => {
+  test('a code chat names the code-spaces default', () => {
     expect(footer(loaded(), chatProps({ kind: 'code' })).save?.label).toBe(
-      'Save as my default for code projects'
+      'Save as my default for code spaces'
     );
   });
 
-  test('a project’s own dialog hides the personal default and says toggles save at once', () => {
-    const props = chatProps({ context: 'project' });
+  test('a space’s own dialog hides the personal default and says toggles save at once', () => {
+    const props = chatProps({ context: 'space' });
     const foot = footer(loaded(), props);
     expect(foot.save).toBeNull();
     expect(foot.clear).toBeNull();
-    expect(foot.projectNote).toBe(true);
+    expect(foot.spaceNote).toBe(true);
     expect(explanation(props)).toBe(
-      'Connectors chats in this project start with, unless a chat picks its own.'
+      'Connectors chats in this space start with, unless a chat picks its own.'
     );
-    // The new code project form offers it there all the same.
+    // The new code space form offers it there all the same.
     expect(footer(loaded(), { ...props, saveDefault: true }).save).not.toBeNull();
   });
 
@@ -272,7 +272,7 @@ describe('a connector with several servers', () => {
     selected,
     context: 'chat',
     kind: 'chat',
-    projectDefault: null,
+    spaceDefault: null,
     locked: [],
   });
 

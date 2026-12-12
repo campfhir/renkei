@@ -40,7 +40,7 @@ import { errorResult, textResult, type LocalTool } from './local-tools';
 export const LIST_BOTS_LIMIT = 40;
 
 interface BotToolOptions {
-  chat: { id: string; title: string | null; projectId: string | null };
+  chat: { id: string; title: string | null; spaceId: string | null };
   /** The agent the person addressed this turn's message to, if they did. */
   addressedAgentId: string | null;
 }
@@ -83,7 +83,7 @@ export function chatListBotsTool(options: BotToolOptions): LocalTool {
     },
     async execute(input, context) {
       const query = typeof input.query === 'string' ? input.query : '';
-      const all = await listAskableAgents(context.subject, options.chat.projectId, options.chat.id);
+      const all = await listAskableAgents(context.subject, options.chat.spaceId, options.chat.id);
       if (all.length === 0) {
         return textResult(
           'The person has no bots they could ask: none of their own is switched on and none is shared with them. They can make one under Bots.'
@@ -98,7 +98,7 @@ export function chatListBotsTool(options: BotToolOptions): LocalTool {
       const lines = found.slice(0, LIST_BOTS_LIMIT).map((agent) => {
         const tags = [
           agent.inChat ? 'in this chat' : 'not in this chat',
-          agent.onTeam ? 'on this project’s team' : null,
+          agent.onTeam ? 'on this space’s team' : null,
           agent.ownerName ? `shared by ${agent.ownerName}` : 'the person’s own',
         ].filter(Boolean);
         return `- ${agent.name} (id ${agent.id}; ${tags.join(', ')}): ${agent.description ?? 'no description yet'}`;

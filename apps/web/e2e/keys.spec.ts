@@ -41,7 +41,7 @@
  * models'.
  *
  * Pinned Chromium; "mobile" is a resized viewport rather than the `mobile`
- * project's device descriptor, per AGENTS.md.
+ * space's device descriptor, per AGENTS.md.
  */
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';

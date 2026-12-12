@@ -1,6 +1,6 @@
 /**
  * The Commits page's behaviour (commits-page.model.ts). The browser spec
- * (project-pulls-commits.spec.ts) keeps one Load more pressed through to
+ * (space-pulls-commits.spec.ts) keeps one Load more pressed through to
  * the route and drawn; how far it asks and when the button goes is here.
  */
 
@@ -58,7 +58,7 @@ describe('the history', () => {
 describe('Load more', () => {
   it('first asks for one page', () => {
     expect(initialCommits.max).toBe(PAGE);
-    expect(commitsUrl('p1', initialCommits.max)).toBe('/api/code/projects/p1/commits?max=30');
+    expect(commitsUrl('p1', initialCommits.max)).toBe('/api/code/spaces/p1/commits?max=30');
   });
 
   it('is offered while the host says there is more, and each press asks for a page more', () => {
@@ -66,7 +66,7 @@ describe('Load more', () => {
     expect(loadMoreButton(first)).toEqual({ label: 'Load more', disabled: false });
     const pressed = run([{ type: 'loadMore' }], first);
     expect(pressed.max).toBe(60);
-    expect(commitsUrl('p1', pressed.max)).toBe('/api/code/projects/p1/commits?max=60');
+    expect(commitsUrl('p1', pressed.max)).toBe('/api/code/spaces/p1/commits?max=60');
     expect(run([{ type: 'loadMore' }], pressed).max).toBe(90);
   });
 

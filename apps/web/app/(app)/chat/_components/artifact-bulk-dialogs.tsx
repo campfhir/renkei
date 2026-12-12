@@ -3,10 +3,10 @@
 /**
  * The two dialogs for acting on several artifacts at once from the library:
  *
- *   - Add to a project: each file the project does not hold yet is attached
+ *   - Add to a space: each file the space does not hold yet is attached
  *     with the mode chosen here, as the single file's picker attaches it.
  *   - Delete: the impact of every owned file is worked out first, and the
- *     warning lists the projects and people that lose it. Files shared with
+ *     warning lists the spaces and people that lose it. Files shared with
  *     the viewer only leave their list. Hand-over is single-file only: use
  *     the one-file delete dialog to hand a file over.
  *
@@ -41,18 +41,18 @@ import { fieldClass } from '@renkei/ui';
 
 export function BulkAddModal({
   items,
-  projects,
+  spaces,
   onDone,
   onClose,
 }: {
   items: LibraryItem[];
-  projects: { id: string; name: string; kind: string }[];
+  spaces: { id: string; name: string; kind: string }[];
   /** The job was taken: the files it was sent for. */
   onDone: (sent: string[]) => void;
   onClose: () => void;
 }) {
-  const [state, dispatch] = useReducer(bulkAddReducer, projects, initialBulkAdd);
-  const view = bulkAddView(state, items, projects);
+  const [state, dispatch] = useReducer(bulkAddReducer, spaces, initialBulkAdd);
+  const view = bulkAddView(state, items, spaces);
   const { target, toAdd } = view;
 
   const confirm = async () => {
@@ -62,7 +62,7 @@ export function BulkAddModal({
     const result = await chatClient.startArtifactBulk({
       action: 'attach',
       artifactIds,
-      projectId: target.id,
+      spaceId: target.id,
       mode: state.mode,
     });
     dispatch({ type: 'answered', error: result.error });
@@ -74,26 +74,22 @@ export function BulkAddModal({
   return (
     <Modal title={bulkAddTitle(items.length)} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        {projects.length === 0 ? (
-          <p className="text-gray-600 dark:text-gray-400">
-            You have no project to add them to yet.
-          </p>
+        {spaces.length === 0 ? (
+          <p className="text-gray-600 dark:text-gray-400">You have no space to add them to yet.</p>
         ) : (
           <>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-                Project
+                Space
               </span>
               <select
-                value={state.projectId}
-                onChange={(event) =>
-                  dispatch({ type: 'projectChosen', projectId: event.target.value })
-                }
+                value={state.spaceId}
+                onChange={(event) => dispatch({ type: 'spaceChosen', spaceId: event.target.value })}
                 className={fieldClass('sm')}
               >
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
+                {spaces.map((space) => (
+                  <option key={space.id} value={space.id}>
+                    {space.name}
                   </option>
                 ))}
               </select>

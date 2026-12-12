@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * The Memory page under Chat in the sidebar, next to Projects and Prompt
+ * The Memory page under Chat in the sidebar, next to Spaces and Prompt
  * libraries: what chat_memory_remember has saved about the person across
- * every chat they own. A project keeps its own separate memory instead —
- * edited from the project's own page — so this list is always exactly
- * what a chat outside a project reads and writes.
+ * every chat they own. A space keeps its own separate memory instead —
+ * edited from the space's own page — so this list is always exactly
+ * what a chat outside a space reads and writes.
  */
 
 import { useState } from 'react';
@@ -118,7 +118,7 @@ export default function MemoryIndex({
       </header>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Notes the assistant keeps about you across every chat you own — not a project's own chats,
+          Notes the assistant keeps about you across every chat you own — not a space's own chats,
           which keep separate memory of their own.
         </p>
 

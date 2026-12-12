@@ -7,20 +7,20 @@
  * values; the card's Save runs the app-only code_pipeline_secrets_confirm
  * (lib/mcp-tools/pipeline-secrets/), which lands here and writes them to
  * the host as secrets with the person's own grant, as the Variables tab of
- * the project's Environments page does (host-variables.ts). The values
+ * the space's Environments page does (host-variables.ts). The values
  * travel browser → this module → host: no transcript row, no model
  * context, no log line or audit entry holds one; the chat is told the
  * names that were set.
  *
- * Who may: the project's editors, outside read-only mode, with the scope
+ * Who may: the space's editors, outside read-only mode, with the scope
  * the host's variables need — the same rule as that page's Save.
  */
 
 import { getOrgSettings } from '@renkei/settings';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { resolveResourceAccess } from '@/lib/chat/access';
-import { getProjectRow } from '@/lib/chat/projects';
-import { projectEnvironments } from '@/lib/ci/environments';
+import { getSpaceRow } from '@/lib/chat/spaces';
+import { spaceEnvironments } from '@/lib/ci/environments';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
@@ -41,14 +41,14 @@ export const MAX_REQUESTED_SECRETS = 20;
 /** A name a secret can be kept under on either host. */
 export const SECRET_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
-/** The project's environment a name means, as the project spells it; null when it has none of that name. */
-export async function projectEnvironmentNamed(
-  projectId: string,
+/** The space's environment a name means, as the space spells it; null when it has none of that name. */
+export async function spaceEnvironmentNamed(
+  spaceId: string,
   name: string
 ): Promise<{ name: string; production: boolean } | null> {
   const wanted = name.trim().toLowerCase();
   if (!wanted) return null;
-  const found = (await projectEnvironments(projectId)).find(
+  const found = (await spaceEnvironments(spaceId)).find(
     (environment) => environment.name.toLowerCase() === wanted
   );
   return found ? { name: found.name, production: found.production } : null;
@@ -57,8 +57,8 @@ export async function projectEnvironmentNamed(
 export interface SecretsSave {
   subject: string;
   origin: string;
-  projectId: string;
-  /** A project environment's name; absent for the repository's own set. */
+  spaceId: string;
+  /** A space environment's name; absent for the repository's own set. */
   environment?: string;
   /** Names to the values typed. */
   secrets: Record<string, string>;
@@ -68,19 +68,19 @@ export type SecretsSaved =
   { ok: true; saved: string[]; refused: string[]; text: string } | { ok: false; error: string };
 
 export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSaved> {
-  const access = await resolveResourceAccess(input.subject, 'chat_project', input.projectId);
-  const project = access ? await getProjectRow(input.projectId) : null;
-  if (!access || !project || project.kind !== 'code' || !project.repo) {
-    return { ok: false, error: 'No such code project.' };
+  const access = await resolveResourceAccess(input.subject, 'space', input.spaceId);
+  const space = access ? await getSpaceRow(input.spaceId) : null;
+  if (!access || !space || space.kind !== 'code' || !space.repo) {
+    return { ok: false, error: 'No such code space.' };
   }
   if (access.role === 'viewer') {
-    return { ok: false, error: 'Only the project’s editors set its pipeline secrets.' };
+    return { ok: false, error: 'Only the space’s editors set its pipeline secrets.' };
   }
   const settings = await getOrgSettings();
   if (settings.ok && settings.val.readOnly) {
     return { ok: false, error: 'The organization is in read-only mode.' };
   }
-  const provider = project.repo.provider;
+  const provider = space.repo.provider;
   const needs = missingScope(
     await grantScopes(input.subject, provider),
     provider === GITHUB ? ACTIONS_CONFIG_SCOPE : PIPELINES_VARIABLE_SCOPE,
@@ -88,10 +88,10 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
   );
   if (needs) return { ok: false, error: needs };
   const environment = input.environment
-    ? await projectEnvironmentNamed(input.projectId, input.environment)
+    ? await spaceEnvironmentNamed(input.spaceId, input.environment)
     : null;
   if (input.environment && !environment) {
-    return { ok: false, error: 'The project has no environment of that name.' };
+    return { ok: false, error: 'The space has no environment of that name.' };
   }
   const read = readVariableChanges({
     set: Object.entries(input.secrets).map(([key, value]) => ({ key, value, secured: true })),
@@ -106,13 +106,13 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
     provider === GITHUB
       ? await applyGithubVariables(
           githubAuthOf(context),
-          project.repo.fullName,
+          space.repo.fullName,
           environment,
           read.changes
         )
       : await applyBitbucketVariables(
           bitbucketAuthOf(context),
-          project.repo.fullName,
+          space.repo.fullName,
           environment,
           read.changes
         );
@@ -120,14 +120,14 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
   const about = {
     component: 'code/pipeline-secrets',
     ...(await whoIs(input.subject)),
-    projectId: input.projectId,
-    project: project.name,
-    repository: project.repo.fullName,
+    spaceId: input.spaceId,
+    space: space.name,
+    repository: space.repo.fullName,
     which,
   };
   if (!result.ok) {
     logger.warn(
-      '{actor} entered secrets for the {which} pipeline of the project "{project}" ({repository}) on a chat card, but the host did not take them; nothing was saved: {error}',
+      '{actor} entered secrets for the {which} pipeline of the space "{space}" ({repository}) on a chat card, but the host did not take them; nothing was saved: {error}',
       { ...about, error: result.error }
     );
     return { ok: false, error: result.error };
@@ -138,10 +138,10 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
       actorSubject: input.subject,
       action: 'code.variables.saved',
       targetKind: 'code_project',
-      targetLabel: project.name,
+      targetLabel: space.name,
       details: {
-        projectId: input.projectId,
-        repository: project.repo.fullName,
+        spaceId: input.spaceId,
+        repository: space.repo.fullName,
         environment: environment?.name ?? null,
         environmentCreated: result.created,
         added: result.applied.added,
@@ -154,7 +154,7 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
   }
   if (result.applied.errors.length > 0) {
     logger.warn(
-      '{actor} entered secrets for the {which} pipeline of the project "{project}" ({repository}) on a chat card, but the host refused some; those were not saved: {refused}',
+      '{actor} entered secrets for the {which} pipeline of the space "{space}" ({repository}) on a chat card, but the host refused some; those were not saved: {refused}',
       // Names and the host's reasons; a value is never in an error.
       { ...about, refused: result.applied.errors.join('; ') }
     );

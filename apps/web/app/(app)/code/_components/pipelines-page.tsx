@@ -2,7 +2,7 @@
 
 /**
  * A branch's runs on Bitbucket Pipelines: the "Runs" tab of a branch on a
- * code project's Environments page (environments-page.tsx picks the
+ * code space's Environments page (environments-page.tsx picks the
  * environment and the branch). The branch's recent runs, and the setup —
  * whether Bitbucket runs pipelines for the repository at all, and whether
  * a `bitbucket-pipelines.yml` is on the branch, with an editor that
@@ -51,18 +51,18 @@ import {
 import { buttonClass } from '@renkei/ui';
 
 export default function PipelinesPage({
-  projectId,
+  spaceId,
   repoFullName,
   branch,
   canEdit,
 }: {
-  projectId: string;
+  spaceId: string;
   repoFullName: string;
   /** The branch whose runs and pipeline file these are. */
   branch: string;
   canEdit: boolean;
 }) {
-  const url = `/api/code/projects/${projectId}/pipelines`;
+  const url = `/api/code/spaces/${spaceId}/pipelines`;
   const [state, dispatch] = useReducer(pipelinesReducer, initialPipelines);
   const onBranch = `?branch=${encodeURIComponent(branch)}`;
   const { setup, loadError, error, busy, runDraft, started, fileDraft, committed } = state;
@@ -294,7 +294,7 @@ export default function PipelinesPage({
                               </button>
                             </>
                           ) : null}
-                          . A chat in this project can write one fitted to the code too. Runs start
+                          . A chat in this space can write one fitted to the code too. Runs start
                           once it is committed and Pipelines is on.
                         </span>
                       ) : (
@@ -397,7 +397,7 @@ function RunsCard({
   busy: boolean;
   draft: RunDraft | null;
   dispatch: Dispatch<PipelinesAction>;
-  /** What the form starts with: the project's branch. */
+  /** What the form starts with: the space's branch. */
   defaultRef: string;
   onStart: () => Promise<void>;
   /** The run just started from here, if any. */

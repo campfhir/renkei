@@ -52,7 +52,7 @@ export default function CliCard({ builds }: { builds: CliBuild[] }) {
             <h2 className="font-semibold">Renkei CLI</h2>
           </div>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            Renkei working in a folder on your own machine: it reads, edits and runs your project
+            Renkei working in a folder on your own machine: it reads, edits and runs your space
             there, with your connectors and permissions from here.
           </p>
         </div>

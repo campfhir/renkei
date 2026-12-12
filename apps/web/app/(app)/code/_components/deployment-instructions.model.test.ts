@@ -2,8 +2,8 @@ import { deploymentInstructions, type InstructionsInput } from './deployment-ins
 
 const BASE: InstructionsInput = {
   origin: 'https://renkei.example.com',
-  projectId: 'proj-1',
-  projectName: 'Orders',
+  spaceId: 'proj-1',
+  spaceName: 'Orders',
   repoFullName: 'acme/orders',
   host: 'github',
   environments: ['staging', 'production'],
@@ -15,7 +15,7 @@ describe('deploymentInstructions', () => {
     expect(deploymentInstructions({ ...BASE, origin: '' })).toBeNull();
   });
 
-  it('names the project, the repository and the host, and the exact environment names', () => {
+  it('names the space, the repository and the host, and the exact environment names', () => {
     const text = deploymentInstructions(BASE)!;
     expect(text.startsWith('# Report deployments and health to Renkei: Orders')).toBe(true);
     expect(text).toContain('`acme/orders`');

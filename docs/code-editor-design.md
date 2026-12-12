@@ -1,8 +1,8 @@
 # Code beside the chat — design
 
 Built on the branch this doc sits on; the running description is in
-[`docs/chat.md`](./chat.md#code-projects) under "The code pane". Sketches: the
-"Code Project Editor Sketches" canvas (seven artboards: three desktop, four
+[`docs/chat.md`](./chat.md#code-spaces) under "The code pane". Sketches: the
+"Code Space Editor Sketches" canvas (seven artboards: three desktop, four
 phone), kept in the repository under
 [`docs/design/code-editor/`](./design/code-editor/README.md) with a link to
 the live canvas. This doc records what the sketches decide and what they
@@ -10,7 +10,7 @@ leave open; the cuts at the bottom say what is built.
 
 ## What is asked
 
-In a **code project's chat** (`docs/chat.md` § Code projects), see the
+In a **code space's chat** (`docs/chat.md` § Code spaces), see the
 repository's actual source while talking to the chat; on a wide screen a
 split, code on the left (about 70%) and the chat on the right (about 30%);
 on a phone one screen with a switch between the two. Edit a file in place.
@@ -21,19 +21,19 @@ records them when the person says so.
 
 Almost all of the plumbing exists, because the chat's own tools needed it:
 
-| Piece                                          | Where                                                                           |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| One checkout per project on the sandbox worker | `lib/code/scope.ts`, `docs/sandbox-workspaces-design.md`                        |
-| Folder listing, checkout or Bitbucket          | `…/code/projects/[id]/tree?path=`, `code/_components/repo-tree.tsx`             |
-| Read a file (text, line window)                | `sbWorkspaceRead` (`READ_MAX_CHARS` 200 k, `READ_MAX_BYTES` 4 MB)               |
-| Write a file, uncommitted                      | `sbWorkspaceWrite` (text, `WRITE_MAX_CHARS` 1 M), `sbWorkspaceUpload` (bytes)   |
-| Diff of the working tree, per file too         | `…/diff?path=&context=`, `sbWorkspaceGitDiff`, `code/_components/diff-view.tsx` |
-| Commit as the person, on a new branch or not   | `sbWorkspaceGitCommit` (`message`, `paths`, `newBranch`, `author`)              |
-| Push with the person's own Bitbucket grant     | `sbWorkspaceGitPush` + `bitbucketAuthFor`                                       |
-| Where a commit stands now                      | `…/diff?commit=` (`git-show`: pushed / in head / gone)                          |
-| A self-hosted Monaco with two workers          | `admin/email-sanitizer/script-editor.tsx`                                       |
-| A chat pane that already works narrow          | `chat-thread.tsx` `compact` (title bar folds under 640 px)                      |
-| A title-bar Changes panel                      | `code/_components/code-chat-tools.tsx`                                          |
+| Piece                                        | Where                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| One checkout per space on the sandbox worker | `lib/code/scope.ts`, `docs/sandbox-workspaces-design.md`                        |
+| Folder listing, checkout or Bitbucket        | `…/code/spaces/[id]/tree?path=`, `code/_components/repo-tree.tsx`               |
+| Read a file (text, line window)              | `sbWorkspaceRead` (`READ_MAX_CHARS` 200 k, `READ_MAX_BYTES` 4 MB)               |
+| Write a file, uncommitted                    | `sbWorkspaceWrite` (text, `WRITE_MAX_CHARS` 1 M), `sbWorkspaceUpload` (bytes)   |
+| Diff of the working tree, per file too       | `…/diff?path=&context=`, `sbWorkspaceGitDiff`, `code/_components/diff-view.tsx` |
+| Commit as the person, on a new branch or not | `sbWorkspaceGitCommit` (`message`, `paths`, `newBranch`, `author`)              |
+| Push with the person's own Bitbucket grant   | `sbWorkspaceGitPush` + `bitbucketAuthFor`                                       |
+| Where a commit stands now                    | `…/diff?commit=` (`git-show`: pushed / in head / gone)                          |
+| A self-hosted Monaco with two workers        | `admin/email-sanitizer/script-editor.tsx`                                       |
+| A chat pane that already works narrow        | `chat-thread.tsx` `compact` (title bar folds under 640 px)                      |
+| A title-bar Changes panel                    | `code/_components/code-chat-tools.tsx`                                          |
 
 So this is a pane over solved verbs, plus three routes, plus one honest
 new problem: two writers on one checkout.
@@ -93,16 +93,16 @@ editor. Rows are 40–48 px tall for touch.
 
 ## Viewing
 
-`GET …/code/projects/[projectId]/files?path=` (the route exists for PUT;
+`GET …/code/spaces/[spaceId]/files?path=` (the route exists for PUT;
 this adds GET), answering `{ path, text, sizeBytes, totalLines, truncated,
 etag, language, source }`:
 
-- From the checkout when the project has a ready workspace, through
+- From the checkout when the space has a ready workspace, through
   `sbWorkspaceRead` — the working tree, uncommitted changes included, the
   same bytes the chat's tools see.
 - Before any chat has cloned, from Bitbucket's source endpoint on the
   project's branch (`source: 'bitbucket'`), read-only, the way the tree
-  already falls back — so a project's files are there to read the moment
+  already falls back — so a space's files are there to read the moment
   it is made, and editing simply says _Send a message to clone the
   repository first_.
 - `etag` is a SHA-256 of the text as read; the save sends it back (below).
@@ -120,7 +120,7 @@ guarded by `beforeunload`.
 **Monaco** is the editor on any device with a fine pointer, configured as
 the admin script editor does it (self-hosted, `editor.worker` only; Monaco's
 own TypeScript worker is kept off the pane's models — there is no
-project-wide type information on the client, so its single-file service
+space-wide type information on the client, so its single-file service
 would only mislead). Language intelligence comes from the sandbox worker
 instead: see **Language servers** below. Syntax colouring is not Monaco's
 own: its tokenizers are the TextMate grammars, and its themes the VS Code
@@ -145,7 +145,7 @@ editor already does.
 The editor is an IDE's when the sandbox worker has a language server for
 the file's language, and a coloured text box otherwise. The shape:
 
-- **The worker runs the server, in the checkout, as the project's uid.**
+- **The worker runs the server, in the checkout, as the space's uid.**
   `packages/connector-sandbox/src/lsp.ts` is the registry — TypeScript
   and JavaScript (typescript-language-server), Python (Pyright), Java
   (Eclipse JDT), SQL, C and C++ (clangd), Go (gopls), Rust
@@ -156,7 +156,7 @@ the file's language, and a coloured text box otherwise. The shape:
   deployment that drops a toolchain loses only that language's server.
   `apps/worker-sandbox/src/lsp-sessions.ts` starts one process per
   (checkout, server, editor) exactly as a checkout's commands start
-  (setpriv to the project's uid, an environment built from nothing, the
+  (setpriv to the space's uid, an environment built from nothing, the
   shell prelude's limits), speaks the protocol's `Content-Length` framing
   over stdio, and owns the lifecycle: it runs `initialize` rooted at the
   checkout and nowhere else, keeps the capabilities for the editor,
@@ -169,9 +169,9 @@ the file's language, and a coloured text box otherwise. The shape:
   refuses anything that is not JSON-RPC 2.0, any lifecycle method, and
   any message naming a `file:` URI outside the checkout — so an editor
   can neither re-root a server nor have it open `/etc/passwd`. What the
-  server says back is scrubbed of the project's environment values like
+  server says back is scrubbed of the space's environment values like
   every other text the worker returns.
-- **The transport is two routes.** `POST …/code/projects/[id]/lsp
+- **The transport is two routes.** `POST …/code/spaces/[id]/lsp
 { server, clientId }` starts (or, for the same client id, hands back)
   a session and answers its capabilities; `POST …/lsp/[session]` carries
   one message to the server; `GET …/lsp/[session]` is a
@@ -270,7 +270,7 @@ status` or, worse, overwriting the edit from a stale read.
    chat, whoever did it.
 
 Notes are only written into the chat the editor is open in; a member
-editing from another chat of the same project leaves no note here, which
+editing from another chat of the same space leaves no note here, which
 is the same today for the tools.
 
 ## Commit (artboards 3 and 7)
@@ -295,7 +295,7 @@ checkboxes and a message:
 - The footer says who the commit is authored as and that nothing leaves
   the sandbox until a push.
 
-`POST …/code/projects/[projectId]/commit` `{ message, paths, newBranch?,
+`POST …/code/spaces/[spaceId]/commit` `{ message, paths, newBranch?,
 chatId? }` → `{ branch, sha, subject }`, editors only, refused in org
 read-only mode, authored from the session identity exactly as
 `code_git_commit` does, audit event `code.commit`. It writes the transcript
@@ -311,7 +311,7 @@ disk would silently leave them out.
 
 ## Access and safety
 
-- Reads: any member of the project. Writes and commits: editors. Pushes: the
+- Reads: any member of the space. Writes and commits: editors. Pushes: the
   person's own Bitbucket grant, or a clear "connect Bitbucket" refusal.
 - Every path goes through `validateWorkspacePath` as the upload route does;
   the worker never sees a path outside the checkout.
@@ -340,7 +340,7 @@ disk would silently leave them out.
    outputs instead of JSON (Source is the JSON); cells are edited, added,
    moved and removed in place; and the sandbox worker keeps **a kernel
    per notebook** (`kernel-sessions.ts`, beside the language servers and
-   on their model: a process per checkout, started as the project's uid,
+   on their model: a process per checkout, started as the space's uid,
    reaped when idle) so a cell runs on its own with earlier cells' state.
    Decided along the way:
    - A first cut ran the whole notebook through the exec verb and wrote
@@ -363,9 +363,9 @@ disk would silently leave them out.
      and it survives a reload badly only in that the answer is lost, not
      the kernel's state.
    - Packages install into the Python the kernel runs on. A repository
-     without its own environment gets one under the project's sandbox
+     without its own environment gets one under the space's sandbox
      home rather than writes to the system Python (which the image
-     forbids), so installs persist and stay the project's own.
+     forbids), so installs persist and stay the space's own.
    - A checkout without Jupyter still runs Python notebooks through a
      built-in kernel; with `ipykernel` installed it is a real one.
      **Later:** output streaming while a long cell is under way, a cell's

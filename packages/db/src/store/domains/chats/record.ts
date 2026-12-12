@@ -6,7 +6,7 @@ export function chatFromRow(row: Selectable<Chats>): ChatRecord {
   return {
     id: row.id,
     ownerSubject: row.owner_subject,
-    projectId: row.project_id,
+    spaceId: row.space_id,
     title: row.title,
     llmModelId: row.llm_model_id,
     toolConfig: row.tool_config ?? null,
@@ -30,7 +30,7 @@ export function jsonOrNull(value: unknown): string | null {
 export function newChatValues(chat: NewChat) {
   return {
     owner_subject: chat.ownerSubject,
-    project_id: chat.projectId,
+    space_id: chat.spaceId,
     llm_model_id: chat.llmModelId,
     tool_config: jsonOrNull(chat.toolConfig),
     thinking_enabled: chat.thinkingEnabled,

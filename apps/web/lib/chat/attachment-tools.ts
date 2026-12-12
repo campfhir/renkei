@@ -2,7 +2,7 @@
  * chat_read_attachment — the model's eyes on the files a person uploaded:
  * reading pages through the text extracted at upload (so a document is
  * legible on any provider). It checks that the attachment belongs to this
- * chat or its project — an id from elsewhere is "not found". Staging a
+ * chat or its space — an id from elsewhere is "not found". Staging a
  * file's bytes into the sandbox, and bringing a staged file back, is
  * sandbox-file-tools.ts (chat_attach_to_sandbox, chat_attach_from_sandbox),
  * which looks files up the same way.
@@ -28,7 +28,7 @@ export interface FoundAttachment {
   cipher: ContentCipher | null;
 }
 
-/** One of this chat's or its project's files by id, its text opened under the right key; null for any other id. */
+/** One of this chat's or its space's files by id, its text opened under the right key; null for any other id. */
 export async function findAttachment(
   context: LocalToolContext,
   attachmentId: string
@@ -36,10 +36,10 @@ export async function findAttachment(
   if (!/^[0-9a-f-]{36}$/i.test(attachmentId)) return null;
   const row = await getAttachment(attachmentId);
   if (!row) return null;
-  // The chat's own file, or one its project holds; anything else is "not found".
+  // The chat's own file, or one its space holds; anything else is "not found".
   if (row.chatId !== context.chatId) {
-    if (!context.projectId) return null;
-    const held = await getDataStore().artifacts.getForProject(context.projectId, row.id);
+    if (!context.spaceId) return null;
+    const held = await getDataStore().artifacts.getForSpace(context.spaceId, row.id);
     if (!held) return null;
   }
   const extractedText = await getDataStore().artifacts.getText(row.id);
@@ -66,7 +66,7 @@ export function attachmentTools(): LocalTool[] {
       def: {
         name: 'chat_read_attachment',
         description:
-          'Read the text of a file attached to this chat or its project, by attachment id, in pages. Returns up to maxChars characters starting at offset, and says how much remains.',
+          'Read the text of a file attached to this chat or its space, by attachment id, in pages. Returns up to maxChars characters starting at offset, and says how much remains.',
         inputSchema: {
           type: 'object',
           properties: {

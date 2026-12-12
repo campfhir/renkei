@@ -14,9 +14,9 @@ export function postgresLegacyEnvelopes(db: () => Kysely<DB>): LegacyEnvelopeSto
       const rows = await query.execute();
       return rows.map((row) => ({ id: row.id, ownerSubject: row.owner_subject }));
     },
-    async projects() {
+    async spaces() {
       const rows = await db()
-        .selectFrom('chat_projects')
+        .selectFrom('spaces')
         .select(['id', 'owner_subject', 'instructions'])
         .orderBy('id', 'asc')
         .execute();
@@ -62,11 +62,11 @@ export function postgresLegacyEnvelopes(db: () => Kysely<DB>): LegacyEnvelopeSto
         .execute();
       return rows.map((row) => ({ id: row.id, extractedText: row.extracted_text ?? '' }));
     },
-    async projectMemories(projectId, notLike) {
+    async spaceMemories(spaceId, notLike) {
       return db()
-        .selectFrom('chat_project_memories')
+        .selectFrom('space_memories')
         .select(['id', 'content'])
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('content', 'not like', notLike)
         .orderBy('id')
         .execute();
@@ -129,7 +129,7 @@ export function postgresLegacyEnvelopes(db: () => Kysely<DB>): LegacyEnvelopeSto
       switch (write.table) {
         case 'chat_messages':
         case 'chat_summaries':
-        case 'chat_project_memories':
+        case 'space_memories':
         case 'chat_user_memories': {
           const result = await db()
             .updateTable(write.table)
@@ -161,9 +161,9 @@ export function postgresLegacyEnvelopes(db: () => Kysely<DB>): LegacyEnvelopeSto
             .executeTakeFirst();
           return Number(result.numUpdatedRows);
         }
-        case 'chat_projects': {
+        case 'spaces': {
           const result = await db()
-            .updateTable('chat_projects')
+            .updateTable('spaces')
             .set({ instructions: write.instructions })
             .where('id', '=', write.id)
             .executeTakeFirst();

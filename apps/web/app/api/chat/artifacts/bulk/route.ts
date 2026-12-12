@@ -11,7 +11,7 @@ import {
 export const runtime = 'nodejs';
 
 /**
- * POST: delete, run OCR on, or add to a project many library files at
+ * POST: delete, run OCR on, or add to a space many library files at
  * once. Checked and queued here, answered 202 with the job's id; the job
  * runs after the answer (lib/chat/artifact-bulk-job.ts), and the library
  * shows how far it got.

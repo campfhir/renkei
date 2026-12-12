@@ -9,8 +9,8 @@ describe('hostAdapterFor', () => {
   });
 
   it('dispatches Bitbucket for the ATLASSIAN_BITBUCKET provider-grants constant', () => {
-    // chat_projects.repo_provider is written as this exact constant
-    // (api/tenant/[tenantId]/code/projects/route.ts) — a bare 'bitbucket'
+    // spaces.repo_provider is written as this exact constant
+    // (api/tenant/[tenantId]/code/spaces/route.ts) — a bare 'bitbucket'
     // literal here previously made every real Bitbucket project's
     // Pulls/Commits card read "host not supported".
     expect(ATLASSIAN_BITBUCKET).toBe('atlassian-bitbucket');

@@ -314,7 +314,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     summary:
       'Work with Microsoft Fabric as yourself: browse workspaces, lakehouses and their tables, ' +
       'and read notebooks and data pipelines. Changes go through CI: notebooks, pipelines and ' +
-      'workspaces are proposed as pull requests on a code project, and its pipeline deploys ' +
+      'workspaces are proposed as pull requests on a code space, and its pipeline deploys ' +
       'them when merged. Reading a definition can take Fabric a while; the page shows it ' +
       'arrive, and you are notified if you have moved on.',
     toolPrefix: 'fabric_*',
@@ -672,7 +672,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     configKey: 'deployments',
     label: 'Deployments',
     summary:
-      'Read-only: the environments of a person’s code projects, the deployments their ' +
+      'Read-only: the environments of a person’s code spaces, the deployments their ' +
       'pipelines reported and the health their deployed applications check in with. ' +
       'For people with a Bitbucket or GitHub connection.',
     toolPrefix: 'deployments_*',

@@ -13,13 +13,13 @@ import { parseChatToolAnswers, type ChatToolAnswers } from './chat-permissions';
 import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { isUuid } from '@/lib/uuid';
 import { parseToolConfig, toolConfigJson, type ChatToolConfig } from './tool-config';
-import { createKey, deleteKey, wrapKeyUnderProject } from './chat-keys';
+import { createKey, deleteKey, wrapKeyUnderSpace } from './chat-keys';
 import { preferredChatModelId } from './preferred-model';
 
 export interface ChatRow {
   id: string;
   ownerSubject: string;
-  projectId: string | null;
+  spaceId: string | null;
   title: string | null;
   llmModelId: string | null;
   toolConfig: ChatToolConfig | null;
@@ -30,7 +30,7 @@ export interface ChatRow {
   autoTitleAsked: boolean;
   /** See ChatView.temporary. */
   temporary: boolean;
-  /** A code chat's worktree on the sandbox worker (lib/code/projects.ts); null until its first turn makes one. */
+  /** A code chat's worktree on the sandbox worker (lib/code/spaces.ts); null until its first turn makes one. */
   workspaceId: string | null;
   /** The owner's "in this chat" answers from the permission card (chat-permissions.ts). */
   toolAnswers?: ChatToolAnswers;
@@ -89,15 +89,15 @@ export async function hasOwnedChatBefore(ownerSubject: string, before: Date): Pr
   return getDataStore().chats.hasOwnedBefore(ownerSubject, before);
 }
 
-/** Chats sitting in these projects, other than the viewer's own. */
-export async function listProjectChats(
-  projectIds: string[],
+/** Chats sitting in these spaces, other than the viewer's own. */
+export async function listSpaceChats(
+  spaceIds: string[],
   excludeOwner: string | null,
   options: { since?: Date } = {}
 ): Promise<ChatRow[]> {
-  const ids = projectIds.filter(isUuid);
+  const ids = spaceIds.filter(isUuid);
   if (ids.length === 0) return [];
-  const rows = await getDataStore().chats.listInProjects(ids, {
+  const rows = await getDataStore().chats.listInSpaces(ids, {
     excludeOwner,
     ...options,
     limit: CHAT_LIST_LIMIT,
@@ -113,32 +113,31 @@ export async function listChatsById(chatIds: string[]): Promise<ChatRow[]> {
 
 export async function createChat(input: {
   ownerSubject: string;
-  projectId: string | null;
-  /** Null takes the project's model, else the owner's preferred one (preferred-model.ts). */
+  spaceId: string | null;
+  /** Null takes the space's model, else the owner's preferred one (preferred-model.ts). */
   llmModelId: string | null;
   toolConfig: ChatToolConfig | null;
   thinkingEnabled: boolean;
   /** See ChatRow.autoMode. Defaults to off — callers opt in. */
   autoMode?: boolean;
-  /** See ChatView.temporary; never in a project (the caller checks). */
+  /** See ChatView.temporary; never in a space (the caller checks). */
   temporary?: boolean;
 }): Promise<string> {
   const id = await getDataStore().chats.create({
     ownerSubject: input.ownerSubject,
-    projectId: input.projectId,
-    llmModelId:
-      input.llmModelId ?? (await preferredChatModelId(input.ownerSubject, input.projectId)),
+    spaceId: input.spaceId,
+    llmModelId: input.llmModelId ?? (await preferredChatModelId(input.ownerSubject, input.spaceId)),
     toolConfig: input.toolConfig ? toolConfigJson(input.toolConfig) : null,
     thinkingEnabled: input.thinkingEnabled,
     autoMode: input.autoMode ?? false,
     temporary: input.temporary ?? false,
   });
   // The chat's own key, wrapped for its owner (chat-keys.ts): every row
-  // the chat will hold is sealed under it. In a project, also under the
-  // project's key, so every member of the project opens it.
+  // the chat will hold is sealed under it. In a space, also under the
+  // space's key, so every member of the space opens it.
   const chat = { id, ownerSubject: input.ownerSubject };
   await createKey('chat', chat);
-  if (input.projectId) await wrapKeyUnderProject(chat, input.projectId);
+  if (input.spaceId) await wrapKeyUnderSpace(chat, input.spaceId);
   return id;
 }
 
@@ -148,7 +147,7 @@ export interface ChatPatch {
   toolConfig?: ChatToolConfig | null;
   thinkingEnabled?: boolean;
   autoMode?: boolean;
-  /** Only while the chat has no message yet and is in no project (the route checks). */
+  /** Only while the chat has no message yet and is in no space (the route checks). */
   temporary?: boolean;
   archived?: boolean;
 }
@@ -168,26 +167,26 @@ export async function updateChat(
   });
 }
 
-/** Moving is only a project_id change; the chat keeps everything else. */
-export async function moveChatToProject(
+/** Moving is only a space_id change; the chat keeps everything else. */
+export async function moveChatToSpace(
   ownerSubject: string,
   chatId: string,
-  projectId: string | null
+  spaceId: string | null
 ): Promise<boolean> {
   if (!isUuid(chatId)) return false;
-  const moved = await getDataStore().chats.move(ownerSubject, chatId, projectId);
-  // Into a project: the project's members open the chat through its key.
-  // (Out of one: the old wrapping stays inert — the project's access rules
+  const moved = await getDataStore().chats.move(ownerSubject, chatId, spaceId);
+  // Into a space: the space's members open the chat through its key.
+  // (Out of one: the old wrapping stays inert — the space's access rules
   // no longer resolve the chat, so nobody reaches it that way.)
-  if (moved && projectId) {
-    await wrapKeyUnderProject({ id: chatId, ownerSubject }, projectId);
+  if (moved && spaceId) {
+    await wrapKeyUnderSpace({ id: chatId, ownerSubject }, spaceId);
   }
   return moved;
 }
 
 /**
  * A chat's delete takes its own files with it, and only those. A file a
- * project holds, a person was shared, or someone else owns outlives the
+ * space holds, a person was shared, or someone else owns outlives the
  * chat (docs/artifacts-design.md): it is detached (`chat_id` cleared,
  * which the column's cascade would otherwise act on) once its key is its
  * own, so it stays readable with the chat's key gone. The rest have their

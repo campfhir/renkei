@@ -40,11 +40,11 @@ const SESSION_GUARDS = [
   'getSessionFromCookies',
   'getSessionFromRequest',
   'chatRequestContext',
-  // lib/code/route-access.ts: chatRequestContext plus the project's access, for the code pane's routes.
-  'codeProjectContext',
+  // lib/code/route-access.ts: chatRequestContext plus the space's access, for the code pane's routes.
+  'codeSpaceContext',
   // lib/code/pipelines-access.ts: codeProjectContext plus the Bitbucket grant, for a project's Pipelines routes.
-  'pipelinesProjectContext',
-  // lib/ci/pipeline-builder-access.ts: codeProjectContext plus the host and, for a write, the editor role.
+  'pipelinesSpaceContext',
+  // lib/ci/pipeline-builder-access.ts: codeSpaceContext plus the host and, for a write, the editor role.
   'builderContext',
   // lib/ci/pipeline-builder-access.ts: builderContext for one branch's pipeline, the branch assigned to an environment.
   'branchContext',
@@ -89,11 +89,11 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'the same per-slot bearer; completing ends the slot, so it works once',
   'api/health/check-in/route.ts':
     'an application’s health check-in: the bearer token issued for one environment of one code ' +
-    'project (lib/ci/health.ts), kept only as a SHA-256 hash; all it can do is record that ' +
+    'space (lib/ci/health.ts), kept only as a SHA-256 hash; all it can do is record that ' +
     'environment’s status',
   'api/deployments/report/route.ts':
     "a pipeline step's OpenID Connect token, verified against GitHub Actions' or Bitbucket " +
-    "Pipelines' published keys (lib/ci/oidc.ts); it names the repository, and only a project " +
+    "Pipelines' published keys (lib/ci/oidc.ts); it names the repository, and only a space " +
     "whose builder wrote that repository's pipeline takes the report",
   'api/code/preview/[token]/[[...path]]/route.ts':
     'a preview port’s share link: an opaque 32-byte token minted when the preview was started ' +
@@ -104,7 +104,7 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'the organization’s preview host (lib/code/preview-host.ts): answers only for that host, ' +
     'never the app’s own; a share link by its opaque token, a member’s preview by the preview ' +
     'host’s own HMAC-signed cookie (set from a one-minute ticket the app mints for a signed-in ' +
-    'person) with project access checked against that subject on every request',
+    'person) with space access checked against that subject on every request',
   'api/webhooks/microsoft/[accountId]/route.ts':
     'per-subscription clientState secret matched against webhook_subscriptions',
   'api/webhooks/webex/user/[accountId]/route.ts':
@@ -159,12 +159,11 @@ const REDIRECT_ONLY: Record<string, string> = {
   '(app)/admin/grants/page.tsx': 'redirects to /admin/access',
   '(app)/agents/[agentId]/edit/page.tsx':
     'redirects to /agents/[agentId], which checks the session',
-  '(app)/code/[projectId]/pipelines/page.tsx': 'redirects to /code/[projectId]/environments',
-  '(app)/code/[projectId]/actions/page.tsx': 'redirects to /code/[projectId]/environments',
-  '(app)/code/[projectId]/pipeline-builder/page.tsx': 'redirects to /code/[projectId]/environments',
+  '(app)/code/[spaceId]/pipelines/page.tsx': 'redirects to /code/[spaceId]/environments',
+  '(app)/code/[spaceId]/actions/page.tsx': 'redirects to /code/[spaceId]/environments',
+  '(app)/code/[spaceId]/pipeline-builder/page.tsx': 'redirects to /code/[spaceId]/environments',
   '(app)/deployments/page.tsx': 'redirects to /code',
-  '(app)/deployments/[projectId]/[[...rest]]/page.tsx':
-    'redirects to /code/[projectId]/environments',
+  '(app)/deployments/[spaceId]/[[...rest]]/page.tsx': 'redirects to /code/[spaceId]/environments',
 };
 
 /**
@@ -211,7 +210,7 @@ function keyOf(file: string): string {
 /**
  * A route file that only re-exports another route's handlers
  * (`export { GET } from '../files/route'`, the chat-scoped addresses of a
- * code project's pane routes) answers for them: the guard it carries is
+ * code space's pane routes) answers for them: the guard it carries is
  * the target's, which is read here too.
  */
 function sourceWithReExports(file: string): string {

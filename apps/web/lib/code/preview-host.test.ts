@@ -53,11 +53,11 @@ describe('which host a request arrived for', () => {
 
 describe('paths on the preview host', () => {
   it('round-trip through the parser', () => {
-    const member = hostMemberPath({ projectId: 'p1', name: 'web' });
+    const member = hostMemberPath({ spaceId: 'p1', name: 'web' });
     expect(member).toBe('/p/p1/web/app/');
     expect(parsePreviewHostPath(['p', 'p1', 'web', 'app', 'a', 'b'])).toEqual({
       kind: 'member',
-      projectId: 'p1',
+      spaceId: 'p1',
       chatId: null,
       name: 'web',
       port: null,
@@ -67,7 +67,7 @@ describe('paths on the preview host', () => {
     expect(parsePreviewHostPath(['p', 'p1', 'c', 'c1', 'web', 'ports', 'api'])).toMatchObject({
       chatId: 'c1',
       port: 'api',
-      prefix: hostMemberPath({ projectId: 'p1', chatId: 'c1', name: 'web', port: 'api' }),
+      prefix: hostMemberPath({ spaceId: 'p1', chatId: 'c1', name: 'web', port: 'api' }),
       rest: [],
     });
     expect(parsePreviewHostPath(['t', 'tok', 'x'])).toEqual({

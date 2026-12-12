@@ -205,7 +205,7 @@ and unit tests green on its own.
       counts per person.
   - [x] 10a. Workspace: agent builder, agent detail + runs, knowledge, files.
   - [x] 10b. Chat: composer extras, thread menu + sharing, permission ask,
-        projects, prompt libraries, memory, code projects.
+        spaces, prompt libraries, memory, code spaces.
   - [x] 10c. Account: notifications, preferences, batch jobs, tools usage,
         my usage, activity, about.
   - [x] 10d. Connectors: the add-connector modal and one tour per card

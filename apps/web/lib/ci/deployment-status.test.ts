@@ -1,8 +1,8 @@
 /**
  * What the deployments tools answer a chat or an agent, on a database
- * of the test's own: the code projects a person owns or was given, each environment
+ * of the test's own: the code spaces a person owns or was given, each environment
  * with its last deployment and the health its application reports — and
- * nobody else's projects, no token, no variable.
+ * nobody else's spaces, no token, no variable.
  */
 
 jest.mock('./deployment-changes', () => ({
@@ -12,7 +12,7 @@ jest.mock('./deployment-changes', () => ({
 
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
-import { codeProjectsOf, deploymentHistory, projectStatus, statusText } from './deployment-status';
+import { codeSpacesOf, deploymentHistory, spaceStatus, statusText } from './deployment-status';
 import { issueHealthToken, recordCheckIn } from './health';
 
 const ADA = 'auth0|ada';
@@ -20,8 +20,8 @@ const BOB = 'auth0|bob';
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
-async function codeProject(owner: string, name: string): Promise<string> {
-  return getDataStore().chatProjects.create({
+async function codeSpace(owner: string, name: string): Promise<string> {
+  return getDataStore().spaces.create({
     ownerSubject: owner,
     name,
     description: null,
@@ -35,13 +35,13 @@ async function codeProject(owner: string, name: string): Promise<string> {
 }
 
 async function deployed(
-  projectId: string,
+  spaceId: string,
   status: 'started' | 'succeeded' | 'failed',
   run: string,
   at: number
 ) {
   await getDataStore().ciDeployments.record({
-    projectId,
+    spaceId,
     environment: 'production',
     status,
     commitSha: `${run}c1d9e7af0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5`.slice(0, 40),
@@ -57,40 +57,40 @@ async function deployed(
 
 useTestDataStore();
 
-describe('whose projects', () => {
-  it('the code projects a person owns and those shared with them, by name', async () => {
-    const shop = await codeProject(ADA, 'Shop');
-    const billing = await codeProject(BOB, 'Billing');
-    await codeProject(BOB, 'Secret');
-    await getDataStore().chatProjects.create({
+describe('whose spaces', () => {
+  it('the code spaces a person owns and those shared with them, by name', async () => {
+    const shop = await codeSpace(ADA, 'Shop');
+    const billing = await codeSpace(BOB, 'Billing');
+    await codeSpace(BOB, 'Secret');
+    await getDataStore().spaces.create({
       ownerSubject: ADA,
       name: 'Notes',
       description: null,
       toolConfig: null,
     });
     await getDataStore().resourceGrants.upsert({
-      resourceKind: 'chat_project',
+      resourceKind: 'space',
       resourceId: billing,
       ownerSubject: BOB,
       granteeSubject: ADA,
       role: 'viewer',
       expiresAt: null,
     });
-    expect((await codeProjectsOf(ADA)).map((p) => p.name)).toEqual(['Billing', 'Shop']);
-    expect((await codeProjectsOf(ADA, shop)).map((p) => p.name)).toEqual(['Shop']);
+    expect((await codeSpacesOf(ADA)).map((p) => p.name)).toEqual(['Billing', 'Shop']);
+    expect((await codeSpacesOf(ADA, shop)).map((p) => p.name)).toEqual(['Shop']);
   });
 
   it('nobody else’s, even asked for by id', async () => {
-    const secret = await codeProject(BOB, 'Secret');
-    expect(await codeProjectsOf(ADA, secret)).toEqual([]);
+    const secret = await codeSpace(BOB, 'Secret');
+    expect(await codeSpacesOf(ADA, secret)).toEqual([]);
   });
 });
 
-describe('how a project stands', () => {
+describe('how a space stands', () => {
   it('shows the last deployment, what is running, and the health reported', async () => {
-    const id = await codeProject(ADA, 'Shop');
-    const [project] = await codeProjectsOf(ADA, id);
-    if (!project) throw new Error('no project');
+    const id = await codeSpace(ADA, 'Shop');
+    const [space] = await codeSpacesOf(ADA, id);
+    if (!space) throw new Error('no space');
     await deployed(id, 'succeeded', '7', AT - 60 * MINUTE);
     await deployed(id, 'failed', '8', AT - 10 * MINUTE);
     const { token } = await issueHealthToken(id, 'production', ADA, new Date(AT - 30 * MINUTE));
@@ -105,7 +105,7 @@ describe('how a project stands', () => {
       now: new Date(AT),
     });
 
-    const status = await projectStatus(project, new Date(AT + 30_000));
+    const status = await spaceStatus(space, new Date(AT + 30_000));
     expect(status.environments).toHaveLength(1);
     expect(status.environments[0]).toMatchObject({
       name: 'production',
@@ -115,7 +115,7 @@ describe('how a project stands', () => {
       health: { state: 'degraded', missed: 0, message: 'queue depth 40', version: '1.4.2' },
     });
     const text = statusText([status]);
-    expect(text).toContain(`Project "Shop" (acme/shop) — id ${id}`);
+    expect(text).toContain(`Space "Shop" (acme/shop) — id ${id}`);
     expect(text).toContain('production (production)');
     expect(text).toContain('last deployment: failed commit 8c1d9e7 from main');
     expect(text).toContain('running: succeeded commit 7c1d9e7');
@@ -127,36 +127,36 @@ describe('how a project stands', () => {
   });
 
   it('reads silence as the page does: potentially failing, then failed', async () => {
-    const id = await codeProject(ADA, 'Shop');
-    const [project] = await codeProjectsOf(ADA, id);
-    if (!project) throw new Error('no project');
+    const id = await codeSpace(ADA, 'Shop');
+    const [space] = await codeSpacesOf(ADA, id);
+    if (!space) throw new Error('no space');
     const { token } = await issueHealthToken(id, 'production', ADA, new Date(AT - MINUTE));
     await recordCheckIn({
       authorization: `Bearer ${token}`,
       body: { status: 'healthy', nextCheckInSeconds: 60 },
       now: new Date(AT),
     });
-    const late = await projectStatus(project, new Date(AT + 2 * MINUTE));
+    const late = await spaceStatus(space, new Date(AT + 2 * MINUTE));
     expect(late.environments[0]?.health).toMatchObject({ state: 'late', missed: 1 });
     expect(statusText([late])).toContain('potentially failing (a check-in is overdue)');
-    const failed = await projectStatus(project, new Date(AT + 4 * MINUTE));
+    const failed = await spaceStatus(space, new Date(AT + 4 * MINUTE));
     expect(failed.environments[0]?.health?.state).toBe('failed');
   });
 
   it('says so when nothing was reported and the application does not check in', async () => {
-    const id = await codeProject(ADA, 'Shop');
-    const [project] = await codeProjectsOf(ADA, id);
-    if (!project) throw new Error('no project');
-    const text = statusText([await projectStatus(project, new Date(AT))]);
+    const id = await codeSpace(ADA, 'Shop');
+    const [space] = await codeSpacesOf(ADA, id);
+    if (!space) throw new Error('no space');
+    const text = statusText([await spaceStatus(space, new Date(AT))]);
     expect(text).toContain('last deployment: none reported');
     expect(text).toContain('health: the application does not check in');
-    expect(statusText([])).toBe('No code project of yours has anything to show.');
+    expect(statusText([])).toBe('No code space of yours has anything to show.');
   });
 });
 
-describe('a project’s history', () => {
+describe('a space’s history', () => {
   it('is its deployments newest first, one environment’s when asked', async () => {
-    const id = await codeProject(ADA, 'Shop');
+    const id = await codeSpace(ADA, 'Shop');
     await deployed(id, 'succeeded', '7', AT - 60 * MINUTE);
     await deployed(id, 'failed', '8', AT - 10 * MINUTE);
     expect((await deploymentHistory(id, null, 10)).map((d) => d.status)).toEqual([

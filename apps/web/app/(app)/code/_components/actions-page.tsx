@@ -2,7 +2,7 @@
 
 /**
  * A branch's runs on GitHub Actions: the "Runs" tab of a branch on a code
- * project's Environments page (environments-page.tsx picks the
+ * space's Environments page (environments-page.tsx picks the
  * environment and the branch) — the Bitbucket one (pipelines-page.tsx)
  * for GitHub, drawn from the same parts (pipeline-parts.tsx): the
  * branch's recent runs, and the setup — whether GitHub runs Actions for
@@ -66,18 +66,18 @@ const STATE_LABEL: Record<HostPipelineRun['state'], string> = {
 };
 
 export default function ActionsPage({
-  projectId,
+  spaceId,
   repoFullName,
   branch,
   canEdit,
 }: {
-  projectId: string;
+  spaceId: string;
   repoFullName: string;
   /** The branch whose runs and workflow files these are. */
   branch: string;
   canEdit: boolean;
 }) {
-  const url = `/api/code/projects/${projectId}/actions`;
+  const url = `/api/code/spaces/${spaceId}/actions`;
   const [state, dispatch] = useReducer(actionsReducer, initialActions);
   const onBranch = `branch=${encodeURIComponent(branch)}`;
   const { setup, loadError, error, busy, fileDraft, committed } = state;
@@ -198,9 +198,9 @@ export default function ActionsPage({
 
       <div className="mt-3 space-y-4">
         <p className="text-xs text-gray-500">
-          How GitHub runs <span className="font-mono">{branch}</span>. A chat in the project can
-          write workflow files and run or cancel workflows; the switch is set here, by you. The
-          variables and secrets its runs get are on the Variables tab.
+          How GitHub runs <span className="font-mono">{branch}</span>. A chat in the space can write
+          workflow files and run or cancel workflows; the switch is set here, by you. The variables
+          and secrets its runs get are on the Variables tab.
         </p>
         {loadError ? (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">

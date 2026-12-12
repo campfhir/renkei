@@ -7,7 +7,7 @@
  * something new (lib/ci/health.ts); the sweep beside this file enqueues
  * one when an application goes quiet. This handler takes each off the
  * events queue (`deployments/deployment.changed`, `…/health.changed`) and,
- * for the code project's owner and everyone it is shared with:
+ * for the code space's owner and everyone it is shared with:
  *
  *   - leaves them alone unless they have a Bitbucket or GitHub connection —
  *     deployments are part of working on a repository, and someone who
@@ -68,30 +68,30 @@ export async function hasCodeHost(subject: string): Promise<boolean> {
   return false;
 }
 
-/** The project's owner and everyone it is shared with, each once, the owner first. */
-export async function peopleOf(projectId: string, ownerSubject: string): Promise<string[]> {
-  const shared = await getDataStore().resourceGrants.activeGrantees('chat_project', projectId);
+/** The space's owner and everyone it is shared with, each once, the owner first. */
+export async function peopleOf(spaceId: string, ownerSubject: string): Promise<string[]> {
+  const shared = await getDataStore().resourceGrants.activeGrantees('space', spaceId);
   return [...new Set([ownerSubject, ...shared])];
 }
 
 async function notify(
   subject: string,
   change: DeploymentsChange,
-  project: { id: string; name: string }
+  space: { id: string; name: string }
 ): Promise<boolean> {
   const setting = changeSetting(change);
   if (!setting) return false;
   const wanted = (await getNotificationPrefs(subject))[setting];
   if (!wanted.app && !wanted.email && !wanted.webex) return false;
   const person = await whoIs(subject);
-  const headline = changeHeadline(change, project.name);
+  const headline = changeHeadline(change, space.name);
   const detail = changeDetail(change);
   const path = changePath(change);
   const said = {
     component: COMPONENT,
     ...person,
-    projectId: project.id,
-    project: project.name,
+    spaceId: space.id,
+    space: space.name,
     environment: change.environment,
     change: changeId(change),
   };
@@ -107,15 +107,15 @@ async function notify(
       entity: 'environment',
       headline,
       refUrl: path,
-      refId: project.id,
+      refId: space.id,
       agentId: null,
       agentName: null,
       runId: null,
       meta:
         change.kind === 'deployment'
           ? {
-              projectId: project.id,
-              project: project.name,
+              spaceId: space.id,
+              space: space.name,
               environment: change.environment,
               status: change.status,
               commit: change.commit,
@@ -124,8 +124,8 @@ async function notify(
               detail,
             }
           : {
-              projectId: project.id,
-              project: project.name,
+              spaceId: space.id,
+              space: space.name,
               environment: change.environment,
               state: change.state,
               previous: change.previous,
@@ -141,14 +141,14 @@ async function notify(
         {
           title: headline,
           body: detail,
-          tag: `deployments:${project.id}:${change.environment}`,
+          tag: `deployments:${space.id}:${change.environment}`,
           refUrl: path,
           notificationId: id,
         },
         {
           log: (message, meta) =>
             logger.warn(
-              '{actor} was not reached by push about {environment} of "{project}" ({outcome}): {error}',
+              '{actor} was not reached by push about {environment} of "{space}" ({outcome}): {error}',
               { ...meta, ...said, outcome: message, error: meta.error ?? '' }
             ),
         }
@@ -180,19 +180,19 @@ export interface Announced {
 /** Tell everyone the change is for, and wake their agents. Never throws for one person's sake. */
 export async function announceChange(change: DeploymentsChange): Promise<Announced | null> {
   const store = getDataStore();
-  const project = await store.chatProjects.get(change.projectId);
-  // The project went between the change and now: nobody is left to tell.
-  if (!project) return null;
+  const space = await store.spaces.get(change.spaceId);
+  // The space went between the change and now: nobody is left to tell.
+  if (!space) return null;
   const variables = changeVariables(change, {
-    name: project.name,
-    repository: project.repoFullName,
+    name: space.name,
+    repository: space.repoFullName,
   });
   const result: Announced = { people: 0, notified: 0, runs: 0 };
-  for (const subject of await peopleOf(project.id, project.ownerSubject)) {
+  for (const subject of await peopleOf(space.id, space.ownerSubject)) {
     try {
       if (!(await hasCodeHost(subject))) continue;
       result.people += 1;
-      if (await notify(subject, change, project)) result.notified += 1;
+      if (await notify(subject, change, space)) result.notified += 1;
       const person = await whoIs(subject);
       const { started } = await fanOutAgentEvents(
         queue.producer,
@@ -207,12 +207,12 @@ export async function announceChange(change: DeploymentsChange): Promise<Announc
       result.runs += started.length;
     } catch (error) {
       logger.warn(
-        '{actor} was not told that {environment} of "{project}" changed ({change}), and none of their agents was woken for it: {error}',
+        '{actor} was not told that {environment} of "{space}" changed ({change}), and none of their agents was woken for it: {error}',
         {
           component: COMPONENT,
           ...(await whoIs(subject)),
-          projectId: project.id,
-          project: project.name,
+          spaceId: space.id,
+          space: space.name,
           environment: change.environment,
           change: changeId(change),
           error: error instanceof Error ? error.message : String(error),
@@ -221,12 +221,12 @@ export async function announceChange(change: DeploymentsChange): Promise<Announc
     }
   }
   logger.info(
-    '{environment} of "{project}" changed ({change}): {notified} of {people} people with a code host connection were notified, and {runs} agent run(s) started',
+    '{environment} of "{space}" changed ({change}): {notified} of {people} people with a code host connection were notified, and {runs} agent run(s) started',
     {
       component: COMPONENT,
-      ...(await whoIs(project.ownerSubject)),
-      projectId: project.id,
-      project: project.name,
+      ...(await whoIs(space.ownerSubject)),
+      spaceId: space.id,
+      space: space.name,
       environment: change.environment,
       change: changeId(change),
       ...result,

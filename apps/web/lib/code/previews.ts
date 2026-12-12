@@ -1,8 +1,8 @@
 /**
- * A code project's previews as the web app sees them: a server a chat
- * (or a person, from the project's routes) started in a checkout, which
+ * A code space's previews as the web app sees them: a server a chat
+ * (or a person, from the space's routes) started in a checkout, which
  * the sandbox worker keeps running on ports from its pool and this app
- * serves to a browser — `/api/code/projects/[projectId]/previews/[name]/app/…`
+ * serves to a browser — `/api/code/spaces/[spaceId]/previews/[name]/app/…`
  * for the first port and `…/previews/[name]/ports/[port]/…` for any named
  * one, for a signed-in member; `/api/code/preview/[token]/…` for anyone
  * holding the share link a public preview's port was started with. All
@@ -117,7 +117,7 @@ export interface PreviewAddresses {
 export function previewAddresses(
   origin: string,
   input: {
-    projectId: string;
+    spaceId: string;
     chatId: string | null;
     name: string;
     ports: ReadonlyArray<{ name: string; token: string | null }>;
@@ -128,7 +128,7 @@ export function previewAddresses(
   const base = previewHost ? previewHostBase(previewHost) : origin.replace(/\/$/, '');
   const ports = input.ports.map((port, index) => {
     const ref = {
-      projectId: input.projectId,
+      spaceId: input.spaceId,
       chatId: input.chatId,
       name: input.name,
       ...(index === 0 ? {} : { port: port.name }),
@@ -173,7 +173,7 @@ export type ListedPreview = Omit<WirePreview, 'ports'> & {
  * route reads it from the session.
  */
 export function previewOpenPath(input: {
-  projectId: string;
+  spaceId: string;
   chatId?: string | null;
   name: string;
   /** A named port; absent means the first. */
@@ -181,7 +181,7 @@ export function previewOpenPath(input: {
 }): string {
   const chat = input.chatId ? `/chats/${input.chatId}` : '';
   const query = input.port ? `?port=${encodeURIComponent(input.port)}` : '';
-  return `/api/code/projects/${input.projectId}${chat}/previews/${input.name}/open${query}`;
+  return `/api/code/spaces/${input.spaceId}${chat}/previews/${input.name}/open${query}`;
 }
 
 /**
@@ -191,7 +191,7 @@ export function previewOpenPath(input: {
  */
 export function previewPortToOpen(
   preview: WirePreview,
-  scope: { projectId: string; chatId: string | null },
+  scope: { spaceId: string; chatId: string | null },
   portName: string | null
 ): { port: number; relayPath: string } | null {
   const index = portName ? preview.ports.findIndex((port) => port.name === portName) : 0;
@@ -210,7 +210,7 @@ export function previewPortToOpen(
 export function withAddresses(
   preview: WirePreview,
   origin: string,
-  scope: { projectId: string; chatId: string | null },
+  scope: { spaceId: string; chatId: string | null },
   previewHost = '',
   /**
    * Send a member's click through the `open` route (orchestrated
@@ -278,7 +278,7 @@ function withoutAppCookies(cookieHeader: string): string {
 /**
  * One browser request relayed to a preview's port through the worker and
  * the answer streamed back. The web app's own session cookie never goes
- * along (the preview runs the project's own code), hop-by-hop headers
+ * along (the preview runs the space's own code), hop-by-hop headers
  * stop here, the worker is asked for identity encoding so what it relays
  * is what the browser gets, and a redirect to a path on the server is
  * rewritten under the port's prefix so it lands back inside it. `path`

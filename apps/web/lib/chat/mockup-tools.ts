@@ -23,7 +23,7 @@
  * (chart-source.ts) — and shaped on the way (lib/chart-data/shape.ts), so
  * a file of raw rows is drawn without the model reading it.
  *
- * Every chat has both, a code project's included. It changes nothing, so it
+ * Every chat has both, a code space's included. It changes nothing, so it
  * never asks; it is withheld from sub-agents (chat-delegate.ts) only
  * because they have no thread to draw a card in.
  */
@@ -225,7 +225,7 @@ export function mockupTools(): LocalTool[] {
           'searchable table, and press a mark to ask a follow-up about it. You describe the ' +
           'view; you write no code. The data comes one of two ways. Give `source` when it ' +
           'already exists somewhere the app can read, and it is read there without you ' +
-          'copying a row: a file of this chat or its project (CSV, TSV, or a sheet of an ' +
+          'copying a row: a file of this chat or its space (CSV, TSV, or a sheet of an ' +
           'Excel .xlsx — by attachmentId or filename), or `pasted: true` for the table in the ' +
           'message the person just sent. With a source, `shape` turns raw rows into the few a ' +
           'chart shows: group by a column and sum, average, count, or take the lowest or ' +
@@ -277,7 +277,7 @@ export function mockupTools(): LocalTool[] {
                 attachmentId: { type: 'string', description: 'The file’s attachment id.' },
                 filename: {
                   type: 'string',
-                  description: 'Else the file’s name in this chat or its project (sales.csv).',
+                  description: 'Else the file’s name in this chat or its space (sales.csv).',
                 },
                 sheet: {
                   type: 'string',

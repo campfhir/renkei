@@ -33,8 +33,8 @@ export default function CodeSearch({ initialQ }: { initialQ: string }) {
       type="search"
       value={value}
       onChange={(event) => setValue(event.target.value)}
-      placeholder="Search projects"
-      aria-label="Search code projects"
+      placeholder="Search spaces"
+      aria-label="Search code spaces"
       className={`${fieldClass()} sm:max-w-xs`}
     />
   );

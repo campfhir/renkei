@@ -1,18 +1,18 @@
 /**
- * A local code project's files, for its page's Files tab: the folders
+ * A local code space's files, for its page's Files tab: the folders
  * listed, a file read and saved, on the person's own machine. Each is a
  * call the page makes through the machine's line, as a chat turn's tools
  * do (machine.ts), with no chat: input and answer are sealed under the
- * project's key while in flight, and nothing of the folder is kept.
+ * space's key while in flight, and nothing of the folder is kept.
  *
  * The CLI answers these tools (`fs_list`, `fs_read`, `fs_write`,
- * apps/cli/internal/tools/page.go) in JSON, and keeps them to the project
+ * apps/cli/internal/tools/page.go) in JSON, and keeps them to the space
  * folder. A save carries the checksum of the file as the page read it; a
  * file changed on the machine since is not overwritten (`conflict`).
  */
 
 import { isString } from '@renkei/guards';
-import { resolveProjectAccess } from '@/lib/chat/access';
+import { resolveSpaceAccess } from '@/lib/chat/access';
 import { callMachine, connectedMachine } from './machine';
 import {
   parseFile,
@@ -39,40 +39,40 @@ export function pagePath(value: unknown): string | null {
 }
 
 /**
- * One call of the page's on the viewer's own machine for the project.
- * Refused when they cannot open the project, or no machine of theirs is
+ * One call of the page's on the viewer's own machine for the space.
+ * Refused when they cannot open the space, or no machine of theirs is
  * connected to it.
  */
 async function pageCall<T>(
   subject: string,
-  projectId: string,
+  spaceId: string,
   tool: 'fs_list' | 'fs_read' | 'fs_write',
   input: Record<string, unknown>,
   parse: (text: string) => T | null
 ): Promise<FilesAnswer<T>> {
-  const project = await resolveProjectAccess(subject, projectId);
-  if (!project) return { ok: false, err: { status: 404, code: 'not-found', message: 'Not found' } };
-  if (project.cipher.unavailable) {
+  const space = await resolveSpaceAccess(subject, spaceId);
+  if (!space) return { ok: false, err: { status: 404, code: 'not-found', message: 'Not found' } };
+  if (space.cipher.unavailable) {
     return {
       ok: false,
-      err: { status: 409, code: 'key', message: 'This project’s key is not available here.' },
+      err: { status: 409, code: 'key', message: 'This space’s key is not available here.' },
     };
   }
-  const machine = await connectedMachine(projectId, subject);
+  const machine = await connectedMachine(spaceId, subject);
   if (!machine) {
     return {
       ok: false,
       err: {
         status: 409,
         code: 'machine-offline',
-        message: 'Your machine is not connected. Start the Renkei CLI in the project’s folder.',
+        message: 'Your machine is not connected. Start the Renkei CLI in the space’s folder.',
       },
     };
   }
   const answered = await callMachine({
     machine,
     chatId: null,
-    cipher: project.cipher,
+    cipher: space.cipher,
     tool,
     input,
     waitMs: PAGE_CALL_MS,
@@ -93,19 +93,19 @@ async function pageCall<T>(
   return { ok: true, val: value };
 }
 
-export function listFolder(subject: string, projectId: string, path: string) {
-  return pageCall(subject, projectId, 'fs_list', { path }, parseListing);
+export function listFolder(subject: string, spaceId: string, path: string) {
+  return pageCall(subject, spaceId, 'fs_list', { path }, parseListing);
 }
 
-export function readFile(subject: string, projectId: string, path: string) {
-  return pageCall(subject, projectId, 'fs_read', { path }, parseFile);
+export function readFile(subject: string, spaceId: string, path: string) {
+  return pageCall(subject, spaceId, 'fs_read', { path }, parseFile);
 }
 
 /** `base` is the checksum of the file as the page read it; empty for a new file. */
 export function writeFile(
   subject: string,
-  projectId: string,
+  spaceId: string,
   input: { path: string; content: string; base: string }
 ) {
-  return pageCall(subject, projectId, 'fs_write', input, parseWritten);
+  return pageCall(subject, spaceId, 'fs_write', input, parseWritten);
 }

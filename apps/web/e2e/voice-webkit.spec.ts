@@ -6,7 +6,7 @@
  * bars move. Same staging and the same measurement as voice.spec.ts
  * (e2e/support/voice.ts).
  *
- * It needs WebKit, which the browser suite's projects do not install: it
+ * It needs WebKit, which the browser suite's spaces do not install: it
  * runs only where `PLAYWRIGHT_WEBKIT=1` says WebKit is there, and is
  * skipped otherwise.
  */

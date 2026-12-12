@@ -3,7 +3,7 @@
 /**
  * Pick a prompt from the libraries this person can see — theirs, shared
  * with them, or published to the org — and drop its body into the
- * composer. In a code project's chat the code libraries are offered too.
+ * composer. In a code space's chat the code libraries are offered too.
  *
  * Built for long lists: results are grouped under their library, each
  * group folds after a few rows, a library filter narrows to one, and the
@@ -36,13 +36,13 @@ const COMPACT_COMMAND = {
 };
 
 export default function PromptPicker({
-  inCodeProject = false,
+  inCodeSpace = false,
   onClose,
   onPick,
   onCompact,
 }: {
-  /** A code project's chat is offered the code libraries as well. */
-  inCodeProject?: boolean;
+  /** A code space's chat is offered the code libraries as well. */
+  inCodeSpace?: boolean;
   onClose: () => void;
   onPick: (prompt: PickerPrompt) => void;
   /** Runs a compaction pass instead of inserting text. */
@@ -54,12 +54,12 @@ export default function PromptPicker({
 
   useEffect(() => {
     void getJson<{ prompts: PickerPrompt[] }>(
-      `/api/chat/prompt-libraries/picker${inCodeProject ? '?context=code' : ''}`
+      `/api/chat/prompt-libraries/picker${inCodeSpace ? '?context=code' : ''}`
     ).then((result) => {
       if (result.error) dispatch({ type: 'failed', error: result.error });
       else dispatch({ type: 'loaded', prompts: result.data?.prompts ?? [] });
     });
-  }, [inCodeProject]);
+  }, [inCodeSpace]);
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest' });

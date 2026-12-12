@@ -5,8 +5,8 @@
  * drafted for the catalogue by an operator only, never published.
  */
 
-jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
-jest.mock('@/lib/ci/environments', () => ({ projectEnvironments: jest.fn() }));
+jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
+jest.mock('@/lib/ci/environments', () => ({ spaceEnvironments: jest.fn() }));
 jest.mock('@/lib/ci/pipeline-builder', () => ({
   ...jest.requireActual('@/lib/ci/pipeline-builder'),
   builderTargets: jest.fn(async () => []),
@@ -22,16 +22,16 @@ import { createBlock, listBlocks, parseBlockPayload, publishBlock } from '@/lib/
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { ciTools, type CiToolDeps } from './ci-tools';
 
-const projects = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
-const environments = jest.requireMock<{ projectEnvironments: jest.Mock }>('@/lib/ci/environments');
+const spaces = jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces');
+const environments = jest.requireMock<{ spaceEnvironments: jest.Mock }>('@/lib/ci/environments');
 
-let PROJECT = '';
+let SPACE = '';
 const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   subject: 'ann',
   roles: [],
   chatId: 'chat-1',
   cipher: resourceCipher({ id: '00000000-0000-4000-8000-00000000c1fe', key: Buffer.alloc(32, 7) }),
-  projectId: PROJECT,
+  spaceId: SPACE,
   readOnly: false,
   ...extra,
 });
@@ -77,21 +77,21 @@ useTestDataStore();
 beforeEach(async () => {
   jest.clearAllMocks();
   checkout.clear();
-  // The code project a pipeline is saved under.
-  PROJECT = await getDataStore().chatProjects.create({
+  // The code space a pipeline is saved under.
+  SPACE = await getDataStore().spaces.create({
     ownerSubject: 'ann',
     name: 'Site',
     description: null,
     toolConfig: null,
     repo: { provider: 'github', fullName: 'acme/site', branch: 'main' },
   });
-  projects.getProjectRow.mockResolvedValue({
-    id: PROJECT,
+  spaces.getSpaceRow.mockResolvedValue({
+    id: SPACE,
     name: 'Site',
     kind: 'code',
     repo: { provider: 'github', fullName: 'acme/site', branch: 'main' },
   });
-  environments.projectEnvironments.mockResolvedValue([
+  environments.spaceEnvironments.mockResolvedValue([
     { name: 'production', production: true, branches: ['main'] },
   ]);
   // Keys of their own: the starter blocks the migrations publish (node-test and
@@ -136,7 +136,7 @@ describe('code_pipeline_propose', () => {
     expect(result.isError).toBe(false);
     expect(text(result)).toContain('It reads these secrets: NPM_TOKEN.');
     expect(text(result)).toContain('https://r.example/code/');
-    const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
+    const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
     expect(saved?.spec).toMatchObject({
       checks: [{ block: 'unit-test', version: 1 }],
       environments: [{ name: 'production', branch: 'main', steps: [{ block: 'npm-publish' }] }],
@@ -155,7 +155,7 @@ describe('code_pipeline_propose', () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('nothing deploys on a pull request');
     expect(text(result)).toContain('there is no block ghost');
-    expect(await getDataStore().ciPipelines.get(PROJECT, 'main')).toBeNull();
+    expect(await getDataStore().ciPipelines.get(SPACE, 'main')).toBeNull();
   });
 
   it('says how its host takes several deploy steps for one branch', () => {
@@ -202,18 +202,18 @@ describe('code_pipeline_write', () => {
     expect(file).toContain('npm publish');
     // The deploy step reports to this Renkei, as the page's pull request has it.
     expect(file).toContain('https://r.example/api/deployments/report');
-    const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
+    const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
     expect(saved?.writtenText).toBe(file);
   });
 
   it('keeps the pull request the page opened for the branch', async () => {
     await propose();
-    await getDataStore().ciPipelines.markWritten(PROJECT, 'main', {
+    await getDataStore().ciPipelines.markWritten(SPACE, 'main', {
       text: 'old',
       pullRequestUrl: 'https://github.com/acme/site/pull/6',
     });
     await tool('code_pipeline_write').execute({ branch: 'main' }, context());
-    const saved = await getDataStore().ciPipelines.get(PROJECT, 'main');
+    const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
     expect(saved?.pullRequestUrl).toBe('https://github.com/acme/site/pull/6');
     expect(saved?.writtenText).not.toBe('old');
   });
@@ -226,7 +226,7 @@ describe('code_pipeline_write', () => {
   });
 
   it('writes nothing when the file cannot be written yet, and says why', async () => {
-    await getDataStore().ciPipelines.save(PROJECT, 'main', {
+    await getDataStore().ciPipelines.save(SPACE, 'main', {
       host: 'github',
       spec: {
         checks: [{ block: 'ghost', version: 1, inputs: {} }],
@@ -238,7 +238,7 @@ describe('code_pipeline_write', () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('no block ghost v1');
     expect(writeFile).not.toHaveBeenCalled();
-    expect((await getDataStore().ciPipelines.get(PROJECT, 'main'))?.writtenText).toBeNull();
+    expect((await getDataStore().ciPipelines.get(SPACE, 'main'))?.writtenText).toBeNull();
   });
 
   it('records nothing when the checkout refuses the write', async () => {
@@ -249,7 +249,7 @@ describe('code_pipeline_write', () => {
     });
     const result = await tool('code_pipeline_write').execute({ branch: 'main' }, context());
     expect(text(result)).toBe('The sandbox is away.');
-    expect((await getDataStore().ciPipelines.get(PROJECT, 'main'))?.writtenText).toBeNull();
+    expect((await getDataStore().ciPipelines.get(SPACE, 'main'))?.writtenText).toBeNull();
   });
 
   it('is not offered where there is no checkout to write to', () => {

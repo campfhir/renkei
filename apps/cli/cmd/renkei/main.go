@@ -10,7 +10,7 @@
 // --plain, or input or output that is not a terminal, it is lines printed
 // one after another, for a script to read.
 //
-// The folder becomes a local code project on the first run. While the
+// The folder becomes a local code space on the first run. While the
 // command runs, this machine is on the line (package machine): the turn
 // itself runs on the server with the person's connectors and permissions,
 // and its file, command and git calls are carried out here. Closing the
@@ -57,7 +57,7 @@ const notice = `Renkei will work in this folder on your machine, as you.
   shell with your own logins. It is told to stay in this folder unless
   the work calls for more, but nothing holds it there: it can reach
   whatever you can. Tools you mark high risk (Preferences › Code
-  projects) ask you first. Stop it at any time with Ctrl-C.
+  spaces) ask you first. Stop it at any time with Ctrl-C.
 `
 
 const help = `renkei                      a new chat in this folder
@@ -230,9 +230,9 @@ func (s *session) signedIn() (*api.Client, error) {
 
 var yes = regexp.MustCompile(`(?i)^y(es)?$`)
 
-// projectFor is the local code project of this folder: the one
+// spaceFor is the local code space of this folder: the one
 // remembered, else a new one.
-func (s *session) projectFor(client *api.Client, root string) (string, error) {
+func (s *session) spaceFor(client *api.Client, root string) (string, error) {
 	stored := store.Read()
 	if !slices.Contains(stored.Accepted, root) {
 		say(notice)
@@ -243,42 +243,42 @@ func (s *session) projectFor(client *api.Client, root string) (string, error) {
 		stored.Accepted = append(stored.Accepted, root)
 		_ = store.Write(stored)
 	}
-	if known := stored.Projects[root]; known != "" {
+	if known := stored.Spaces[root]; known != "" {
 		return known, nil
 	}
 	name := filepath.Base(root)
-	made, err := client.Request(s.ctx, "POST", "/api/code/local/projects", map[string]string{"name": name})
+	made, err := client.Request(s.ctx, "POST", "/api/code/local/spaces", map[string]string{"name": name})
 	if err != nil {
 		return "", quitf("The server could not be reached: %s", err)
 	}
-	projectID := made.Text("projectId")
-	if !made.OK() || projectID == "" {
-		return "", quitf("The project could not be made: %s", made.Why())
+	spaceID := made.Text("spaceId")
+	if !made.OK() || spaceID == "" {
+		return "", quitf("The space could not be made: %s", made.Why())
 	}
-	stored.Projects[root] = projectID
+	stored.Spaces[root] = spaceID
 	_ = store.Write(stored)
-	say(dim(fmt.Sprintf("Made the code project %q for this folder.", name)))
-	return projectID, nil
+	say(dim(fmt.Sprintf("Made the code space %q for this folder.", name)))
+	return spaceID, nil
 }
 
-// resumed is the project's chat with that resume code, and its title.
-func resumed(ctx context.Context, client *api.Client, projectID, code string) (chatID, title string, err error) {
+// resumed is the space's chat with that resume code, and its title.
+func resumed(ctx context.Context, client *api.Client, spaceID, code string) (chatID, title string, err error) {
 	found, err := client.Request(ctx, "GET",
-		"/api/code/local/projects/"+projectID+"/chats/"+url.PathEscape(code), nil)
+		"/api/code/local/spaces/"+spaceID+"/chats/"+url.PathEscape(code), nil)
 	switch {
 	case err != nil:
 		return "", "", quitf("The server could not be reached: %s", err)
 	case found.Status == 404:
-		return "", "", quitf("No chat of yours in this project has the code %s.", code)
+		return "", "", quitf("No chat of yours in this space has the code %s.", code)
 	case !found.OK() || found.Text("chatId") == "":
 		return "", "", quit(found.Why())
 	}
 	return found.Text("chatId"), found.Text("title"), nil
 }
 
-// newChat starts a chat in the project.
-func newChat(ctx context.Context, client *api.Client, projectID string) (string, error) {
-	made, err := client.Request(ctx, "POST", "/api/chat/chats", map[string]string{"projectId": projectID})
+// newChat starts a chat in the space.
+func newChat(ctx context.Context, client *api.Client, spaceID string) (string, error) {
+	made, err := client.Request(ctx, "POST", "/api/chat/chats", map[string]string{"spaceId": spaceID})
 	if err != nil {
 		return "", quitf("The server could not be reached: %s", err)
 	}
@@ -289,9 +289,9 @@ func newChat(ctx context.Context, client *api.Client, projectID string) (string,
 	return chatID, nil
 }
 
-func (s *session) chatFor(client *api.Client, projectID string) (string, error) {
+func (s *session) chatFor(client *api.Client, spaceID string) (string, error) {
 	if code := s.args.code; code != "" {
-		chatID, title, err := resumed(s.ctx, client, projectID, code)
+		chatID, title, err := resumed(s.ctx, client, spaceID, code)
 		if err != nil {
 			return "", err
 		}
@@ -303,7 +303,7 @@ func (s *session) chatFor(client *api.Client, projectID string) (string, error) 
 		say(dim(fmt.Sprintf("Resuming %s (%s).", title, code)))
 		return chatID, nil
 	}
-	chatID, err := newChat(s.ctx, client, projectID)
+	chatID, err := newChat(s.ctx, client, spaceID)
 	if err != nil {
 		return "", err
 	}
@@ -410,7 +410,7 @@ func (s *session) chat() error {
 	if err != nil {
 		return quitf("This folder could not be read: %s", err)
 	}
-	projectID, err := s.projectFor(client, root)
+	spaceID, err := s.spaceFor(client, root)
 	if err != nil {
 		return err
 	}
@@ -423,7 +423,7 @@ func (s *session) chat() error {
 	first := machine.Hold(onLine, client, machine.Options{
 		SendsQueue: s.args.prompt == nil && s.fullScreen(),
 		Watch:      true,
-		ProjectID:  projectID, Root: root, Run: tools.Run,
+		SpaceID:  spaceID, Root: root, Run: tools.Run,
 		OnLine: func(line machine.Line) {
 			switch {
 			case screen.Load():
@@ -444,12 +444,12 @@ func (s *session) chat() error {
 	}
 	switch {
 	case line.Refused && line.Status == 404:
-		// The project was deleted on the server: forget it, so the next
+		// The space was deleted on the server: forget it, so the next
 		// run makes a new one.
 		stored := store.Read()
-		delete(stored.Projects, root)
+		delete(stored.Spaces, root)
 		_ = store.Write(stored)
-		return quit("This folder’s project no longer exists on the server. Run renkei again to make a new one.")
+		return quit("This folder’s space no longer exists on the server. Run renkei again to make a new one.")
 	case line.Refused && line.Status == 401:
 		return quit("The sign-in has ended. Run: renkei login")
 	case line.Refused:
@@ -459,7 +459,7 @@ func (s *session) chat() error {
 	if latest := latestVersion(s.ctx, client.Server, false); update.Offered(version, latest) && !s.fullScreen() {
 		say(dim("renkei " + latest + " is available (this is " + version + "). Run: renkei update"))
 	}
-	chatID, err := s.chatFor(client, projectID)
+	chatID, err := s.chatFor(client, spaceID)
 	if err != nil {
 		return err
 	}
@@ -478,9 +478,9 @@ func (s *session) chat() error {
 			Root: root, Server: client.Server, Version: version,
 			Latest:  func(ctx context.Context) string { return latestVersion(ctx, client.Server, false) },
 			Update:  func(ctx context.Context) (string, error) { return applyUpdate(ctx, client.Server) },
-			NewChat: func(ctx context.Context) (string, error) { return newChat(ctx, client, projectID) },
+			NewChat: func(ctx context.Context) (string, error) { return newChat(ctx, client, spaceID) },
 			Resume: func(ctx context.Context, code string) (string, error) {
-				chatID, _, err := resumed(ctx, client, projectID, code)
+				chatID, _, err := resumed(ctx, client, spaceID, code)
 				return chatID, err
 			},
 		}, lines)

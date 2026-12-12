@@ -2,7 +2,7 @@
  * A note row for a code chat's transcript (lib/code/notes.ts): what the
  * owner did to the checkout from the code pane — a save, a commit, a
  * push — as a structured note the server renders, never free text.
- * Owner only, in a code project's chat only; refused
+ * Owner only, in a code space's chat only; refused
  * while a turn is running (409 `turn-running`), and the pane sends it
  * again when the turn ends.
  */
@@ -10,7 +10,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { getChatForOwner } from '@/lib/chat/store';
 import { appendChatNote, noteFromInput } from '@/lib/code/notes';
 import { logger } from '@/lib/logger';
@@ -26,9 +26,9 @@ export async function POST(
   const { session } = ready.context;
   const chat = await getChatForOwner(session.subject, chatId);
   if (!chat) return jsonError(404, 'not-found', 'No such chat');
-  const project = chat.projectId ? await getProjectRow(chat.projectId) : null;
-  if (!project || project.kind !== 'code')
-    return jsonError(400, 'invalid', 'Only a code project’s chat keeps editor notes.');
+  const space = chat.spaceId ? await getSpaceRow(chat.spaceId) : null;
+  if (!space || space.kind !== 'code')
+    return jsonError(400, 'invalid', 'Only a code space’s chat keeps editor notes.');
   const body = await readJsonBody(request);
   const note = noteFromInput(body.note);
   if (!note) return jsonError(400, 'invalid', 'That is not a note the pane writes.');
@@ -36,14 +36,14 @@ export async function POST(
   if (!appended.ok) {
     if (appended.reason === 'failed') {
       logger.error(
-        '{actor} made a {noteKind} note from the code pane in the chat "{chatTitle}" of project "{project}", but it was not written to the transcript',
+        '{actor} made a {noteKind} note from the code pane in the chat "{chatTitle}" of space "{space}", but it was not written to the transcript',
         {
           component: 'api/chat/chats/notes',
           ...who(session),
           chatId,
           chatTitle: chat.title ?? '(untitled)',
-          projectId: project.id,
-          project: project.name,
+          spaceId: space.id,
+          space: space.name,
           noteKind: note.type,
         }
       );

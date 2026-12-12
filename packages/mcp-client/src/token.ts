@@ -72,7 +72,7 @@ export async function mintRunToken(params: {
   /**
    * The sandbox scratch space the token's sandbox tools stage in and read
    * from (migration 169): `chat:<id>` for a chat turn, `project:<id>` for
-   * a code project's. Omitted = the person's own scratch space.
+   * a code space's. Omitted = the person's own scratch space.
    */
   sandboxScope?: string;
   /**

@@ -4,7 +4,7 @@
  * and what the Tasks tab lists and the quiet line over it.
  *
  * Tasks is what the page opens on, so it is the tab the address does not
- * name. The tabs follow the project page's (project-page.model.ts): the
+ * name. The tabs follow the space page's (space-page.model.ts): the
  * address says which is in front, and the arrow keys walk them. Tested in
  * bot-page.model.test.ts.
  */

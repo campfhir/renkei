@@ -1,36 +1,30 @@
 import { LoadingLine } from '@/components/skeleton';
-import type { ProjectRow } from '@/lib/chat/projects';
+import type { SpaceRow } from '@/lib/chat/spaces';
 import {
   loadCodeCheckoutState,
   loadCodeEnvironment,
   loadCodeReadme,
-  type CodeProjectCore,
-} from '@/lib/code/project-view';
+  type CodeSpaceCore,
+} from '@/lib/code/space-view';
 import { CodeRepoStrip, EnvironmentCard } from './code-sections';
 import ReadmeSection from './readme-section';
 
 /**
- * The parts of a code project's page that cross the network — the clone
+ * The parts of a code space's page that cross the network — the clone
  * as the sandbox worker has it, the environment's names from the same
  * worker, the README from the repository's git host — as server
  * components of their own, each awaited inside its own Suspense
- * boundary (code/[projectId]/page.tsx) so the page paints from the
+ * boundary (code/[spaceId]/page.tsx) so the page paints from the
  * database first and these arrive as they are answered. Each renders
  * the same client component the page always showed, with the data as
  * its props.
  */
 
-export async function CheckoutStrip({
-  projectId,
-  core,
-}: {
-  projectId: string;
-  core: CodeProjectCore;
-}) {
-  const checkout = await loadCodeCheckoutState(core.project);
+export async function CheckoutStrip({ spaceId, core }: { spaceId: string; core: CodeSpaceCore }) {
+  const checkout = await loadCodeCheckoutState(core.space);
   return (
     <CodeRepoStrip
-      projectId={projectId}
+      spaceId={spaceId}
       code={{
         ...checkout,
         repoFullName: core.repoFullName,
@@ -59,22 +53,22 @@ export function CheckoutStripSkeleton({ repoFullName }: { repoFullName: string }
 }
 
 export async function Environment({
-  projectId,
-  project,
+  spaceId,
+  space,
   enabled,
   canEdit,
   envProblems,
 }: {
-  projectId: string;
-  project: ProjectRow;
+  spaceId: string;
+  space: SpaceRow;
   enabled: boolean;
   canEdit: boolean;
   envProblems: string[];
 }) {
-  const env = await loadCodeEnvironment(project);
+  const env = await loadCodeEnvironment(space);
   return (
     <EnvironmentCard
-      projectId={projectId}
+      spaceId={spaceId}
       env={env}
       enabled={enabled}
       canEdit={canEdit}
@@ -83,13 +77,7 @@ export async function Environment({
   );
 }
 
-export async function Readme({
-  viewerSubject,
-  project,
-}: {
-  viewerSubject: string;
-  project: ProjectRow;
-}) {
-  const readme = await loadCodeReadme(viewerSubject, project);
+export async function Readme({ viewerSubject, space }: { viewerSubject: string; space: SpaceRow }) {
+  const readme = await loadCodeReadme(viewerSubject, space);
   return <ReadmeSection readme={readme} />;
 }

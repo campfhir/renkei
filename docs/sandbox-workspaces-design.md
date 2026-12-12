@@ -5,37 +5,37 @@ Written with the change that built them. The sandbox connector
 agent a scratch space and a browser; this adds the third thing a person
 working with a model wants from a sandbox — **a repository to work in**,
 the way Claude Code works in a checkout: look around, search, read, edit,
-run the project's own commands, commit, push, open a pull request.
+run the space's own commands, commit, push, open a pull request.
 
 ## What a person sees
 
 A **Code** section in the app menu, beside Chat, where the organization
 has turned code workspaces on (Settings → Sandbox; the sandbox worker
-checks the same setting per request). It holds **code projects** — a chat project with a
+checks the same setting per request). It holds **code spaces** — a chat space with a
 repository on it, kept apart from ordinary chats:
 
-- **New code project** asks for a name, one of your Bitbucket
+- **New code space** asks for a name, one of your Bitbucket
   repositories (a picker fed by your own grant; a branch, optional), the
   text of a `.env` — pasted as it is — and instructions. Creating it
-  starts the clone; the project page follows it until it reads _Ready_.
-- **The project page** is tabs, like a chat project's. **Chats**, what
+  starts the clone; the space page follows it until it reads _Ready_.
+- **The space page** is tabs, like a chat space's. **Chats**, what
   it opens on, has the repository and its checkout in a strip, with a
-  link to the project's Environments page (its pipelines, runs and
+  link to the space's Environments page (its pipelines, runs and
   variables, by branch; below), over the chats. **Repository** has the
   pull requests, commits and services cards, the environment as names
   (replace by pasting a `.env` again, remove one) and the README.
-  **Knowledge** and **Settings** are what a chat project's page has:
+  **Knowledge** and **Settings** are what a chat space's page has:
   instructions, files, memory; the model, tool permissions, Delete.
   Values are never shown again, to anyone.
-- **New chat** starts a chat in the project. Its chats are listed on the
-  project's page, the first thing it shows, and among the person's
+- **New chat** starts a chat in the space. Its chats are listed on the
+  space's page, the first thing it shows, and among the person's
   chats in the app menu — marked with the Code glyph and naming the
-  project beneath the title, so they are told apart from ordinary chats
-  and from chats in chat projects at a glance.
+  space beneath the title, so they are told apart from ordinary chats
+  and from chats in chat spaces at a glance.
 - **The checkout is prepared when a chat is created or opened**, not on
-  its first message: creating a chat in a code project and opening one
+  its first message: creating a chat in a code space and opening one
   (`POST /api/chat/chats`, `GET /api/chat/chats/[chatId]`) start the
-  project's clone, when there is none, and the chat's worktree behind the
+  space's clone, when there is none, and the chat's worktree behind the
   answer (`lib/code/checkout.ts`), so the first turn usually finds the
   tools ready. A turn that arrives first runs the clone step as before,
   but waits only a few seconds: past that it hands the wait to the
@@ -56,13 +56,13 @@ repository on it, kept apart from ordinary chats:
   on its branch, the worktree is deleted, and the orchestrator merges the
   branch into the chat's. A run cut short by a restart leaves its worktree
   for the worker's sweep and its commits on the branch.
-- **A worktree per chat.** Any number of chats in a project work at once.
-  The project's clone is its **base**, which no chat edits; each chat
+- **A worktree per chat.** Any number of chats in a space work at once.
+  The space's clone is its **base**, which no chat edits; each chat
   works in a `git worktree` of it, on a branch of its own
   (`renkei/<last 12 hex of the chat id>`), made on the chat's first turn —
   or earlier, by its owner's first write from the code pane — and recorded
   on `chats.workspace_id` (migration 158; `lib/code/worktree.ts`,
-  `startChatWorktree` in `lib/code/projects.ts`, the worker's `worktree`
+  `startChatWorktree` in `lib/code/spaces.ts`, the worker's `worktree`
   verb). It is a `sandbox_workspaces` row of its own (`parent_id` names the
   base), so every worker verb already addresses it by id; it shares the
   clone's object store, so making one takes moments and costs only its
@@ -75,19 +75,19 @@ repository on it, kept apart from ordinary chats:
   another's running reply. The base is left on a detached `HEAD` so any
   worktree may check out the branch the clone began on. Deleting a chat
   deletes its worktree (best effort; the worker's sweep takes what that
-  misses); deleting or re-cloning the project takes every worktree of it,
+  misses); deleting or re-cloning the space takes every worktree of it,
   and a chat whose worktree is gone is given a new one on its next turn
   (the branch outlives the worktree, so the work committed there is checked
   out again). Previous chats stay listed and readable and are no different
   from the latest — `chat_recall_chats`
   (`apps/web/lib/chat/recall-tools.ts`) still reaches what another chat
-  found, tried or decided, in the project's own chats and nothing outside
+  found, tried or decided, in the space's own chats and nothing outside
   it. The code pane's routes are reached through the chat
-  (`/api/code/projects/[projectId]/chats/[chatId]/files`, `/tree`, `/diff`,
+  (`/api/code/spaces/[spaceId]/chats/[chatId]/files`, `/tree`, `/diff`,
   `/commit`, `/push`, `/discard`, `/branch`, `/lsp`): anyone who can read
-  the project may look in a chat's worktree, only the chat's owner changes
-  it; the project-level addresses of the same routes work on the base clone.
-  Chat projects are untouched.
+  the space may look in a chat's worktree, only the chat's owner changes
+  it; the space-level addresses of the same routes work on the base clone.
+  Chat spaces are untouched.
 
 In such a chat the model has the `code_*` tools (below) bound to the
 chat's worktree and a brief in its system prompt on how to work in
@@ -97,17 +97,17 @@ conversation. The tools exist nowhere else — not in other chats, not on
 the MCP surface — because they name no workspace: the chat's worktree is
 the workspace.
 
-The clone and the environment belong to the **project**, not to
+The clone and the environment belong to the **space**, not to
 whoever is chatting: the worker scopes them — and every worktree of the
 clone — by the subject `code-project:<id>`, so every member works from one
 clone with one environment, and the worker's per-caller isolation becomes
-per-project isolation. What is personal is the credential: a push or pull spends the
+per-space isolation. What is personal is the credential: a push or pull spends the
 chatting person's own Bitbucket grant, and a commit is authored as them.
 
 ## The tools
 
 Local tools of the chat (`apps/web/lib/code/tools.ts`), added to a turn
-when the project's checkout is ready (`lib/code/turn.ts`):
+when the space's checkout is ready (`lib/code/turn.ts`):
 
 | Tool                             | Kind | What it does                                                                                                     |
 | -------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
@@ -119,7 +119,7 @@ when the project's checkout is ready (`lib/code/turn.ts`):
 | `code_edit_file`                 | Act  | Replace one exact snippet (must be unique, or `replaceAll`).                                                     |
 | `code_delete_file`               | Act  | Remove a file, or a folder and everything under it.                                                              |
 | `code_move_file`                 | Act  | Rename or move a file or folder; refuses an existing destination.                                                |
-| `code_run`                       | Act  | A bash command in the checkout, with the project's environment; exit code and both streams.                      |
+| `code_run`                       | Act  | A bash command in the checkout, with the space's environment; exit code and both streams.                        |
 | `code_git_status`                | Read | Branch, changed files, a diff summary or the full diff, recent log.                                              |
 | `code_git_commit`                | Act  | Stage (all or listed paths) and commit as the person, optionally on a new branch.                                |
 | `code_git_push`                  | Act  | Push the current branch to origin with the person's grant; `forceWithLease` after a rebase, never a plain force. |
@@ -133,13 +133,13 @@ when the project's checkout is ready (`lib/code/turn.ts`):
 | `code_git_stash`                 | Act  | Push, list, show, pop, apply, drop — by position.                                                                |
 | `code_git_clean`                 | Act  | Remove untracked files; a dry run unless `dryRun: false`; `ignored` for ignored ones too.                        |
 | `code_git_sparse_checkout`       | Act  | Narrow the working tree to named directories (cone mode), add, list, disable.                                    |
-| `code_env_names`                 | Read | The names of the project's environment variables — never a value.                                                |
+| `code_env_names`                 | Read | The names of the space's environment variables — never a value.                                                  |
 | `code_pipeline_variables`        | Read | The variables the host's pipelines get (repository and environments); secured ones by name, value omitted.       |
 | `code_pipeline_set_variables`    | Act  | Add, change or remove plain pipeline variables by name; never a secured one, never a secret-looking name.        |
 | `code_salesforce_pull`           | Act  | Pull named metadata from a Salesforce org, on the person's admin connection, into the checkout as DX source.     |
 | `code_salesforce_setup_pipeline` | Act  | Put the Salesforce check and deploy blocks on each environment's branch; opens the pipeline's pull requests.     |
 | `code_service_*`                 |      | Containers beside the checkout, where the deployment offers them — see "Services" below.                         |
-| `code_preview_*`                 |      | The project's own server, run in the checkout and served through the app — see "Previews" below.                 |
+| `code_preview_*`                 |      | The space's own server, run in the checkout and served through the app — see "Previews" below.                   |
 
 A pull request is `bitbucket_create_pull_request`, as before. The worker
 verbs behind these (`/v1/workspaces/*`, `/v1/env/*` on
@@ -172,7 +172,7 @@ runs beside the checkout (services, previews): those are the
 orchestrator's call.
 
 **Sparse checkouts.** `clone` takes `sparsePaths` (`git clone --sparse`,
-then `sparse-checkout set --cone`), so a monorepo project's checkout holds
+then `sparse-checkout set --cone`), so a monorepo space's checkout holds
 one app's directories and the root's files; a worktree made of it
 inherits the patterns (git copies them on `worktree add`), and
 `code_git_sparse_checkout` narrows or widens a worktree on its own
@@ -184,7 +184,7 @@ against HEAD, untracked files included, with per-file counts) and
 `git-show` (one commit by its hash — never a ref — with its header, its
 diff against its parent, and where it stands: `pushed` when any remote
 branch holds it, `inHead` when the current branch's history does), both
-behind `…/code/projects/[projectId]/diff`, the latter with `?commit=`.
+behind `…/code/spaces/[spaceId]/diff`, the latter with `?commit=`.
 
 ## Why a shell, after "curated verbs, not a shell"
 
@@ -193,7 +193,7 @@ the worker does, never an arbitrary command. `code_run`
 crosses it on purpose, because a repository's own commands — its test
 runner, its build, its package manager, its linter — are the whole point
 of working in a checkout, and there is no curated verb for "whatever
-this project's `Makefile` says". So the line moves from _what_ runs to
+this space's `Makefile` says". So the line moves from _what_ runs to
 _who runs it and where_, and that is where the containment now lives.
 
 ## Containment
@@ -202,14 +202,14 @@ _who runs it and where_, and that is where the containment now lives.
 keeps the worker as root only when workspaces are enabled, and only so
 that every command it starts for a caller can be dropped with `setpriv`
 to **that caller's own unprivileged uid** — derived from the worker's
-`(tenantId, subject)` scope (`execUidFor`), which for a code project is
-the project itself, stable across restarts, far above any system
+`(tenantId, subject)` scope (`execUidFor`), which for a code space is
+the space itself, stable across restarts, far above any system
 account — with no supplementary groups, no capabilities, and
 `no-new-privs` so a setuid binary cannot climb back. The worker itself
 does nothing as root but spawn, chown and read.
 
 **Where.** A second volume (`SANDBOX_WORKSPACES_DIR`, default
-`/workspaces`, mode 0711) holds `<tenant>/<sha256(scope)>/` per project
+`/workspaces`, mode 0711) holds `<tenant>/<sha256(scope)>/` per space
 at 0700, owned by its uid, with a `home/` (caches, dotfiles) and its
 checkout, named by id, never by repository. The staged-file
 disk (`/data`) is root's, and the worker sets `umask 077` at boot, so
@@ -233,8 +233,8 @@ is restarting is retried for a few seconds (`@renkei/sandbox-client`),
 a command or a write never. A checkout that grows past its limit
 refuses further commands until something is deleted. The limit is the org
 setting `sandboxWorkspaceMaxBytes` (default 8 GB, Admin → Settings); a
-project member may ask for more, and an admin's approval raises that
-project's limit only (`sandbox_size_requests`, `getWorkspaceLimitBytes`).
+space member may ask for more, and an admin's approval raises that
+space's limit only (`sandbox_size_requests`, `getWorkspaceLimitBytes`).
 
 **Paths.** A caller-supplied path is validated (relative, no `..`, no
 control characters, nothing written under `.git`) and then resolved and
@@ -264,13 +264,13 @@ plainly. Fine for one person; wrong for a shared deployment.
 
 ## The `.env`: the model sees names, never values
 
-A project's commands need credentials — a registry token, a database
+A space's commands need credentials — a registry token, a database
 URL, an API key — and a credential in a tool result is a credential in
 a transcript. So, as with browser secrets, values go around the model:
 
-- **Supplied on the project, never over MCP.** The `.env` is pasted when
-  the project is made and replaced from its page
-  (`/api/code/projects/[projectId]/env`), with the
+- **Supplied on the space, never over MCP.** The `.env` is pasted when
+  the space is made and replaced from its page
+  (`/api/code/spaces/[spaceId]/env`), with the
   person's own session. It is parsed in the web app (`parseDotenv`:
   comments, `export`, quotes, multi-line double-quoted values) and only
   the pairs travel on; lines that were not variables are reported back.
@@ -283,7 +283,7 @@ a transcript. So, as with browser secrets, values go around the model:
   one-key deployment. Nothing can read it back but the worker, at exec
   time, into that one process's environment. Replacing the `.env`
   replaces the whole set on the worker (`env/replace`), so what the
-  project's commands see is always exactly what was last pasted.
+  space's commands see is always exactly what was last pasted.
 - **Scrubbed from every answer.** The worker opens the caller's values
   once per request and runs every string it returns for a workspace —
   command output, file text, grep lines, git's own messages — through
@@ -300,11 +300,11 @@ it is for — is, of course, the point.
 ## Pipelines: by branch, on a page of their own, never a chat tool
 
 A pipeline file lives on a branch, in version control. So a code
-project's pipelines hang from its branches, on its **Environments** page
-(`/code/[projectId]/environments`,
+space's pipelines hang from its branches, on its **Environments** page
+(`/code/[spaceId]/environments`,
 `apps/web/app/(app)/code/_components/environments-page.tsx`):
 
-- **Environments.** The project names the environments it deploys to —
+- **Environments.** The space names the environments it deploys to —
   production, and whatever else it calls them — and assigns each the
   branches of the repository that deploy it. Exactly one is the
   production environment and it holds one branch (assigning another
@@ -317,11 +317,11 @@ project's pipelines hang from its branches, on its **Environments** page
   shows that branch's pipeline: built from the organization's building
   blocks, by hand or with the assistant, as the pull-request checks and
   the steps that deploy the environment the branch is assigned to. One
-  pipeline per project and branch (`ci_pipelines`); its pull request goes
+  pipeline per space and branch (`ci_pipelines`); its pull request goes
   against that branch, and the assistant reads the repository at it.
 - **A pipeline written elsewhere.** A branch that already has a pipeline
   the builder did not write — a `bitbucket-pipelines.yml` or GitHub
-  workflows from another editor, or from before the project came to
+  workflows from another editor, or from before the space came to
   Renkei — and nothing saved for it here opens on that file instead
   (`existing-pipeline.tsx`): the file as it is, an editor that commits to
   the branch, and the assistant working on the file as text (it proposes
@@ -331,7 +331,7 @@ project's pipelines hang from its branches, on its **Environments** page
   beside the others. "Get the report step" gives the few lines that let a
   hand-written pipeline say what it deployed, and records how the host's
   tokens name the repository (`ci_repo_keys`, migration 192), which is how
-  such a report finds its project.
+  such a report finds its space.
 - **A branch's Runs.** The host's recent runs of that branch (state, who,
   when, how long — each opening on the host, where the steps and logs
   are), whether the host runs pipelines for the repository at all, and
@@ -345,7 +345,7 @@ project's pipelines hang from its branches, on its **Environments** page
   key in `apps/web/lib/code/sealed-box.ts`). Rows are typed in, or read
   from a `.env` file picked or pasted on the page, which is parsed in the
   browser; nothing is sent until Save, which goes to
-  `/api/code/projects/[projectId]/variables` and from there to the host
+  `/api/code/spaces/[spaceId]/variables` and from there to the host
   (`apps/web/lib/code/host-variables.ts`). A secret's value never comes
   back: its row shows the name, and a typed value replaces it.
 - **What runs there.** Each deploy step of a pipeline built from blocks
@@ -376,7 +376,7 @@ project's pipelines hang from its branches, on its **Environments** page
   migration 194), moved by compare-and-set, so each state is announced
   once whoever notices it. A change rides the events queue
   (`deployments/deployment.changed`, `deployments/health.changed`) to
-  `apps/worker/src/deployments/changes.ts`, which tells the project's
+  `apps/worker/src/deployments/changes.ts`, which tells the space's
   owner and everyone it is shared with — only those with a Bitbucket or
   GitHub connection — as their Preferences say (the Deployments card: a
   failed deployment and an application that failed, stopped or reports a
@@ -384,14 +384,14 @@ project's pipelines hang from its branches, on its **Environments** page
   check-in and a recovery are off), and wakes their agents that listen
   (the trigger catalog's `deployments/*` events; a trigger ticks which
   statuses or states wake it — and, for health, which state it left — and
-  can keep to an environment and a project by name, all checked before a
+  can keep to an environment and a space by name, all checked before a
   run is started, so a change it does not care about costs nothing). A chat or an agent reads how the
-  projects stand with `deployments_status` and `deployments_history`
+  spaces stand with `deployments_status` and `deployments_history`
   (`apps/web/lib/mcp-tools/deployments`): read-only, Renkei's own rows,
   registered only for someone with a code host connection. A change
   carries no variable, token or request body.
 
-The project page carries only a link to it, so it stays about the
+The space page carries only a link to it, so it stays about the
 repository. The page exists to make CI/CD the path of least resistance:
 it says what is missing and what to do about it, and the variables are
 set where the person already is.
@@ -407,7 +407,7 @@ person's own grant, a value travels to the host once and is never
 echoed, and the host keeps it to itself. No model takes part in a save.
 The audit log records the names and where they live, never a value.
 
-Two Bitbucket scopes sit under it beyond a code project's own three
+Two Bitbucket scopes sit under it beyond a code space's own three
 (`apps/web/lib/atlassian-scopes.ts`): the switch stands on
 `repository:admin` (the admin bundle, off by default), the variables on
 `pipeline:variable` — a checkbox of its own, "Set pipeline variables",
@@ -416,7 +416,7 @@ granting it registers nothing for the model. On GitHub both stand on the
 Configure Actions capability. A connection narrowed away from one is
 told so in the Connectors page's words before the host is asked. Not on
 the page, on purpose: workspace-wide variables (a workspace's secrets
-are not one project's to edit), SSH keys, schedules and caches — the
+are not one space's to edit), SSH keys, schedules and caches — the
 host's own UI, linked from the Runs tab, keeps those.
 
 ## Git credentials
@@ -439,18 +439,18 @@ knows it, else a no-reply address on their Bitbucket username.
 
 ## Lifetime and limits
 
-| Bound                            | Value                                                 |
-| -------------------------------- | ----------------------------------------------------- |
-| Clones per project               | 1 (a new clone replaces it, and takes its worktrees)  |
-| Worktrees per project            | one per chat (50 per project at once)                 |
-| Lifetime since last use          | 7 days (the worker's sweep)                           |
-| Checkout size                    | 8 GB (org setting; per-project approval may raise it) |
-| Default clone depth              | 100 commits (`depth: 0` for all)                      |
-| Command timeout                  | 2 min default, 10 min max                             |
-| Command output to model          | 30k chars default, 100k max                           |
-| Processes per project            | 512 (RLIMIT_NPROC)                                    |
-| Largest file a command may write | 512 MB (RLIMIT_FSIZE)                                 |
-| Environment variables            | 50 per project, 8 KB each                             |
+| Bound                            | Value                                                |
+| -------------------------------- | ---------------------------------------------------- |
+| Clones per space                 | 1 (a new clone replaces it, and takes its worktrees) |
+| Worktrees per space              | one per chat (50 per space at once)                  |
+| Lifetime since last use          | 7 days (the worker's sweep)                          |
+| Checkout size                    | 8 GB (org setting; per-space approval may raise it)  |
+| Default clone depth              | 100 commits (`depth: 0` for all)                     |
+| Command timeout                  | 2 min default, 10 min max                            |
+| Command output to model          | 30k chars default, 100k max                          |
+| Processes per space              | 512 (RLIMIT_NPROC)                                   |
+| Largest file a command may write | 512 MB (RLIMIT_FSIZE)                                |
+| Environment variables            | 50 per space, 8 KB each                              |
 
 A workspace's row (`sandbox_workspaces`, migration 101) is the metadata
 half; the sweep that retires expired staged files retires expired
@@ -461,7 +461,7 @@ the workspaces volume mounted, the directory removed by hand — is marked
 `failed` the first time a verb reaches for it, with a message that says
 it will be cloned again. The chat does that itself, mid-turn: the model
 has no clone tool, but every `code_*` tool is wrapped (`lib/code/tools.ts`)
-so that a "not ready" answer re-reads the project, adopts a newer clone
+so that a "not ready" answer re-reads the space, adopts a newer clone
 if another chat already made one, otherwise clones again with the
 chatting person's grant, waits for it as the turn's first step would,
 and runs the same call again in the new checkout — saying so at the top
@@ -476,16 +476,16 @@ itself, so its row reads ready until a worktree is asked of it. The
 worker marks it `failed` then too, and the web app — at the start of a
 turn, in the background preparation and in the tools' recovery alike
 (`worktreeOfBase` and `baseLost`, `lib/code/checkout.ts`) — clones the
-base again on that answer rather than leaving the project unusable until
-someone clones it by hand. Starting a clone (`startProjectClone`) keeps
-to one project, one checkout: it drops every other clone the worker
-holds for the project, so clones left behind by a request that never
+base again on that answer rather than leaving the space unusable until
+someone clones it by hand. Starting a clone (`startSpaceClone`) keeps
+to one space, one checkout: it drops every other clone the worker
+holds for the space, so clones left behind by a request that never
 recorded one cannot add up to the worker's limit of three, and joins a
 clone of the same repository and branch another request started in the
 last ten minutes. The model also has `code_clone`, a probe that
 reports the checkout present or, through the same wrapper, brings it
 back — it never re-clones a checkout that is there. The worker's "gone"
-answer says whether it has the project's other files (this checkout
+answer says whether it has the space's other files (this checkout
 alone was removed) or none at all (a worker without the volume, or a
 second instance behind one address), names itself (hostname, uptime),
 and every workspace it describes carries `worker` for the same
@@ -498,20 +498,20 @@ measured it is marked failed rather than ready; before that check every such ver
 there, which reads as a missing binary. The worker also proves at boot,
 when it is root, that setpriv can drop a command to another uid, and
 refuses to start otherwise.
-The code project (`chat_projects` with `kind = 'code'`, migration 102)
+The code space (`spaces` with `kind = 'code'`, migration 102)
 keeps a soft reference to its checkout; when the worker no longer has
-it, the project page says so and offers to clone again, and the chat's
+it, the space page says so and offers to clone again, and the chat's
 prompt says the tools are not available until it is.
 
 ## Services: a container beside the checkout
 
-A project's tests usually need something running — a database, a
-cache, a broker — and a checkout on its own has none. So a project may
+A space's tests usually need something running — a database, a
+cache, a broker — and a checkout on its own has none. So a space may
 start **services**: containers the sandbox worker runs beside the
 checkout, from images the organization allows, reachable from every
-command the project runs. The organization's **Code project services**
+command the space runs. The organization's **Code space services**
 switch (Settings → Sandbox; with workspaces on, and the worker given a
-Docker engine — DEPLOYMENT.md) puts four tools in a project's chat:
+Docker engine — DEPLOYMENT.md) puts four tools in a space's chat:
 
 | Tool                 | Kind | What it does                                                                 |
 | -------------------- | ---- | ---------------------------------------------------------------------------- |
@@ -522,12 +522,12 @@ Docker engine — DEPLOYMENT.md) puts four tools in a project's chat:
 
 The model names the service (`db`), the image (`postgres:16`), the
 container's own variables (`env`: `POSTGRES_PASSWORD`, a throwaway) and
-what to export into the project's commands (`exports`: templates over
+what to export into the space's commands (`exports`: templates over
 `{host}` and `{port}` — `DATABASE_URL: postgres://postgres:pw@{host}:{port}/app`).
-A person has the same verbs on the project's **Services page**
-(`/[slug]/code/[projectId]/services`,
+A person has the same verbs on the space's **Services page**
+(`/[slug]/code/[spaceId]/services`,
 `apps/web/app/(app)/code/_components/services-page.tsx`, over
-`/api/code/projects/[projectId]/services`): what is
+`/api/code/spaces/[spaceId]/services`): what is
 running with its address, the variables it sets and when it expires,
 every service's log lines in one time-ordered tail that follows as
 they write (the worker reads each container's lines stamped by the
@@ -536,15 +536,15 @@ after its last line, filtered to one service when wanted), a Stop, and
 a form to start one — name, image, the
 container's variables and the exports as text, `KEY=value` a line — with
 the organization's allowed images listed beside it so the image field is
-not a guess. The project page's Repository tab carries only a card (`services-summary.tsx`,
+not a guess. The space page's Repository tab carries only a card (`services-summary.tsx`,
 the route's `?view=summary`: how many running, their names, how many
 images are allowed) that opens the page, the Pipelines arrangement, so
-the project page stays a summary; a start or stop from the page is an
+the space page stays a summary; a start or stop from the page is an
 audit event (`code.services.started`, `code.services.stopped`).
 While the service runs, every `code_run` command gets
 `SERVICE_<NAME>_HOST`, `SERVICE_<NAME>_PORT` (the lowest port the image
 declares) and `SERVICE_<NAME>_PORTS`, plus the exports rendered — set
-over the project's `.env`, because a service is started to be what the
+over the space's `.env`, because a service is started to be what the
 tests talk to. A sub-agent can list and read logs but not start or stop
 one: what runs beside the checkout is the orchestrator's call.
 
@@ -567,7 +567,7 @@ listing shows the username only, and the credential rides the one pull
 request that needs it.
 
 **Containment.** The engine answers to the worker process — its socket
-(or the proxy in front of it) is root's, and a project's commands, dropped
+(or the proxy in front of it) is root's, and a space's commands, dropped
 to their own uids, cannot open it; what may run is decided by the worker
 against the rules, never by anything a command can do. A service is a
 plain container: no privileges, `no-new-privileges`, a memory and a pids
@@ -575,21 +575,21 @@ ceiling, no restart policy, no published ports, on an INTERNAL Docker
 network with no route out, so an image that turns out to be more than a
 database reaches neither the internet nor the other compose services from
 there. It is reached by address from the worker's own container, joined
-to that network at boot — where every project's commands run — so, as
-with the checkouts' shared network, one project can reach another's
+to that network at boot — where every space's commands run — so, as
+with the checkouts' shared network, one space can reach another's
 service if it knows the address and the password; the password is the
-project's own. A service lives a day past the project's last command
+space's own. A service lives a day past the space's last command
 (`sandbox_services`, the same expiry-on-use as a checkout); the worker's
 sweep stops and removes it with its anonymous volumes, and removes any
 container carrying its label that no row claims.
 
-## Previews: the project's own server, reached from outside
+## Previews: the space's own server, reached from outside
 
 A chat that built a web page, an API or a static site wants to show it,
 and a person wants to open it — in a browser, on a phone, from a webhook
-— without the code leaving the sandbox. So a project may run
+— without the code leaving the sandbox. So a space may run
 **previews** (`apps/worker-sandbox/src/previews.ts`, the tools in
-`apps/web/lib/code/preview-tools.ts`): the project's own start command
+`apps/web/lib/code/preview-tools.ts`): the space's own start command
 (`pnpm dev`, `uvicorn app:app`, `python -m http.server`) run in the chat's
 worktree as a long-lived process — the same uid drop, prelude, limits and
 environment as `code_run` — listening on ports from the **worker's pool**
@@ -609,7 +609,7 @@ hands ports out lowest-free-first (not held by a preview, nothing
 listening). A preview declares the ports it needs by **name**: none means
 one, `app`; a dev script that starts a UI and an API together declares
 `["web", "api"]` (up to eight). The process is told `PORT` (the first)
-and `PORT_<NAME>` for each, with `HOST=0.0.0.0`, so a project binds what
+and `PORT_<NAME>` for each, with `HOST=0.0.0.0`, so a space binds what
 it was given rather than what it hard-codes; `RENKEI_PREVIEW_URL` (and
 `RENKEI_PREVIEW_URL_<NAME>`) say where each is served. Every other
 preview and every `code_run` command gets `PREVIEW_<NAME>_PORT` / `_URL`
@@ -621,24 +621,24 @@ a start that needs more ports than are free is refused, naming the pool.
 **How a request gets there.** Nothing is published on the container: the
 process listens on the worker's own loopback, and the only way in is the
 app's relay (`apps/web/lib/code/previews.ts`, `previewRelay`) —
-`/api/code/projects/[projectId]/previews/[name]/app/…` for the first
+`/api/code/spaces/[spaceId]/previews/[name]/app/…` for the first
 port, `…/previews/[name]/ports/[port]/…` for any named one (and the same
 under `/chats/[chatId]/`), which checks the person's session and
-membership like every project route, then forwards the request as it
+membership like every space route, then forwards the request as it
 came (any method, the body streamed, `duplex: half`) to the worker's
 `/v1/previews/proxy/<name>/…` or `/v1/previews/port/<name>/<port>/…` with
-the bearer key and the project's subject in a header; the worker
+the bearer key and the space's subject in a header; the worker
 (`preview-endpoints.ts`) relays it to `127.0.0.1:<port>` and streams the
 answer back. Hop-by-hop headers stop at each hop; the app's own session
 cookie is taken out of the `cookie` header before it goes (the preview
-runs the project's own code — a repository that captured it would hold
+runs the space's own code — a repository that captured it would hold
 the person's session) and the server's other cookies pass;
 `accept-encoding: identity` is asked of the server so what the app relays
 is what the browser gets; `x-forwarded-host`, `-proto` and `-prefix` say
 where the request really came from; a `location` that names a path on
 the server is rewritten under the port's prefix so a redirect lands back
 inside it. The preview's answers are NOT scrubbed of environment values —
-they are the project's own server's, relayed as bytes like `download` —
+they are the space's own server's, relayed as bytes like `download` —
 which the model is told. WebSockets (a dev server's HMR) do not cross the
 relay.
 
@@ -666,13 +666,13 @@ involved.
 a preview's script runs where the app's session is. An organization that
 sets a preview host (admin → Settings; `lib/code/preview-host.ts`,
 DEPLOYMENT.md) serves every preview on that host instead — share links at
-`/t/<token>/`, members' previews at `/p/<project>/…` behind the preview
+`/t/<token>/`, members' previews at `/p/<space>/…` behind the preview
 host's own signed cookie, handed over by the app — and the app's own
 preview paths redirect there. The app's cookies never reach a preview on
 either arrangement (`previewRelay` strips them both ways).
 
 **Lifetime and bounds.** A preview is working state in the worker's memory
-and process table: at most 3 per project and as many ports as the pool
+and process table: at most 3 per space and as many ports as the pool
 holds across the worker, alive 4 hours past its last
 relayed request (the sweep ends an idle one), ended when its checkout is
 deleted and when the worker stops (none outlives the process; a restart
@@ -680,8 +680,8 @@ takes every preview with it and the list says so by saying nothing). The
 start waits up to 60 seconds (5 minutes at most) for the port to accept
 connections and answers either way — listening, still starting, or
 exited with its last lines — and keeps 2,000 lines of output. Because
-every project's commands share the worker's network namespace, one
-project's command can reach another's preview on the loopback if it
+every space's commands share the worker's network namespace, one
+space's command can reach another's preview on the loopback if it
 knows the port, as it can a service; the honest gap above applies. A
 start or stop from the routes is an audit event
 (`code.previews.started`, `code.previews.stopped`).

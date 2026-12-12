@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import { askFromRow, memberFromRow, projectAgentFromRow } from './record';
+import { askFromRow, memberFromRow, spaceAgentFromRow } from './record';
 import type { ChatAgentStore } from './types';
 
 export function postgresChatAgents(db: () => Kysely<DB>): ChatAgentStore {
@@ -82,29 +82,29 @@ export function postgresChatAgents(db: () => Kysely<DB>): ChatAgentStore {
         .executeTakeFirst();
       return Number(result.numDeletedRows) > 0;
     },
-    async listProjectAgents(projectId) {
+    async listSpaceAgents(spaceId) {
       const rows = await db()
-        .selectFrom('chat_project_agents')
+        .selectFrom('space_agents')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .orderBy('created_at')
         .orderBy('agent_id')
         .execute();
-      return rows.map(projectAgentFromRow);
+      return rows.map(spaceAgentFromRow);
     },
-    async addProjectAgent(projectId, agentId, addedBy) {
+    async addSpaceAgent(spaceId, agentId, addedBy) {
       const inserted = await db()
-        .insertInto('chat_project_agents')
-        .values({ project_id: projectId, agent_id: agentId, added_by: addedBy })
-        .onConflict((oc) => oc.columns(['project_id', 'agent_id']).doNothing())
+        .insertInto('space_agents')
+        .values({ space_id: spaceId, agent_id: agentId, added_by: addedBy })
+        .onConflict((oc) => oc.columns(['space_id', 'agent_id']).doNothing())
         .returning('agent_id')
         .executeTakeFirst();
       return inserted !== undefined;
     },
-    async removeProjectAgent(projectId, agentId) {
+    async removeSpaceAgent(spaceId, agentId) {
       const result = await db()
-        .deleteFrom('chat_project_agents')
-        .where('project_id', '=', projectId)
+        .deleteFrom('space_agents')
+        .where('space_id', '=', spaceId)
         .where('agent_id', '=', agentId)
         .executeTakeFirst();
       return Number(result.numDeletedRows) > 0;

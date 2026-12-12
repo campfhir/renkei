@@ -20,7 +20,7 @@ const ME = 'cap-me';
 async function newChat(owner: string): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: owner,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

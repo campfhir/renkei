@@ -1,12 +1,12 @@
 /**
  * Fabric changes as pull requests: the files of one or more Fabric items
  * (@renkei/connector-fabric git-format.ts) committed to a fresh branch of a
- * code project's repository, and a pull request opened against the branch
+ * code space's repository, and a pull request opened against the branch
  * its first environment deploys from — so a change reaches Fabric only when
- * someone merges it and the project's pipeline runs its "Fabric: deploy
+ * someone merges it and the space's pipeline runs its "Fabric: deploy
  * items" block (packages/db migration 189).
  *
- * Every call is the person's own: their access to the code project (an
+ * Every call is the person's own: their access to the code space (an
  * editor's, in an organization that is not read-only) and their grant on
  * the repository's host. The pipeline builder's pull request
  * (lib/ci/pipeline-builder.ts) is the model; this one carries several files
@@ -18,14 +18,14 @@ import { getOrgSettings } from '@renkei/settings';
 import { isRecord } from '@renkei/guards';
 import { trimChar, type RepoFile } from '@renkei/connector-fabric';
 import { resolveResourceAccess } from '@/lib/chat/access';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { loadChatSidebar } from '@/lib/chat/sidebar';
 import { bitbucketAuthOf } from '@/lib/code/bitbucket-browse';
 import { repoBase } from '@/lib/code/bitbucket-pipelines';
 import { githubAuthOf } from '@/lib/code/github-browse';
 import { ownerRepoOf } from '@/lib/code/github-actions';
-import { projectEnvironments } from '@/lib/ci/environments';
-import { hostOf, type CodeRepoProject } from '@/lib/ci/pipeline-builder';
+import { spaceEnvironments } from '@/lib/ci/environments';
+import { hostOf, type CodeRepoSpace } from '@/lib/ci/pipeline-builder';
 import { bbJson, describeBitbucketFailure } from '@/lib/mcp-tools/bitbucket/client';
 import { ghJson, rec, str } from '@/lib/mcp-tools/github/client';
 
@@ -34,62 +34,59 @@ export interface Caller {
   origin: string;
 }
 
-export interface RepoProject {
-  project: CodeRepoProject;
+export interface RepoSpace {
+  space: CodeRepoSpace;
   host: Host;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * A code project the person may change, by id or exact name; a string says
+ * A code space the person may change, by id or exact name; a string says
  * why not. Only a Bitbucket or GitHub repository has a pipeline to deploy.
  */
-export async function resolveRepoProject(
-  subject: string,
-  ref: string
-): Promise<RepoProject | string> {
-  let projectId = ref.trim();
-  if (!UUID.test(projectId)) {
+export async function resolveRepoSpace(subject: string, ref: string): Promise<RepoSpace | string> {
+  let spaceId = ref.trim();
+  if (!UUID.test(spaceId)) {
     const sidebar = await loadChatSidebar(subject).catch(() => null);
-    const wanted = projectId.toLowerCase();
-    const named = (sidebar?.code.projects ?? []).filter(
-      (project) => project.name.toLowerCase() === wanted
+    const wanted = spaceId.toLowerCase();
+    const named = (sidebar?.code.spaces ?? []).filter(
+      (space) => space.name.toLowerCase() === wanted
     );
-    if (named.length === 0) return `No code project named "${ref}" that you can open.`;
+    if (named.length === 0) return `No code space named "${ref}" that you can open.`;
     if (named.length > 1) {
-      return `More than one code project is named "${ref}"; say which by id: ${named.map((p) => p.id).join(', ')}`;
+      return `More than one code space is named "${ref}"; say which by id: ${named.map((p) => p.id).join(', ')}`;
     }
-    projectId = named[0].id;
+    spaceId = named[0].id;
   }
-  const access = await resolveResourceAccess(subject, 'chat_project', projectId);
-  const project = access ? await getProjectRow(projectId) : null;
-  if (!access || !project || project.kind !== 'code' || !project.repo) {
-    return `No code project ${ref} that you can open.`;
+  const access = await resolveResourceAccess(subject, 'space', spaceId);
+  const space = access ? await getSpaceRow(spaceId) : null;
+  if (!access || !space || space.kind !== 'code' || !space.repo) {
+    return `No code space ${ref} that you can open.`;
   }
-  const host = hostOf(project.repo.provider);
+  const host = hostOf(space.repo.provider);
   if (!host) return 'Only a Bitbucket or GitHub repository has a pipeline to deploy Fabric items.';
   if (access.role === 'viewer')
-    return `You can only view "${project.name}"; an editor proposes changes to it.`;
+    return `You can only view "${space.name}"; an editor proposes changes to it.`;
   const settings = await getOrgSettings();
   if (settings.ok && settings.val.readOnly) return 'The organization is in read-only mode.';
-  return { project: { ...project, repo: project.repo }, host };
+  return { space: { ...space, repo: space.repo }, host };
 }
 
-/** The project's environments that have a branch assigned, each with its first; none before one is. */
+/** The space's environments that have a branch assigned, each with its first; none before one is. */
 export async function pipelineEnvironments(
-  project: CodeRepoProject
+  space: CodeRepoSpace
 ): Promise<{ name: string; branch: string }[]> {
-  return (await projectEnvironments(project.id)).flatMap((environment) =>
+  return (await spaceEnvironments(space.id)).flatMap((environment) =>
     environment.branches[0] ? [{ name: environment.name, branch: environment.branches[0] }] : []
   );
 }
 
-/** The branch a change is proposed against: the one asked for, the first environment's, or the project's. */
-export async function proposalBase(project: CodeRepoProject, asked?: string): Promise<string> {
+/** The branch a change is proposed against: the one asked for, the first environment's, or the space's. */
+export async function proposalBase(space: CodeRepoSpace, asked?: string): Promise<string> {
   if (asked?.trim()) return asked.trim();
-  const [first] = await pipelineEnvironments(project);
-  return first?.branch ?? project.repo.branch;
+  const [first] = await pipelineEnvironments(space);
+  return first?.branch ?? space.repo.branch;
 }
 
 /** A branch name for one proposal: renkei/fabric/<what>-<minute>. */
@@ -105,13 +102,13 @@ export function proposalBranch(what: string, now: Date): string {
 /** One file's text on a branch; null when it is not there. */
 export async function readRepoFile(
   caller: Caller,
-  { project, host }: RepoProject,
+  { space, host }: RepoSpace,
   branch: string,
   path: string
 ): Promise<string | null> {
   const encodedPath = path.split('/').map(encodeURIComponent).join('/');
   if (host === 'github') {
-    const target = ownerRepoOf(project.repo.fullName);
+    const target = ownerRepoOf(space.repo.fullName);
     if (!target) return null;
     const found = await ghJson(
       githubAuthOf(caller),
@@ -122,7 +119,7 @@ export async function readRepoFile(
     const encoded = str(rec(found.body).content).replace(/\s+/g, '');
     return encoded ? Buffer.from(encoded, 'base64').toString('utf8') : null;
   }
-  const base = repoBase(project.repo.fullName);
+  const base = repoBase(space.repo.fullName);
   if (!base) return null;
   const auth = bitbucketAuthOf(caller);
   const response = await auth.fetch(
@@ -136,7 +133,7 @@ export async function readRepoFile(
 /** The logical id an item's `.platform` on the branch already carries, so a replacement stays the same item. */
 export async function existingLogicalId(
   caller: Caller,
-  repo: RepoProject,
+  repo: RepoSpace,
   branch: string,
   platformPath: string
 ): Promise<string | null> {
@@ -164,11 +161,11 @@ export type Proposed = { ok: true; url: string; branch: string } | { ok: false; 
 
 async function proposeOnBitbucket(
   caller: Caller,
-  project: CodeRepoProject,
+  space: CodeRepoSpace,
   proposal: Proposal
 ): Promise<Proposed> {
   const auth = bitbucketAuthOf(caller);
-  const base = repoBase(project.repo.fullName);
+  const base = repoBase(space.repo.fullName);
   if (!base) return { ok: false, error: 'The repository name is not usable.' };
   const head = await bbJson(
     auth,
@@ -179,7 +176,7 @@ async function proposeOnBitbucket(
   if (!sha)
     return {
       ok: false,
-      error: `Bitbucket has no branch ${proposal.base} in ${project.repo.fullName}.`,
+      error: `Bitbucket has no branch ${proposal.base} in ${space.repo.fullName}.`,
     };
   const form = new URLSearchParams();
   for (const file of proposal.files) form.set(file.path, file.text);
@@ -210,7 +207,7 @@ async function proposeOnBitbucket(
     };
   }
   const body: unknown = await pr.json().catch(() => null);
-  const [workspace, slug] = project.repo.fullName.split('/');
+  const [workspace, slug] = space.repo.fullName.split('/');
   return {
     ok: true,
     branch: proposal.branch,
@@ -222,11 +219,11 @@ async function proposeOnBitbucket(
 
 async function proposeOnGithub(
   caller: Caller,
-  project: CodeRepoProject,
+  space: CodeRepoSpace,
   proposal: Proposal
 ): Promise<Proposed> {
   const auth = githubAuthOf(caller);
-  const target = ownerRepoOf(project.repo.fullName);
+  const target = ownerRepoOf(space.repo.fullName);
   if (!target) return { ok: false, error: 'The repository name is not usable.' };
   const path = `/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`;
   const write = ['repository:write'];
@@ -239,7 +236,7 @@ async function proposeOnGithub(
   if (!baseSha)
     return {
       ok: false,
-      error: `GitHub has no branch ${proposal.base} in ${project.repo.fullName}.`,
+      error: `GitHub has no branch ${proposal.base} in ${space.repo.fullName}.`,
     };
   const baseCommit = await ghJson(auth, ['repository'], `${path}/git/commits/${baseSha}`);
   if (!baseCommit.ok) return baseCommit;
@@ -289,11 +286,11 @@ async function proposeOnGithub(
 /** Commit the files to a new branch and open the pull request against `base`. */
 export async function proposeFiles(
   caller: Caller,
-  repo: RepoProject,
+  repo: RepoSpace,
   proposal: Proposal
 ): Promise<Proposed> {
   if (proposal.files.length === 0) return { ok: false, error: 'There is nothing to commit.' };
   return repo.host === 'github'
-    ? proposeOnGithub(caller, repo.project, proposal)
-    : proposeOnBitbucket(caller, repo.project, proposal);
+    ? proposeOnGithub(caller, repo.space, proposal)
+    : proposeOnBitbucket(caller, repo.space, proposal);
 }

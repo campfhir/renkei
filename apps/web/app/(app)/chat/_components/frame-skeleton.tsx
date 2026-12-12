@@ -60,7 +60,7 @@ export function ThreadSkeleton(): ReactNode {
 }
 
 /**
- * An index in the frame — Projects, Prompt libraries, Code, Memory: the
+ * An index in the frame — Spaces, Prompt libraries, Code, Memory: the
  * title bar with its "New …" button, an introductory line, then one or
  * two groups, each an eyebrow over a divided list.
  */
@@ -91,7 +91,7 @@ export function FramedIndexSkeleton({
 }
 
 /**
- * A project or a library: the title bar with a back chevron, then a
+ * A space or a library: the title bar with a back chevron, then a
  * column of bordered sections (About, Files, Memory, Chats…).
  */
 export function FramedSectionsSkeleton({
@@ -103,7 +103,7 @@ export function FramedSectionsSkeleton({
   label?: string;
   sections?: number;
   actions?: number;
-  /** A file tree on the left, as a code project has. */
+  /** A file tree on the left, as a code space has. */
   aside?: boolean;
 }): ReactNode {
   const column = (

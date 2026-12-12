@@ -23,10 +23,10 @@ function chat(id: string, over: Partial<ChatListItem> = {}): ChatListItem {
   return {
     id,
     title: `Chat ${id}`,
-    projectId: null,
-    projectName: null,
-    projectKind: null,
-    projectBranch: null,
+    spaceId: null,
+    spaceName: null,
+    spaceKind: null,
+    spaceBranch: null,
     updatedAt: daysAgo(0),
     lastMessageAt: null,
     archived: false,
@@ -160,11 +160,7 @@ describe('the list as drawn', () => {
   });
 
   test('chats shared with me sit apart, not under a day', () => {
-    const chats = [
-      chat('mine'),
-      chat('theirs', { via: 'grant' }),
-      chat('proj', { via: 'project' }),
-    ];
+    const chats = [chat('mine'), chat('theirs', { via: 'grant' }), chat('proj', { via: 'space' })];
     const view = chatListView(chats, fresh(), NOW);
     expect(view.groups.flatMap(([, rows]) => rows.map((c) => c.id))).toEqual(['mine']);
     expect(view.shared.map((c) => c.id)).toEqual(['theirs', 'proj']);
@@ -206,12 +202,12 @@ describe('the list as drawn', () => {
 });
 
 describe('a row’s menu', () => {
-  test('an ordinary chat can be moved into a project', () => {
+  test('an ordinary chat can be moved into a space', () => {
     expect(rowActions(chat('a'))).toEqual(['rename', 'move', 'share', 'archive', 'delete']);
   });
 
-  test('a code project’s chat and a temporary chat cannot', () => {
-    expect(rowActions(chat('a', { projectKind: 'code' }))).not.toContain('move');
+  test('a code space’s chat and a temporary chat cannot', () => {
+    expect(rowActions(chat('a', { spaceKind: 'code' }))).not.toContain('move');
     expect(rowActions(chat('a', { temporary: true }))).toEqual([
       'rename',
       'share',
@@ -225,13 +221,11 @@ describe('the mark at the head of a row', () => {
   test('says which kind of chat it is', () => {
     expect(rowKind(chat('a'))).toBe('chat');
     expect(rowKind(chat('a', { temporary: true }))).toBe('temporary');
-    expect(rowKind(chat('a', { projectId: 'p', projectKind: 'chat' }))).toBe('project');
-    expect(rowKind(chat('a', { projectId: 'p', projectKind: 'code' }))).toBe('code');
+    expect(rowKind(chat('a', { spaceId: 'p', spaceKind: 'chat' }))).toBe('space');
+    expect(rowKind(chat('a', { spaceId: 'p', spaceKind: 'code' }))).toBe('code');
   });
 
-  test('a chat in a local code project is marked as on the person’s machine', () => {
-    expect(rowKind(chat('a', { projectId: 'p', projectKind: 'code', projectLocal: true }))).toBe(
-      'local'
-    );
+  test('a chat in a local code space is marked as on the person’s machine', () => {
+    expect(rowKind(chat('a', { spaceId: 'p', spaceKind: 'code', spaceLocal: true }))).toBe('local');
   });
 });

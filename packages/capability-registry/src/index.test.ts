@@ -3,7 +3,7 @@
  * provisioning → user, each only ever narrowing. These tests are the registry's spec.
  */
 
-import { createProjection, projectCapabilities, OPEN_ORG_POLICY } from './index';
+import { createProjection, spaceCapabilities, OPEN_ORG_POLICY } from './index';
 import type { CapabilityDescriptor, UserCapabilitySelection } from './index';
 
 const DECLARED: CapabilityDescriptor[] = [
@@ -22,13 +22,13 @@ function ids(capabilities: CapabilityDescriptor[]): string[] {
   return capabilities.map((c) => c.id);
 }
 
-describe('projectCapabilities', () => {
+describe('spaceCapabilities', () => {
   it('passes everything for an open org and a fully provisioned user', () => {
-    expect(ids(projectCapabilities(DECLARED, OPEN_ORG_POLICY, EVERYTHING))).toEqual(ids(DECLARED));
+    expect(ids(spaceCapabilities(DECLARED, OPEN_ORG_POLICY, EVERYTHING))).toEqual(ids(DECLARED));
   });
 
   it('org read-only mode removes every acting capability for every user', () => {
-    const projected = projectCapabilities(
+    const projected = spaceCapabilities(
       DECLARED,
       { ...OPEN_ORG_POLICY, readOnly: true },
       EVERYTHING
@@ -37,7 +37,7 @@ describe('projectCapabilities', () => {
   });
 
   it('a connector reached through a read-only account loses its acting capabilities alone', () => {
-    const projected = projectCapabilities(DECLARED, OPEN_ORG_POLICY, {
+    const projected = spaceCapabilities(DECLARED, OPEN_ORG_POLICY, {
       ...EVERYTHING,
       readOnlyConnectors: ['jira'],
     });
@@ -45,7 +45,7 @@ describe('projectCapabilities', () => {
   });
 
   it('a disabled connector exposes nothing, regardless of user choices', () => {
-    const projected = projectCapabilities(
+    const projected = spaceCapabilities(
       DECLARED,
       { ...OPEN_ORG_POLICY, disabledConnectors: ['webex'] },
       EVERYTHING
@@ -54,7 +54,7 @@ describe('projectCapabilities', () => {
   });
 
   it('an org-disabled capability stays hidden even when provisioned and exposed', () => {
-    const projected = projectCapabilities(
+    const projected = spaceCapabilities(
       DECLARED,
       { ...OPEN_ORG_POLICY, disabledCapabilities: ['jira_create_issue'] },
       EVERYTHING
@@ -63,7 +63,7 @@ describe('projectCapabilities', () => {
   });
 
   it('an unprovisioned connector exposes nothing', () => {
-    const projected = projectCapabilities(DECLARED, OPEN_ORG_POLICY, {
+    const projected = spaceCapabilities(DECLARED, OPEN_ORG_POLICY, {
       provisionedConnectors: ['jira'],
       hiddenCapabilities: [],
     });
@@ -71,7 +71,7 @@ describe('projectCapabilities', () => {
   });
 
   it('user hide choices narrow their own projection', () => {
-    const projected = projectCapabilities(DECLARED, OPEN_ORG_POLICY, {
+    const projected = spaceCapabilities(DECLARED, OPEN_ORG_POLICY, {
       ...EVERYTHING,
       hiddenCapabilities: ['post_reply'],
     });

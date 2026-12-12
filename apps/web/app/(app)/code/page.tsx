@@ -5,15 +5,15 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { loadChatSidebar } from '@/lib/chat/sidebar';
-import { codeProjectProviderAccess, codeProjectAccessMessage } from '@/lib/code/access';
-import { describeProjectsFromReadme } from '@/lib/code/describe-projects';
+import { codeSpaceProviderAccess, codeSpaceAccessMessage } from '@/lib/code/access';
+import { describeSpacesFromReadme } from '@/lib/code/describe-spaces';
 import CodeIndex from './_components/code-index';
 import { codeIndexQuery, codeIndexView } from './_components/code-index.model';
 
 /**
- * Code projects: mine, and the ones shared with me or published to the
+ * Code spaces: mine, and the ones shared with me or published to the
  * org. Each is a repository a chat can work in. The page is there for
- * everyone — the feature stays discoverable — but making a project waits
+ * everyone — the feature stays discoverable — but making a space waits
  * on a Bitbucket OR GitHub connection that carries what one runs on
  * (lib/code/access.ts); until then the page says what to connect.
  */
@@ -27,7 +27,7 @@ export default async function CodePage({
   const query = codeIndexQuery(await searchParams);
   const [sidebar, access] = await Promise.all([
     loadChatSidebar(session.subject),
-    codeProjectProviderAccess(session.subject),
+    codeSpaceProviderAccess(session.subject),
   ]);
   const bitbucketAccess = access[ATLASSIAN_BITBUCKET]!;
   const githubAccess = access[GITHUB]!;
@@ -37,26 +37,26 @@ export default async function CodePage({
   const accessNotice = canCreate
     ? null
     : ((bitbucketAccess.connected
-        ? codeProjectAccessMessage(bitbucketAccess, ATLASSIAN_BITBUCKET)
+        ? codeSpaceAccessMessage(bitbucketAccess, ATLASSIAN_BITBUCKET)
         : null) ??
-      (githubAccess.connected ? codeProjectAccessMessage(githubAccess, GITHUB) : null) ??
-      `${codeProjectAccessMessage(bitbucketAccess, ATLASSIAN_BITBUCKET)} Or connect GitHub instead.`);
-  // Projects of mine with no description get one from their README, after
+      (githubAccess.connected ? codeSpaceAccessMessage(githubAccess, GITHUB) : null) ??
+      `${codeSpaceAccessMessage(bitbucketAccess, ATLASSIAN_BITBUCKET)} Or connect GitHub instead.`);
+  // Spaces of mine with no description get one from their README, after
   // the response: it shows from the next visit.
-  const undescribed = sidebar.code.projects.filter(
-    (project) => project.role === 'owner' && !project.description && project.repoFullName
+  const undescribed = sidebar.code.spaces.filter(
+    (space) => space.role === 'owner' && !space.description && space.repoFullName
   );
   if (undescribed.length > 0) {
     const subject = session.subject;
     after(async () => {
-      await describeProjectsFromReadme(subject, undescribed);
+      await describeSpacesFromReadme(subject, undescribed);
     });
   }
   return (
     <CodeIndex
-      projects={sidebar.code.projects}
+      spaces={sidebar.code.spaces}
       query={query}
-      view={codeIndexView(sidebar.code.projects, query)}
+      view={codeIndexView(sidebar.code.spaces, query)}
       enabled={await sandboxWorkspacesEnabled()}
       canCreate={canCreate}
       accessNotice={accessNotice}

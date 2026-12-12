@@ -13,9 +13,9 @@
  *
  * Which page each tour is walked on comes from WALKS below: most start
  * on the tour's own start path, and the ones about a particular record
- * (an agent's page, its runs, a project, a prompt library) stage that
+ * (an agent's page, its runs, a space, a prompt library) stage that
  * record for the test's own person through the routes the UI uses — a
- * code project's chat among them, on a Bitbucket the person connects
+ * code space's chat among them, on a Bitbucket the person connects
  * through the suite's fake OAuth (e2e/support/code-host.ts). A
  * tour whose page needs data the suite's server has no way to make (a
  * pending permission ask) is walked anyway — every step then falls back
@@ -40,7 +40,7 @@ import {
   connectCodeHost,
   prepareCodeHost,
   setUpCode,
-  stageCodeProject,
+  stageCodeSpace,
   type CodeHost,
 } from './support/code-host';
 import {
@@ -171,19 +171,19 @@ const WALKS: Record<string, Walk> = {
   // A permission ask exists only while a turn waits on one; walked on a
   // plain thread, every step sits centred.
   'chat-permission': { path: `/chat/new`, spotlight: false, settle: THREAD },
-  project: {
+  space: {
     path: async (page) => {
-      const projectId = await created(
-        await page.request.post('/api/chat/projects', {
+      const spaceId = await created(
+        await page.request.post('/api/spaces', {
           data: {
-            name: 'Tour project',
-            description: 'A project the tour walk made.',
+            name: 'Tour space',
+            description: 'A space the tour walk made.',
             instructions: 'Answer briefly.',
           },
         }),
-        'projectId'
+        'spaceId'
       );
-      return `/chat/projects/${projectId}`;
+      return `/spaces/${spaceId}`;
     },
     spotlight: true,
   },
@@ -200,7 +200,7 @@ const WALKS: Record<string, Walk> = {
     spotlight: true,
   },
   // No Bitbucket or GitHub is connected for the person: the index shows
-  // its access notice and has no New code project link, and /code/new
+  // its access notice and has no New code space link, and /code/new
   // has nothing to offer.
   code: { path: `/code`, spotlight: false },
   // Starts only where the file tree's "new file" button is mounted: a code
@@ -210,8 +210,8 @@ const WALKS: Record<string, Walk> = {
       const tag = randomUUID().slice(0, 8);
       const modelId = await setUpCode(page, request, `tour-${tag}`);
       staged.push(modelId);
-      const { chatIds } = await stageCodeProject(page.request, {
-        name: `Tour code project (${tag})`,
+      const { chatIds } = await stageCodeSpace(page.request, {
+        name: `Tour code space (${tag})`,
         repository: 'acme/billing-service',
         branch: 'main',
         chats: [`Tour code chat (${tag})`],
@@ -223,14 +223,14 @@ const WALKS: Record<string, Walk> = {
     spotlight: true,
   },
   // Starts only where a notebook is open in the code pane for someone who
-  // may run it: the seeded notebook of a cloned code project's chat.
+  // may run it: the seeded notebook of a cloned code space's chat.
   'code-notebook': {
     path: async (page, request) => {
       const tag = randomUUID().slice(0, 8);
       const modelId = await setUpCode(page, request, `tour-${tag}`);
       staged.push(modelId);
-      const { chatIds } = await stageCodeProject(page.request, {
-        name: `Tour notebook project (${tag})`,
+      const { chatIds } = await stageCodeSpace(page.request, {
+        name: `Tour notebook space (${tag})`,
         repository: 'acme/billing-service',
         branch: 'main',
         chats: [`Tour notebook chat (${tag})`],
@@ -287,11 +287,11 @@ test.afterEach(async ({ page }) => {
   await release?.();
 });
 
-async function shot(page: Page, project: string, name: string): Promise<void> {
+async function shot(page: Page, space: string, name: string): Promise<void> {
   // The spotlight slides between steps: let it land.
   await settled(page);
   await page.screenshot({
-    path: path.join(RESULTS, 'screens', project, `${name}.png`),
+    path: path.join(RESULTS, 'screens', space, `${name}.png`),
     fullPage: false,
   });
 }

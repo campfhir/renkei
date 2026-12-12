@@ -1,7 +1,7 @@
 /**
- * The code_ci_* tools: how a chat in a code project builds its pipeline
+ * The code_ci_* tools: how a chat in a code space builds its pipeline
  * out of the organization's CI building blocks — the same blocks, rules
- * and saved pipeline as the Pipeline tab of the project's Environments
+ * and saved pipeline as the Pipeline tab of the space's Environments
  * page (lib/ci/pipeline-builder.ts), so what a chat proposes is what the
  * person sees there, reviews, and opens the pull request for.
  *
@@ -18,7 +18,7 @@
  *   the chat's checkout, uncommitted: it goes with the chat's other changes
  *   on its working branch, and is committed and pushed only when the chat
  *   is told to, instead of on a branch and pull request of its own.
- * - code_ci_block_draft (operators only) saves a block for every project as
+ * - code_ci_block_draft (operators only) saves a block for every space as
  *   a draft in the catalogue, for an operator to review and publish — never
  *   published from a chat.
  */
@@ -27,11 +27,11 @@ import type { BlockDefinition, Host, PipelineSpec } from '@renkei/ci-blocks';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { ROLE_OPERATOR } from '@/lib/access';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
-import { projectEnvironments } from '@/lib/ci/environments';
+import { spaceEnvironments } from '@/lib/ci/environments';
 import { environmentOfBranch } from '@/lib/ci/environment-rules';
 import { createBlock, listBlocks } from '@/lib/ci/blocks';
 import { readBuildingBlockProposal, readPipelineProposal } from '@/lib/ci/pipeline-assistant';
@@ -175,14 +175,14 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
           },
           async execute(input, context) {
             if (context.readOnly) return errorResult('The organization is in read-only mode.');
-            if (!context.projectId) return errorResult('This chat is not in a code project.');
+            if (!context.spaceId) return errorResult('This chat is not in a code space.');
             const branch = typeof input.branch === 'string' ? input.branch.trim() : '';
             if (!branch) return errorResult('Name the branch whose pipeline this is.');
-            const project = await getProjectRow(context.projectId);
-            if (!project?.repo) return errorResult('This project has no repository.');
+            const space = await getSpaceRow(context.spaceId);
+            if (!space?.repo) return errorResult('This space has no repository.');
             const caller = { subject: context.subject, origin: deps.origin };
-            const repoProject = onBranch({ ...project, repo: project.repo }, branch);
-            const built = await builtPipelineFile(caller, repoProject);
+            const repoSpace = onBranch({ ...space, repo: space.repo }, branch);
+            const built = await builtPipelineFile(caller, repoSpace);
             if (!built.ok) {
               return errorResult(
                 [built.error, ...(built.problems ?? []).map((problem) => `- ${problem}`)].join(
@@ -192,14 +192,14 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
             }
             const written = await writeFile(built.path, built.text);
             if (!written.ok) return written.result;
-            await markPipelineWritten(caller, repoProject, built.text);
+            await markPipelineWritten(caller, repoSpace, built.text);
             recordAuditEvent({
               actorSubject: context.subject,
               action: 'ci.pipeline_written',
               targetKind: 'code_project',
-              targetLabel: project.name,
+              targetLabel: space.name,
               details: {
-                projectId: context.projectId,
+                spaceId: context.spaceId,
                 repository: deps.repoFullName,
                 branch,
                 file: built.path,
@@ -236,7 +236,7 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
         if (!key) {
           if (blocks.length === 0) {
             return textResult(
-              'The organization has no published building blocks. A pipeline can still use blocks of the project’s own (code_pipeline_propose’s blocks).'
+              'The organization has no published building blocks. A pipeline can still use blocks of the space’s own (code_pipeline_propose’s blocks).'
             );
           }
           return textResult(blocks.map(blockLine).join('\n\n'));
@@ -250,10 +250,10 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
       def: {
         name: CI_TOOL_NAMES.propose,
         description:
-          'Save a branch’s pipeline to this project’s pipeline builder (the Pipeline tab of its ' +
+          'Save a branch’s pipeline to this space’s pipeline builder (the Pipeline tab of its ' +
           'Environments page): the checks every pull request into the branch runs, and the steps ' +
           'that deploy the environment the branch is assigned to when it merges. Each step names ' +
-          'a block (code_ci_blocks, or one of the project’s own given in blocks) at a version, ' +
+          'a block (code_ci_blocks, or one of the space’s own given in blocks) at a version, ' +
           'with its inputs. It replaces what the builder had for the branch and reaches nothing ' +
           'else: the person reviews it there and opens the pull request that commits the file. ' +
           SEVERAL_DEPLOYS[host] +
@@ -282,7 +282,7 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
                   definition: definitionSchema,
                 },
               },
-              description: 'Blocks of the project’s own, written for its source.',
+              description: 'Blocks of the space’s own, written for its source.',
             },
           },
           required: ['branch', 'checks', 'steps'],
@@ -290,18 +290,15 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
       },
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
-        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        if (!context.spaceId) return errorResult('This chat is not in a code space.');
         const branch = typeof input.branch === 'string' ? input.branch.trim() : '';
         if (!branch) return errorResult('Name the branch whose pipeline this is.');
-        const project = await getProjectRow(context.projectId);
-        if (!project?.repo) return errorResult('This project has no repository.');
-        const environment = environmentOfBranch(
-          await projectEnvironments(context.projectId),
-          branch
-        );
+        const space = await getSpaceRow(context.spaceId);
+        if (!space?.repo) return errorResult('This space has no repository.');
+        const environment = environmentOfBranch(await spaceEnvironments(context.spaceId), branch);
         if (!environment) {
           return errorResult(
-            `${branch} is not assigned to an environment; the person assigns it on the project’s Environments page first.`
+            `${branch} is not assigned to an environment; the person assigns it on the space’s Environments page first.`
           );
         }
         const [blocks, targets] = await Promise.all([builderBlocks(null), builderTargets()]);
@@ -319,15 +316,15 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
             `The pipeline does not read yet:\n- ${proposal.problems.join('\n- ')}`
           );
         }
-        const repoProject = onBranch({ ...project, repo: project.repo }, branch);
-        await savePipeline(repoProject, proposal.spec, context.subject);
+        const repoSpace = onBranch({ ...space, repo: space.repo }, branch);
+        await savePipeline(repoSpace, proposal.spec, context.subject);
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'ci.pipeline_saved',
           targetKind: 'code_project',
-          targetLabel: project.name,
+          targetLabel: space.name,
           details: {
-            projectId: context.projectId,
+            spaceId: context.spaceId,
             repository: deps.repoFullName,
             environments: [`${environment.name} ← ${branch}`],
             via: 'chat',
@@ -343,7 +340,7 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
             secrets.length > 0
               ? `It reads these secrets: ${secrets.join(', ')}. Check code_pipeline_variables (environment ${environment.name}) and ask for the missing ones with code_pipeline_request_secrets.`
               : '',
-            `The person reviews it and opens the pull request on the Pipeline tab of ${deps.origin}/code/${context.projectId}/environments (branch ${branch}).` +
+            `The person reviews it and opens the pull request on the Pipeline tab of ${deps.origin}/code/${context.spaceId}/environments (branch ${branch}).` +
               (writeFile
                 ? ` Or, to carry it with this chat’s other changes, write its file into this checkout with ${CI_TOOL_NAMES.write}.`
                 : ''),
@@ -357,9 +354,9 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
       def: {
         name: CI_TOOL_NAMES.draftBlock,
         description:
-          'Save a building block for every project into the organization’s catalogue, as a ' +
+          'Save a building block for every space into the organization’s catalogue, as a ' +
           'draft an operator reviews and publishes on the Building blocks page — usually one ' +
-          'of this project’s own blocks made general, its project-specific values turned into ' +
+          'of this space’s own blocks made general, its space-specific values turned into ' +
           'inputs. Operators only; never published from here.',
         inputSchema: {
           type: 'object',

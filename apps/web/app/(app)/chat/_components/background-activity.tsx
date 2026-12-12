@@ -5,7 +5,7 @@
  * is going on behind the chat: background sub-agents at work, the chat
  * asleep until a set time, a sub-agent that failed, a pull request a code
  * chat is watching. A pill of icons and numbers, in any chat — a plain
- * one, a project's, a code project's. Pressed, it opens a small panel
+ * one, a space's, a code space's. Pressed, it opens a small panel
  * with one row per thing and what the person can do there: stop a
  * sub-agent, wake the chat now, stop watching a pull request.
  *

@@ -1,7 +1,7 @@
 # The Renkei CLI (`apps/cli`)
 
 `renkei` is Renkei working in a folder on the person's own machine. The
-folder is a **local code project** (`docs/chat.md`, "Local code projects"):
+folder is a **local code space** (`docs/chat.md`, "Local code spaces"):
 the turn runs on the server through the ordinary turn runner — the person's
 connectors, auto mode, the high-risk list, the organization's locks, the
 history in the chat's own rows — and only the `code_*` file, command and
@@ -182,12 +182,12 @@ vouches for; anything else it refuses, and `renkei login` settles it.
 ## What it does
 
 - **The line** (`internal/machine`). While the command runs it holds
-  `POST /api/code/local/projects/:id/machine` open. `call` events are run
+  `POST /api/code/local/spaces/:id/machine` open. `call` events are run
   in the folder (`internal/tools`) and answered at
   `…/machines/:machineId/calls/:callId`; `cancel` kills what is running for
   a call. A dropped line is opened again with a growing pause; a call
   already running is not started twice, and an answer that could not be
-  delivered is offered again. A 4xx (signed out, the project deleted) ends
+  delivered is offered again. A 4xx (signed out, the space deleted) ends
   it rather than retrying.
 - **A turn** (`internal/turn`, `internal/transcript`). A message is the
   page's own `POST /api/chat/chats/:id/turns`; the turn's stream is
@@ -231,13 +231,13 @@ vouches for; anything else it refuses, and `renkei login` settles it.
   watch to say again what the server holds. A message held while the CLI
   is closed is lost; the queue on the server is not.
 - **The page's Files tab** (`internal/tools/page.go`, `internal/watch`).
-  The project page lists, reads and saves the folder through the same
+  The space page lists, reads and saves the folder through the same
   line, with calls of its own that belong to no chat: `fs_list` (a
   folder's entries, folders first, no `.git`), `fs_read` (a file's text
   and its SHA-256, up to 1 MiB) and `fs_write` (the text and the checksum
   it was read with; a file changed since is refused as a conflict rather
   than overwritten, and the write lands whole, keeping the file's mode).
-  All three stay inside the project folder. While the line is up the
+  All three stay inside the space folder. While the line is up the
   command watches the folder (fsnotify; dependency and build folders such
   as `node_modules`, `.git` and `dist` are left out, up to 4000 folders)
   and tells the server once a burst of changes settles
@@ -249,21 +249,21 @@ vouches for; anything else it refuses, and `renkei login` settles it.
 ## Nothing is confined
 
 The command works as the person, and nothing holds it to the folder. A
-tool's path is taken relative to the project folder; `..` and an absolute
+tool's path is taken relative to the space folder; `..` and an absolute
 path lead wherever they say (`internal/tools/paths.go`), and a command
 (`code_run`) is the person's own shell with their logins. What keeps the
-work in the project is the model's instructions (`LOCAL_CODE_BRIEF` in
+work in the space is the model's instructions (`LOCAL_CODE_BRIEF` in
 `apps/web/lib/chat/request-builder.ts`): work in the folder, leave it only
 when the work calls for it, and say so. The command says this once per
 folder before it starts.
 
 What is still refused, because it is never what anybody meant: writing,
-moving or deleting under the project's `.git` by hand, deleting the
-project folder itself, and a git name or revision that starts with a dash
+moving or deleting under the space's `.git` by hand, deleting the
+space folder itself, and a git name or revision that starts with a dash
 (the git tools pass what the model wrote as arguments, never through a
 shell and never as options). A command ends at its time limit or on Stop,
 process tree and all. A person who wants to be asked first marks
-`code_run` — or any tool — high risk under Preferences › Code projects.
+`code_run` — or any tool — high risk under Preferences › Code spaces.
 
 ## What it keeps
 
@@ -280,8 +280,8 @@ on the server and removes it from either.
 Everything else is one file, `cli.json`, in the person's config folder
 (`$RENKEI_CONFIG_DIR`, else `$XDG_CONFIG_HOME/renkei`, `%APPDATA%\renkei`
 on Windows), readable by its owner only: the server, which key service it
-trusts, which project each folder belongs to, and which folders' notice
-was accepted. Nothing is written into the project folder.
+trusts, which space each folder belongs to, and which folders' notice
+was accepted. Nothing is written into the space folder.
 
 ## Tests
 

@@ -48,10 +48,10 @@ describe('the portable profile', () => {
     expect(text).toContain('Chat number 3');
   });
 
-  it("carries a project's instructions and memory", () => {
+  it("carries a space's instructions and memory", () => {
     const data = {
       ...sample(),
-      projects: [
+      spaces: [
         {
           id: 'p',
           kind: 'chat' as const,

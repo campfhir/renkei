@@ -1,7 +1,7 @@
 /**
  * Addressing a message to an agent from the composer, with no React: the
  * person types `@` (or presses "Ask an agent") and picks one of their
- * agents — the project's team first — and the message goes to that agent
+ * agents — the space's team first — and the message goes to that agent
  * (lib/chat/agent-ask-view.ts): the chat hands it the task without asking
  * again. The pick is a chip over the box ("To Triage ×"), not text in it,
  * so editing the message never half-deletes a name; on Send the message
@@ -208,7 +208,7 @@ export function mentionHint(state: AgentMentionState): string | null {
 export function optionNote(agent: AskableAgent): string | null {
   const whose = agent.ownerName ? `${agent.ownerName}’s bot` : null;
   const here = agent.inChat ? 'In this chat' : null;
-  const team = agent.onTeam ? 'On this project’s team' : null;
+  const team = agent.onTeam ? 'On this space’s team' : null;
   const parts = [here, team, whose, agent.description].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : null;
 }

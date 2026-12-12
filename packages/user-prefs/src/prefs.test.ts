@@ -696,7 +696,7 @@ describe('the chat model preference', () => {
   });
 });
 
-describe('the code project model preference', () => {
+describe('the code space model preference', () => {
   const id = '3f2b8c1e-9d4a-4e7b-8a21-5c6d7e8f9a0b';
 
   it('keeps a model id, and reads anything else as no preference', () => {

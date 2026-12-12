@@ -2,7 +2,7 @@ import type { Scenario } from '../../domain';
 import type { Row } from '../../rows';
 import type { DataStore } from '../../types';
 import type { ArtifactChatSelection, ArtifactRecord, LibraryFilter } from './types';
-import { ANN, BOB, CAT, CHAT, PROJECT, at, chatWorld, uid } from '../chats/fixtures';
+import { ANN, BOB, CAT, CHAT, SPACE, at, chatWorld, uid } from '../chats/fixtures';
 
 const A = {
   annUpload: uid(1001),
@@ -81,7 +81,7 @@ const fixture = {
     {
       id: uid(1101),
       artifact_id: A.annLibrary,
-      project_id: PROJECT.annChat,
+      space_id: SPACE.annChat,
       mode: 'always',
       added_by: ANN,
       created_at: at(2),
@@ -89,14 +89,14 @@ const fixture = {
     {
       id: uid(1102),
       artifact_id: A.annUpload,
-      project_id: PROJECT.annChat,
+      space_id: SPACE.annChat,
       added_by: ANN,
       created_at: at(1),
     },
     {
       id: uid(1103),
       artifact_id: A.annLibrary,
-      project_id: PROJECT.bobChat,
+      space_id: SPACE.bobChat,
       added_by: BOB,
       created_at: at(3),
     },
@@ -107,7 +107,7 @@ const filter = (overrides: Partial<LibraryFilter> = {}): LibraryFilter => ({
   viewerSubject: ANN,
   sharedIds: [A.bobShared],
   show: 'all',
-  projectId: null,
+  spaceId: null,
   query: '',
   terms: [],
   ...overrides,
@@ -262,7 +262,7 @@ export const artifactScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'artifacts.alwaysTextLengths',
-    name: "the project's always files, one left out",
+    name: "the space's always files, one left out",
     fixture: {
       ...fixture,
       artifact_references: [
@@ -270,7 +270,7 @@ export const artifactScenarios: Scenario<DataStore>[] = [
         {
           id: uid(1104),
           artifact_id: A.annUpload,
-          project_id: PROJECT.bobChat,
+          space_id: SPACE.bobChat,
           mode: 'always',
           added_by: BOB,
           created_at: at(4),
@@ -278,32 +278,32 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       ],
     },
     run: async (store) => [
-      await store.artifacts.alwaysTextLengths(PROJECT.annChat, null),
-      await store.artifacts.alwaysTextLengths(PROJECT.bobChat, null),
-      await store.artifacts.alwaysTextLengths(PROJECT.bobChat, A.annUpload),
+      await store.artifacts.alwaysTextLengths(SPACE.annChat, null),
+      await store.artifacts.alwaysTextLengths(SPACE.bobChat, null),
+      await store.artifacts.alwaysTextLengths(SPACE.bobChat, A.annUpload),
     ],
   },
   {
-    method: 'artifacts.listForProject',
+    method: 'artifacts.listForSpace',
     name: 'in attach order, with the reference',
     fixture,
     run: async (store) => [
-      await store.artifacts.listForProject(PROJECT.annChat),
-      await store.artifacts.listForProject(PROJECT.annCode),
+      await store.artifacts.listForSpace(SPACE.annChat),
+      await store.artifacts.listForSpace(SPACE.annCode),
     ],
   },
   {
-    method: 'artifacts.getForProject',
+    method: 'artifacts.getForSpace',
     name: 'held or not',
     fixture,
     run: async (store) => [
-      (await store.artifacts.getForProject(PROJECT.bobChat, A.annLibrary))?.referenceId,
-      await store.artifacts.getForProject(PROJECT.bobChat, A.annUpload),
+      (await store.artifacts.getForSpace(SPACE.bobChat, A.annLibrary))?.referenceId,
+      await store.artifacts.getForSpace(SPACE.bobChat, A.annUpload),
     ],
   },
   {
     method: 'artifacts.listReferences',
-    name: 'every project holding it',
+    name: 'every space holding it',
     fixture,
     run: async (store) => [
       await store.artifacts.listReferences(A.annLibrary),
@@ -320,12 +320,12 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
-    method: 'artifacts.projectsUsing',
+    method: 'artifacts.spacesUsing',
     name: 'with names, attach order',
     fixture,
     run: async (store) => [
-      await store.artifacts.projectsUsing([A.annLibrary, A.annUpload]),
-      await store.artifacts.projectsUsing([]),
+      await store.artifacts.spacesUsing([A.annLibrary, A.annUpload]),
+      await store.artifacts.spacesUsing([]),
     ],
   },
   {
@@ -348,7 +348,7 @@ export const artifactScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'artifacts.libraryCount',
-    name: 'kinds, project, words in names and digests',
+    name: 'kinds, space, words in names and digests',
     fixture,
     run: async (store) => [
       await store.artifacts.libraryCount(filter()),
@@ -356,7 +356,7 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       await store.artifacts.libraryCount(filter({ show: 'generated' })),
       await store.artifacts.libraryCount(filter({ show: 'shared' })),
       await store.artifacts.libraryCount(filter({ show: 'shared', sharedIds: [] })),
-      await store.artifacts.libraryCount(filter({ projectId: PROJECT.annChat })),
+      await store.artifacts.libraryCount(filter({ spaceId: SPACE.annChat })),
       await store.artifacts.libraryCount(filter({ query: 'invoice', terms: ['invoice'] })),
       await store.artifacts.libraryCount(filter({ query: 'budget', terms: ['budget'] })),
       await store.artifacts.libraryCount(filter({ query: 's_m', terms: ['s_m'] })),
@@ -518,7 +518,7 @@ export const artifactScenarios: Scenario<DataStore>[] = [
       await store.artifacts.delete(A.annLibrary),
       await store.artifacts.get(A.annLibrary),
       await store.artifacts.listReferences(A.annLibrary),
-      ids(await store.artifacts.listForProject(PROJECT.annChat)),
+      ids(await store.artifacts.listForSpace(SPACE.annChat)),
       await store.artifacts.countExisting([A.annUpload, A.bobShared]),
     ],
   },
@@ -638,20 +638,20 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => {
       const fresh = await store.artifacts.addReference({
         artifactId: A.annModel,
-        projectId: PROJECT.annChat,
+        spaceId: SPACE.annChat,
         mode: 'always',
         addedBy: ANN,
       });
       const again = await store.artifacts.addReference({
         artifactId: A.annLibrary,
-        projectId: PROJECT.annChat,
+        spaceId: SPACE.annChat,
         mode: 'on_demand',
         addedBy: BOB,
       });
       return [
         typeof fresh === 'string' && fresh.length === 36,
         again,
-        (await store.artifacts.listReferences(A.annModel)).map((r) => [r.projectId, r.mode]),
+        (await store.artifacts.listReferences(A.annModel)).map((r) => [r.spaceId, r.mode]),
         await store.artifacts.listReferences(A.annLibrary),
       ];
     },
@@ -663,15 +663,15 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.artifacts.setReferenceMode({
         artifactId: A.annUpload,
-        projectId: PROJECT.annChat,
+        spaceId: SPACE.annChat,
         mode: 'always',
       }),
       await store.artifacts.setReferenceMode({
         artifactId: A.annUpload,
-        projectId: PROJECT.bobChat,
+        spaceId: SPACE.bobChat,
         mode: 'always',
       }),
-      await store.artifacts.listForProject(PROJECT.annChat),
+      await store.artifacts.listForSpace(SPACE.annChat),
     ],
   },
   {
@@ -681,11 +681,11 @@ export const artifactScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.artifacts.removeReference({
         artifactId: A.annLibrary,
-        projectId: PROJECT.bobChat,
+        spaceId: SPACE.bobChat,
       }),
       await store.artifacts.removeReference({
         artifactId: A.annLibrary,
-        projectId: PROJECT.bobChat,
+        spaceId: SPACE.bobChat,
       }),
       await store.artifacts.listReferences(A.annLibrary),
       (await store.artifacts.get(A.annLibrary))?.id,

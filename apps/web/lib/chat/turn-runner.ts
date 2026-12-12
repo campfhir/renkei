@@ -277,7 +277,7 @@ const RETRYABLE_MODEL_ERROR_KINDS = new Set<LlmErrorKind>(['network', 'provider_
  * runs every call as it always did, which is what a test against fakes
  * and a caller with its own gate want. Present, every call is decided by
  * `decide` (tool-decision.ts over the turn's layers: blocks, the
- * organization's locks, this chat's, its project's and the person's
+ * organization's locks, this chat's, its space's and the person's
  * lists, Auto mode): it runs, asks first, or is refused. A read tool can
  * ask too — one the organization locks, or one made to ask. An answer
  * that outlasts its call ("in this chat", "always", a block) holds for
@@ -307,7 +307,7 @@ export interface TurnPermissions {
   previewOnly?: ReadonlyMap<string, string>;
   /**
    * Tools this chat goes without, with what the model is told instead — a
-   * temporary chat's memory tools (temporary.ts), a code project's tools
+   * temporary chat's memory tools (temporary.ts), a code space's tools
    * while its checkout is not usable (lib/code/turn.ts). Never offered, so a call
    * is a guess or a memory of another chat: refused without asking.
    */
@@ -427,7 +427,7 @@ export interface TurnRunnerDeps {
 }
 
 /**
- * A step the turn takes before the model speaks — a code project's
+ * A step the turn takes before the model speaks — a code space's
  * clone — shown and kept exactly like a tool call the model made: a
  * tool_use block the runner writes, the pending state while it runs,
  * its result row, and a fresh assistant row for the reply after it.

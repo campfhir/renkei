@@ -1,7 +1,7 @@
 /**
  * narrowedScopes backs both Zoom and Bitbucket's "requested ∩ granted, or
  * requested alone when granted is unknown" rule, for the tool registry
- * and the code-project access check alike. This pins the case that
+ * and the code-space access check alike. This pins the case that
  * motivated it: a real Bitbucket grant whose token response reported
  * granted scopes under a naming scheme (`read:repository:bitbucket-legacy`)
  * that shares nothing with the classic names (`repository`, `account`, …)

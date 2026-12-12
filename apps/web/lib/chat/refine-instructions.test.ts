@@ -1,13 +1,13 @@
 /**
- * Refining a project's instructions: what the model is sent and how its
+ * Refining a space's instructions: what the model is sent and how its
  * reply becomes a proposal. The route that asks for one is tested beside
- * it (app/api/chat/projects/[projectId]/instructions/refine/route.test.ts).
+ * it (app/api/spaces/[spaceId]/instructions/refine/route.test.ts).
  */
 
 import { buildRefinePrompt, parseRefineReply, REFINE_TOOL } from './refine-instructions';
 
 describe('the prompt', () => {
-  it('names the project and carries the draft and what the editor asked for', () => {
+  it('names the space and carries the draft and what the editor asked for', () => {
     const prompt = buildRefinePrompt({
       kind: 'chat',
       name: 'Hiring',
@@ -15,13 +15,13 @@ describe('the prompt', () => {
       instructions: 'help w/ interviews. be nice',
       guidance: '  make it shorter  ',
     });
-    expect(prompt).toContain('Project: Hiring');
+    expect(prompt).toContain('Space: Hiring');
     expect(prompt).toContain('Description: Interview loops');
     expect(prompt).toContain('<draft>\nhelp w/ interviews. be nice\n</draft>');
     expect(prompt).toContain('What the editor wants changed:\nmake it shorter');
   });
 
-  it('says nothing about changes the editor did not ask for, and names a code project', () => {
+  it('says nothing about changes the editor did not ask for, and names a code space', () => {
     const prompt = buildRefinePrompt({
       kind: 'code',
       name: 'API',
@@ -29,7 +29,7 @@ describe('the prompt', () => {
       instructions: 'x',
       guidance: '   ',
     });
-    expect(prompt).toContain('a code project');
+    expect(prompt).toContain('a code space');
     expect(prompt).not.toContain('Description:');
     expect(prompt).not.toContain('wants changed');
   });

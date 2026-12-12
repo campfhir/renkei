@@ -7,7 +7,7 @@
  *
  * A transfer is its starter's: only they see it and act on it. Whether
  * they may read the file and write to the destination is decided when it
- * starts, by the caller for the destination (a code project's route or
+ * starts, by the caller for the destination (a code space's route or
  * tool; for a share, that the person has connected it) and here for the
  * file.
  *
@@ -69,7 +69,7 @@ function enqueue(transferId: string) {
 
 /** Where it is going, in words: "data/scan.tiff in Billing API", "/in/scan.tiff on Scans". */
 function destinationWords(record: FileTransferRecord): string {
-  const { path, projectName, shareName } = record.destination;
+  const { path, spaceName, shareName } = record.destination;
   if (record.destinationKind === 'copy') {
     return `your artifacts as ${isString(path) ? path : 'a copy'}`;
   }
@@ -81,7 +81,7 @@ function destinationWords(record: FileTransferRecord): string {
     return isString(shareName) ? `${place} on ${shareName}` : place;
   }
   const place = isString(path) ? path : 'a workspace';
-  return isString(projectName) ? `${place} in ${projectName}` : place;
+  return isString(spaceName) ? `${place} in ${spaceName}` : place;
 }
 
 export function transferView(record: FileTransferRecord): TransferView {
@@ -101,8 +101,8 @@ export function transferView(record: FileTransferRecord): TransferView {
 /** Where a new transfer goes, with the words the log says it in. */
 interface Start {
   artifactId: string;
-  /** The project the file is read through, when a project asked. */
-  viaProjectId: string | null;
+  /** The space the file is read through, when a space asked. */
+  viaSpaceId: string | null;
   destinationKind: 'workspace' | 'fileshare' | 'drive' | 'copy';
   destination: Record<string, string>;
   /** "Billing API at data/scan.tiff", "Scans at /in/scan.tiff". */
@@ -112,7 +112,7 @@ interface Start {
 /** Checks the person may read the file, keeps the row and tells the worker. */
 async function start(acting: Acting, input: Start): Promise<UploadOutcome<TransferView>> {
   if (!isUuid(input.artifactId)) return refused(404, 'not-found', 'No such file.');
-  const access = await resolveArtifactAccess(acting.subject, input.artifactId, input.viaProjectId);
+  const access = await resolveArtifactAccess(acting.subject, input.artifactId, input.viaSpaceId);
   if (!access) return refused(404, 'not-found', 'No such file.');
   // Resolving the cipher also mends a missing wrapping of the key for
   // this person, which is how the worker will open it.
@@ -163,7 +163,7 @@ const NAME = '\u0000name';
 const fillName = (text: string, filename: string): string => text.replace(NAME, filename);
 
 /**
- * Starts moving one of the person's readable files into a code project's
+ * Starts moving one of the person's readable files into a code space's
  * checkout at `path`. The caller has already decided they may write
  * there and found the checkout.
  */
@@ -171,8 +171,8 @@ export function startWorkspaceTransfer(
   acting: Acting,
   input: {
     artifactId: string;
-    projectId: string;
-    projectName: string;
+    spaceId: string;
+    spaceName: string;
     workspaceId: string;
     path: string;
     /** The chat to tell when it ends, when a chat asked. */
@@ -181,16 +181,16 @@ export function startWorkspaceTransfer(
 ): Promise<UploadOutcome<TransferView>> {
   return start(acting, {
     artifactId: input.artifactId,
-    viaProjectId: input.projectId,
+    viaSpaceId: input.spaceId,
     destinationKind: 'workspace',
     destination: {
-      projectId: input.projectId,
-      projectName: input.projectName,
+      spaceId: input.spaceId,
+      spaceName: input.spaceName,
       workspaceId: input.workspaceId,
       path: input.path,
       ...(input.chatId ? { chatId: input.chatId } : {}),
     },
-    place: `${input.projectName} at ${input.path}`,
+    place: `${input.spaceName} at ${input.path}`,
   });
 }
 
@@ -213,7 +213,7 @@ export async function startShareTransfer(
   const path = fileshareChildPath(input.folder || '/', NAME);
   return start(acting, {
     artifactId: input.artifactId,
-    viaProjectId: null,
+    viaSpaceId: null,
     destinationKind: 'fileshare',
     destination: { shareId: input.shareId, shareName: entry.share.name, path },
     place: `${path} on the share "${entry.share.name}"`,
@@ -239,7 +239,7 @@ export function startDriveTransfer(
 ): Promise<UploadOutcome<TransferView>> {
   return start(acting, {
     artifactId: input.artifactId,
-    viaProjectId: null,
+    viaSpaceId: null,
     destinationKind: 'drive',
     destination: {
       accountId: input.accountId,
@@ -292,7 +292,7 @@ export async function startCopyTransfer(
   if (!upload.ok) return upload;
   const started = await start(acting, {
     artifactId: input.artifactId,
-    viaProjectId: null,
+    viaSpaceId: null,
     destinationKind: 'copy',
     destination: { uploadId: upload.val.id, path: filename },
     place: `their artifacts as "${filename}"`,
@@ -310,15 +310,15 @@ async function giveUpCopy(record: FileTransferRecord): Promise<void> {
 
 /**
  * The person's transfers, the newest first: all of them, or those into
- * one code project's checkout (the list in its code pane).
+ * one code space's checkout (the list in its code pane).
  */
 export async function listTransfers(
   subject: string,
-  only: { projectId?: string | null } = {}
+  only: { spaceId?: string | null } = {}
 ): Promise<TransferView[]> {
   const records = await getDataStore().fileTransfers.listByOwner(subject, TRANSFER_LIST_LIMIT);
-  const wanted = only.projectId
-    ? records.filter((record) => record.destination.projectId === only.projectId)
+  const wanted = only.spaceId
+    ? records.filter((record) => record.destination.spaceId === only.spaceId)
     : records;
   return wanted.map(transferView);
 }

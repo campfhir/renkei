@@ -47,7 +47,7 @@ function context(extra: Partial<LocalToolContext> = {}): LocalToolContext {
     subject: 'u',
     chatId: 'c',
     cipher: testCipher,
-    projectId: null,
+    spaceId: null,
     readOnly: false,
     userPrompt: USER_TEXT,
     ...extra,

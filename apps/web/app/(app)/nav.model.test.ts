@@ -27,7 +27,7 @@ const place = (label: string, facts = PERSON, pathname = '/') => {
 
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
-    expect(column(PERSON)).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Projects', 'Code']);
+    expect(column(PERSON)).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Spaces', 'Code']);
   });
 
   it('shows an operator the same six while no change waits for approval', () => {
@@ -59,7 +59,7 @@ describe('which row a path is on', () => {
   });
 
   it('is never New chat: a chat the person is in is lit in their list of chats', () => {
-    for (const path of ['/chat/abc', '/chat/projects/1', '/chat/memory', '/chat/artifacts']) {
+    for (const path of ['/chat/abc', '/spaces/1', '/chat/memory', '/chat/artifacts']) {
       expect(on('New chat', path)).toBe(false);
     }
   });
@@ -82,8 +82,8 @@ describe('which row a path is on', () => {
     expect(on('Library', '/agents')).toBe(false);
   });
 
-  it('is Projects under a project and Code under a code project', () => {
-    expect(on('Projects', '/chat/projects/1')).toBe(true);
+  it('is Spaces under a space and Code under a code space', () => {
+    expect(on('Spaces', '/spaces/1')).toBe(true);
     expect(on('Code', '/code/1')).toBe(true);
     expect(on('Code', '/codes')).toBe(false);
   });

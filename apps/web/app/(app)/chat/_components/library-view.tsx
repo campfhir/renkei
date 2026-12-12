@@ -237,7 +237,7 @@ export default function LibraryView({
             {scopeError ? <p className="mt-1 text-xs text-red-600">{scopeError}</p> : null}
           </div>
         ) : scope === 'code' ? (
-          <p className="text-xs text-gray-500">Offered in code projects only.</p>
+          <p className="text-xs text-gray-500">Offered in code spaces only.</p>
         ) : null}
         {prompts.length === 0 ? (
           <p className="text-sm text-gray-500">

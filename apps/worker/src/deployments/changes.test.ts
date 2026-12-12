@@ -1,5 +1,5 @@
 /**
- * A deployment or health change, told: to the code project's owner and
+ * A deployment or health change, told: to the code space's owner and
  * everyone it is shared with who has a Bitbucket or GitHub connection, as
  * their Preferences say, and to their agents that listen for it.
  */
@@ -78,10 +78,10 @@ async function connect(subject: string, provider: string): Promise<void> {
   });
 }
 
-/** A code project of the owner's, shared with two people, one of whom has no code host. */
-async function project(): Promise<string> {
+/** A code space of the owner's, shared with two people, one of whom has no code host. */
+async function space(): Promise<string> {
   const store = getDataStore();
-  const id = await store.chatProjects.create({
+  const id = await store.spaces.create({
     ownerSubject: OWNER,
     name: 'Shop',
     description: null,
@@ -90,7 +90,7 @@ async function project(): Promise<string> {
   });
   for (const granteeSubject of [SHARED, NO_HOST]) {
     await store.resourceGrants.upsert({
-      resourceKind: 'chat_project',
+      resourceKind: 'space',
       resourceId: id,
       ownerSubject: OWNER,
       granteeSubject,
@@ -103,9 +103,9 @@ async function project(): Promise<string> {
   return id;
 }
 
-const failedDeploy = (projectId: string): DeploymentChange => ({
+const failedDeploy = (spaceId: string): DeploymentChange => ({
   kind: 'deployment',
-  projectId,
+  spaceId,
   environment: 'production',
   status: 'failed',
   deploymentId: 'd1',
@@ -117,12 +117,12 @@ const failedDeploy = (projectId: string): DeploymentChange => ({
 });
 
 const healthTo = (
-  projectId: string,
+  spaceId: string,
   state: HealthChanged['state'],
   previous: string | null = 'healthy'
 ): HealthChanged => ({
   kind: 'health',
-  projectId,
+  spaceId,
   environment: 'production',
   state,
   previous,
@@ -152,7 +152,7 @@ beforeEach(() => {
 
 describe('who is told', () => {
   it('the owner and the people it is shared with — those with a code host connection', async () => {
-    const id = await project();
+    const id = await space();
     expect(await announceChange(failedDeploy(id))).toEqual({ people: 2, notified: 2, runs: 0 });
     expect(await rowsOf(OWNER)).toEqual([
       {
@@ -167,14 +167,14 @@ describe('who is told', () => {
     expect(sendPush).toHaveBeenCalledTimes(2);
   });
 
-  it('nobody, when the project has gone', async () => {
+  it('nobody, when the space has gone', async () => {
     expect(await announceChange(failedDeploy(randomUUID()))).toBeNull();
   });
 });
 
 describe('which changes notify, unless a person says otherwise', () => {
   const kindsFor = async (change: (id: string) => DeploymentsChange) => {
-    const id = await project();
+    const id = await space();
     await announceChange(change(id));
     return (await rowsOf(OWNER)).map((row) => row.kind);
   };
@@ -202,7 +202,7 @@ describe('which changes notify, unless a person says otherwise', () => {
 
 describe('a person’s own settings', () => {
   it('switching failures off leaves that person alone, and nobody else', async () => {
-    const id = await project();
+    const id = await space();
     prefs[OWNER] = { deploymentFailed: { app: false, email: false, webex: false } };
     await announceChange(failedDeploy(id));
     expect(await rowsOf(OWNER)).toEqual([]);
@@ -210,7 +210,7 @@ describe('a person’s own settings', () => {
   });
 
   it('switching a quiet one on tells them', async () => {
-    const id = await project();
+    const id = await space();
     prefs[SHARED] = { appLate: { app: true, email: false, webex: false } };
     await announceChange(healthTo(id, 'late'));
     expect(await rowsOf(OWNER)).toEqual([]);
@@ -223,7 +223,7 @@ describe('a person’s own settings', () => {
   });
 
   it('Outlook and WebEx carry it when asked, with the link to the environment', async () => {
-    const id = await project();
+    const id = await space();
     prefs[OWNER] = { appFailed: { app: false, email: true, webex: true } };
     await announceChange(healthTo(id, 'failed'));
     expect(await rowsOf(OWNER)).toEqual([]);
@@ -241,7 +241,7 @@ describe('a person’s own settings', () => {
 
 describe('their bots', () => {
   it('are offered every change — even one that notifies nobody — each person’s own', async () => {
-    const id = await project();
+    const id = await space();
     fanOutAgentEvents.mockResolvedValueOnce({ started: ['run-1'], filtered: 0 });
     const change: DeploymentChange = { ...failedDeploy(id), status: 'started' };
     expect(await announceChange(change)).toEqual({ people: 2, notified: 0, runs: 1 });
@@ -256,7 +256,7 @@ describe('their bots', () => {
   });
 
   it('one person who cannot be reached does not cost the others', async () => {
-    const id = await project();
+    const id = await space();
     fanOutAgentEvents.mockRejectedValueOnce(new Error('queue down'));
     await announceChange(healthTo(id, 'error'));
     expect(fanOutAgentEvents).toHaveBeenCalledTimes(2);
@@ -268,11 +268,11 @@ describe('their bots', () => {
       (TRIGGER_EVENT_CATALOG.find((event) => event.id === id)?.provides ?? [])
         .map((entry) => entry.name.replace(/^trigger\./, ''))
         .sort();
-    const project = { name: 'Shop', repository: 'acme/shop' };
-    expect(Object.keys(changeVariables(failedDeploy('p'), project)).sort()).toEqual(
+    const space = { name: 'Shop', repository: 'acme/shop' };
+    expect(Object.keys(changeVariables(failedDeploy('p'), space)).sort()).toEqual(
       provided('deployments/deployment.changed')
     );
-    expect(Object.keys(changeVariables(healthTo('p', 'error'), project)).sort()).toEqual(
+    expect(Object.keys(changeVariables(healthTo('p', 'error'), space)).sort()).toEqual(
       provided('deployments/health.changed')
     );
   });
@@ -288,12 +288,12 @@ describe('off the queue', () => {
   });
 
   it('a change is announced', async () => {
-    const id = await project();
+    const id = await space();
     await createDeploymentsChangeHandler()(event({ ...healthTo(id, 'failed') }));
     expect((await rowsOf(OWNER)).map((row) => row.kind)).toEqual(['app_failed']);
   });
 
-  it('a change for a project that has gone is skipped, not retried', async () => {
+  it('a change for a space that has gone is skipped, not retried', async () => {
     expect(
       await createDeploymentsChangeHandler()(event({ ...healthTo(randomUUID(), 'failed') }))
     ).toBe('skipped');

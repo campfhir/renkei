@@ -98,7 +98,7 @@ export interface SandboxProvider {
   callerHeaders?(): Promise<Record<string, string>>;
   /**
    * Open another port of a running sandbox straight to the browsers of
-   * the named people, each signing in as themselves (a code project's
+   * the named people, each signing in as themselves (a code space's
    * preview, opened by its members): the address it is served at. People
    * already let in at that port stay let in; `unexposePort` lets nobody.
    * Absent where the provider has no such door — a preview is then

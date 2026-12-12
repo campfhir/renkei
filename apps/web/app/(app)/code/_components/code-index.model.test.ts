@@ -3,18 +3,18 @@
  * the list pages, and where its links go.
  */
 
-import type { ProjectListItem } from '@/lib/chat/sidebar';
+import type { SpaceListItem } from '@/lib/chat/sidebar';
 import {
   codeIndexHref,
   codeIndexQuery,
   codeIndexView,
-  matchingProjects,
+  matchingSpaces,
   ownerLabel,
 } from './code-index.model';
 
-const project = (i: number, more: Partial<ProjectListItem> = {}): ProjectListItem => ({
+const space = (i: number, more: Partial<SpaceListItem> = {}): SpaceListItem => ({
   id: `p${i}`,
-  name: `Project ${i}`,
+  name: `Space ${i}`,
   ownerSubject: 'me',
   ownerName: null,
   role: 'owner',
@@ -24,29 +24,29 @@ const project = (i: number, more: Partial<ProjectListItem> = {}): ProjectListIte
   description: null,
   ...more,
 });
-const many = (n: number) => Array.from({ length: n }, (_, i) => project(i + 1));
-const ids = (items: ProjectListItem[]) => items.map((p) => p.id);
+const many = (n: number) => Array.from({ length: n }, (_, i) => space(i + 1));
+const ids = (items: SpaceListItem[]) => items.map((p) => p.id);
 
 describe('searching', () => {
   const list = [
-    project(1, { name: 'Ledger', description: 'Double-entry bookkeeping service' }),
-    project(2, { name: 'Site', repoFullName: 'acme/marketing-site' }),
-    project(3, { name: 'Tools', ownerName: 'Ada Lovelace', role: 'member' }),
+    space(1, { name: 'Ledger', description: 'Double-entry bookkeeping service' }),
+    space(2, { name: 'Site', repoFullName: 'acme/marketing-site' }),
+    space(3, { name: 'Tools', ownerName: 'Ada Lovelace', role: 'member' }),
   ];
 
-  it('finds a project by its description, repository or owner, ignoring case', () => {
-    expect(ids(matchingProjects(list, 'BOOKKEEPING'))).toEqual(['p1']);
-    expect(ids(matchingProjects(list, 'marketing'))).toEqual(['p2']);
-    expect(ids(matchingProjects(list, 'lovelace'))).toEqual(['p3']);
+  it('finds a space by its description, repository or owner, ignoring case', () => {
+    expect(ids(matchingSpaces(list, 'BOOKKEEPING'))).toEqual(['p1']);
+    expect(ids(matchingSpaces(list, 'marketing'))).toEqual(['p2']);
+    expect(ids(matchingSpaces(list, 'lovelace'))).toEqual(['p3']);
   });
 
   it('needs every word, in any order and any field', () => {
-    expect(ids(matchingProjects(list, 'service ledger'))).toEqual(['p1']);
-    expect(matchingProjects(list, 'ledger marketing')).toEqual([]);
+    expect(ids(matchingSpaces(list, 'service ledger'))).toEqual(['p1']);
+    expect(matchingSpaces(list, 'ledger marketing')).toEqual([]);
   });
 
   it('shows everything for a blank search', () => {
-    expect(matchingProjects(list, '   ')).toHaveLength(3);
+    expect(matchingSpaces(list, '   ')).toHaveLength(3);
   });
 
   it('tells "none yet" from "nothing matches"', () => {
@@ -58,10 +58,10 @@ describe('searching', () => {
 
 describe('the two tables', () => {
   const list = [
-    project(1, { role: 'member', ownerName: 'Ada' }),
-    project(2),
-    project(3, { role: 'member', ownerName: 'Bo' }),
-    project(4),
+    space(1, { role: 'member', ownerName: 'Ada' }),
+    space(2),
+    space(3, { role: 'member', ownerName: 'Bo' }),
+    space(4),
   ];
 
   it('keeps mine and the shared ones apart, each in the order loaded', () => {
@@ -101,9 +101,9 @@ describe('the two tables', () => {
     expect(codeIndexView(many(25), codeIndexQuery({ page: 'x' })).mine.paging.page).toBe(1);
   });
 
-  it('names the owner of a shared project', () => {
-    expect(ownerLabel(project(2, { role: 'member', ownerName: 'Ada' }))).toBe('Ada');
-    expect(ownerLabel(project(3, { role: 'member' }))).toBe('Someone');
+  it('names the owner of a shared space', () => {
+    expect(ownerLabel(space(2, { role: 'member', ownerName: 'Ada' }))).toBe('Ada');
+    expect(ownerLabel(space(3, { role: 'member' }))).toBe('Someone');
   });
 });
 

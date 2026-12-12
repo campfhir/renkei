@@ -28,7 +28,7 @@ maybe('turn recovery claims', () => {
   async function chat(): Promise<string> {
     const id = await getDataStore().chats.create({
       ownerSubject: subject,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,

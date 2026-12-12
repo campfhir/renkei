@@ -440,7 +440,7 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
             subject: context.subject,
             chatId: context.chatId,
             cipher: context.cipher,
-            projectId: context.projectId,
+            spaceId: context.spaceId,
           },
           wantedSource
         );

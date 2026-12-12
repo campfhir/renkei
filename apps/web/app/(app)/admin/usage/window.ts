@@ -64,8 +64,8 @@ export interface OrgBucket {
   /** "Aug 12", "Aug 2026" for a monthly bucket, or "1 PM" for an hourly one. */
   label: string;
   chatTokens: number;
-  chatProjectTokens: number;
-  codeProjectTokens: number;
+  spaceTokens: number;
+  codeSpaceTokens: number;
   agentTokens: number;
   /** Tokens image generation models billed, and the pictures and bytes behind them. */
   imageTokens: number;
@@ -150,8 +150,8 @@ function emptyBucket(key: string, label: string): OrgBucket {
     bucket: key,
     label,
     chatTokens: 0,
-    chatProjectTokens: 0,
-    codeProjectTokens: 0,
+    spaceTokens: 0,
+    codeSpaceTokens: 0,
     agentTokens: 0,
     imageTokens: 0,
     images: 0,
@@ -166,8 +166,8 @@ function emptyBucket(key: string, label: string): OrgBucket {
 
 function addRow(bucket: OrgBucket, row: OrgDay): void {
   bucket.chatTokens += row.chatInputTokens + row.chatOutputTokens;
-  bucket.chatProjectTokens += row.chatProjectInputTokens + row.chatProjectOutputTokens;
-  bucket.codeProjectTokens += row.codeProjectInputTokens + row.codeProjectOutputTokens;
+  bucket.spaceTokens += row.spaceInputTokens + row.spaceOutputTokens;
+  bucket.codeSpaceTokens += row.codeSpaceInputTokens + row.codeSpaceOutputTokens;
   bucket.agentTokens += row.agentInputTokens + row.agentOutputTokens;
   bucket.imageTokens += row.imageInputTokens + row.imageOutputTokens;
   bucket.images += row.images;
@@ -246,10 +246,10 @@ export function activityCells(
     const tokens = row
       ? row.chatInputTokens +
         row.chatOutputTokens +
-        row.chatProjectInputTokens +
-        row.chatProjectOutputTokens +
-        row.codeProjectInputTokens +
-        row.codeProjectOutputTokens +
+        row.spaceInputTokens +
+        row.spaceOutputTokens +
+        row.codeSpaceInputTokens +
+        row.codeSpaceOutputTokens +
         row.agentInputTokens +
         row.agentOutputTokens
       : 0;

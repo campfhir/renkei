@@ -1,5 +1,5 @@
 /**
- * A code chat's checkout ahead of its first turn: the project's base
+ * A code chat's checkout ahead of its first turn: the space's base
  * clone (made with the acting person's grant when there is none) and the
  * chat's own worktree of it, prepared in the background the moment a
  * chat is created or opened, so the first message finds the code_* tools
@@ -25,14 +25,14 @@ import {
   sbWorkspaceGet,
   type WireWorkspace,
 } from '@renkei/sandbox-client';
-import { getProjectRow, type ProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow, type SpaceRow } from '@/lib/chat/spaces';
 import { getChatRow } from '@/lib/chat/store';
 import { openNoteTurn, type OpenWakeTurn } from '@/lib/chat/tasks/wake';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { resolveWorkspaceGitAccess } from '@/lib/sandbox/workspace-git';
-import { startProjectClone, type CodeOutcome } from './projects';
-import { codeProjectTarget } from './scope';
+import { startSpaceClone, type CodeOutcome } from './spaces';
+import { codeSpaceTarget } from './scope';
 import { ensureChatWorktree } from './worktree';
 
 /** How long a clone is waited on before it is given up on for now. */
@@ -46,7 +46,7 @@ const READY_MEMORY_MS = 60_000;
 
 export type Actor = { subject: string; origin?: string };
 export type Chat = { id: string; workspaceId: string | null };
-export type Target = ReturnType<typeof codeProjectTarget>;
+export type Target = ReturnType<typeof codeSpaceTarget>;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -83,17 +83,17 @@ function sandboxComingUp(status: number): boolean {
 }
 
 /**
- * The project's base clone as it is: present, cloning, or — when it is
+ * The space's base clone as it is: present, cloning, or — when it is
  * gone or failed — cloned again with the acting person's grant.
  *
  * Gone means the worker answered that it has no such checkout. A read that
  * got no answer about it — the sandbox still starting after a release, the
  * worker restarting — says nothing about the checkout, and is an error
- * here: cloning again on it would drop the clone the project has, and the
+ * here: cloning again on it would drop the clone the space has, and the
  * chats' worktrees with it, for an outage a moment later would have ended.
  */
 export async function resolveBase(
-  project: ProjectRow,
+  space: SpaceRow,
   actor: Actor,
   target: Target,
   options: { notId?: string } = {}
@@ -102,8 +102,8 @@ export async function resolveBase(
   | { ok: false; status: 0; message: string; starting?: boolean }
 > {
   let current: WireWorkspace | null = null;
-  if (project.workspaceId && project.workspaceId !== options.notId) {
-    const got = await sbWorkspaceGet(target, project.workspaceId);
+  if (space.workspaceId && space.workspaceId !== options.notId) {
+    const got = await sbWorkspaceGet(target, space.workspaceId);
     if (got.ok) current = got.val;
     else if (!(got.err.kind === 'op' && got.err.type === 'not_found')) {
       const failure = clientFailure(got.err);
@@ -115,13 +115,13 @@ export async function resolveBase(
     {
       subject: actor.subject,
       origin: actor.origin ?? getPublicBaseUrl() ?? '',
-      provider: project.repo!.provider,
-      repo: project.repo!.fullName,
+      provider: space.repo!.provider,
+      repo: space.repo!.fullName,
     },
     { write: false }
   );
   if (typeof credential === 'string') return { ok: false, status: 0, message: credential };
-  const cloned = await startProjectClone(project, credential);
+  const cloned = await startSpaceClone(space, credential);
   if (cloned.ok) return { ok: true, val: cloned.val, cloned: true };
   return { ...cloned, starting: sandboxComingUp(cloned.status) };
 }
@@ -139,11 +139,11 @@ export function baseLost(outcome: CodeOutcome<WireWorkspace>): boolean {
 /**
  * The chat's worktree of a ready base — and, when the worker turns out
  * not to have the base's files any more, the base cloned again and the
- * worktree made of the new clone. Without this a project whose sandbox
+ * worktree made of the new clone. Without this a space whose sandbox
  * lost its disk stays unusable until someone clones it again by hand.
  */
 export async function worktreeOfBase(
-  project: ProjectRow,
+  space: SpaceRow,
   chat: Chat,
   base: WireWorkspace,
   actor: Actor,
@@ -152,10 +152,10 @@ export async function worktreeOfBase(
 ): Promise<
   { ok: true; worktree: WireWorkspace; recloned: boolean } | { ok: false; message: string }
 > {
-  const first = await ensureChatWorktree(project, chat, base, actor);
+  const first = await ensureChatWorktree(space, chat, base, actor);
   if (first.ok) return { ok: true, worktree: first.val, recloned: false };
   if (!baseLost(first)) return { ok: false, message: first.message };
-  const again = await resolveBase(project, actor, target, { notId: base.id });
+  const again = await resolveBase(space, actor, target, { notId: base.id });
   if (!again.ok) return { ok: false, message: again.message };
   const settled = await awaitClone(target, again.val, deadline);
   if (!settled) return { ok: false, message: 'the checkout disappeared while cloning.' };
@@ -163,7 +163,7 @@ export async function worktreeOfBase(
     return { ok: false, message: settled.error ?? 'the clone failed.' };
   }
   if (settled.status !== 'ready') return { ok: false, message: 'the clone is still running.' };
-  const second = await ensureChatWorktree(project, chat, settled, actor);
+  const second = await ensureChatWorktree(space, chat, settled, actor);
   return second.ok
     ? { ok: true, worktree: second.val, recloned: true }
     : { ok: false, message: second.message };
@@ -179,15 +179,15 @@ export type CheckoutPreparation =
  * pieces, this is what runs in the background.
  */
 export async function prepareChatCheckout(
-  project: ProjectRow,
+  space: SpaceRow,
   chat: Chat,
   actor: Actor
 ): Promise<CheckoutPreparation> {
   const started = Date.now();
   const seconds = () => Math.round((Date.now() - started) / 1000);
-  if (!project.repo) return { ok: false, message: 'the project names no repository.', seconds: 0 };
-  const target = codeProjectTarget(project.id);
-  const base = await resolveBase(project, actor, target);
+  if (!space.repo) return { ok: false, message: 'the space names no repository.', seconds: 0 };
+  const target = codeSpaceTarget(space.id);
+  const base = await resolveBase(space, actor, target);
   if (!base.ok) return { ok: false, message: base.message, seconds: seconds() };
   const settled = await awaitClone(target, base.val, started + CLONE_WAIT_MS);
   if (!settled) {
@@ -205,7 +205,7 @@ export async function prepareChatCheckout(
   }
   const fresh = (await getChatRow(chat.id)) ?? chat;
   const worktree = await worktreeOfBase(
-    project,
+    space,
     fresh,
     settled,
     actor,
@@ -260,12 +260,12 @@ export function checkoutWakeText(repoFullName: string, outcome: CheckoutPreparat
 }
 
 /** Whether the chat's worktree is ready now, remembered briefly so an open does not ask the worker each time. */
-async function alreadyReady(project: ProjectRow, chat: Chat): Promise<boolean> {
+async function alreadyReady(space: SpaceRow, chat: Chat): Promise<boolean> {
   const until = registry().readyUntil.get(chat.id);
   if (until !== undefined && until > Date.now()) return true;
-  if (!chat.workspaceId || !project.workspaceId) return false;
-  const got = await sbWorkspaceGet(codeProjectTarget(project.id), chat.workspaceId);
-  const ready = got.ok && got.val.status === 'ready' && got.val.parentId === project.workspaceId;
+  if (!chat.workspaceId || !space.workspaceId) return false;
+  const got = await sbWorkspaceGet(codeSpaceTarget(space.id), chat.workspaceId);
+  const ready = got.ok && got.val.status === 'ready' && got.val.parentId === space.workspaceId;
   if (ready) registry().readyUntil.set(chat.id, Date.now() + READY_MEMORY_MS);
   return ready;
 }
@@ -291,12 +291,12 @@ export function startCheckoutPreparation(input: {
   if (running) return running;
   const run = (async (): Promise<CheckoutPreparation | null> => {
     const chat = await getChatRow(input.chatId);
-    if (!chat?.projectId) return null;
-    const project = await getProjectRow(chat.projectId);
-    if (!project || project.kind !== 'code' || !project.repo) return null;
+    if (!chat?.spaceId) return null;
+    const space = await getSpaceRow(chat.spaceId);
+    if (!space || space.kind !== 'code' || !space.repo) return null;
     if (!(await sandboxWorkspacesEnabled())) return null;
-    if (await alreadyReady(project, chat)) return null;
-    const outcome = await prepareChatCheckout(project, chat, {
+    if (await alreadyReady(space, chat)) return null;
+    const outcome = await prepareChatCheckout(space, chat, {
       subject: input.subject,
       ...(input.origin ? { origin: input.origin } : {}),
     });
@@ -307,8 +307,8 @@ export function startCheckoutPreparation(input: {
         component: 'code/checkout',
         ...(await whoIs(input.subject)),
         chatId: chat.id,
-        projectId: project.id,
-        repo: project.repo.fullName,
+        spaceId: space.id,
+        repo: space.repo.fullName,
         outcome: outcome.ok ? `ready on ${outcome.worktree.branch}` : outcome.message,
         seconds: outcome.seconds,
       }
@@ -316,7 +316,7 @@ export function startCheckoutPreparation(input: {
     const wake = reg.wakes.get(chat.id);
     if (wake) {
       reg.wakes.delete(chat.id);
-      await deliverWake(chat.id, wake, checkoutWakeText(project.repo.fullName, outcome), {
+      await deliverWake(chat.id, wake, checkoutWakeText(space.repo.fullName, outcome), {
         open: input.open ?? openNoteTurn,
         retryMs: input.retryMs ?? WAKE_RETRY_MS,
       });

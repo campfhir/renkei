@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { hydrated } from './support/settle';
 
 // The stand-in model is staged by an operator.
@@ -27,8 +27,8 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   modelId = await setUpCode(page, request, tag);
   chatTitle = `Pane layout chat (${tag})`;
-  const staged = await stageCodeProject(page.request, {
-    name: `Pane layout project (${tag})`,
+  const staged = await stageCodeSpace(page.request, {
+    name: `Pane layout space (${tag})`,
     repository: 'acme/billing-service',
     branch: 'main',
     chats: [chatTitle],

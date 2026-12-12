@@ -1,7 +1,7 @@
-/** A person's own computer, connected to a local code project through the CLI. */
+/** A person's own computer, connected to a local code space through the CLI. */
 export interface CodeMachineRecord {
   id: string;
-  projectId: string;
+  spaceId: string;
   subject: string;
   /** What the CLI calls the machine. */
   label: string;
@@ -26,10 +26,10 @@ export interface CodeMachineRecord {
 export interface CodeMachineCallRecord {
   id: string;
   machineId: string;
-  /** Null for a call the project page made itself: then sealed under the project's key. */
+  /** Null for a call the space page made itself: then sealed under the space's key. */
   chatId: string | null;
   tool: string;
-  /** Ciphertext under the chat's key (the project's, for a page's call). */
+  /** Ciphertext under the chat's key (the space's, for a page's call). */
   input: string;
   /** The machine's answer, sealed as its input is; null until it answers. */
   result: string | null;
@@ -47,12 +47,12 @@ export interface CodeMachineCallRecord {
  */
 export interface CodeMachineStore {
   /**
-   * This person's machine for the project, held by `connection` from
+   * This person's machine for the space, held by `connection` from
    * `now`: a new row, or theirs taken over by this stream. A call the
    * stream before was handed and never answered is handed out again.
    */
   connect(input: {
-    projectId: string;
+    spaceId: string;
     subject: string;
     label: string;
     root: string;
@@ -67,10 +67,10 @@ export interface CodeMachineStore {
    * dropped, unless another stream holds it. The row stays, for the folder.
    */
   disconnect(id: string, connection: string, now: Date): Promise<void>;
-  /** This person's machine for the project, when connected and its stream seen at or after `since`. */
-  getForProject(projectId: string, subject: string, since: Date): Promise<CodeMachineRecord | null>;
-  /** This person's machine for the project as it was last connected, gone or not. */
-  getLastForProject(projectId: string, subject: string): Promise<CodeMachineRecord | null>;
+  /** This person's machine for the space, when connected and its stream seen at or after `since`. */
+  getForSpace(spaceId: string, subject: string, since: Date): Promise<CodeMachineRecord | null>;
+  /** This person's machine for the space as it was last connected, gone or not. */
+  getLastForSpace(spaceId: string, subject: string): Promise<CodeMachineRecord | null>;
   /** Its CLI said the folder changed at `now`; false when the machine is gone, or none. */
   markFilesChanged(id: string, now: Date): Promise<boolean>;
   get(id: string): Promise<CodeMachineRecord | null>;

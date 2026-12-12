@@ -396,7 +396,7 @@ function head(request: MockupRequest, theme: MockupTheme, extra = ''): string {
     tailwind ? `<script>${inlineScript(tailwindSource())}</script>` : '',
     tailwind ? `<style type="text/tailwindcss">${DARK_VARIANT_CSS}</style>` : '',
     // Tailwind's browser build reads this: plain CSS passes through it, and
-    // @apply, @theme and the rest of the directives work as in a project.
+    // @apply, @theme and the rest of the directives work as in a space.
     request.css
       ? `<style type="${tailwind ? 'text/tailwindcss' : 'text/css'}">${request.css.replace(/<\/style/gi, '<\\/style')}</style>`
       : '',

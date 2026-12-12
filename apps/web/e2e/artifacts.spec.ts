@@ -3,13 +3,13 @@
  * browser shows: the library page drawn on the real server from what
  * each person holds; the list scrolling in its own box with the filters
  * and the pager in view; one real upload end to end (the bytes back from
- * the download, sealed at rest, the digest drawn); a project page's
+ * the download, sealed at rest, the digest drawn); a space page's
  * Artifacts card with the library picker attaching for real; OCR on a
  * scan, a photo described from its pixels, and the read's text reaching
  * the iOS share sheet; and, at phone width, the cards that open a file's
  * details over the list, the dialogs, the picker and the composer's
  * "where should it go?" chooser (whose upload keeps the file in the
- * project).
+ * space).
  *
  * The rules moved out of this spec into model tests beside the
  * components (app/(app)/chat/_components/): the filters, the details,
@@ -17,7 +17,7 @@
  * (artifacts-index.model.test.ts); delete with its impact, copy and
  * rename (artifact-dialogs.model.test.ts); the bulk add and delete,
  * including never removing a file twice (artifact-bulk-dialogs.model.test.ts);
- * the project card's pages, counts and its second remove press sending
+ * the space card's pages, counts and its second remove press sending
  * nothing (artifacts-card.model.test.ts); OCR's offer, progress and
  * estimate (artifact-ocr-panel.model.test.ts); sharing to use, never to
  * edit (share-modal.model.test.ts); and the composer's chooser
@@ -30,7 +30,7 @@
  * Everything is staged the way people make it: uploads through the
  * attachments route (into the blob store's local backend), a file the
  * model writes in a real chat turn, a colleague (a second person) who
- * uploads and shares, the project and its references through their
+ * uploads and shares, the space and its references through their
  * routes. Digests come from the org's default model — the stand-in, put on
  * the roster as the default and left there — with the summary switch on;
  * a staged file's own text scripts the digest it gets
@@ -201,8 +201,8 @@ async function digestsReady(request: APIRequestContext): Promise<string> {
 
 interface Staged {
   modelId: string;
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   chatId: string;
   plainChatId: string;
   csvId: string;
@@ -216,8 +216,8 @@ interface Staged {
 }
 
 /**
- * The person's library: an upload kept by a project, a file the model
- * wrote in that project's chat, a file dropped into a plain chat, and a
+ * The person's library: an upload kept by a space, a file the model
+ * wrote in that space's chat, a file dropped into a plain chat, and a
  * colleague's file shared with them — and, with `backlog`, thirty older
  * uploads before them all.
  */
@@ -238,26 +238,26 @@ async function stage(
       backlog[n] = await upload(page.request, { name, type: 'text/plain', body: 'backlog note' });
     }
   }
-  const projectName = `Billing API (${tag})`;
-  const project = await page.request.post('/api/chat/projects', {
-    data: { name: projectName, description: 'Invoices and refunds.' },
+  const spaceName = `Billing API (${tag})`;
+  const space = await page.request.post('/api/spaces', {
+    data: { name: spaceName, description: 'Invoices and refunds.' },
   });
-  expect(project.status(), await project.text()).toBe(201);
-  const { projectId } = await project.json();
+  expect(space.status(), await space.text()).toBe(201);
+  const { spaceId } = await space.json();
 
   const guideId = await upload(page.request, {
     name: 'schema-guide.md',
     type: 'text/markdown',
     body: GUIDE_TEXT,
   });
-  const attached = await page.request.post(`/api/chat/projects/${projectId}/artifacts`, {
+  const attached = await page.request.post(`/api/spaces/${spaceId}/artifacts`, {
     data: { artifactId: guideId, mode: 'on_demand' },
   });
   expect(attached.ok(), await attached.text()).toBe(true);
 
   const chatId = await createChat(page.request, {
     llmModelId: modelId,
-    projectId,
+    spaceId,
     title: 'Fix invoice rounding',
   });
   const wrote = await send(
@@ -310,8 +310,8 @@ async function stage(
     .toBe(true);
   return {
     modelId,
-    projectId,
-    projectName,
+    spaceId,
+    spaceName,
     chatId,
     plainChatId,
     csvId,
@@ -369,7 +369,7 @@ test('the library: the real page lists what each person holds, and a file opens 
 
   await list.getByRole('button', { name: /schema-guide\.md/ }).click();
   const details = page.getByRole('complementary', { name: 'Selected artifact' });
-  await expect(details.getByRole('link', { name: f.projectName })).toBeVisible();
+  await expect(details.getByRole('link', { name: f.spaceName })).toBeVisible();
   // What the model wrote about it, drawn from the stored digest.
   const about = details.getByRole('region', { name: 'About this file' });
   await expect(about.getByText(/A Postgres schema guide/)).toBeVisible();
@@ -521,18 +521,18 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
   await shot(page, testInfo, 'artifacts-10-hover-details');
 });
 
-test('a project page: the Artifacts card, and attaching from the library', async ({
+test('a space page: the Artifacts card, and attaching from the library', async ({
   page,
   request,
   person,
 }, testInfo) => {
   const f = await stage(page, request, person, testInfo);
 
-  await page.goto(`/chat/projects/${f.projectId}?tab=knowledge`);
+  await page.goto(`/spaces/${f.spaceId}?tab=knowledge`);
   const card = page.getByRole('region', { name: 'Artifacts' });
   await expect(card.getByText('schema-guide.md')).toBeVisible();
   await expect(card.getByText('1 attached')).toBeVisible();
-  await shot(page, testInfo, 'artifacts-05-project-card');
+  await shot(page, testInfo, 'artifacts-05-space-card');
 
   // The library picker (attach-artifacts-modal.tsx, whose rules have not
   // moved into a model yet): the chat's generated file, attached for real.
@@ -546,7 +546,7 @@ test('a project page: the Artifacts card, and attaching from the library', async
   await expect(card.getByText(/generated in/)).toBeVisible();
 });
 
-test('phone: the library and the project card fit the viewport', async ({
+test('phone: the library and the space card fit the viewport', async ({
   page,
   request,
   person,
@@ -591,25 +591,25 @@ test('phone: the library and the project card fit the viewport', async ({
   await shot(page, testInfo, 'artifacts-13-phone-delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  await page.goto(`/chat/projects/${f.projectId}?tab=knowledge`);
+  await page.goto(`/spaces/${f.spaceId}?tab=knowledge`);
   const card = page.getByRole('region', { name: 'Artifacts' });
   await expect(card.getByText('schema-guide.md')).toBeVisible();
   await expect(card.getByRole('radio', { name: 'On demand' })).toBeVisible();
-  await shot(page, testInfo, 'artifacts-08-phone-project');
+  await shot(page, testInfo, 'artifacts-08-phone-space');
   await card.getByRole('button', { name: 'Attach from library…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Generated in chats' }).click();
   await expect(page.getByRole('dialog').getByText('rounding-analysis.md')).toBeVisible();
   await shot(page, testInfo, 'artifacts-14-phone-picker');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  // A file dropped in a project chat asks where it goes; the answer shows
+  // A file dropped in a space chat asks where it goes; the answer shows
   // on the switch (in the tools menu here).
   await page.goto(`/chat/${f.chatId}`);
   await expect(
     page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
   ).toBeVisible();
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
-  // Add takes the chooser's first answer, the project: the upload says so.
+  // Add takes the chooser's first answer, the space: the upload says so.
   const kept = page.waitForRequest(
     (sent) => sent.method() === 'POST' && new URL(sent.url()).pathname === '/api/uploads'
   );
@@ -635,7 +635,7 @@ test('phone: the library and the project card fit the viewport', async ({
   expect((await kept).postDataJSON()).toMatchObject({
     filename: 'retry-policy.md',
     keep: true,
-    projectId: f.projectId,
+    spaceId: f.spaceId,
   });
   await expect(page.getByRole('link', { name: 'retry-policy.md' })).toBeVisible();
   await page.getByRole('button', { name: 'Files, prompts and voice' }).click();

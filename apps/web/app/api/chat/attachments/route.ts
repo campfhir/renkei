@@ -7,10 +7,10 @@
  * Where it lands (docs/artifacts-design.md):
  *   - `chatId`: the chat's own file, sealed under the chat's key — the
  *     owner's draft, sent with the next message. With `keep=1` it is also
- *     made the person's artifact (a key of its own) and, with `projectId`,
- *     attached to that project as well.
- *   - `projectId` alone: an artifact of the uploader's, attached to the
- *     project — anyone who may edit it. `mode` says how its chats use it.
+ *     made the person's artifact (a key of its own) and, with `spaceId`,
+ *     attached to that space as well.
+ *   - `spaceId` alone: an artifact of the uploader's, attached to the
+ *     space — anyone who may edit it. `mode` says how its chats use it.
  *   - neither: an artifact in the uploader's library, attached nowhere yet.
  */
 
@@ -21,7 +21,7 @@ import { tenantBlobStoreConfigured } from '@renkei/blob-store';
 import { isUuid } from '@/lib/uuid';
 import { chatRequestContext, jsonError } from '@/lib/chat/route-support';
 import type { Session } from '@/lib/session';
-import { resolveChatAccess, resolveProjectAccess } from '@/lib/chat/access';
+import { resolveChatAccess, resolveSpaceAccess } from '@/lib/chat/access';
 import {
   createAttachment,
   isReferenceMode,
@@ -29,7 +29,7 @@ import {
   type AttachmentError,
   type ReferenceMode,
 } from '@/lib/chat/attachments';
-import { attachUploadToProject, createOwnedArtifact } from '@/lib/chat/artifact-library';
+import { attachUploadToSpace, createOwnedArtifact } from '@/lib/chat/artifact-library';
 import { deferDigest } from '@/lib/chat/artifact-digest';
 import { createOutboundRedactor } from '@/lib/chat/outbound-redaction';
 import { logger } from '@/lib/logger';
@@ -83,7 +83,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
 
   const url = new URL(request.url);
   const chatId = url.searchParams.get('chatId');
-  const projectId = url.searchParams.get('projectId');
+  const spaceId = url.searchParams.get('spaceId');
   const keep = url.searchParams.get('keep') === '1';
   const filename = url.searchParams.get('filename') ?? 'file';
   const contentType = url.searchParams.get('contentType') ?? request.headers.get('content-type');
@@ -97,12 +97,12 @@ export async function PUT(request: NextRequest): Promise<Response> {
     : null;
   if (chatId && (!chat || chat.role !== 'owner'))
     return jsonError(404, 'not-found', 'No such chat');
-  if (projectId) {
-    if (!isUuid(projectId)) return jsonError(404, 'not-found', 'No such project');
-    const access = await resolveProjectAccess(session.subject, projectId);
-    if (!access) return jsonError(404, 'not-found', 'No such project');
+  if (spaceId) {
+    if (!isUuid(spaceId)) return jsonError(404, 'not-found', 'No such space');
+    const access = await resolveSpaceAccess(session.subject, spaceId);
+    if (!access) return jsonError(404, 'not-found', 'No such space');
     if (access.role === 'viewer') {
-      return jsonError(403, 'read-only', 'Only editors can add files to this project.');
+      return jsonError(403, 'read-only', 'Only editors can add files to this space.');
     }
   }
 
@@ -134,7 +134,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
   const redactor = settings ? createOutboundRedactor(settings) : null;
 
   // A plain chat upload stays under the chat's key, as before.
-  if (chat && !keep && !projectId) {
+  if (chat && !keep && !spaceId) {
     const created = await createAttachment({
       ownerSubject: session.subject,
       chatId: chat.chat.id,
@@ -175,11 +175,11 @@ export async function PUT(request: NextRequest): Promise<Response> {
   }
   // The summary and keywords for the search index, asked for after the reply.
   deferDigest(session.subject, [created.val], after);
-  const attached = projectId
-    ? await attachUploadToProject({
+  const attached = spaceId
+    ? await attachUploadToSpace({
         actorSubject: session.subject,
         artifactId: created.val.id,
-        projectId,
+        spaceId,
         mode,
       })
     : null;

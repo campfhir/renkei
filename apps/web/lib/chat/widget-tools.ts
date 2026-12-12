@@ -132,7 +132,7 @@ export async function confirmWidgetTool(input: {
 /**
  * What a card's `ui/update-model-context` came to: the note row the
  * thread shows, and the turn it opened — null when the note was recorded
- * but no reply could start (no usable model; a code project's history
+ * but no reply could start (no usable model; a code space's history
  * chat), so the person's decision is on the record either way.
  */
 export type WidgetModelContextOutcome = { message: ChatMessageView; turn: StartedTurn | null };
@@ -152,7 +152,7 @@ export type WidgetModelContextOutcome = { message: ChatMessageView; turn: Starte
  * Refused while a turn is running, same as any note: the runner is the
  * only writer of a turn's own rows then. When a turn cannot start for a
  * reason that is not the chat's state — no model configured, the model
- * unusable, the chat a code project's history, or (see `stateKey` below)
+ * unusable, the chat a code space's history, or (see `stateKey` below)
  * another card from the same reply still awaiting its own decision — the
  * note is still appended on its own so the decision is not lost, and
  * `turn` is null.

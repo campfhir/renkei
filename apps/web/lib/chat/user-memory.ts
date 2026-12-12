@@ -1,12 +1,12 @@
 /**
  * User memory — what a person's chats carry between conversations, shaped
- * exactly like project memory (memory.ts) and agent memory
+ * exactly like space memory (memory.ts) and agent memory
  * (packages/agents/src/memory.ts): append-only entries plus one rolling
  * summary, rendered into the prompt under a fixed character budget, newest
  * entries winning the leftover. Content is sealed at rest like every other
- * chat text. Scoped to `owner_subject` rather than a project, so it is the
- * same across every chat the person owns — except a chat inside a project,
- * which reads and writes the project's own memory instead (chatLocalTools
+ * chat text. Scoped to `owner_subject` rather than a space, so it is the
+ * same across every chat the person owns — except a chat inside a space,
+ * which reads and writes the space's own memory instead (chatLocalTools
  * decides which set a turn gets; this module has no opinion).
  */
 
@@ -43,7 +43,7 @@ export async function readUserMemory(
   options: { maxEntries?: number } = {}
 ): Promise<UserMemory> {
   // A person's memory is theirs alone: sealed under their own key, never
-  // under a chat's or a project's — opened by the delegate, the one
+  // under a chat's or a space's — opened by the delegate, the one
   // process that holds that key, in one batch for the page.
   const rows = await getDataStore().userMemory.list(
     ownerSubject,

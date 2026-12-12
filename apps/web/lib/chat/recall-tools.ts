@@ -4,20 +4,20 @@
  * ones, then read one back in full by id. Which chats those are is the
  * turn's own affair, never the model's:
  *
- * - Outside a project, the person's *other* chats — everything they own
+ * - Outside a space, the person's *other* chats — everything they own
  *   but this conversation.
- * - In a project, the project's other chats — every member's, the way the
- *   project's page lists them (a member may read any chat in a project
+ * - In a space, the space's other chats — every member's, the way the
+ *   space's page lists them (a member may read any chat in a space
  *   they belong to, access.ts) — and nothing outside it: not the person's
- *   own chats elsewhere, not another project's. In a code project that is
+ *   own chats elsewhere, not another space's. In a code space that is
  *   how the active chat reaches what its history chats found and decided
  *   (lib/code/active-chat.ts).
  *
- * The project comes from the tool's context (LocalToolContext.projectId),
- * not from an input, so the model has no way to name another project; a
- * chat id from outside the project — or outside the person's own chats,
+ * The space comes from the tool's context (LocalToolContext.spaceId),
+ * not from an input, so the model has no way to name another space; a
+ * chat id from outside the space — or outside the person's own chats,
  * outside one — reads as "no such chat", the same word as for an id that
- * does not exist. So a project's isolation from the rest of a person's
+ * does not exist. So a space's isolation from the rest of a person's
  * history holds for recall exactly as it does for memory.
  *
  * Titles are plaintext and free to scan; message content is sealed, so a
@@ -26,13 +26,7 @@
  * tradeoff find_tools makes for tool discovery.
  */
 
-import {
-  getChatForOwner,
-  getChatRow,
-  listOwnedChats,
-  listProjectChats,
-  type ChatRow,
-} from './store';
+import { getChatForOwner, getChatRow, listOwnedChats, listSpaceChats, type ChatRow } from './store';
 import { listMessages } from './messages';
 import { cipherAsOwner } from './chat-keys';
 import { errorResult, textResult, type LocalTool, type LocalToolContext } from './local-tools';
@@ -59,8 +53,8 @@ function scoreOf(haystack: string, terms: string[]): number {
 }
 
 async function transcriptOf(chat: ChatRow, maxChars: number): Promise<string> {
-  // The person's own chat, or a fellow member's in the project: opened as
-  // its owner either way (chat-keys.ts), the way a project read is.
+  // The person's own chat, or a fellow member's in the space: opened as
+  // its owner either way (chat-keys.ts), the way a space read is.
   const rows = await listMessages(chat.id, await cipherAsOwner('chat', chat));
   const lines: string[] = [];
   let spent = 0;
@@ -92,20 +86,20 @@ function dateOf(chat: ChatRow): string {
   return (chat.lastMessageAt ?? chat.updatedAt).toISOString().slice(0, 10);
 }
 
-/** "other chats" / "other chats in this project", for the tool's answers. */
+/** "other chats" / "other chats in this space", for the tool's answers. */
 function scopeWord(context: LocalToolContext): string {
-  return context.projectId ? 'other chats in this project' : 'other chats';
+  return context.spaceId ? 'other chats in this space' : 'other chats';
 }
 
 /**
- * The chats the tool may see, most recently active first: the project's
+ * The chats the tool may see, most recently active first: the space's
  * (every member's, started ones only — an empty chat has nothing to
  * recall) or the person's own, this conversation left out either way.
  */
 async function listOthers(context: LocalToolContext): Promise<ChatRow[]> {
-  if (context.projectId) {
-    const inProject = await listProjectChats([context.projectId], null);
-    return inProject.filter((chat) => chat.id !== context.chatId && chat.lastMessageAt !== null);
+  if (context.spaceId) {
+    const inSpace = await listSpaceChats([context.spaceId], null);
+    return inSpace.filter((chat) => chat.id !== context.chatId && chat.lastMessageAt !== null);
   }
   // A temporary chat is nobody's memory (temporary.ts).
   const owned = await listOwnedChats(context.subject);
@@ -113,14 +107,14 @@ async function listOthers(context: LocalToolContext): Promise<ChatRow[]> {
 }
 
 /**
- * One chat by id, within the tool's scope — the project's or the
+ * One chat by id, within the tool's scope — the space's or the
  * person's own — or null. The scope is checked here, behind the tool,
  * whatever id the model hands in.
  */
 async function readable(context: LocalToolContext, chatId: string): Promise<ChatRow | null> {
-  if (context.projectId) {
+  if (context.spaceId) {
     const chat = await getChatRow(chatId);
-    return chat && chat.projectId === context.projectId ? chat : null;
+    return chat && chat.spaceId === context.spaceId ? chat : null;
   }
   const chat = await getChatForOwner(context.subject, chatId);
   return chat && !chat.temporary ? chat : null;
@@ -156,7 +150,7 @@ async function search(context: LocalToolContext, query: string, limit: number) {
     .slice(0, limit);
   if (matches.length === 0) {
     return errorResult(
-      `No ${context.projectId ? 'other chat in this project' : 'other chat'} matched "${query}" among the ${candidates.length} most recently active.`
+      `No ${context.spaceId ? 'other chat in this space' : 'other chat'} matched "${query}" among the ${candidates.length} most recently active.`
     );
   }
   return textResult(
@@ -187,7 +181,7 @@ export function recallTools(): LocalTool[] {
       def: {
         name: 'chat_recall_chats',
         description:
-          "Search or list the other chats this conversation may see — in a project, the project's own other chats (every member's) and nothing outside it; otherwise this person's other chats — by title and content, then read one back in full. Use it when something from an earlier, different chat is referred to that this conversation does not already contain: in a code project, what a previous chat found, tried or decided. Give `query` to search; omit it to list the most recently active; give `chatId` (from an earlier result) to read that chat's messages in full.",
+          "Search or list the other chats this conversation may see — in a space, the space's own other chats (every member's) and nothing outside it; otherwise this person's other chats — by title and content, then read one back in full. Use it when something from an earlier, different chat is referred to that this conversation does not already contain: in a code space, what a previous chat found, tried or decided. Give `query` to search; omit it to list the most recently active; give `chatId` (from an earlier result) to read that chat's messages in full.",
         inputSchema: {
           type: 'object',
           properties: {

@@ -27,7 +27,7 @@ import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { invalidateSettingsCache, setOrgSettings } from '@renkei/settings';
 import { rememberChatToolAnswer } from '@/lib/chat/chat-permissions';
-import { rememberProjectToolRule } from '@/lib/chat/project-permissions';
+import { rememberSpaceToolRule } from '@/lib/chat/space-permissions';
 import {
   getChatToolPermissionPrefs,
   setChatToolPermissionPrefs,
@@ -55,7 +55,7 @@ afterEach(() => {
 async function chatOf(owner: string): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: owner,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -86,7 +86,7 @@ describe('the layers that decide tools in a chat', () => {
     expect(await get(chatId)).toEqual({
       kind: 'chat',
       chat: { allow: ['card_update'], deny: ['card_create'], ask: ['chat_memory_list'] },
-      project: null,
+      space: null,
       always: { allow: ['outlook_send_mail'], deny: ['jira_delete_issue'] },
       locked: ['outlook_send_mail'],
       tools: [
@@ -102,30 +102,26 @@ describe('the layers that decide tools in a chat', () => {
     });
   });
 
-  it('a chat in a project reads that project’s settings, and the person’s project-chat lists', async () => {
-    const projectId = await getDataStore().chatProjects.create({
+  it('a chat in a space reads that space’s settings, and the person’s space-chat lists', async () => {
+    const spaceId = await getDataStore().spaces.create({
       ownerSubject: me,
       name: 'Sprint',
       description: null,
       toolConfig: null,
     });
-    await rememberProjectToolRule(projectId, 'card_create', 'allow');
-    await setChatToolPermissionPrefs(
-      me,
-      { alwaysAllow: ['card_update'], alwaysDeny: [] },
-      'project'
-    );
+    await rememberSpaceToolRule(spaceId, 'card_create', 'allow');
+    await setChatToolPermissionPrefs(me, { alwaysAllow: ['card_update'], alwaysDeny: [] }, 'space');
     const chatId = await getDataStore().chats.create({
       ownerSubject: me,
-      projectId,
+      spaceId,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
       autoMode: false,
     });
     const answer = await get(chatId);
-    expect(answer.kind).toBe('project');
-    expect(answer.project).toEqual({ name: 'Sprint', allow: ['card_create'], ask: [] });
+    expect(answer.kind).toBe('space');
+    expect(answer.space).toEqual({ name: 'Sprint', allow: ['card_create'], ask: [] });
     expect(answer.always).toEqual({ allow: ['card_update'], deny: [] });
   });
 
@@ -172,7 +168,7 @@ describe('the layers that decide tools in a chat', () => {
     }
   });
 
-  it('refuses what it does not know: "ask" always (that is the project’s or the chat’s), a bad name, no scope', async () => {
+  it('refuses what it does not know: "ask" always (that is the space’s or the chat’s), a bad name, no scope', async () => {
     const chatId = await chatOf(me);
     for (const body of [
       { tool: 'card_create', rule: 'ask', scope: 'always' },

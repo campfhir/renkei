@@ -246,10 +246,10 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
           Organization
         </Link>
         <p className="w-full text-sm text-gray-500 dark:text-gray-400">
-          Every surface&rsquo;s and model&rsquo;s token spend across the tenant — chat, chat
-          projects, code projects, bots and images — how much of the org is actually using it, and
-          who and what is driving the bill. Pick a person to see the same for them alone, along with
-          their groups and bots. Counts only, never content.
+          Every surface&rsquo;s and model&rsquo;s token spend across the tenant — chat, chat spaces,
+          code spaces, bots and images — how much of the org is actually using it, and who and what
+          is driving the bill. Pick a person to see the same for them alone, along with their groups
+          and bots. Counts only, never content.
         </p>
       </header>
 
@@ -571,7 +571,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         ) : (
           <>
             &ldquo;Active users&rdquo; counts anyone who spent at least one token — in a chat, a
-            project, or a bot's task — during the period, against everyone who has ever signed in to
+            space, or a bot's task — during the period, against everyone who has ever signed in to
             this organization.
           </>
         )}

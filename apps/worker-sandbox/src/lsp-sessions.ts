@@ -516,7 +516,7 @@ export class LspSessions {
       {
         // Null, never this worker's pid: a server checks the pid it is
         // given with a zero signal every few seconds and exits when that
-        // fails, and a process running as the project's uid cannot
+        // fails, and a process running as the space's uid cannot
         // signal this root-owned one — so the server would die three
         // seconds after starting, every time. The worker's own lifecycle
         // handling (close, idle, exit) is what ends a server here.

@@ -30,7 +30,7 @@ async function newChat(ownerSubject: string, title: string): Promise<string> {
   const store = getDataStore();
   const id = await store.chats.create({
     ownerSubject,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

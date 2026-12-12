@@ -99,7 +99,7 @@ describe('POST /api/chat/prompt-libraries/:id/prompts/refine', () => {
     const text = sent.messages[0].content[0].text;
     expect(text).toContain('review the file');
     expect(text).toContain('ask which file');
-    expect(text).toContain('code projects only');
+    expect(text).toContain('code spaces only');
     expect(mockRecord).toHaveBeenCalledWith(
       expect.objectContaining({ subject: ME, purpose: 'prompt_refine', inputTokens: 120 })
     );

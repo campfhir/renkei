@@ -54,11 +54,11 @@ func ls(root string, in Input) Answer {
 	return done("%s", strings.Join(lines, "\n"))
 }
 
-// projectFiles lists every file of the project, relative to its root. In
+// spaceFiles lists every file of the space, relative to its root. In
 // a git repository git says which (tracked, and untracked but not
-// ignored), so .gitignore is honoured exactly as the project means it;
+// ignored), so .gitignore is honoured exactly as the space means it;
 // elsewhere the tree is walked, leaving out .git and node_modules.
-func projectFiles(ctx context.Context, root string) ([]string, error) {
+func spaceFiles(ctx context.Context, root string) ([]string, error) {
 	listed := runProcess(ctx, root, 30*time.Second,
 		"git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	var files []string
@@ -93,7 +93,7 @@ func find(ctx context.Context, root string, in Input) Answer {
 	if asked, ok := in.num("max"); ok && asked > 0 {
 		limit = min(asked, findMax)
 	}
-	files, err := projectFiles(ctx, root)
+	files, err := spaceFiles(ctx, root)
 	if err != nil {
 		return failed("%s", plain(err))
 	}
@@ -157,7 +157,7 @@ func ripgrep(ctx context.Context, root string, in Input, under string) (matches 
 }
 
 // search is the built-in search, for a machine without ripgrep: Go's
-// regular expressions over the project's text files.
+// regular expressions over the space's text files.
 func search(ctx context.Context, root string, in Input, under place, limit int) ([]string, error) {
 	source := in.str("pattern")
 	if in.flag("fixedStrings") {
@@ -176,12 +176,12 @@ func search(ctx context.Context, root string, in Input, under place, limit int) 
 			return nil, fmt.Errorf("that glob cannot be read: %w", err)
 		}
 	}
-	// A place outside the project is searched as a tree of its own.
+	// A place outside the space is searched as a tree of its own.
 	base, prefix := root, under.name
 	if filepath.IsAbs(under.name) {
 		base, prefix = under.abs, ""
 	}
-	files, err := projectFiles(ctx, base)
+	files, err := spaceFiles(ctx, base)
 	if err != nil {
 		return nil, err
 	}
@@ -350,7 +350,7 @@ func remove(root string, in Input) Answer {
 	at := locate(root, in.str("path"))
 	switch {
 	case at.name == "":
-		return failed("That is the project folder itself.")
+		return failed("That is the space folder itself.")
 	case at.inGit():
 		return failed("Nothing under .git is removed by hand.")
 	}
@@ -367,7 +367,7 @@ func move(root string, in Input) Answer {
 	from, to := locate(root, in.str("from")), locate(root, in.str("to"))
 	switch {
 	case from.name == "" || to.name == "":
-		return failed("That is the project folder itself.")
+		return failed("That is the space folder itself.")
 	case from.inGit() || to.inGit():
 		return failed("Nothing under .git is moved by hand.")
 	}

@@ -186,7 +186,7 @@ async function archiveIdleChats(orgRetentionDays: number): Promise<void> {
 
 /**
  * Chats whose own attachment bytes are gone (or never existed); the rest
- * wait. A file a project holds, a person was shared, or someone else owns
+ * wait. A file a space holds, a person was shared, or someone else owns
  * outlives its chat: it is detached first, so neither the chat's delete
  * cascade nor this sweep's blob delete reaches it. One still under the
  * chat's own key cannot be detached here (re-sealing needs a person's

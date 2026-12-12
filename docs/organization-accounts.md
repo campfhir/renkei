@@ -116,7 +116,7 @@ another account is signed in as the same one.
 
 ## Not built yet
 
-- Restrictions finer than the ceiling (which tools, which projects).
+- Restrictions finer than the ceiling (which tools, which spaces).
 - Changing the organization's key by hand.
 - The Connectors page does not say yet that a product is reached through
   the organization's account, and Jira's approval-field and site lookups

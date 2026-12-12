@@ -1,8 +1,8 @@
 /**
  * chat_memory_remember / chat_memory_forget / chat_memory_list — a
  * person's own memory, carried across every chat they own. Offered only
- * outside a project (a project chat writes the project's memory instead,
- * via memory-tools.ts, which every other member of the project also
+ * outside a space (a space chat writes the space's memory instead,
+ * via memory-tools.ts, which every other member of the space also
  * reads) and only when the org is not read-only.
  */
 
@@ -23,8 +23,8 @@ export function userMemoryTools(): LocalTool[] {
         },
       },
       async execute(input, context) {
-        if (context.projectId)
-          return errorResult('This chat is in a project; use project_memory_remember.');
+        if (context.spaceId)
+          return errorResult('This chat is in a space; use space_memory_remember.');
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
         const note = typeof input.note === 'string' ? input.note.trim() : '';
         if (!note) return errorResult('Nothing to remember: `note` is empty.');
@@ -50,8 +50,8 @@ export function userMemoryTools(): LocalTool[] {
         },
       },
       async execute(input, context) {
-        if (context.projectId)
-          return errorResult('This chat is in a project; use project_memory_forget.');
+        if (context.spaceId)
+          return errorResult('This chat is in a space; use space_memory_forget.');
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
         const id = typeof input.id === 'string' ? input.id : '';
         const deleted = await forgetUserMemory(context.subject, {
@@ -69,8 +69,7 @@ export function userMemoryTools(): LocalTool[] {
       },
       readOnly: true,
       async execute(_input, context) {
-        if (context.projectId)
-          return errorResult('This chat is in a project; use project_memory_list.');
+        if (context.spaceId) return errorResult('This chat is in a space; use space_memory_list.');
         const memory = await readUserMemory(context.subject, {
           maxEntries: 100,
         });

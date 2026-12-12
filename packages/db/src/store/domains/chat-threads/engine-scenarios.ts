@@ -103,7 +103,7 @@ const fixture = {
       tool_permission: { ...ASK, toolUseId: 'tu-x' },
     }),
     turn(T.compaction, CHAT.annEmpty, { status: 'running', kind: 'compaction' }),
-    turn(T.staleOther, CHAT.bobInAnnProject, { status: 'running', updated_at: at(3) }),
+    turn(T.staleOther, CHAT.bobInAnnSpace, { status: 'running', updated_at: at(3) }),
   ],
   chat_messages: [
     message(M.donePrompt, CHAT.annA, 1, T.done),

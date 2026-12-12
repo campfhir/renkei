@@ -1,5 +1,5 @@
 /**
- * Salesforce's place in a code project's pipeline: the check once among
+ * Salesforce's place in a code space's pipeline: the check once among
  * the checks, one deploy step per environment, the inputs each step is
  * given, and a refusal for what a step cannot carry.
  */
@@ -21,7 +21,7 @@ const existing: PipelineSpec = {
 };
 
 describe('putting Salesforce in a pipeline', () => {
-  it('adds the check after the project’s own and replaces an environment’s deploy step', () => {
+  it('adds the check after the space’s own and replaces an environment’s deploy step', () => {
     const plan = planSalesforcePipeline(existing, [{ name: 'uat' }], BLOCKS, OPTIONS);
     if (typeof plan === 'string') throw new Error(plan);
     expect(plan.spec.checks).toEqual([

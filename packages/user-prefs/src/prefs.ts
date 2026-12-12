@@ -109,7 +109,7 @@ export interface NotificationPrefs {
    */
   fabricDefinitionReady: DeliveryPrefs;
   /**
-   * Deployments and application health, for the code projects a person
+   * Deployments and application health, for the code spaces a person
    * owns or was given: a pipeline's deploy step reporting how it went, and
    * a deployed application's health check-ins. Sent only to someone with a
    * Bitbucket or GitHub connection. On by default for what needs someone —
@@ -741,8 +741,8 @@ export function parseImagePrefs(stored: unknown): ImagePrefs {
 /**
  * Which model a person's new chats start on, when the org offers several.
  * A model row id; null means "no preference" and a new chat takes the
- * organization's default. A project with a model of its own comes first
- * (a chat project or a code project); this is what its chats fall back to.
+ * organization's default. A space with a model of its own comes first
+ * (a chat space or a code space); this is what its chats fall back to.
  * Checked against the org's live chat models where it is used, never here:
  * a model the admin has since disabled just falls back to the default.
  */
@@ -760,10 +760,10 @@ export function parseChatModelPrefs(stored: unknown): ChatModelPrefs {
 }
 
 /**
- * Which model a person's new chats in a code project start on, when the
+ * Which model a person's new chats in a code space start on, when the
  * org offers several. A model row id; null means "no preference": the
  * chat then takes the person's preferred chat model (CHAT_MODEL_KEY), else
- * the organization's default. A code project with a model of its own
+ * the organization's default. A code space with a model of its own
  * comes first. Checked against the org's live chat models where it is
  * used, never here.
  */
@@ -809,7 +809,7 @@ export function parseCoachMarkPrefs(stored: unknown): CoachMarkPrefs {
 }
 
 /**
- * What a chat in a code project does, unasked, about the pull requests it
+ * What a chat in a code space does, unasked, about the pull requests it
  * opens (apps/web/lib/code/pr-tools.ts). Watching is on by default: the
  * chat subscribes to the pull request's pipeline and says how it ended.
  * Fixing is off by default: a failed pipeline is reported, and the chat
@@ -1061,13 +1061,13 @@ export function parseChatModelPatch(raw: unknown): PrefsPatch<ChatModelPrefs> {
   );
 }
 
-/** Some code project model preferences (see parsePrefsPatch). */
+/** Some code space model preferences (see parsePrefsPatch). */
 export function parseCodeModelPatch(raw: unknown): PrefsPatch<CodeModelPrefs> {
   return parsePrefsPatch(
     raw,
     DEFAULT_CODE_MODEL_PREFS,
     parseCodeModelPrefs,
-    'code project model preference'
+    'code space model preference'
   );
 }
 

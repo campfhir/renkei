@@ -1,6 +1,6 @@
 /**
  * code_pipeline_secrets_confirm — the Save button of the pipeline-secrets
- * card (lib/mcp-widgets/src/secrets-request.ts), which a code project's
+ * card (lib/mcp-widgets/src/secrets-request.ts), which a code space's
  * chat shows with code_pipeline_request_secrets. App-only: no model lists
  * or calls it (widgets.ts's APP_ONLY_META, widget-tools.ts's gate), so the
  * values it carries go from the card to the host and are never in a
@@ -31,12 +31,12 @@ export function registerPipelineSecretsTools(server: McpServer, context: MCPTool
       _meta: APP_ONLY_META,
       inputSchema: z.object({
         previewId: z.string().max(100).optional(),
-        projectId: z.string().max(100),
+        spaceId: z.string().max(100),
         environment: z.string().max(200).optional(),
         secrets: z.record(z.string(), z.string().max(32_000)),
       }),
     },
-    async ({ projectId, environment, secrets }) => {
+    async ({ spaceId, environment, secrets }) => {
       if (!context.subject) {
         return {
           content: [{ type: 'text' as const, text: 'This caller has no recorded identity.' }],
@@ -54,7 +54,7 @@ export function registerPipelineSecretsTools(server: McpServer, context: MCPTool
       const saved = await saveSecretsFromCard({
         subject: context.subject,
         origin: context.origin ?? '',
-        projectId,
+        spaceId,
         ...(environment ? { environment } : {}),
         secrets,
       });

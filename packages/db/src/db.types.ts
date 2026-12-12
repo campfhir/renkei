@@ -199,6 +199,13 @@ export interface AgentOptimizations {
   updated_at: Generated<Timestamp>;
 }
 
+export interface AgentPhotos {
+  agent_id: string;
+  content_type: string;
+  data: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface AgentRunCounters {
   agent_id: string;
   day: Timestamp;
@@ -206,13 +213,6 @@ export interface AgentRunCounters {
   input_tokens: Generated<number>;
   output_tokens: Generated<number>;
   runs: Generated<number>;
-}
-
-export interface AgentPhotos {
-  agent_id: string;
-  content_type: string;
-  data: string;
-  updated_at: Generated<Timestamp>;
 }
 
 export interface AgentRunLog {
@@ -281,7 +281,6 @@ export interface AgentRunSteps {
   finished_at: Timestamp | null;
   id: string;
   input_tokens: Generated<number>;
-  /** 0 for a run's turns; 1-based inside a loop for pre-instruction step rows. */
   iteration: Generated<number>;
   outcome: string | null;
   outcome_code: string | null;
@@ -297,10 +296,10 @@ export interface AgentRunSteps {
 
 export interface Agents {
   allowed_actions: Generated<Json>;
-  connector_instances: Generated<Json>;
   auto_accept_actions: Generated<boolean>;
   blocked_tools: Json | null;
   can_ask_questions: Generated<boolean>;
+  connector_instances: Generated<Json>;
   created_at: Generated<Timestamp>;
   description: string | null;
   description_status: Generated<string>;
@@ -340,6 +339,57 @@ export interface AgentTriggers {
   last_error: string | null;
   last_fired_at: Timestamp | null;
   next_run_at: Timestamp | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ArtifactBulkJobs {
+  action: string;
+  artifact_ids: Json;
+  created_at: Generated<Timestamp>;
+  dismissed_at: Timestamp | null;
+  finished_at: Timestamp | null;
+  id: string;
+  last_error: string | null;
+  mode: string | null;
+  results: Generated<Json>;
+  space_id: string | null;
+  status: Generated<string>;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ArtifactReferences {
+  added_by: string;
+  artifact_id: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  mode: Generated<string>;
+  space_id: string;
+}
+
+export interface Artifacts {
+  blob_key: string;
+  chat_id: string | null;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  digest_status: Generated<string>;
+  extract_status: Generated<string>;
+  extracted_text: string | null;
+  filename: string;
+  id: Generated<string>;
+  key_kind: Generated<string>;
+  key_ref: string | null;
+  keywords: Generated<string[]>;
+  message_id: string | null;
+  ocr_finished_at: Timestamp | null;
+  ocr_millis: number | null;
+  ocr_pages: number | null;
+  ocr_started_at: Timestamp | null;
+  origin: Generated<string>;
+  owner_subject: string;
+  search_vector: string | null;
+  size_bytes: Int8;
+  summary: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -454,66 +504,27 @@ export interface Briefings {
   subject: string;
 }
 
-export interface ArtifactBulkJobs {
-  action: string;
-  artifact_ids: Json;
+export interface ChatAgentAsks {
+  agent_id: string;
+  asked_by: string;
+  asked_by_run_id: string | null;
+  chat_id: string;
   created_at: Generated<Timestamp>;
-  dismissed_at: Timestamp | null;
-  finished_at: Timestamp | null;
-  id: string;
-  last_error: string | null;
-  mode: string | null;
-  project_id: string | null;
-  results: Generated<Json>;
-  status: Generated<string>;
-  subject: string;
+  run_id: string;
+  tool_use_id: string;
+}
+
+export interface ChatDrafts {
+  chat_id: string;
+  content: string;
   updated_at: Generated<Timestamp>;
 }
 
-export interface ArtifactReferences {
+export interface ChatMembers {
   added_by: string;
-  artifact_id: string;
+  agent_id: string;
+  chat_id: string;
   created_at: Generated<Timestamp>;
-  id: Generated<string>;
-  mode: Generated<string>;
-  project_id: string;
-}
-
-export interface DocumentUsage {
-  artifact_id: string | null;
-  created_at: Generated<Timestamp>;
-  id: Generated<string>;
-  input_tokens: Generated<number>;
-  kind: string;
-  output_tokens: Generated<number>;
-  pages: Generated<number>;
-  subject: string;
-}
-
-export interface Artifacts {
-  blob_key: string;
-  chat_id: string | null;
-  content_type: string;
-  created_at: Generated<Timestamp>;
-  digest_status: Generated<string>;
-  extract_status: Generated<string>;
-  extracted_text: string | null;
-  filename: string;
-  id: Generated<string>;
-  key_kind: Generated<string>;
-  key_ref: string | null;
-  keywords: Generated<string[]>;
-  message_id: string | null;
-  ocr_finished_at: Timestamp | null;
-  ocr_millis: number | null;
-  ocr_pages: number | null;
-  ocr_started_at: Timestamp | null;
-  origin: Generated<string>;
-  owner_subject: string;
-  search_vector: string | null;
-  size_bytes: Int8;
-  summary: string | null;
-  updated_at: Generated<Timestamp>;
 }
 
 export interface ChatMessages {
@@ -537,116 +548,16 @@ export interface ChatMessages {
   usage: Json | null;
 }
 
-export interface SalesforceAdminChangeRequests {
-  agent_id: string | null;
-  applied_at: Timestamp | null;
-  applied_by: string | null;
-  approved_at: Timestamp | null;
-  approved_by: string | null;
-  cancelled_at: Timestamp | null;
-  connector_key: string;
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
-  id: Generated<string>;
-  instance_url: string;
-  kind: string;
-  org_id: string;
-  payload: Json;
-  reason: string | null;
-  resolution: string | null;
-  results: Json | null;
-  status: Generated<string>;
-  step: string | null;
-  subject: string;
-  title: string;
-  updated_at: Generated<Timestamp>;
-  validation: Json | null;
-}
-
-export interface SandboxSizeRequests {
-  created_at: Generated<Timestamp>;
-  decided_at: Timestamp | null;
-  decided_by: string | null;
-  decision_note: string | null;
-  id: Generated<string>;
-  reason: Generated<string>;
-  requested_by: string;
-  requested_bytes: Int8;
-  status: Generated<string>;
-  subject: string;
-}
-
-export interface ChatAgentAsks {
-  agent_id: string;
-  asked_by: string;
-  asked_by_run_id: string | null;
-  chat_id: string;
-  created_at: Generated<Timestamp>;
-  run_id: string;
-  tool_use_id: string;
-}
-
-export interface ChatMembers {
-  added_by: string;
-  agent_id: string;
-  chat_id: string;
-  created_at: Generated<Timestamp>;
-}
-
-export interface ChatDrafts {
-  chat_id: string;
-  content: string;
-  updated_at: Generated<Timestamp>;
-}
-
-export interface ChatQueuedSends {
-  chat_id: string;
-  queue: Json;
-  updated_at: Generated<Timestamp>;
-}
-
 export interface ChatPresence {
   chat_id: string;
   subject: string;
   updated_at: Generated<Timestamp>;
 }
 
-export interface ChatProjectAgents {
-  added_by: string;
-  agent_id: string;
-  created_at: Generated<Timestamp>;
-  project_id: string;
-}
-
-export interface ChatProjectMemories {
-  author_subject: string | null;
-  chat_id: string | null;
-  content: string;
-  created_at: Generated<Timestamp>;
-  id: Generated<string>;
-  kind: Generated<string>;
-  project_id: string;
+export interface ChatQueuedSends {
+  chat_id: string;
+  queue: Generated<Json>;
   updated_at: Generated<Timestamp>;
-}
-
-export interface ChatProjects {
-  created_at: Generated<Timestamp>;
-  description: string | null;
-  id: Generated<string>;
-  instructions: string | null;
-  kind: Generated<string>;
-  llm_model_id: string | null;
-  local: Generated<boolean>;
-  name: string;
-  owner_subject: string;
-  published_to_org: Generated<boolean>;
-  repo_branch: string | null;
-  repo_full_name: string | null;
-  repo_provider: string | null;
-  tool_config: Json | null;
-  tool_permissions: Json | null;
-  updated_at: Generated<Timestamp>;
-  workspace_id: string | null;
 }
 
 export interface Chats {
@@ -658,8 +569,8 @@ export interface Chats {
   last_message_at: Timestamp | null;
   llm_model_id: string | null;
   owner_subject: string;
-  project_id: string | null;
   request_overhead_tokens: number | null;
+  space_id: string | null;
   temporary: Generated<boolean>;
   thinking_enabled: Generated<boolean>;
   title: string | null;
@@ -786,8 +697,8 @@ export interface CiAssistantJobs {
   error: string | null;
   finished_at: Timestamp | null;
   id: string;
-  project_id: string;
   result: Json | null;
+  space_id: string;
   status: Generated<string>;
   step: string | null;
   subject: string;
@@ -824,9 +735,9 @@ export interface CiDeployments {
   environment: string;
   finished_at: Timestamp | null;
   id: Generated<string>;
-  project_id: string;
   run_id: string;
   run_url: string | null;
+  space_id: string;
   started_at: Timestamp;
   status: string;
   target: string | null;
@@ -839,7 +750,7 @@ export interface CiEnvironments {
   name: string;
   position: number;
   production: Generated<boolean>;
-  project_id: string;
+  space_id: string;
   updated_at: Generated<Timestamp>;
   updated_by: string;
 }
@@ -852,9 +763,9 @@ export interface CiHealthCheckins {
   issued_at: Timestamp;
   issued_by: string;
   message: string | null;
-  project_id: string;
   received_at: Timestamp | null;
   sent_at: Timestamp | null;
+  space_id: string;
   status: string | null;
   token_hash: string;
   token_hint: string;
@@ -865,9 +776,9 @@ export interface CiPipelines {
   branch: string;
   created_at: Generated<Timestamp>;
   host: string;
-  project_id: string;
   pull_request_url: string | null;
   repo_key: string | null;
+  space_id: string;
   spec: Json;
   updated_at: Generated<Timestamp>;
   updated_by: string;
@@ -878,8 +789,8 @@ export interface CiPipelines {
 export interface CiRepoKeys {
   created_at: Generated<Timestamp>;
   host: string;
-  project_id: string;
   repo_key: string;
+  space_id: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -892,6 +803,23 @@ export interface CiTargets {
   labels: Json;
   name: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface CliSignIns {
+  callback_port: number | null;
+  claim_attempts: Generated<number>;
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  denied_at: Timestamp | null;
+  expires_at: Timestamp;
+  grant_hash: string | null;
+  id: Generated<string>;
+  label: string;
+  machine_token_hash: string;
+  public_key: string;
+  sealed_key: string | null;
+  session_id: string | null;
+  subject: string | null;
 }
 
 export interface CoachMarkProgress {
@@ -912,35 +840,15 @@ export interface CoachMarkProgress {
   view_count: Generated<number>;
 }
 
-export interface CliSignIns {
-  callback_port: number | null;
-  claim_attempts: Generated<number>;
-  consumed_at: Timestamp | null;
-  created_at: Generated<Timestamp>;
-  denied_at: Timestamp | null;
-  expires_at: Timestamp;
-  grant_hash: string | null;
+export interface CodeLanguageGaps {
+  extension: string;
+  first_seen_at: Generated<Timestamp>;
   id: Generated<string>;
-  label: string;
-  machine_token_hash: string;
-  public_key: string;
-  sealed_key: string | null;
-  session_id: string | null;
-  subject: string | null;
-}
-
-export interface CodeMachines {
-  connected_at: Timestamp;
-  connection: string;
-  disconnected_at: Timestamp | null;
-  files_changed_at: Timestamp | null;
-  id: Generated<string>;
-  label: string;
-  project_id: string;
-  root: string;
-  seen_at: Timestamp;
-  sends_queue: Generated<boolean>;
-  subject: string;
+  language: string;
+  last_seen_at: Generated<Timestamp>;
+  open_count: Generated<number>;
+  reason: string;
+  sample_path: string | null;
 }
 
 export interface CodeMachineCalls {
@@ -957,24 +865,18 @@ export interface CodeMachineCalls {
   tool: string;
 }
 
-export interface CodeLanguageGaps {
-  extension: string;
-  first_seen_at: Generated<Timestamp>;
+export interface CodeMachines {
+  connected_at: Timestamp;
+  connection: string;
+  disconnected_at: Timestamp | null;
+  files_changed_at: Timestamp | null;
   id: Generated<string>;
-  language: string;
-  last_seen_at: Generated<Timestamp>;
-  open_count: Generated<number>;
-  reason: string;
-  sample_path: string | null;
-}
-
-export interface CodeProjectTemplates {
-  created_at: Generated<Timestamp>;
-  description: string | null;
-  id: Generated<string>;
-  instructions: string;
-  name: string;
-  updated_at: Generated<Timestamp>;
+  label: string;
+  root: string;
+  seen_at: Timestamp;
+  sends_queue: Generated<boolean>;
+  space_id: string;
+  subject: string;
 }
 
 export interface CodeServiceImageRules {
@@ -984,6 +886,15 @@ export interface CodeServiceImageRules {
   pattern: string;
   registry_sealed: string | null;
   registry_username: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface CodeSpaceTemplates {
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  id: Generated<string>;
+  instructions: string;
+  name: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -1014,6 +925,70 @@ export interface ContentWatches {
   sync_status: Generated<string>;
   total_items: Generated<number>;
   updated_at: Generated<Timestamp>;
+}
+
+export interface DelegateAccessEvents {
+  caller: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  op: string;
+  outcome: string;
+  status: number;
+  subject_hash: string | null;
+  target: string | null;
+}
+
+export interface DelegateGitTickets {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  host: string;
+  id: string;
+  provider: string;
+  secret_hash: string;
+  subject: string;
+  write: Generated<boolean>;
+}
+
+export interface DelegateInstances {
+  heartbeat_at: Generated<Timestamp>;
+  id: string;
+  public_key: string;
+  started_at: Generated<Timestamp>;
+}
+
+export interface DelegateSigningKeys {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  public_key: string;
+  sealed_private_key: string;
+  singleton: Generated<boolean>;
+}
+
+export interface DeviceKeyRequests {
+  approved_by_session_id: string | null;
+  asking_session_id: string | null;
+  attempts: Generated<number>;
+  code: string;
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  denied_at: Timestamp | null;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  public_key: string;
+  sealed_key: string | null;
+  subject: string;
+  user_agent: string | null;
+}
+
+export interface DocumentUsage {
+  artifact_id: string | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  input_tokens: Generated<number>;
+  kind: string;
+  output_tokens: Generated<number>;
+  pages: Generated<number>;
+  subject: string;
 }
 
 export interface EmailClassificationLog {
@@ -1129,6 +1104,28 @@ export interface EventsDeadLetters {
   type: string;
 }
 
+export interface FabricOperations {
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  finished_at: Timestamp | null;
+  format: string | null;
+  id: string;
+  item_id: string;
+  item_name: Generated<string>;
+  kind: string;
+  next_poll_at: Timestamp | null;
+  notified_at: Timestamp | null;
+  operation_id: string | null;
+  percent_complete: number | null;
+  result: Json | null;
+  status: Generated<string>;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+  watched_at: Timestamp | null;
+  workspace_id: string;
+  workspace_name: Generated<string>;
+}
+
 export interface FileShareConnections {
   allow_delete: Generated<boolean>;
   created_at: Generated<Timestamp>;
@@ -1172,6 +1169,15 @@ export interface FileTransfers {
   updated_at: Generated<Timestamp>;
 }
 
+export interface Identities {
+  created_at: Generated<Timestamp>;
+  display_name: string | null;
+  email: string;
+  idp_groups: Generated<string[]>;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ImageUsage {
   created_at: Generated<Timestamp>;
   height: number | null;
@@ -1185,15 +1191,6 @@ export interface ImageUsage {
   subject: string;
   surface: string;
   width: number | null;
-}
-
-export interface Identities {
-  created_at: Generated<Timestamp>;
-  display_name: string | null;
-  email: string;
-  idp_groups: Generated<string[]>;
-  subject: string;
-  updated_at: Generated<Timestamp>;
 }
 
 export interface JiraAdminChangeRequests {
@@ -1242,6 +1239,25 @@ export interface JiraSessions {
   ip_address: string | null;
   last_used_at: Timestamp;
   user_agent: string | null;
+}
+
+export interface JiraSites {
+  claimed_at: Generated<Timestamp>;
+  cloud_id: string;
+  enabled: Generated<boolean>;
+  jira_url: string;
+  site_id: string;
+}
+
+export interface KeyDelegations {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  instance_id: string;
+  scope: string;
+  sealed_key: string;
+  session_id: string | null;
+  subject: string;
 }
 
 export interface KnowledgeChunks {
@@ -1323,6 +1339,37 @@ export interface LogAttrBlob {
   val_name: string;
 }
 
+export interface LogE2eClients {
+  algo: string;
+  client_id: string;
+  registered_at: Generated<Timestamp>;
+  signing_key_jwk: string;
+}
+
+export interface LogPurgeIds {
+  log_id: Int8;
+  purge_id: string;
+}
+
+export interface LogPurgeJob {
+  attr_count: Int8;
+  batch_size: number;
+  created_at: Generated<Timestamp>;
+  deleted_attrs: Generated<Int8>;
+  deleted_logs: Generated<Int8>;
+  error: string | null;
+  finished_at: Timestamp | null;
+  ids_captured: Generated<boolean>;
+  lock_expires_at: Timestamp | null;
+  locked_by: string | null;
+  log_count: Int8;
+  purge_id: string;
+  requires_confirmation: boolean;
+  started_at: Timestamp | null;
+  status: string;
+  until_ts: Timestamp;
+}
+
 export interface Logs {
   level: string;
   log_id: Generated<Int8>;
@@ -1347,16 +1394,6 @@ export interface MailBulkJobs {
   succeeded: Generated<number>;
   total: number | null;
   updated_at: Generated<Timestamp>;
-}
-
-export interface MirthInstanceConnections {
-  created_at: Generated<Timestamp>;
-  encrypted_credentials: string;
-  instance_id: string;
-  permissions: Generated<string[]>;
-  subject: string;
-  updated_at: Generated<Timestamp>;
-  username: string;
 }
 
 export interface McpServerIcons {
@@ -1393,6 +1430,16 @@ export interface McpUserToolLists {
   server_id: string;
   subject: string;
   tools: Generated<Json>;
+}
+
+export interface MirthInstanceConnections {
+  created_at: Generated<Timestamp>;
+  encrypted_credentials: string;
+  instance_id: string;
+  permissions: Generated<string[]>;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+  username: string;
 }
 
 export interface MirthInstances {
@@ -1433,29 +1480,11 @@ export interface OauthAuthorizationCodes {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
   redirect_uri: string;
-  /** When the code was presented again after it was spent (migration 226). */
   replayed_at: Timestamp | null;
   roles: Generated<string[]>;
   scope: string | null;
   subject: string;
-  /** When a token request spent the code; it stays, marked (migration 226). */
   used_at: Timestamp | null;
-}
-
-/** A validated authorization request awaiting the person's answer on the consent page (migration 151). */
-export interface OauthConsentRequests {
-  client_id: string;
-  code_challenge: string;
-  code_challenge_method: string;
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
-  id: string;
-  redirect_uri: string;
-  scope: string | null;
-  /** The browser session that started the request; only a POST from it may answer. */
-  session_id: string;
-  state: string;
-  subject: string;
 }
 
 export interface OauthClients {
@@ -1469,19 +1498,43 @@ export interface OauthClients {
   updated_at: Generated<Timestamp>;
 }
 
+export interface OauthConsentRequests {
+  client_id: string;
+  code_challenge: string;
+  code_challenge_method: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: string;
+  redirect_uri: string;
+  scope: string | null;
+  session_id: string;
+  state: string;
+  subject: string;
+}
+
 export interface OauthRefreshTokens {
   client_id: string;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
-  /** Every token descended from one authorization shares this (migration 147); reuse revokes the family. */
   family_id: Generated<string>;
   roles: Generated<string[]>;
-  /** Set when this token was exchanged for its successor; presenting it again is reuse. */
   rotated_at: Timestamp | null;
   scope: string | null;
   subject: string;
   token_hash: string;
   token_id: string;
+}
+
+export interface OidcConfig {
+  client_id: string;
+  client_secret: string;
+  created_at: Generated<Timestamp>;
+  groups_claim: string | null;
+  id: string;
+  issuer: string;
+  operator_idp_value: string | null;
+  role_claim: string | null;
+  user_idp_value: string | null;
 }
 
 export interface OidcRoleMappings {
@@ -1498,39 +1551,6 @@ export interface OperatorSessions {
   operator_name: string;
   session_id: string;
   subject: string;
-}
-
-export interface PrPipelineEvents {
-  action_taken: string | null;
-  conclusion: string;
-  detail: Generated<Json>;
-  id: Generated<string>;
-  kind: Generated<string>;
-  observed_at: Generated<Timestamp>;
-  provider_run_id: string;
-  raw_payload: Generated<Json>;
-  subscription_id: string;
-  wake_state: string | null;
-}
-
-export interface PrSubscriptions {
-  auto_merge: Generated<boolean>;
-  chat_id: string | null;
-  created_at: Generated<Timestamp>;
-  expires_at: Generated<Timestamp>;
-  id: Generated<string>;
-  instruction_sealed: string | null;
-  pr_number: number;
-  project_id: string;
-  provider: string;
-  repo_full_name: string;
-  source_branch: string | null;
-  status: Generated<string>;
-  subscriber_subject: string;
-  updated_at: Generated<Timestamp>;
-  wake_chat: Generated<boolean>;
-  watch_pipelines: Generated<boolean>;
-  watch_reviews: Generated<boolean>;
 }
 
 export interface OrganizationAccounts {
@@ -1559,6 +1579,29 @@ export interface PendingOidcSignin {
   scopes: string | null;
   state: string;
   subject: string | null;
+}
+
+export interface PersonPhotos {
+  content_type: string;
+  data: string;
+  subject: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PhiAccessEvents {
+  action: string;
+  agent_id: string | null;
+  channel_id: string | null;
+  connector: string;
+  created_at: Generated<Timestamp>;
+  document_id: string | null;
+  id: Generated<string>;
+  instance_id: string | null;
+  message_id: string | null;
+  path_hash: string | null;
+  run_id: string | null;
+  subject: string;
+  tool_name: string;
 }
 
 export interface PlatformAuditLog {
@@ -1599,29 +1642,6 @@ export interface Prompts {
   updated_by_subject: string;
 }
 
-export interface PersonPhotos {
-  content_type: string;
-  data: string;
-  subject: string;
-  updated_at: Generated<Timestamp>;
-}
-
-export interface PhiAccessEvents {
-  action: string;
-  agent_id: string | null;
-  channel_id: string | null;
-  connector: string;
-  created_at: Generated<Timestamp>;
-  document_id: string | null;
-  id: Generated<string>;
-  instance_id: string | null;
-  message_id: string | null;
-  path_hash: string | null;
-  run_id: string | null;
-  subject: string;
-  tool_name: string;
-}
-
 export interface ProviderGrants {
   client_id: string;
   created_at: Generated<Timestamp>;
@@ -1642,6 +1662,39 @@ export interface ProviderRefreshLocks {
   account_id: string;
   locked_at: Generated<Timestamp>;
   provider: string;
+}
+
+export interface PrPipelineEvents {
+  action_taken: string | null;
+  conclusion: string;
+  detail: Generated<Json>;
+  id: Generated<string>;
+  kind: Generated<string>;
+  observed_at: Generated<Timestamp>;
+  provider_run_id: string;
+  raw_payload: Generated<Json>;
+  subscription_id: string;
+  wake_state: string | null;
+}
+
+export interface PrSubscriptions {
+  auto_merge: Generated<boolean>;
+  chat_id: string | null;
+  created_at: Generated<Timestamp>;
+  expires_at: Generated<Timestamp>;
+  id: Generated<string>;
+  instruction_sealed: string | null;
+  pr_number: number;
+  provider: string;
+  repo_full_name: string;
+  source_branch: string | null;
+  space_id: string;
+  status: Generated<string>;
+  subscriber_subject: string;
+  updated_at: Generated<Timestamp>;
+  wake_chat: Generated<boolean>;
+  watch_pipelines: Generated<boolean>;
+  watch_reviews: Generated<boolean>;
 }
 
 export interface PushSubscriptions {
@@ -1679,6 +1732,46 @@ export interface ResourceKeys {
   id: Generated<string>;
   resource_id: string;
   resource_kind: string;
+}
+
+export interface SalesforceAdminChangeRequests {
+  agent_id: string | null;
+  applied_at: Timestamp | null;
+  applied_by: string | null;
+  approved_at: Timestamp | null;
+  approved_by: string | null;
+  cancelled_at: Timestamp | null;
+  connector_key: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  instance_url: string;
+  kind: string;
+  org_id: string;
+  payload: Json;
+  reason: string | null;
+  resolution: string | null;
+  results: Json | null;
+  status: Generated<string>;
+  step: string | null;
+  subject: string;
+  title: string;
+  updated_at: Generated<Timestamp>;
+  validation: Json | null;
+}
+
+export interface SandboxArchives {
+  blob_key: string;
+  created_at: Timestamp;
+  route_key: string;
+  sandbox_id: string;
+  size_bytes: Int8;
+}
+
+export interface SandboxAssignments {
+  assigned_at: Timestamp;
+  instance_id: string;
+  subject: string;
 }
 
 export interface SandboxCrawlPages {
@@ -1730,6 +1823,23 @@ export interface SandboxEnvSecrets {
   updated_at: Generated<Timestamp>;
 }
 
+export interface Sandboxes {
+  address: string | null;
+  build: string | null;
+  created_at: Timestamp;
+  error: string | null;
+  id: string;
+  kind: string;
+  last_active_at: Timestamp;
+  provider: string;
+  provider_id: string | null;
+  route_key: string;
+  state: string;
+  state_changed_at: Timestamp;
+  subjects: Generated<string[]>;
+  verified_at: Timestamp;
+}
+
 export interface SandboxFiles {
   batch_id: string | null;
   content_type: string | null;
@@ -1742,6 +1852,13 @@ export interface SandboxFiles {
   source: string;
   storage_key: string;
   subject: string;
+}
+
+export interface SandboxInstances {
+  address: string;
+  id: string;
+  last_seen_at: Timestamp;
+  started_at: Timestamp;
 }
 
 export interface SandboxSecrets {
@@ -1772,128 +1889,17 @@ export interface SandboxServices {
   subject: string;
 }
 
-export interface DelegateInstances {
-  heartbeat_at: Generated<Timestamp>;
-  id: string;
-  public_key: string;
-  started_at: Generated<Timestamp>;
-}
-
-export interface DeviceKeyRequests {
-  approved_by_session_id: string | null;
-  asking_session_id: string | null;
-  attempts: Generated<number>;
-  code: string;
-  consumed_at: Timestamp | null;
+export interface SandboxSizeRequests {
   created_at: Generated<Timestamp>;
-  denied_at: Timestamp | null;
-  expires_at: Timestamp;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
   id: Generated<string>;
-  public_key: string;
-  sealed_key: string | null;
-  subject: string;
-  user_agent: string | null;
-}
-
-export interface KeyDelegations {
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
-  id: Generated<string>;
-  instance_id: string;
-  scope: string;
-  sealed_key: string;
-  session_id: string | null;
-  subject: string;
-}
-
-export interface DelegateAccessEvents {
-  caller: string;
-  created_at: Generated<Timestamp>;
-  id: Generated<string>;
-  op: string;
-  outcome: string;
-  status: number;
-  subject_hash: string | null;
-  target: string | null;
-}
-
-export interface DelegateSigningKeys {
-  created_at: Generated<Timestamp>;
-  id: Generated<string>;
-  public_key: string;
-  sealed_private_key: string;
-  singleton: Generated<boolean>;
-}
-
-export interface FabricOperations {
-  created_at: Generated<Timestamp>;
-  error: string | null;
-  finished_at: Timestamp | null;
-  format: string | null;
-  id: string;
-  item_id: string;
-  item_name: Generated<string>;
-  kind: string;
-  next_poll_at: Timestamp | null;
-  notified_at: Timestamp | null;
-  operation_id: string | null;
-  percent_complete: number | null;
-  result: Json | null;
+  reason: Generated<string>;
+  requested_by: string;
+  requested_bytes: Int8;
   status: Generated<string>;
   subject: string;
-  updated_at: Generated<Timestamp>;
-  watched_at: Timestamp | null;
-  workspace_id: string;
-  workspace_name: Generated<string>;
-}
-
-export interface DelegateGitTickets {
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
-  host: string;
-  id: string;
-  provider: string;
-  secret_hash: string;
-  subject: string;
-  write: Generated<boolean>;
-}
-
-export interface SandboxInstances {
-  address: string;
-  id: string;
-  last_seen_at: Timestamp;
-  started_at: Timestamp;
-}
-
-export interface SandboxAssignments {
-  assigned_at: Timestamp;
-  instance_id: string;
-  subject: string;
-}
-
-export interface SandboxArchives {
-  blob_key: string;
-  created_at: Timestamp;
-  route_key: string;
-  sandbox_id: string;
-  size_bytes: Int8;
-}
-
-export interface Sandboxes {
-  address: string | null;
-  build: string | null;
-  created_at: Timestamp;
-  error: string | null;
-  id: string;
-  kind: string;
-  last_active_at: Timestamp;
-  provider: string;
-  provider_id: string | null;
-  route_key: string;
-  state: string;
-  state_changed_at: Timestamp;
-  verified_at: Timestamp;
-  subjects: Generated<string[]>;
 }
 
 export interface SandboxWorkspaces {
@@ -1929,30 +1935,48 @@ export interface Sessions {
   subject: string;
 }
 
-export interface JiraSites {
-  claimed_at: Generated<Timestamp>;
-  cloud_id: string;
-  enabled: Generated<boolean>;
-  jira_url: string;
-  site_id: string;
-}
-
-export interface OidcConfig {
-  client_id: string;
-  client_secret: string;
-  created_at: Generated<Timestamp>;
-  groups_claim: string | null;
-  id: string;
-  issuer: string;
-  operator_idp_value: string | null;
-  role_claim: string | null;
-  user_idp_value: string | null;
-}
-
 export interface Settings {
   key: string;
   updated_at: Generated<Timestamp>;
   value: Json;
+}
+
+export interface SpaceAgents {
+  added_by: string;
+  agent_id: string;
+  created_at: Generated<Timestamp>;
+  space_id: string;
+}
+
+export interface SpaceMemories {
+  author_subject: string | null;
+  chat_id: string | null;
+  content: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: Generated<string>;
+  space_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface Spaces {
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  id: Generated<string>;
+  instructions: string | null;
+  kind: Generated<string>;
+  llm_model_id: string | null;
+  local: Generated<boolean>;
+  name: string;
+  owner_subject: string;
+  published_to_org: Generated<boolean>;
+  repo_branch: string | null;
+  repo_full_name: string | null;
+  repo_provider: string | null;
+  tool_config: Json | null;
+  tool_permissions: Json | null;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string | null;
 }
 
 export interface TokenLimitBoosts {
@@ -2006,8 +2030,8 @@ export interface Uploads {
   owner_subject: string;
   part_bytes: number;
   part_count: number;
-  project_id: string | null;
   size_bytes: Int8;
+  space_id: string | null;
   status: Generated<string>;
 }
 
@@ -2106,17 +2130,17 @@ export interface DB {
   agent_memories: AgentMemories;
   agent_notifications: AgentNotifications;
   agent_optimizations: AgentOptimizations;
-  agent_run_counters: AgentRunCounters;
   agent_photos: AgentPhotos;
+  agent_run_counters: AgentRunCounters;
   agent_run_log: AgentRunLog;
   agent_run_steps: AgentRunSteps;
   agent_runs: AgentRuns;
-  artifact_bulk_jobs: ArtifactBulkJobs;
-  artifact_references: ArtifactReferences;
-  artifacts: Artifacts;
   agent_trigger_firings: AgentTriggerFirings;
   agent_triggers: AgentTriggers;
   agents: Agents;
+  artifact_bulk_jobs: ArtifactBulkJobs;
+  artifact_references: ArtifactReferences;
+  artifacts: Artifacts;
   audit_events: AuditEvents;
   batch_job_items: BatchJobItems;
   batch_job_messages: BatchJobMessages;
@@ -2127,14 +2151,11 @@ export interface DB {
   briefing_digests: BriefingDigests;
   briefings: Briefings;
   chat_agent_asks: ChatAgentAsks;
+  chat_drafts: ChatDrafts;
   chat_members: ChatMembers;
   chat_messages: ChatMessages;
   chat_presence: ChatPresence;
-  chat_drafts: ChatDrafts;
   chat_queued_sends: ChatQueuedSends;
-  chat_project_agents: ChatProjectAgents;
-  chat_project_memories: ChatProjectMemories;
-  chat_projects: ChatProjects;
   chat_subagent_runs: ChatSubagentRuns;
   chat_summaries: ChatSummaries;
   chat_task_waits: ChatTaskWaits;
@@ -2143,13 +2164,6 @@ export interface DB {
   chat_user_memories: ChatUserMemories;
   chat_widget_decisions: ChatWidgetDecisions;
   chats: Chats;
-  delegate_access_events: DelegateAccessEvents;
-  delegate_git_tickets: DelegateGitTickets;
-  fabric_operations: FabricOperations;
-  delegate_instances: DelegateInstances;
-  delegate_signing_keys: DelegateSigningKeys;
-  device_key_requests: DeviceKeyRequests;
-  key_delegations: KeyDelegations;
   ci_assistant_jobs: CiAssistantJobs;
   ci_block_versions: CiBlockVersions;
   ci_blocks: CiBlocks;
@@ -2164,10 +2178,16 @@ export interface DB {
   code_language_gaps: CodeLanguageGaps;
   code_machine_calls: CodeMachineCalls;
   code_machines: CodeMachines;
-  code_project_templates: CodeProjectTemplates;
   code_service_image_rules: CodeServiceImageRules;
+  code_space_templates: CodeSpaceTemplates;
   connector_configs: ConnectorConfigs;
   content_watches: ContentWatches;
+  delegate_access_events: DelegateAccessEvents;
+  delegate_git_tickets: DelegateGitTickets;
+  delegate_instances: DelegateInstances;
+  delegate_signing_keys: DelegateSigningKeys;
+  device_key_requests: DeviceKeyRequests;
+  document_usage: DocumentUsage;
   email_classification_log: EmailClassificationLog;
   email_classifier_rules: EmailClassifierRules;
   email_cleaner_scripts: EmailCleanerScripts;
@@ -2176,19 +2196,26 @@ export interface DB {
   embedding_jobs_dead_letters: EmbeddingJobsDeadLetters;
   events: Events;
   events_dead_letters: EventsDeadLetters;
+  fabric_operations: FabricOperations;
   file_share_connections: FileShareConnections;
   file_shares: FileShares;
   file_transfers: FileTransfers;
   identities: Identities;
+  image_usage: ImageUsage;
   jira_admin_change_requests: JiraAdminChangeRequests;
   jira_admin_space_templates: JiraAdminSpaceTemplates;
   jira_sessions: JiraSessions;
+  jira_sites: JiraSites;
+  key_delegations: KeyDelegations;
   knowledge_chunks: KnowledgeChunks;
   knowledge_reindex_runs: KnowledgeReindexRuns;
   llm_calls: LlmCalls;
   llm_model_configs: LlmModelConfigs;
   log_attr: LogAttr;
   log_attr_blob: LogAttrBlob;
+  log_e2e_clients: LogE2eClients;
+  log_purge_ids: LogPurgeIds;
+  log_purge_job: LogPurgeJob;
   logs: Logs;
   mail_bulk_jobs: MailBulkJobs;
   mcp_server_icons: McpServerIcons;
@@ -2201,18 +2228,19 @@ export interface DB {
   oauth_clients: OauthClients;
   oauth_consent_requests: OauthConsentRequests;
   oauth_refresh_tokens: OauthRefreshTokens;
+  oidc_config: OidcConfig;
   oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;
   organization_accounts: OrganizationAccounts;
   pending_oidc_signin: PendingOidcSignin;
+  person_photos: PersonPhotos;
+  phi_access_events: PhiAccessEvents;
   platform_audit_log: PlatformAuditLog;
   platform_settings: PlatformSettings;
   pr_pipeline_events: PrPipelineEvents;
   pr_subscriptions: PrSubscriptions;
   prompt_libraries: PromptLibraries;
   prompts: Prompts;
-  person_photos: PersonPhotos;
-  phi_access_events: PhiAccessEvents;
   provider_grants: ProviderGrants;
   provider_refresh_locks: ProviderRefreshLocks;
   push_subscriptions: PushSubscriptions;
@@ -2220,29 +2248,28 @@ export interface DB {
   resource_key_grants: ResourceKeyGrants;
   resource_keys: ResourceKeys;
   salesforce_admin_change_requests: SalesforceAdminChangeRequests;
+  sandbox_archives: SandboxArchives;
+  sandbox_assignments: SandboxAssignments;
   sandbox_crawl_pages: SandboxCrawlPages;
   sandbox_crawl_recipes: SandboxCrawlRecipes;
   sandbox_crawls: SandboxCrawls;
   sandbox_env_secrets: SandboxEnvSecrets;
   sandbox_files: SandboxFiles;
-  sandbox_size_requests: SandboxSizeRequests;
+  sandbox_instances: SandboxInstances;
   sandbox_secrets: SandboxSecrets;
   sandbox_services: SandboxServices;
+  sandbox_size_requests: SandboxSizeRequests;
   sandbox_workspaces: SandboxWorkspaces;
-  sandbox_instances: SandboxInstances;
-  sandbox_assignments: SandboxAssignments;
   sandboxes: Sandboxes;
-  sandbox_archives: SandboxArchives;
   schedule_calendars: ScheduleCalendars;
   sessions: Sessions;
-  jira_sites: JiraSites;
-  oidc_config: OidcConfig;
   settings: Settings;
+  space_agents: SpaceAgents;
+  space_memories: SpaceMemories;
+  spaces: Spaces;
   token_limit_boosts: TokenLimitBoosts;
   token_limit_exemptions: TokenLimitExemptions;
   tool_calls: ToolCalls;
-  image_usage: ImageUsage;
-  document_usage: DocumentUsage;
   upload_parts: UploadParts;
   upload_slots: UploadSlots;
   uploads: Uploads;

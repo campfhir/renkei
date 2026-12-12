@@ -55,14 +55,14 @@ export function parseChatToolPermissionPrefs(stored: unknown): ChatToolPermissio
 
 /**
  * The person's lists are kept per kind of chat session: an ordinary chat,
- * a chat project's chat, a code project's chat (tool-decision.ts). An
+ * a chat space's chat, a code space's chat (tool-decision.ts). An
  * agent keeps its own allowed actions instead.
  */
-export const CHAT_SESSION_KINDS = ['chat', 'project', 'code'] as const;
+export const CHAT_SESSION_KINDS = ['chat', 'space', 'code'] as const;
 export type ChatSessionKind = (typeof CHAT_SESSION_KINDS)[number];
 
 export function isChatSessionKind(value: unknown): value is ChatSessionKind {
-  return value === 'chat' || value === 'project' || value === 'code';
+  return value === 'chat' || value === 'space' || value === 'code';
 }
 
 export type ChatToolPermissionDoc = Record<ChatSessionKind, ChatToolPermissionPrefs>;
@@ -81,7 +81,7 @@ export function parseChatToolPermissionDoc(stored: unknown): ChatToolPermissionD
     parseChatToolPermissionPrefs(
       record === null ? null : legacy ? record : Reflect.get(record, kind)
     );
-  return { chat: of('chat'), project: of('project'), code: of('code') };
+  return { chat: of('chat'), space: of('space'), code: of('code') };
 }
 
 /** What the person decided for one tool. */

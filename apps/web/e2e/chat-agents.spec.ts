@@ -10,7 +10,7 @@
  * offers a bot that is not in it, the person says yes, and it joins; a
  * bot hands part of its task to another bot in the chat, for the person
  * or for itself (then it waits for the answer); the header's
- * "In this chat" dialog adds and removes a bot; a project's Team panel
+ * "In this chat" dialog adds and removes a bot; a space's Team panel
  * adds and removes one; a bot that needs a go-ahead asks for it on a card
  * in the thread, and Approve there lets it finish; and a phone-width pass
  * over the message.
@@ -18,7 +18,7 @@
  * What the picker offers and in what order, what the chip and card say in
  * each state, who counts as in the chat, and the team's rules are the
  * model tests' (agent-mention.model.test.ts, agent-ask-card.model.test.ts,
- * chat-members.model.test.ts, project-team.model.test.ts); who a bot may
+ * chat-members.model.test.ts, space-team.model.test.ts); who a bot may
  * hand work to is worker-agents' teammates.test.ts.
  */
 
@@ -35,8 +35,8 @@ import { reviewShot } from './support/screens';
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-const shot = (projectName: string, name: string) =>
-  path.join(import.meta.dirname, '..', 'test-results', 'screens', projectName, name);
+const shot = (spaceName: string, name: string) =>
+  path.join(import.meta.dirname, '..', 'test-results', 'screens', spaceName, name);
 
 test('@-mentioning a bot hands it the task, and its reply lands on the card @smoke', async ({
   page,
@@ -298,7 +298,7 @@ test('a bot that asks a teammate for an answer waits for it, then replies with i
   }
 });
 
-test('a project’s Team panel adds one of your bots and takes it off again', async ({
+test('a space’s Team panel adds one of your bots and takes it off again', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -309,34 +309,34 @@ test('a project’s Team panel adds one of your bots and takes it off again', as
     instructions: 'Answer billing questions.',
   });
   try {
-    const project = await page.request.post('/api/chat/projects', {
+    const space = await page.request.post('/api/spaces', {
       data: { name: `Billing cleanup ${tag}` },
     });
-    expect(project.status(), await project.text()).toBe(201);
-    const { projectId } = await project.json();
-    await page.goto(`/chat/projects/${projectId}?tab=settings`);
+    expect(space.status(), await space.text()).toBe(201);
+    const { spaceId } = await space.json();
+    await page.goto(`/spaces/${spaceId}?tab=settings`);
 
-    const team = page.getByRole('main').locator('[data-project-team]');
-    await expect(team.getByText('Add the bots that work on this project')).toBeVisible();
+    const team = page.getByRole('main').locator('[data-space-team]');
+    await expect(team.getByText('Add the bots that work on this space')).toBeVisible();
     await team.getByRole('button', { name: 'Add a bot' }).click();
     const added = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
-        response.url().endsWith(`/api/chat/projects/${projectId}/agents`)
+        response.url().endsWith(`/api/spaces/${spaceId}/agents`)
     );
     await team.getByRole('button', { name: `Add ${agentName} to the team` }).click();
     expect((await added).status()).toBe(201);
-    const members = team.getByRole('list', { name: 'Bots on this project' });
+    const members = team.getByRole('list', { name: 'Bots on this space' });
     await expect(members.getByText(agentName)).toBeVisible();
     await expect(members.getByText('Your bot', { exact: true })).toBeVisible();
 
-    // It survives a reload: the team is the project's.
+    // It survives a reload: the team is the space's.
     await page.reload();
     await expect(members.getByText(agentName)).toBeVisible();
 
     await team.getByRole('button', { name: `Take ${agentName} off the team` }).click();
     await expect(members).toHaveCount(0);
-    await expect(team.getByText('Add the bots that work on this project')).toBeVisible();
+    await expect(team.getByText('Add the bots that work on this space')).toBeVisible();
   } finally {
     await page.request.delete(`/api/agents/${agentId}`);
   }

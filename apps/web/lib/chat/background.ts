@@ -84,7 +84,7 @@ export async function chatBackground(
 
 /** The pull requests the chat is watching, by number. */
 async function chatWatches(chatId: string): Promise<BackgroundWatchView[]> {
-  const subscriptions = await getDataStore().codeProjects.listChatPrSubscriptions(chatId);
+  const subscriptions = await getDataStore().codeSpaces.listChatPrSubscriptions(chatId);
   return subscriptions.map((subscription) => ({
     id: subscription.id,
     prNumber: subscription.prNumber,

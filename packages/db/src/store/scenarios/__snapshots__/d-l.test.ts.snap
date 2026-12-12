@@ -1619,7 +1619,7 @@ exports[`scenarios: d-l fileTransfers.create: queued at nothing sent; a reused i
     "createdAt": null,
     "destination": {
       "path": "notes.txt",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "notes.txt",
@@ -1644,7 +1644,7 @@ exports[`scenarios: d-l fileTransfers.get: whole record, sizes past 32 bits as n
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -1666,7 +1666,7 @@ exports[`scenarios: d-l fileTransfers.get: whole record, sizes past 32 bits as n
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -1688,7 +1688,7 @@ exports[`scenarios: d-l fileTransfers.get: whole record, sizes past 32 bits as n
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -1758,7 +1758,7 @@ exports[`scenarios: d-l fileTransfers.progress: a queued or running one moves on
       },
       "destination": {
         "path": "data/scan.tiff",
-        "projectId": "00000000-0000-4000-8000-000000000060",
+        "spaceId": "00000000-0000-4000-8000-000000000060",
       },
       "destinationKind": "workspace",
       "filename": "scan.tiff",
@@ -1778,7 +1778,7 @@ exports[`scenarios: d-l fileTransfers.progress: a queued or running one moves on
       },
       "destination": {
         "path": "data/scan.tiff",
-        "projectId": "00000000-0000-4000-8000-000000000060",
+        "spaceId": "00000000-0000-4000-8000-000000000060",
       },
       "destinationKind": "workspace",
       "filename": "scan.tiff",
@@ -1798,7 +1798,7 @@ exports[`scenarios: d-l fileTransfers.progress: a queued or running one moves on
       },
       "destination": {
         "path": "data/scan.tiff",
-        "projectId": "00000000-0000-4000-8000-000000000060",
+        "spaceId": "00000000-0000-4000-8000-000000000060",
       },
       "destinationKind": "workspace",
       "filename": "scan.tiff",
@@ -1818,7 +1818,7 @@ exports[`scenarios: d-l fileTransfers.progress: a queued or running one moves on
       },
       "destination": {
         "path": "data/scan.tiff",
-        "projectId": "00000000-0000-4000-8000-000000000060",
+        "spaceId": "00000000-0000-4000-8000-000000000060",
       },
       "destinationKind": "workspace",
       "filename": "scan.tiff",
@@ -1877,7 +1877,7 @@ exports[`scenarios: d-l fileTransfers.transition: from a named state only; an en
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -1897,7 +1897,7 @@ exports[`scenarios: d-l fileTransfers.transition: from a named state only; an en
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -1919,7 +1919,7 @@ exports[`scenarios: d-l fileTransfers.transition: from a named state only; an en
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -1939,7 +1939,7 @@ exports[`scenarios: d-l fileTransfers.transition: from a named state only; an en
     },
     "destination": {
       "path": "data/scan.tiff",
-      "projectId": "00000000-0000-4000-8000-000000000060",
+      "spaceId": "00000000-0000-4000-8000-000000000060",
     },
     "destinationKind": "workspace",
     "filename": "scan.tiff",
@@ -4455,37 +4455,6 @@ exports[`scenarios: d-l legacyEnvelopes.credentials: rows not yet under their ow
 ]
 `;
 
-exports[`scenarios: d-l legacyEnvelopes.projectMemories: one project's memories not yet moved, by id 1`] = `
-[
-  [
-    {
-      "content": "renc1:m1",
-      "id": "00000000-0000-4000-8000-190000000051",
-    },
-    {
-      "content": "renc1:m2",
-      "id": "00000000-0000-4000-8000-190000000052",
-    },
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: d-l legacyEnvelopes.projects: every project by id 1`] = `
-[
-  {
-    "id": "00000000-0000-4000-8000-190000000005",
-    "instructions": "renc1:i",
-    "ownerSubject": "ann",
-  },
-  {
-    "id": "00000000-0000-4000-8000-190000000006",
-    "instructions": null,
-    "ownerSubject": "bob",
-  },
-]
-`;
-
 exports[`scenarios: d-l legacyEnvelopes.providerGrants: owned grants with either token not moved, by provider then account 1`] = `
 [
   {
@@ -4576,6 +4545,37 @@ exports[`scenarios: d-l legacyEnvelopes.reseal: each kind of row rewritten, only
       "subject": "ann",
     },
   ],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.spaceMemories: one space's memories not yet moved, by id 1`] = `
+[
+  [
+    {
+      "content": "renc1:m1",
+      "id": "00000000-0000-4000-8000-190000000051",
+    },
+    {
+      "content": "renc1:m2",
+      "id": "00000000-0000-4000-8000-190000000052",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: d-l legacyEnvelopes.spaces: every space by id 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-190000000005",
+    "instructions": "renc1:i",
+    "ownerSubject": "ann",
+  },
+  {
+    "id": "00000000-0000-4000-8000-190000000006",
+    "instructions": null,
+    "ownerSubject": "bob",
+  },
 ]
 `;
 
@@ -4712,7 +4712,7 @@ exports[`scenarios: d-l llmModels.delete: deletes once 1`] = `
 ]
 `;
 
-exports[`scenarios: d-l llmModels.delete: projects, chats and agents on it move to the replacement, or to no model without one 1`] = `
+exports[`scenarios: d-l llmModels.delete: spaces, chats and agents on it move to the replacement, or to no model without one 1`] = `
 [
   true,
   [
@@ -4959,31 +4959,31 @@ exports[`scenarios: d-l llmModels.update: replaces fields, moves the default, re
 ]
 `;
 
-exports[`scenarios: d-l llmModels.usedBy: each owner with their projects, chats and agents on it, by subject; nobody for an unused one 1`] = `
+exports[`scenarios: d-l llmModels.usedBy: each owner with their spaces, chats and agents on it, by subject; nobody for an unused one 1`] = `
 [
   [
     {
       "agents": 1,
       "chats": 2,
-      "projects": 1,
+      "spaces": 1,
       "subject": "ann",
     },
     {
       "agents": 1,
       "chats": 0,
-      "projects": 0,
+      "spaces": 0,
       "subject": "bob",
     },
     {
       "agents": 0,
       "chats": 1,
-      "projects": 0,
+      "spaces": 0,
       "subject": "cat",
     },
     {
       "agents": 0,
       "chats": 0,
-      "projects": 1,
+      "spaces": 1,
       "subject": "eve",
     },
   ],
@@ -4991,7 +4991,7 @@ exports[`scenarios: d-l llmModels.usedBy: each owner with their projects, chats 
     {
       "agents": 1,
       "chats": 0,
-      "projects": 0,
+      "spaces": 0,
       "subject": "dan",
     },
   ],

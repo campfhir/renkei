@@ -14,7 +14,7 @@ const GB = 1_073_741_824;
 function request(id: string, status: ListedRequest['status'], extra: Partial<ListedRequest> = {}) {
   return {
     id,
-    projectName: `Project ${id}`,
+    spaceName: `Space ${id}`,
     requestedBytes: 24 * GB,
     status,
     decisionNote: null,
@@ -43,12 +43,12 @@ describe('the checkout size requests list', () => {
 
   it('a decided request says its size and outcome, with the admin’s note if there was one', () => {
     expect(
-      decidedLine(request('a', 'approved', { projectName: 'Monorepo', requestedBytes: 20 * GB }))
+      decidedLine(request('a', 'approved', { spaceName: 'Monorepo', requestedBytes: 20 * GB }))
     ).toBe('Monorepo — 20 GB approved');
     expect(
       decidedLine(
         request('b', 'denied', {
-          projectName: 'Monorepo',
+          spaceName: 'Monorepo',
           requestedBytes: 40 * GB,
           decisionNote: 'Prune first',
         })

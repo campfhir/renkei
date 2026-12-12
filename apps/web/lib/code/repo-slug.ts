@@ -2,7 +2,7 @@
  * A Bitbucket repository slug from the name someone types when creating a
  * new repository — lowercase ASCII, the character class the URL segment
  * (and connector-sandbox's REPO_FULL_NAME_PATTERN) accepts. Pure and
- * dependency-free so both the new-project form (client) and the create
+ * dependency-free so both the new-space form (client) and the create
  * route (server) can share it.
  */
 const SLUG_MAX_CHARS = 62;

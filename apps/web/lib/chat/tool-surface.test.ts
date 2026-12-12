@@ -1,11 +1,11 @@
 import { partitionChatTools, previewRouting, readOnlyToolNames } from './tool-surface';
 import {
   AUTO_DIRECT_CONNECTORS,
-  CODE_PROJECT_CONNECTORS,
-  CODE_PROJECT_DEFAULT_CONNECTORS,
+  CODE_SPACE_CONNECTORS,
+  CODE_SPACE_DEFAULT_CONNECTORS,
   effectiveToolConfig,
   parseToolConfig,
-  projectToolConfig,
+  spaceToolConfig,
   withRequiredConnectors,
 } from './tool-config';
 import type { ToolDescriptor } from '@/lib/mcp-tools/tool-catalog';
@@ -167,7 +167,7 @@ describe('previewRouting', () => {
 
   it('keeps the plain tools of a direct connector, and drops their previews instead', () => {
     const { hidden, previewOnly } = previewRouting(catalog, new Set(AUTO_DIRECT_CONNECTORS));
-    // Auto mode in a code project: the repository's host and the wiki act
+    // Auto mode in a code space: the repository's host and the wiki act
     // unasked; mail is not code development, so it is still previewed.
     expect([...hidden].sort()).toEqual([
       'bitbucket_create_pull_request_preview',
@@ -251,7 +251,7 @@ describe('tool config', () => {
     expect(parseToolConfig('not json')).toBeNull();
   });
 
-  it('prefers the chat, then the project, then the core set', () => {
+  it('prefers the chat, then the space, then the core set', () => {
     expect(effectiveToolConfig({ connectors: ['a'] }, { connectors: ['b'] })).toEqual({
       connectors: ['a'],
     });
@@ -261,19 +261,19 @@ describe('tool config', () => {
     });
   });
 
-  it('gives a code project’s chat the code default when no default of its own kind is saved', () => {
+  it('gives a code space’s chat the code default when no default of its own kind is saved', () => {
     const personal = { connectors: ['webex'] };
     expect(effectiveToolConfig(null, null, personal)).toEqual(personal);
     // The caller passes the code-kind default; none saved falls to the built-in.
     expect(effectiveToolConfig(null, null, null, 'code')).toEqual({
-      connectors: [...CODE_PROJECT_DEFAULT_CONNECTORS],
+      connectors: [...CODE_SPACE_DEFAULT_CONNECTORS],
     });
     expect(effectiveToolConfig(null, null, personal, 'code')).toEqual(personal);
-    expect(CODE_PROJECT_DEFAULT_CONNECTORS).toEqual([...CODE_PROJECT_DEFAULT_CONNECTORS].sort());
-    expect(CODE_PROJECT_DEFAULT_CONNECTORS).toContain('atlassian-bitbucket');
-    expect(CODE_PROJECT_DEFAULT_CONNECTORS).toContain('jira');
-    expect(CODE_PROJECT_DEFAULT_CONNECTORS).not.toContain('agents');
-    // The chat's and the project's own choice still win.
+    expect(CODE_SPACE_DEFAULT_CONNECTORS).toEqual([...CODE_SPACE_DEFAULT_CONNECTORS].sort());
+    expect(CODE_SPACE_DEFAULT_CONNECTORS).toContain('atlassian-bitbucket');
+    expect(CODE_SPACE_DEFAULT_CONNECTORS).toContain('jira');
+    expect(CODE_SPACE_DEFAULT_CONNECTORS).not.toContain('agents');
+    // The chat's and the space's own choice still win.
     expect(effectiveToolConfig(null, { connectors: ['b'] }, personal, 'code')).toEqual({
       connectors: ['b'],
     });
@@ -299,31 +299,31 @@ describe('withRequiredConnectors', () => {
   });
 });
 
-describe('projectToolConfig', () => {
-  it('always carries Bitbucket and GitHub in a code project, whatever the chat chose', () => {
-    expect(CODE_PROJECT_CONNECTORS).toContain('atlassian-bitbucket');
-    expect(CODE_PROJECT_CONNECTORS).toContain('github');
+describe('spaceToolConfig', () => {
+  it('always carries Bitbucket and GitHub in a code space, whatever the chat chose', () => {
+    expect(CODE_SPACE_CONNECTORS).toContain('atlassian-bitbucket');
+    expect(CODE_SPACE_CONNECTORS).toContain('github');
     // The code default, when nothing was chosen — both already in it.
     expect(
-      projectToolConfig(effectiveToolConfig(null, null, null, 'code'), 'code').connectors
-    ).toEqual([...CODE_PROJECT_DEFAULT_CONNECTORS]);
+      spaceToolConfig(effectiveToolConfig(null, null, null, 'code'), 'code').connectors
+    ).toEqual([...CODE_SPACE_DEFAULT_CONNECTORS]);
     // A chat that chose without them still gets them.
-    expect(projectToolConfig({ connectors: ['jira'] }, 'code').connectors).toEqual([
+    expect(spaceToolConfig({ connectors: ['jira'] }, 'code').connectors).toEqual([
       'atlassian-bitbucket',
       'github',
       'jira',
     ]);
     // A chat that turned everything off still gets them.
-    expect(projectToolConfig({ connectors: [] }, 'code').connectors).toEqual([
+    expect(spaceToolConfig({ connectors: [] }, 'code').connectors).toEqual([
       'atlassian-bitbucket',
       'github',
     ]);
   });
 
-  it('leaves a chat project, or no project, alone', () => {
+  it('leaves a chat space, or no space, alone', () => {
     const chosen = { connectors: ['jira'] };
-    expect(projectToolConfig(chosen, 'chat')).toBe(chosen);
-    expect(projectToolConfig(chosen, null)).toBe(chosen);
-    expect(projectToolConfig(chosen, undefined)).toBe(chosen);
+    expect(spaceToolConfig(chosen, 'chat')).toBe(chosen);
+    expect(spaceToolConfig(chosen, null)).toBe(chosen);
+    expect(spaceToolConfig(chosen, undefined)).toBe(chosen);
   });
 });

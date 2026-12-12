@@ -19,7 +19,7 @@ import { asRecord } from '@renkei/guards';
 import { raiseChange, settleHealth } from './deployment-changes';
 import { issueHealthToken, recordCheckIn } from './health';
 
-const PROJECT = '00000000-0000-4000-8000-0000000000c1';
+const SPACE = '00000000-0000-4000-8000-0000000000c1';
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
@@ -36,7 +36,7 @@ const queued = () =>
     return [payload.previous, payload.state];
   });
 const record = async () => {
-  const [found] = await getDataStore().ciHealth.listForProject(PROJECT);
+  const [found] = await getDataStore().ciHealth.listForSpace(SPACE);
   if (!found) throw new Error('no check-ins row');
   return found;
 };
@@ -44,13 +44,13 @@ const record = async () => {
 const db = useTestDataStore();
 
 beforeEach(async () => {
-  // A project's check-ins belong to its row, which the database requires.
+  // A space's check-ins belong to its row, which the database requires.
   await db.seed({
-    chat_projects: [{ id: PROJECT, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
+    spaces: [{ id: SPACE, owner_subject: 'auth0|ada', name: 'Billing', kind: 'code' }],
   });
   enqueue.mockReset();
   enqueue.mockResolvedValue({ ok: true, val: 'id' });
-  token = (await issueHealthToken(PROJECT, 'production', 'auth0|ada', new Date(AT - MINUTE))).token;
+  token = (await issueHealthToken(SPACE, 'production', 'auth0|ada', new Date(AT - MINUTE))).token;
 });
 
 describe('a check-in', () => {
@@ -77,10 +77,10 @@ describe('a check-in', () => {
     expect(enqueue).toHaveBeenCalledWith({
       source: 'deployments',
       type: 'health.changed',
-      orderingKey: `deployments/${PROJECT}/production`,
+      orderingKey: `deployments/${SPACE}/production`,
       payload: {
         kind: 'health',
-        projectId: PROJECT,
+        spaceId: SPACE,
         environment: 'production',
         state: 'degraded',
         previous: null,
@@ -147,7 +147,7 @@ describe('raising', () => {
   it('answers whether the change was queued, and never throws', async () => {
     const change = {
       kind: 'deployment' as const,
-      projectId: PROJECT,
+      spaceId: SPACE,
       environment: 'production',
       status: 'failed' as const,
       deploymentId: 'd1',

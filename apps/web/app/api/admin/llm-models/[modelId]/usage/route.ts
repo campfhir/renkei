@@ -1,7 +1,7 @@
 /**
  * Who a model's removal would touch — operator-only. The roster asks this
  * before it removes a model, to offer a replacement for the people who
- * prefer it or whose projects, chats and agents are set to it. Counts,
+ * prefer it or whose spaces, chats and agents are set to it. Counts,
  * and the names of at most three of them: a model can have hundreds of
  * people on it, and the dialog needs to say who only when it is a few.
  */
@@ -43,7 +43,7 @@ export async function GET(
     names: named.flatMap((subject) => nameOf.get(subject) || []),
     preferences: sum((person) => (person.preference ? 1 : 0)),
     codePreferences: sum((person) => (person.codePreference ? 1 : 0)),
-    projects: sum((person) => person.projects),
+    spaces: sum((person) => person.spaces),
     chats: sum((person) => person.chats),
     agents: sum((person) => person.agents),
   });

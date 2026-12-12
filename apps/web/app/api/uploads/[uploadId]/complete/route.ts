@@ -1,7 +1,7 @@
 /**
  * Complete an upload in parts: with every part in, the file appears in
  * the store whole and becomes an artifact, answered as the one-shot
- * upload answers (`attachment`, and `attached` for a project).
+ * upload answers (`attachment`, and `attached` for a space).
  */
 
 import type { NextRequest } from 'next/server';

@@ -1,7 +1,7 @@
 /**
  * The chat composer's state (composer.tsx): the text in the box, the files
  * staged for the message (uploading, uploaded, being OCR'd), the two
- * questions a choice of files can raise — where they go, in a project, and
+ * questions a choice of files can raise — where they go, in a space, and
  * whether a mass upload is wanted — the dictation microphone, and the
  * small dialogs it opens (the prompt picker, the attachment list, the
  * queue).
@@ -42,8 +42,8 @@ export const UPLOAD_CONCURRENCY = 4;
 /** Files OCR'd per request; the server takes at most this many. */
 export const OCR_BATCH = 12;
 
-/** In a project, where a dropped file goes: kept as a project artifact, or this message only. */
-export type DropDestination = 'project' | 'message';
+/** In a space, where a dropped file goes: kept as a space artifact, or this message only. */
+export type DropDestination = 'space' | 'message';
 
 /** The least a staged file needs for the composer to talk about it. */
 export interface NamedFile {
@@ -63,12 +63,12 @@ export interface ComposerState<F extends NamedFile = NamedFile> {
   uploadError: string | null;
   /** A mass upload waiting on the person's OK. */
   pendingBatch: F[] | null;
-  /** Whether the held mass upload keeps its files as project artifacts. */
+  /** Whether the held mass upload keeps its files as space artifacts. */
   keepChoice: boolean;
-  /** In a project: files waiting for the person to say where they go. */
+  /** In a space: files waiting for the person to say where they go. */
   pendingDrop: F[] | null;
   dropChoice: DropDestination;
-  /** The destination this browser remembers for the project; the switch shows it, on until there is one. */
+  /** The destination this browser remembers for the space; the switch shows it, on until there is one. */
   remembered: DropDestination | null;
   /** Send was pressed while files were still being placed: send once they have uploaded. */
   sendWhenUploaded: boolean;
@@ -103,7 +103,7 @@ export function initialComposer<F extends NamedFile = NamedFile>(
     pendingBatch: null,
     keepChoice: false,
     pendingDrop: null,
-    dropChoice: 'project',
+    dropChoice: 'space',
     remembered: null,
     sendWhenUploaded: false,
     listOpen: false,
@@ -129,11 +129,11 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   | { type: 'destinationAsked'; files: F[] }
   | { type: 'batchHeld'; files: F[]; keep: boolean }
   | { type: 'uploadStarted'; files: F[]; keep: boolean }
-  // The project question.
+  // The space question.
   | { type: 'rememberedLoaded'; choice: DropDestination | null }
   | { type: 'dropChoiceChanged'; choice: DropDestination }
-  /** The person answered (Add, or Send): in a project the answer is remembered. */
-  | { type: 'dropConfirmed'; inProject: boolean }
+  /** The person answered (Add, or Send): in a space the answer is remembered. */
+  | { type: 'dropConfirmed'; inSpace: boolean }
   | { type: 'dropCancelled' }
   /** The switch was pressed: uploads go to the other place from now on. */
   | { type: 'dropSwitched' }
@@ -153,7 +153,7 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
       results: { id: string; extractStatus: string }[];
     }
   | { type: 'attachmentRemoved'; id: string }
-  /** Send was pressed while the project question was open: answer it, then send. */
+  /** Send was pressed while the space question was open: answer it, then send. */
   | { type: 'sendQueuedBehindUploads' }
   /** The send that waited on the uploads has gone. */
   | { type: 'sendAfterUploadTaken' }
@@ -220,10 +220,10 @@ export function composerReducer<F extends NamedFile>(
     case 'submitted':
       return withAttachments({ ...state, text: '' }, []);
     case 'destinationAsked':
-      // Each new question starts on "keep it in the project".
+      // Each new question starts on "keep it in the space".
       return {
         ...state,
-        dropChoice: 'project',
+        dropChoice: 'space',
         pendingDrop: [...(state.pendingDrop ?? []), ...action.files],
       };
     case 'batchHeld':
@@ -249,7 +249,7 @@ export function composerReducer<F extends NamedFile>(
       return {
         ...state,
         pendingDrop: null,
-        remembered: action.inProject ? state.dropChoice : state.remembered,
+        remembered: action.inSpace ? state.dropChoice : state.remembered,
       };
     case 'dropCancelled':
       return { ...state, pendingDrop: null, sendWhenUploaded: false };
@@ -360,7 +360,7 @@ export function composerReducer<F extends NamedFile>(
 }
 
 /**
- * Where a choice of files goes. In a project whose destination this
+ * Where a choice of files goes. In a space whose destination this
  * browser does not remember, files that were dropped or pasted ask first;
  * files picked through the paperclip do not, since its menu holds the
  * switch: they go where the switch points. Otherwise past the
@@ -372,7 +372,7 @@ export function filesChosen<F extends NamedFile>(
   state: ComposerState<F>,
   files: F[],
   context: {
-    inProject: boolean;
+    inSpace: boolean;
     remembered: DropDestination | null;
     threshold: number;
     /** Chosen in the file picker (the paperclip), not dropped or pasted. */
@@ -380,18 +380,18 @@ export function filesChosen<F extends NamedFile>(
   }
 ): ComposerAction<F> | null {
   if (files.length === 0) return null;
-  if (context.inProject && context.remembered === null && !context.picked) {
+  if (context.inSpace && context.remembered === null && !context.picked) {
     return { type: 'destinationAsked', files };
   }
   return proceedWith(
     state,
     files,
-    context.inProject && switchDestination(context.remembered) === 'project',
+    context.inSpace && switchDestination(context.remembered) === 'space',
     context.threshold
   );
 }
 
-/** The files the project question was answered for, and where they go: a mass upload still asks. */
+/** The files the space question was answered for, and where they go: a mass upload still asks. */
 export function proceedWith<F extends NamedFile>(
   state: ComposerState<F>,
   files: F[],
@@ -423,7 +423,7 @@ export function hasDraft(state: ComposerState): boolean {
 
 /**
  * What Send does right now: nothing (disabled, an empty box, a file still
- * uploading); answer the open project question and send once the files
+ * uploading); answer the open space question and send once the files
  * are up; or hand the trimmed text and the staged files to the caller —
  * who queues it while a reply runs.
  */
@@ -441,7 +441,7 @@ export function sendStep(state: ComposerState, disabled: boolean, blocked = fals
 }
 
 /**
- * The send that waited on the files may go: the project question answered,
+ * The send that waited on the files may go: the space question answered,
  * the mass upload's own warning answered, every upload finished.
  */
 export function readyToSendAfterUpload(state: ComposerState): boolean {
@@ -533,29 +533,29 @@ export function batchWarning(
   };
 }
 
-/** The project question's heading: the file by name, or how many. */
+/** The space question's heading: the file by name, or how many. */
 export function dropQuestion(files: NamedFile[]): string {
   return `Where should ${files.length === 1 ? files[0].name : `these ${files.length} files`} go?`;
 }
 
 export function otherDestination(destination: DropDestination): DropDestination {
-  return destination === 'project' ? 'message' : 'project';
+  return destination === 'space' ? 'message' : 'space';
 }
 
 /**
  * Where the switch points: the remembered destination, and until there is
- * one the project's artifacts, the answer the question starts on too.
+ * one the space's artifacts, the answer the question starts on too.
  */
 export function switchDestination(remembered: DropDestination | null): DropDestination {
-  return remembered ?? 'project';
+  return remembered ?? 'space';
 }
 
 /**
- * The destination as a switch: on keeps uploads in the project's
+ * The destination as a switch: on keeps uploads in the space's
  * artifacts, off attaches them to the message only.
  */
 export function dropSwitch(remembered: DropDestination | null): { on: boolean; name: string } {
-  return { on: switchDestination(remembered) === 'project', name: 'Keep uploads in artifacts' };
+  return { on: switchDestination(remembered) === 'space', name: 'Keep uploads in artifacts' };
 }
 
 /** The uploaded files still waiting on OCR, by id. */

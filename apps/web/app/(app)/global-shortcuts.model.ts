@@ -45,10 +45,10 @@ export function recentChats(chats: readonly ChatListItem[]): ChatListItem[] {
     .slice(0, SWITCHER_LIMIT);
 }
 
-/** The mark a chat is listed with: a code project's, a chat project's, or a plain chat's. */
-export function chatIcon(chat: Pick<ChatListItem, 'projectKind' | 'projectId'>) {
-  if (chat.projectKind === 'code') return 'code' as const;
-  return chat.projectId ? ('pages' as const) : ('chat' as const);
+/** The mark a chat is listed with: a code space's, a chat space's, or a plain chat's. */
+export function chatIcon(chat: Pick<ChatListItem, 'spaceKind' | 'spaceId'>) {
+  if (chat.spaceKind === 'code') return 'code' as const;
+  return chat.spaceId ? ('planet' as const) : ('chat' as const);
 }
 
 // ── Keys ────────────────────────────────────────────────────────────────

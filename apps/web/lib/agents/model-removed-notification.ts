@@ -1,7 +1,7 @@
 /**
  * The "your model changed" note — written when an administrator removes a
  * model from the organization while it was a person's preferred chat model
- * or code project model, or their projects, chats or agents were set to it. Each person it touched is told what was removed and what theirs run
+ * or code space model, or their spaces, chats or agents were set to it. Each person it touched is told what was removed and what theirs run
  * on now: the replacement the administrator picked, or the organization's
  * default when none was.
  *
@@ -24,7 +24,7 @@ export const MODEL_REMOVED_KIND = 'model_removed';
 export interface ModelRemovedUse extends LlmModelUse {
   /** It was their preferred chat model. */
   preference: boolean;
-  /** It was their preferred code project model. */
+  /** It was their preferred code space model. */
   codePreference: boolean;
 }
 
@@ -44,14 +44,14 @@ export function modelRemovedHeadline(input: {
   replacementLabel: string | null;
   preference: boolean;
   codePreference: boolean;
-  projects: number;
+  spaces: number;
   chats: number;
   agents: number;
 }): string {
   const touched = [
     input.preference ? 'your preferred chat model' : null,
-    input.codePreference ? 'your preferred code project model' : null,
-    input.projects > 0 ? count(input.projects, 'project') : null,
+    input.codePreference ? 'your preferred code space model' : null,
+    input.spaces > 0 ? count(input.spaces, 'space') : null,
     input.chats > 0 ? count(input.chats, 'chat') : null,
     input.agents > 0 ? count(input.agents, 'bot') : null,
   ].filter((part) => part !== null);
@@ -62,9 +62,9 @@ export function modelRemovedHeadline(input: {
 }
 
 /**
- * Everyone a model's removal touches, by subject: the owners of projects,
+ * Everyone a model's removal touches, by subject: the owners of spaces,
  * chats and agents set to it, and the people who prefer it for new chats
- * or for their code projects.
+ * or for their code spaces.
  */
 export function modelRemovedUses(
   uses: readonly LlmModelUse[],
@@ -77,7 +77,7 @@ export function modelRemovedUses(
   const person = (subject: string): ModelRemovedUse =>
     people.get(subject) ?? {
       subject,
-      projects: 0,
+      spaces: 0,
       chats: 0,
       agents: 0,
       preference: false,

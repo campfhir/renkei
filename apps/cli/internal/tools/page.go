@@ -13,10 +13,10 @@ import (
 	"unicode/utf8"
 )
 
-// The project page's Files tab reads and writes the folder through these
+// The space page's Files tab reads and writes the folder through these
 // (apps/web/lib/code/local/files.ts): they answer JSON for the page, not
 // text for a model, and unlike the model's tools they keep to the
-// project folder — the page shows the project, nothing around it.
+// space folder — the page shows the space, nothing around it.
 
 // pageReadMax is the largest file the page is sent to show and edit.
 const pageReadMax = 1 << 20
@@ -81,7 +81,7 @@ func digest(content []byte) string {
 func pageList(root string, in Input) Answer {
 	at, ok := inside(root, in.str("path"))
 	if !ok {
-		return refuse(pageRefusal{Error: "Only the project's own folders are listed."})
+		return refuse(pageRefusal{Error: "Only the space's own folders are listed."})
 	}
 	entries, err := os.ReadDir(at.abs)
 	if err != nil {
@@ -120,7 +120,7 @@ func pageList(root string, in Input) Answer {
 func pageRead(root string, in Input) Answer {
 	at, ok := inside(root, in.str("path"))
 	if !ok || at.name == "" {
-		return refuse(pageRefusal{Error: "Only the project's own files are read."})
+		return refuse(pageRefusal{Error: "Only the space's own files are read."})
 	}
 	info, err := os.Stat(at.abs)
 	switch {
@@ -150,7 +150,7 @@ func pageRead(root string, in Input) Answer {
 func pageWrite(root string, in Input) Answer {
 	at, ok := inside(root, in.str("path"))
 	if !ok || at.name == "" {
-		return refuse(pageRefusal{Error: "Only the project's own files are written."})
+		return refuse(pageRefusal{Error: "Only the space's own files are written."})
 	}
 	content := []byte(in.str("content"))
 	if len(content) > pageReadMax {

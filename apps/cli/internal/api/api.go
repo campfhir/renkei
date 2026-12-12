@@ -52,7 +52,7 @@ func (a Answer) Why() string {
 }
 
 // Refused is a stream the server would not open, or a request it would
-// not carry out (not signed in, no such project, a reply already
+// not carry out (not signed in, no such space, a reply already
 // running). Code is the server's own word for which, when it gave one.
 type Refused struct {
 	Status int

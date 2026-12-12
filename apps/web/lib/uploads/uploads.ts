@@ -7,7 +7,7 @@
  *
  * The key is chosen at the start. A plain chat upload within the direct
  * attachment limit seals under the chat's key, as a one-shot chat upload
- * does. Everything else (a library or project upload, a kept chat
+ * does. Everything else (a library or space upload, a kept chat
  * upload, and any file over the direct limit) gets a key of its own,
  * minted at the start so the parts can seal under it.
  */
@@ -29,7 +29,7 @@ import { isShuttingDown } from '@/lib/shutdown';
 import { who } from '@/lib/log-actor';
 import { formatByteSize } from '@/lib/byte-size';
 import type { Session } from '@/lib/session';
-import { resolveChatAccess, resolveProjectAccess } from '@/lib/chat/access';
+import { resolveChatAccess, resolveSpaceAccess } from '@/lib/chat/access';
 import { jsonError } from '@/lib/chat/route-support';
 import {
   cleanContentType,
@@ -40,7 +40,7 @@ import {
   type AttachmentRow,
   type ReferenceMode,
 } from '@/lib/chat/attachments';
-import { attachUploadToProject } from '@/lib/chat/artifact-library';
+import { attachUploadToSpace } from '@/lib/chat/artifact-library';
 import { cipherAsOwner, createKey, deleteKey, wrapKeyUnder } from '@/lib/chat/chat-keys';
 import { resourceCipher, type ContentCipher } from '@/lib/chat/content-crypto';
 import { createOutboundRedactor } from '@/lib/chat/outbound-redaction';
@@ -146,7 +146,7 @@ export async function startUpload(
   const filename = cleanFilename(isString(input.filename) ? input.filename : 'file');
   const contentType = cleanContentType(isString(input.contentType) ? input.contentType : null);
   const chatId = isString(input.chatId) ? input.chatId : null;
-  const projectId = isString(input.projectId) ? input.projectId : null;
+  const spaceId = isString(input.spaceId) ? input.spaceId : null;
   const keep = input.keep === true;
   const mode: ReferenceMode = isReferenceMode(input.mode) ? input.mode : 'on_demand';
 
@@ -154,13 +154,11 @@ export async function startUpload(
   if (chatId && (!chat || chat.role !== 'owner')) {
     return refused(refuse(404, 'not-found', 'No such chat'));
   }
-  if (projectId) {
-    const access = isUuid(projectId)
-      ? await resolveProjectAccess(session.subject, projectId)
-      : null;
-    if (!access) return refused(refuse(404, 'not-found', 'No such project'));
+  if (spaceId) {
+    const access = isUuid(spaceId) ? await resolveSpaceAccess(session.subject, spaceId) : null;
+    if (!access) return refused(refuse(404, 'not-found', 'No such space'));
     if (access.role === 'viewer') {
-      return refused(refuse(403, 'read-only', 'Only editors can add files to this project.'));
+      return refused(refuse(403, 'read-only', 'Only editors can add files to this space.'));
     }
   }
 
@@ -192,7 +190,7 @@ export async function startUpload(
 
   // The chat's key for a plain chat upload small enough to be a direct
   // attachment; a key of its own for everything else.
-  const underChat = chat !== null && !keep && !projectId && sizeBytes <= directLimit;
+  const underChat = chat !== null && !keep && !spaceId && sizeBytes <= directLimit;
   let cipher: ContentCipher;
   if (underChat) {
     cipher = chat.cipher;
@@ -215,8 +213,8 @@ export async function startUpload(
     ownerSubject: session.subject,
     artifactId,
     chatId: chat?.chat.id ?? null,
-    projectId,
-    mode: projectId ? mode : null,
+    spaceId,
+    mode: spaceId ? mode : null,
     keyKind: underChat ? 'chat' : 'artifact',
     blobKey: blobKey.val,
     filename,
@@ -233,7 +231,7 @@ export async function startUpload(
     uploadId: id,
     artifactId,
     chatId: chat?.chat.id ?? null,
-    projectId,
+    spaceId,
     filename,
     size: formatByteSize(sizeBytes),
     sizeBytes,
@@ -366,7 +364,7 @@ export interface CompletedUpload {
  * Completes an upload: every part must be in. The blocks become the
  * blob, the artifact row is made (with its text, for a file within the
  * direct limit), and the file is wrapped under its chat and attached to
- * its project as a one-shot upload would be.
+ * its space as a one-shot upload would be.
  */
 export async function completeUpload(
   session: Uploader,
@@ -458,11 +456,11 @@ export async function completeUpload(
       { kind: 'chat', resourceId: upload.chatId }
     );
   }
-  const attached = upload.projectId
-    ? await attachUploadToProject({
+  const attached = upload.spaceId
+    ? await attachUploadToSpace({
         actorSubject: session.subject,
         artifactId: upload.artifactId,
-        projectId: upload.projectId,
+        spaceId: upload.spaceId,
         mode: isReferenceMode(upload.mode) ? upload.mode : 'on_demand',
       })
     : null;
@@ -472,7 +470,7 @@ export async function completeUpload(
     uploadId: upload.id,
     artifactId: upload.artifactId,
     chatId: upload.chatId,
-    projectId: upload.projectId,
+    spaceId: upload.spaceId,
     filename: upload.filename,
     size: formatByteSize(upload.sizeBytes),
     sizeBytes: upload.sizeBytes,

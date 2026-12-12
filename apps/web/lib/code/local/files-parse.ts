@@ -1,5 +1,5 @@
 /**
- * The shapes of a local code project's files as the CLI answers its page
+ * The shapes of a local code space's files as the CLI answers its page
  * tools (`fs_list`, `fs_read`, `fs_write`), and their parsers: plain
  * functions with no server import, read by the routes (files.ts) and by
  * the Files tab in the browser alike.

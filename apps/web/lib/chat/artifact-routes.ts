@@ -1,7 +1,7 @@
 /**
  * The artifact routes share one body each (the grant-routes.ts idiom):
  * the library, one artifact (details, rename, replace, delete or leave),
- * its shares, hand-over and copy, and a project's attachments. Every
+ * its shares, hand-over and copy, and a space's attachments. Every
  * route resolves the caller's access through artifact-access.ts and
  * answers 404 — never 403 — for what they may not see, matching the
  * structural-ownership rule everywhere else; 403 is kept for what they
@@ -17,17 +17,17 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import type { Session } from '@/lib/session';
 import { isGrantRole } from './access';
-import { isReferenceMode, listProjectArtifacts, type ReferenceMode } from './attachments';
+import { isReferenceMode, listSpaceArtifacts, type ReferenceMode } from './attachments';
 import { resolveArtifactAccess } from './artifact-access';
 import { claimArtifactOcr, ocrRefusalFor, runArtifactOcr, type OcrRefusal } from './artifact-ocr';
 import {
   ALWAYS_BUDGET_TOKENS,
   alwaysTokensOf,
   artifactImpact,
-  attachToProject,
+  attachToSpace,
   copyArtifact,
   deleteArtifact,
-  detachFromProject,
+  detachFromSpace,
   leaveArtifact,
   libraryItemFor,
   listArtifactGrants,
@@ -35,7 +35,7 @@ import {
   renameArtifact,
   replaceArtifactBytes,
   revokeArtifactShare,
-  setProjectArtifactMode,
+  setSpaceArtifactMode,
   shareArtifact,
   transferArtifact,
   type ArtifactActError,
@@ -45,7 +45,7 @@ import { parseLibraryQuery } from './artifact-library-params';
 import { queryLibrary } from './artifact-library-query';
 import { createOutboundRedactor } from './outbound-redaction';
 import { parseExpiry } from './grant-input';
-import { resolveProjectAccess } from './access';
+import { resolveSpaceAccess } from './access';
 import { chatRequestContext, jsonError, readJsonBody } from './route-support';
 import { notifyArtifactEvent } from './artifact-notifications';
 import { startCopyTransfer } from '@/lib/transfers/transfers';
@@ -58,7 +58,7 @@ interface ActFailure {
   action: string;
   session: Pick<Session, 'subject' | 'actor'>;
   artifactId: string;
-  projectId?: string;
+  spaceId?: string;
 }
 
 function actError(error: ArtifactActError, failure?: ActFailure): Response {
@@ -68,7 +68,7 @@ function actError(error: ArtifactActError, failure?: ActFailure): Response {
       ...who(failure.session),
       action: failure.action,
       artifactId: failure.artifactId,
-      ...(failure.projectId ? { projectId: failure.projectId } : {}),
+      ...(failure.spaceId ? { spaceId: failure.spaceId } : {}),
       error,
     });
   }
@@ -91,7 +91,7 @@ const ACT_ERRORS: Record<ArtifactActError, { status: number; code: string; messa
   BUDGET: {
     status: 409,
     code: 'budget',
-    message: `Keeping this file in context would exceed the project’s ${Math.round(ALWAYS_BUDGET_TOKENS / 1000)}k-token budget. Make room, or use it on demand.`,
+    message: `Keeping this file in context would exceed the space’s ${Math.round(ALWAYS_BUDGET_TOKENS / 1000)}k-token budget. Make room, or use it on demand.`,
   },
   INVALID: { status: 400, code: 'invalid', message: 'This file has no text to keep in context.' },
 };
@@ -140,7 +140,7 @@ export async function artifactDetailRoute(
   const owner = access.role === 'owner';
   return NextResponse.json({
     artifact: item,
-    access: { role: access.role, via: access.via, projectId: access.projectId },
+    access: { role: access.role, via: access.via, spaceId: access.spaceId },
     impact: owner ? await artifactImpact(access.row) : null,
     grants: owner ? await listArtifactGrants(session.subject, artifactId) : [],
   });
@@ -292,9 +292,9 @@ export async function copyRoute(request: NextRequest, artifactId: string): Promi
   const body = await readJsonBody(request);
   const settingsResult = await getOrgSettings();
   const settings = settingsResult.ok ? settingsResult.val : null;
-  const attachProjectId =
-    typeof body.attachProjectId === 'string' && isUuid(body.attachProjectId)
-      ? body.attachProjectId
+  const attachSpaceId =
+    typeof body.attachSpaceId === 'string' && isUuid(body.attachSpaceId)
+      ? body.attachSpaceId
       : null;
   const filename = typeof body.filename === 'string' && body.filename.trim() ? body.filename : null;
   const directLimit = settings?.maxAttachmentBytes ?? 20_971_520;
@@ -325,7 +325,7 @@ export async function copyRoute(request: NextRequest, artifactId: string): Promi
     actorSubject: session.subject,
     artifactId,
     filename,
-    attachProjectId,
+    attachSpaceId,
     mode: modeOf(body.mode),
     maxBytes: directLimit,
     redactor: settings ? createOutboundRedactor(settings) : null,
@@ -395,18 +395,18 @@ export async function revokeArtifactGrantRoute(
   return NextResponse.json({ ok: true });
 }
 
-/** A project's artifacts with how each is used, and the "always" budget. */
-export async function listProjectArtifactsRoute(
+/** A space's artifacts with how each is used, and the "always" budget. */
+export async function listSpaceArtifactsRoute(
   request: NextRequest,
-  projectId: string
+  spaceId: string
 ): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
-  if (!isUuid(projectId)) return jsonError(404, 'not-found', 'No such project');
-  const access = await resolveProjectAccess(session.subject, projectId);
-  if (!access) return jsonError(404, 'not-found', 'No such project');
-  const rows = await listProjectArtifacts(projectId);
+  if (!isUuid(spaceId)) return jsonError(404, 'not-found', 'No such space');
+  const access = await resolveSpaceAccess(session.subject, spaceId);
+  if (!access) return jsonError(404, 'not-found', 'No such space');
+  const rows = await listSpaceArtifacts(spaceId);
   return NextResponse.json({
     artifacts: rows.map((row) => ({
       id: row.id,
@@ -419,25 +419,25 @@ export async function listProjectArtifactsRoute(
       mode: row.mode,
       createdAt: row.createdAt.toISOString(),
     })),
-    alwaysTokens: { used: await alwaysTokensOf(projectId), budget: ALWAYS_BUDGET_TOKENS },
+    alwaysTokens: { used: await alwaysTokensOf(spaceId), budget: ALWAYS_BUDGET_TOKENS },
     role: access.role,
   });
 }
 
 export async function attachArtifactRoute(
   request: NextRequest,
-  projectId: string
+  spaceId: string
 ): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
   const body = await readJsonBody(request);
   const artifactId = typeof body.artifactId === 'string' ? body.artifactId : '';
-  if (!isUuid(artifactId) || !isUuid(projectId)) return jsonError(404, 'not-found', 'No such file');
-  const result = await attachToProject({
+  if (!isUuid(artifactId) || !isUuid(spaceId)) return jsonError(404, 'not-found', 'No such file');
+  const result = await attachToSpace({
     actorSubject: session.subject,
     artifactId,
-    projectId,
+    spaceId,
     mode: modeOf(body.mode),
   });
   if (!result.ok) {
@@ -445,7 +445,7 @@ export async function attachArtifactRoute(
       action: 'attach',
       session,
       artifactId,
-      projectId,
+      spaceId,
     });
   }
   return NextResponse.json({ ok: true, mode: result.val.mode });
@@ -453,7 +453,7 @@ export async function attachArtifactRoute(
 
 export async function setArtifactModeRoute(
   request: NextRequest,
-  projectId: string,
+  spaceId: string,
   artifactId: string
 ): Promise<Response> {
   const ready = await chatRequestContext(request);
@@ -461,11 +461,11 @@ export async function setArtifactModeRoute(
   const { session } = ready.context;
   const body = await readJsonBody(request);
   if (!isReferenceMode(body.mode)) return jsonError(400, 'invalid', 'Say always or on_demand');
-  if (!isUuid(artifactId) || !isUuid(projectId)) return jsonError(404, 'not-found', 'No such file');
-  const result = await setProjectArtifactMode({
+  if (!isUuid(artifactId) || !isUuid(spaceId)) return jsonError(404, 'not-found', 'No such file');
+  const result = await setSpaceArtifactMode({
     actorSubject: session.subject,
     artifactId,
-    projectId,
+    spaceId,
     mode: body.mode,
   });
   if (!result.ok) {
@@ -473,32 +473,32 @@ export async function setArtifactModeRoute(
       action: 'set mode',
       session,
       artifactId,
-      projectId,
+      spaceId,
     });
   }
-  return NextResponse.json({ ok: true, alwaysTokens: await alwaysTokensOf(projectId) });
+  return NextResponse.json({ ok: true, alwaysTokens: await alwaysTokensOf(spaceId) });
 }
 
 export async function detachArtifactRoute(
   request: NextRequest,
-  projectId: string,
+  spaceId: string,
   artifactId: string
 ): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
-  if (!isUuid(artifactId) || !isUuid(projectId)) return jsonError(404, 'not-found', 'No such file');
-  const result = await detachFromProject({
+  if (!isUuid(artifactId) || !isUuid(spaceId)) return jsonError(404, 'not-found', 'No such file');
+  const result = await detachFromSpace({
     actorSubject: session.subject,
     artifactId,
-    projectId,
+    spaceId,
   });
   if (!result.ok) {
     return actError(result.err.type, {
       action: 'detach',
       session,
       artifactId,
-      projectId,
+      spaceId,
     });
   }
   return NextResponse.json({ ok: true });

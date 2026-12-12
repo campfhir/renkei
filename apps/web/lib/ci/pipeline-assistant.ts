@@ -1,17 +1,17 @@
 /**
- * The pipeline builder's assistant: a short conversation, on the project's
+ * The pipeline builder's assistant: a short conversation, on the space's
  * own model (else the person's, else the organization's default), that
  * reads the repository through the host — the person's own grant, the
  * same reads the code pane makes — and tailors the pipeline to it.
  *
  * It answers in words and, when it has something to change, with a
  * proposal: the whole pipeline as it would be, with the blocks it wrote
- * for this project (PipelineSpec.blocks). A proposal only fills the
+ * for this space (PipelineSpec.blocks). A proposal only fills the
  * builder when the person applies it; nothing is saved and nothing
  * reaches the repository until they save or open the pull request.
  *
- * For an operator it can also turn a project's block into a building
- * block for every project — the project's own values made inputs — which
+ * For an operator it can also turn a space's block into a building
+ * block for every space — the space's own values made inputs — which
  * the page saves as a draft in the organization's catalogue for the
  * operator to review and publish.
  *
@@ -79,14 +79,14 @@ export interface PipelineProposal {
   unfinished: string[];
 }
 
-/** A block for the organization's catalogue, made from one of the project's (operators). */
+/** A block for the organization's catalogue, made from one of the space's (operators). */
 export interface BuildingBlockProposal {
   key: string;
   name: string;
   description: string;
   kind: BlockKind;
   definition: BlockDefinition;
-  /** The project's block it was made from. */
+  /** The space's block it was made from. */
   from: string | null;
 }
 
@@ -137,7 +137,7 @@ export interface AssistantInput {
   /** The organization's published blocks (every version the builder knows). */
   blocks: (PipelineBlock & { description: string | null })[];
   targets: CheckTarget[];
-  /** Offers the tool that makes a building block for every project. */
+  /** Offers the tool that makes a building block for every space. */
   operator: boolean;
   /**
    * The pipeline file open in the page's editor, when the branch's pipeline
@@ -202,10 +202,10 @@ function filePrompt(input: AssistantInput, file: { name: string; text: string })
   const hostName = HOST_LABEL[input.host];
   const product = input.host === 'github' ? 'GitHub Actions workflow' : 'Bitbucket Pipelines file';
   return [
-    `You help a person change the CI/CD pipeline of the branch ${input.branch} of the repository ${input.repo} (on ${hostName}). The branch is assigned to the project's environment "${input.environment}": merges to it are what deploy ${input.environment}.`,
+    `You help a person change the CI/CD pipeline of the branch ${input.branch} of the repository ${input.repo} (on ${hostName}). The branch is assigned to the space's environment "${input.environment}": merges to it are what deploy ${input.environment}.`,
     `Its pipeline is a ${product} written by hand, ${file.name}, open in the page's editor. It was not built from Renkei's building blocks and you do not turn it into them: you edit the file as it is, in ${hostName}'s own syntax, keeping what works and the author's style.`,
     '',
-    'Work from the actual source: list and read the files that say how the project builds, tests and runs (package manifests, lockfiles, Dockerfiles, Makefiles, compose files, scripts, other CI files) before changing anything. Do not guess commands the repository does not support.',
+    'Work from the actual source: list and read the files that say how the space builds, tests and runs (package manifests, lockfiles, Dockerfiles, Makefiles, compose files, scripts, other CI files) before changing anything. Do not guess commands the repository does not support.',
     '',
     'Change the file only with propose_file, sending the whole file as it should be — every line, not a fragment or a diff. The person reviews it in the editor and commits it themselves; nothing reaches the repository until they do.',
     'Rules:',
@@ -258,12 +258,12 @@ function systemPrompt(input: AssistantInput): string {
     .map((t) => `${t.name}${t.labels[input.host].length === 0 ? ` (no ${hostName} labels)` : ''}`)
     .join(', ');
   return [
-    `You help a person tailor the CI/CD pipeline of the branch ${input.branch} of the repository ${input.repo} (on ${hostName}) in Renkei's pipeline builder. The branch is assigned to the project's environment "${input.environment}".`,
+    `You help a person tailor the CI/CD pipeline of the branch ${input.branch} of the repository ${input.repo} (on ${hostName}) in Renkei's pipeline builder. The branch is assigned to the space's environment "${input.environment}".`,
     `The builder writes ${PIPELINE_FILE[input.host]} onto that branch from a pipeline made of building blocks: steps run on every pull request ("checks", nothing deploys), then the steps that deploy ${input.environment} when something merges to ${input.branch}. A pipeline file lives on its branch, so this pipeline is about this branch alone: "environments" always holds exactly one entry, { "name": "${input.environment}", "branch": "${input.branch}", "steps": [...] }. Other environments and branches have pipelines of their own; never add them here. Renkei never deploys; merging starts ${hostName}'s pipeline.`,
     '',
-    'Work from the actual source: list and read the files that say how the project builds, tests and runs (package manifests, lockfiles, Dockerfiles, Makefiles, compose files, existing CI files, scripts) before proposing anything. Do not guess commands the repository does not support.',
+    'Work from the actual source: list and read the files that say how the space builds, tests and runs (package manifests, lockfiles, Dockerfiles, Makefiles, compose files, existing CI files, scripts) before proposing anything. Do not guess commands the repository does not support.',
     '',
-    'Change the pipeline only with propose_pipeline, sending the whole pipeline as it should be. Use the organization’s blocks where one fits as it is. Where none fits the project, write a block of the project’s own in "blocks" and use its key in the steps: commands, image, caches and artifacts tailored to this repository. A project block is kept with this project only.',
+    'Change the pipeline only with propose_pipeline, sending the whole pipeline as it should be. Use the organization’s blocks where one fits as it is. Where none fits the space, write a block of the space’s own in "blocks" and use its key in the steps: commands, image, caches and artifacts tailored to this repository. A space block is kept with this space only.',
     'A block definition is:',
     `{ "kind": one of ${BLOCK_KINDS.map((k) => `"${k}"`).join(', ')}, "runsOn": { "type": "hosted", "image": "node:22", "docker"?: { "memory"?: 2048 } } or { "type": "target" }, "inputs": [{ "name": "lower_case", "type": "text"|"number"|"boolean"|"url", "default"?: "...", "description"?: "..." }], "variables": [{ "name": "UPPER_CASE", "secured": true|false, "optional"?: true, "description"?: "..." }], "consumes": ["artifact"], "produces": [{ "name": "artifact", "paths": ["dist"] }], "caches": [{ "name": "npm", "path": "~/.npm", "keyFiles": ["package-lock.json"] }], "commands": "shell, one command per line" }`,
     'Rules for blocks:',
@@ -287,7 +287,7 @@ function systemPrompt(input: AssistantInput): string {
       : []),
     '',
     input.operator
-      ? 'The person is an operator. When they ask to reuse a block in other projects, call propose_building_block with a general version of it: values only this project has (service names, paths, ports, URLs, image tags) become inputs, with this project’s value as the default only when it is a sensible default for others. Choose a key no organization block has.'
+      ? 'The person is an operator. When they ask to reuse a block in other spaces, call propose_building_block with a general version of it: values only this space has (service names, paths, ports, URLs, image tags) become inputs, with this space’s value as the default only when it is a sensible default for others. Choose a key no organization block has.'
       : 'Only operators add blocks to the organization’s catalogue; if asked, say so.',
     '',
     'Your goal is to fulfil the person’s request in this turn: read what you need, then propose the change that does what they asked. Do not stop to announce a next step or to ask whether to go on; when you would say you will do something next (read a file, propose the pipeline), do it now with a tool call. End your turn only when the request is met, or when you need something only the person can tell you.',
@@ -339,7 +339,7 @@ function tools(operator: boolean): LlmToolDef[] {
     {
       name: 'propose_pipeline',
       description:
-        'Propose the whole pipeline as it should be, with any blocks of the project’s own. The person reviews and applies it.',
+        'Propose the whole pipeline as it should be, with any blocks of the space’s own. The person reviews and applies it.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -378,11 +378,11 @@ function tools(operator: boolean): LlmToolDef[] {
     list.push({
       name: 'propose_building_block',
       description:
-        'Propose a building block for the organization’s catalogue, made general from one of this project’s blocks. The operator saves it as a draft to review and publish.',
+        'Propose a building block for the organization’s catalogue, made general from one of this space’s blocks. The operator saves it as a draft to review and publish.',
       inputSchema: {
         type: 'object',
         properties: {
-          from: { type: 'string', description: 'The project block’s key it is made from.' },
+          from: { type: 'string', description: 'The space block’s key it is made from.' },
           key: { type: 'string' },
           name: { type: 'string' },
           description: { type: 'string' },

@@ -1,5 +1,5 @@
 /**
- * The calls a code project's chat makes that a person actually waits
+ * The calls a code space's chat makes that a person actually waits
  * for — a commit, a push, a pull request opened, merged or closed, a
  * branch made or removed. The thread folds a reply's tool calls into
  * one collapsed line so that ten file reads read as a line, not a wall;
@@ -8,7 +8,7 @@
  * the headline the tool answered with, and the link it gave. Every other
  * exchange with the git host — reading a file, listing branches or
  * pipelines, a comment on a pull request — folds like any other tool
- * call; and outside a code project nothing is lifted at all (segment.ts
+ * call; and outside a code space nothing is lifted at all (segment.ts
  * asks only there), a word to Bitbucket or GitHub being a tool call like
  * any other. Pure; the icons and the cards live in message-list.tsx.
  */

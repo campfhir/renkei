@@ -242,7 +242,7 @@ function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
 
 /**
  * A link. One whose target is a file in the checkout (lib/chat/file-links.ts:
- * `src/app.ts#L42C7`, the way a code project's replies are told to name a
+ * `src/app.ts#L42C7`, the way a code space's replies are told to name a
  * file) is a press that opens the file at that place in the code pane; where
  * no pane is there to open it in, it is the reference as text. Every other
  * link opens elsewhere and never carries a referrer.

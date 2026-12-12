@@ -1113,8 +1113,8 @@ exports[`scenarios: a-b artifactBulkJobs.create: queued with nothing answered, t
     "id": "00000000-0000-4000-8000-3b0000000020",
     "lastError": null,
     "mode": "on_demand",
-    "projectId": "00000000-0000-4000-8000-3b0000000090",
     "results": [],
+    "spaceId": "00000000-0000-4000-8000-3b0000000090",
     "status": "queued",
     "subject": "ann",
     "touched": true,
@@ -1132,8 +1132,8 @@ exports[`scenarios: a-b artifactBulkJobs.create: queued with nothing answered, t
     "id": "00000000-0000-4000-8000-3b0000000020",
     "lastError": null,
     "mode": "on_demand",
-    "projectId": "00000000-0000-4000-8000-3b0000000090",
     "results": [],
+    "spaceId": "00000000-0000-4000-8000-3b0000000090",
     "status": "queued",
     "subject": "ann",
     "touched": true,
@@ -1171,7 +1171,6 @@ exports[`scenarios: a-b artifactBulkJobs.finish: a queued or running job ends on
     "id": "00000000-0000-4000-8000-3b0000000002",
     "lastError": null,
     "mode": null,
-    "projectId": null,
     "results": [
       {
         "error": null,
@@ -1179,6 +1178,7 @@ exports[`scenarios: a-b artifactBulkJobs.finish: a queued or running job ends on
         "id": "00000000-0000-4000-8000-3c0000000001",
       },
     ],
+    "spaceId": null,
     "status": "done",
     "subject": "ann",
     "touched": true,
@@ -1193,10 +1193,10 @@ exports[`scenarios: a-b artifactBulkJobs.finish: a queued or running job ends on
     "dismissed": null,
     "finished": "now",
     "id": "00000000-0000-4000-8000-3b0000000001",
-    "lastError": "The project is gone.",
+    "lastError": "The space is gone.",
     "mode": null,
-    "projectId": null,
     "results": [],
+    "spaceId": null,
     "status": "failed",
     "subject": "ann",
     "touched": true,
@@ -1228,7 +1228,6 @@ exports[`scenarios: a-b artifactBulkJobs.get: one job whoever owns it, its answe
     "id": "00000000-0000-4000-8000-3b0000000003",
     "lastError": null,
     "mode": "always",
-    "projectId": "00000000-0000-4000-8000-3b0000000090",
     "results": [
       {
         "error": null,
@@ -1241,6 +1240,7 @@ exports[`scenarios: a-b artifactBulkJobs.get: one job whoever owns it, its answe
         "id": "00000000-0000-4000-8000-3c0000000002",
       },
     ],
+    "spaceId": "00000000-0000-4000-8000-3b0000000090",
     "status": "partial",
     "subject": "ann",
     "touched": false,
@@ -1257,8 +1257,8 @@ exports[`scenarios: a-b artifactBulkJobs.get: one job whoever owns it, its answe
     "id": "00000000-0000-4000-8000-3b0000000005",
     "lastError": null,
     "mode": null,
-    "projectId": null,
     "results": [],
+    "spaceId": null,
     "status": "running",
     "subject": "bob",
     "touched": false,
@@ -1343,7 +1343,6 @@ exports[`scenarios: a-b artifactBulkJobs.reclaimStale: a running job untouched f
     "id": "00000000-0000-4000-8000-3b0000000002",
     "lastError": null,
     "mode": null,
-    "projectId": null,
     "results": [
       {
         "error": null,
@@ -1351,6 +1350,7 @@ exports[`scenarios: a-b artifactBulkJobs.reclaimStale: a running job untouched f
         "id": "00000000-0000-4000-8000-3c0000000001",
       },
     ],
+    "spaceId": null,
     "status": "running",
     "subject": "ann",
     "touched": true,
@@ -1379,7 +1379,6 @@ exports[`scenarios: a-b artifactBulkJobs.recordResults: written while running on
     "id": "00000000-0000-4000-8000-3b0000000002",
     "lastError": null,
     "mode": null,
-    "projectId": null,
     "results": [
       {
         "error": null,
@@ -1392,6 +1391,7 @@ exports[`scenarios: a-b artifactBulkJobs.recordResults: written while running on
         "id": "00000000-0000-4000-8000-3c0000000002",
       },
     ],
+    "spaceId": null,
     "status": "running",
     "subject": "ann",
     "touched": true,
@@ -1418,8 +1418,8 @@ exports[`scenarios: a-b artifactBulkJobs.startQueued: a queued job, once; a runn
     "id": "00000000-0000-4000-8000-3b0000000001",
     "lastError": null,
     "mode": null,
-    "projectId": null,
     "results": [],
+    "spaceId": null,
     "status": "running",
     "subject": "ann",
     "touched": true,
@@ -1447,14 +1447,14 @@ exports[`scenarios: a-b artifacts.addReference: attached, or the mode reset in p
     {
       "addedBy": "ann",
       "mode": "on_demand",
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "referenceId": "00000000-0000-4000-8000-000000001101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
     {
       "addedBy": "bob",
       "mode": "on_demand",
-      "projectId": "00000000-0000-4000-8000-000000000103",
       "referenceId": "00000000-0000-4000-8000-000000001103",
+      "spaceId": "00000000-0000-4000-8000-000000000103",
     },
   ],
 ]
@@ -1492,14 +1492,14 @@ exports[`scenarios: a-b artifacts.adoptContent: the target takes the source’s 
     {
       "addedBy": "ann",
       "mode": "always",
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "referenceId": "00000000-0000-4000-8000-000000001101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
     {
       "addedBy": "bob",
       "mode": "on_demand",
-      "projectId": "00000000-0000-4000-8000-000000000103",
       "referenceId": "00000000-0000-4000-8000-000000001103",
+      "spaceId": "00000000-0000-4000-8000-000000000103",
     },
   ],
   0,
@@ -1509,7 +1509,7 @@ exports[`scenarios: a-b artifacts.adoptContent: the target takes the source’s 
 ]
 `;
 
-exports[`scenarios: a-b artifacts.alwaysTextLengths: the project's always files, one left out 1`] = `
+exports[`scenarios: a-b artifacts.alwaysTextLengths: the space's always files, one left out 1`] = `
 [
   [
     {
@@ -1790,7 +1790,7 @@ exports[`scenarios: a-b artifacts.get: whole record; missing 1`] = `
 ]
 `;
 
-exports[`scenarios: a-b artifacts.getForProject: held or not 1`] = `
+exports[`scenarios: a-b artifacts.getForSpace: held or not 1`] = `
 [
   "00000000-0000-4000-8000-000000001103",
   null,
@@ -1816,7 +1816,7 @@ exports[`scenarios: a-b artifacts.getText: sealed text or null 1`] = `
 ]
 `;
 
-exports[`scenarios: a-b artifacts.libraryCount: kinds, project, words in names and digests 1`] = `
+exports[`scenarios: a-b artifacts.libraryCount: kinds, space, words in names and digests 1`] = `
 [
   6,
   4,
@@ -1900,7 +1900,7 @@ exports[`scenarios: a-b artifacts.listByChat: per chat, by origin 1`] = `
 ]
 `;
 
-exports[`scenarios: a-b artifacts.listForProject: in attach order, with the reference 1`] = `
+exports[`scenarios: a-b artifacts.listForSpace: in attach order, with the reference 1`] = `
 [
   [
     {
@@ -2019,20 +2019,20 @@ exports[`scenarios: a-b artifacts.listOwned: newest first, ties by id 1`] = `
 ]
 `;
 
-exports[`scenarios: a-b artifacts.listReferences: every project holding it 1`] = `
+exports[`scenarios: a-b artifacts.listReferences: every space holding it 1`] = `
 [
   [
     {
       "addedBy": "ann",
       "mode": "always",
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "referenceId": "00000000-0000-4000-8000-000000001101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
     {
       "addedBy": "bob",
       "mode": "on_demand",
-      "projectId": "00000000-0000-4000-8000-000000000103",
       "referenceId": "00000000-0000-4000-8000-000000001103",
+      "spaceId": "00000000-0000-4000-8000-000000000103",
     },
   ],
   [],
@@ -2098,35 +2098,6 @@ exports[`scenarios: a-b artifacts.ownedTotals: count and bytes; none 1`] = `
 ]
 `;
 
-exports[`scenarios: a-b artifacts.projectsUsing: with names, attach order 1`] = `
-[
-  [
-    {
-      "artifactId": "00000000-0000-4000-8000-000000001001",
-      "kind": "chat",
-      "mode": "on_demand",
-      "name": "alpha",
-      "projectId": "00000000-0000-4000-8000-000000000101",
-    },
-    {
-      "artifactId": "00000000-0000-4000-8000-000000001003",
-      "kind": "chat",
-      "mode": "always",
-      "name": "alpha",
-      "projectId": "00000000-0000-4000-8000-000000000101",
-    },
-    {
-      "artifactId": "00000000-0000-4000-8000-000000001003",
-      "kind": "chat",
-      "mode": "on_demand",
-      "name": "gamma",
-      "projectId": "00000000-0000-4000-8000-000000000103",
-    },
-  ],
-  [],
-]
-`;
-
 exports[`scenarios: a-b artifacts.referenceCounts: held ones only 1`] = `
 [
   [
@@ -2151,8 +2122,8 @@ exports[`scenarios: a-b artifacts.removeReference: detached once; the artifact s
     {
       "addedBy": "ann",
       "mode": "always",
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "referenceId": "00000000-0000-4000-8000-000000001101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
   ],
   "00000000-0000-4000-8000-000000001003",
@@ -2237,6 +2208,35 @@ exports[`scenarios: a-b artifacts.setReferenceMode: held: changed; not held: fal
       },
     },
   ],
+]
+`;
+
+exports[`scenarios: a-b artifacts.spacesUsing: with names, attach order 1`] = `
+[
+  [
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001001",
+      "kind": "chat",
+      "mode": "on_demand",
+      "name": "alpha",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001003",
+      "kind": "chat",
+      "mode": "always",
+      "name": "alpha",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "artifactId": "00000000-0000-4000-8000-000000001003",
+      "kind": "chat",
+      "mode": "on_demand",
+      "name": "gamma",
+      "spaceId": "00000000-0000-4000-8000-000000000103",
+    },
+  ],
+  [],
 ]
 `;
 

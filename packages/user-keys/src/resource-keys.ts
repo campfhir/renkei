@@ -2,14 +2,14 @@
  * The key store: one data key per resource, held at rest only wrapped
  * (migrations 133, 138). What a wrapping is under is its `holder_kind`:
  *
- *   user        the person's user key — their own chats and projects;
+ *   user        the person's user key — their own chats and spaces;
  *   automation  the person's automation key — what their agents may open
  *               while they are away: the chats agents write into;
  *   public      a sealed box to the person's X25519 public key — the form
  *               a SHARE writes, since the grantee need not be present;
  *               converted to a `user` wrapping the first time they open it;
- *   resource    another resource's key — a chat's key under its project's,
- *               so every member of the project opens it.
+ *   resource    another resource's key — a chat's key under its space's,
+ *               so every member of the space opens it.
  *
  * The shapes a caller needs:
  *   - create / ensure: a fresh key for a resource, wrapped for its owner;
@@ -37,7 +37,7 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { getKeyRing, readKeyRow, type KeyError, type KeyRing } from './keyring';
 
-export type ResourceKeyKind = 'chat' | 'chat_project' | 'prompt_library' | 'artifact';
+export type ResourceKeyKind = 'chat' | 'space' | 'prompt_library' | 'artifact';
 export type HolderKind = 'user' | 'automation' | 'public' | 'resource';
 
 /** A resource's data key, opened: what a cipher seals and opens with. */
@@ -65,7 +65,7 @@ export type ShareKeyError =
 
 type GrantRow = ResourceKeyWrappingRecord;
 
-/** How deep a chain of `resource` wrappings is followed: a chat under its project, no further. */
+/** How deep a chain of `resource` wrappings is followed: a chat under its space, no further. */
 const MAX_PARENT_DEPTH = 1;
 
 async function keyRow(ref: ResourceRef): Promise<{ id: string } | null> {
@@ -377,9 +377,9 @@ export async function shareResourceKey(
 }
 
 /**
- * A chat's key under its project's: whoever opens the project opens the
+ * A chat's key under its space's: whoever opens the space opens the
  * chat. Both keys are opened as `bySubject`; the wrapping is under the
- * parent's key, so a new member of the project needs nothing more.
+ * parent's key, so a new member of the space needs nothing more.
  */
 export async function wrapResourceKeyUnder(
   ref: ResourceRef,

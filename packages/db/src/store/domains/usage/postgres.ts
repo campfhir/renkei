@@ -10,15 +10,15 @@ interface ChatBucketRow {
   output_tokens: string;
 }
 
-/** A chat with no project is 'chat', a code project's 'code', any other project's 'chat_project'. */
+/** A chat with no space is 'chat', a code space's 'code', any other space's 'space'. */
 // Built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
 const CHAT_BUCKET_CASE = () =>
   sql`
   CASE
-    WHEN c.project_id IS NULL THEN 'chat'
+    WHEN c.space_id IS NULL THEN 'chat'
     WHEN cp.kind = 'code' THEN 'code'
-    ELSE 'chat_project'
+    ELSE 'space'
   END
 `;
 
@@ -46,7 +46,7 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
             COALESCE(SUM(ct.output_tokens), 0) AS output_tokens
           FROM chat_turns ct
           JOIN chats c ON c.id = ct.chat_id
-          LEFT JOIN chat_projects cp ON cp.id = c.project_id
+          LEFT JOIN spaces cp ON cp.id = c.space_id
           WHERE ${inSpan('ct.started_at', window)}
             ${ownedBy('c.owner_subject', owner)}
           GROUP BY bucket
@@ -76,8 +76,8 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
       ]);
       return {
         chat: surfaceOf(chatResult.rows, 'chat'),
-        chatProjects: surfaceOf(chatResult.rows, 'chat_project'),
-        codeProjects: surfaceOf(chatResult.rows, 'code'),
+        spaces: surfaceOf(chatResult.rows, 'space'),
+        codeSpaces: surfaceOf(chatResult.rows, 'code'),
         agents: sums(agentRow.rows[0]),
         images: sums(imageRow.rows[0]),
         documents: sums(documentRow.rows[0]),
@@ -161,7 +161,7 @@ export function postgresUsage(db: () => Kysely<DB>): UsageStore {
             COALESCE(SUM(ct.output_tokens), 0) AS output_tokens
           FROM chat_turns ct
           JOIN chats c ON c.id = ct.chat_id
-          LEFT JOIN chat_projects cp ON cp.id = c.project_id
+          LEFT JOIN spaces cp ON cp.id = c.space_id
           WHERE ${inSpan('ct.started_at', window)}
             ${ownedBy('c.owner_subject', owner)}
           GROUP BY day, bucket

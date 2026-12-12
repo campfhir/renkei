@@ -1,11 +1,11 @@
 /**
- * The code_preview_* tools: the project's own server started in the
+ * The code_preview_* tools: the space's own server started in the
  * chat's worktree and served by this app, so the person can open what
  * the chat built. The worker runs the process and relays requests
  * (apps/worker-sandbox/src/previews.ts); this app's routes check the
  * session or the share token (lib/code/previews.ts). The address the
  * model answers with is built here from the deployment's origin, the
- * project, the chat and the name — and, for a public preview, from the
+ * space, the chat and the name — and, for a public preview, from the
  * share token minted here.
  */
 
@@ -80,13 +80,13 @@ export function renderPreview(preview: WirePreview, addresses: PreviewAddresses)
 export function previewTools(deps: PreviewToolDeps): LocalTool[] {
   const { target, ref, failed } = deps;
   const addressesOf = (
-    context: { projectId: string | null; chatId: string },
+    context: { spaceId: string | null; chatId: string },
     preview: { name: string; ports: ReadonlyArray<{ name: string; token: string | null }> }
   ) =>
     previewAddresses(
       deps.origin,
       {
-        projectId: context.projectId ?? '',
+        spaceId: context.spaceId ?? '',
         chatId: context.chatId,
         name: preview.name,
         ports: preview.ports,
@@ -99,7 +99,7 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
       def: {
         name: 'code_previews',
         description:
-          'The previews running for this project — servers started with code_preview_start — ' +
+          'The previews running for this space — servers started with code_preview_start — ' +
           'with their state, port and the address to open. Nothing running answers so.',
         inputSchema: { type: 'object', properties: {} },
       },
@@ -109,7 +109,7 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
         if (!listed.ok) return failed(listed.err);
         if (listed.val.length === 0) {
           return textResult(
-            'No previews are running for this project. code_preview_start runs the project’s own server and answers the address to open.'
+            'No previews are running for this space. code_preview_start runs the space’s own server and answers the address to open.'
           );
         }
         return textResult(
@@ -123,11 +123,11 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
       def: {
         name: 'code_preview_start',
         description:
-          'Start the project’s own server in this checkout so the person can open it in a ' +
+          'Start the space’s own server in this checkout so the person can open it in a ' +
           'browser: the command (pnpm dev, npm start, python -m http.server, uvicorn app:app …) ' +
-          'runs with the project’s environment and PORT set to the port it must listen on — bind ' +
+          'runs with the space’s environment and PORT set to the port it must listen on — bind ' +
           `0.0.0.0 (or the given PORT and HOST). Ports are the sandbox's own pool (${PREVIEW_PORT_MIN}-${PREVIEW_PORT_MAX}), ` +
-          'never a port of your choosing: a project that hard-codes one must be told $PORT. A ' +
+          'never a port of your choosing: a space that hard-codes one must be told $PORT. A ' +
           'preview that runs several processes — a UI and an API from one dev script — declares ' +
           `ports by name (up to ${PREVIEW_PORTS_MAX}: ["web", "api"]); the first is PORT and each is also PORT_<NAME> ` +
           '(PORT_WEB, PORT_API), each with an address of its own in the answer. Waits up to waitSeconds ' +

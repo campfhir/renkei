@@ -3,7 +3,7 @@
  * seam the github_ tool suite uses. What earns a pin: the README read is
  * ONE call to GitHub's README endpoint (it used to probe the contents
  * endpoint name by name, up to six round trips through the delegate on
- * every project page open), and it falls back to a raw read only when
+ * every space page open), and it falls back to a raw read only when
  * the JSON answer carries no content.
  */
 
@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 
 describe('readReadme', () => {
-  it('reads the README in one call to the readme endpoint, on the project branch', async () => {
+  it('reads the README in one call to the readme endpoint, on the space branch', async () => {
     routes = [
       {
         match: '/repos/acme/billing/readme?ref=main',

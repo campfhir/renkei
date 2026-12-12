@@ -5,7 +5,7 @@ import { readUserMemory } from '@/lib/chat/user-memory';
 import MemoryIndex from '../_components/memory-index';
 
 /**
- * Memory: alongside Projects and Prompt libraries under Chat, not tucked
+ * Memory: alongside Spaces and Prompt libraries under Chat, not tucked
  * inside Preferences — it is what chats do, not a setting about them.
  */
 export default async function ChatMemoryPage() {

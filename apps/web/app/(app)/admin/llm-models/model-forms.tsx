@@ -254,8 +254,8 @@ export default function ModelForms() {
                   ))}
                 </select>
                 <p className={hintClass}>
-                  Their preferred chat model, projects, chats and bots move to this model, and each
-                  of them gets a notification saying their model changed.
+                  Their preferred chat model, spaces, chats and bots move to this model, and each of
+                  them gets a notification saying their model changed.
                 </p>
               </div>
             ) : null}

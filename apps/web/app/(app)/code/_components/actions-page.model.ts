@@ -180,7 +180,7 @@ export function workflowsLine(
   return `${setup.workflows.length} on ${branchLabel}.`;
 }
 
-/** The project's branch as sentences name it. */
+/** The space's branch as sentences name it. */
 export function branchLabel(branch: string): string {
   return branch || 'the default branch';
 }

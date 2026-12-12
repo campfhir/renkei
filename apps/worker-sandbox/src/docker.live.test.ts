@@ -1,5 +1,5 @@
 /**
- * The engine calls code project services make, against a real engine —
+ * The engine calls code space services make, against a real engine —
  * the Docker engine, or Podman's Docker-compatible API, which is what an
  * orchestrated sandbox runs inside itself (docs/sandbox-orchestrator-design.md).
  * Skipped unless SANDBOX_LIVE_ENGINE_HOST names one:
@@ -34,7 +34,7 @@ function reachable(ip: string, port: number): Promise<boolean> {
   });
 }
 
-live('a code project service on a real engine', () => {
+live('a code space service on a real engine', () => {
   const engine = new DockerClient(parseDockerHost(host));
   const network = `renkei-live-${Date.now()}`;
   const name = `renkei-live-service-${Date.now()}`;

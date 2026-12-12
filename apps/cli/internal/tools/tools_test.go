@@ -11,19 +11,19 @@ import (
 	"time"
 )
 
-// project is a folder with a few files in it, beside a sibling folder
+// space is a folder with a few files in it, beside a sibling folder
 // that is not part of it.
-func project(t *testing.T) (root, outside string) {
+func space(t *testing.T) (root, outside string) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, outside = filepath.Join(base, "project"), filepath.Join(base, "elsewhere")
+	root, outside = filepath.Join(base, "space"), filepath.Join(base, "elsewhere")
 	put(t, filepath.Join(root, "README.md"), "# Demo\n\nhello world\n")
 	put(t, filepath.Join(root, "src", "main.go"), "package main\n\nfunc main() {}\n")
 	put(t, filepath.Join(root, "src", "util", "strings.go"), "package util\n// hello helper\n")
-	put(t, filepath.Join(outside, "notes.txt"), "outside the project\n")
+	put(t, filepath.Join(outside, "notes.txt"), "outside the space\n")
 	return root, outside
 }
 
@@ -58,7 +58,7 @@ func fails(t *testing.T, answer Answer, saying string) {
 }
 
 func TestLsListsAFolderWithSizes(t *testing.T) {
-	root, _ := project(t)
+	root, _ := space(t)
 	if got := succeeds(t, call(t, root, "code_ls", Input{})); got != "README.md (1 KB)\nsrc/" {
 		t.Fatalf("got %q", got)
 	}
@@ -68,7 +68,7 @@ func TestLsListsAFolderWithSizes(t *testing.T) {
 }
 
 func TestReadNumbersLinesAndTakesAWindow(t *testing.T) {
-	root, _ := project(t)
+	root, _ := space(t)
 	got := succeeds(t, call(t, root, "code_read_file", Input{"path": "README.md"}))
 	if got != "README.md — lines 1-4 of 4 (1 KB)\n1\t# Demo\n2\t\n3\thello world\n4\t" {
 		t.Fatalf("got %q", got)
@@ -81,7 +81,7 @@ func TestReadNumbersLinesAndTakesAWindow(t *testing.T) {
 }
 
 func TestWriteEditMoveDelete(t *testing.T) {
-	root, _ := project(t)
+	root, _ := space(t)
 	if got := succeeds(t, call(t, root, "code_write_file", Input{"path": "docs/a.txt", "content": "one two one"})); got != "Created docs/a.txt (1 KB)." {
 		t.Fatalf("got %q", got)
 	}
@@ -109,7 +109,7 @@ func TestAnEditedScriptStaysExecutable(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no executable bit")
 	}
-	root, _ := project(t)
+	root, _ := space(t)
 	script := filepath.Join(root, "run.sh")
 	put(t, script, "echo one\n")
 	if err := os.Chmod(script, 0o755); err != nil {
@@ -121,10 +121,10 @@ func TestAnEditedScriptStaysExecutable(t *testing.T) {
 	}
 }
 
-// Nothing holds a tool inside the project folder: the model is guided to
+// Nothing holds a tool inside the space folder: the model is guided to
 // stay there, and can leave when the work calls for it.
-func TestPathsMayLeaveTheProjectFolder(t *testing.T) {
-	root, outside := project(t)
+func TestPathsMayLeaveTheSpaceFolder(t *testing.T) {
+	root, outside := space(t)
 	got := succeeds(t, call(t, root, "code_read_file", Input{"path": "../elsewhere/notes.txt"}))
 	absolute := filepath.Join(outside, "notes.txt")
 	if !strings.HasPrefix(got, absolute+" — lines 1-2 of 2") {
@@ -138,15 +138,15 @@ func TestPathsMayLeaveTheProjectFolder(t *testing.T) {
 	}
 }
 
-func TestTheProjectFolderAndItsGitFolderAreNotRemovedOrWrittenByHand(t *testing.T) {
-	root, _ := project(t)
-	fails(t, call(t, root, "code_delete_file", Input{"path": "."}), "the project folder itself")
+func TestTheSpaceFolderAndItsGitFolderAreNotRemovedOrWrittenByHand(t *testing.T) {
+	root, _ := space(t)
+	fails(t, call(t, root, "code_delete_file", Input{"path": "."}), "the space folder itself")
 	fails(t, call(t, root, "code_write_file", Input{"path": ".git/config", "content": "x"}), "Nothing under .git")
 	fails(t, call(t, root, "code_move_file", Input{"from": "README.md", "to": ".git/README.md"}), "Nothing under .git")
 }
 
 func TestFindMatchesGlobsAtAnyDepth(t *testing.T) {
-	root, _ := project(t)
+	root, _ := space(t)
 	for glob, want := range map[string]string{
 		"":             "README.md\nsrc/main.go\nsrc/util/strings.go",
 		"*.go":         "src/main.go\nsrc/util/strings.go",
@@ -162,7 +162,7 @@ func TestFindMatchesGlobsAtAnyDepth(t *testing.T) {
 }
 
 func TestTheBuiltInSearchFindsLinesWithTheirNumbers(t *testing.T) {
-	root, _ := project(t)
+	root, _ := space(t)
 	found, err := search(context.Background(), root, Input{"pattern": "HELLO", "caseInsensitive": true}, locate(root, ""), grepMax)
 	if err != nil || strings.Join(found, "\n") != "README.md:3: hello world\nsrc/util/strings.go:2: // hello helper" {
 		t.Fatalf("got %q, %v", found, err)
@@ -184,7 +184,7 @@ func TestRunAnswersTheExitCodeAndBothStreams(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a POSIX shell command")
 	}
-	root, _ := project(t)
+	root, _ := space(t)
 	answer := call(t, root, "code_run", Input{"command": "echo out; echo err >&2; exit 3"})
 	if !answer.IsError || !strings.HasPrefix(answer.Text, "exit 3 (") ||
 		!strings.Contains(answer.Text, "--- stdout ---\nout\n--- stderr ---\nerr") {
@@ -200,7 +200,7 @@ func TestRunKillsWhatOutlivesItsTimeOrIsStopped(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a POSIX shell command")
 	}
-	root, _ := project(t)
+	root, _ := space(t)
 	begun := time.Now()
 	timedOut := call(t, root, "code_run", Input{"command": "sleep 30 & sleep 30", "timeoutSeconds": 1.0})
 	fails(t, timedOut, "TIMED OUT after 1s")
@@ -214,7 +214,7 @@ func TestRunKillsWhatOutlivesItsTimeOrIsStopped(t *testing.T) {
 }
 
 func TestAToolThisCliDoesNotKnowSaysSo(t *testing.T) {
-	root, _ := project(t)
+	root, _ := space(t)
 	fails(t, call(t, root, "code_teleport", Input{}), "does not know the tool code_teleport")
 }
 
@@ -223,7 +223,7 @@ func gitRepo(t *testing.T) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git on this machine")
 	}
-	root, _ := project(t)
+	root, _ := space(t)
 	for _, args := range [][]string{
 		{"init", "-q", "-b", "main"},
 		{"config", "user.email", "ada@example.com"},
@@ -272,6 +272,6 @@ func TestGitToolsSayWhenTheFolderIsNotARepository(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git on this machine")
 	}
-	root, _ := project(t)
+	root, _ := space(t)
 	fails(t, call(t, root, "code_git_status", Input{}), "not a git repository")
 }

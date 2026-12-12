@@ -2,14 +2,14 @@ import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
 
 const id = (n: number) => `00000000-0000-4000-8000-a${String(n).padStart(11, '0')}`;
-const project = '00000000-0000-4000-8000-b00000000001';
+const space = '00000000-0000-4000-8000-b00000000001';
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
 
 function job(n: number, subject: string, minute: number, extra: Record<string, unknown> = {}) {
   return {
     id: id(n),
     subject,
-    project_id: project,
+    space_id: space,
     status: 'running',
     step: null,
     result: null,
@@ -41,7 +41,7 @@ export const ciAssistantJobScenarios: Scenario<DataStore>[] = [
     fixture: {},
     run: async (store) => {
       const created = await store.ciAssistantJobs.create(
-        { id: id(9), subject: 'ann', projectId: project, step: 'Starting' },
+        { id: id(9), subject: 'ann', spaceId: space, step: 'Starting' },
         at(10)
       );
       return [created, await store.ciAssistantJobs.find('ann', id(9))];

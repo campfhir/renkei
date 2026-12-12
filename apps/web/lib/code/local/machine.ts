@@ -1,10 +1,10 @@
 /**
- * A local code project's machine: the person's own computer, held on the
+ * A local code space's machine: the person's own computer, held on the
  * line by the Renkei CLI (migration 220).
  *
  * The CLI keeps one event stream open to the web app
- * (`POST /api/code/local/projects/[projectId]/machine`), and while it is
- * open the person's chats in that project have somewhere to work. A turn
+ * (`POST /api/code/local/spaces/[spaceId]/machine`), and while it is
+ * open the person's chats in that space have somewhere to work. A turn
  * runs here as any turn does; when the model calls a file or command
  * tool (tools.ts), `callMachine` stores the call, the stream hands it to
  * the CLI, the CLI runs it there and posts the answer
@@ -22,7 +22,7 @@
 
 import { getDataStore, type CodeMachineRecord } from '@renkei/db';
 import type { McpToolResult } from '@renkei/mcp-client';
-import { resolveChatAccess, resolveProjectAccess } from '@/lib/chat/access';
+import { resolveChatAccess, resolveSpaceAccess } from '@/lib/chat/access';
 import type { ContentCipher } from '@/lib/chat/content-crypto';
 import { errorResult } from '@/lib/chat/local-tools';
 
@@ -33,7 +33,7 @@ export const MACHINE_SEEN_WITHIN_MS = 45_000;
 
 export interface MachineCallEvent {
   id: string;
-  /** Null for a call the project page made itself (files.ts). */
+  /** Null for a call the space page made itself (files.ts). */
   chatId: string | null;
   tool: string;
   input: Record<string, unknown>;
@@ -92,13 +92,13 @@ export function machineView(machine: CodeMachineRecord | null): MachineView | nu
     : null;
 }
 
-/** The person's machine for this project, when its CLI is connected now. */
+/** The person's machine for this space, when its CLI is connected now. */
 export async function connectedMachine(
-  projectId: string,
+  spaceId: string,
   subject: string
 ): Promise<CodeMachineRecord | null> {
-  return getDataStore().codeMachines.getForProject(
-    projectId,
+  return getDataStore().codeMachines.getForSpace(
+    spaceId,
     subject,
     new Date(Date.now() - MACHINE_SEEN_WITHIN_MS)
   );
@@ -114,7 +114,7 @@ const GONE =
  */
 export async function callMachine(input: {
   machine: CodeMachineRecord;
-  /** Null for the project page's own call, sealed under the project's key. */
+  /** Null for the space page's own call, sealed under the space's key. */
   chatId: string | null;
   cipher: ContentCipher;
   tool: string;
@@ -152,7 +152,7 @@ export async function callMachine(input: {
     if (input.signal?.aborted) return giveUp('Stopped before the machine answered.');
     if (Date.now() >= deadline) {
       return giveUp(
-        (await connectedMachine(input.machine.projectId, input.machine.subject))
+        (await connectedMachine(input.machine.spaceId, input.machine.subject))
           ? 'The machine did not answer in time; the call was given up.'
           : GONE
       );
@@ -163,7 +163,7 @@ export async function callMachine(input: {
 
 /**
  * The key a call travels under, for the person whose machine it is: its
- * chat's, which only the chat's owner may open; the project's, for a
+ * chat's, which only the chat's owner may open; the space's, for a
  * call the page made (no chat). Null when they may not, or it is not
  * available.
  */
@@ -176,8 +176,8 @@ export async function callCipher(
     const chat = await resolveChatAccess(subject, call.chatId);
     return chat?.role === 'owner' && !chat.cipher.unavailable ? chat.cipher : null;
   }
-  const project = await resolveProjectAccess(subject, machine.projectId);
-  return project && !project.cipher.unavailable ? project.cipher : null;
+  const space = await resolveSpaceAccess(subject, machine.spaceId);
+  return space && !space.cipher.unavailable ? space.cipher : null;
 }
 
 /** The machine's answer to a call. False when the call is not open any more (stopped, or timed out). */

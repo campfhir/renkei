@@ -218,7 +218,7 @@ export const ORGANIZATION_TOURS: CoachMarkTour[] = [
         title: 'Azure Blob Storage',
         target: 'admin-storage-form',
         placement: 'auto',
-        body: 'The account and container for what people attach to chats and projects and what the assistant produces. The key is sealed on save. Without storage, uploads are off and the assistant is told not to produce files.',
+        body: 'The account and container for what people attach to chats and spaces and what the assistant produces. The key is sealed on save. Without storage, uploads are off and the assistant is told not to produce files.',
       },
     ],
   },
@@ -300,7 +300,7 @@ export const ORGANIZATION_TOURS: CoachMarkTour[] = [
         title: 'Pick a window',
         target: 'admin-usage-period',
         placement: 'bottom',
-        body: 'Every surface and model — chat, projects, code projects, bots — for the period, with how much of the organization is actually using it. Counts only, never content.',
+        body: 'Every surface and model — chat, spaces, code spaces, bots — for the period, with how much of the organization is actually using it. Counts only, never content.',
       },
       {
         id: 'person',

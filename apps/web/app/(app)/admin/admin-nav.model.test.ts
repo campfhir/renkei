@@ -16,7 +16,7 @@ describe('The Organization console’s areas', () => {
     expect(sections.map((section) => section.label)).toEqual([
       'Connections',
       'Bots',
-      'Code projects',
+      'Code spaces',
       'Usage',
       'Data and policy',
       'People and records',

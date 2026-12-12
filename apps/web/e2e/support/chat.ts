@@ -13,7 +13,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
 export interface ChatOptions {
   llmModelId: string;
   title?: string;
-  projectId?: string;
+  spaceId?: string;
   thinkingEnabled?: boolean;
   /** The connectors the chat's Tools popover turns on (`{ connectors: ['jira'] }`). */
   toolConfig?: { connectors: string[] };
@@ -46,7 +46,7 @@ export async function createChat(
   const created = await request.post('/api/chat/chats', {
     data: {
       llmModelId: options.llmModelId,
-      ...(options.projectId ? { projectId: options.projectId } : {}),
+      ...(options.spaceId ? { spaceId: options.spaceId } : {}),
       ...(options.thinkingEnabled ? { thinkingEnabled: true } : {}),
       ...(options.toolConfig ? { toolConfig: options.toolConfig } : {}),
     },

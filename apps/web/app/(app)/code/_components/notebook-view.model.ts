@@ -142,7 +142,7 @@ function ago(ms: number): string {
  * Why a run found no kernel where there had been one, as far as the
  * sandbox can say: it reaped it, it ended, the instance itself restarted
  * since — or the instance that answered never had it, which means the
- * project's calls now go to another instance than before (its old one
+ * space's calls now go to another instance than before (its old one
  * stopped answering and it was moved: packages/sandbox-client routing.ts).
  */
 export function lostKernelText(
@@ -165,7 +165,7 @@ export function lostKernelText(
   if (run.workerUptimeMs < 60 * 60_000) {
     return `The sandbox restarted ${ago(run.workerUptimeMs)} ago, which ended the kernel, and a new one was started. ${GONE}`;
   }
-  return `This project is now served by a different sandbox instance (up ${ago(run.workerUptimeMs)}) than the one that ran the earlier cells, so a new kernel was started. ${GONE}`;
+  return `This space is now served by a different sandbox instance (up ${ago(run.workerUptimeMs)}) than the one that ran the earlier cells, so a new kernel was started. ${GONE}`;
 }
 
 /** The error a cell's outputs end in, as "NameError: name 'x' is not defined". */

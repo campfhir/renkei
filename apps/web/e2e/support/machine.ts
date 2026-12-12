@@ -1,6 +1,6 @@
 /**
  * A person's machine on the line, as the Renkei CLI holds it
- * (`POST /api/code/local/projects/:id/machine`): the event stream kept
+ * (`POST /api/code/local/spaces/:id/machine`): the event stream kept
  * open with the person's own session, the calls it is handed, and the
  * answers posted back. Playwright's request context reads a response
  * whole, so the stream is Node's own fetch with the browser's cookies.
@@ -28,7 +28,7 @@ export interface ConnectedMachine {
 
 export async function connectMachine(
   page: Page,
-  projectId: string,
+  spaceId: string,
   machine: { label: string; root: string }
 ): Promise<ConnectedMachine> {
   const cookies = await page.context().cookies(APP_BASE_URL);
@@ -37,7 +37,7 @@ export async function connectMachine(
     cookie: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; '),
   };
   const line = new AbortController();
-  const response = await fetch(`${APP_BASE_URL}/api/code/local/projects/${projectId}/machine`, {
+  const response = await fetch(`${APP_BASE_URL}/api/code/local/spaces/${spaceId}/machine`, {
     method: 'POST',
     headers,
     body: JSON.stringify(machine),

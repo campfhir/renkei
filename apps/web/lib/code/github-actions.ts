@@ -1,9 +1,9 @@
 /**
- * A GitHub code project's Actions setup, for its Actions page, the
- * project page's card and the chat's pipeline-variable tools — the
+ * A GitHub code space's Actions setup, for its Actions page, the
+ * space page's card and the chat's pipeline-variable tools — the
  * counterpart of lib/code/bitbucket-pipelines.ts, read and written with
  * the signed-in person's own GitHub grant: whether Actions is switched on
- * for the repository, the workflow files on the project's branch (GitHub
+ * for the repository, the workflow files on the space's branch (GitHub
  * has many, under `.github/workflows/`, where Bitbucket has one), the
  * recent runs, and the variables runs get — the repository's own and
  * each deployment environment's.
@@ -44,7 +44,7 @@ import { githubHostAdapter } from './repo-host-github';
 export const ACTIONS_READ_SCOPE = 'actions';
 /** Reading and writing variables, secret names and the switch. */
 export const ACTIONS_CONFIG_SCOPE = 'actions:configure';
-/** Committing a workflow file: what a code project's pushes already stand on. */
+/** Committing a workflow file: what a code space's pushes already stand on. */
 export const ACTIONS_FILE_SCOPE = 'repository:write';
 export const ACTIONS_CONTENTS_SCOPE = 'repository';
 
@@ -76,7 +76,7 @@ export interface ActionsSetup {
   /** Null when the switch could not be read. */
   enabled: boolean | null;
   enabledError: string | null;
-  /** The workflow files on the project's branch; null when the branch could not be read. */
+  /** The workflow files on the space's branch; null when the branch could not be read. */
   workflows: WorkflowFile[] | null;
   workflowsError: string | null;
   runs: HostPipelineRun[];
@@ -90,7 +90,7 @@ export interface ActionsSetup {
   environmentsError: string | null;
 }
 
-/** What the project page's card shows: the setup at a glance, and the last run. */
+/** What the space page's card shows: the setup at a glance, and the last run. */
 export interface ActionsSummary {
   enabled: boolean | null;
   enabledError: string | null;
@@ -205,7 +205,7 @@ async function readEnvironments(
   return { environments, error: null };
 }
 
-/** The workflow files on the branch — the repository's default branch when the project names none. */
+/** The workflow files on the branch — the repository's default branch when the space names none. */
 export async function listWorkflowFiles(
   auth: GitHubAuth,
   fullName: string,

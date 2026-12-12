@@ -2,7 +2,7 @@
  * Downloading your own data through GET /api/account/export (the zip) and
  * GET /api/account/export/profile (the portable Markdown), on the memory
  * store, with chats written the way the app writes them: everything of
- * yours comes out — archived chats, preferences, memory, projects — and
+ * yours comes out — archived chats, preferences, memory, spaces — and
  * nothing of anyone else's. What each file holds is export-bundle.test.ts's.
  */
 
@@ -12,7 +12,7 @@ jest.mock('@/lib/chat/chat-keys', () => ({
   ...jest.requireActual('@/lib/chat/chat-keys'),
   createKey: (kind: string, resource: { id: string }) =>
     jest.requireActual('@/lib/data-portability/test-keys').testCreateKey(kind, resource),
-  wrapKeyUnderProject: jest.fn(),
+  wrapKeyUnderSpace: jest.fn(),
   cipherFor: (kind: string, resource: { id: string }) =>
     jest.requireActual('@/lib/data-portability/test-keys').testCipherFor(kind, resource),
 }));
@@ -28,7 +28,7 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { createChat, updateChat } from '@/lib/chat/store';
 import { cipherFor } from '@/lib/chat/chat-keys';
 import { insertMessage } from '@/lib/chat/messages';
-import { createProject } from '@/lib/chat/projects';
+import { createSpace } from '@/lib/chat/spaces';
 import { appendUserMemory } from '@/lib/chat/user-memory';
 import { GET, POST } from './route';
 import { GET as profileGET, POST as profilePOST } from './profile/route';
@@ -55,7 +55,7 @@ beforeEach(() => {
 async function chatWith(owner: string, title: string, turns: [string, string]): Promise<string> {
   const chatId = await createChat({
     ownerSubject: owner,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -128,11 +128,11 @@ describe('the data export zip', () => {
     expect([...files.values()].some((text) => text.includes('secret'))).toBe(false);
   });
 
-  it('holds your preferences, memory and projects', async () => {
+  it('holds your preferences, memory and spaces', async () => {
     await getDataStore().userPreferences.set(me, 'theme', { mode: 'dark' });
     await getDataStore().userPreferences.set('someone-else', 'theme', { mode: 'light' });
     await appendUserMemory({ ownerSubject: me, content: 'Vegetarian', chatId: null });
-    await createProject({
+    await createSpace({
       ownerSubject: me,
       name: 'Hiring',
       description: 'Roles',
@@ -145,7 +145,7 @@ describe('the data export zip', () => {
     expect(
       JSON.parse(files.get('memory.json')!).entries.map((e: { content: string }) => e.content)
     ).toEqual(['Vegetarian']);
-    expect(JSON.parse(files.get('projects.json')!)).toMatchObject([
+    expect(JSON.parse(files.get('spaces.json')!)).toMatchObject([
       { name: 'Hiring', description: 'Roles', instructions: 'Be formal.' },
     ]);
     expect(files.get('profile.md')).toContain('- Vegetarian');
@@ -157,7 +157,7 @@ describe('the data export zip', () => {
     expect(mockAudit).toHaveBeenCalledWith({
       actorSubject: me,
       action: 'user.data_exported',
-      details: { format: 'zip', chats: 1, memoryEntries: 0, projects: 0 },
+      details: { format: 'zip', chats: 1, memoryEntries: 0, spaces: 0 },
     });
   });
 

@@ -4,7 +4,7 @@
  * rounds, a big investigation) before start-turn.ts's automatic check
  * would trigger on its own. Offered in every chat: compaction touches only
  * this chat's own stored messages, never an organization system, so it is
- * not gated by project membership or read-only mode the way the memory
+ * not gated by space membership or read-only mode the way the memory
  * tools are.
  *
  * Its effect starts on the NEXT turn: the turn already under way built its

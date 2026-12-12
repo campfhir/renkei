@@ -7,8 +7,8 @@
  * this section is where someone finds and changes the setting on its own,
  * without needing to already be in a chat. Rendered twice: once for new
  * chats (`kind` 'chat', falling back to the core set) and once for new
- * code projects ('code', falling back to the code default, with Bitbucket
- * locked on — a new code project is given this toolset when it is made).
+ * code spaces ('code', falling back to the code default, with Bitbucket
+ * locked on — a new code space is given this toolset when it is made).
  *
  * The connectors are a table a person searches and ticks; what a tick, the
  * search and Save do is default-tools-form.model.ts.
@@ -41,11 +41,11 @@ export default function DefaultToolsForm({
   connectors: ToolOption[];
   /** null = no saved default yet — the built-in default for the kind applies. */
   initialDefault: string[] | null;
-  /** Which default this section is: for new chats, or for new code projects. */
+  /** Which default this section is: for new chats, or for new code spaces. */
   kind?: 'chat' | 'code';
   /** The built-in default shown when nothing is saved. */
   baseline: readonly string[];
-  /** Always on for this kind (a code project's Bitbucket): checked, and not a choice. */
+  /** Always on for this kind (a code space's Bitbucket): checked, and not a choice. */
   locked?: readonly string[];
 }) {
   const [state, dispatch] = useReducer(
@@ -77,12 +77,12 @@ export default function DefaultToolsForm({
   return (
     <section aria-labelledby={`default-tools-heading-${kind}`} {...anchor} className={cardClass()}>
       <h3 id={`default-tools-heading-${kind}`} className="font-semibold">
-        {kind === 'code' ? 'Default tools for new code projects' : 'Default tools for new chats'}
+        {kind === 'code' ? 'Default tools for new code spaces' : 'Default tools for new chats'}
       </h3>
       <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
         {kind === 'code'
-          ? 'What a code project is given the moment you create it — its chats start from the project’s toolset, and you can still change it on the project’s page or in any chat. Existing projects keep what they were made with. Bitbucket is always on in a code project.'
-          : 'What a brand new chat starts with, before you pick anything for it — a project you start the chat in still wins over this if it has its own toolset, and anything you change inside a specific chat only ever affects that chat.'}
+          ? 'What a code space is given the moment you create it — its chats start from the space’s toolset, and you can still change it on the project’s page or in any chat. Existing projects keep what they were made with. Bitbucket is always on in a code space.'
+          : 'What a brand new chat starts with, before you pick anything for it — a space you start the chat in still wins over this if it has its own toolset, and anything you change inside a specific chat only ever affects that chat.'}
       </p>
 
       {connectors.length === 0 ? (
@@ -94,14 +94,14 @@ export default function DefaultToolsForm({
           <Input
             uiSize="sm"
             type="search"
-            aria-label={kind === 'code' ? 'Search tools for code projects' : 'Search tools'}
+            aria-label={kind === 'code' ? 'Search tools for code spaces' : 'Search tools'}
             placeholder="Search tools"
             className="mt-3 max-w-64"
             value={state.query}
             onChange={(event) => dispatch({ type: 'searched', query: event.target.value })}
           />
           <DataFrame
-            label={kind === 'code' ? 'Tools for new code projects' : 'Tools for new chats'}
+            label={kind === 'code' ? 'Tools for new code spaces' : 'Tools for new chats'}
             className="mt-2"
             bodyHeight="max-h-96"
             stickyFooter={false}

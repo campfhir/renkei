@@ -1,7 +1,7 @@
 /**
  * The report step for a pipeline written by hand, on a database of the
- * test's own: taking it records how the host's tokens name the project's
- * repository — which is how a report then finds the project — and answers
+ * test's own: taking it records how the host's tokens name the space's
+ * repository — which is how a report then finds the space — and answers
  * the YAML to copy; when that name cannot be learned, or Renkei does not
  * know its own address, nothing is recorded and no step is handed out.
  */
@@ -18,8 +18,8 @@ jest.mock('@/lib/mcp-tools/bitbucket/client', () => ({
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
-import { getProjectRow } from '@/lib/chat/projects';
-import type { CodeRepoProject } from './pipeline-builder';
+import { getSpaceRow } from '@/lib/chat/spaces';
+import type { CodeRepoSpace } from './pipeline-builder';
 import { reportStep } from './report-step';
 
 const { bbJson } = jest.requireMock<{ bbJson: jest.Mock }>('@/lib/mcp-tools/bitbucket/client');
@@ -27,16 +27,16 @@ const { bbJson } = jest.requireMock<{ bbJson: jest.Mock }>('@/lib/mcp-tools/bitb
 const caller = { subject: 'auth0|ada', origin: 'https://renkei.example/' };
 const UUID = '8F2C1A9E-0000-4000-8000-00000000ABCD';
 
-async function project(provider: string, fullName: string): Promise<CodeRepoProject> {
-  const id = await getDataStore().chatProjects.create({
+async function space(provider: string, fullName: string): Promise<CodeRepoSpace> {
+  const id = await getDataStore().spaces.create({
     ownerSubject: 'auth0|ada',
     name: 'Billing',
     description: null,
     toolConfig: null,
     repo: { provider, fullName, branch: 'main' },
   });
-  const row = await getProjectRow(id);
-  if (!row?.repo) throw new Error('no code project');
+  const row = await getSpaceRow(id);
+  if (!row?.repo) throw new Error('no code space');
   return { ...row, repo: row.repo };
 }
 
@@ -48,11 +48,11 @@ beforeEach(() => {
 
 describe('on GitHub', () => {
   it('records the repository as its tokens name it, owner/name in lower case, and hands out the job', async () => {
-    const repo = await project(GITHUB, 'Acme/Billing-API');
+    const repo = await space(GITHUB, 'Acme/Billing-API');
     const outcome = await reportStep(caller, 'github', repo, 'dev');
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
-    expect(await getDataStore().ciRepoKeys.projectsFor('github', 'acme/billing-api')).toEqual([
+    expect(await getDataStore().ciRepoKeys.spacesFor('github', 'acme/billing-api')).toEqual([
       repo.id,
     ]);
     expect(outcome.step.environment).toBe('dev');
@@ -61,24 +61,22 @@ describe('on GitHub', () => {
     // It reports to this Renkei, by its address without the trailing slash.
     expect(outcome.step.snippet).toContain("'https://renkei.example/api/deployments/report'");
     expect(outcome.step.where).toContain('the workflow that deploys dev');
-    // GitHub's name is in the project already: the host is not asked.
+    // GitHub's name is in the space already: the host is not asked.
     expect(bbJson).not.toHaveBeenCalled();
   });
 
   it('taken again, it is the same record, not a second one', async () => {
-    const repo = await project(GITHUB, 'acme/billing');
+    const repo = await space(GITHUB, 'acme/billing');
     await reportStep(caller, 'github', repo, 'dev');
     await reportStep(caller, 'github', repo, 'production');
-    expect(await getDataStore().ciRepoKeys.projectsFor('github', 'acme/billing')).toEqual([
-      repo.id,
-    ]);
+    expect(await getDataStore().ciRepoKeys.spacesFor('github', 'acme/billing')).toEqual([repo.id]);
   });
 });
 
 describe('on Bitbucket', () => {
   it('reads the repository’s UUID with the person’s grant and keeps it bare and lower case', async () => {
     bbJson.mockResolvedValue({ ok: true, body: { uuid: `{${UUID}}`, full_name: 'acme/billing' } });
-    const repo = await project(ATLASSIAN_BITBUCKET, 'acme/billing');
+    const repo = await space(ATLASSIAN_BITBUCKET, 'acme/billing');
     const outcome = await reportStep(caller, 'bitbucket', repo, 'production');
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
@@ -87,7 +85,7 @@ describe('on Bitbucket', () => {
       ['repository'],
       '/repositories/acme/billing'
     );
-    expect(await getDataStore().ciRepoKeys.projectsFor('bitbucket', UUID.toLowerCase())).toEqual([
+    expect(await getDataStore().ciRepoKeys.spacesFor('bitbucket', UUID.toLowerCase())).toEqual([
       repo.id,
     ]);
     expect(outcome.step.snippet).toContain('deployment: production');
@@ -97,7 +95,7 @@ describe('on Bitbucket', () => {
 
   it('is refused, with nothing recorded, when Bitbucket does not say', async () => {
     bbJson.mockResolvedValue({ ok: false, error: 'Connect Bitbucket first.' });
-    const repo = await project(ATLASSIAN_BITBUCKET, 'acme/billing');
+    const repo = await space(ATLASSIAN_BITBUCKET, 'acme/billing');
     expect(await reportStep(caller, 'bitbucket', repo, 'dev')).toEqual({
       ok: false,
       status: 502,
@@ -110,18 +108,16 @@ describe('on Bitbucket', () => {
       ok: false,
       status: 502,
     });
-    expect(await getDataStore().ciRepoKeys.projectsFor('bitbucket', UUID.toLowerCase())).toEqual(
-      []
-    );
+    expect(await getDataStore().ciRepoKeys.spacesFor('bitbucket', UUID.toLowerCase())).toEqual([]);
   });
 });
 
 describe('a Renkei that does not know its own address', () => {
   it('has nowhere for a pipeline to report to: refused before anything is asked or recorded', async () => {
-    const repo = await project(GITHUB, 'acme/billing');
+    const repo = await space(GITHUB, 'acme/billing');
     const outcome = await reportStep({ subject: 'auth0|ada', origin: '' }, 'github', repo, 'dev');
     expect(outcome).toMatchObject({ ok: false, status: 409 });
     expect(!outcome.ok && outcome.error).toContain('does not know its own address');
-    expect(await getDataStore().ciRepoKeys.projectsFor('github', 'acme/billing')).toEqual([]);
+    expect(await getDataStore().ciRepoKeys.spacesFor('github', 'acme/billing')).toEqual([]);
   });
 });

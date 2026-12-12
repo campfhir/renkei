@@ -2,7 +2,7 @@
  * A branch whose pipeline was written outside Renkei, end to end in a
  * browser, on a Bitbucket repository: the Pipeline tab opens on the
  * `bitbucket-pipelines.yml` that is on the branch, as it is, rather than
- * on the builder; the assistant (the stub, on the project's own model)
+ * on the builder; the assistant (the stub, on the space's own model)
  * reads the repository and proposes the file edited, which goes into the
  * editor and is committed to the branch by the person; the report step is
  * taken and copied, and a deploy step that carries it (signed as
@@ -15,7 +15,7 @@
  * is open, the edit and what Commit sends — existing-pipeline.model.test.ts;
  * when the tab opens on the file — pipeline-builder.model.test.ts; the
  * assistant's file and what it refuses — lib/ci/pipeline-assistant.test.ts;
- * the report step and how a report finds its project —
+ * the report step and how a report finds its space —
  * lib/ci/report-step.test.ts and lib/ci/deployment-reports.test.ts.
  *
  * The model is organization-wide: it carries this run's tag and goes
@@ -30,7 +30,7 @@ import { SANDBOX_STUB_URL } from './constants';
 import {
   assignEnvironments,
   connectBitbucket,
-  createCodeProject,
+  createCodeSpace,
   pipelineTab,
   prepareCodeHost,
 } from './support/code-host';
@@ -105,26 +105,26 @@ test('a pipeline written elsewhere: the tab opens on its file, the assistant edi
   await prepareCodeHost(request);
   await connectBitbucket(page);
   try {
-    const projectId = await createCodeProject(page.request, {
+    const spaceId = await createCodeSpace(page.request, {
       name: `Existing pipeline (${tag})`,
       repository: repo,
       branch: 'main',
     });
-    await assignEnvironments(page.request, projectId);
+    await assignEnvironments(page.request, spaceId);
     modelId = await addStubModel(page.request, tag);
-    const onModel = await page.request.patch(`/api/chat/projects/${projectId}`, {
+    const onModel = await page.request.patch(`/api/spaces/${spaceId}`, {
       data: { llmModelId: modelId },
     });
     expect(onModel.ok(), await onModel.text()).toBe(true);
     // The pipeline as someone wrote it in another editor: on the branch, not in Renkei.
     const written = await page.request.put(
-      `/api/code/projects/${projectId}/pipelines/config-file?branch=main`,
+      `/api/code/spaces/${spaceId}/pipelines/config-file?branch=main`,
       { data: { text: BY_HAND, message: 'Add the pipeline' } }
     );
     expect(written.ok(), await written.text()).toBe(true);
 
     // The Pipeline tab opens on that file, not on a suggestion to replace it.
-    await page.goto(pipelineTab(projectId));
+    await page.goto(pipelineTab(spaceId));
     const main = page.getByRole('main');
     const file = main.getByRole('region', { name: 'The pipeline on main' });
     await expect(file).toContainText('Not built in Renkei', { timeout: 30_000 });

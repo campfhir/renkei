@@ -1,7 +1,7 @@
 /**
  * This chat's most recent pull request, read off its own transcript
  * (lib/code/chat-commits.ts's latestPrInTranscript) — the small badge a
- * project's chat list and the chat's own title bar show. A chat can
+ * space's chat list and the chat's own title bar show. A chat can
  * touch several PRs over its life; this is deliberately just the
  * newest create/merge event, not a full history.
  */

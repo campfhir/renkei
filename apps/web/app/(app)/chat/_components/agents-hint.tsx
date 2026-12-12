@@ -2,7 +2,7 @@
 
 /**
  * An empty chat's word about agents (agent-mention.model.ts's
- * emptyChatAgents): the person's agents by name — the project's team
+ * emptyChatAgents): the person's agents by name — the space's team
  * first — each a button that addresses the first message to it, so
  * "hand this to the agent that knows the area" is in front of them
  * before they type. Someone with no agents is pointed at making one.
@@ -16,22 +16,22 @@ import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import { emptyChatAgents } from './agent-mention.model';
 
 export default function AgentsHint({
-  projectId,
+  spaceId,
   onAsk,
 }: {
-  projectId: string | null;
+  spaceId: string | null;
   onAsk: (agent: AskableAgent) => void;
 }) {
   const [agents, setAgents] = useState<AskableAgent[] | null>(null);
   useEffect(() => {
     let live = true;
-    void chatClient.askableAgents(projectId).then((result) => {
+    void chatClient.askableAgents(spaceId).then((result) => {
       if (live) setAgents(result.data?.agents ?? []);
     });
     return () => {
       live = false;
     };
-  }, [projectId]);
+  }, [spaceId]);
   const hint = emptyChatAgents(agents);
   if (hint.kind === 'loading') return null;
   if (hint.kind === 'none') {

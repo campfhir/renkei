@@ -6,7 +6,7 @@ const at = (minute: number) => new Date(Date.UTC(2026, 11, 10, 12, minute));
 function machine(overrides: Partial<CodeMachineRecord> = {}): CodeMachineRecord {
   return {
     id: 'm-1',
-    projectId: 'p-1',
+    spaceId: 'p-1',
     subject: 'ada',
     label: 'laptop',
     root: '/home/ada/site',
@@ -20,7 +20,7 @@ function machine(overrides: Partial<CodeMachineRecord> = {}): CodeMachineRecord 
   };
 }
 
-describe('watching a local project’s files', () => {
+describe('watching a local space’s files', () => {
   it('says first which machine and folder, connected or not, and not that anything changed', () => {
     const first = filesWatchEvents(NOTHING_SEEN, machine(), at(9));
     expect(first.events).toEqual([

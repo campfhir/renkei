@@ -1,5 +1,5 @@
 /**
- * The HTTP verbs for code project services and the organization's image
+ * The HTTP verbs for code space services and the organization's image
  * allow-list — dispatched from server.ts under `/v1/services/*`, the same
  * bearer-keyed JSON POST shape as every other sandbox operation.
  *
@@ -117,8 +117,8 @@ export function createServiceHandlers(deps: ServiceHandlerDeps) {
       503,
       'services_unavailable',
       why === 'deployment'
-        ? 'Code project services are not available on this deployment.'
-        : 'Code project services are not enabled for this organization (admin → Settings → Sandbox).'
+        ? 'Code space services are not available on this deployment.'
+        : 'Code space services are not enabled for this organization (admin → Settings → Sandbox).'
     );
   }
 

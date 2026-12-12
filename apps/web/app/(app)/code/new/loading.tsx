@@ -1,8 +1,8 @@
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { FrameHeaderSkeleton } from '../../chat/_components/frame-skeleton';
 
-/** The new-project form while the git host connections are checked. */
-export default function NewCodeProjectLoading() {
+/** The new-space form while the git host connections are checked. */
+export default function NewCodeSpaceLoading() {
   return (
     <LoadingRegion label="Loading…" className="flex h-full min-h-0 flex-col">
       <FrameHeaderSkeleton back actions={0} />

@@ -135,11 +135,13 @@ export const ICONS = {
   /** A ghost with a wavy hem — a temporary chat: no memories, gone after a quiet day. */
   ghost:
     'M5 21V11a7 7 0 0 1 14 0v10l-2.33-2-2.34 2-2.33-2-2.33 2-2.34-2zM9.5 10.5h.01M14.5 10.5h.01',
-  /** Three sheets fanned out — a chat in a project, and the Projects door. */
+  /** Three sheets fanned out — the SharePoint sites an organization indexes. */
   pages: 'M4 8h11v13H4zM7 8V5h11v13h-3M10 5V2h11v13h-3',
-  /** A screen on its stand — a code project on the person's own machine, and its chats. */
+  /** A planet with a ring — a space, a chat in one, and the Spaces door. */
+  planet: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM18.5 7.5A10 3.2 -20 1 1 4.1 12.7',
+  /** A screen on its stand — a code space on the person's own machine, and its chats. */
   computer: 'M3 5h18v11H3zM8 20h8M12 16v4',
-  /** Angle brackets around a slash — a chat in a code project, and the Code door. */
+  /** Angle brackets around a slash — a chat in a code space, and the Code door. */
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
   /** A square speech bubble with lines of text — the Prompt libraries door. */
   promptLibrary: 'M4 4h16v12h-9l-4 4v-4H4zM8 8h8M8 12h5',

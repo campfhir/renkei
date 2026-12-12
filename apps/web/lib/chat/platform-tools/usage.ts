@@ -68,8 +68,8 @@ const PERIOD_SCHEMA = {
 
 const SURFACES: readonly { key: keyof OrgTokenTotals; label: string }[] = [
   { key: 'chat', label: 'Chat' },
-  { key: 'chatProjects', label: 'Chat projects' },
-  { key: 'codeProjects', label: 'Code projects' },
+  { key: 'spaces', label: 'Chat spaces' },
+  { key: 'codeSpaces', label: 'Code spaces' },
   { key: 'agents', label: 'Bots' },
   { key: 'images', label: 'Images' },
   { key: 'documents', label: 'Documents' },
@@ -201,7 +201,7 @@ export function myUsageTool(): LocalTool {
     def: {
       name: MY_USAGE_TOOL,
       description:
-        "This person's own usage of Renkei, the numbers their My usage page shows: tokens by where they were spent (chat, projects, code, bots, images, documents) and by model, bot runs and failures, tool calls and the tools used most. Use it when they ask how much they have used or what their bots cost. It reads only the person in this chat; nobody else's numbers can be asked for here.",
+        "This person's own usage of Renkei, the numbers their My usage page shows: tokens by where they were spent (chat, spaces, code, bots, images, documents) and by model, bot runs and failures, tool calls and the tools used most. Use it when they ask how much they have used or what their bots cost. It reads only the person in this chat; nobody else's numbers can be asked for here.",
       inputSchema: { type: 'object', properties: { period: PERIOD_SCHEMA } },
     },
     execute: myUsage,

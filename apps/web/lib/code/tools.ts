@@ -1,18 +1,18 @@
 /**
- * The code_* tools — how a chat inside a code project works in the
- * project's repository: look around, search, read, edit, run the
- * project's own commands, commit, push, pull. Local tools (run in this
+ * The code_* tools — how a chat inside a code space works in the
+ * space's repository: look around, search, read, edit, run the
+ * space's own commands, commit, push, pull. Local tools (run in this
  * process, lib/chat/local-tools.ts) rather than MCP ones, because they
- * are bound to ONE checkout — the project's — and exist nowhere else: a
- * chat outside a code project never sees them, an MCP client never sees
+ * are bound to ONE checkout — the space's — and exist nowhere else: a
+ * chat outside a code space never sees them, an MCP client never sees
  * them, and no tool argument names a workspace.
  *
  * Every verb is one bounded thing the sandbox worker does inside that
  * checkout (apps/worker-sandbox/src/workspaces.ts). `code_run` is the one
- * verb that is a shell — deliberately, because a project's own commands
- * are the point — and the worker runs it as the project's own
+ * verb that is a shell — deliberately, because a space's own commands
+ * are the point — and the worker runs it as the space's own
  * unprivileged uid, in the checkout, with an environment built from
- * nothing plus the variables the project's `.env` supplied. Those are
+ * nothing plus the variables the space's `.env` supplied. Those are
  * the one thing a model never sees: `code_env_names` answers names, and
  * the worker masks every value out of every output before it comes back.
  *
@@ -101,9 +101,9 @@ export type CheckoutRecovery =
   | { ok: true; workspaceId: string; seconds: number; how: 'cloned' | 'adopted' }
   | { ok: false; message: string };
 
-/** What binds the tools to one project's checkout. */
+/** What binds the tools to one space's checkout. */
 export interface CodeToolBinding {
-  /** The worker target the project's checkout and environment live under (lib/code/scope.ts). */
+  /** The worker target the space's checkout and environment live under (lib/code/scope.ts). */
   target: SandboxTarget;
   workspaceId: string;
   /**
@@ -134,7 +134,7 @@ export interface CodeToolBinding {
   /** The chat is in auto mode: its sub-agents run under auto mode's long limits (delegate.ts). */
   auto?: boolean;
   /**
-   * Whether the organization lets a project start services — containers
+   * Whether the organization lets a space start services — containers
    * beside the checkout (its Settings → Sandbox switch). Off,
    * the code_service_* tools do not exist in the turn.
    */
@@ -142,7 +142,7 @@ export interface CodeToolBinding {
   /**
    * The chatting person has a Salesforce Admin connection: the
    * code_salesforce_* tools are in the turn. Without one they do not
-   * exist — a project that has nothing to do with Salesforce never sees
+   * exist — a space that has nothing to do with Salesforce never sees
    * them.
    */
   salesforce?: boolean;
@@ -255,7 +255,7 @@ function withCheckoutRecovery(
 }
 
 /**
- * The tool name that opens a pull request on the project's git host, with
+ * The tool name that opens a pull request on the space's git host, with
  * the preview a chat that shows a card first offers in its place (an
  * auto-mode code chat is offered the plain tool; any other the preview).
  */
@@ -361,7 +361,7 @@ export function renderService(service: {
  * The code_service_* tools: containers beside the checkout, from the
  * images the organization allows. The worker decides what may run; here
  * the shape is the model's — a name, an image, the container's own
- * variables, and what to export into the project's commands.
+ * variables, and what to export into the space's commands.
  */
 function serviceTools(
   target: SandboxTarget,
@@ -378,7 +378,7 @@ function serviceTools(
       def: {
         name: 'code_services',
         description:
-          'The services (containers) running beside this project’s checkout — a database, a cache, ' +
+          'The services (containers) running beside this space’s checkout — a database, a cache, ' +
           'a broker started with code_service_start — with their status, address and the variables ' +
           'they set for every code_run command. Nothing running answers so.',
         inputSchema: { type: 'object', properties: {} },
@@ -389,7 +389,7 @@ function serviceTools(
         if (!listed.ok) return failed(listed.err);
         if (listed.val.length === 0) {
           return textResult(
-            'No services are running for this project. code_service_start starts one from an image the organization allows.'
+            'No services are running for this space. code_service_start starts one from an image the organization allows.'
           );
         }
         return textResult(listed.val.map(renderService).join('\n'));
@@ -399,17 +399,17 @@ function serviceTools(
       def: {
         name: 'code_service_start',
         description:
-          'Start a service container beside the checkout for the project’s tests to use — Postgres, ' +
+          'Start a service container beside the checkout for the space’s tests to use — Postgres, ' +
           'Redis, a broker — from an image the organization allows (a refusal names what is allowed). ' +
           'It is pulled and started on a private network, then reachable from every code_run command: ' +
           'SERVICE_<NAME>_HOST and SERVICE_<NAME>_PORT (the image’s declared port) are set, plus ' +
           'whatever `exports` names, rendered with {host} and {port} — e.g. ' +
           '{"DATABASE_URL": "postgres://postgres:pw@{host}:{port}/app"} — and these win over the ' +
-          'project’s own .env for the commands you run. `env` configures the container itself ' +
+          'space’s own .env for the commands you run. `env` configures the container itself ' +
           '(POSTGRES_PASSWORD, POSTGRES_DB, …); choose a throwaway password, it is a test database. ' +
-          `A project runs at most ${SERVICE_MAX_PER_SUBJECT} services; a name in use must be stopped first. ` +
+          `A space runs at most ${SERVICE_MAX_PER_SUBJECT} services; a name in use must be stopped first. ` +
           'Give the service a moment after it starts (its own readiness, e.g. pg_isready) before running tests. ' +
-          'The service is stopped and its data removed when the project is idle for a day, or with code_service_stop.',
+          'The service is stopped and its data removed when the space is idle for a day, or with code_service_stop.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -608,7 +608,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
    * the run ends, anything left uncommitted is committed on that branch
    * so it is not lost with the worktree, the worktree is removed, and the
    * orchestrator is told which branch to merge. The branch — in the
-   * project's clone, which every worktree shares — is what carries the
+   * space's clone, which every worktree shares — is what carries the
    * work back, as it does between chats.
    */
   const subagentCheckout: OpenSubagentCheckout = async (_context, key) => {
@@ -711,7 +711,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
         name: 'code_ls',
         description:
           'The entries of one directory in the repository (files with sizes, directories, links). ' +
-          'Start at the root (no path) to see the project layout; code_find takes a glob across the tree.',
+          'Start at the root (no path) to see the space layout; code_find takes a glob across the tree.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -973,9 +973,9 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       def: {
         name: 'code_run',
         description:
-          'Run a bash command in the repository’s root — the project’s own commands: install ' +
+          'Run a bash command in the repository’s root — the space’s own commands: install ' +
           'dependencies, run tests, build, lint, a script. It runs on the sandbox worker with the ' +
-          'project’s environment variables set (their values never appear in output). The worker has ' +
+          'space’s environment variables set (their values never appear in output). The worker has ' +
           'the internet (package registries, documentation, APIs), Python 3 with pip and venv, Node ' +
           'and pnpm, Go, Rust, Java and a C toolchain, so installing what the work needs and writing ' +
           'a script that generates or rewrites files — in Python or any of these — are ordinary ways ' +
@@ -1115,7 +1115,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       def: {
         name: 'code_git_push',
         description:
-          'Push the current branch to origin with the person’s own access to the project’s git ' +
+          'Push the current branch to origin with the person’s own access to the space’s git ' +
           'host (an upstream is set). Pass branch to push under another remote branch name. Then ' +
           `open a pull request with ${prTool(binding.repoProvider)}. Never force-pushes; after a ` +
           'rebase, forceWithLease replaces the remote branch only while it is still where this ' +
@@ -1166,7 +1166,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
         name: 'code_git_pull',
         description:
           'Fast-forward the current branch from origin with the person’s own access to the ' +
-          'project’s git host — or, with branch, fetch that remote branch and switch the checkout ' +
+          'space’s git host — or, with branch, fetch that remote branch and switch the checkout ' +
           'to it. Refuses rather than merging when the branches have diverged.',
         inputSchema: {
           type: 'object',
@@ -1206,10 +1206,10 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       def: {
         name: 'code_env_names',
         description:
-          'The names of the environment variables the project’s commands run with (from the .env ' +
-          'set on the project page) — names only, never values; a value is masked wherever it would ' +
+          'The names of the environment variables the space’s commands run with (from the .env ' +
+          'set on the space page) — names only, never values; a value is masked wherever it would ' +
           'appear in output. If a command needs one that is not here, ask the person to add it to ' +
-          'the project’s .env; never ask for the value in chat and never put a secret in a command ' +
+          'the space’s .env; never ask for the value in chat and never put a secret in a command ' +
           'line or a file.',
         inputSchema: { type: 'object', properties: {} },
       },
@@ -1217,7 +1217,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
       async execute() {
         const listed = await sbEnvList(target);
         if (!listed.ok) return failed(listed.err);
-        if (listed.val.length === 0) return textResult('The project has no environment variables.');
+        if (listed.val.length === 0) return textResult('The space has no environment variables.');
         return textResult(listed.val.map((variable) => variable.name).join('\n'));
       },
     },

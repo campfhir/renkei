@@ -169,7 +169,7 @@ export function submitRoute(
  * watched pull request or a finished task woke the chat) or another tab
  * did: the message is held behind it, not lost to an error.
  */
-/** Refused because the chat is a local code project's and its machine is not connected. */
+/** Refused because the chat is a local code space's and its machine is not connected. */
 export function refusedForMachineOffline(answer: {
   status: number;
   data: { code?: string } | null;
@@ -234,14 +234,14 @@ export function nextToSend(
   context: { running: boolean; readingReply: boolean; machine?: LocalMachine }
 ): QueuedSend | null {
   if (context.running || context.readingReply) return null;
-  // A local code project's chat: nothing goes while the machine is away,
+  // A local code space's chat: nothing goes while the machine is away,
   // and the machine's own screen sends the queue while it is there.
   if (context.machine !== undefined && !pageSendsQueue(context.machine)) return null;
   return queue.find((item) => item.from === 'machine') ?? queue[0] ?? null;
 }
 
 /**
- * The person's machine, for a chat in a local code project: connected
+ * The person's machine, for a chat in a local code space: connected
  * (what it is called, the folder, whether its CLI sends the queue) or
  * null while it is not. Undefined for any other chat.
  */
@@ -277,7 +277,7 @@ export function sendWaits(context: { running: boolean; machine?: LocalMachine })
 /** What the box says over the message box while a local chat's machine is away; null otherwise. */
 export function machineAwayNotice(machine: LocalMachine | undefined): string | null {
   if (machine !== null) return null;
-  return 'Your machine is not connected. Start the Renkei CLI in the project’s folder; what you send here waits in the queue until it is back.';
+  return 'Your machine is not connected. Start the Renkei CLI in the space’s folder; what you send here waits in the queue until it is back.';
 }
 
 /** The queue as the composer lists it: what each item will do, in a line. */

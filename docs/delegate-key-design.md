@@ -19,11 +19,11 @@ Today every process that holds `USER_KEY_ENCRYPTION_KEY` can derive any person's
 
 **The user key.** Thirty-two random bytes generated in the browser, shown once as a grouped base32 string with a checksum, written down by the person. It is the key-encryption key directly; no passphrase, no stretching. It is stored in IndexedDB wrapped under a non-extractable WebCrypto device key, so it is bound to that browser profile as far as a web app can bind anything. Sign-out leaves it on the device; "Forget this device" removes it.
 
-**The person's keypair.** An X25519 keypair generated at enrollment. The public key is stored in the clear in `user_encryption_keys`. The private key is stored wrapped under the user key. It exists for sharing: a chat or project key is wrapped to a grantee's public key, which needs no server-derivable secret and no grantee present.
+**The person's keypair.** An X25519 keypair generated at enrollment. The public key is stored in the clear in `user_encryption_keys`. The private key is stored wrapped under the user key. It exists for sharing: a chat or space key is wrapped to a grantee's public key, which needs no server-derivable secret and no grantee present.
 
 **The automation key.** A second random symmetric key per person, wrapped under the user key. Connector credentials, provider tokens and the chats that agents write into are wrapped under both the user key and the automation key. It is what a person delegates for background work, so a compromised delegate learns a person's credentials and agent chats for the delegated window, never their conversation history, memory, or shared chats.
 
-**Resource keys.** Unchanged: one random data key per chat and per project in `resource_keys`, wrapped per holder in `resource_key_grants`, content under `renc2`, person-only values under `uenc1`. What changes is what a wrapping is under: the owner's wrapping is under their user key (or automation key), a grantee's wrapping is to their public key.
+**Resource keys.** Unchanged: one random data key per chat and per space in `resource_keys`, wrapped per holder in `resource_key_grants`, content under `renc2`, person-only values under `uenc1`. What changes is what a wrapping is under: the owner's wrapping is under their user key (or automation key), a grantee's wrapping is to their public key.
 
 **The delegate.** A new worker on the pattern of `apps/worker-mirth`: plain `node:http`, a bearer `DELEGATE_API_KEY` as the trust boundary, the web app and the other workers as its only callers. At boot it generates an X25519 keypair, writes its public key and an instance id to `delegate_instances` with a heartbeat, and never writes the private key anywhere. It is the only process that opens a delegation, derives nothing, and the only process that ever holds a provider access or refresh token. It runs token refresh. It can run as several instances; each has its own keypair and the browser seals to all of them.
 
@@ -62,12 +62,12 @@ A delegation is a key sealed to one delegate instance's public key, stored in `k
 
 What the web app still sees: plaintext in flight. It renders chat content, builds prompts, and sends them to the model provider. That is unavoidable in a product whose point is a model reading the content. The guarantee this design makes is narrower and still strong: **nothing stored can be read by anyone who does not hold a person's key, including someone with the database and every environment variable of every process but the delegate's memory.**
 
-## Sharing and projects
+## Sharing and spaces
 
 - **A chat shared with a person.** The owner's session delegation unwraps the chat key; the delegate wraps it to the grantee's public key and inserts the grant row. The grantee opens it with their private key, which their own delegation unwraps. No server-derivable key anywhere. A share requires the owner to be signed in; sharing on someone's behalf in the background is not possible by design.
-- **A project.** The project key is wrapped to every member's public key. Each member chat's key is wrapped under the project key at creation, so any member opens any chat in the project. Adding a member wraps the project key to one more public key. Removing one rotates the project key, since they already hold the old one.
+- **A space.** The space key is wrapped to every member's public key. Each member chat's key is wrapped under the space key at creation, so any member opens any chat in the space. Adding a member wraps the space key to one more public key. Removing one rotates the space key, since they already hold the old one.
 - **Revocation is honest.** Deleting a wrapping stops future reads. A grantee may have the data key already; full revocation is a new data key and re-sealed content.
-- **Published projects** cannot be encrypted to a key only one person holds. See the decisions.
+- **Published spaces** cannot be encrypted to a key only one person holds. See the decisions.
 
 ## Enrollment, migration, devices, loss
 
@@ -109,7 +109,7 @@ What this is not: end-to-end encryption. The model provider sees every prompt, a
 1. **The delegate exists and holds the master alone.** New worker; `delegate_instances`; `open`, `seal`, `api`, `exchange`, `credential` ops still backed by today's managed derivation; every `getGrant` caller in the web app (nineteen files) and `apps/worker` (five) moves behind `api` or `exchange`; the connector workers take credentials from `credential`; `USER_KEY_ENCRYPTION_KEY` and `TOKEN_ENCRYPTION_KEY` leave every process but the delegate. Pure refactor, independently valuable: after it, one process holds keys and tokens.
 2. **Browser-held keys and session delegations.** Enrollment, the key shown once, `key_delegations`, `needs-delegation` handling, the migration op; the web app's chat paths move from `cipherFor` to delegate calls; today's passphrase-derived own key folds into enrollment.
 3. **Automation delegation.** The automation key; agents, webhooks, refresh and compaction routed through it; paused state and the preferences page (window, renewal, revoke).
-4. **Keypairs and sharing.** X25519 per person; `share` to a public key; project keys to members; the owner-derivation paths deleted.
+4. **Keypairs and sharing.** X25519 per person; `share` to a public key; space keys to members; the owner-derivation paths deleted.
 5. **Devices, rotation, deletion, and the end of the master.** Device approval, `rewrap`, account shredding, the master removed from the delegate and the derivation code deleted.
 
 ## Phase 1 as built
@@ -125,7 +125,7 @@ What the map of the code turned up, and how phase 1 answers it:
 
 ### Phase 1: status
 
-Built and verified on 2026-10-02: every package typechecks; ESLint is clean on the 400 files the branch touches; jest passes across the packages, the delegate, the queue worker, the connector workers, the agents worker and the web app (the only failures are two pre-existing log-encryption tests that assume `LOG_ENCRYPTION_KEY` is unset); the Playwright suites for chat, the own-key preferences, connectors, ADManager Plus, code projects (through the delegate's git credential and the Bitbucket stand-in), code pipelines and services, Jira administration, templates, cards and the Outlook indexing preferences pass against the real delegate started by the Playwright config. One grep tells the story: no `getGrant`, `setGrant` or `refreshGrantTokens` call remains outside `apps/worker-delegate` and the rekey sweep.
+Built and verified on 2026-10-02: every package typechecks; ESLint is clean on the 400 files the branch touches; jest passes across the packages, the delegate, the queue worker, the connector workers, the agents worker and the web app (the only failures are two pre-existing log-encryption tests that assume `LOG_ENCRYPTION_KEY` is unset); the Playwright suites for chat, the own-key preferences, connectors, ADManager Plus, code spaces (through the delegate's git credential and the Bitbucket stand-in), code pipelines and services, Jira administration, templates, cards and the Outlook indexing preferences pass against the real delegate started by the Playwright config. One grep tells the story: no `getGrant`, `setGrant` or `refreshGrantTokens` call remains outside `apps/worker-delegate` and the rekey sweep.
 
 ### Phase 1: things to know
 
@@ -169,10 +169,10 @@ A delegation gives the delegate a **ring**: with the session delegation, the use
 
 | Wrapping or envelope                     | Under                                   | Opens with                                                     | Used for                                                               |
 | ---------------------------------------- | --------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `resource_key_grants.holder_kind = user` | the user key                            | session                                                        | the person's own chats, projects, libraries                            |
+| `resource_key_grants.holder_kind = user` | the user key                            | session                                                        | the person's own chats, spaces, libraries                              |
 | `… = automation`                         | the automation key                      | session or automation                                          | chats an agent minted or was granted (`resource-key/grant-automation`) |
 | `… = public`                             | a sealed box to the person's public key | session (their private key); converted to `user` on first open | a share — the grantee need not be present                              |
-| `… = resource`                           | another resource's key                  | whoever opens the parent                                       | a chat's key under its project's: every member of the project opens it |
+| `… = resource`                           | another resource's key                  | whoever opens the parent                                       | a chat's key under its space's: every member of the space opens it     |
 | `uenc1:` value                           | the automation key                      | session or automation                                          | provider tokens, connector credentials                                 |
 | `upriv1:` value                          | the user key                            | session only                                                   | the person's own memory                                                |
 | `oenc1:` value                           | the organization key                    | any admin's session or automation delegation                   | a service account's sign-in, what an organization's bot writes         |
@@ -225,7 +225,7 @@ An agent run opens with its owner's automation key. `handleRun` first asks `keys
 
 ### Sharing
 
-A share seals the resource key to the grantee's public key — nobody has to be present but the sharer, whose session is the proof. A grantee who has not enrolled has no public key yet; the share is refused with `GRANTEE_NOT_ENROLLED`, the access grant stands, and the first read after they enroll heals it while the owner's key is delegated (`cipherFor`). A chat created in a project is wrapped under the project's key at creation; a member chat from before is wrapped the first time a member reads it with the owner delegated. **Published projects and libraries are gone** (decision 1): there is no tenant-wide key, so "published to the organization" became "shared with the people invited"; the toggle and the published lists are removed, and a row still flagged `published_to_org` from before grants nothing.
+A share seals the resource key to the grantee's public key — nobody has to be present but the sharer, whose session is the proof. A grantee who has not enrolled has no public key yet; the share is refused with `GRANTEE_NOT_ENROLLED`, the access grant stands, and the first read after they enroll heals it while the owner's key is delegated (`cipherFor`). A chat created in a space is wrapped under the space's key at creation; a member chat from before is wrapped the first time a member reads it with the owner delegated. **Published spaces and libraries are gone** (decision 1): there is no tenant-wide key, so "published to the organization" became "shared with the people invited"; the toggle and the published lists are removed, and a row still flagged `published_to_org` from before grants nothing.
 
 ### The organization's key
 
@@ -248,13 +248,13 @@ Phases 2 through 5 are built. Typecheck, ESLint and jest pass across `@renkei/cr
 
 ## Decisions taken
 
-1. **Published projects** get a shareable key of their own, wrapped to the public key of every person invited, like any project. "Published to the org" becomes "shared with everyone the owner invites"; there is no tenant-wide key.
+1. **Published spaces** get a shareable key of their own, wrapped to the public key of every person invited, like any space. "Published to the org" becomes "shared with everyone the owner invites"; there is no tenant-wide key.
 2. **The connector workers** stay where they are for the private-network dialing, but the delegate proxies their requests: the web app and the agents talk to the delegate, which opens the person's credential and forwards the request to the Mirth, ADManager, file-share or OnBase worker with the credential attached. Those workers hold a credential only in flight, never open storage, and need no key.
 3. **The knowledge index** stays org knowledge with per-read access checks, not per-person encryption. Outlook mail, calendar and To Do content leave the index, because they are personal; what the model needs from them it reads live through the person's own grant.
 4. **The automation window** defaults to its maximum, 30 days.
 5. **The web app sees plaintext in flight.** Prompt assembly and model calls stay in the web app; it is the person's own typing and the model's reply, and nothing stored. Moving them into the delegate is left for later if ever wanted.
 
-A sixth, made while cutting phase 1: the web app does not hold a person's key even for a request, but it does receive **a resource's data key** from the delegate for the request it is serving, so that the content layer (`ContentCipher`, synchronous `open` and `seal` on every chat path) keeps working unchanged. A data key opens one chat or one project, which is exactly what that request is about to read anyway. Person-only values (`uenc1`) are opened and sealed by the delegate itself. Phase 1 therefore adds `resource-key` (mint, unwrap for a subject, share, revoke, delete) and `user-sealed` (open, seal) to the delegate's operations, and `open`/`seal` of rows is not an operation at all.
+A sixth, made while cutting phase 1: the web app does not hold a person's key even for a request, but it does receive **a resource's data key** from the delegate for the request it is serving, so that the content layer (`ContentCipher`, synchronous `open` and `seal` on every chat path) keeps working unchanged. A data key opens one chat or one space, which is exactly what that request is about to read anyway. Person-only values (`uenc1`) are opened and sealed by the delegate itself. Phase 1 therefore adds `resource-key` (mint, unwrap for a subject, share, revoke, delete) and `user-sealed` (open, seal) to the delegate's operations, and `open`/`seal` of rows is not an operation at all.
 
 A seventh, taken in November after three weeks of paused agents: **the delegate's instance key persists across restarts** when `DELEGATE_INSTANCE_KEY` is set (`apps/worker-delegate/src/instance.ts`). The keypair is derived from that secret rather than generated, so every boot and every replica is one instance under one id, its row is never deleted, and every delegation sealed to it outlives a deploy. The original rule — a key that lives in memory only, so nothing on disk opens a delegation — paused the agents of everyone who was not in the app at every deploy, and nothing told them or an operator. The trade: whoever holds the delegate's environment can now derive the key and open every delegation in the database, which is the same reach `TOKEN_ENCRYPTION_KEY` already gives over the signing key and every provider token. Without the variable the old behaviour stands, with a warning at boot.
 

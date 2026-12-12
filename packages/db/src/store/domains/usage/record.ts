@@ -5,10 +5,10 @@ export function emptyDay(day: string): OrgDay {
     day,
     chatInputTokens: 0,
     chatOutputTokens: 0,
-    chatProjectInputTokens: 0,
-    chatProjectOutputTokens: 0,
-    codeProjectInputTokens: 0,
-    codeProjectOutputTokens: 0,
+    spaceInputTokens: 0,
+    spaceOutputTokens: 0,
+    codeSpaceInputTokens: 0,
+    codeSpaceOutputTokens: 0,
     agentInputTokens: 0,
     agentOutputTokens: 0,
     imageInputTokens: 0,
@@ -36,16 +36,16 @@ export function emptyUtilizationDay(day: string): UtilizationDay {
   };
 }
 
-/** Add one chat bucket's tokens ('chat' | 'chat_project' | 'code') to a day. */
+/** Add one chat bucket's tokens ('chat' | 'space' | 'code') to a day. */
 export function foldChatBucket(point: OrgDay, bucket: string, input: number, output: number) {
   if (bucket === 'chat') {
     point.chatInputTokens += input;
     point.chatOutputTokens += output;
-  } else if (bucket === 'chat_project') {
-    point.chatProjectInputTokens += input;
-    point.chatProjectOutputTokens += output;
+  } else if (bucket === 'space') {
+    point.spaceInputTokens += input;
+    point.spaceOutputTokens += output;
   } else {
-    point.codeProjectInputTokens += input;
-    point.codeProjectOutputTokens += output;
+    point.codeSpaceInputTokens += input;
+    point.codeSpaceOutputTokens += output;
   }
 }

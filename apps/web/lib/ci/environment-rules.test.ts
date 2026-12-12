@@ -11,16 +11,16 @@ import {
   withEnvironment,
   withoutBranch,
   withoutEnvironment,
-  type ProjectEnvironment,
+  type SpaceEnvironment,
 } from './environment-rules';
 
-const list: ProjectEnvironment[] = [
+const list: SpaceEnvironment[] = [
   { name: 'production', production: true, branches: ['main'] },
   { name: 'dev', production: false, branches: ['develop', 'feature/intake'] },
   { name: 'staging', production: false, branches: [] },
 ];
 
-describe('a project’s environments', () => {
+describe('a space’s environments', () => {
   it('start as the production environment, with no branch yet', () => {
     expect(defaultEnvironments()).toEqual([{ name: 'production', production: true, branches: [] }]);
     expect(normalizeEnvironments([])).toEqual(defaultEnvironments());
@@ -30,7 +30,7 @@ describe('a project’s environments', () => {
     expect(environmentProblems(list)).toEqual([]);
   });
 
-  it('are named as the project likes, once each', () => {
+  it('are named as the space likes, once each', () => {
     expect(
       environmentProblems([
         { name: 'live', production: true, branches: [] },

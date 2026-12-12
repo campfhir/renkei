@@ -46,7 +46,7 @@ import {
 } from './model-select.model';
 import { buttonClass, menuClass, menuItemClass } from '@renkei/ui';
 
-/** The chat's mode switch: Auto in a code project, Temporary on a chat not yet begun. */
+/** The chat's mode switch: Auto in a code space, Temporary on a chat not yet begun. */
 export interface ChatMode {
   kind: 'auto' | 'temporary';
   on: boolean;

@@ -33,6 +33,6 @@ export function requestBody(state: ChatModelFormState): { chatModel: { modelId: 
 /** The line under the picker. */
 export function pickerHint(models: readonly ChatModelOption[]): string {
   return models.length > 1
-    ? 'New chats start on this model, unless their project names its own; you can still switch in any chat. If an administrator removes it, you are told what replaced it.'
+    ? 'New chats start on this model, unless their space names its own; you can still switch in any chat. If an administrator removes it, you are told what replaced it.'
     : 'Your organization has one chat model, so every chat starts on it.';
 }

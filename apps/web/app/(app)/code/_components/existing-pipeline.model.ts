@@ -1,7 +1,7 @@
 /**
  * A branch's pipeline that was not built here (existing-pipeline.tsx): a
  * `bitbucket-pipelines.yml` or GitHub workflows written in another editor,
- * or before the project came to Renkei. The Pipeline tab opens on it
+ * or before the space came to Renkei. The Pipeline tab opens on it
  * rather than on the builder: the file as it is on the branch, an editor
  * that commits to the branch (by hand, or with the assistant's proposal
  * put into it), the report step that lets it show what it deployed, and —
@@ -176,18 +176,13 @@ export function canCommit(state: ExistingState): boolean {
 }
 
 /** Where a file is read from and committed to, on the routes the Runs tab uses. */
-export function fileUrl(
-  host: ExistingHost,
-  projectId: string,
-  branch: string,
-  name: string
-): string {
+export function fileUrl(host: ExistingHost, spaceId: string, branch: string, name: string): string {
   const query = new URLSearchParams({ branch });
   if (host === 'github') {
     query.set('name', name);
-    return `/api/code/projects/${projectId}/actions/workflow-file?${query.toString()}`;
+    return `/api/code/spaces/${spaceId}/actions/workflow-file?${query.toString()}`;
   }
-  return `/api/code/projects/${projectId}/pipelines/config-file?${query.toString()}`;
+  return `/api/code/spaces/${spaceId}/pipelines/config-file?${query.toString()}`;
 }
 
 /** What Commit sends: the box as it is, the message trimmed, and — on GitHub — which workflow. */

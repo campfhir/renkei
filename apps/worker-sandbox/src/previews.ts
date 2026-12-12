@@ -1,5 +1,5 @@
 /**
- * Code project previews — the I/O half: a project's own server started
+ * Code space previews — the I/O half: a space's own server started
  * in its checkout as a long-lived process, the ports it listens on, its
  * output, and the HTTP proxy that carries a request from the web app to
  * it and the answer back. The pure half (bounds, names, the port pool,
@@ -8,7 +8,7 @@
  *
  * A preview is a `code_run` that does not end: the same uid drop, the
  * same prelude and limits, the same environment built from nothing plus
- * the project's variables and its services' addresses — with `PORT` (and
+ * the space's variables and its services' addresses — with `PORT` (and
  * `PORT_<NAME>` for each port it declared) set from this worker's pool
  * and `RENKEI_PREVIEW_URL` to where the web app serves it. The pool is
  * the system's (SANDBOX_PREVIEW_PORTS, 10000-10050 by default), handed
@@ -222,7 +222,7 @@ export class PreviewManager {
     if (live.length >= PREVIEW_MAX_PER_SUBJECT) {
       throw new PreviewOpError(
         'quota_exceeded',
-        `A project runs at most ${PREVIEW_MAX_PER_SUBJECT} previews at once; stop one first.`
+        `A space runs at most ${PREVIEW_MAX_PER_SUBJECT} previews at once; stop one first.`
       );
     }
     if (input.ports.length === 0)
@@ -259,7 +259,7 @@ export class PreviewManager {
     );
     let child: ChildProcess;
     try {
-      // The project's own server command is the feature; what contains it
+      // The space's own server command is the feature; what contains it
       // is the uid drop and the limits wrapCommand puts around it.
       // codeql[js/command-line-injection] codeql[js/indirect-command-line-injection]
       child = spawn(wrapped.file, wrapped.args, {
@@ -441,7 +441,7 @@ export class PreviewManager {
   }
 
   /**
-   * What a command — or another preview — in the project is told about the
+   * What a command — or another preview — in the space is told about the
    * previews that are up: PREVIEW_<NAME>_PORT / _URL for each and per
    * named port, `except` the one being started itself.
    */

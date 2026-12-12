@@ -356,21 +356,21 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
     expect(await running.data.sandboxFiles.list('bob', '')).toHaveLength(1);
   });
 
-  it('serves, in a project’s sandbox, each member a caller named — and no member it was not asked to', async () => {
-    const project = await record(
+  it('serves, in a space’s sandbox, each member a caller named — and no member it was not asked to', async () => {
+    const space = await record(
       await running.post('/v1/ensure', { key: 'code-project:p1', subject: 'ann' })
     );
     const store = createRemoteDataStore(
       createHttpStoreTransport({
         url: running.base,
-        sandboxId: String(project.sandboxId),
-        sandboxKey: String(project.key),
+        sandboxId: String(space.sandboxId),
+        sandboxKey: String(space.key),
       })
     );
     expect(await store.sandboxFiles.list('ann', '')).toEqual([]);
     expect(await store.sandboxWorkspaces.list('code-project:p1')).toEqual([]);
     await expect(store.sandboxFiles.list('bob', '')).rejects.toThrow(/does not serve/);
-    // Once the web app, having checked bob may work in the project, asks on his behalf:
+    // Once the web app, having checked bob may work in the space, asks on his behalf:
     await running.post('/v1/ensure', { key: 'code-project:p1', subject: 'bob' });
     expect(await store.sandboxFiles.list('bob', '')).toEqual([]);
   });

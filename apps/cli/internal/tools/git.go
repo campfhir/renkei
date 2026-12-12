@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// The git tools, run with the person's own git in the project folder:
+// The git tools, run with the person's own git in the space folder:
 // their remotes, their logins, their hooks. Each takes the input the same
-// tool takes in a code project on the sandbox and answers what git said.
+// tool takes in a code space on the sandbox and answers what git said.
 //
 // Arguments are passed to git as arguments, never through a shell, and a
 // value the model wrote is never read as an option: revisions and names

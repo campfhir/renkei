@@ -110,7 +110,7 @@ function activeSubscriptions(
   watching: PrEventKind,
   prNumber?: number
 ): Promise<SubscriptionRow[]> {
-  return getDataStore().codeProjects.listWatchingSubscriptions(
+  return getDataStore().codeSpaces.listWatchingSubscriptions(
     provider,
     repoFullName,
     watching,
@@ -120,7 +120,7 @@ function activeSubscriptions(
 
 /** A redelivery (both GitHub and Bitbucket retry) is a no-op, not a second action. */
 function alreadyRecorded(subscriptionId: string, providerRunId: string): Promise<boolean> {
-  return getDataStore().codeProjects.hasPrPipelineEvent(subscriptionId, providerRunId);
+  return getDataStore().codeSpaces.hasPrPipelineEvent(subscriptionId, providerRunId);
 }
 
 function capNote(repoFullName: string, prNumber: number): string {
@@ -133,7 +133,7 @@ function capNote(repoFullName: string, prNumber: number): string {
 
 /** Something arrived for the subscription: its week starts again. */
 function keepWatching(subscription: SubscriptionRow): Promise<void> {
-  return getDataStore().codeProjects.extendPrSubscription(
+  return getDataStore().codeSpaces.extendPrSubscription(
     subscription.id,
     new Date(Date.now() + PR_WATCH_WINDOW_MS)
   );
@@ -178,7 +178,7 @@ async function wakeFor(
 ): Promise<PrWakeState | null> {
   if (!subscription.wakeChat || !subscription.chatId) return null;
   if (kind === 'pipeline' && conclusion === 'failure') {
-    const woken = await getDataStore().codeProjects.countPrWakes(
+    const woken = await getDataStore().codeSpaces.countPrWakes(
       subscription.id,
       'pipeline',
       'failure'
@@ -220,7 +220,7 @@ async function actOnSubscription(
 ): Promise<boolean> {
   if (await alreadyRecorded(subscription.id, providerRunId)) return false;
   const record = (actionTaken: ActionTaken, wakeState: PrWakeState | null) =>
-    getDataStore().codeProjects.recordPrPipelineEvent({
+    getDataStore().codeSpaces.recordPrPipelineEvent({
       subscriptionId: subscription.id,
       providerRunId,
       conclusion,
@@ -274,7 +274,7 @@ async function actOnSubscription(
   await record(actionTaken, wakeState);
   // Merged here: nothing more is to come. The event still wakes the chat.
   if (actionTaken === 'merged') {
-    await getDataStore().codeProjects.endPrSubscription(subscription.id, 'resolved');
+    await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
   } else {
     await keepWatching(subscription);
   }
@@ -293,7 +293,7 @@ async function actOnReview(
   const wakeState = WAKING_REVIEW_STATES.has(review.state)
     ? await wakeFor(subscription, 'review', review.state)
     : null;
-  await getDataStore().codeProjects.recordPrPipelineEvent({
+  await getDataStore().codeSpaces.recordPrPipelineEvent({
     subscriptionId: subscription.id,
     providerRunId: providerReviewId,
     conclusion: review.state,
@@ -642,7 +642,7 @@ export function createBitbucketPrClosedHandler(): EventHandler {
       const key = `closed:${read.state}`;
       if (await alreadyRecorded(subscription.id, key)) continue;
       const wakeState = await wakeFor(subscription, 'closed', read.state);
-      await getDataStore().codeProjects.recordPrPipelineEvent({
+      await getDataStore().codeSpaces.recordPrPipelineEvent({
         subscriptionId: subscription.id,
         providerRunId: key,
         conclusion: read.state,
@@ -669,7 +669,7 @@ export function createBitbucketPrClosedHandler(): EventHandler {
       // A chat judges what is left to do; with none to tell, the watch is over.
       heard = true;
       if (wakeState) await keepWatching(subscription);
-      else await getDataStore().codeProjects.endPrSubscription(subscription.id, 'resolved');
+      else await getDataStore().codeSpaces.endPrSubscription(subscription.id, 'resolved');
     }
     // Nothing new was recorded for anyone watching: the event reads skipped.
     return heard ? undefined : 'skipped';

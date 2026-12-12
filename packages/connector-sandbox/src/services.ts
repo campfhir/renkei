@@ -1,10 +1,10 @@
 /**
- * Code project services — a container (Postgres, Redis, a message
- * broker) started beside a project's checkout so its tests have the
+ * Code space services — a container (Postgres, Redis, a message
+ * broker) started beside a space's checkout so its tests have the
  * thing they need, from an image the organization allows. The pure half:
  * how an image reference is read, how an organization's allow-list is
  * written and matched, what a service may be called and handed, and how
- * a running service is announced to the project's commands. The Docker
+ * a running service is announced to the space's commands. The Docker
  * engine, the rows and the HTTP verbs are apps/worker-sandbox's
  * (src/services.ts, src/service-endpoints.ts); the tools and the admin
  * page are apps/web's; both go through exactly this code so an image is
@@ -29,9 +29,9 @@ import { isRecord } from '@renkei/guards';
 
 // ─── Bounds ─────────────────────────────────────────────────────────────────
 
-/** Services one project may run at once. */
+/** Services one space may run at once. */
 export const SERVICE_MAX_PER_SUBJECT = 5;
-/** A service's lifetime since its last use (a command in the project); the worker's sweep stops it after. */
+/** A service's lifetime since its last use (a command in the space); the worker's sweep stops it after. */
 export const SERVICE_TTL_MS = 24 * 60 * 60_000; // 24 hours
 /** How long a pull and start may take before the verb gives up on it. */
 export const SERVICE_START_TIMEOUT_MS = 5 * 60_000;
@@ -39,7 +39,7 @@ export const SERVICE_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 /** Variables handed to the container itself (POSTGRES_PASSWORD, ...). */
 export const SERVICE_ENV_MAX = 32;
 export const SERVICE_ENV_VALUE_MAX_CHARS = 4_096;
-/** Variables the service exports into the project's commands (DATABASE_URL, ...). */
+/** Variables the service exports into the space's commands (DATABASE_URL, ...). */
 export const SERVICE_EXPORT_MAX = 16;
 export const SERVICE_EXPORT_MAX_CHARS = 2_048;
 export const SERVICE_LOGS_DEFAULT_CHARS = 8_000;
@@ -64,11 +64,11 @@ export interface SandboxServiceSummary {
   image: string;
   status: ServiceStatus;
   error: string | null;
-  /** Where the project's commands reach it while running; null otherwise. */
+  /** Where the space's commands reach it while running; null otherwise. */
   host: string | null;
   /** The ports the image declares it listens on, in ascending order. */
   ports: number[];
-  /** Names the service exports into the project's commands — never the templates' rendered values. */
+  /** Names the service exports into the space's commands — never the templates' rendered values. */
   exportNames: string[];
   createdAt: Date;
   lastUsedAt: Date;
@@ -400,8 +400,8 @@ export function validateServiceEnv(
 }
 
 /**
- * What the service exports into the project's commands: variable names
- * (the project's own rules for a name, so `PATH` and its kin are refused)
+ * What the service exports into the space's commands: variable names
+ * (the space's own rules for a name, so `PATH` and its kin are refused)
  * to templates over `{host}` and `{port}`, rendered when the service is
  * up — `DATABASE_URL: postgres://app:app@{host}:{port}/app`.
  */
@@ -455,12 +455,12 @@ export function renderServiceExport(
 }
 
 /**
- * The variables a running service adds to every command in the project:
+ * The variables a running service adds to every command in the space:
  * `SERVICE_<NAME>_HOST`, `SERVICE_<NAME>_PORT` (the lowest port the image
  * declares, when it declares any), `SERVICE_<NAME>_PORTS` (all of them,
  * comma-separated) and its exports rendered. Later services win over
  * earlier ones on a name they share, and the caller lets these win over
- * the project's own `.env` — a service is started to be what the tests
+ * the space's own `.env` — a service is started to be what the tests
  * talk to.
  */
 export function serviceEnvironment(

@@ -21,7 +21,7 @@ import { test, expect } from './fixtures';
 import {
   assignEnvironments,
   connectBitbucket,
-  createCodeProject,
+  createCodeSpace,
   prepareCodeHost,
 } from './support/code-host';
 import { reviewShot } from './support/screens';
@@ -51,14 +51,14 @@ test('health check-ins: a token for the environment, the application says how it
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   await prepareCodeHost(request);
   await connectBitbucket(page);
-  const projectId = await createCodeProject(page.request, {
+  const spaceId = await createCodeSpace(page.request, {
     name: `Health demo (${tag})`,
     repository: `acme/pipeline-demo-health-${tag}`,
     branch: 'main',
   });
-  await assignEnvironments(page.request, projectId);
+  await assignEnvironments(page.request, spaceId);
 
-  await page.goto(`/code/${projectId}/environments`);
+  await page.goto(`/code/${spaceId}/environments`);
   const main = page.getByRole('main');
   const production = main.getByRole('region', { name: 'production', exact: true });
   const health = production.getByTestId('health-checkins');
@@ -78,7 +78,7 @@ test('health check-ins: a token for the environment, the application says how it
 
   // Saved for the pipeline, straight to the host: the address plain, the token a secret.
   const saved = page.waitForRequest(
-    (r) => r.url().endsWith(`/api/code/projects/${projectId}/variables`) && r.method() === 'PUT'
+    (r) => r.url().endsWith(`/api/code/spaces/${spaceId}/variables`) && r.method() === 'PUT'
   );
   await issued.getByRole('button', { name: 'Save it for production’s pipeline' }).click();
   const sent = (await saved).postDataJSON();

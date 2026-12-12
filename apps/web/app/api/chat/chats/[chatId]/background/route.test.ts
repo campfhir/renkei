@@ -42,10 +42,10 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-// Ann's chat in her code project, made for each test (the database holds
-// a wait or a watch only for a chat and a project it has).
+// Ann's chat in her code space, made for each test (the database holds
+// a wait or a watch only for a chat and a space it has).
 let CHAT: string;
-let PROJECT: string;
+let SPACE: string;
 const params = () => ({ params: Promise.resolve({ chatId: CHAT }) });
 const url = (path = '') => `http://test.local/api/chat/chats/${CHAT}/background${path}`;
 const wake = () => WAKE(new NextRequest(url('/wake'), { method: 'POST' }), params());
@@ -72,7 +72,7 @@ useTestDataStore();
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  PROJECT = await getDataStore().chatProjects.create({
+  SPACE = await getDataStore().spaces.create({
     ownerSubject: 'ann',
     name: 'Site',
     description: null,
@@ -81,7 +81,7 @@ beforeEach(async () => {
   });
   CHAT = await getDataStore().chats.create({
     ownerSubject: 'ann',
-    projectId: PROJECT,
+    spaceId: SPACE,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -164,10 +164,10 @@ describe('watched pull requests', () => {
     subscriberSubject,
   });
   async function watch(subscriberSubject = 'ann'): Promise<string> {
-    const store = getDataStore().codeProjects;
+    const store = getDataStore().codeSpaces;
     await store.savePrSubscription({
       ...key(subscriberSubject),
-      projectId: PROJECT,
+      spaceId: SPACE,
       chatId: CHAT,
       watchPipelines: true,
       watchReviews: false,
@@ -204,7 +204,7 @@ describe('watched pull requests', () => {
     const id = await watch();
     const response = await stop(id);
     expect(await response.json()).toEqual({ ok: true, stopped: true });
-    expect(await getDataStore().codeProjects.getActivePrSubscription(key())).toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(key())).toBeNull();
     expect((await (await GET(new NextRequest(url()), params())).json()).watches).toEqual([]);
     // Already over: the same answer as nothing to stop.
     expect(await (await stop(id)).json()).toEqual({ ok: true, stopped: false });
@@ -214,12 +214,12 @@ describe('watched pull requests', () => {
     const id = await watch();
     getChatForOwner.mockResolvedValue(null);
     expect((await stop(id)).status).toBe(404);
-    expect(await getDataStore().codeProjects.getActivePrSubscription(key())).not.toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(key())).not.toBeNull();
   });
 
   it('a watch that is somebody else’s is left alone', async () => {
     const id = await watch('bob');
     expect(await (await stop(id)).json()).toEqual({ ok: true, stopped: false });
-    expect(await getDataStore().codeProjects.getActivePrSubscription(key('bob'))).not.toBeNull();
+    expect(await getDataStore().codeSpaces.getActivePrSubscription(key('bob'))).not.toBeNull();
   });
 });

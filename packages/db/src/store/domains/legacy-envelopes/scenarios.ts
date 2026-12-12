@@ -66,7 +66,7 @@ const fixture = {
     { id: id(2), owner_subject: 'ann' },
   ],
   chat_turns: [{ id: id(9), chat_id: id(1) }],
-  chat_projects: [
+  spaces: [
     { id: id(6), owner_subject: 'bob', name: 'B', instructions: null },
     { id: id(5), owner_subject: 'ann', name: 'A', instructions: 'renc1:i' },
   ],
@@ -85,13 +85,13 @@ const fixture = {
     artifact(41, 'chat', 1, 'renc1:x'),
     artifact(42, 'chat', 1, null),
     artifact(43, 'chat', 1, 'renc2:y'),
-    artifact(44, 'chat_project', 5, 'renc1:p'),
+    artifact(44, 'space', 5, 'renc1:p'),
     artifact(45, 'artifact', null, 'renc1:u'),
   ],
-  chat_project_memories: [
-    { id: id(52), project_id: id(5), content: 'renc1:m2' },
-    { id: id(51), project_id: id(5), content: 'renc1:m1' },
-    { id: id(53), project_id: id(6), content: 'renc2:m3' },
+  space_memories: [
+    { id: id(52), space_id: id(5), content: 'renc1:m2' },
+    { id: id(51), space_id: id(5), content: 'renc1:m1' },
+    { id: id(53), space_id: id(6), content: 'renc2:m3' },
   ],
   chat_user_memories: [
     { id: id(62), owner_subject: 'bob', content: 'renc1:bob' },
@@ -128,10 +128,10 @@ export const legacyEnvelopeScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
-    method: 'legacyEnvelopes.projects',
-    name: 'every project by id',
+    method: 'legacyEnvelopes.spaces',
+    name: 'every space by id',
     fixture,
-    run: async (store) => store.legacyEnvelopes.projects(),
+    run: async (store) => store.legacyEnvelopes.spaces(),
   },
   {
     method: 'legacyEnvelopes.chatRows',
@@ -148,17 +148,17 @@ export const legacyEnvelopeScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.legacyEnvelopes.attachments('chat', id(1), NEW),
-      await store.legacyEnvelopes.attachments('chat_project', id(5), NEW),
+      await store.legacyEnvelopes.attachments('space', id(5), NEW),
       await store.legacyEnvelopes.attachments('chat', id(5), NEW),
     ],
   },
   {
-    method: 'legacyEnvelopes.projectMemories',
-    name: "one project's memories not yet moved, by id",
+    method: 'legacyEnvelopes.spaceMemories',
+    name: "one space's memories not yet moved, by id",
     fixture,
     run: async (store) => [
-      await store.legacyEnvelopes.projectMemories(id(5), NEW),
-      await store.legacyEnvelopes.projectMemories(id(6), NEW),
+      await store.legacyEnvelopes.spaceMemories(id(5), NEW),
+      await store.legacyEnvelopes.spaceMemories(id(6), NEW),
     ],
   },
   {
@@ -210,12 +210,12 @@ export const legacyEnvelopeScenarios: Scenario<DataStore>[] = [
           extractedText: 'renc2:x',
         }),
         await store.legacyEnvelopes.reseal({
-          table: 'chat_projects',
+          table: 'spaces',
           id: id(5),
           instructions: 'renc2:i',
         }),
         await store.legacyEnvelopes.reseal({
-          table: 'chat_project_memories',
+          table: 'space_memories',
           id: id(51),
           content: 'renc2:m1',
         }),
@@ -248,8 +248,8 @@ export const legacyEnvelopeScenarios: Scenario<DataStore>[] = [
         counts,
         await store.legacyEnvelopes.chatRows(id(1), NEW),
         await store.legacyEnvelopes.attachments('chat', id(1), NEW),
-        await store.legacyEnvelopes.projects(),
-        await store.legacyEnvelopes.projectMemories(id(5), NEW),
+        await store.legacyEnvelopes.spaces(),
+        await store.legacyEnvelopes.spaceMemories(id(5), NEW),
         await store.legacyEnvelopes.userMemories(USER),
         await store.legacyEnvelopes.credentials('mirth_instance_connections', USER),
         await store.legacyEnvelopes.providerGrants(USER),

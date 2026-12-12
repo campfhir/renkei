@@ -3,7 +3,7 @@
 /**
  * The composer's agent addressing (agent-mention.model.ts): `@` or the
  * "Ask an agent" button opens a list of the person's agents over the box,
- * the project's team first; a pick puts a "To …" chip over the box and
+ * the space's team first; a pick puts a "To …" chip over the box and
  * the next Send goes to that agent. The list portals to <body> and sits
  * above the box (lib/floating.ts), like the code composer's path list.
  */
@@ -49,7 +49,7 @@ export interface AddressRequest {
 
 export function useAgentMention({
   enabled,
-  projectId,
+  spaceId,
   chatId = null,
   conversationWith = null,
   textareaRef,
@@ -58,9 +58,9 @@ export function useAgentMention({
   addressRequest,
   preferAgentId = null,
 }: {
-  /** Off in a code project's chat (its `@` completes paths) and wherever agents are not offered. */
+  /** Off in a code space's chat (its `@` completes paths) and wherever agents are not offered. */
   enabled: boolean;
-  projectId: string | null;
+  spaceId: string | null;
   /** The chat the box writes in: its own bots come first in the list. */
   chatId?: string | null;
   /** The bot this chat is a conversation with: each message is for it unless the chip is taken off. */
@@ -92,14 +92,14 @@ export function useAgentMention({
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void chatClient.askableAgents(projectId, chatId).then((result) => {
+    void chatClient.askableAgents(spaceId, chatId).then((result) => {
       if (live && result.data) dispatch({ type: 'agentsLoaded', agents: result.data.agents });
     });
     return () => {
       live = false;
     };
     // Read again when the chat's one bot changes: a reply may have brought it in.
-  }, [enabled, projectId, chatId, conversationWith?.id]);
+  }, [enabled, spaceId, chatId, conversationWith?.id]);
 
   // In a conversation with one bot the chip comes back after every send.
   useEffect(() => {

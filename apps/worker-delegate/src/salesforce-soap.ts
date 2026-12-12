@@ -3,7 +3,7 @@
  * of them reads of the Metadata API: `readMetadata`, which reads a component
  * whole when the Tooling API has no object for it (a custom report type);
  * and `retrieve` with `checkRetrieveStatus`, which hand back named
- * components as the zip a code project's checkout turns into source
+ * components as the zip a code space's checkout turns into source
  * (apps/web/lib/code/salesforce-pull.ts). SOAP carries the session in the
  * envelope, not a header, so the delegate — the only process that holds the
  * token — builds the envelope itself.

@@ -1,8 +1,8 @@
 /**
  * The fabric_ writes, as pull requests. Nothing here changes Fabric: a
- * change is committed to a code project's repository in Fabric's git format
+ * change is committed to a code space's repository in Fabric's git format
  * (lib/fabric/repo.ts) and reaches Fabric when someone merges it to an
- * environment's branch and the project's pipeline runs its "Fabric: deploy
+ * environment's branch and the space's pipeline runs its "Fabric: deploy
  * items to a workspace" block (packages/db migration 189), which also makes
  * the environment's workspace exist under its name.
  *
@@ -12,7 +12,7 @@
  *     definitions in Fabric's git source format) brought into the
  *     repository — how a workspace built by hand starts being deployed.
  *   - fabric_setup_pipeline: the workspace and capacity each environment
- *     deploys to, written into the project's pipeline (the pipeline
+ *     deploys to, written into the space's pipeline (the pipeline
  *     builder's own pull request).
  *
  * Each is preview + confirm on the directory_action_preview card. The
@@ -49,8 +49,8 @@ import {
   proposalBase,
   proposalBranch,
   proposeFiles,
-  resolveRepoProject,
-  type RepoProject,
+  resolveRepoSpace,
+  type RepoSpace,
 } from '@/lib/fabric/repo';
 import {
   fabricBlockVersions,
@@ -64,16 +64,16 @@ import { resolveCapacity, resolveItem, resolveWorkspace } from './resolve';
 import { workspaceField } from './reads';
 import { waitInline } from './definitions';
 
-const projectField = z
+const spaceField = z
   .string()
   .min(1)
-  .describe('The code project (a Bitbucket or GitHub repository in Renkei): its id or exact name.');
+  .describe('The code space (a Bitbucket or GitHub repository in Renkei): its id or exact name.');
 const baseField = z
   .string()
   .optional()
   .describe(
     'The branch the pull request goes into; by default the branch of the pipeline’s first ' +
-      'environment (usually develop), else the project’s branch.'
+      'environment (usually develop), else the space’s branch.'
   );
 const directoryField = z
   .string()
@@ -89,8 +89,8 @@ const SCOPE_FOR_TYPE: Record<RepoItemType, string> = {
   DataPipeline: 'DataPipeline.ReadWrite.All',
 };
 
-function repoLine(repo: RepoProject): string {
-  return `${repo.project.name} · ${repo.project.repo.fullName} (${repo.host === 'github' ? 'GitHub' : 'Bitbucket'})`;
+function repoLine(repo: RepoSpace): string {
+  return `${repo.space.name} · ${repo.space.repo.fullName} (${repo.host === 'github' ? 'GitHub' : 'Bitbucket'})`;
 }
 
 function contentLine(type: RepoItemType, content: string): string {
@@ -108,7 +108,7 @@ function contentLine(type: RepoItemType, content: string): string {
 
 const MERGE_NOTE =
   'Merging it to an environment’s branch deploys it to that environment’s Fabric workspace, ' +
-  'through the project’s pipeline.';
+  'through the space’s pipeline.';
 
 export async function registerProposalTools(
   server: McpServer,
@@ -138,7 +138,7 @@ export async function registerProposalTools(
 
   /** The items' files, keeping the logical id of an item the branch already has. */
   async function itemFiles(
-    repo: RepoProject,
+    repo: RepoSpace,
     base: string,
     directory: string,
     items: (ItemInput & { logicalId?: string })[]
@@ -176,27 +176,27 @@ export async function registerProposalTools(
       title: 'Fabric · Act — Preview proposing notebooks or pipelines',
       description:
         'Show the user a card to confirm or cancel a pull request that adds or changes Fabric ' +
-        'notebooks and data pipelines in a code project’s repository (Fabric’s git format, one ' +
+        'notebooks and data pipelines in a code space’s repository (Fabric’s git format, one ' +
         `folder per item). Nothing changes in Fabric until it is merged: ${MERGE_NOTE} To change ` +
         'an existing item, read it first (fabric_get_notebook_definition with format ' +
         'fabricGitSource) and send it back whole.',
       annotations: { readOnlyHint: false },
       _meta: previewToolMeta(DIRECTORY_ACTION_PREVIEW_URI),
       inputSchema: z.object({
-        project: projectField,
+        space: spaceField,
         items: z.array(itemInput).min(1).max(10),
         base: baseField,
         itemsDirectory: directoryField,
       }),
     },
-    async ({ project: projectRef, items, base: asked, itemsDirectory: dir }) => {
+    async ({ space: spaceRef, items, base: asked, itemsDirectory: dir }) => {
       if (!context.subject) return errText('No signed-in identity on this request.');
       const directory = itemsDirectory(dir);
       if (directory === null)
         return errText('The items directory must be a path inside the repository.');
-      const repo = await resolveRepoProject(context.subject, projectRef);
+      const repo = await resolveRepoSpace(context.subject, spaceRef);
       if (typeof repo === 'string') return errText(repo);
-      const base = await proposalBase(repo.project, asked);
+      const base = await proposalBase(repo.space, asked);
       const planned = await itemFiles(repo, base, directory, items);
       if (typeof planned === 'string') return errText(planned);
       const names = items.map((item) => item.displayName).join(', ');
@@ -207,16 +207,16 @@ export async function registerProposalTools(
         tone: 'positive',
         title: `Pull request: ${names}`,
         subtitle: `Microsoft Fabric through CI · ${repoLine(repo)}`,
-        person: { name: repo.project.name, detail: `Into ${base}` },
+        person: { name: repo.space.name, detail: `Into ${base}` },
         fields: [
-          { label: 'Repository', value: repo.project.repo.fullName },
+          { label: 'Repository', value: repo.space.repo.fullName },
           { label: 'Pull request into', value: base },
           { label: 'Deploys', value: 'When merged to an environment’s branch, by the pipeline' },
         ],
         groupLists: [{ label: 'Items', groups: planned.lines, tone: 'add' }],
         confirmTool: 'fabric_propose_items_confirm',
         confirmLabel: 'Open pull request',
-        confirmArgs: { projectId: repo.project.id, base, itemsDirectory: directory, items },
+        confirmArgs: { spaceId: repo.space.id, base, itemsDirectory: directory, items },
       });
     }
   );
@@ -231,18 +231,18 @@ export async function registerProposalTools(
       annotations: { readOnlyHint: false },
       _meta: APP_ONLY_META,
       inputSchema: z.object({
-        projectId: z.string().uuid(),
+        spaceId: z.string().uuid(),
         base: z.string().min(1),
         itemsDirectory: z.string(),
         items: z.array(itemInput).min(1).max(10),
       }),
     },
-    async ({ projectId, base, itemsDirectory: dir, items }) => {
+    async ({ spaceId, base, itemsDirectory: dir, items }) => {
       if (!context.subject) return errText('No signed-in identity on this request.');
       const directory = itemsDirectory(dir);
       if (directory === null)
         return errText('The items directory must be a path inside the repository.');
-      const repo = await resolveRepoProject(context.subject, projectId);
+      const repo = await resolveRepoSpace(context.subject, spaceId);
       if (typeof repo === 'string') return errText(repo);
       const planned = await itemFiles(repo, base, directory, items);
       if (typeof planned === 'string') return errText(planned);
@@ -285,7 +285,7 @@ export async function registerProposalTools(
       title: 'Fabric · Act — Preview exporting items to a repository',
       description:
         'Show the user a card to confirm or cancel a pull request that brings notebooks and data ' +
-        'pipelines from a Fabric workspace into a code project’s repository, in Fabric’s git ' +
+        'pipelines from a Fabric workspace into a code space’s repository, in Fabric’s git ' +
         'format — how a workspace built by hand starts being deployed through CI (and how a ' +
         'Bitbucket repository gets what Fabric’s own git integration cannot reach).',
       annotations: { readOnlyHint: false },
@@ -293,7 +293,7 @@ export async function registerProposalTools(
       inputSchema: z.object({
         workspace: workspaceField,
         items: z.array(exportRef).min(1).max(10),
-        project: projectField,
+        space: spaceField,
         base: baseField,
         itemsDirectory: directoryField,
       }),
@@ -301,7 +301,7 @@ export async function registerProposalTools(
     async ({
       workspace: workspaceRef,
       items,
-      project: projectRef,
+      space: spaceRef,
       base: asked,
       itemsDirectory: dir,
     }) => {
@@ -333,9 +333,9 @@ export async function registerProposalTools(
           description: item.description,
         });
       }
-      const repo = await resolveRepoProject(context.subject, projectRef);
+      const repo = await resolveRepoSpace(context.subject, spaceRef);
       if (typeof repo === 'string') return errText(repo);
-      const base = await proposalBase(repo.project, asked);
+      const base = await proposalBase(repo.space, asked);
       const lines = await Promise.all(
         resolved.map(async (item) => {
           const folder = [directory, itemFolderName(item.displayName, item.type)]
@@ -352,10 +352,10 @@ export async function registerProposalTools(
         tone: 'positive',
         title: `Pull request: ${resolved.map((i) => i.displayName).join(', ')}`,
         subtitle: `Microsoft Fabric through CI · ${repoLine(repo)}`,
-        person: { name: repo.project.name, detail: `Into ${base}` },
+        person: { name: repo.space.name, detail: `Into ${base}` },
         fields: [
           { label: 'From workspace', value: workspace.displayName },
-          { label: 'Repository', value: repo.project.repo.fullName },
+          { label: 'Repository', value: repo.space.repo.fullName },
           { label: 'Pull request into', value: base },
         ],
         groupLists: [{ label: 'Items', groups: lines, tone: 'add' }],
@@ -365,7 +365,7 @@ export async function registerProposalTools(
           workspaceId: workspace.id,
           workspaceName: workspace.displayName,
           items: resolved,
-          projectId: repo.project.id,
+          spaceId: repo.space.id,
           base,
           itemsDirectory: directory,
         },
@@ -396,19 +396,19 @@ export async function registerProposalTools(
           )
           .min(1)
           .max(10),
-        projectId: z.string().uuid(),
+        spaceId: z.string().uuid(),
         base: z.string().min(1),
         itemsDirectory: z.string(),
       }),
     },
-    async ({ workspaceId, workspaceName, items, projectId, base, itemsDirectory: dir }) => {
+    async ({ workspaceId, workspaceName, items, spaceId, base, itemsDirectory: dir }) => {
       const access = await auth.resolve();
       if (typeof access === 'string') return errText(access);
       if (!context.subject) return errText('No signed-in identity on this request.');
       const directory = itemsDirectory(dir);
       if (directory === null)
         return errText('The items directory must be a path inside the repository.');
-      const repo = await resolveRepoProject(context.subject, projectId);
+      const repo = await resolveRepoSpace(context.subject, spaceId);
       if (typeof repo === 'string') return errText(repo);
       const files: RepoFile[] = [];
       const skipped: string[] = [];
@@ -555,7 +555,7 @@ export async function registerProposalTools(
     {
       title: 'Fabric · Act — Preview setting up Fabric deployment',
       description:
-        'Show the user a card to confirm or cancel a pull request that sets up a code project’s ' +
+        'Show the user a card to confirm or cancel a pull request that sets up a code space’s ' +
         'pipeline to deploy Fabric: items are checked on every pull request, and each named ' +
         'environment deploys to its workspace — created by the deploy if it does not exist, or an ' +
         'existing one renamed, on the capacity given. This is how workspaces are created and ' +
@@ -563,17 +563,17 @@ export async function registerProposalTools(
       annotations: { readOnlyHint: false },
       _meta: previewToolMeta(DIRECTORY_ACTION_PREVIEW_URI),
       inputSchema: z.object({
-        project: projectField,
+        space: spaceField,
         environments: z.array(environmentInput).min(1).max(6),
         itemsDirectory: directoryField,
       }),
     },
-    async ({ project: projectRef, environments, itemsDirectory: dir }) => {
+    async ({ space: spaceRef, environments, itemsDirectory: dir }) => {
       if (!context.subject) return errText('No signed-in identity on this request.');
       const directory = itemsDirectory(dir);
       if (directory === null)
         return errText('The items directory must be a path inside the repository.');
-      const repo = await resolveRepoProject(context.subject, projectRef);
+      const repo = await resolveRepoSpace(context.subject, spaceRef);
       if (typeof repo === 'string') return errText(repo);
       const blocks = await fabricBlockVersions();
       if (typeof blocks === 'string') return errText(blocks);
@@ -586,14 +586,14 @@ export async function registerProposalTools(
         previewId: newPreviewId(),
         action: 'Set up Fabric deployment',
         tone: 'caution',
-        title: `Deploy Fabric from ${repo.project.name}`,
+        title: `Deploy Fabric from ${repo.space.name}`,
         subtitle: `Microsoft Fabric through CI · ${repoLine(repo)}`,
         person: {
-          name: repo.project.name,
+          name: repo.space.name,
           detail: `A pipeline pull request into ${plan.branches.map((b) => b.branch).join(', ')}`,
         },
         fields: [
-          { label: 'Repository', value: repo.project.repo.fullName },
+          { label: 'Repository', value: repo.space.repo.fullName },
           {
             label: 'Signs in to Fabric as',
             value:
@@ -604,7 +604,7 @@ export async function registerProposalTools(
         confirmTool: 'fabric_setup_pipeline_confirm',
         confirmLabel: 'Open pull request',
         confirmArgs: {
-          projectId: repo.project.id,
+          spaceId: repo.space.id,
           environments: resolved,
           itemsDirectory: directory,
         },
@@ -622,7 +622,7 @@ export async function registerProposalTools(
       annotations: { readOnlyHint: false },
       _meta: APP_ONLY_META,
       inputSchema: z.object({
-        projectId: z.string().uuid(),
+        spaceId: z.string().uuid(),
         environments: z
           .array(
             z.object({
@@ -639,12 +639,12 @@ export async function registerProposalTools(
         itemsDirectory: z.string(),
       }),
     },
-    async ({ projectId, environments, itemsDirectory: dir }) => {
+    async ({ spaceId, environments, itemsDirectory: dir }) => {
       if (!context.subject) return errText('No signed-in identity on this request.');
       const directory = itemsDirectory(dir);
       if (directory === null)
         return errText('The items directory must be a path inside the repository.');
-      const repo = await resolveRepoProject(context.subject, projectId);
+      const repo = await resolveRepoSpace(context.subject, spaceId);
       if (typeof repo === 'string') return errText(repo);
       const blocks = await fabricBlockVersions();
       if (typeof blocks === 'string') return errText(blocks);

@@ -42,14 +42,14 @@ describe('a seed', () => {
   });
 
   it('writes the tables parents first, whatever order they are named in', async () => {
-    const project = '00000000-0000-4000-8000-000000000001';
+    const space = '00000000-0000-4000-8000-000000000001';
     await db.seed({
       chats: [
-        { id: '00000000-0000-4000-8000-000000000002', owner_subject: SUBJECT, project_id: project },
+        { id: '00000000-0000-4000-8000-000000000002', owner_subject: SUBJECT, space_id: space },
       ],
-      chat_projects: [{ id: project, owner_subject: SUBJECT, name: 'p' }],
+      spaces: [{ id: space, owner_subject: SUBJECT, name: 'p' }],
     });
-    expect((await db.store.chatProjects.get(project))?.name).toBe('p');
+    expect((await db.store.spaces.get(space))?.name).toBe('p');
   });
 
   it('takes a string as JSON text, or with json: values as a JSON string', async () => {

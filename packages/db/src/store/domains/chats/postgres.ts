@@ -25,11 +25,11 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .execute();
       return rows.map(chatFromRow);
     },
-    async listOwnedInProject(ownerSubject, projectId, limit) {
+    async listOwnedInSpace(ownerSubject, spaceId, limit) {
       const rows = await db()
         .selectFrom('chats')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('owner_subject', '=', ownerSubject)
         .where('archived_at', 'is', null)
         .orderBy('updated_at', 'desc')
@@ -49,12 +49,12 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .executeTakeFirst();
       return row !== undefined;
     },
-    async listInProjects(projectIds, options) {
-      if (projectIds.length === 0) return [];
+    async listInSpaces(spaceIds, options) {
+      if (spaceIds.length === 0) return [];
       let query = db()
         .selectFrom('chats')
         .selectAll()
-        .where('project_id', 'in', projectIds)
+        .where('space_id', 'in', spaceIds)
         .where('archived_at', 'is', null);
       if (options.excludeOwner) query = query.where('owner_subject', '!=', options.excludeOwner);
       if (options.since) query = query.where('updated_at', '>=', options.since);
@@ -99,10 +99,10 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .executeTakeFirst();
       return Number(result.numUpdatedRows) > 0;
     },
-    async move(ownerSubject, chatId, projectId) {
+    async move(ownerSubject, chatId, spaceId) {
       const result = await db()
         .updateTable('chats')
-        .set({ project_id: projectId, updated_at: sql<Date>`NOW()` })
+        .set({ space_id: spaceId, updated_at: sql<Date>`NOW()` })
         .where('owner_subject', '=', ownerSubject)
         .where('id', '=', chatId)
         .executeTakeFirst();

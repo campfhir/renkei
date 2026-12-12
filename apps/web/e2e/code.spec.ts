@@ -1,9 +1,9 @@
 /**
  * The Code section from a person's side: the index and the menu, a
- * project page before and after its checkout exists (with its README
+ * space page before and after its checkout exists (with its README
  * from Bitbucket, its tree, the developer's brief kept on Save, the
  * environment replaced and pruned), a chat in it (back link, Add files
- * into the checkout, Changes with its diff, Environment), a new project
+ * into the checkout, Changes with its diff, Environment), a new space
  * made through the form with the repository browsed on Bitbucket, and
  * deletion. The sandbox worker AND Bitbucket are the stub in
  * sandbox-stub.mjs (the app is pointed at it for both), so nothing here
@@ -12,13 +12,13 @@
  *
  * Everything is the test's own person's, made the way a person makes it
  * (e2e/support/code-host.ts): Bitbucket connected through the real
- * connect flow, the project and its chat through the Code routes, and the
+ * connect flow, the space and its chat through the Code routes, and the
  * checkout cloned by the chat's first turn — whose stand-in model
  * (e2e/llm-stub.mjs) deletes a file and commits, the steps the transcript
  * shows. desktop-dark runs the old `mobile` project's paths at phone width.
  *
- * Rules live beside the components, not here: the new-project form and
- * "Create repository" (new-code-project.model.test.ts), the Commit dialog
+ * Rules live beside the components, not here: the new-space form and
+ * "Create repository" (new-code-space.model.test.ts), the Commit dialog
  * (commit-dialog.model.test.ts), the tree (repo-tree.model.test.ts), Add
  * files (add-files-modal.model.test.ts) and the branch picker
  * (branch-switcher.model.test.ts), under app/(app)/code/_components/, and
@@ -32,7 +32,7 @@ import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { signIn, type Person } from './support/person';
 import { toolStep, removeModel, scripted } from './support/stub-model';
-import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
+import { askAndWait, setUpCode, stageCodeSpace } from './support/code-host';
 import { openToolsDialog } from './support/tools-dialog';
 import { hydrated } from './support/settle';
 import { importedTheme, vsCodeTheme } from './support/code-themes';
@@ -55,7 +55,7 @@ const TURN = scripted(QUESTION, [
 ]);
 
 interface Ids {
-  seededProjectId: string;
+  seededSpaceId: string;
   seededChatId: string;
   seededName: string;
   seededChatTitle: string;
@@ -66,7 +66,7 @@ interface Ids {
 }
 
 /**
- * The person's code project with no checkout yet (no instructions of its
+ * The person's code space with no checkout yet (no instructions of its
  * own, so the page offers the developer's brief) and a chat in it that
  * has not run.
  */
@@ -82,11 +82,11 @@ async function stage(
     seededChatTitle: `Why does the invoice job retry? (${tag})`,
     newName: `Notifications gateway (${tag})`,
     // A repository created on the fly, through the "Create new repository"
-    // tab — its own project so it never collides with the browsed-repo one.
+    // tab — its own space so it never collides with the browsed-repo one.
     createdRepoName: `Analytics pipeline (${tag})`,
     createdRepoSlug: `analytics-pipeline-${tag}`,
   };
-  const { projectId, chatIds } = await stageCodeProject(page.request, {
+  const { spaceId, chatIds } = await stageCodeSpace(page.request, {
     name: names.seededName,
     description: 'Invoices, dunning and the nightly jobs.',
     instructions: '',
@@ -95,10 +95,10 @@ async function stage(
     chats: [names.seededChatTitle],
     llmModelId: modelId,
   });
-  return { ...names, seededProjectId: projectId, seededChatId: chatIds[0], modelId };
+  return { ...names, seededSpaceId: spaceId, seededChatId: chatIds[0], modelId };
 }
 
-/** The page never scrolls sideways — the mobile project is where it would. */
+/** The page never scrolls sideways — the mobile space is where it would. */
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -131,7 +131,7 @@ async function runFirstTurn(page: Page, ids: Ids, plain = false): Promise<void> 
   });
 }
 
-test.describe('code projects', () => {
+test.describe('code spaces', () => {
   let ids: Ids;
   test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
     test.setTimeout(240_000);
@@ -142,9 +142,7 @@ test.describe('code projects', () => {
     await removeModel(page.request, ids.modelId);
   });
 
-  test('index, menu, new project, project page, chat, delete @smoke', async ({
-    page,
-  }, testInfo) => {
+  test('index, menu, new space, space page, chat, delete @smoke', async ({ page }, testInfo) => {
     // The phone the old `mobile` project was, as a resized viewport.
     const mobile = testInfo.project.name === 'desktop-dark';
     const shot = (name: string) =>
@@ -160,7 +158,7 @@ test.describe('code projects', () => {
         fullPage: false,
       });
     const menu = page.getByRole('navigation', { name: 'Application' });
-    // The menu lists the same project and chat; the page's own column is
+    // The menu lists the same space and chat; the page's own column is
     // what these steps look at.
     const main = page.getByRole('main');
     const openMenu = async () => {
@@ -168,13 +166,13 @@ test.describe('code projects', () => {
     };
     const sectionOf = (name: string) =>
       main.locator('section', { has: page.getByRole('heading', { level: 2, name }) });
-    // The project page shows one tab at a time (project-view.tsx).
+    // The space page shows one tab at a time (space-view.tsx).
     const openTab = async (name: string) => {
       await main.getByRole('tab', { name }).click();
       await expect(main.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
     };
 
-    // ── The index: the seeded project under Mine, its repository beside it ──
+    // ── The index: the seeded space under Mine, its repository beside it ──
     await page.goto(`/code`);
     await expect(page.getByRole('heading', { level: 1, name: 'Code' })).toBeVisible();
     const seededRow = main.getByRole('link', { name: ids.seededName });
@@ -187,25 +185,25 @@ test.describe('code projects', () => {
         .filter({ visible: true })
         .first()
     ).toContainText('acme/billing-service');
-    await expect(page.getByRole('link', { name: 'New code project' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'New code space' }).first()).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await shot('code-index.png');
 
-    // ── The seeded project's page: cloned by its seeded chat (opening a chat does
+    // ── The seeded space's page: cloned by its seeded chat (opening a chat does
     //    that), the repository fixed — no clone or change buttons — and
     //    the README from Bitbucket in place of a description ──
     await seededRow.click();
-    // First hit on a project page in this test: dev-mode's on-demand
+    // First hit on a space page in this test: dev-mode's on-demand
     // compile can outrun the default assertion timeout.
     await expect(page.getByRole('heading', { level: 1, name: ids.seededName })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByText('Your code project')).toBeVisible();
+    await expect(page.getByText('Your code space')).toBeVisible();
     // The seeded chat's creation started the clone in the background
     // (lib/code/checkout.ts) and the Repository card follows it; the
     // layout is measured below, so it settles on Ready first.
     await expect(sectionOf('Repository').getByText('Ready')).toBeVisible({ timeout: 15_000 });
-    // A code project keeps no files of its own, has a toolset of its own
+    // A code space keeps no files of its own, has a toolset of its own
     // (the picker in its header, which its chats start from), and
     // describes itself through its README; its chats are listed here.
     await expect(main.getByRole('button', { name: 'Add files' })).toHaveCount(0);
@@ -214,22 +212,20 @@ test.describe('code projects', () => {
     await expect(main.getByRole('menuitem', { name: 'Tools' })).toBeVisible();
     await expect(main.getByRole('menuitem', { name: 'Download offline copy' })).toBeVisible();
     await expect(main.getByRole('menuitem', { name: 'Share' })).toBeVisible();
-    await shot('code-project-menu.png');
-    // Tools opens from the item, outliving the menu: the project's own
+    await shot('code-space-menu.png');
+    // Tools opens from the item, outliving the menu: the space's own
     // picker, Bitbucket locked on, dismissed with Escape.
     await openToolsDialog(page, () => main.getByRole('menuitem', { name: 'Tools' }).click());
     const toolsDialog = page.getByRole('dialog', { name: 'Tools' });
-    await expect(
-      toolsDialog.getByText(/Connectors chats in this project start with/)
-    ).toBeVisible();
+    await expect(toolsDialog.getByText(/Connectors chats in this space start with/)).toBeVisible();
     await expect(toolsDialog.getByRole('checkbox', { name: /Bitbucket/ })).toBeChecked();
     await expect(toolsDialog.getByRole('checkbox', { name: /Bitbucket/ })).toBeDisabled();
-    await shot('code-project-tools.png');
+    await shot('code-space-tools.png');
     await page.keyboard.press('Escape');
     await expect(toolsDialog).toHaveCount(0);
     await expect(main.getByLabel('Description')).toHaveCount(0);
     await expect(
-      main.getByRole('heading', { level: 2, name: 'Chats in this project' })
+      main.getByRole('heading', { level: 2, name: 'Chats in this space' })
     ).toBeVisible();
     await expect(main.getByRole('link', { name: ids.seededChatTitle })).toBeVisible();
     // One tab at a time, by how often each part is touched: Chats (the
@@ -246,16 +242,16 @@ test.describe('code projects', () => {
     const at = (headings: string[], name: string) =>
       headings.findIndex((text) => text.startsWith(name));
     const onChats = await level2();
-    expect(at(onChats, 'Chats in this project')).toBeGreaterThan(at(onChats, 'Repository'));
+    expect(at(onChats, 'Chats in this space')).toBeGreaterThan(at(onChats, 'Repository'));
     expect(at(onChats, 'Pull requests')).toBe(-1);
     await openTab('Repository');
     const readme = sectionOf('README');
     await expect(readme.getByRole('heading', { name: 'Billing service' })).toBeVisible();
     await expect(readme.getByRole('heading', { name: 'Running it' })).toBeVisible();
     await expect(sectionOf('Environment')).toBeVisible();
-    await shot('code-project-repository.png');
+    await shot('code-space-repository.png');
     const onRepository = await level2();
-    expect(at(onRepository, 'Chats in this project')).toBe(-1);
+    expect(at(onRepository, 'Chats in this space')).toBe(-1);
     expect(at(onRepository, 'Environment')).toBeGreaterThan(at(onRepository, 'Pull requests'));
     expect(at(onRepository, 'README')).toBeGreaterThan(at(onRepository, 'Environment'));
     // On a wide screen the cards sit two abreast; on a phone, one stack.
@@ -268,13 +264,13 @@ test.describe('code projects', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       expect((await commitsBox()).y).toBeGreaterThan((await pullsBox()).y + 10);
       await expectNoHorizontalOverflow(page);
-      await shot('code-project-phone.png');
+      await shot('code-space-phone.png');
       await page.setViewportSize(wide);
     } else {
       expect((await commitsBox()).y).toBeGreaterThan((await pullsBox()).y + 10);
     }
     // The README opens as a preview and reads in full on request.
-    const readmeBody = readme.getByTestId('project-readme-body');
+    const readmeBody = readme.getByTestId('space-readme-body');
     await expect(readmeBody).not.toHaveAttribute('data-expanded', 'true');
     await readme.getByRole('button', { name: 'Read more' }).click();
     await expect(readmeBody).toHaveAttribute('data-expanded', 'true');
@@ -282,32 +278,32 @@ test.describe('code projects', () => {
     await readme.getByRole('heading', { level: 2, name: 'README' }).click();
     await expect(readme.getByRole('heading', { name: 'Running it' })).toBeHidden();
     await expect(readme.getByRole('heading', { level: 2, name: 'README' })).toBeVisible();
-    await shot('code-project-readme-folded.png');
+    await shot('code-space-readme-folded.png');
     await readme.getByRole('heading', { level: 2, name: 'README' }).click();
     await expect(readme.getByRole('heading', { name: 'Running it' })).toBeVisible();
     // A subheading sits under its title, not beside it.
     await openTab('Knowledge');
     const memoryTitle = main.getByRole('heading', { level: 2, name: 'Memory' });
-    const memoryNote = main.getByText("Notes the assistant keeps across this project's chats.");
+    const memoryNote = main.getByText("Notes the assistant keeps across this space's chats.");
     expect((await memoryNote.boundingBox())!.y).toBeGreaterThan(
       (await memoryTitle.boundingBox())!.y + 10
     );
     await openTab('Chats');
     const repository = sectionOf('Repository');
-    // Ready (waited for above); a project with no chat yet reads "Not
-    // cloned yet" (the new-project walks below).
+    // Ready (waited for above); a space with no chat yet reads "Not
+    // cloned yet" (the new-space walks below).
     await expect(repository.getByText('acme/billing-service')).toBeVisible();
     await expect(repository.getByText('Ready')).toBeVisible();
     await expect(repository.getByRole('link', { name: 'Open on Bitbucket' })).toHaveAttribute(
       'href',
       'https://bitbucket.org/acme/billing-service'
     );
-    // The project screen carries no file browser — that lives in the code
+    // The space screen carries no file browser — that lives in the code
     // pane beside a chat (see 'the code pane: read, edit, save, commit and
     // push beside the chat', below).
     await expect(main.getByRole('tree', { name: 'Files' })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
-    await shot('code-project-ready.png');
+    await shot('code-space-ready.png');
 
     // ── Back to Code, and in again ──
     await main.getByRole('link', { name: 'Back to Code' }).click();
@@ -320,19 +316,19 @@ test.describe('code projects', () => {
     await page.reload();
     await expect(repository.getByText('Ready')).toBeVisible();
     await expect(repository.getByText(/4\.1 MB on the sandbox/)).toBeVisible();
-    await shot('code-project-ready.png');
+    await shot('code-space-ready.png');
 
-    // ── The menu (a chat is listed there once it has started): Code sits in the Chat section beside Projects, with no
-    //    "+" of its own — the Code page's button makes projects, and the
-    //    projects are listed there, not here. The chat inside one IS among
-    //    the person's chats, marked as a code chat and naming its project
+    // ── The menu (a chat is listed there once it has started): Code sits in the Chat section beside Spaces, with no
+    //    "+" of its own — the Code page's button makes spaces, and the
+    //    spaces are listed there, not here. The chat inside one IS among
+    //    the person's chats, marked as a code chat and naming its space
     //    beneath its title ──
     await openMenu();
     const codeEntry = menu.getByRole('link', { name: 'Code', exact: true });
     await expect(codeEntry).toBeVisible();
     await expect(codeEntry.locator('svg')).toHaveCount(1);
-    await expect(menu.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'New code project' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Spaces', exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'New code space' })).toHaveCount(0);
     await expect(menu.getByRole('link', { name: ids.seededName, exact: true })).toHaveCount(0);
     const chatRow = menu.getByRole('link', { name: ids.seededChatTitle });
     await expect(chatRow).toBeVisible();
@@ -341,14 +337,14 @@ test.describe('code projects', () => {
     if (!mobile) await shot('code-menu.png');
     if (mobile) await page.getByRole('button', { name: 'Close menu' }).click();
 
-    // ── Instructions: a project made without any shows the developer's
-    //    brief, unsaved until Save; then it is the project's own ──
+    // ── Instructions: a space made without any shows the developer's
+    //    brief, unsaved until Save; then it is the space's own ──
     await openTab('Knowledge');
     const about = sectionOf('Instructions');
     await expect(about.getByLabel(/^Instructions/)).toHaveValue(/test-first/);
-    await shot('code-project-knowledge.png');
+    await shot('code-space-knowledge.png');
     await expect(about.getByText(/not saved yet/)).toBeVisible();
-    // A save re-renders the whole project page: room for a busy dev server.
+    // A save re-renders the whole space page: room for a busy dev server.
     await about.getByRole('button', { name: 'Save' }).click();
     await expect(about.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
     await page.reload();
@@ -376,7 +372,7 @@ test.describe('code projects', () => {
     await expect(page.getByText('npm_secret_value_123')).toHaveCount(0);
     await expect(page.getByText('postgres://u:p@db/app')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
-    await shot('code-project-env.png');
+    await shot('code-space-env.png');
     // Remove one; replace the rest.
     page.once('dialog', (dialog) => void dialog.accept());
     await environment
@@ -391,7 +387,7 @@ test.describe('code projects', () => {
     await expect(environment.getByText('API_BASE_URL')).toBeVisible();
     await expect(environment.getByText('NPM_TOKEN')).toHaveCount(0);
 
-    // ── A chat started in the project: its title bar names the project,
+    // ── A chat started in the space: its title bar names the space,
     //    links back to it, and carries the code buttons ──
     await main.getByRole('button', { name: 'New chat' }).click();
     // First hit on the chat page in this test — and, beside it, the code
@@ -401,10 +397,10 @@ test.describe('code projects', () => {
       timeout: 30_000,
     });
     const crumb = main.getByRole('link', { name: ids.seededName });
-    await expect(crumb).toHaveAttribute('href', `/code/${ids.seededProjectId}`);
-    await expect(main.getByRole('link', { name: 'Back to project' })).toHaveAttribute(
+    await expect(crumb).toHaveAttribute('href', `/code/${ids.seededSpaceId}`);
+    await expect(main.getByRole('link', { name: 'Back to space' })).toHaveAttribute(
       'href',
-      `/code/${ids.seededProjectId}`
+      `/code/${ids.seededSpaceId}`
     );
     // The code pane opens beside a code chat on a wide screen (its own
     // test below) and narrows the chat's column into its compact title
@@ -450,7 +446,7 @@ test.describe('code projects', () => {
 
     // ── Changes carries the checkout's +added −deleted and opens every
     //    diff (side by side on a wide screen); Environment opens the
-    //    project's variables ──
+    //    space's variables ──
     if (mobile) await main.getByRole('button', { name: 'More' }).click();
     const changes = mobile
       ? main.getByRole('menuitem', { name: 'Changes' })
@@ -471,11 +467,11 @@ test.describe('code projects', () => {
     await expect(envDialog.getByText('API_BASE_URL')).toBeVisible();
     await shot('code-chat-env.png');
     await envDialog.getByRole('button', { name: 'Close' }).click();
-    await main.getByRole('link', { name: 'Back to project' }).click();
+    await main.getByRole('link', { name: 'Back to space' }).click();
     await expect(page.getByRole('heading', { level: 1, name: ids.seededName })).toBeVisible();
     await expect(main.getByRole('link', { name: ids.seededChatTitle })).toBeVisible();
 
-    // ── A finished turn in the project's chat: the checkout was prepared
+    // ── A finished turn in the space's chat: the checkout was prepared
     //    when the chat was created, so the turn has no clone step and its
     //    work fold holds the model's own calls; the commit is lifted out
     //    of the fold as a milestone card of its own, with its git glyph
@@ -511,16 +507,16 @@ test.describe('code projects', () => {
       await shot('code-chat-transcript-phone.png');
       await page.setViewportSize(wide);
     }
-    await main.getByRole('link', { name: 'Back to project' }).click();
+    await main.getByRole('link', { name: 'Back to space' }).click();
     await expect(page.getByRole('heading', { level: 1, name: ids.seededName })).toBeVisible();
 
-    // ── A new code project through the form: the repository browsed on
+    // ── A new code space through the form: the repository browsed on
     //    Bitbucket (workspace → project → repositories), a .env pasted,
     //    the brief there to start from; nothing cloned yet ──
     await page.goto(`/code/new`);
-    await expect(page.getByRole('heading', { level: 1, name: 'New code project' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'New code space' })).toBeVisible();
     await expect(page.getByText('Connect Bitbucket first')).toHaveCount(0);
-    const create = page.getByRole('button', { name: 'Create project' });
+    const create = page.getByRole('button', { name: 'Create space' });
     await expect(create).toBeDisabled();
     await page.getByLabel(/^Name/).filter({ visible: true }).fill(ids.newName);
     const workspacePick = page.getByRole('combobox', { name: /^Workspace/ });
@@ -558,8 +554,8 @@ test.describe('code projects', () => {
 
     // ── Delete: the confirm names what goes, and the index no longer lists it ──
     await openTab('Settings');
-    await shot('code-project-settings.png');
-    await page.getByRole('button', { name: 'Delete project' }).click();
+    await shot('code-space-settings.png');
+    await page.getByRole('button', { name: 'Delete space' }).click();
     await expect(
       page.getByText(/checkout on the sandbox, its environment variables/)
     ).toBeVisible();
@@ -683,8 +679,8 @@ test.describe('code projects', () => {
     const tree = main.getByRole('tree', { name: 'Files' });
     await expect(tree.getByText('package.json')).toBeVisible({ timeout: 20_000 });
     await expect(main.locator('[data-testid="pane-branch"]')).toContainText('renkei/');
-    const back = main.getByRole('link', { name: 'Back to project' });
-    await expect(back).toHaveAttribute('href', `/code/${ids.seededProjectId}`);
+    const back = main.getByRole('link', { name: 'Back to space' });
+    await expect(back).toHaveAttribute('href', `/code/${ids.seededSpaceId}`);
     expect((await back.boundingBox())!.x).toBeLessThan((await tree.boundingBox())!.x);
     expect((await back.boundingBox())!.x).toBeLessThan((await openFiles.boundingBox())!.x);
     // The chat column is narrow beside the pane: its title bar folds.
@@ -760,7 +756,7 @@ test.describe('code projects', () => {
     await main.getByRole('button', { name: 'Hide the code' }).click();
     await expect(openFiles).toHaveCount(0);
     await expect(main.getByRole('button', { name: 'Changes' })).toBeVisible();
-    await expect(main.getByRole('link', { name: 'Back to project' })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Back to space' })).toBeVisible();
     await shot('code-pane-desktop-hidden.png');
     await main.getByRole('button', { name: 'Show the code' }).click();
     await expect(openFiles.getByRole('tab', { name: /billing\.ts/ })).toBeVisible();
@@ -776,7 +772,7 @@ test.describe('code projects', () => {
     const page = mobile ? await phonePage(browser, person) : desktop;
     const main = page.getByRole('main');
     await runFirstTurn(page, ids, true);
-    // The reply names a file the way a code project's replies are told to:
+    // The reply names a file the way a code space's replies are told to:
     // a Markdown link to the repository path, the line after the #.
     await askAndWait(page.request, ids.seededChatId, {
       text: scripted('Where is the retry cap?', [
@@ -991,10 +987,10 @@ test.describe('code projects', () => {
       main.locator('section', { has: page.getByRole('heading', { level: 2, name }) });
 
     // ── "Create new repository", beside "Choose existing": pick the
-    //    workspace and project, name it, and an empty repo appears on
+    //    workspace and space, name it, and an empty repo appears on
     //    Bitbucket — used exactly like one the browser would have found.
     //    When Create is allowed, what it says it will make and what the
-    //    form sends are new-code-project.model.test.ts ──
+    //    form sends are new-code-space.model.test.ts ──
     await page.goto(`/code/new`);
     await page.getByLabel(/^Name/).filter({ visible: true }).fill(ids.createdRepoName);
     await page.getByRole('tab', { name: 'Create new' }).click();
@@ -1011,10 +1007,10 @@ test.describe('code projects', () => {
     await createRepo.click();
 
     // ── The created repo drops into the same "chosen" slot a browsed one
-    //    would, and Create project makes the project from it ──
+    //    would, and Create space makes the space from it ──
     await expect(page.getByText(`acme/${ids.createdRepoSlug}`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose another' })).toBeVisible();
-    const create = page.getByRole('button', { name: 'Create project' });
+    const create = page.getByRole('button', { name: 'Create space' });
     await expect(create).toBeEnabled();
     await create.click();
     // First hit on these routes in this test (unlike the big walkthrough

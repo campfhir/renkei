@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A high-risk list: Preferences › Agents, Preferences › Code projects, and
+ * A high-risk list: Preferences › Agents, Preferences › Code spaces, and
  * the organization's locked list on admin Settings. One fold per connector
  * (shut by default; its line says how many are on), a filter, a switch per
  * tool. On a person's list the organization's locked tools are switched on
@@ -51,7 +51,7 @@ const COPY: Record<
   },
   org: {
     title: 'Locked high-risk tools',
-    lead: 'High risk for everyone, whatever their own lists say: a bot batch holding one always waits for a person, a code project’s Auto mode still asks before one, and no chat can be told to always allow it or allow it for the whole chat. People see these switched on and cannot switch them off.',
+    lead: 'High risk for everyone, whatever their own lists say: a bot batch holding one always waits for a person, a code space’s Auto mode still asks before one, and no chat can be told to always allow it or allow it for the whole chat. People see these switched on and cannot switch them off.',
     applies: 'Applies to everyone from their next turn or staged batch.',
     switchLabel: 'Locked',
     reset: 'Undo changes',

@@ -3,7 +3,7 @@ import type { DataStore } from '../../types';
 import { uid } from '../chats/fixtures';
 
 const fixture = {
-  code_project_templates: [
+  code_space_templates: [
     { id: uid(1301), name: 'node', description: null, instructions: 'npm test' },
     { id: uid(1302), name: 'Go', description: 'go', instructions: 'go test' },
   ],
@@ -12,59 +12,59 @@ const code = (error: { code?: string }) => error.code ?? 'refused';
 
 export const codeTemplateScenarios: Scenario<DataStore>[] = [
   {
-    method: 'codeTemplates.listProjectTemplates',
+    method: 'codeTemplates.listSpaceTemplates',
     name: 'by name',
     fixture,
-    run: async (store) => store.codeTemplates.listProjectTemplates(),
+    run: async (store) => store.codeTemplates.listSpaceTemplates(),
   },
   {
-    method: 'codeTemplates.createProjectTemplate',
+    method: 'codeTemplates.createSpaceTemplate',
     name: 'new, then a duplicate name refused',
     fixture,
     run: async (store) => {
-      await store.codeTemplates.createProjectTemplate({
+      await store.codeTemplates.createSpaceTemplate({
         name: 'python',
         description: null,
         instructions: 'pytest',
       });
       const duplicate = await store.codeTemplates
-        .createProjectTemplate({ name: 'node', description: null, instructions: 'x' })
+        .createSpaceTemplate({ name: 'node', description: null, instructions: 'x' })
         .then(() => 'accepted', code);
       return {
         duplicate,
-        names: (await store.codeTemplates.listProjectTemplates()).map((t) => t.name),
+        names: (await store.codeTemplates.listSpaceTemplates()).map((t) => t.name),
       };
     },
   },
   {
-    method: 'codeTemplates.updateProjectTemplate',
+    method: 'codeTemplates.updateSpaceTemplate',
     name: 'rewrite, missing, duplicate',
     fixture,
     run: async (store) => [
-      await store.codeTemplates.updateProjectTemplate(uid(1302), {
+      await store.codeTemplates.updateSpaceTemplate(uid(1302), {
         name: 'Golang',
         description: null,
         instructions: 'go vet',
       }),
-      await store.codeTemplates.updateProjectTemplate(uid(1), {
+      await store.codeTemplates.updateSpaceTemplate(uid(1), {
         name: 'z',
         description: null,
         instructions: 'z',
       }),
       await store.codeTemplates
-        .updateProjectTemplate(uid(1302), { name: 'node', description: null, instructions: 'z' })
+        .updateSpaceTemplate(uid(1302), { name: 'node', description: null, instructions: 'z' })
         .then(() => 'accepted', code),
-      await store.codeTemplates.listProjectTemplates(),
+      await store.codeTemplates.listSpaceTemplates(),
     ],
   },
   {
-    method: 'codeTemplates.deleteProjectTemplate',
+    method: 'codeTemplates.deleteSpaceTemplate',
     name: 'once',
     fixture,
     run: async (store) => [
-      await store.codeTemplates.deleteProjectTemplate(uid(1301)),
-      await store.codeTemplates.deleteProjectTemplate(uid(1301)),
-      (await store.codeTemplates.listProjectTemplates()).map((t) => t.id),
+      await store.codeTemplates.deleteSpaceTemplate(uid(1301)),
+      await store.codeTemplates.deleteSpaceTemplate(uid(1301)),
+      (await store.codeTemplates.listSpaceTemplates()).map((t) => t.id),
     ],
   },
 ];

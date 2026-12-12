@@ -7,7 +7,7 @@
 export interface ChatRecord {
   id: string;
   ownerSubject: string;
-  projectId: string | null;
+  spaceId: string | null;
   title: string | null;
   llmModelId: string | null;
   /** The stored JSON, unparsed (the caller validates it). */
@@ -32,7 +32,7 @@ export interface ChatRecord {
 
 export interface NewChat {
   ownerSubject: string;
-  projectId: string | null;
+  spaceId: string | null;
   llmModelId: string | null;
   /** JSON-serializable, or null. */
   toolConfig: unknown;
@@ -65,17 +65,17 @@ export interface ChatStore {
     ownerSubject: string,
     options: { includeArchived?: boolean; since?: Date; before?: Date; limit: number }
   ): Promise<ChatRecord[]>;
-  /** The owner's unarchived chats in one project, most recently touched first (ties by id). */
-  listOwnedInProject(ownerSubject: string, projectId: string, limit: number): Promise<ChatRecord[]>;
+  /** The owner's unarchived chats in one space, most recently touched first (ties by id). */
+  listOwnedInSpace(ownerSubject: string, spaceId: string, limit: number): Promise<ChatRecord[]>;
   /** Whether the owner has a chat with a message, touched before `before`. */
   hasOwnedBefore(ownerSubject: string, before: Date): Promise<boolean>;
   /**
-   * The unarchived chats in these projects, most recently touched first
+   * The unarchived chats in these spaces, most recently touched first
    * (ties by id), leaving out `excludeOwner`'s own; `since` bounds
    * `updatedAt` (inclusive).
    */
-  listInProjects(
-    projectIds: string[],
+  listInSpaces(
+    spaceIds: string[],
     options: { excludeOwner: string | null; since?: Date; limit: number }
   ): Promise<ChatRecord[]>;
   /** These chats (unknown ids left out), most recently touched first (ties by id). */
@@ -84,8 +84,8 @@ export interface ChatStore {
   create(chat: NewChat): Promise<string>;
   /** Change one of the owner's chats, bumping `updatedAt`; false when it is not theirs or not there. */
   update(ownerSubject: string, chatId: string, patch: ChatRecordPatch): Promise<boolean>;
-  /** Re-home one of the owner's chats (null: out of any project), bumping `updatedAt`. */
-  move(ownerSubject: string, chatId: string, projectId: string | null): Promise<boolean>;
+  /** Re-home one of the owner's chats (null: out of any space), bumping `updatedAt`. */
+  move(ownerSubject: string, chatId: string, spaceId: string | null): Promise<boolean>;
   /** Delete one of the owner's chats (its rows cascade); false when it is not theirs. */
   delete(ownerSubject: string, chatId: string): Promise<boolean>;
   /** Activity: last message and update now; the title only while it has none; the model when given. */

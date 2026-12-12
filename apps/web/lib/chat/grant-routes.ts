@@ -1,5 +1,5 @@
 /**
- * The grants routes for projects and libraries share one body: list for
+ * The grants routes for spaces and libraries share one body: list for
  * the owner, add a person with a role and an optional expiry, revoke.
  * Chats have their own copy because their role is fixed to viewer.
  */
@@ -18,7 +18,7 @@ import { revokeKey, shareKey } from './chat-keys';
 
 export async function listGrantsRoute(
   request: NextRequest,
-  kind: 'chat_project' | 'prompt_library',
+  kind: 'space' | 'prompt_library',
   resourceId: string
 ): Promise<Response> {
   const ready = await chatRequestContext(request);
@@ -31,7 +31,7 @@ export async function listGrantsRoute(
 
 export async function addGrantRoute(
   request: NextRequest,
-  kind: 'chat_project' | 'prompt_library',
+  kind: 'space' | 'prompt_library',
   resourceId: string
 ): Promise<Response> {
   const ready = await chatRequestContext(request);
@@ -51,21 +51,17 @@ export async function addGrantRoute(
   if (outcome === 'NOT_FOUND') return jsonError(404, 'not-found', 'Not found');
   if (outcome === 'SELF') return jsonError(400, 'self', 'That is you');
   if (outcome === 'INVALID_ROLE') return jsonError(400, 'invalid', 'Invalid role');
-  // A project's content is under the project's key: the share rewraps it
+  // A space's content is under the space's key: the share rewraps it
   // for the grantee (chat-keys.ts). Libraries hold no sealed content.
-  if (kind === 'chat_project') {
-    await shareKey(
-      'chat_project',
-      { id: resourceId, ownerSubject: session.subject },
-      granteeSubject
-    );
+  if (kind === 'space') {
+    await shareKey('space', { id: resourceId, ownerSubject: session.subject }, granteeSubject);
   }
   return NextResponse.json({ ok: true });
 }
 
 export async function revokeGrantRoute(
   request: NextRequest,
-  kind: 'chat_project' | 'prompt_library',
+  kind: 'space' | 'prompt_library',
   resourceId: string,
   grantId: string
 ): Promise<Response> {
@@ -74,6 +70,6 @@ export async function revokeGrantRoute(
   const { session } = ready.context;
   const revoked = await revokeResourceGrant(session.subject, kind, resourceId, grantId);
   if (!revoked) return jsonError(404, 'not-found', 'No such share');
-  if (kind === 'chat_project') await revokeKey('chat_project', resourceId, revoked);
+  if (kind === 'space') await revokeKey('space', resourceId, revoked);
   return NextResponse.json({ ok: true });
 }
