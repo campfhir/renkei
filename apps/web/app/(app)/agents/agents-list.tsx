@@ -132,7 +132,7 @@ function CardMenu({
               <Link
                 key={entry.action}
                 role="menuitem"
-                href={`/agents/${agent.id}/edit`}
+                href={`/agents/${agent.id}`}
                 className={`${menuItemClass()} flex w-full items-center gap-2 whitespace-nowrap`}
               >
                 <Icon path={MENU_ICON.edit} className="h-4 w-4 text-gray-400" />

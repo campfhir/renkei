@@ -4,6 +4,7 @@ import {
   TASK_ROWS,
   botStatus,
   botTabs,
+  showsAbout,
   canStartByHand,
   messageButton,
   needsOlderTasks,
@@ -23,9 +24,10 @@ const work = (status: string, count: number, from = 0) =>
   Array.from({ length: count }, (_, index) => ({ id: `${status}-${from + index}`, status }));
 
 describe('a bot page’s tabs', () => {
-  it('the owner has Tasks, What it knows, What it may do, Usage and Shared with', () => {
+  it('the owner has Tasks, Watches, What it knows, What it may do, Usage and Shared with', () => {
     expect(owner.map((tab) => tab.label)).toEqual([
       'Tasks',
+      'Watches',
       'What it knows',
       'What it may do',
       'Usage',
@@ -34,7 +36,7 @@ describe('a bot page’s tabs', () => {
   });
 
   it('a colleague it was shared with has no Shared with tab', () => {
-    expect(colleague.map((tab) => tab.id)).toEqual(['tasks', 'knows', 'may', 'usage']);
+    expect(colleague.map((tab) => tab.id)).toEqual(['tasks', 'watches', 'knows', 'may', 'usage']);
   });
 
   it('opens on Tasks unless the address names another tab', () => {
@@ -59,7 +61,7 @@ describe('a bot page’s tabs', () => {
   });
 
   it('the arrows step through the tabs and wrap at the ends', () => {
-    expect(tabForKey('ArrowRight', 'tasks', owner)).toBe('knows');
+    expect(tabForKey('ArrowRight', 'tasks', owner)).toBe('watches');
     expect(tabForKey('ArrowRight', 'shared', owner)).toBe('tasks');
     expect(tabForKey('ArrowLeft', 'tasks', owner)).toBe('shared');
     expect(tabForKey('ArrowLeft', 'tasks', colleague)).toBe('usage');
@@ -237,5 +239,11 @@ describe('what the About card says a bot uses', () => {
 
   it('a bot with no tools uses nothing', () => {
     expect(usesOf([], catalog)).toEqual([]);
+  });
+});
+
+describe('the About card', () => {
+  it('sits beside every tab but Usage, which takes the whole width', () => {
+    expect(owner.filter((tab) => !showsAbout(tab.id)).map((tab) => tab.id)).toEqual(['usage']);
   });
 });

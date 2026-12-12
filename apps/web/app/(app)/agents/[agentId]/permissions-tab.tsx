@@ -11,7 +11,9 @@
  *
  * The organization's two rules ride along: the tools it locks, which
  * always ask, and when a person must accept a bot's changes whatever the
- * bot is allowed (the same settings the builder reads — builder-data.ts).
+ * bot is allowed. Under the tools, where a connector is connected more
+ * than once, which servers, orgs and accounts it may reach
+ * (accounts-panel.tsx).
  *
  * What the bot is for goes too — its instructions, its description and
  * what it watches — so the panel can put the connectors its job calls
@@ -21,6 +23,9 @@
 import { DEFAULT_ORG_SETTINGS, getOrgSettings } from '@renkei/settings';
 import { getAgentWithOwner, type StoredAgent } from '@/lib/agents/store';
 import { listAvailableTools } from '@/lib/mcp-tools/tool-catalog';
+import { connectedInstances } from '@/lib/connectors/connected-instances';
+import { accountChoicesFor } from '@/lib/organization-accounts/connection';
+import AccountsPanel from './accounts-panel';
 import PermissionsPanel from './permissions-panel';
 import { offeredToBot, watchesOf, type BotJob } from './permissions.model';
 
@@ -36,9 +41,14 @@ export default async function PermissionsTab({
   const owned = await getAgentWithOwner(agent.id);
   if (!owned) return null;
 
-  const [tools, settings] = await Promise.all([
+  const [tools, settings, instances, accounts] = await Promise.all([
     listAvailableTools(owned.ownerSubject),
     getOrgSettings(),
+    // The servers and orgs the owner is connected to, and the
+    // organization's accounts open to them for a product they have not
+    // connected themselves: the bot can be kept to some of a connector's.
+    connectedInstances(owned.ownerSubject),
+    accountChoicesFor(owned.ownerSubject),
   ]);
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
   const job: BotJob = {
@@ -48,13 +58,21 @@ export default async function PermissionsTab({
   };
 
   return (
-    <PermissionsPanel
-      agent={agent}
-      catalog={offeredToBot(tools)}
-      job={job}
-      lockedTools={org.lockedHighRiskTools}
-      actApprovalPolicy={org.agentActStepsRequireApproval}
-      canEdit={canEdit}
-    />
+    <>
+      <PermissionsPanel
+        agent={agent}
+        catalog={offeredToBot(tools)}
+        job={job}
+        lockedTools={org.lockedHighRiskTools}
+        actApprovalPolicy={org.agentActStepsRequireApproval}
+        canEdit={canEdit}
+      />
+      <AccountsPanel
+        agent={agent}
+        catalog={tools.map((tool) => ({ name: tool.name, connector: tool.connector }))}
+        instances={{ ...Object.fromEntries(instances), ...accounts }}
+        canEdit={canEdit}
+      />
+    </>
   );
 }

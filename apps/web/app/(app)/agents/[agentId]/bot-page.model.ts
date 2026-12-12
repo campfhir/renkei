@@ -12,7 +12,7 @@
 
 import { isTask, lookedAtLine, taskCount } from '@/lib/bots/task-words';
 
-export type BotTab = 'tasks' | 'knows' | 'may' | 'usage' | 'shared';
+export type BotTab = 'tasks' | 'watches' | 'knows' | 'may' | 'usage' | 'shared';
 
 export interface BotTabItem {
   id: BotTab;
@@ -21,6 +21,7 @@ export interface BotTabItem {
 
 const LABELS: Record<BotTab, string> = {
   tasks: 'Tasks',
+  watches: 'Watches',
   knows: 'What it knows',
   may: 'What it may do',
   usage: 'Usage',
@@ -28,15 +29,23 @@ const LABELS: Record<BotTab, string> = {
 };
 
 /**
- * A bot has its tasks, what it knows and what it may do. Who it is shared
- * with is its owner's to see and change, so a colleague the bot was shared
- * with has no such tab.
+ * A bot has its tasks, what it watches, what it knows, what it may do and
+ * how much it has been used. Who it is shared with is its owner's to see
+ * and change, so a colleague the bot was shared with has no such tab.
  */
 export function botTabs(viewerIsOwner: boolean): BotTabItem[] {
   const ids: BotTab[] = viewerIsOwner
-    ? ['tasks', 'knows', 'may', 'usage', 'shared']
-    : ['tasks', 'knows', 'may', 'usage'];
+    ? ['tasks', 'watches', 'knows', 'may', 'usage', 'shared']
+    : ['tasks', 'watches', 'knows', 'may', 'usage'];
   return ids.map((id) => ({ id, label: LABELS[id] }));
+}
+
+/**
+ * Whether the About card sits beside a tab. Usage is figures and tables
+ * about the period chosen, and takes the whole width for them.
+ */
+export function showsAbout(tab: BotTab): boolean {
+  return tab !== 'usage';
 }
 
 /** The tab `?tab=` asks for; Tasks when it names none, or one this viewer lacks. */

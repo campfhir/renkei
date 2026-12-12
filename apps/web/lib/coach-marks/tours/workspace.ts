@@ -88,7 +88,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
   {
     id: 'agent-detail',
     area: 'Workspace',
-    version: 2,
+    version: 3,
     title: 'A bot’s page',
     description: 'Editing and sharing a bot, starting a task by hand, and where its tasks are.',
     startPath: '/agents',
@@ -100,8 +100,8 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
         id: 'edit',
         title: 'Change how it works',
         target: 'agent-edit',
-        placement: 'bottom',
-        body: 'Edit opens the builder on this bot. Changes take effect on its next task.',
+        placement: 'left',
+        body: 'A bot is changed where it is shown. Its job is here: save a new one and its instructions are written again for it. Its name has a pencil beside it, and what it watches and what it may do are on their tabs. Changes take effect on its next task.',
       },
       {
         id: 'share',

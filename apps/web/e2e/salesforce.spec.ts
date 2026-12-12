@@ -271,21 +271,19 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
       tools: ['salesforce_get_record'],
       enabled: false,
     });
-    await page.goto(`/agents/${agentId}/edit`);
+    await page.goto(`/agents/${agentId}?tab=may`);
     await hydrated(page);
-    const servers = page
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'Servers, orgs and accounts' }) });
+    const servers = page.getByRole('region', { name: 'Servers, orgs and accounts' });
     await expect(servers.getByRole('checkbox', { name: /Production/ })).toBeChecked();
+    // A tick saves at once, through the bot's own save.
+    const kept = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/agents/${agentId}`) && response.request().method() === 'PUT'
+    );
     await servers.getByRole('checkbox', { name: /UAT/ }).uncheck();
+    expect((await kept).ok()).toBe(true);
+    await expect(servers.getByRole('checkbox', { name: /UAT/ })).not.toBeChecked();
     await shot(page, testInfo, 'salesforce-03c-agent-one-org');
-    await page.getByRole('button', { name: 'Update' }).first().click();
-    // An agent that already exists asks before it is changed.
-    await page
-      .getByRole('dialog', { name: 'Save your changes?' })
-      .getByRole('button', { name: 'Save' })
-      .click();
-    await page.waitForURL(new RegExp(`/agents/${agentId}$`));
     const agent: { agent: { connectorInstances: string[] } } = await (
       await page.request.get(`/api/agents/${agentId}`)
     ).json();

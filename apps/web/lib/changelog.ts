@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'changed',
+        title: "A bot's Usage tab shows what My usage shows, and who used it",
+        detail:
+          "Pick a period to see the bot's tokens, tasks, tool calls and active days, its tokens by model and the tools it used most. Who used it lists the people who asked it, the bots that handed it tasks and what it started on by itself. Someone a bot is shared with sees only their own asks.",
+      },
+      {
+        kind: 'added',
+        title: 'A Watches tab on every bot',
+        detail:
+          'Each connector a bot can watch is a card that says whether it is watching. Open a card to switch a watch on and narrow it: which mail, from whom, which spaces. The clock, another bot and another system have cards of their own.',
+      },
+      {
+        kind: 'changed',
+        title: 'A bot is edited on its own page',
+        detail:
+          "There is no separate edit screen any more. Rename a bot with the pencil beside its name, change its job in the About card, choose what it watches on the new Watches tab, and edit its instructions, guardrails and accounts on What it knows and What it may do. Saving a new job has the bot's instructions written again for it.",
+      },
+      {
         kind: 'fixed',
         title: 'Tabs no longer scroll up and down on a phone',
         detail:
