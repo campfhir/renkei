@@ -51,6 +51,8 @@ export type AuditAction =
   | 'agent.unshared'
   | 'agent.access_granted'
   | 'agent.access_revoked'
+  /** An admin said who one of the organization's bots is open to (details: subjects, groups). */
+  | 'agent.audience_changed'
   | 'agent.copied'
   | 'settings.updated'
   /** An operator saved an LLM model config (details: modelId, provider, model, baseUrl, keyReplaced). */

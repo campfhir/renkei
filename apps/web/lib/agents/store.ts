@@ -182,7 +182,7 @@ function storedTriggers(rows: AgentTriggerRecord[]): StoredTrigger[] {
   });
 }
 
-function toStored(record: AgentRecord): StoredAgent {
+export function toStored(record: AgentRecord): StoredAgent {
   const definition = agentDefinitionOf(record);
   return {
     id: record.id,

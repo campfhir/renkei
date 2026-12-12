@@ -16,6 +16,7 @@ jest.mock('@/lib/agents/store', () => ({
   createAgent: jest.fn(),
   updateAgent: jest.fn(async () => ({ apiKeys: [] })),
 }));
+jest.mock('@/lib/agents/access-grants', () => ({ listOrganizationBots: jest.fn(async () => []) }));
 jest.mock('@/lib/agents/describe', () => ({ generateAgentDescription: jest.fn(async () => {}) }));
 jest.mock('@/lib/agents/edit-notification', () => ({ notifyAgentEdited: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
@@ -26,8 +27,12 @@ import { saveAgent } from './save';
 const storeMock = jest.requireMock<{
   getAgent: jest.Mock;
   listAgentNames: jest.Mock;
+  createAgent: jest.Mock;
   updateAgent: jest.Mock;
 }>('@/lib/agents/store');
+const accessMock = jest.requireMock<{ listOrganizationBots: jest.Mock }>(
+  '@/lib/agents/access-grants'
+);
 const describeMock = jest.requireMock<{ generateAgentDescription: jest.Mock }>(
   '@/lib/agents/describe'
 );
@@ -181,5 +186,73 @@ describe('API triggers added through an access grant', () => {
       { agentId: 'agent-1', ownerSubject: 'auth0|owner' }
     );
     expect(result.outcome).toBe('saved');
+  });
+});
+
+describe('a bot the organization owns', () => {
+  const ORG = 'org:bots';
+  const OWN = '11111111-1111-4111-8111-111111111111';
+  const THEIRS = '22222222-2222-4222-8222-222222222222';
+
+  beforeEach(() => {
+    storeMock.createAgent.mockResolvedValue({ agentId: 'agent-2', apiKeys: [] });
+    storeMock.listAgentNames.mockResolvedValue([{ id: OWN, name: 'Service desk' }]);
+    accessMock.listOrganizationBots.mockResolvedValue([]);
+  });
+
+  it('is made the organization’s, not the admin’s who made it', async () => {
+    const result = await saveAgent('auth0|admin', parsedWith(), { ownerSubject: ORG });
+    expect(result.outcome).toBe('saved');
+    expect(storeMock.createAgent).toHaveBeenCalledWith(ORG, expect.anything());
+  });
+
+  it('is changed by an admin as an owner changes their own, a way in for another system included', async () => {
+    const api = { kind: 'api' as const, inputs: [] };
+    const result = await saveAgent('auth0|admin', parsedWith({ triggers: [api], enabled: true }), {
+      agentId: 'agent-1',
+      ownerSubject: ORG,
+    });
+    expect(result.outcome).toBe('saved');
+    expect(storeMock.updateAgent).toHaveBeenCalledWith(
+      ORG,
+      'agent-1',
+      expect.anything(),
+      expect.anything()
+    );
+  });
+
+  it('is not started by an event: those are the person’s whose account they happen in', async () => {
+    const watching = parsedWith({
+      triggers: [{ kind: 'event', eventId: 'microsoft/mail.received' }],
+    });
+    const result = await saveAgent('auth0|admin', watching, { ownerSubject: ORG });
+    expect(result).toEqual({
+      outcome: 'invalid',
+      issues: [expect.objectContaining({ path: 'triggers' })],
+    });
+    expect(storeMock.createAgent).not.toHaveBeenCalled();
+  });
+
+  it('works with the organization’s other bots and nobody’s own', async () => {
+    const withMate = (id: string) => parsedWith({ teammates: [id] });
+    expect((await saveAgent('auth0|admin', withMate(OWN), { ownerSubject: ORG })).outcome).toBe(
+      'saved'
+    );
+    expect(await saveAgent('auth0|admin', withMate(THEIRS), { ownerSubject: ORG })).toEqual({
+      outcome: 'invalid',
+      issues: [expect.objectContaining({ path: 'teammates' })],
+    });
+  });
+
+  it('is a teammate a person may give their own bot when it is open to them', async () => {
+    const withMate = parsedWith({ teammates: [THEIRS] });
+    expect(await saveAgent('auth0|alice', withMate, { agentId: 'agent-1' })).toEqual({
+      outcome: 'invalid',
+      issues: [expect.objectContaining({ path: 'teammates' })],
+    });
+    accessMock.listOrganizationBots.mockResolvedValue([{ agent: { id: THEIRS } }]);
+    expect((await saveAgent('auth0|alice', withMate, { agentId: 'agent-1' })).outcome).toBe(
+      'saved'
+    );
   });
 });

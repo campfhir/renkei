@@ -17,8 +17,10 @@
  * than silently re-parked.
  */
 
+import { ORGANIZATION_BOT_SUBJECT } from '@renkei/agents';
 import { getDataStore } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
+import type { OrganizationKeySync } from '@/lib/keys/organization-key';
 
 export const NEEDS_SIGN_IN = 'needs-sign-in';
 
@@ -37,4 +39,18 @@ export async function resumeRunsNeedingSignIn(
     });
   }
   return rows.length;
+}
+
+/**
+ * An admin's sign-in is what the organization's bots wait for: once the
+ * admin holds the organization's key (they made it, had it, or were just
+ * given it), the runs parked for want of one go back on the queue.
+ * Anything else the sign-in did about the key leaves them parked.
+ */
+export async function resumeOrganizationRuns(
+  producer: QueueProducer,
+  sync: OrganizationKeySync
+): Promise<number> {
+  if (sync !== 'created' && sync !== 'held' && sync !== 'joined') return 0;
+  return resumeRunsNeedingSignIn(producer, ORGANIZATION_BOT_SUBJECT);
 }
