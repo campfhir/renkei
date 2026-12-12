@@ -448,7 +448,7 @@ export function botsToFollow(state: WatchesState, others: readonly OtherBot[]): 
   return others.filter((bot) => !followed.includes(bot.id));
 }
 
-/** The line in the About card: how many places it watches, or that it only works when asked. */
+/** The line on the About tab: how many places it watches, or that it only works when asked. */
 export function watchingSummary(cards: readonly WatchCard[]): string[] {
   return cards.filter((card) => card.watching).flatMap((card) => card.lines);
 }

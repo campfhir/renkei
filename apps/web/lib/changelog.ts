@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
+        title: "About is a tab on a bot's page",
+        detail:
+          "A bot's job, what it watches, the bots it works with, the model it thinks with and its on switch used to sit in a card beside every tab. They are now on an About tab of their own, and the other tabs have the whole width.",
+      },
+      {
+        kind: 'changed',
         title: "A bot's Usage tab shows what My usage shows, and who used it",
         detail:
           "Pick a period to see the bot's tokens, tasks, tool calls and active days, its tokens by model and the tools it used most. Who used it lists the people who asked it, the bots that handed it tasks and what it started on by itself. Someone a bot is shared with sees only their own asks.",

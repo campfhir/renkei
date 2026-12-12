@@ -4,7 +4,7 @@
  * A bot's instructions on "What it knows": each part under its heading,
  * and for its owner an Edit that turns each part into a box, and "Write
  * them again from its job", which has them written afresh for the job
- * the About card shows (use-rewrite.ts).
+ * the About tab shows (use-rewrite.ts).
  *
  * How the instructions come apart and go back together, when Save can be
  * pressed and what a refused save leaves on screen are
@@ -79,7 +79,7 @@ export default function InstructionsEditor({
               <button
                 type="button"
                 disabled={busy}
-                title="Has them written afresh for the job the About card shows"
+                title="Has them written afresh for the job the About tab shows"
                 onClick={() => void rewriting.rewrite(job)}
                 className={buttonClass('secondary', 'sm')}
               >

@@ -100,8 +100,8 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
         id: 'edit',
         title: 'Change how it works',
         target: 'agent-edit',
-        placement: 'left',
-        body: 'A bot is changed where it is shown. Its job is here: save a new one and its instructions are written again for it. Its name has a pencil beside it, and what it watches and what it may do are on their tabs. Changes take effect on its next task.',
+        placement: 'bottom',
+        body: 'A bot is changed where it is shown. Its job is on this tab: save a new one and its instructions are written again for it. Its name has a pencil beside it, and what it watches and what it may do are on their tabs. Changes take effect on its next task.',
       },
       {
         id: 'share',

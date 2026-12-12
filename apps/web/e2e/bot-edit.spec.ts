@@ -7,7 +7,7 @@
  *  2. The Watches tab: the clock's card opened, a schedule added and
  *     saved, and the card saying it is watching; at a phone's width the
  *     cards stack and nothing scrolls sideways.
- *  3. The job, in the About card: saving a new one has the instructions
+ *  3. The job, on the About tab: saving a new one has the instructions
  *     written again and saved. The writing is the agents worker's draft
  *     sweep, which the suite's server does not run, so the drafting
  *     routes are answered here.
@@ -76,12 +76,6 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
   expect(triggers[0]).toMatchObject({ enabled: true, draft: { kind: 'schedule' } });
   await expect(dialog).toHaveCount(0);
   await expect(clock).toContainText('Watching');
-  // The About card says what it watches, whichever tab is in front.
-  await expect(
-    main
-      .getByRole('complementary', { name: 'About' })
-      .getByRole('list', { name: 'What it watches' })
-  ).toContainText(/day/i);
 
   // At a phone's width the cards stack and nothing scrolls sideways.
   await page.setViewportSize(MOBILE_VIEWPORT);
@@ -112,7 +106,13 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
     route.fulfill({ json: { consumed: true } })
   );
 
-  const about = main.getByRole('complementary', { name: 'About' });
+  // The About tab says what it watches now, beside its job. Opened by its
+  // address: the page is still redrawing after the save above, and a tab
+  // pressed before that lands is put back.
+  await page.goto(`/agents/${agentId}?tab=about`);
+  await hydrated(page);
+  const about = main.getByRole('region', { name: 'About' });
+  await expect(about.getByRole('list', { name: 'What it watches' })).toContainText(/day/i);
   await about.getByRole('button', { name: 'Edit' }).click();
   await about
     .getByRole('textbox', { name: 'Its job' })
@@ -144,8 +144,6 @@ test('a bot’s usage says who used it', async ({ page, person: _person }, testI
 
   await page.goto(`/agents/${agentId}?tab=usage`);
   const main = page.getByRole('main');
-  // Usage has the whole width: no About card beside it.
-  await expect(main.getByRole('complementary', { name: 'About' })).toHaveCount(0);
   const usedBy = main.getByRole('region', { name: 'Who used it' });
   const mine = usedBy.getByRole('row', { name: /You/ });
   await expect(mine).toContainText('Asked it');

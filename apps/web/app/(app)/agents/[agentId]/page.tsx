@@ -58,7 +58,6 @@ import {
   type BotStatusTone,
 } from './bot-page.model';
 import { latestOptimization } from '@/lib/agents/optimization-store';
-import CoachTarget from '@/components/coach-marks/anchor';
 import { badgeClass, buttonClass, cardClass } from '@renkei/ui';
 
 /** The statuses of a run that is a task (not "Nothing to do"), for reading the latest tasks alone. */
@@ -72,7 +71,7 @@ const STATUS_DOT: Record<BotStatusTone, string> = {
   free: 'bg-green-500',
 };
 
-/** A heading inside the About card, with what sits at its row's end. */
+/** A heading inside the About tab, with what sits at its row's end. */
 function Fact({
   title,
   action,
@@ -98,17 +97,16 @@ const QUIET_LINK = 'text-xs font-medium text-blue-600 hover:underline dark:text-
 /**
  * One bot, as a teammate's page: its face, name and what it is doing now,
  * with Message as the one thing to press. Under that, its tabs: its
- * Tasks (what the page opens on), Watches (what starts it unasked), What
- * it knows (instructions, knowledge, memory), What it may do (its tools
- * and limits), Usage (what it took, and who used it) and, for its owner,
- * Shared with. The About card beside them says the things that are true
- * whichever tab is in front: its job, what it watches, which bots it works
- * with, what it uses, the model it thinks with, and whether it is on the
- * team at all.
+ * Tasks (what the page opens on), About (its job, what it watches, which
+ * bots it works with, what it uses, the model it thinks with, and whether
+ * it is on the team at all), Watches (what starts it unasked), What it
+ * knows (instructions, knowledge, memory), What it may do (its tools and
+ * limits), Usage (what it took, and who used it) and, for its owner,
+ * Shared with.
  *
  * There is no separate screen to edit a bot. Its owner changes each part
- * where it is shown: the name beside the pencil, the job in the About
- * card (which has its instructions written again), the watches on their
+ * where it is shown: the name beside the pencil, the job on the About
+ * tab (which has its instructions written again), the watches on their
  * tab, the instructions on What it knows, the tools on What it may do.
  *
  * Everything is read and drawn here, on the server; which tab is in front
@@ -222,7 +220,7 @@ export default async function AgentOverviewPage({
     organization,
     catalog: CONNECTOR_CATALOG,
   };
-  // Each watch that is on, in a few words: the About card's list, and
+  // Each watch that is on, in a few words: the About tab's list, and
   // what the drafting request is told when the job is changed.
   const watchLines = watchingSummary([
     ...watchCards(watches, watchContext),
@@ -247,7 +245,7 @@ export default async function AgentOverviewPage({
     },
   });
   const about = (
-    <aside aria-labelledby="bot-about" className={`${cardClass()} pb-1`}>
+    <section aria-labelledby="bot-about" className={`${cardClass()} max-w-2xl pb-1`}>
       <h2 id="bot-about" className="mb-3 font-semibold">
         About
       </h2>
@@ -317,7 +315,7 @@ export default async function AgentOverviewPage({
           </span>
         )}
       </div>
-    </aside>
+    </section>
   );
 
   const knows = (
@@ -478,8 +476,8 @@ export default async function AgentOverviewPage({
 
       <BotTabs
         viewerIsOwner={isOwner}
-        about={<CoachTarget name="agent-edit">{about}</CoachTarget>}
         panels={{
+          about,
           tasks: <TasksList agentId={agentId} view={tasks} />,
           watches: (
             <WatchesTab

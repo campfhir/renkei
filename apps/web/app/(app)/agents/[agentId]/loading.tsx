@@ -1,9 +1,8 @@
-import { LoadingRegion, Skeleton, SkeletonRows, SkeletonText } from '@/components/skeleton';
+import { LoadingRegion, Skeleton, SkeletonRows } from '@/components/skeleton';
 
 /**
  * One bot: its face, name and status line with the buttons at the end,
- * the row of tabs, then the two columns — the tab in front (Tasks) on the
- * left and the About card on the right, which on a phone comes first.
+ * the row of tabs, then the tab in front (Tasks).
  */
 export default function AgentLoading() {
   return (
@@ -27,29 +26,15 @@ export default function AgentLoading() {
         aria-hidden="true"
         className="mb-5 flex gap-5 border-b border-gray-200 pb-3 dark:border-gray-800"
       >
-        {['w-12', 'w-24', 'w-28', 'w-20'].map((width) => (
+        {['w-12', 'w-14', 'w-20', 'w-28', 'w-24'].map((width) => (
           <Skeleton key={width} className={`h-4 ${width}`} />
         ))}
       </div>
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
-        <aside
-          aria-hidden="true"
-          className="mb-5 space-y-4 rounded-lg border border-gray-200 p-4 lg:col-start-2 lg:row-start-1 lg:mb-0 dark:border-gray-800"
-        >
-          <Skeleton className="h-5 w-16" />
-          {Array.from({ length: 4 }, (_, index) => (
-            <div key={index}>
-              <Skeleton className="mb-2 h-3.5 w-20" />
-              <SkeletonText lines={index === 0 ? 2 : 1} />
-            </div>
-          ))}
-        </aside>
-        <div
-          aria-hidden="true"
-          className="rounded-lg border border-gray-200 p-4 lg:col-start-1 lg:row-start-1 dark:border-gray-800"
-        >
-          <SkeletonRows count={5} />
-        </div>
+      <div
+        aria-hidden="true"
+        className="rounded-lg border border-gray-200 p-4 dark:border-gray-800"
+      >
+        <SkeletonRows count={5} />
       </div>
     </LoadingRegion>
   );

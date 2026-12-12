@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Its job" in a bot's About card: the job in a sentence or two, and for
+ * "Its job" on a bot's About tab: the job in a sentence or two, and for
  * its owner an Edit that turns it into a box. Saving a new job has the
  * bot's instructions written again for it (use-rewrite.ts), so the box
  * says so before the press and the card says so after.
