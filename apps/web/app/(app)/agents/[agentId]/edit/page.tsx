@@ -1,3 +1,4 @@
+import { isOrganizationBot } from '@renkei/agents';
 import React from 'react';
 import { redirect, notFound } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
@@ -49,6 +50,11 @@ export default async function EditAgentPage({
             </span>
           )}
         </div>
+        {isOrganizationBot(access.ownerSubject) ? (
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            This bot belongs to the organization: any admin can change it.
+          </p>
+        ) : null}
         <p className="text-sm text-gray-600 dark:text-gray-400">
           Changes apply to future tasks — anything it is working on keeps the instructions it
           started with.
@@ -64,6 +70,7 @@ export default async function EditAgentPage({
         actApprovalPolicy={data.actApprovalPolicy}
         lockedTools={data.lockedTools}
         existing={agent}
+        organization={isOrganizationBot(access.ownerSubject)}
       />
     </div>
   );

@@ -49,6 +49,11 @@ export interface SaveResponse {
 export interface BuilderState {
   /** null until the agent is first saved. */
   agentId: string | null;
+  /**
+   * The bot is the organization's, not the person's making it: an admin's
+   * choice at the start, sent with the first save and fixed from then on.
+   */
+  organization: boolean;
   /** The builder never flips this: the agents list's toggle does. */
   enabled: boolean;
   name: string;
@@ -148,9 +153,21 @@ function triggersOf(stored: StoredAgent['triggers']): BuilderTrigger[] {
 }
 
 /** A new agent starts from the section skeleton with the describe box open. */
+/** What the builder starts from: the bot being edited, or whose a new one will be. */
+export interface BuilderStart {
+  existing?: StoredAgent | undefined;
+  organization?: boolean | undefined;
+}
+
+/** The reducer's start, from the builder's props. */
+export function initBuilderFor(start: BuilderStart): BuilderState {
+  return { ...initBuilder(start.existing), organization: start.organization === true };
+}
+
 export function initBuilder(existing?: StoredAgent): BuilderState {
   return {
     agentId: existing?.id ?? null,
+    organization: false,
     enabled: existing?.enabled ?? false,
     name: existing?.name ?? '',
     instructions: existing?.instructions ?? instructionsSkeleton(),
@@ -525,6 +542,8 @@ export function saveRequestOf(state: BuilderState): {
       // Every save is content the owner may have changed — the summary is
       // rewritten in the background (see the PUT route).
       refreshDescription: true,
+      // Whose it is, is said once, when it is made.
+      ...(state.organization && !state.agentId ? { organization: true } : {}),
     },
   };
 }

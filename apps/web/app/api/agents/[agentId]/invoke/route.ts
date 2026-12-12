@@ -20,12 +20,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore, type AgentRecord } from '@renkei/db';
 import { agentJobsQueue } from '@renkei/queue';
-import { agentDefinitionOf } from '@renkei/agents';
+import { agentDefinitionOf, isOrganizationBot } from '@renkei/agents';
 import { createAgentRun, findInProgressRun } from '@renkei/agents/runs';
 import { sha256Hex } from '@renkei/crypto';
 import { getSessionFromRequest } from '@/lib/session';
 import { digestsMatch, getBearerToken } from '@/lib/mcp-token';
-import { hasActiveGrant } from '@/lib/agents/access-grants';
+import { hasActiveGrant, resolveAgentUse } from '@/lib/agents/access-grants';
 import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
 import { whoIs, whichAgentOf } from '@/lib/log-actor';
@@ -84,12 +84,12 @@ export async function POST(
     // A manual run by the owner or a grantee; anyone else sees a 404, not
     // a 403.
     if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (
-      agent.ownerSubject !== session.subject &&
-      !(await hasActiveGrant(agentId, session.subject))
-    ) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    }
+    // The organization's bot has no owner: an admin starts it, and so
+    // does anybody it is open to, whose task it then is.
+    const allowed = isOrganizationBot(agent.ownerSubject)
+      ? (await resolveAgentUse(session.subject, agentId)) !== null
+      : agent.ownerSubject === session.subject || (await hasActiveGrant(agentId, session.subject));
+    if (!allowed) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     triggeredBy = session.subject;
   } else {
     const key = getBearerToken(request);

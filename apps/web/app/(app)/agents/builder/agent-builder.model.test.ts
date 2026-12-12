@@ -28,6 +28,7 @@ import {
   shownIssues,
   type BuilderAction,
   type BuilderState,
+  initBuilderFor,
 } from './agent-builder.model';
 
 function tool(name: string, overrides: Partial<ToolDescriptor> = {}): ToolDescriptor {
@@ -234,6 +235,15 @@ describe('Save', () => {
     expect(request.body.triggers).toEqual([
       { id: 'trigger-1', draft: API_TRIGGER, enabled: true, keyHint: 'ab12', lastError: null },
     ]);
+  });
+
+  it('a bot an admin makes for the organization says so when it is made, and never again', () => {
+    const making = written(initBuilderFor({ organization: true }));
+    expect(saveRequestOf(making).body).toMatchObject({ organization: true });
+    const mine = written(initBuilderFor({}));
+    expect(saveRequestOf(mine).body).not.toHaveProperty('organization');
+    const editing = fold([{ type: 'saved', response: { agentId: 'agent-1' } }], making);
+    expect(saveRequestOf(editing).body).not.toHaveProperty('organization');
   });
 
   it('shows what the server refused in place of the local check, and closes the confirm stage', () => {

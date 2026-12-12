@@ -16,6 +16,7 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import { ROLE_OPERATOR } from '@/lib/access';
 import { countOrgQueue } from '@/lib/agents/org-queue';
 import { buttonClass } from '@renkei/ui';
+import { isOrganizationBot } from '@renkei/agents';
 
 /**
  * Your bots, as a team — every signed-in person's own (bots are per-person
@@ -119,6 +120,13 @@ export default async function AgentsPage({
               ? 'nobody is working across the organization'
               : `${orgLive} unfinished ${orgLive === 1 ? 'task' : 'tasks'} across every bot`}
           </span>
+          {' · '}
+          <Link
+            href="/agents/new/full?organization=1"
+            className="text-blue-700 hover:underline dark:text-blue-400"
+          >
+            New bot for the organization
+          </Link>
         </p>
       ) : null}
       <AgentsOverview
@@ -136,6 +144,7 @@ export default async function AgentsPage({
             shared={cards.shared.map((listing) => ({
               agent: listing.agent,
               sharedBy: listing.ownerName || listing.ownerEmail || 'a colleague',
+              organization: isOrganizationBot(listing.ownerSubject),
               askOnly: listing.access === 'ask',
               expiresAt: listing.expiresAt,
             }))}

@@ -89,6 +89,15 @@ describe('describing people for logs', () => {
     });
   });
 
+  it('names what stands for the organization as the organization, with nothing to look up', async () => {
+    expect(await describeActor('org:bots')).toEqual({
+      subject: 'org:bots',
+      displayName: 'the organization',
+      email: null,
+      label: 'the organization',
+    });
+  });
+
   it('reads an identity once inside the cache window, and again after it is forgotten', async () => {
     const get = jest.spyOn(store.identities, 'get');
     await describeActor('auth0|ada');

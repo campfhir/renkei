@@ -50,7 +50,7 @@ import {
   draftRequestOf,
   draftStatus,
   hasSection,
-  initBuilder,
+  initBuilderFor,
   instructionIssuesOf,
   issuesAt as issuesAtOf,
   isUsableDraft,
@@ -85,6 +85,8 @@ export interface AgentBuilderProps {
   lockedTools: string[];
   /** Present in edit mode. */
   existing?: StoredAgent;
+  /** The bot is, or will be, the organization's own (an admin's page). */
+  organization?: boolean;
 }
 
 /** The zone a drafted schedule with none stated is read in: the person's own. */
@@ -102,13 +104,14 @@ export function AgentBuilder({
   actApprovalPolicy,
   lockedTools,
   existing,
+  organization,
 }: AgentBuilderProps) {
   const router = useRouter();
   // The builder's tour targets (lib/coach-marks/tours/workspace.ts).
   const nameAnchor = useCoachAnchor('builder-name');
   const canvasAnchor = useCoachAnchor('builder-canvas');
   const saveAnchor = useCoachAnchor('builder-save');
-  const [state, dispatch] = useReducer(builderReducer, existing, initBuilder);
+  const [state, dispatch] = useReducer(builderReducer, { existing, organization }, initBuilderFor);
   const {
     agentId,
     enabled,

@@ -1,6 +1,9 @@
 # Organization agents — design
 
-No code yet.
+Superseded. This was the first proposal; what was built is in
+`docs/organization-bots.md`, and differs: one shared `org:bots` owner and
+the organization's connector accounts instead of an identity per bot,
+open to people and groups rather than to operators only.
 
 ## The problem
 

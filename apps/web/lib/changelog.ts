@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Bots the organization owns',
+        detail:
+          "An admin can now make a bot that belongs to the organization rather than to a person (Bots → New bot for the organization). Any admin can change it, and its Shared with tab says who it is open to: people by name, and groups. Those people can message it and bring it into their chats, and it shows among their bots. It works for whoever asked: through the organization's connector accounts that are open to them, on their token limit, and a change it prepares waits for them. On a schedule it works for nobody: its tokens count for the organization alone and any admin approves its changes. It has no mailbox, calendar or messages of anybody's, cannot be started by an event, and never puts a person's bot to work unless that person's bot asked it first. What it keeps is sealed under the organization's key, so with no admin signed in for a while it pauses until one signs in.",
+      },
+      {
+        kind: 'added',
         title: 'Organization accounts for Jira, Jira Service Management, Confluence and Salesforce',
         detail:
           "An admin can add a service account for a product under Organization → Organization accounts, choose who can use it and whether bots may change things through it or only read, and sign it in once. A person who has not connected the product themselves then works through that account; a person's own connection always comes first, and a bot shared with a colleague uses the account only when the colleague may use it too. Where several accounts are open to you, a bot's builder lets you keep the bot to some of them. A Salesforce account is an account of one org.",

@@ -7,7 +7,9 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { resolveAgentAccess, resolveAgentUse } from '@/lib/agents/access-grants';
 import { messageHref } from '../agents-list.model';
-import { getIdentityDisplay } from '@/lib/identity';
+import { getIdentityDisplay, listIdentities } from '@/lib/identity';
+import { isOrganizationBot } from '@renkei/agents';
+import { audienceOf } from '@/lib/agents/organization-bots';
 import { RUN_STATUSES, listLiveRunCounts, listRunsForOwner } from '@/lib/agents/runs-view';
 import { listAgents } from '@/lib/agents/store';
 import { parseReviewNotes } from '@/lib/agents/notes';
@@ -36,6 +38,7 @@ import BotTabs from './bot-tabs';
 import TasksList from './tasks-list';
 import WorksWith from './works-with';
 import SharedWithTab from './shared-with-tab';
+import OpenToTab from './open-to-tab';
 import PermissionsTab from './permissions-tab';
 import {
   RECENT_WINDOW,
@@ -125,6 +128,12 @@ export default async function AgentOverviewPage({
   }
   const agent = access.agent;
   const isOwner = access.viewerIsOwner;
+  // The organization's own: whoever sees this page is an admin, and who
+  // may ask it is a list of people and groups, not shares.
+  const organization = isOrganizationBot(access.ownerSubject);
+  const [audience, people] = organization
+    ? await Promise.all([audienceOf(agentId), listIdentities()])
+    : [null, []];
 
   const now = new Date();
   const [
@@ -450,6 +459,7 @@ export default async function AgentOverviewPage({
                 className={`inline-block h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[status.tone]}`}
               />
               <span data-testid="bot-status">{status.line}</span>
+              {organization ? <span>· the organization’s bot</span> : null}
               {isOwner ? null : (
                 <span>
                   · shared by {ownerDisplay?.displayName || ownerDisplay?.email || 'a colleague'}
@@ -513,7 +523,15 @@ export default async function AgentOverviewPage({
           knows,
           may,
           usage,
-          shared: isOwner ? <SharedWithTab agentId={agentId} /> : null,
+          shared: !isOwner ? null : organization ? (
+            <OpenToTab
+              agentId={agentId}
+              audience={audience ?? { subjects: [], groups: [] }}
+              people={people}
+            />
+          ) : (
+            <SharedWithTab agentId={agentId} />
+          ),
         }}
       />
     </div>

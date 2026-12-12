@@ -60,6 +60,8 @@ import {
 export interface SharedAgentCard {
   agent: StoredAgent;
   sharedBy: string;
+  /** It is the organization's own, open to the viewer, rather than a colleague's share. */
+  organization?: boolean;
   /** The viewer can ask it and no more (agents-list.model.ts). */
   askOnly: boolean;
   expiresAt: string | null;
@@ -328,7 +330,9 @@ export function AgentsList({
 
         {sharedInfo ? (
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Shared by {sharedInfo.sharedBy}
+            {sharedInfo.organization
+              ? 'The organization’s bot'
+              : `Shared by ${sharedInfo.sharedBy}`}
             {sharedInfo.expiresAt ? (
               <>
                 {' '}
