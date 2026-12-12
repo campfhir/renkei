@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The "Open to" tab of a bot the organization owns: the people and
+ * "Open to" on the Team tab of a bot the organization owns: the people and
  * groups who may ask it. An admin's alone; the rules are
  * open-to.model.ts's, and a person's own bot has "Shared with" here
  * instead (shared-with-tab.tsx).

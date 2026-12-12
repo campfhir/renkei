@@ -25,14 +25,12 @@ import {
 } from './bot-page.model';
 
 export default function BotTabs({
-  viewerIsOwner,
   panels,
 }: {
-  viewerIsOwner: boolean;
-  /** Each tab's content. `shared` is only read for the owner. */
+  /** Each tab's content. */
   panels: Record<BotTab, ReactNode>;
 }) {
-  const tabs = botTabs(viewerIsOwner);
+  const tabs = botTabs();
   const tab = tabFromParam(useSearchParams().get('tab'), tabs);
   const tabsId = useId();
   const showTab = (next: BotTab) => {
@@ -44,18 +42,17 @@ export default function BotTabs({
   // the front, then the place into view once it is drawn.
   useEffect(() => {
     const { pathname, search, hash } = window.location;
-    const named = tabForHash(hash, botTabs(viewerIsOwner));
+    const named = tabForHash(hash, botTabs());
     if (!named || new URLSearchParams(search).has('tab')) return;
     window.history.replaceState(null, '', `${pathname}${tabQuery(named, search)}${hash}`);
-  }, [viewerIsOwner]);
+  }, []);
   useEffect(() => {
-    if (tabForHash(window.location.hash, botTabs(viewerIsOwner)) === tab) scrollToHash();
-  }, [tab, viewerIsOwner]);
-  // The tour's steps on a bot's history, its job and sharing point at their tabs.
+    if (tabForHash(window.location.hash, botTabs()) === tab) scrollToHash();
+  }, [tab]);
+  // The tour's steps on a bot's history and on sharing point at their tabs.
   const tabAnchors: Partial<Record<BotTab, ReturnType<typeof useCoachAnchor>>> = {
     tasks: useCoachAnchor('agent-runs-card'),
-    about: useCoachAnchor('agent-edit'),
-    shared: useCoachAnchor('agent-share'),
+    team: useCoachAnchor('agent-share'),
   };
 
   return (

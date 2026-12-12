@@ -7,7 +7,7 @@
  *
  * A row that leads somewhere closes the menu, and what it led to is drawn
  * beside the button, not in the menu: the link to the task that started.
- * Share goes to the bot's Shared with tab. Copy stays open so its row can say "Copied".
+ * Share goes to the bot's Team tab. Copy stays open so its row can say "Copied".
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -81,7 +81,7 @@ export default function BotActions({
               // Sharing has a tab of its own; the row takes the person there.
               <Link
                 role="menuitem"
-                href={`/agents/${agentId}?tab=shared`}
+                href={`/agents/${agentId}?tab=team`}
                 onClick={close}
                 className={`${menuItemClass()} flex w-full items-center gap-2 whitespace-nowrap text-sm`}
               >

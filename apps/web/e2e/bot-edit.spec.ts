@@ -7,7 +7,7 @@
  *  2. The Watches tab: the clock's card opened, a schedule added and
  *     saved, and the card saying it is watching; at a phone's width the
  *     cards stack and nothing scrolls sideways.
- *  3. The job, on the About tab: saving a new one has the instructions
+ *  3. The job, under the bot's name: saving a new one has the instructions
  *     written again and saved. The writing is the agents worker's draft
  *     sweep, which the suite's server does not run, so the drafting
  *     routes are answered here.
@@ -106,13 +106,8 @@ test('a bot is renamed, given a schedule and a new job on its own page', async (
     route.fulfill({ json: { consumed: true } })
   );
 
-  // The About tab says what it watches now, beside its job. Opened by its
-  // address: the page is still redrawing after the save above, and a tab
-  // pressed before that lands is put back.
-  await page.goto(`/agents/${agentId}?tab=about`);
-  await hydrated(page);
-  const about = main.getByRole('region', { name: 'About' });
-  await expect(about.getByRole('list', { name: 'What it watches' })).toContainText(/day/i);
+  // The job sits under the bot's name, whichever tab is in front.
+  const about = main.getByRole('region', { name: 'Its job' });
   await about.getByRole('button', { name: 'Edit' }).click();
   await about
     .getByRole('textbox', { name: 'Its job' })

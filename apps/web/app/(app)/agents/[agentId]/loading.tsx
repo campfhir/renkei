@@ -26,7 +26,7 @@ export default function AgentLoading() {
         aria-hidden="true"
         className="mb-5 flex gap-5 border-b border-gray-200 pb-3 dark:border-gray-800"
       >
-        {['w-12', 'w-14', 'w-20', 'w-28', 'w-24'].map((width) => (
+        {['w-12', 'w-20', 'w-28', 'w-24', 'w-12'].map((width) => (
           <Skeleton key={width} className={`h-4 ${width}`} />
         ))}
       </div>

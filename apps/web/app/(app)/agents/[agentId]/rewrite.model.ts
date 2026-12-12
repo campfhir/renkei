@@ -1,5 +1,5 @@
 /**
- * Changing a bot's job, on its own page: "Its job" on the About tab
+ * Changing a bot's job, on its own page: "Its job" under its name
  * (job-editor.tsx) and "Write them again from its job" over its
  * instructions (instructions-editor.tsx).
  *

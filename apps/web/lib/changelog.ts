@@ -50,9 +50,9 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'changed',
-        title: "About is a tab on a bot's page",
+        title: "A bot's page has a Team tab, and no About card",
         detail:
-          "A bot's job, what it watches, the bots it works with, the model it thinks with and its on switch used to sit in a card beside every tab. They are now on an About tab of their own, and the other tabs have the whole width.",
+          'The card beside every tab is gone, and the tabs have the whole width. A bot\'s job is under its name. "Shared with" is now Team: the people it is shared with, the bots it works with and its on switch. The model it thinks with is on What it knows.',
       },
       {
         kind: 'changed',

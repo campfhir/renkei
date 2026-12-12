@@ -2,7 +2,7 @@
 
 /**
  * Has a bot's instructions written again for a job and saves them: the
- * calls behind "Its job" on the About tab (job-editor.tsx) and "Write
+ * calls behind "Its job" under its name (job-editor.tsx) and "Write
  * them again from its job" (instructions-editor.tsx). What each answer
  * leads to is rewrite.model.ts; this starts the drafting job, asks about
  * it until it is done, saves what it wrote, and has the page read the bot

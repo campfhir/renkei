@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Shared with tab of a bot's page, its owner's only: who the bot is
+ * Sharing on a bot's Team tab, its owner's only: who the bot is
  * shared with and what each of them can do, with the dialog that shares
  * it with one more person or changes how it is shared with one who has
  * it. What the tab does is sharing.model.ts; this makes the calls and

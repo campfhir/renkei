@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Works with" on a bot's About tab: the owner's other bots this one may
+ * "Bots it works with" on a bot's Team tab: the owner's other bots this one may
  * hand part of a task to, as chips with their faces. The owner adds one
  * from a short list of their other bots and takes one off with its ×; each
  * change saves at once through the bot's ordinary save

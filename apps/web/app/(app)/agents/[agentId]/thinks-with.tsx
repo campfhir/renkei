@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Thinks with" on a bot's About tab: the model it works on. Its owner
+ * "Thinks with" on a bot's What it knows tab: the model it works on. Its owner
  * picks another from the organization's models and the choice saves at
  * once, the way the On switch does (components/agent-enabled-toggle.tsx):
  * the bot as it stands with its model changed. The first choice is the
