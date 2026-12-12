@@ -1,8 +1,11 @@
 /**
- * The usage windows are relative to NOW() (today in the viewer's zone), so
- * these fixtures are too: rows sit at UTC noon of a day `k` days back, well
- * clear of any midnight in the zones used here, plus a few exactly on a UTC
- * midnight to pin the bounds (start inclusive, end exclusive) in UTC.
+ * Every window is read at NOW, a Wednesday afternoon in mid-March (New
+ * York is ten days into daylight time, so its 30-day window starts before
+ * the change). Rows sit at UTC noon of a day `k` days back, well clear of
+ * any midnight in the zones used here, plus a few exactly on a UTC
+ * midnight to pin the bounds (start inclusive, end exclusive) in UTC; the
+ * edge scenarios put rows a millisecond either side of the local
+ * midnights that start and end the New York and Kolkata windows.
  */
 
 import type { Scenario } from '../../domain';
@@ -10,8 +13,9 @@ import type { DataStore } from '../../types';
 import type { UsageWindow } from './types';
 
 const DAY = 86_400_000;
-const midnight = Math.floor(Date.now() / DAY) * DAY;
-/** `k` days before today (UTC), at `hour` UTC. */
+const NOW = new Date('2026-03-18T15:30:00.000Z');
+const midnight = Math.floor(NOW.getTime() / DAY) * DAY;
+/** `k` days before NOW's UTC date, at `hour` UTC. */
 const ago = (k: number, hour = 12, ms = 0) => new Date(midnight - k * DAY + hour * 3_600_000 + ms);
 
 const id = (prefix: string, n: number) =>
@@ -19,12 +23,26 @@ const id = (prefix: string, n: number) =>
 const agent = (n: number) => id('a9', n);
 const chat = (n: number) => id('c9', n);
 
-const week: UsageWindow = { span: { days: 7, endOffsetDays: 0 }, timeZone: 'UTC' };
-const yesterday: UsageWindow = { span: { days: 1, endOffsetDays: 1 }, timeZone: 'UTC' };
-const today: UsageWindow = { span: { days: 1, endOffsetDays: 0 }, timeZone: 'UTC' };
-const york: UsageWindow = { span: { days: 30, endOffsetDays: 0 }, timeZone: 'America/New_York' };
-const kolkata: UsageWindow = { span: { days: 3, endOffsetDays: 2 }, timeZone: 'Asia/Kolkata' };
+const windowOf = (days: number, endOffsetDays: number, timeZone: string): UsageWindow => ({
+  span: { days, endOffsetDays },
+  timeZone,
+  now: NOW,
+});
+const week = windowOf(7, 0, 'UTC');
+const yesterday = windowOf(1, 1, 'UTC');
+const today = windowOf(1, 0, 'UTC');
+/** From local midnight of 17 February (05:00Z, standard time), open-ended. */
+const york = windowOf(30, 0, 'America/New_York');
+/** Local 14–16 March: from 13 March 18:30Z up to 16 March 18:30Z. */
+const kolkata = windowOf(3, 2, 'Asia/Kolkata');
 const WINDOWS = [week, yesterday, today, york, kolkata];
+
+/** The same span read at the real clock, for what a store method just recorded (dated now). */
+const live = ({ span, timeZone }: UsageWindow): UsageWindow => ({
+  span,
+  timeZone,
+  now: new Date(),
+});
 
 let seq = 0;
 const next = (prefix: string) => id(prefix, (seq += 1));
@@ -249,6 +267,44 @@ const fixture = {
   ],
 };
 
+/**
+ * A millisecond either side of each local midnight the edge windows turn
+ * on, one chat turn each, the k-th spending 2^k input tokens so a sum
+ * names the turns in it.
+ */
+const edges = {
+  identities: fixture.identities,
+  chats: [{ id: chat(1), owner_subject: 'ann' }],
+  chat_turns: [
+    '2026-02-17T04:59:59.999Z', // New York 16 Feb 23:59: before the 30-day window
+    '2026-02-17T05:00:00.000Z', // New York 17 Feb 00:00: its first instant
+    '2026-03-13T18:29:59.999Z', // Kolkata 13 Mar 23:59: before its window
+    '2026-03-13T18:30:00.000Z', // Kolkata 14 Mar 00:00: its first instant
+    '2026-03-16T18:29:59.999Z', // Kolkata 16 Mar 23:59: its last
+    '2026-03-16T18:30:00.000Z', // Kolkata 17 Mar 00:00: past its end
+    '2026-03-17T23:59:59.999Z', // UTC yesterday's last
+    '2026-03-18T00:00:00.000Z', // UTC today's first; New York 17 Mar 20:00
+    '2026-03-18T03:59:59.999Z', // New York 17 Mar 23:59
+    '2026-03-18T04:00:00.000Z', // New York 18 Mar 00:00
+    '2026-03-18T16:30:00.000Z', // an hour after NOW: an open end counts it
+  ].map((at, k) => ({
+    id: id('e1', k + 1),
+    chat_id: chat(1),
+    status: 'completed',
+    started_at: new Date(at),
+    input_tokens: 2 ** k,
+    output_tokens: 0,
+  })),
+};
+const EDGE_WINDOWS = [
+  york,
+  windowOf(1, 1, 'America/New_York'),
+  windowOf(1, 0, 'America/New_York'),
+  kolkata,
+  yesterday,
+  today,
+];
+
 const OWNERS = [null, 'ann', 'bob', 'nobody'];
 
 /** Every window × every owner, for a method of (window, owner). */
@@ -267,10 +323,19 @@ async function perWindow<T>(call: (window: UsageWindow) => Promise<T>) {
 export const usageScenarios: Scenario<DataStore>[] = [
   {
     method: 'usage.surfaceTokens',
-    relativeToNow: true,
     name: 'chat / project / code split, agents, images, documents, by window and owner',
     fixture,
     run: (store) => grid((w, o) => store.usage.surfaceTokens(w, o)),
+  },
+  {
+    method: 'usage.surfaceTokens',
+    name: "a window starts and ends on its zone's midnights; today's runs on past now",
+    fixture: edges,
+    run: async (store) => {
+      const out: number[] = [];
+      for (const w of EDGE_WINDOWS) out.push((await store.usage.surfaceTokens(w, null)).chat.input);
+      return out;
+    },
   },
   {
     method: 'usage.surfaceTokens',
@@ -279,14 +344,12 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.activityTotals',
-    relativeToNow: true,
     name: 'runs, failures, calls, errors, reach',
     fixture,
     run: (store) => grid((w, o) => store.usage.activityTotals(w, o)),
   },
   {
     method: 'usage.dailySeries',
-    relativeToNow: true,
     name: 'buckets by local day and hour, ascending',
     fixture,
     run: async (store) => [
@@ -296,15 +359,28 @@ export const usageScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'usage.dailySeries',
+    name: "rows either side of a zone's midnight land on its two days",
+    fixture: edges,
+    run: async (store) => {
+      const out: [string, number][][] = [];
+      for (const w of EDGE_WINDOWS) {
+        const days = await store.usage.dailySeries(w, null, 'day');
+        out.push(days.map((day) => [day.day, day.chatInputTokens]));
+      }
+      const hours = await store.usage.dailySeries(windowOf(1, 0, 'America/New_York'), null, 'hour');
+      out.push(hours.map((hour) => [hour.day, hour.chatInputTokens]));
+      return out;
+    },
+  },
+  {
     method: 'usage.spendBySubject',
-    relativeToNow: true,
     name: 'chat and agent spend per person, by subject',
     fixture,
     run: (store) => perWindow((w) => store.usage.spendBySubject(w)),
   },
   {
     method: 'usage.topAgentsByTokens',
-    relativeToNow: true,
     name: 'largest first, ties by id, bounded, with runs',
     fixture,
     run: async (store) => [
@@ -314,7 +390,6 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.succeededAgentRuns',
-    relativeToNow: true,
     name: 'succeeded runs per agent, at or over the minimum',
     fixture,
     run: async (store) => [
@@ -325,7 +400,6 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.topTools',
-    relativeToNow: true,
     name: 'most called first, ties by tool then connector, bounded',
     fixture,
     run: async (store) => [
@@ -335,7 +409,6 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.tokensByModel',
-    relativeToNow: true,
     name: 'largest first, null model grouped, cached tokens summed',
     fixture,
     run: async (store) => [
@@ -345,35 +418,30 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.voiceByKind',
-    relativeToNow: true,
     name: 'speech and transcription',
     fixture,
     run: (store) => grid((w, o) => store.usage.voiceByKind(w, o)),
   },
   {
     method: 'usage.voiceBySubject',
-    relativeToNow: true,
     name: 'per person and kind',
     fixture,
     run: (store) => perWindow((w) => store.usage.voiceBySubject(w)),
   },
   {
     method: 'usage.imageTotals',
-    relativeToNow: true,
     name: 'pictures, int8 bytes and tokens',
     fixture,
     run: (store) => grid((w, o) => store.usage.imageTotals(w, o)),
   },
   {
     method: 'usage.imageBySubject',
-    relativeToNow: true,
     name: 'per person',
     fixture,
     run: (store) => perWindow((w) => store.usage.imageBySubject(w)),
   },
   {
     method: 'usage.documentByKind',
-    relativeToNow: true,
     name: 'ocr, summary and describe',
     fixture,
     run: (store) => grid((w, o) => store.usage.documentByKind(w, o)),
@@ -390,7 +458,7 @@ export const usageScenarios: Scenario<DataStore>[] = [
         inputTokens: 7,
         outputTokens: 3,
       });
-      return store.usage.documentByKind(today, 'ann');
+      return store.usage.documentByKind(live(today), 'ann');
     },
   },
   {
@@ -412,9 +480,9 @@ export const usageScenarios: Scenario<DataStore>[] = [
       await store.usage.recordImage({ ...picture, imageBytes: 10, width: null });
       await store.usage.recordImage({ ...picture, subject: 'bob', inputTokens: 0 });
       return [
-        await store.usage.imageBySubject(today),
-        await store.usage.imageTotals(today, 'ann'),
-        await store.usage.imageTotals(yesterday, 'ann'),
+        await store.usage.imageBySubject(live(today)),
+        await store.usage.imageTotals(live(today), 'ann'),
+        await store.usage.imageTotals(live(yesterday), 'ann'),
       ];
     },
   },
@@ -450,22 +518,20 @@ export const usageScenarios: Scenario<DataStore>[] = [
         locale: 'de-DE',
       });
       return [
-        await store.usage.voiceByKind(today, 'ann'),
-        await store.usage.voiceBySubject(today),
-        await store.usage.voiceByKind(yesterday, null),
+        await store.usage.voiceByKind(live(today), 'ann'),
+        await store.usage.voiceBySubject(live(today)),
+        await store.usage.voiceByKind(live(yesterday), null),
       ];
     },
   },
   {
     method: 'usage.personTotals',
-    relativeToNow: true,
     name: 'one person across ledgers, chat share',
     fixture,
     run: (store) => grid((w, o) => store.usage.personTotals(o ?? 'cat', w)),
   },
   {
     method: 'usage.personSeries',
-    relativeToNow: true,
     name: 'one person by day and hour',
     fixture,
     run: async (store) => [
@@ -475,14 +541,12 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.personAgents',
-    relativeToNow: true,
     name: 'own agents by name, newest failure each',
     fixture,
     run: (store) => grid((w, o) => store.usage.personAgents(o ?? 'cat', w)),
   },
   {
     method: 'usage.failureSignatures',
-    relativeToNow: true,
     name: 'grouped, most frequent then newest, enabled agents only, bounded',
     fixture,
     run: async (store) => [

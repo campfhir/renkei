@@ -6,16 +6,16 @@ import { sql, type RawBuilder } from 'kysely';
 import type { UsageGranularity, UsageWindow } from './types';
 
 /** The span's first instant: local midnight of its oldest day. */
-export function spanStart({ span, timeZone }: UsageWindow): RawBuilder<Date> {
+export function spanStart({ span, timeZone, now }: UsageWindow): RawBuilder<Date> {
   const back = Math.max(0, span.endOffsetDays + span.days - 1);
-  return sql<Date>`((date_trunc('day', NOW() AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${back})) AT TIME ZONE ${timeZone})`;
+  return sql<Date>`((date_trunc('day', ${now}::timestamptz AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${back})) AT TIME ZONE ${timeZone})`;
 }
 
 /** The span's exclusive end: local midnight after its newest day; null when it runs up to today. */
-export function spanEnd({ span, timeZone }: UsageWindow): RawBuilder<Date> | null {
+export function spanEnd({ span, timeZone, now }: UsageWindow): RawBuilder<Date> | null {
   if (span.endOffsetDays <= 0) return null;
   const back = span.endOffsetDays - 1;
-  return sql<Date>`((date_trunc('day', NOW() AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${back})) AT TIME ZONE ${timeZone})`;
+  return sql<Date>`((date_trunc('day', ${now}::timestamptz AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${back})) AT TIME ZONE ${timeZone})`;
 }
 
 /** `column` falls inside the window. */

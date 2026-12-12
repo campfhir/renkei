@@ -106,9 +106,9 @@ const EMPTY: UsageReport = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The last `days` days up to now — what `NOW() - MAKE_INTERVAL(days => …)` meant. */
-function lastDays(days: number): ToolUsageWindow {
-  return { since: new Date(Date.now() - days * DAY_MS) };
+/** The last `days` days up to `now` — what `NOW() - MAKE_INTERVAL(days => …)` meant. */
+function lastDays(days: number, now: Date): ToolUsageWindow {
+  return { since: new Date(now.getTime() - days * DAY_MS) };
 }
 
 function toolRow(row: ToolCallsByTool): ToolUsageRow {
@@ -169,7 +169,8 @@ export async function getUsageReport(
   // be forgotten.
   const ownSubject = session.subject;
 
-  const window = lastDays(days);
+  const now = new Date();
+  const window = lastDays(days, now);
   // A caller without the tenant-wide view is pinned to themselves: the
   // filter names their subject before any read runs.
   const scoped = { window, subject: tenantWide ? null : ownSubject };
@@ -215,7 +216,7 @@ export async function getUsageReport(
       .sort((left, right) => right.errors - left.errors)
       .slice(0, TOP_TOOLS);
 
-    const byAgent = await getAgentUsageSummaries(tenantWide ? null : ownSubject, days);
+    const byAgent = await getAgentUsageSummaries(tenantWide ? null : ownSubject, days, now);
 
     return {
       scope,
@@ -327,7 +328,11 @@ export async function getToolDetail(
   const tenantWide = scope === 'tenant';
   const ownSubject = session.subject;
 
-  const filter = { window: lastDays(days), subject: tenantWide ? null : ownSubject, tool };
+  const filter = {
+    window: lastDays(days, new Date()),
+    subject: tenantWide ? null : ownSubject,
+    tool,
+  };
   const store = getDataStore().toolUsage;
 
   try {

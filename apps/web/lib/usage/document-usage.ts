@@ -9,7 +9,7 @@
 import { getDataStore } from '@renkei/db';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
-import type { UsageSpan } from './user-utilization';
+import type { UsageWindow } from './user-utilization';
 
 /** `ocr`: a read by the OCR connector; `summary`: a digest of text; `describe`: a picture described. */
 export type DocumentKind = 'ocr' | 'summary' | 'describe';
@@ -72,11 +72,10 @@ export const ZERO_DOCUMENT_TOTALS: DocumentTotals = {
 };
 
 export async function getDocumentTotals(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null
 ): Promise<DocumentTotals> {
-  const rows = await getDataStore().usage.documentByKind({ span, timeZone }, ownerSubject);
+  const rows = await getDataStore().usage.documentByKind(window, ownerSubject);
   const totals: DocumentTotals = { ...ZERO_DOCUMENT_TOTALS };
   for (const row of rows) {
     totals.inputTokens += row.inputTokens;

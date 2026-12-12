@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely';
+import { sql, type Kysely, type RawBuilder } from 'kysely';
 import type { DB } from '../../../db.types';
 import type {
   AgentUsageStore,
@@ -34,44 +34,59 @@ function bucketsOf<P extends string>(
 
 /**
  * The six calendar filters plus all time, for one aggregate, as columns
- * `${prefix}_…`; `where` narrows every bucket further.
+ * `${prefix}_…`, cut on the UTC calendar at `now`; `where` narrows every
+ * bucket further.
  */
-function bucketColumns(aggregate: string, prefix: string, where?: string) {
-  const filters: Record<Period, string | null> = {
-    today: 'created_at::date = CURRENT_DATE',
-    yesterday: 'created_at::date = CURRENT_DATE - 1',
-    week: "created_at::date >= date_trunc('week', CURRENT_DATE)",
-    month: "created_at::date >= date_trunc('month', CURRENT_DATE)",
-    quarter: "created_at::date >= date_trunc('quarter', CURRENT_DATE)",
-    year: "created_at::date >= date_trunc('year', CURRENT_DATE)",
+function bucketColumns(aggregate: string, prefix: string, now: Date, where?: string) {
+  // Both dates are UTC ones, the row's and the one `now` falls on, so the
+  // buckets do not move with the session's zone.
+  const day = sql.raw("(created_at AT TIME ZONE 'UTC')::date");
+  const utcNow = sql`(${now}::timestamptz AT TIME ZONE 'UTC')`;
+  const filters: Record<Period, RawBuilder<boolean> | null> = {
+    today: sql`${day} = ${utcNow}::date`,
+    yesterday: sql`${day} = ${utcNow}::date - 1`,
+    week: sql`${day} >= date_trunc('week', ${utcNow})::date`,
+    month: sql`${day} >= date_trunc('month', ${utcNow})::date`,
+    quarter: sql`${day} >= date_trunc('quarter', ${utcNow})::date`,
+    year: sql`${day} >= date_trunc('year', ${utcNow})::date`,
     all_time: null,
   };
-  return PERIODS.map((period) => {
-    const filter = [where, filters[period]].filter(Boolean).join(' AND ');
-    return `COALESCE(${aggregate}${filter ? ` FILTER (WHERE ${filter})` : ''}, 0) AS ${prefix}_${period}`;
-  }).join(',\n');
+  return sql.join(
+    PERIODS.map((period) => {
+      const conditions: RawBuilder<unknown>[] = [];
+      if (where) conditions.push(sql.raw(where));
+      const bucket = filters[period];
+      if (bucket) conditions.push(bucket);
+      const filter =
+        conditions.length > 0 ? sql` FILTER (WHERE ${sql.join(conditions, sql` AND `)})` : sql``;
+      return sql`COALESCE(${sql.raw(aggregate)}${filter}, 0) AS ${sql.raw(`${prefix}_${period}`)}`;
+    }),
+    sql`,\n`
+  );
 }
 
 // Built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
-const TOKEN_BUCKET_COLUMNS = () =>
-  sql.raw(
+const TOKEN_BUCKET_COLUMNS = (now: Date) =>
+  sql.join(
     [
-      bucketColumns('SUM(input_tokens)', 'in'),
-      bucketColumns('SUM(output_tokens)', 'out'),
-      bucketColumns('SUM(cache_read_input_tokens)', 'cr'),
-      bucketColumns('SUM(cache_write_input_tokens)', 'cw'),
-    ].join(',\n')
+      bucketColumns('SUM(input_tokens)', 'in', now),
+      bucketColumns('SUM(output_tokens)', 'out', now),
+      bucketColumns('SUM(cache_read_input_tokens)', 'cr', now),
+      bucketColumns('SUM(cache_write_input_tokens)', 'cw', now),
+    ],
+    sql`,\n`
   );
 
 // Built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
-const RUN_LOG_BUCKET_COLUMNS = () =>
-  sql.raw(
+const RUN_LOG_BUCKET_COLUMNS = (now: Date) =>
+  sql.join(
     [
-      bucketColumns('COUNT(*)', 'runs'),
-      bucketColumns('COUNT(*)', 'failed', "status = 'failed'"),
-    ].join(',\n')
+      bucketColumns('COUNT(*)', 'runs', now),
+      bucketColumns('COUNT(*)', 'failed', now, "status = 'failed'"),
+    ],
+    sql`,\n`
   );
 
 type TokenRow = BucketColumns<'in'> &
@@ -112,18 +127,18 @@ function totalsOf(row: {
 
 export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
   return {
-    async tokenBuckets(agentIds) {
+    async tokenBuckets(agentIds, now) {
       if (agentIds !== null && agentIds.length === 0) return ZERO_TOKEN_BUCKETS;
       const result = await sql<TokenRow>`
-        SELECT ${TOKEN_BUCKET_COLUMNS()}
+        SELECT ${TOKEN_BUCKET_COLUMNS(now)}
         FROM llm_calls
         ${agentIds === null ? sql`` : sql`WHERE agent_id IN (${sql.join([...agentIds])})`}
       `.execute(db());
       return tokensOf(result.rows[0]);
     },
-    async tokenBucketsByAgent() {
+    async tokenBucketsByAgent(now) {
       const result = await sql<TokenRow & { agent_id: string }>`
-        SELECT agent_id, ${TOKEN_BUCKET_COLUMNS()}
+        SELECT agent_id, ${TOKEN_BUCKET_COLUMNS(now)}
         FROM llm_calls
         WHERE agent_id IS NOT NULL
         GROUP BY agent_id
@@ -131,10 +146,10 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
       `.execute(db());
       return result.rows.map((row) => ({ agentId: row.agent_id, usage: tokensOf(row) }));
     },
-    async tokenBucketsByModel(agentIds) {
+    async tokenBucketsByModel(agentIds, now) {
       if (agentIds !== null && agentIds.length === 0) return [];
       const result = await sql<TokenRow & { provider: string | null; model: string | null }>`
-        SELECT provider, model, ${TOKEN_BUCKET_COLUMNS()}
+        SELECT provider, model, ${TOKEN_BUCKET_COLUMNS(now)}
         FROM llm_calls
           ${agentIds === null ? sql`` : sql`WHERE agent_id IN (${sql.join([...agentIds])})`}
         GROUP BY provider, model
@@ -146,7 +161,7 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
         ...tokensOf(row),
       }));
     },
-    async toolUsage(agentIds, days) {
+    async toolUsage(agentIds, days, now) {
       if (agentIds.length === 0) return [];
       const rows = await db()
         .selectFrom('tool_calls')
@@ -158,7 +173,7 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
           sql<string>`percentile_disc(0.95) WITHIN GROUP (ORDER BY duration_ms)`.as('p95_ms'),
         ])
         .where('agent_id', 'in', [...agentIds])
-        .where('started_at', '>=', sql<Date>`NOW() - MAKE_INTERVAL(days => ${days})`)
+        .where('started_at', '>=', sql<Date>`${now}::timestamptz - MAKE_INTERVAL(days => ${days})`)
         .groupBy('tool')
         .orderBy(sql`count(*)`, 'desc')
         .orderBy('tool')
@@ -171,13 +186,13 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
         p95Ms: Number(row.p95_ms ?? 0),
       }));
     },
-    async usageSummaries(ownerSubject, days) {
+    async usageSummaries(ownerSubject, days, now) {
       let agentQuery = db().selectFrom('agents').select(['id', 'name']);
       if (ownerSubject !== null) agentQuery = agentQuery.where('owner_subject', '=', ownerSubject);
       const agents = await agentQuery.orderBy('name').orderBy('id').execute();
       if (agents.length === 0) return [];
       const agentIds = agents.map((agent) => agent.id);
-      const since = sql<Date>`NOW() - MAKE_INTERVAL(days => ${days})`;
+      const since = sql<Date>`${now}::timestamptz - MAKE_INTERVAL(days => ${days})`;
       const [callRows, tokenRows] = await Promise.all([
         db()
           .selectFrom('tool_calls')
@@ -213,7 +228,7 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
         outputTokens: Number(tokens.get(agent.id)?.output_tokens ?? 0),
       }));
     },
-    async tokenTrend(agentIds, days, timeZone) {
+    async tokenTrend(agentIds, days, timeZone, now) {
       if (agentIds.length === 0) return [];
       // Grouped by the alias `day`, never a repeat of the expression: each
       // `${timeZone}` is its own bound parameter, and a repeat is a
@@ -229,7 +244,7 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
         .where(
           'created_at',
           '>=',
-          sql<Date>`((date_trunc('day', NOW() AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${Math.max(0, days - 1)})) AT TIME ZONE ${timeZone})`
+          sql<Date>`((date_trunc('day', ${now}::timestamptz AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${Math.max(0, days - 1)})) AT TIME ZONE ${timeZone})`
         )
         .groupBy(sql`day`)
         .orderBy(sql`day`, 'asc')
@@ -284,29 +299,30 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
         totals: totalsOf(row),
       }));
     },
-    async invocationCounts(agentId) {
+    async invocationCounts(agentId, now) {
       const [agent, org] = await Promise.all([
         sql<RunLogRow>`
-          SELECT ${RUN_LOG_BUCKET_COLUMNS()}
+          SELECT ${RUN_LOG_BUCKET_COLUMNS(now)}
           FROM agent_run_log
           WHERE agent_id = ${agentId}
         `.execute(db()),
         sql<{ total: string }>`
           SELECT COUNT(*) AS total
           FROM agent_run_log
-          WHERE created_at::date = CURRENT_DATE
+          WHERE (created_at AT TIME ZONE 'UTC')::date
+            = (${now}::timestamptz AT TIME ZONE 'UTC')::date
         `.execute(db()),
       ]);
       return { agent: runLogOf(agent.rows[0]), orgToday: Number(org.rows[0]?.total ?? 0) };
     },
-    async runLogBuckets() {
+    async runLogBuckets(now) {
       const [totals, perAgent] = await Promise.all([
         sql<RunLogRow>`
-          SELECT ${RUN_LOG_BUCKET_COLUMNS()}
+          SELECT ${RUN_LOG_BUCKET_COLUMNS(now)}
           FROM agent_run_log
         `.execute(db()),
         sql<RunLogRow & { agent_id: string }>`
-          SELECT agent_id, ${RUN_LOG_BUCKET_COLUMNS()}
+          SELECT agent_id, ${RUN_LOG_BUCKET_COLUMNS(now)}
           FROM agent_run_log
           GROUP BY agent_id
           ORDER BY agent_id

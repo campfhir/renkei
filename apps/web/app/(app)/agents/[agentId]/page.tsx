@@ -63,6 +63,7 @@ export default async function AgentOverviewPage({
   if (!access) notFound();
   const agent = access.agent;
 
+  const now = new Date();
   const [
     recentRuns,
     invocations,
@@ -76,12 +77,12 @@ export default async function AgentOverviewPage({
     listRunsForOwner(access.ownerSubject, agentId, { limit: 5 }),
     // Run tallies from the durable run log, which survives the retention
     // prune; calendar buckets, read against the org's per-day cap.
-    getAgentInvocationCounts(agentId),
+    getAgentInvocationCounts(agentId, now),
     getOrgSettings(),
     access.viewerIsOwner ? Promise.resolve(null) : getIdentityDisplay(access.ownerSubject),
-    getAgentTokenUsage(agentId),
-    getTokenUsageByModel(agentId),
-    getAgentToolUsage(agentId, TOOL_USAGE_WINDOW_DAYS),
+    getAgentTokenUsage(agentId, now),
+    getTokenUsageByModel(agentId, now),
+    getAgentToolUsage(agentId, TOOL_USAGE_WINDOW_DAYS, now),
     // The optimizer's latest report — the owner's only; a grantee gets
     // null from the read itself and no panel below.
     access.viewerIsOwner ? latestOptimization(access.ownerSubject, agentId) : Promise.resolve(null),

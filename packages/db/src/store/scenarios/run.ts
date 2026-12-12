@@ -3,8 +3,7 @@
  * database of its own, copied from the migrated template and emptied of
  * the rows the migrations seed, its fixture seeded parents first, its answer normalized and held to a Jest snapshot
  * written from Postgres. A changed snapshot is a changed answer: read the
- * diff before `jest -u`. A scenario whose answer moves with the clock
- * (`relativeToNow`) is run twice instead, the two answers required equal.
+ * diff before `jest -u`.
  *
  * The scenarios are split over the test files beside this one by domain
  * key (GROUPS), so Jest runs them in parallel; coverage.test.ts checks
@@ -128,8 +127,7 @@ export function describeScenarios(group: GroupName): void {
         // A scenario that wants a refusal catches it inside `run`; one that
         // throws out of it is broken (a fixture that does not load, a typo).
         expect(outcome).toMatchObject({ ok: true });
-        if (scenario.relativeToNow) expect(await runScenario(scenario)).toEqual(outcome);
-        else if (outcome.ok) expect(outcome.value).toMatchSnapshot();
+        if (outcome.ok) expect(outcome.value).toMatchSnapshot();
       },
       SCENARIO_TIMEOUT_MS
     );

@@ -123,14 +123,15 @@ const TOP = 5;
 async function myUsage(input: Record<string, unknown>, context: LocalToolContext) {
   const period = periodOf(input);
   const timeZone = timeZoneOf(context.timeZone) ?? 'UTC';
+  const window = { span: period, timeZone, now: new Date() };
   const subject = context.subject;
   const [totals, surfaces, byModel, topTools, agents, attention] = await Promise.all([
-    getUtilizationTotals(subject, period, timeZone),
-    getSurfaceTokenTotals(period, timeZone, subject),
-    getTokensByModel(period, timeZone, subject, TOP),
-    getTopToolsOrg(period, timeZone, subject, TOP),
-    getAgentUtilization(subject, period, timeZone),
-    getFailureSignatures(subject, period, timeZone),
+    getUtilizationTotals(subject, window),
+    getSurfaceTokenTotals(window, subject),
+    getTokensByModel(window, subject, TOP),
+    getTopToolsOrg(window, subject, TOP),
+    getAgentUtilization(subject, window),
+    getFailureSignatures(subject, window),
   ]);
   const ranAgents = agents.filter((agent) => agent.runs > 0).slice(0, TOP);
   return textResult(
@@ -165,13 +166,14 @@ async function orgUsage(input: Record<string, unknown>, context: LocalToolContex
   }
   const period = periodOf(input);
   const timeZone = timeZoneOf(context.timeZone) ?? 'UTC';
+  const window = { span: period, timeZone, now: new Date() };
   const [surfaces, activity, users, topAgents, topTools, byModel] = await Promise.all([
-    getSurfaceTokenTotals(period, timeZone),
-    getOrgActivityTotals(period, timeZone),
-    getTopUsers(period, timeZone, true, TOP),
-    getTopAgentsByTokens(period, timeZone, null, TOP),
-    getTopToolsOrg(period, timeZone, null, TOP),
-    getTokensByModel(period, timeZone, null, TOP),
+    getSurfaceTokenTotals(window),
+    getOrgActivityTotals(window),
+    getTopUsers(window, true, TOP),
+    getTopAgentsByTokens(window, null, TOP),
+    getTopToolsOrg(window, null, TOP),
+    getTokensByModel(window, null, TOP),
   ]);
   return textResult(
     `The organization's usage over ${period.label} (days cut in ${timeZone}):\n` +

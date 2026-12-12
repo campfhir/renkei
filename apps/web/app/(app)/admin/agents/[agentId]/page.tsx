@@ -35,10 +35,11 @@ export default async function AdminAgentDetailPage({
   const agent = await getAgentForAdmin(agentId);
   if (!agent) notFound();
 
+  const now = new Date();
   const [tokenUsage, byModel, toolUsage] = await Promise.all([
-    getAgentTokenUsage(agentId),
-    getTokenUsageByModel(agentId),
-    getAgentToolUsage(agentId, TOOL_USAGE_WINDOW_DAYS),
+    getAgentTokenUsage(agentId, now),
+    getTokenUsageByModel(agentId, now),
+    getAgentToolUsage(agentId, TOOL_USAGE_WINDOW_DAYS, now),
   ]);
 
   return (

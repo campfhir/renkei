@@ -2307,6 +2307,169 @@ exports[`scenarios: agents agentRuns.openTurn: a running row at iteration 0; the
 }
 `;
 
+exports[`scenarios: agents agentRuns.optimizationEvidence: failures, settled-run stats and the tool profile within the window 1`] = `
+[
+  {
+    "failures": [
+      {
+        "createdAt": {
+          "$date": "2026-03-17T15:30:00.000Z",
+        },
+        "error": "boom",
+        "errorKind": "tool",
+        "inputTokens": 510,
+        "outcomeCode": "x",
+        "outputTokens": 51,
+        "toolCalls": 3,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-03-16T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 520,
+        "outcomeCode": null,
+        "outputTokens": 52,
+        "toolCalls": 0,
+        "triggerKind": "manual",
+      },
+    ],
+    "stats": {
+      "avgCalls": 2,
+      "avgTokens": 594,
+      "avgTurns": 1,
+      "failed": 4,
+      "maxTokens": 649,
+      "runs": 6,
+      "succeeded": 1,
+    },
+    "tools": [
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "mail_send",
+      },
+    ],
+  },
+  {
+    "failures": [
+      {
+        "createdAt": {
+          "$date": "2026-03-17T15:30:00.000Z",
+        },
+        "error": "boom",
+        "errorKind": "tool",
+        "inputTokens": 510,
+        "outcomeCode": "x",
+        "outputTokens": 51,
+        "toolCalls": 3,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-03-16T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 520,
+        "outcomeCode": null,
+        "outputTokens": 52,
+        "toolCalls": 0,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-03-16T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 530,
+        "outcomeCode": null,
+        "outputTokens": 53,
+        "toolCalls": 1,
+        "triggerKind": "manual",
+      },
+      {
+        "createdAt": {
+          "$date": "2026-02-16T15:30:00.000Z",
+        },
+        "error": "on the edge",
+        "errorKind": null,
+        "inputTokens": 590,
+        "outcomeCode": null,
+        "outputTokens": 59,
+        "toolCalls": 3,
+        "triggerKind": "manual",
+      },
+    ],
+    "stats": {
+      "avgCalls": 2,
+      "avgTokens": 594,
+      "avgTurns": 1,
+      "failed": 4,
+      "maxTokens": 649,
+      "runs": 6,
+      "succeeded": 1,
+    },
+    "tools": [
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "jira_search",
+      },
+      {
+        "calls": 2,
+        "failed": 1,
+        "tool": "mail_send",
+      },
+      {
+        "calls": 1,
+        "failed": 0,
+        "tool": "calendar_list",
+      },
+      {
+        "calls": 1,
+        "failed": 0,
+        "tool": "on_edge",
+      },
+    ],
+  },
+  {
+    "failures": [
+      {
+        "createdAt": {
+          "$date": "2026-03-17T15:30:00.000Z",
+        },
+        "error": null,
+        "errorKind": null,
+        "inputTokens": 580,
+        "outcomeCode": null,
+        "outputTokens": 58,
+        "toolCalls": 2,
+        "triggerKind": "manual",
+      },
+    ],
+    "stats": {
+      "avgCalls": 2,
+      "avgTokens": 638,
+      "avgTurns": 1,
+      "failed": 1,
+      "maxTokens": 638,
+      "runs": 1,
+      "succeeded": 0,
+    },
+    "tools": [],
+  },
+]
+`;
+
 exports[`scenarios: agents agentRuns.pruneFinishedBefore: settled runs only, oldest first with id ties, bounded 1`] = `
 [
   1,
@@ -2884,6 +3047,83 @@ exports[`scenarios: agents agentTriggerFirings.setRun: the one firing gets its r
 ]
 `;
 
+exports[`scenarios: agents agentUsage.invocationCounts: one agent's run buckets and the org's runs today 1`] = `
+[
+  {
+    "agent": {
+      "failures": {
+        "allTime": 3,
+        "month": 2,
+        "quarter": 2,
+        "today": 1,
+        "week": 2,
+        "year": 3,
+        "yesterday": 1,
+      },
+      "runs": {
+        "allTime": 5,
+        "month": 4,
+        "quarter": 4,
+        "today": 2,
+        "week": 3,
+        "year": 5,
+        "yesterday": 1,
+      },
+    },
+    "orgToday": 3,
+  },
+  {
+    "agent": {
+      "failures": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "runs": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+    },
+    "orgToday": 3,
+  },
+]
+`;
+
+exports[`scenarios: agents agentUsage.invocationCounts: the org's runs today start at UTC midnight 1`] = `
+{
+  "agent": {
+    "failures": {
+      "allTime": 6,
+      "month": 4,
+      "quarter": 5,
+      "today": 1,
+      "week": 3,
+      "year": 6,
+      "yesterday": 1,
+    },
+    "runs": {
+      "allTime": 13,
+      "month": 8,
+      "quarter": 10,
+      "today": 2,
+      "week": 6,
+      "year": 12,
+      "yesterday": 2,
+    },
+  },
+  "orgToday": 2,
+}
+`;
+
 exports[`scenarios: agents agentUsage.pruneLedgersBefore: each ledger bounded on its own, oldest first, ties by key; newer rows kept 1`] = `
 [
   {
@@ -2940,6 +3180,79 @@ exports[`scenarios: agents agentUsage.runLogBuckets: an empty log is all zeros 1
 }
 `;
 
+exports[`scenarios: agents agentUsage.runLogBuckets: totals and per agent, failures apart 1`] = `
+{
+  "byAgent": [
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000001",
+      "buckets": {
+        "failures": {
+          "allTime": 3,
+          "month": 2,
+          "quarter": 2,
+          "today": 1,
+          "week": 2,
+          "year": 3,
+          "yesterday": 1,
+        },
+        "runs": {
+          "allTime": 5,
+          "month": 4,
+          "quarter": 4,
+          "today": 2,
+          "week": 3,
+          "year": 5,
+          "yesterday": 1,
+        },
+      },
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000002",
+      "buckets": {
+        "failures": {
+          "allTime": 0,
+          "month": 0,
+          "quarter": 0,
+          "today": 0,
+          "week": 0,
+          "year": 0,
+          "yesterday": 0,
+        },
+        "runs": {
+          "allTime": 2,
+          "month": 1,
+          "quarter": 1,
+          "today": 1,
+          "week": 1,
+          "year": 1,
+          "yesterday": 0,
+        },
+      },
+    },
+  ],
+  "totals": {
+    "failures": {
+      "allTime": 3,
+      "month": 2,
+      "quarter": 2,
+      "today": 1,
+      "week": 2,
+      "year": 3,
+      "yesterday": 1,
+    },
+    "runs": {
+      "allTime": 7,
+      "month": 5,
+      "quarter": 5,
+      "today": 3,
+      "week": 4,
+      "year": 6,
+      "yesterday": 1,
+    },
+  },
+}
+`;
+
 exports[`scenarios: agents agentUsage.runTokensByModel: one run's spend per model, largest first 1`] = `
 [
   [
@@ -2970,6 +3283,341 @@ exports[`scenarios: agents agentUsage.runTokensByModel: one run's spend per mode
 ]
 `;
 
+exports[`scenarios: agents agentUsage.tokenBuckets: each UTC bucket starts on its first instant: today, yesterday, Monday, the 1st 1`] = `
+{
+  "allTime": 8191,
+  "month": 8160,
+  "quarter": 8184,
+  "today": 6144,
+  "week": 8064,
+  "year": 8190,
+  "yesterday": 1536,
+}
+`;
+
+exports[`scenarios: agents agentUsage.tokenBuckets: one agent, several summed, everyone, and none 1`] = `
+[
+  {
+    "cacheRead": {
+      "allTime": 5,
+      "month": 5,
+      "quarter": 5,
+      "today": 5,
+      "week": 5,
+      "year": 5,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 7,
+      "month": 7,
+      "quarter": 7,
+      "today": 0,
+      "week": 7,
+      "year": 7,
+      "yesterday": 7,
+    },
+    "input": {
+      "allTime": 150,
+      "month": 70,
+      "quarter": 150,
+      "today": 10,
+      "week": 30,
+      "year": 150,
+      "yesterday": 20,
+    },
+    "output": {
+      "allTime": 15,
+      "month": 7,
+      "quarter": 15,
+      "today": 1,
+      "week": 3,
+      "year": 15,
+      "yesterday": 2,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 5,
+      "month": 5,
+      "quarter": 5,
+      "today": 5,
+      "week": 5,
+      "year": 5,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 7,
+      "month": 7,
+      "quarter": 7,
+      "today": 0,
+      "week": 7,
+      "year": 7,
+      "yesterday": 7,
+    },
+    "input": {
+      "allTime": 630,
+      "month": 70,
+      "quarter": 150,
+      "today": 10,
+      "week": 30,
+      "year": 310,
+      "yesterday": 20,
+    },
+    "output": {
+      "allTime": 63,
+      "month": 7,
+      "quarter": 15,
+      "today": 1,
+      "week": 3,
+      "year": 31,
+      "yesterday": 2,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 5,
+      "month": 5,
+      "quarter": 5,
+      "today": 5,
+      "week": 5,
+      "year": 5,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 7,
+      "month": 7,
+      "quarter": 7,
+      "today": 0,
+      "week": 7,
+      "year": 7,
+      "yesterday": 7,
+    },
+    "input": {
+      "allTime": 1635,
+      "month": 1075,
+      "quarter": 1155,
+      "today": 1010,
+      "week": 1035,
+      "year": 1315,
+      "yesterday": 20,
+    },
+    "output": {
+      "allTime": 168,
+      "month": 112,
+      "quarter": 120,
+      "today": 101,
+      "week": 108,
+      "year": 136,
+      "yesterday": 2,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "input": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "output": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+  },
+  {
+    "cacheRead": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "cacheWrite": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "input": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+    "output": {
+      "allTime": 0,
+      "month": 0,
+      "quarter": 0,
+      "today": 0,
+      "week": 0,
+      "year": 0,
+      "yesterday": 0,
+    },
+  },
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenBucketsByAgent: every agent with ledger rows, by id; chat spend left out 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-d00000000001",
+    "usage": {
+      "cacheRead": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 5,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 7,
+        "month": 7,
+        "quarter": 7,
+        "today": 0,
+        "week": 7,
+        "year": 7,
+        "yesterday": 7,
+      },
+      "input": {
+        "allTime": 150,
+        "month": 70,
+        "quarter": 150,
+        "today": 10,
+        "week": 30,
+        "year": 150,
+        "yesterday": 20,
+      },
+      "output": {
+        "allTime": 15,
+        "month": 7,
+        "quarter": 15,
+        "today": 1,
+        "week": 3,
+        "year": 15,
+        "yesterday": 2,
+      },
+    },
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-d00000000002",
+    "usage": {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 480,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 160,
+        "yesterday": 0,
+      },
+      "output": {
+        "allTime": 48,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 16,
+        "yesterday": 0,
+      },
+    },
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-d00000000003",
+    "usage": {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "output": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+    },
+  },
+]
+`;
+
 exports[`scenarios: agents agentUsage.tokenBucketsByModel: equal spend ties by provider then model, nulls last 1`] = `
 [
   [
@@ -2992,6 +3640,379 @@ exports[`scenarios: agents agentUsage.tokenBucketsByModel: equal spend ties by p
     null,
     null,
   ],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenBucketsByModel: largest spend first, the unrecorded model as one row 1`] = `
+[
+  [
+    {
+      "cacheRead": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 5,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 90,
+        "month": 10,
+        "quarter": 90,
+        "today": 10,
+        "week": 10,
+        "year": 90,
+        "yesterday": 0,
+      },
+      "model": "big",
+      "output": {
+        "allTime": 9,
+        "month": 1,
+        "quarter": 9,
+        "today": 1,
+        "week": 1,
+        "year": 9,
+        "yesterday": 0,
+      },
+      "provider": "anthropic",
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 40,
+        "month": 40,
+        "quarter": 40,
+        "today": 0,
+        "week": 0,
+        "year": 40,
+        "yesterday": 0,
+      },
+      "model": null,
+      "output": {
+        "allTime": 4,
+        "month": 4,
+        "quarter": 4,
+        "today": 0,
+        "week": 0,
+        "year": 4,
+        "yesterday": 0,
+      },
+      "provider": null,
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 7,
+        "month": 7,
+        "quarter": 7,
+        "today": 0,
+        "week": 7,
+        "year": 7,
+        "yesterday": 7,
+      },
+      "input": {
+        "allTime": 20,
+        "month": 20,
+        "quarter": 20,
+        "today": 0,
+        "week": 20,
+        "year": 20,
+        "yesterday": 20,
+      },
+      "model": "small",
+      "output": {
+        "allTime": 2,
+        "month": 2,
+        "quarter": 2,
+        "today": 0,
+        "week": 2,
+        "year": 2,
+        "yesterday": 2,
+      },
+      "provider": "anthropic",
+    },
+  ],
+  [
+    {
+      "cacheRead": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 5,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 1410,
+        "month": 1010,
+        "quarter": 1090,
+        "today": 1010,
+        "week": 1010,
+        "year": 1090,
+        "yesterday": 0,
+      },
+      "model": "big",
+      "output": {
+        "allTime": 141,
+        "month": 101,
+        "quarter": 109,
+        "today": 101,
+        "week": 101,
+        "year": 109,
+        "yesterday": 0,
+      },
+      "provider": "anthropic",
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 7,
+        "month": 7,
+        "quarter": 7,
+        "today": 0,
+        "week": 7,
+        "year": 7,
+        "yesterday": 7,
+      },
+      "input": {
+        "allTime": 180,
+        "month": 20,
+        "quarter": 20,
+        "today": 0,
+        "week": 20,
+        "year": 180,
+        "yesterday": 20,
+      },
+      "model": "small",
+      "output": {
+        "allTime": 18,
+        "month": 2,
+        "quarter": 2,
+        "today": 0,
+        "week": 2,
+        "year": 18,
+        "yesterday": 2,
+      },
+      "provider": "anthropic",
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 40,
+        "month": 40,
+        "quarter": 40,
+        "today": 0,
+        "week": 0,
+        "year": 40,
+        "yesterday": 0,
+      },
+      "model": null,
+      "output": {
+        "allTime": 4,
+        "month": 4,
+        "quarter": 4,
+        "today": 0,
+        "week": 0,
+        "year": 4,
+        "yesterday": 0,
+      },
+      "provider": null,
+    },
+    {
+      "cacheRead": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "cacheWrite": {
+        "allTime": 0,
+        "month": 0,
+        "quarter": 0,
+        "today": 0,
+        "week": 0,
+        "year": 0,
+        "yesterday": 0,
+      },
+      "input": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "model": "gpt",
+      "output": {
+        "allTime": 5,
+        "month": 5,
+        "quarter": 5,
+        "today": 0,
+        "week": 5,
+        "year": 5,
+        "yesterday": 0,
+      },
+      "provider": "openai",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenTrend: each zone's days start at its own midnight, the window at the first one 1`] = `
+[
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 120,
+      "outputTokens": 0,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 128,
+      "outputTokens": 0,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 30,
+      "outputTokens": 0,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 224,
+      "outputTokens": 0,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 60,
+      "outputTokens": 0,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 192,
+      "outputTokens": 0,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: agents agentUsage.tokenTrend: per day in the zone, from the window start 1`] = `
+[
+  [
+    {
+      "day": "2026-05-12",
+      "inputTokens": 40,
+      "outputTokens": 4,
+    },
+    {
+      "day": "2026-05-19",
+      "inputTokens": 20,
+      "outputTokens": 2,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 10,
+      "outputTokens": 1,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-19",
+      "inputTokens": 20,
+      "outputTokens": 2,
+    },
+    {
+      "day": "2026-05-20",
+      "inputTokens": 10,
+      "outputTokens": 1,
+    },
+  ],
+  [
+    {
+      "day": "2026-05-20",
+      "inputTokens": 10,
+      "outputTokens": 1,
+    },
+  ],
+  [],
 ]
 `;
 
@@ -3040,6 +4061,13 @@ exports[`scenarios: agents agentUsage.toolUsage: per tool in the window, most ca
       "p95Ms": 90,
       "tool": "calendar_list",
     },
+    {
+      "calls": 1,
+      "errors": 0,
+      "medianMs": 5,
+      "p95Ms": 5,
+      "tool": "edge_tool",
+    },
   ],
   [
     {
@@ -3059,6 +4087,13 @@ exports[`scenarios: agents agentUsage.toolUsage: per tool in the window, most ca
     {
       "calls": 1,
       "errors": 0,
+      "medianMs": 5,
+      "p95Ms": 5,
+      "tool": "edge_tool",
+    },
+    {
+      "calls": 1,
+      "errors": 0,
       "medianMs": 50,
       "p95Ms": 50,
       "tool": "mail_send",
@@ -3073,6 +4108,13 @@ exports[`scenarios: agents agentUsage.toolUsage: per tool in the window, most ca
       "tool": "jira_search",
     },
     {
+      "calls": 2,
+      "errors": 0,
+      "medianMs": 5,
+      "p95Ms": 5,
+      "tool": "edge_tool",
+    },
+    {
       "calls": 1,
       "errors": 1,
       "medianMs": 90,
@@ -3085,6 +4127,56 @@ exports[`scenarios: agents agentUsage.toolUsage: per tool in the window, most ca
       "medianMs": 10,
       "p95Ms": 10,
       "tool": "old_tool",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: agents agentUsage.usageSummaries: per agent by name, zero when idle; one owner or everyone 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000002",
+      "calls": 2,
+      "errors": 0,
+      "inputTokens": 1000000,
+      "name": "alpha",
+      "outputTokens": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000001",
+      "calls": 6,
+      "errors": 2,
+      "inputTokens": 70,
+      "name": "beta",
+      "outputTokens": 7,
+    },
+  ],
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000002",
+      "calls": 2,
+      "errors": 0,
+      "inputTokens": 0,
+      "name": "alpha",
+      "outputTokens": 0,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000001",
+      "calls": 5,
+      "errors": 2,
+      "inputTokens": 30,
+      "name": "beta",
+      "outputTokens": 3,
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-d00000000003",
+      "calls": 1,
+      "errors": 0,
+      "inputTokens": 5,
+      "name": "gamma",
+      "outputTokens": 5,
     },
   ],
   [],

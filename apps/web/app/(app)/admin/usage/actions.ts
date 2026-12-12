@@ -173,6 +173,10 @@ export async function getOrgUsageReport(
     return { ...empty, error: 'Operator access required', forbidden: true };
   }
 
+  // One moment for the whole report: the windows the store reads and the
+  // buckets drawn from them agree on what today is.
+  const now = new Date();
+  const window = { span: period, timeZone, now };
   try {
     const [
       tokens,
@@ -191,25 +195,24 @@ export async function getOrgUsageReport(
       imageUsers,
       document,
     ] = await Promise.all([
-      getSurfaceTokenTotals(period, timeZone, subject),
-      getOrgActivityTotals(period, timeZone, subject),
-      getOrgDailySeries(period, timeZone, subject, seriesGranularity(period.days)),
+      getSurfaceTokenTotals(window, subject),
+      getOrgActivityTotals(window, subject),
+      getOrgDailySeries(window, subject, seriesGranularity(period.days)),
       // Every spender, ranked: the top few are shown, and the selected
       // person's own rank is read off the same list.
-      getTopUsers(period, timeZone, includeAgentsInTopUsers),
-      getTopAgentsByTokens(period, timeZone, subject),
-      getMostEfficientAgents(period, timeZone, 10, 3, subject),
-      getTopToolsOrg(period, timeZone, subject),
-      getTokensByModel(period, timeZone, subject),
+      getTopUsers(window, includeAgentsInTopUsers),
+      getTopAgentsByTokens(window, subject),
+      getMostEfficientAgents(window, 10, 3, subject),
+      getTopToolsOrg(window, subject),
+      getTokensByModel(window, subject),
       listPeople(),
       subject === null ? Promise.resolve(null) : getPersonProfile(subject, listAgentsForOwner),
-      getVoiceTotals(period, timeZone, subject),
-      getVoiceUsers(period, timeZone),
-      getImageTotals(period, timeZone, subject),
-      getImageUsers(period, timeZone),
-      getDocumentTotals(period, timeZone, subject),
+      getVoiceTotals(window, subject),
+      getVoiceUsers(window),
+      getImageTotals(window, subject),
+      getImageUsers(window),
+      getDocumentTotals(window, subject),
     ]);
-    const now = new Date();
     const ranked = rankUsers(allUsers, subject, TOP_USERS);
     const listeners = rankVoiceUsers(voiceUsers, 'speech', subject, TOP_USERS);
     const speakers = rankVoiceUsers(voiceUsers, 'transcription', subject, TOP_USERS);

@@ -31,8 +31,9 @@ export function defineDomain<R>(domain: Domain<R>): Domain<R> {
  * inside `run`; one that escapes it fails the scenario.
  *
  * Determinism is the scenario's job: name ids and timestamps in the
- * fixture rather than leaving them to defaults, and leave out of the
- * answer anything a default generated (a fresh uuid, now()).
+ * fixture rather than leaving them to defaults, pass a fixed `now` to a
+ * method that takes one, and leave out of the answer anything a default
+ * generated (a fresh uuid, now()).
  */
 export interface Scenario<S = unknown> {
   /** `<domain key>.<method>`, e.g. `notifications.list`: what the coverage test counts. */
@@ -40,13 +41,5 @@ export interface Scenario<S = unknown> {
   name: string;
   /** Rows by table, inserted parents first (the testing package's `SeedRows`). */
   fixture?: TableRows;
-  /**
-   * The fixture sits relative to the moment the scenario runs and the
-   * method reads the clock (NOW(), CURRENT_DATE: today's buckets, a window
-   * in a zone), so the answer changes with the day and hour and no
-   * snapshot can hold it. Such a scenario must still answer without
-   * throwing, and alike on two databases.
-   */
-  relativeToNow?: true;
   run(store: S): Promise<unknown>;
 }

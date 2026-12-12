@@ -18,7 +18,7 @@
   snapshot; `coverage.test.ts` fails a method without one. A new snapshot
   is written on the first run — read it before committing it, and read a
   changed one's diff before `jest -u`. Name ids and timestamps in the
-  fixture and leave generated values out of the answer. A scenario whose
-  fixture sits relative to now and whose method reads the clock (today's
-  buckets, a window in a zone) is marked `relativeToNow` and is run twice
-  instead of snapshotted.
+  fixture and leave generated values out of the answer. A method whose
+  answer depends on the time (today's buckets, a window in a zone, the
+  last N days) takes `now` from its caller rather than reading the
+  database's clock, and its scenario passes a fixed one.

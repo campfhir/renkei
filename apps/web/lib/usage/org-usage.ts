@@ -6,8 +6,9 @@
  * work done per token. The tenant-wide counterpart to
  * `user-utilization.ts`, read from the same content-free ledgers.
  *
- * Every read takes a `UsageSpan` (whole calendar days in the viewer's
- * zone, possibly ending before today — "yesterday") and most take an
+ * Every read takes a `UsageWindow` (whole calendar days in the viewer's
+ * zone, possibly ending before today — "yesterday" — read at the `now` the
+ * request was made at) and most take an
  * optional `ownerSubject` that narrows the same query to one person's own
  * chats, agents and tool calls. That is how Organization Usage scopes to
  * a selected person and how "My usage" reuses the same SQL for the
@@ -34,6 +35,7 @@ import type {
   SurfaceTokens,
   TopAgentRow,
   UsageSpan,
+  UsageWindow,
 } from '@renkei/db';
 
 /**
@@ -59,6 +61,7 @@ export type {
   SurfaceTokens,
   TopAgentRow,
   UsageSpan,
+  UsageWindow,
 };
 
 /**
@@ -66,11 +69,10 @@ export type {
  * narrowed to one person's own chats, projects and agents when it isn't.
  */
 export async function getSurfaceTokenTotals(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null
 ): Promise<OrgTokenTotals> {
-  return getDataStore().usage.surfaceTokens({ span, timeZone }, ownerSubject);
+  return getDataStore().usage.surfaceTokens(window, ownerSubject);
 }
 
 /**
@@ -80,11 +82,10 @@ export async function getSurfaceTokenTotals(
  * page shows that person's active days instead.
  */
 export async function getOrgActivityTotals(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null
 ): Promise<OrgActivityTotals> {
-  return getDataStore().usage.activityTotals({ span, timeZone }, ownerSubject);
+  return getDataStore().usage.activityTotals(window, ownerSubject);
 }
 
 /**
@@ -98,12 +99,11 @@ export async function getOrgActivityTotals(
  * `getOrgActivityTotals` instead, computed once over the whole window.
  */
 export async function getOrgDailySeries(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null,
   granularity: 'day' | 'hour' = 'day'
 ): Promise<OrgDay[]> {
-  return getDataStore().usage.dailySeries({ span, timeZone }, ownerSubject, granularity);
+  return getDataStore().usage.dailySeries(window, ownerSubject, granularity);
 }
 
 export interface TopUserRow {
@@ -142,13 +142,12 @@ export function labelOf(labels: Map<string, string>, subject: string): string {
  * one person stands without a second query.
  */
 export async function getTopUsers(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   includeAgents: boolean,
   limit?: number
 ): Promise<TopUserRow[]> {
   const [spend, labels] = await Promise.all([
-    getDataStore().usage.spendBySubject({ span, timeZone }),
+    getDataStore().usage.spendBySubject(window),
     labelsBySubject(),
   ]);
   const rows: TopUserRow[] = spend.map((row) => ({
@@ -183,12 +182,11 @@ export async function listPeople(): Promise<PersonOption[]> {
  * owner, so an agent shows under whoever pays for it).
  */
 export async function getTopAgentsByTokens(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null,
   limit = 10
 ): Promise<TopAgentRow[]> {
-  return getDataStore().usage.topAgentsByTokens({ span, timeZone }, ownerSubject, limit);
+  return getDataStore().usage.topAgentsByTokens(window, ownerSubject, limit);
 }
 
 export interface EfficientAgentRow {
@@ -220,14 +218,13 @@ export interface EfficientAgentRow {
  * agent in the tenant.
  */
 export async function getMostEfficientAgents(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   limit = 10,
   minSucceededRuns = 3,
   ownerSubject: string | null = null
 ): Promise<EfficientAgentRow[]> {
   const rows = await getDataStore().usage.succeededAgentRuns(
-    { span, timeZone },
+    window,
     ownerSubject,
     minSucceededRuns
   );
@@ -254,12 +251,11 @@ export async function getMostEfficientAgents(
  * which run under a token bound to the owner.
  */
 export async function getTopToolsOrg(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null,
   limit = 10
 ): Promise<OrgToolRow[]> {
-  return getDataStore().usage.topTools({ span, timeZone }, ownerSubject, limit);
+  return getDataStore().usage.topTools(window, ownerSubject, limit);
 }
 
 /**
@@ -272,10 +268,9 @@ export async function getTopToolsOrg(
  * before the model was recorded surface as one null-model row.
  */
 export async function getTokensByModel(
-  span: UsageSpan,
-  timeZone: string,
+  window: UsageWindow,
   ownerSubject: string | null = null,
   limit = 10
 ): Promise<ModelTokenRow[]> {
-  return getDataStore().usage.tokensByModel({ span, timeZone }, ownerSubject, limit);
+  return getDataStore().usage.tokensByModel(window, ownerSubject, limit);
 }
