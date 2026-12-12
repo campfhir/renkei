@@ -381,7 +381,8 @@ export function providerSpec(provider: string): ProviderSpec | null {
 
 /**
  * A stand-in for a provider's API, for the e2e and dev environments that
- * point the web app's clients at a local stub (`GITHUB_API_BASE_URL`,
+ * point the web app's clients at a local stub (`ATLASSIAN_API_BASE_URL`,
+ * `MICROSOFT_GRAPH_BASE_URL`, `GITHUB_API_BASE_URL`,
  * `BITBUCKET_API_BASE_URL`, `JIRA_ADMIN_API_BASE_URL`,
  * `JIRA_AUTOMATION_API_BASE_URL`, `ENTRA_DEVELOPER_API_BASE_URL`,
  * `FABRIC_API_BASE_URL`, `POWERBI_API_BASE_URL`): the
@@ -389,19 +390,26 @@ export function providerSpec(provider: string): ProviderSpec | null {
  * so a request to that origin may carry the provider's token too. Unset
  * in production, where only the provider's own hosts are allowed.
  */
-export const STAND_IN_ENV: Readonly<Record<string, string>> = {
-  [GITHUB]: 'GITHUB_API_BASE_URL',
-  [ATLASSIAN_BITBUCKET]: 'BITBUCKET_API_BASE_URL',
-  [ATLASSIAN_ADMIN]: 'JIRA_ADMIN_API_BASE_URL',
+export const STAND_IN_ENV: Readonly<Record<string, readonly string[]>> = {
+  [GITHUB]: ['GITHUB_API_BASE_URL'],
+  [ATLASSIAN_BITBUCKET]: ['BITBUCKET_API_BASE_URL'],
+  // Every Atlassian cloud app's calls go through the one gateway
+  // (@renkei/connector-atlassian's ATLASSIAN_API_BASE_URL).
+  [ATLASSIAN]: ['ATLASSIAN_API_BASE_URL'],
+  [ATLASSIAN_CONFLUENCE]: ['ATLASSIAN_API_BASE_URL'],
+  [ATLASSIAN_ADMIN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_ADMIN_API_BASE_URL'],
   // The same stand-in: a request type change request applies on the JSM
   // grant, through the Jira Administration client on the same gateway
   // (apps/web/lib/jira-admin/request-type.ts).
-  [ATLASSIAN_JSM]: 'JIRA_ADMIN_API_BASE_URL',
+  [ATLASSIAN_JSM]: ['ATLASSIAN_API_BASE_URL', 'JIRA_ADMIN_API_BASE_URL'],
   // The Automation API's stand-in (apps/web/lib/mcp-tools/jira-admin/automation-client.ts).
-  [ATLASSIAN_ADMIN_TOKEN]: 'JIRA_AUTOMATION_API_BASE_URL',
-  [ENTRA_DEVELOPER]: 'ENTRA_DEVELOPER_API_BASE_URL',
-  [FABRIC]: 'FABRIC_API_BASE_URL',
-  [POWERBI]: 'POWERBI_API_BASE_URL',
+  [ATLASSIAN_ADMIN_TOKEN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_AUTOMATION_API_BASE_URL'],
+  // Graph (@renkei/connector-microsoft's GRAPH_BASE_URL), which Entra
+  // Developer reads too unless it has a stand-in of its own.
+  [MICROSOFT]: ['MICROSOFT_GRAPH_BASE_URL'],
+  [ENTRA_DEVELOPER]: ['MICROSOFT_GRAPH_BASE_URL', 'ENTRA_DEVELOPER_API_BASE_URL'],
+  [FABRIC]: ['FABRIC_API_BASE_URL'],
+  [POWERBI]: ['POWERBI_API_BASE_URL'],
 };
 
 /**
@@ -413,27 +421,32 @@ export const STAND_IN_ENV: Readonly<Record<string, string>> = {
  */
 export function standInViolations(env: NodeJS.ProcessEnv = process.env): string[] {
   if (env.NODE_ENV !== 'production') return [];
-  return [...new Set(Object.values(STAND_IN_ENV))].filter((name) => Boolean(env[name]?.trim()));
+  return [...new Set(Object.values(STAND_IN_ENV).flat())].filter((name) =>
+    Boolean(env[name]?.trim())
+  );
 }
 
 /**
- * A stand-in's origin, honoured outside production — and on the browser
- * suite's own database (@renkei/db's e2eDatabaseActive), which is never a
- * deployment's: the suite runs a production build in CI, its delegate in
- * the web app's own process (apps/web/lib/embedded-delegate.ts).
+ * The origins of a provider's stand-ins, honoured outside production — and
+ * on the browser suite's own database (@renkei/db's e2eDatabaseActive),
+ * which is never a deployment's: the suite runs a production build in CI,
+ * its delegate in the web app's own process
+ * (apps/web/lib/embedded-delegate.ts).
  */
-function standInOrigin(provider: string): string | null {
-  if (process.env.NODE_ENV === 'production' && !e2eDatabaseActive()) return null;
-  const name = Object.prototype.hasOwnProperty.call(STAND_IN_ENV, provider)
+function standInOrigins(provider: string): string[] {
+  if (process.env.NODE_ENV === 'production' && !e2eDatabaseActive()) return [];
+  const names = Object.prototype.hasOwnProperty.call(STAND_IN_ENV, provider)
     ? STAND_IN_ENV[provider]
-    : null;
-  const value = name ? process.env[name]?.trim() : '';
-  if (!value) return null;
-  try {
-    return new URL(value).origin;
-  } catch {
-    return null;
-  }
+    : [];
+  return names.flatMap((name) => {
+    const value = process.env[name]?.trim();
+    if (!value) return [];
+    try {
+      return [new URL(value).origin];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /**
@@ -447,7 +460,7 @@ export function hostAllowed(
   provider?: string,
   extraHosts: readonly string[] = []
 ): boolean {
-  if (provider && standInOrigin(provider) === url.origin) return true;
+  if (provider && standInOrigins(provider).includes(url.origin)) return true;
   if (spec.origins?.includes(url.origin)) return true;
   if (url.protocol !== 'https:') return false;
   const host = url.hostname.toLowerCase();

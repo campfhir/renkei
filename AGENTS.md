@@ -81,6 +81,14 @@ screenshot, a phone-width pass); its form's rules are
   shell, which routes a redirected navigation past `page.route` and
   denies notifications. On a box whose Chromium doesn't match
   Playwright's, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a full Chrome.
+- **The app servers may not reach the internet.** `e2e/outbound-guard.mjs`
+  refuses their requests to any host off this machine, and the run fails
+  listing them (`e2e/outbound-teardown.ts`). A vendor the app calls gets a
+  base-URL variable read in one place (`ATLASSIAN_API_BASE_URL`,
+  `MICROSOFT_GRAPH_BASE_URL`, `GITHUB_API_BASE_URL`, …), which
+  `e2e/server-env.ts` points at the sandbox stub, and the stub answers what
+  the suite asks of it; the delegate honours the same variable
+  (`STAND_IN_ENV`, apps/worker-delegate/src/providers.ts).
 - **Every spec runs in `desktop-light`; `desktop-dark` runs only
   `DARK_SPECS`** in `playwright.config.ts`: specs that look at the theme
   (the screenshot gallery, a colour asserted on dark) or take their
@@ -349,7 +357,7 @@ or a fake that answers the few calls the test is about (below).
 - `getDataStore()` is the Postgres store everywhere, so workers and
   shared packages go through it like the web app. What only Postgres can
   do stays inside a store method: queue claims (`FOR UPDATE SKIP
-  LOCKED`, `queues.claim`), advisory locks (`advisoryLocks.withTryLock`),
+LOCKED`, `queues.claim`), advisory locks (`advisoryLocks.withTryLock`),
   pgvector and full-text search.
 
 # Logs: a line names the person, by name and email, and says what happened

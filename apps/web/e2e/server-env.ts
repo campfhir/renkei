@@ -6,6 +6,7 @@
  */
 
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   appPort,
   E2E_DELEGATE_API_KEY,
@@ -23,6 +24,9 @@ const WEB = path.join(import.meta.dirname, '..');
  * out (lib/cli/downloads.ts). Empty until cli.spec.ts builds some into it.
  */
 export const E2E_CLI_DIST = path.join(WEB, 'e2e', '.cli-dist');
+
+/** Refuses an app server's requests off this machine (see appServerEnv). */
+const OUTBOUND_GUARD = path.join(WEB, 'e2e', 'outbound-guard.mjs');
 
 /** The test Postgres (scripts/test-db.mjs), whose databases the servers use. */
 const TEST_SERVER_URL =
@@ -53,6 +57,12 @@ export function appServerEnv(index: number): Record<string, string> {
     // The in-process agents worker runs tools through this server's
     // own MCP endpoint (lib/embedded-workers.ts).
     RENKEI_WEB_INTERNAL_URL: base,
+    // The server reaches nothing off this machine: the guard refuses it
+    // and writes it down for the run to fail on (e2e/outbound-guard.mjs).
+    // The server's only, never a build's: e2eBuildEnv leaves it out.
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, `--import ${pathToFileURL(OUTBOUND_GUARD).href}`]
+      .filter(Boolean)
+      .join(' '),
   };
 }
 
@@ -82,6 +92,12 @@ export function e2eBuildEnv(): Record<string, string> {
     SANDBOX_WORKER_API_KEY: 'e2e-sandbox-key',
     SETUP_SECRET: E2E_SETUP_SECRET,
     RENKEI_CLI_DIST: E2E_CLI_DIST,
+    // Every vendor API the server calls is pointed at the stub, which
+    // answers what the suite asks of it: the servers may not reach the
+    // internet (e2e/outbound-guard.mjs refuses it).
+    ATLASSIAN_API_BASE_URL: `${SANDBOX_STUB_URL}/atlassian`,
+    MICROSOFT_GRAPH_BASE_URL: `${SANDBOX_STUB_URL}/graph/v1.0`,
+    AZURE_SPEECH_API_BASE_URL: `${SANDBOX_STUB_URL}/azure-speech`,
     BITBUCKET_API_BASE_URL: `${SANDBOX_STUB_URL}/bitbucket/2.0`,
     BITBUCKET_OAUTH_TOKEN_URL: `${SANDBOX_STUB_URL}/bitbucket/site/oauth2/access_token`,
     GITHUB_API_BASE_URL: `${SANDBOX_STUB_URL}/github`,

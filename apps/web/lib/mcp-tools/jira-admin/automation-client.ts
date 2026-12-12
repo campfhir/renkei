@@ -18,6 +18,7 @@
  */
 
 import { ATLASSIAN_ADMIN_TOKEN, readAtlassianTokenMetadata } from '@renkei/provider-grants';
+import { ATLASSIAN_API_BASE_URL } from '@renkei/connector-atlassian';
 import { delegateGrants, grantFetch } from '@renkei/delegate-client';
 import { grantRefusalText } from '@/lib/grant-refusals';
 import type { MCPToolContext } from '../common';
@@ -26,7 +27,7 @@ import type { JiraAdminAccess } from './client';
 
 const JIRA_AUTOMATION_API_BASE =
   process.env.JIRA_AUTOMATION_API_BASE_URL?.replace(/\/+$/, '') ||
-  'https://api.atlassian.com/automation/public';
+  `${ATLASSIAN_API_BASE_URL}/automation/public`;
 
 export const AUTOMATION_TOKEN_LABEL = 'Atlassian API token';
 

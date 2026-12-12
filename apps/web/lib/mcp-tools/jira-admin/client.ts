@@ -17,6 +17,7 @@
  */
 
 import { ATLASSIAN_ADMIN, readAtlassianMetadata } from '@renkei/provider-grants';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import {
   delegateGrants,
   delegateRefusal,
@@ -32,12 +33,13 @@ import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guar
  * The Jira platform gateway, less the cloud id. A deployment may point it
  * elsewhere (JIRA_ADMIN_API_BASE_URL) — the browser suite runs the app
  * against a stand-in for the few option endpoints a change request applies,
- * the way BITBUCKET_API_BASE_URL serves the Code pages. The delegate only
- * forwards to Atlassian's own hosts, so a stand-in needs a delegate that
- * allows it too.
+ * the way BITBUCKET_API_BASE_URL serves the Code pages. Unset, it is the
+ * gateway's own Jira segment, which ATLASSIAN_API_BASE_URL may move too.
+ * The delegate only forwards to Atlassian's own hosts, so a stand-in needs
+ * a delegate that allows it too.
  */
-const JIRA_ADMIN_API_BASE =
-  process.env.JIRA_ADMIN_API_BASE_URL?.replace(/\/+$/, '') || 'https://api.atlassian.com/ex/jira';
+export const JIRA_ADMIN_API_BASE =
+  process.env.JIRA_ADMIN_API_BASE_URL?.replace(/\/+$/, '') || `${ATLASSIAN_GATEWAY}/jira`;
 
 export interface JiraAdminAccess {
   cloudId: string;

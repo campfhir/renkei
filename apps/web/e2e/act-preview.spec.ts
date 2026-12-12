@@ -5,11 +5,13 @@
  *
  * All of it real: the person connects each vendor through its Connect
  * link (the suite's fake OAuth), a chat turn on the stand-in model
- * calls the previews — which write nothing and reach no vendor, so every
- * card is the app's own builder's — and the real widget route serves the
- * built bundle. Only the confirm button's `tools/call` is answered at the
- * browser edge, since for real it would reach Jira; the note and the
- * model's reply after it are real.
+ * calls the previews — which write nothing; a few read the names behind
+ * the ids they carry (an Outlook message's subject, a OneNote section's,
+ * a Confluence page's title) from the vendor, here the sandbox stub
+ * (e2e/sandbox-stub.mjs), so every card is the app's own builder's — and
+ * the real widget route serves the built bundle. Only the confirm button's
+ * `tools/call` is answered at the browser edge, since for real it would
+ * reach Jira; the note and the model's reply after it are real.
  *
  * The card's rules — which words are a box and which read-only, what the
  * twin is sent (the person's words over the model's, an emptied box
@@ -116,7 +118,8 @@ const GALLERY: GalleryCard[] = [
     tool: 'confluence_update_page_preview',
     input: { pageId: '98765', markdown: '# Handbook\n\nThe 2026 edition.', title: 'Handbook 2026' },
     verb: 'Edit',
-    title: 'Edit the page — new title “Handbook 2026”',
+    // The page's title is read from Confluence (the sandbox stub's page 98765).
+    title: 'Edit the page “Team handbook” — new title “Handbook 2026”',
   },
   {
     tool: 'onedrive_move_document_preview',
@@ -168,7 +171,8 @@ const GALLERY: GalleryCard[] = [
     tool: 'outlook_move_message_preview',
     input: { messageId: 'AAMk', destinationFolder: 'archive' },
     verb: 'Move',
-    title: 'Move a message to Archive',
+    // The message's subject is read from Graph (the sandbox stub's message AAMk).
+    title: 'Move “Q3 invoices” to Archive',
   },
   {
     tool: 'bitbucket_delete_branch_preview',

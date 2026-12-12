@@ -356,7 +356,9 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect(save).toBeDisabled();
         await editor.locator('.view-lines').click();
         await page.keyboard.press('Control+End');
-        await page.keyboard.type('edited from the page');
+        // One input, not a key at a time: the editor drops a key now and
+        // then when they come in a burst.
+        await page.keyboard.insertText('edited from the page');
         // The save is held at the browser's edge while the test looks: the
         // spinner says it is being written there.
         let letGo = () => {};

@@ -39,6 +39,7 @@ import {
   DEFAULT_MCP_POLICY,
 } from '@renkei/redaction';
 import { ATLASSIAN, ATLASSIAN_JSM, readAtlassianMetadata } from '@renkei/provider-grants';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
 import { loadKeyring } from '@renkei/crypto';
 import { getIdentityEmail } from '@/lib/identity';
@@ -509,7 +510,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
             const context: MCPToolContext = {
               accountId,
               siteUrl: grant?.siteUrl ?? '',
-              apiBaseUrl: grant ? `https://api.atlassian.com/ex/jira/${grant.cloudId}` : '',
+              apiBaseUrl: grant ? `${ATLASSIAN_GATEWAY}/jira/${grant.cloudId}` : '',
               cloudId: grant?.cloudId,
               jiraAuth: grant?.auth ?? null,
               maxJqlResults: settings.maxJqlResults,

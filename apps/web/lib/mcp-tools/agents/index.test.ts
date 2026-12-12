@@ -1889,7 +1889,7 @@ describe("token usage — the dashboards' numbers, over MCP", () => {
 
     expect(result.isError).toBeUndefined();
     expect(accessGrantsMock.resolveAgentAccess).toHaveBeenCalledWith('auth0|alice', 'agent-1');
-    expect(usageMock.getAgentToolUsage).toHaveBeenCalledWith('agent-1', 30);
+    expect(usageMock.getAgentToolUsage).toHaveBeenCalledWith('agent-1', 30, expect.any(Date));
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('Usage of "Triage" (agentId: agent-1)');
     expect(text).toContain('- This week: 5,000 in (1,000 cached) · 400 out');

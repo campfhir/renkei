@@ -1250,6 +1250,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
       const period = isUsagePeriod(args.period) ? args.period : 'month';
+      const now = new Date();
 
       const agentId = typeof args.agentId === 'string' ? args.agentId.trim() : '';
       if (!agentId) {
@@ -1260,7 +1261,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         const [own, shared, byAgent] = await Promise.all([
           listAgents(context.subject),
           listAgentsSharedWith(context.subject),
-          getTokenUsageByAgent(),
+          getTokenUsageByAgent(now),
         ]);
         if (own.length === 0 && shared.length === 0) {
           return textResult('You have no agents yet, and none have been shared with you.');
@@ -1286,9 +1287,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
       const [tokens, byModel, tools] = await Promise.all([
-        getAgentTokenUsage(agent.id),
-        getTokenUsageByModel(agent.id),
-        getAgentToolUsage(agent.id, TOOL_USAGE_WINDOW_DAYS),
+        getAgentTokenUsage(agent.id, now),
+        getTokenUsageByModel(agent.id, now),
+        getAgentToolUsage(agent.id, TOOL_USAGE_WINDOW_DAYS, now),
       ]);
       return textResult(
         renderAgentUsageText({

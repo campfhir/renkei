@@ -14,14 +14,14 @@ import type { Result } from '@campfhir/safe-functions/types';
 import type { AuthedFetch } from '@renkei/delegate-client';
 import type { RequestLane } from '@renkei/rate-limit';
 import {
-  GRAPH_BASE_URL,
   REQUEST_TIMEOUT_MS,
   GateTimeoutError,
   graphErrorDetail,
   graphFetch,
+  graphUrl,
 } from './fetch';
 
-export { GRAPH_BASE_URL } from './fetch';
+export { GRAPH_BASE_URL, graphUrl } from './fetch';
 
 /** Options accepted alongside a standard RequestInit. */
 export interface GraphRequestOptions {
@@ -46,7 +46,7 @@ export async function graphRequest(
   pathOrUrl: string,
   init?: RequestInit & GraphRequestOptions
 ): Promise<Result<unknown, 'GRAPH_API_ERROR'>> {
-  const url = pathOrUrl.startsWith('https://') ? pathOrUrl : `${GRAPH_BASE_URL}${pathOrUrl}`;
+  const url = graphUrl(pathOrUrl);
 
   let response: Response;
   try {

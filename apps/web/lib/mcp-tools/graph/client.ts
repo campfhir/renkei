@@ -20,9 +20,9 @@
  */
 
 import {
-  GRAPH_BASE_URL,
   GateTimeoutError,
   graphFetch,
+  graphUrl,
   headersForLog,
   retryAfterSeconds,
 } from '@renkei/connector-microsoft';
@@ -126,9 +126,7 @@ async function graphCall(
   json?: unknown,
   extraHeaders?: Record<string, string>
 ): Promise<GraphResult> {
-  const url = pathAndQuery.startsWith('https://')
-    ? pathAndQuery
-    : `${GRAPH_BASE_URL}${pathAndQuery}`;
+  const url = graphUrl(pathAndQuery);
   let response: Response;
   try {
     response = await graphFetch(auth, url, {
@@ -302,9 +300,7 @@ export async function graphGetText(
   auth: AuthedFetch,
   pathAndQuery: string
 ): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
-  const url = pathAndQuery.startsWith('https://')
-    ? pathAndQuery
-    : `${GRAPH_BASE_URL}${pathAndQuery}`;
+  const url = graphUrl(pathAndQuery);
   let response: Response;
   try {
     response = await graphFetch(auth, url, { lane: 'interactive', timeoutMs: REQUEST_TIMEOUT_MS });
@@ -344,9 +340,7 @@ export async function graphPostText(
   body: string,
   contentType: string
 ): Promise<GraphResult> {
-  const url = pathAndQuery.startsWith('https://')
-    ? pathAndQuery
-    : `${GRAPH_BASE_URL}${pathAndQuery}`;
+  const url = graphUrl(pathAndQuery);
   let response: Response;
   try {
     response = await graphFetch(auth, url, {

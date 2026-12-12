@@ -6,7 +6,9 @@
  * to, asked of the stand-in model, scripted in the prompt (./stub-model.ts). The vendor —
  * the voice catalog, synthesis, transcription — and the turn an utterance
  * becomes are answered at the browser edge (`mockVendor`), with the audio
- * the mocked synthesis returns.
+ * the mocked synthesis returns. What the server itself asks Azure (the
+ * voice catalog, read when the service is checked) goes to the sandbox
+ * stub (AZURE_SPEECH_API_BASE_URL, e2e/server-env.ts).
  *
  * The speech service is organization-wide and every voice spec needs it
  * on, side by side, so it is written the same each time and left on: one

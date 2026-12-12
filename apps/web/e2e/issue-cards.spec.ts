@@ -10,8 +10,8 @@
  * the routes the UI calls.
  *
  * The cards' data is Jira's and GitHub's, fetched server-side by
- * …/chats/[chatId]/issues (Jira at api.atlassian.com, which has no
- * stand-in), so — as project-pulls-commits.spec.ts does for its
+ * …/chats/[chatId]/issues (Jira's stand-in in the sandbox stub reads no
+ * issues), so — as project-pulls-commits.spec.ts does for its
  * GitHub-backed routes — the browser's request to that route is answered
  * with page.route.
  *

@@ -7,7 +7,8 @@
  * resized Chromium viewport (see AGENTS.md's "UI changes").
  *
  * The project and chat are the test's own person's (e2e/support/code-host.ts);
- * a speech provider is configured for the organization (no vendor call);
+ * a speech provider is configured for the organization (its voice list
+ * from the sandbox stub);
  * the chat's one reply comes from the stand-in model (e2e/llm-stub.mjs), put
  * on the roster with a context window, so the context ring has a measured
  * reply to show.
@@ -18,6 +19,7 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
+import { enableVoiceService } from './support/voice';
 import {
   askAndWait,
   connectBitbucket,
@@ -41,23 +43,9 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
   await connectBitbucket(page);
   // A speech provider configured for the org, as the old seed had it: the
   // composer folds its tools into one menu only when there is voice to fold
-  // in. Nothing here speaks to the vendor; organization-wide, and left on.
-  const voice = await page.request.put('/api/admin/connectors/voice', {
-    data: {
-      provider: 'azure-speech',
-      region: 'eastus',
-      apiKey: 'e2e-voice-key',
-      defaultLocale: 'en-US',
-      defaultVoice: 'en-US-AvaMultilingualNeural',
-    },
-  });
-  expect(voice.ok(), await voice.text()).toBe(true);
-  // What the composer reads, through the voice route's own cache.
-  await expect
-    .poll(async () => (await (await page.request.get('/api/voice')).json()).configured, {
-      timeout: 70_000,
-    })
-    .toBe(true);
+  // in. Organization-wide and left on, so it is written as every voice spec
+  // writes it (e2e/support/voice.ts).
+  await enableVoiceService(page.request);
   // A model with a window and one measured reply, so the context ring shows.
   modelId = await addStubModel(page.request, tag, { contextWindow: 200_000 });
   const staged = await stageCodeProject(page.request, {

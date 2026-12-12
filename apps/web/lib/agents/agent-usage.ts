@@ -73,7 +73,7 @@ export const ZERO_TOKEN_USAGE: TokenUsage = {
 
 export async function getAgentTokenUsage(
   agentId: string | readonly string[],
-  now = new Date()
+  now: Date
 ): Promise<TokenUsage> {
   const ids = idsOf(agentId);
   if (ids.length === 0) return ZERO_TOKEN_USAGE;
@@ -100,8 +100,8 @@ export interface AgentToolUsageRow {
  */
 export async function getAgentToolUsage(
   agentId: string | readonly string[],
-  days = 30,
-  now = new Date()
+  days: number,
+  now: Date
 ): Promise<AgentToolUsageRow[]> {
   const ids = idsOf(agentId);
   if (ids.length === 0) return [];
@@ -175,7 +175,7 @@ export async function getTenantTokenUsage(now: Date): Promise<TokenUsage> {
  * it), matching the agent's own page; chat spend has no agent and only
  * reaches the org total.
  */
-export async function getTokenUsageByAgent(now = new Date()): Promise<Record<string, TokenUsage>> {
+export async function getTokenUsageByAgent(now: Date): Promise<Record<string, TokenUsage>> {
   const rows = await getDataStore().agentUsage.tokenBucketsByAgent(now);
   return Object.fromEntries(rows.map((row) => [row.agentId, row.usage]));
 }
@@ -200,7 +200,7 @@ export interface ModelTokenUsage extends TokenUsage {
  */
 export async function getTokenUsageByModel(
   agentId: string | readonly string[] | null,
-  now = new Date()
+  now: Date
 ): Promise<ModelTokenUsage[]> {
   const ids = agentId === null ? null : idsOf(agentId);
   if (ids !== null && ids.length === 0) return [];

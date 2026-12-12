@@ -11,7 +11,12 @@
  * app's SANDBOX_WORKER_URL names (see the repo-root .env.development).
  * The same process also stands in for Bitbucket, Jira administration's
  * option endpoints, Microsoft Fabric (handleFabric), Power BI
- * (handlePowerBi) and Mistral OCR (handleMistralOcr below).
+ * (handlePowerBi), Mistral OCR (handleMistralOcr below), Atlassian's
+ * gateway (handleAtlassian), Microsoft Graph (handleGraph) and Azure AI
+ * Speech's voice catalog (handleAzureSpeech): the app servers may not reach
+ * the internet (e2e/outbound-guard.mjs), so every vendor the app calls is
+ * pointed here by a base-URL variable (e2e/server-env.ts) and answered with
+ * what the suite asks of it.
  */
 
 /* global process, Buffer, setTimeout, URL, URLSearchParams, console */
@@ -3962,6 +3967,119 @@ function powerbiRows(response) {
   });
 }
 
+/**
+ * Atlassian's gateway (ATLASSIAN_API_BASE_URL), for what the suite asks of
+ * it on a person's own Jira or Confluence grant. Jira is the same fake site
+ * Jira administration reads under `/jira` (handleJiraAdmin), so a Jira
+ * project picker and a change request see the same projects; Confluence
+ * answers the one page the act-preview gallery edits, as v2's
+ * `GET /pages/{id}` describes it. Anything else is the gateway's 404.
+ */
+const CONFLUENCE_PAGES = new Map([
+  [
+    '98765',
+    {
+      id: '98765',
+      status: 'current',
+      title: 'Team handbook',
+      spaceId: '65538',
+      version: { number: 4 },
+    },
+  ],
+]);
+
+function handleAtlassian(request, url, response) {
+  const jira = /^\/atlassian\/ex\/jira(\/.*)$/.exec(url.pathname);
+  if (jira) {
+    const onSite = new URL(url);
+    onSite.pathname = `/jira${jira[1]}`;
+    return handleJiraAdmin(request, onSite, response);
+  }
+  const page = /^\/atlassian\/ex\/confluence\/[^/]+\/wiki\/api\/v2\/pages\/([^/]+)$/.exec(
+    url.pathname
+  );
+  if (request.method === 'GET' && page && CONFLUENCE_PAGES.has(page[1])) {
+    return json(response, 200, CONFLUENCE_PAGES.get(page[1]));
+  }
+  return json(response, 404, {
+    errors: [{ status: 404, code: 'NOT_FOUND', title: 'Not Found', detail: null }],
+  });
+}
+
+/**
+ * Microsoft Graph (MICROSOFT_GRAPH_BASE_URL), for the reads a preview card
+ * makes to name what it acts on: the act-preview gallery's message, mail
+ * folder and OneNote section. `$select` and `$expand` are not read; each
+ * item answers with the fields its card names. Anything else is Graph's 404.
+ */
+const GRAPH_ITEMS = new Map([
+  ['/me/messages/AAMk', { id: 'AAMk', subject: 'Q3 invoices' }],
+  ['/me/mailFolders/archive', { id: 'archive', displayName: 'Archive' }],
+  [
+    '/me/onenote/sections/sec-1',
+    {
+      id: 'sec-1',
+      displayName: 'Retros',
+      parentNotebook: { id: 'nb-1', displayName: 'Team notebook' },
+    },
+  ],
+]);
+
+function handleGraph(request, url, response) {
+  const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
+  if (!request.headers.authorization) {
+    return json(response, 401, {
+      error: { code: 'InvalidAuthenticationToken', message: 'Access token is empty.' },
+    });
+  }
+  if (request.method === 'GET' && GRAPH_ITEMS.has(path)) {
+    return json(response, 200, GRAPH_ITEMS.get(path));
+  }
+  return json(response, 404, {
+    error: {
+      code: 'ErrorItemNotFound',
+      message: 'The specified object was not found in the store.',
+    },
+  });
+}
+
+/**
+ * Azure AI Speech (AZURE_SPEECH_API_BASE_URL, laid out as a custom
+ * endpoint is): the voice catalog, which the server reads when the voice
+ * service is checked. Synthesis and transcription are answered at the
+ * browser edge by the voice specs (e2e/support/voice.ts's mockVendor), so
+ * the server never asks the stub for them.
+ */
+const AZURE_VOICES = [
+  {
+    ShortName: 'en-US-AvaMultilingualNeural',
+    DisplayName: 'Ava Multilingual',
+    LocalName: 'Ava Multilingual',
+    Gender: 'Female',
+    Locale: 'en-US',
+    SecondaryLocaleList: ['en-GB', 'fr-FR'],
+    VoiceTag: { VoicePersonalities: ['Friendly', 'Positive'], TailoredScenarios: ['Conversation'] },
+  },
+  {
+    ShortName: 'en-GB-SoniaNeural',
+    DisplayName: 'Sonia',
+    LocalName: 'Sonia',
+    Gender: 'Female',
+    Locale: 'en-GB',
+  },
+];
+
+function handleAzureSpeech(request, url, response) {
+  if (!request.headers['ocp-apim-subscription-key']) return json(response, 401, {});
+  if (
+    request.method === 'GET' &&
+    url.pathname === '/azure-speech/tts/cognitiveservices/voices/list'
+  ) {
+    return json(response, 200, AZURE_VOICES);
+  }
+  return json(response, 404, {});
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://stub.internal');
   // The worker's /health names what it can do (apps/worker-sandbox
@@ -4043,6 +4161,11 @@ const server = createServer((request, response) => {
   if (url.pathname.startsWith('/fabric/v1/')) return handleFabric(request, url, response);
   // Power BI, stood in for: see handlePowerBi.
   if (url.pathname.startsWith('/powerbi/v1.0/myorg/')) return handlePowerBi(request, url, response);
+  // Atlassian's gateway, Microsoft Graph and Azure AI Speech, stood in
+  // for: see handleAtlassian, handleGraph and handleAzureSpeech.
+  if (url.pathname.startsWith('/atlassian/')) return handleAtlassian(request, url, response);
+  if (url.pathname.startsWith('/graph/v1.0/')) return handleGraph(request, url, response);
+  if (url.pathname.startsWith('/azure-speech/')) return handleAzureSpeech(request, url, response);
   if (request.headers.authorization !== `Bearer ${API_KEY}`) {
     return error(response, 401, 'unauthorized');
   }

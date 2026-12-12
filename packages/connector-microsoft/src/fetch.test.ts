@@ -8,6 +8,8 @@
 
 import {
   graphFetch,
+  graphUrl,
+  GRAPH_BASE_URL,
   headersForLog,
   isMailboxUrl,
   retryAfterMs,
@@ -42,6 +44,16 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+describe('graphUrl', () => {
+  it('puts a path under the base, and leaves an absolute link as Graph gave it', () => {
+    expect(graphUrl('/me/messages')).toBe(`${GRAPH_BASE_URL}/me/messages`);
+    expect(graphUrl('https://graph.microsoft.com/v1.0/me/messages?$skiptoken=t')).toBe(
+      'https://graph.microsoft.com/v1.0/me/messages?$skiptoken=t'
+    );
+    expect(graphUrl(`${GRAPH_BASE_URL}/me`)).toBe(`${GRAPH_BASE_URL}/me`);
+  });
 });
 
 describe('isMailboxUrl', () => {

@@ -47,6 +47,8 @@ import {
   GITHUB,
 } from '@renkei/provider-grants';
 import { parseIdentityUrl, salesforceAccountId, sameOrg, to18 } from '@renkei/connector-salesforce';
+import { ATLASSIAN_API_BASE_URL, ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
+import { GRAPH_BASE_URL } from '@renkei/connector-microsoft';
 import { getSalesforceConnector } from '@/lib/salesforce-app';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
 import { salesforceKindOfProvider, type SalesforceKind } from '@/lib/salesforce-kinds';
@@ -782,7 +784,7 @@ async function exchangeAtlassianCode(
   });
   const response = await pendingGet(
     pending,
-    'https://api.atlassian.com/oauth/token/accessible-resources',
+    `${ATLASSIAN_API_BASE_URL}/oauth/token/accessible-resources`,
     actor
   );
   const list: unknown = response.ok ? await response.json().catch(() => null) : null;
@@ -823,7 +825,7 @@ async function atlassianMyself(
 ): Promise<AtlassianIdentity | null> {
   const response = await pendingGet(
     pending,
-    `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/myself`,
+    `${ATLASSIAN_GATEWAY}/jira/${cloudId}/rest/api/3/myself`,
     actor
   );
   if (!response.ok) return null;
@@ -1681,7 +1683,7 @@ async function exchangeMicrosoftCode(
 
   if (graphFallback && (!oid || !upn || !email)) {
     const pending = grantFetch({ provider, pending: handle });
-    const meResponse = await pendingGet(pending, 'https://graph.microsoft.com/v1.0/me', actor);
+    const meResponse = await pendingGet(pending, `${GRAPH_BASE_URL}/me`, actor);
     const me = await jsonRecord(meResponse);
     if (meResponse.ok && me) {
       oid = oid ?? (typeof me.id === 'string' ? me.id : null);

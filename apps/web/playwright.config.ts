@@ -51,7 +51,6 @@ const launchOptions = executablePath ? { executablePath, args: ['--no-sandbox'] 
 // The full build in headless mode behaves as the Chrome people run.
 const channel = executablePath ? undefined : 'chromium';
 
-
 // The specs desktop-dark runs. Every other spec runs once, in light: its
 // behaviour does not depend on the theme. These either look at the theme
 // (the screenshot gallery, GitHub's mark inverted on dark) or take their
@@ -129,6 +128,9 @@ export default defineConfig({
     ...(AB ? [] : ['ab-screens.spec.ts']),
   ],
   outputDir: 'test-results',
+  // Fails the run when an app server asked for a host off this machine
+  // (e2e/outbound-guard.mjs writes each one down).
+  globalTeardown: './e2e/outbound-teardown.ts',
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   timeout: TEST_TIMEOUT,
   expect: { timeout: ASSERTION_TIMEOUT },

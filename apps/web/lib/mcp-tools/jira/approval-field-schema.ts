@@ -17,6 +17,7 @@
  */
 
 import { ATLASSIAN, readAtlassianMetadata } from '@renkei/provider-grants';
+import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
 import { delegateGrants, grantFetch } from '@renkei/delegate-client';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
@@ -46,7 +47,7 @@ export async function loadApprovalFieldSchema(
     const context: MCPToolContext = {
       accountId: grant.accountId,
       siteUrl: site.siteUrl,
-      apiBaseUrl: `https://api.atlassian.com/ex/jira/${site.cloudId}`,
+      apiBaseUrl: `${ATLASSIAN_GATEWAY}/jira/${site.cloudId}`,
       jiraAuth: grantFetch(ref),
       maxJqlResults: 50,
       subject,
