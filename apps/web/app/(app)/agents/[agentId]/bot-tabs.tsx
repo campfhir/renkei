@@ -67,7 +67,7 @@ export default function BotTabs({
       <div
         role="tablist"
         aria-label="Bot sections"
-        className="mb-5 flex gap-5 overflow-x-auto border-b border-gray-200 dark:border-gray-800"
+        className="mb-5 flex gap-5 overflow-x-auto overflow-y-hidden border-b border-gray-200 dark:border-gray-800"
         onKeyDown={(event) => {
           const next = tabForKey(event.key, tab, tabs);
           if (!next) return;
@@ -88,7 +88,7 @@ export default function BotTabs({
               aria-controls={`${tabsId}-panel`}
               tabIndex={current ? 0 : -1}
               onClick={() => showTab(item.id)}
-              className={`-mb-px border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap ${
+              className={`border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap ${
                 current
                   ? 'border-blue-600 text-blue-700 dark:text-blue-400'
                   : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'

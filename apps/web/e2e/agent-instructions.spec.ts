@@ -116,8 +116,14 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await expect(page.getByRole('region', { name: 'Tools' }).locator('li')).toHaveCount(1);
   await shot(page, testInfo, '03-saved-overview');
 
-  // Phone width: the edit page stacks, nothing scrolls sideways.
+  // Phone width: the row of tabs scrolls sideways when it must, never up
+  // and down (a finger on it would drag the tabs instead of the page).
   await page.setViewportSize(MOBILE_VIEWPORT);
+  const tabsRow = page.getByRole('tablist', { name: 'Bot sections' });
+  expect(await tabsRow.evaluate((row) => row.scrollHeight - row.clientHeight)).toBe(0);
+  expect(await tabsRow.evaluate((row) => getComputedStyle(row).overflowY)).toBe('hidden');
+
+  // The edit page stacks, nothing scrolls sideways.
   await page.goto(`/agents/${agentId}/edit`);
   await expect(page.getByRole('textbox', { name: 'Instructions' })).toHaveValue(INSTRUCTIONS);
   // What it may run without asking sits on the editor too.

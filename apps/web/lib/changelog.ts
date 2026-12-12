@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Tabs no longer scroll up and down on a phone',
+        detail:
+          "The row of tabs on a bot's page, a project and a code environment could be dragged a pixel up and down on an iPhone. It now only moves sideways, when there are more tabs than fit.",
+      },
+      {
         kind: 'changed',
         title: 'Connect what you use',
         detail:
