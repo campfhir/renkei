@@ -46,7 +46,6 @@ import {
   identityFor,
   setWorkspacesRootForTests,
   workspaceDir,
-  interruptRunningProcesses,
 } from './workspaces';
 import { resetEnvSecretsKeyForTests, sealEnvValue, envSecretsKey } from './env-secrets';
 import { appears } from './test-support/appears';
@@ -277,8 +276,10 @@ describe('secrets never leave as text', () => {
 describe('a command whose caller goes away', () => {
   it('is killed when the request is dropped mid-run, instead of running to its timeout', async () => {
     const controller = new AbortController();
-    // The command marks that it has started in a directory of its own
-    // that the caller's uid can reach and write, outside the checkout.
+    // The command writes down its shell's and its sleep's process ids in a
+    // directory of its own that the caller's uid can reach and write,
+    // outside the checkout: written to one side and moved into place, so the
+    // file appears whole.
     const marks = await mkdtemp(join(tmpdir(), 'renkei-wse-marks-'));
     await chmod(marks, 0o777);
     const begun = join(marks, 'started');
@@ -288,24 +289,41 @@ describe('a command whose caller goes away', () => {
       body: JSON.stringify({
         subject: 'alice',
         id: 'ws-1',
-        command: `touch ${JSON.stringify(begun)}; sleep 30; echo never`,
+        command: `sleep 30 & echo "$$ $!" > ${JSON.stringify(`${begun}.part`)}; mv ${JSON.stringify(`${begun}.part`)} ${JSON.stringify(begun)}; wait; echo never`,
         timeoutMs: 60_000,
       }),
       signal: controller.signal,
     }).catch(() => null);
     // The command has started before the caller walks away.
     await appears(begun, request);
+    const pids = (await readFile(begun, 'utf8')).trim().split(' ').map(Number);
+    expect(pids).toHaveLength(2);
+    expect(pids.every(alive)).toBe(true);
     controller.abort();
     await request;
-    // The process tree is gone within the kill grace, not after 30s.
+    // Nothing here kills it: the dropped request alone ends the shell and
+    // its sleep, within the kill grace rather than after 30 s.
     const started = Date.now();
-    while (interruptRunningProcesses() > 0 && Date.now() - started < 5_000) {
+    while (pids.some(alive) && Date.now() - started < 5_000) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(pids.filter(alive)).toEqual([]);
     await rm(marks, { recursive: true, force: true });
   });
 });
+
+/**
+ * Whether a process still runs, asked without signalling it: a process of
+ * another uid answers EPERM to signal 0 while it lives, ESRCH once gone.
+ */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'EPERM';
+  }
+}
 
 describe('editing', () => {
   it('replaces exactly one occurrence and reports ambiguity', async () => {
