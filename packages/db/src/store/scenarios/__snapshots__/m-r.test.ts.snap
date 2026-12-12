@@ -1,0 +1,6032 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: m-r mailBulkJobs.create: queued with defaults after 1`] = `
+{
+  "read": {
+    "accountId": "acct",
+    "action": "move",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "lastError": null,
+    "params": {
+      "destinationFolder": "archive",
+    },
+    "selection": {
+      "messageIds": [
+        "x",
+      ],
+    },
+    "startedAt": null,
+    "status": "queued",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+}
+`;
+
+exports[`scenarios: m-r mailBulkJobs.failStalled: silent running jobs fail with the reason; recent and other statuses untouched 1`] = `
+{
+  "count": 1,
+  "jobs": [
+    {
+      "finished": true,
+      "id": "00000000-0000-4000-8000-000000000031",
+      "lastError": "job stalled",
+      "status": "failed",
+    },
+    {
+      "finished": false,
+      "id": "00000000-0000-4000-8000-000000000032",
+      "lastError": null,
+      "status": "running",
+    },
+    {
+      "finished": false,
+      "id": "00000000-0000-4000-8000-000000000033",
+      "lastError": null,
+      "status": "succeeded",
+    },
+    {
+      "finished": false,
+      "id": "00000000-0000-4000-8000-000000000034",
+      "lastError": null,
+      "status": "partial",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: m-r mailBulkJobs.finish: status and finish time; the error only when given 1`] = `
+[
+  {
+    "accountId": "acct",
+    "action": "markRead",
+    "failed": 1,
+    "failures": [
+      {
+        "error": "gone",
+        "id": "m2",
+      },
+    ],
+    "finishedAt": true,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastError": "worker restarted",
+    "params": {
+      "isRead": true,
+    },
+    "selection": {
+      "messageIds": [
+        "m1",
+        "m2",
+      ],
+    },
+    "startedAt": true,
+    "status": "partial",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 2,
+  },
+  {
+    "accountId": "acct",
+    "action": "move",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": true,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "lastError": "earlier",
+    "params": {},
+    "selection": {
+      "messageIds": [
+        "x",
+      ],
+    },
+    "startedAt": false,
+    "status": "succeeded",
+    "subject": "ann",
+    "succeeded": 0,
+    "total": null,
+  },
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": null,
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": false,
+    "status": "queued",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r mailBulkJobs.get: anyone's job by id; unknown and malformed ids 1`] = `
+[
+  {
+    "accountId": "acct",
+    "action": "markRead",
+    "failed": 1,
+    "failures": [
+      {
+        "error": "gone",
+        "id": "m2",
+      },
+    ],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastError": null,
+    "params": {
+      "isRead": true,
+    },
+    "selection": {
+      "messageIds": [
+        "m1",
+        "m2",
+      ],
+    },
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 2,
+  },
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": null,
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": null,
+    "status": "queued",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r mailBulkJobs.getOwned: own job only; unknown ids 1`] = `
+[
+  {
+    "accountId": "acct",
+    "action": "markRead",
+    "failed": 1,
+    "failures": [
+      {
+        "error": "gone",
+        "id": "m2",
+      },
+    ],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastError": null,
+    "params": {
+      "isRead": true,
+    },
+    "selection": {
+      "messageIds": [
+        "m1",
+        "m2",
+      ],
+    },
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 2,
+  },
+  null,
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": null,
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": null,
+    "status": "queued",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r mailBulkJobs.markFailed: that job only 1`] = `
+[
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": "could not enqueue the job",
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": null,
+    "status": "failed",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": null,
+  },
+  "running",
+]
+`;
+
+exports[`scenarios: m-r mailBulkJobs.markRunning: running and started, that job only 1`] = `
+[
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": null,
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": true,
+    "status": "running",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": null,
+  },
+  {
+    "accountId": "acct",
+    "action": "markRead",
+    "failed": 1,
+    "failures": [
+      {
+        "error": "gone",
+        "id": "m2",
+      },
+    ],
+    "finishedAt": false,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastError": null,
+    "params": {
+      "isRead": true,
+    },
+    "selection": {
+      "messageIds": [
+        "m1",
+        "m2",
+      ],
+    },
+    "startedAt": true,
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 2,
+  },
+]
+`;
+
+exports[`scenarios: m-r mailBulkJobs.pruneFinished: old finished jobs go oldest first up to the limit; running and recent stay 1`] = `
+{
+  "afterAll": [
+    "00000000-0000-4000-8000-000000000031",
+    "00000000-0000-4000-8000-000000000032",
+    "00000000-0000-4000-8000-000000000035",
+  ],
+  "afterFirst": [
+    "00000000-0000-4000-8000-000000000031",
+    "00000000-0000-4000-8000-000000000032",
+    "00000000-0000-4000-8000-000000000033",
+    "00000000-0000-4000-8000-000000000035",
+  ],
+  "first": 1,
+  "rest": 1,
+}
+`;
+
+exports[`scenarios: m-r mailBulkJobs.recordProgress: counts and failures replaced 1`] = `
+[
+  {
+    "accountId": "acct",
+    "action": "markRead",
+    "failed": 2,
+    "failures": [
+      {
+        "error": "gone",
+        "id": "m2",
+      },
+      {
+        "error": "locked",
+        "id": "m4",
+      },
+    ],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastError": null,
+    "params": {
+      "isRead": true,
+    },
+    "selection": {
+      "messageIds": [
+        "m1",
+        "m2",
+      ],
+    },
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 3,
+    "total": 2,
+  },
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": null,
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": null,
+    "status": "queued",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r mailBulkJobs.setTotal: total set, that job only 1`] = `
+[
+  {
+    "accountId": "acct-b",
+    "action": "flag",
+    "failed": 0,
+    "failures": [],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "lastError": null,
+    "params": {},
+    "selection": {
+      "filters": {},
+    },
+    "startedAt": null,
+    "status": "queued",
+    "subject": "bob",
+    "succeeded": 0,
+    "total": 7,
+  },
+  {
+    "accountId": "acct",
+    "action": "markRead",
+    "failed": 1,
+    "failures": [
+      {
+        "error": "gone",
+        "id": "m2",
+      },
+    ],
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "lastError": null,
+    "params": {
+      "isRead": true,
+    },
+    "selection": {
+      "messageIds": [
+        "m1",
+        "m2",
+      ],
+    },
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "running",
+    "subject": "ann",
+    "succeeded": 1,
+    "total": 2,
+  },
+]
+`;
+
+exports[`scenarios: m-r mailReview.countByCategory: per category, own only 1`] = `
+[
+  [
+    {
+      "category": "human",
+      "count": 5,
+    },
+    {
+      "category": "marketing",
+      "count": 1,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r mailReview.getOwnRow: own rows only, by provider when two share a ref id 1`] = `
+[
+  {
+    "accountId": null,
+    "category": "human",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "excerpt": "Subject: 7",
+    "matchScore": null,
+    "needsReview": false,
+    "overrideAction": null,
+    "provider": "atlassian",
+    "refId": "ann@x.test/msg/1",
+    "senderKey": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r mailReview.hasIndexedDuplicate: own, other message, within the window, and still indexed 1`] = `
+[
+  true,
+  true,
+  false,
+  false,
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r mailReview.listForOwner: needs-review first, newest next, ties by id, paged, own only 1`] = `
+[
+  [
+    {
+      "accountId": null,
+      "category": "human",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "excerpt": "Subject: 3",
+      "matchScore": null,
+      "needsReview": true,
+      "overrideAction": null,
+      "provider": "microsoft",
+      "refId": "ann@x.test/msg/3",
+      "senderKey": null,
+    },
+    {
+      "accountId": null,
+      "category": "human",
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "excerpt": "Subject: 7",
+      "matchScore": null,
+      "needsReview": false,
+      "overrideAction": null,
+      "provider": "atlassian",
+      "refId": "ann@x.test/msg/1",
+      "senderKey": null,
+    },
+    {
+      "accountId": null,
+      "category": "human",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "excerpt": "Subject: 2",
+      "matchScore": null,
+      "needsReview": false,
+      "overrideAction": null,
+      "provider": "microsoft",
+      "refId": "ann@x.test/msg/2",
+      "senderKey": null,
+    },
+    {
+      "accountId": null,
+      "category": "human",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "excerpt": "Subject: 4",
+      "matchScore": null,
+      "needsReview": false,
+      "overrideAction": null,
+      "provider": "microsoft",
+      "refId": "ann@x.test/msg/4",
+      "senderKey": null,
+    },
+    {
+      "accountId": null,
+      "category": "human",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "excerpt": "Subject: 1",
+      "matchScore": 0.5,
+      "needsReview": false,
+      "overrideAction": null,
+      "provider": "microsoft",
+      "refId": "ann@x.test/msg/1",
+      "senderKey": "jira",
+    },
+  ],
+  [
+    "Subject: 2",
+    "Subject: 4",
+  ],
+  [],
+  1,
+]
+`;
+
+exports[`scenarios: m-r mailReview.needsReviewCounts: empty 1`] = `[]`;
+
+exports[`scenarios: m-r mailReview.needsReviewCounts: flagged rows with a sender within the window, by sender key 1`] = `
+[
+  [
+    {
+      "count": 1,
+      "senderKey": "Acme",
+    },
+    {
+      "count": 2,
+      "senderKey": "jira",
+    },
+  ],
+  [
+    {
+      "count": 1,
+      "senderKey": "Acme",
+    },
+    {
+      "count": 3,
+      "senderKey": "jira",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r mailReview.record: inserts, then a re-classification replaces the outcome only 1`] = `
+{
+  "counts": [
+    {
+      "category": "human",
+      "count": 1,
+    },
+  ],
+  "first": {
+    "accountId": "acct",
+    "category": "system_notification",
+    "createdAt": null,
+    "excerpt": "Subject: new",
+    "matchScore": 0.75,
+    "needsReview": true,
+    "overrideAction": null,
+    "provider": "microsoft",
+    "refId": "ann@x.test/msg/50",
+    "senderKey": "jira",
+  },
+  "other": [],
+  "second": {
+    "accountId": "acct",
+    "category": "human",
+    "createdAt": null,
+    "excerpt": "Subject: again",
+    "matchScore": null,
+    "needsReview": false,
+    "overrideAction": null,
+    "provider": "microsoft",
+    "refId": "ann@x.test/msg/50",
+    "senderKey": "jira",
+  },
+}
+`;
+
+exports[`scenarios: m-r mailReview.setOverride: own rows only, counted 1`] = `
+[
+  2,
+  0,
+  [
+    null,
+    "reclassify",
+    null,
+    null,
+    "reclassify",
+  ],
+]
+`;
+
+exports[`scenarios: m-r mailReview.suggestionEvidence: corrections newest first, then unsure rows to fill; ties by id; bounded 1`] = `
+[
+  {
+    "corrected": [
+      {
+        "category": "marketing",
+        "excerpt": "Subject: 2",
+        "overrideCategory": "human",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 1",
+        "overrideCategory": "marketing",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 3",
+        "overrideCategory": "system_notification",
+      },
+    ],
+    "unsure": [
+      {
+        "category": "marketing",
+        "excerpt": "Subject: 5",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 6",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 4",
+      },
+    ],
+  },
+  {
+    "corrected": [
+      {
+        "category": "marketing",
+        "excerpt": "Subject: 2",
+        "overrideCategory": "human",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 1",
+        "overrideCategory": "marketing",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 3",
+        "overrideCategory": "system_notification",
+      },
+    ],
+    "unsure": [
+      {
+        "category": "marketing",
+        "excerpt": "Subject: 5",
+      },
+    ],
+  },
+  {
+    "corrected": [
+      {
+        "category": "marketing",
+        "excerpt": "Subject: 2",
+        "overrideCategory": "human",
+      },
+      {
+        "category": "human",
+        "excerpt": "Subject: 1",
+        "overrideCategory": "marketing",
+      },
+    ],
+    "unsure": [],
+  },
+]
+`;
+
+exports[`scenarios: m-r mailReview.suggestionEvidence: nothing to learn from 1`] = `
+{
+  "corrected": [],
+  "unsure": [],
+}
+`;
+
+exports[`scenarios: m-r mcpServers.clearToolList: own list only 1`] = `
+[
+  1,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+  ],
+]
+`;
+
+exports[`scenarios: m-r mcpServers.clearToolListsForServer: everyone’s list for that server only 1`] = `
+[
+  2,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r mcpServers.create: defaults filled, a taken slug refused with 23505 1`] = `
+{
+  "again": "23505",
+  "count": 6,
+  "created": {
+    "authMode": "oauth",
+    "clientId": null,
+    "context": "ctx",
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "name": "fresh",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": null,
+    "slug": "fresh",
+    "transport": "sse",
+    "url": "https://fresh.test/sse",
+  },
+  "org": {
+    "authMode": "org",
+    "clientId": null,
+    "context": "ctx",
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": "sealed",
+    "iconType": null,
+    "iconUrl": "https://fresh.test/icon.png",
+    "name": "fresh",
+    "oauth": null,
+    "orgAuthHeader": "x-api-key",
+    "orgAuthKind": "header",
+    "scopes": null,
+    "slug": "fresh_org",
+    "transport": "sse",
+    "url": "https://fresh.test/sse",
+  },
+  "read": {
+    "authMode": "oauth",
+    "clientId": null,
+    "context": "ctx",
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "name": "fresh",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": null,
+    "slug": "fresh",
+    "transport": "sse",
+    "url": "https://fresh.test/sse",
+  },
+}
+`;
+
+exports[`scenarios: m-r mcpServers.delete: takes the tool lists with it 1`] = `
+[
+  1,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  [],
+  1,
+  null,
+]
+`;
+
+exports[`scenarios: m-r mcpServers.get: by id, unknown is null 1`] = `
+[
+  {
+    "authMode": "none",
+    "clientId": "cid",
+    "context": "",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "enabled": true,
+    "encryptedClientSecret": "sealed",
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "linear",
+    "oauth": {
+      "issuer": "https://issuer.test",
+      "scopes": [
+        "a",
+      ],
+    },
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": "read write",
+    "slug": "server-1",
+    "transport": "streamable_http",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "url": "https://mcp1.example.test/mcp",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r mcpServers.getBySlug: exact slug only 1`] = `
+[
+  "00000000-0000-4000-8000-000000000002",
+  null,
+]
+`;
+
+exports[`scenarios: m-r mcpServers.getIcon: the uploaded picture, null without one 1`] = `
+[
+  {
+    "contentType": "image/png",
+    "data": "cGljdHVyZQ==",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r mcpServers.list: by name under collation, ties by id 1`] = `
+[
+  {
+    "authMode": "org",
+    "clientId": null,
+    "context": "Docs search",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "enabled": false,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": "sealed key",
+    "iconType": "image/png",
+    "iconUrl": "https://atlas.example.test/logo.png",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "atlas",
+    "oauth": null,
+    "orgAuthHeader": "x-api-key",
+    "orgAuthKind": "header",
+    "scopes": null,
+    "slug": "server-2",
+    "transport": "streamable_http",
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "url": "https://mcp2.example.test/mcp",
+  },
+  {
+    "authMode": "oauth",
+    "clientId": null,
+    "context": "",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "atlas b",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": null,
+    "slug": "server-3",
+    "transport": "streamable_http",
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "url": "https://mcp3.example.test/mcp",
+  },
+  {
+    "authMode": "oauth",
+    "clientId": null,
+    "context": "",
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "atlas b",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": null,
+    "slug": "server-4",
+    "transport": "streamable_http",
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "url": "https://mcp4.example.test/mcp",
+  },
+  {
+    "authMode": "none",
+    "clientId": "cid",
+    "context": "",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "enabled": true,
+    "encryptedClientSecret": "sealed",
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "linear",
+    "oauth": {
+      "issuer": "https://issuer.test",
+      "scopes": [
+        "a",
+      ],
+    },
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": "read write",
+    "slug": "server-1",
+    "transport": "streamable_http",
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "url": "https://mcp1.example.test/mcp",
+  },
+]
+`;
+
+exports[`scenarios: m-r mcpServers.list: empty 1`] = `[]`;
+
+exports[`scenarios: m-r mcpServers.listToolLists: own lists by server id 1`] = `
+[
+  [
+    {
+      "fetchedAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "serverId": "00000000-0000-4000-8000-000000000001",
+      "tools": [],
+    },
+    {
+      "fetchedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "serverId": "00000000-0000-4000-8000-000000000003",
+      "tools": [
+        {
+          "name": "search",
+          "readOnly": true,
+        },
+      ],
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r mcpServers.saveToolList: inserts and replaces 1`] = `
+{
+  "lists": [
+    [
+      "00000000-0000-4000-8000-000000000001",
+      [],
+    ],
+    [
+      "00000000-0000-4000-8000-000000000002",
+      [
+        {
+          "name": "new",
+        },
+      ],
+    ],
+    [
+      "00000000-0000-4000-8000-000000000003",
+      [
+        {
+          "name": "replaced",
+        },
+      ],
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: m-r mcpServers.setIcon: stores, replaces and removes the picture, and says so on the server 1`] = `
+{
+  "removed": {
+    "authMode": "org",
+    "clientId": null,
+    "context": "Docs search",
+    "enabled": false,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": "sealed key",
+    "iconType": null,
+    "iconUrl": "https://atlas.example.test/logo.png",
+    "name": "atlas",
+    "oauth": null,
+    "orgAuthHeader": "x-api-key",
+    "orgAuthKind": "header",
+    "scopes": null,
+    "slug": "server-2",
+    "transport": "streamable_http",
+    "url": "https://mcp2.example.test/mcp",
+  },
+  "removedIcon": null,
+  "replaced": "image/webp",
+  "stored": {
+    "authMode": "none",
+    "clientId": "cid",
+    "context": "",
+    "enabled": true,
+    "encryptedClientSecret": "sealed",
+    "encryptedOrgCredential": null,
+    "iconType": "image/svg+xml",
+    "iconUrl": null,
+    "name": "linear",
+    "oauth": {
+      "issuer": "https://issuer.test",
+      "scopes": [
+        "a",
+      ],
+    },
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": "read write",
+    "slug": "server-1",
+    "transport": "streamable_http",
+    "url": "https://mcp1.example.test/mcp",
+  },
+  "storedIcon": {
+    "contentType": "image/svg+xml",
+    "data": "PHN2Zy8+",
+  },
+  "unknown": null,
+}
+`;
+
+exports[`scenarios: m-r mcpServers.update: patches given fields, clears to null, unknown id is null 1`] = `
+[
+  {
+    "authMode": "none",
+    "clientId": "cid",
+    "context": "",
+    "enabled": false,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "name": "linear 2",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": "read write",
+    "slug": "server-1",
+    "transport": "streamable_http",
+    "url": "https://mcp1.example.test/mcp",
+  },
+  {
+    "authMode": "org",
+    "clientId": null,
+    "context": "Docs search",
+    "enabled": false,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": "sealed key",
+    "iconType": "image/png",
+    "iconUrl": "https://atlas.example.test/logo.png",
+    "name": "atlas",
+    "oauth": {
+      "issuer": "x",
+    },
+    "orgAuthHeader": "x-api-key",
+    "orgAuthKind": "header",
+    "scopes": "s",
+    "slug": "server-2",
+    "transport": "streamable_http",
+    "url": "https://mcp2.example.test/mcp",
+  },
+  {
+    "authMode": "oauth",
+    "clientId": null,
+    "context": "",
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": null,
+    "iconUrl": null,
+    "name": "atlas b",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": null,
+    "slug": "server-3",
+    "transport": "streamable_http",
+    "url": "https://mcp3.example.test/mcp",
+  },
+  {
+    "authMode": "org",
+    "clientId": null,
+    "context": "",
+    "enabled": true,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": "sealed token",
+    "iconType": null,
+    "iconUrl": "https://b.example.test/mark.svg",
+    "name": "atlas b",
+    "oauth": null,
+    "orgAuthHeader": null,
+    "orgAuthKind": "bearer",
+    "scopes": null,
+    "slug": "server-4",
+    "transport": "streamable_http",
+    "url": "https://mcp4.example.test/mcp",
+  },
+  {
+    "authMode": "org",
+    "clientId": null,
+    "context": "Docs search",
+    "enabled": false,
+    "encryptedClientSecret": null,
+    "encryptedOrgCredential": null,
+    "iconType": "image/png",
+    "iconUrl": null,
+    "name": "atlas",
+    "oauth": {
+      "issuer": "x",
+    },
+    "orgAuthHeader": null,
+    "orgAuthKind": null,
+    "scopes": "s",
+    "slug": "server-2",
+    "transport": "streamable_http",
+    "url": "https://mcp2.example.test/mcp",
+  },
+  null,
+  [
+    "atlas",
+    "atlas b",
+    "atlas b",
+    "linear 2",
+  ],
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.connectionPermissions: enabled instances only, by instance id 1`] = `
+[
+  [
+    [
+      "channels.read",
+      "messages.read",
+    ],
+    [],
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.create: defaults filled; a taken name refused with 23505 1`] = `
+{
+  "row": {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://new.test",
+    "caPem": null,
+    "createdAt": null,
+    "enabled": true,
+    "environment": "staging",
+    "id": null,
+    "name": "new",
+    "settings": {},
+    "tlsVerify": true,
+    "updatedAt": null,
+  },
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: m-r mirthInstances.delete: takes its connections with it 1`] = `
+[
+  1,
+  0,
+  null,
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.deleteConnection: own row only, counted 1`] = `
+[
+  1,
+  0,
+  {
+    "encryptedCredentials": "sealed-1-bob",
+    "permissions": [
+      "channels.read",
+    ],
+    "username": "bob-mirth",
+  },
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.get: by id, null when missing 1`] = `
+[
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://mirth3.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": false,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "dev old",
+    "settings": {
+      "a": 1,
+    },
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.getConnection: own connection, null otherwise 1`] = `
+[
+  {
+    "encryptedCredentials": "sealed-1-ann",
+    "permissions": [
+      "channels.read",
+      "messages.read",
+    ],
+    "username": "ann-mirth",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.list: every instance by name 1`] = `
+[
+  {
+    "allowInsecureHttp": true,
+    "baseUrl": "https://mirth2.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "enabled": true,
+    "environment": "dev",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "dev",
+    "settings": {},
+    "tlsVerify": false,
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://mirth3.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "enabled": false,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "dev old",
+    "settings": {
+      "a": 1,
+    },
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://mirth1.test:8443",
+    "caPem": "-----BEGIN CERTIFICATE-----",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "enabled": true,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "prod",
+    "settings": {},
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "allowInsecureHttp": false,
+    "baseUrl": "https://mirth4.test:8443",
+    "caPem": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "enabled": true,
+    "environment": "prod",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "test",
+    "settings": {},
+    "tlsVerify": true,
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.listWithConnection: enabled instances by name, this person’s connection only 1`] = `
+[
+  [
+    {
+      "connection": {
+        "encryptedCredentials": "sealed-2-ann",
+        "permissions": [],
+        "username": "ann-mirth",
+      },
+      "instance": {
+        "allowInsecureHttp": true,
+        "baseUrl": "https://mirth2.test:8443",
+        "caPem": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+        "enabled": true,
+        "environment": "dev",
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "dev",
+        "settings": {},
+        "tlsVerify": false,
+        "updatedAt": {
+          "$date": "2026-01-01T00:02:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": {
+        "encryptedCredentials": "sealed-1-ann",
+        "permissions": [
+          "channels.read",
+          "messages.read",
+        ],
+        "username": "ann-mirth",
+      },
+      "instance": {
+        "allowInsecureHttp": false,
+        "baseUrl": "https://mirth1.test:8443",
+        "caPem": "-----BEGIN CERTIFICATE-----",
+        "createdAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+        "enabled": true,
+        "environment": "prod",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "prod",
+        "settings": {},
+        "tlsVerify": true,
+        "updatedAt": {
+          "$date": "2026-01-01T00:01:00.000Z",
+        },
+      },
+    },
+    {
+      "connection": null,
+      "instance": {
+        "allowInsecureHttp": false,
+        "baseUrl": "https://mirth4.test:8443",
+        "caPem": null,
+        "createdAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+        "enabled": true,
+        "environment": "prod",
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "test",
+        "settings": {},
+        "tlsVerify": true,
+        "updatedAt": {
+          "$date": "2026-01-01T00:04:00.000Z",
+        },
+      },
+    },
+  ],
+  [
+    [
+      "dev",
+      null,
+    ],
+    [
+      "prod",
+      [
+        "channels.read",
+      ],
+    ],
+    [
+      "test",
+      null,
+    ],
+  ],
+  3,
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.update: keeps an unstated CA, clears a null one, refuses a taken name 1`] = `
+{
+  "counts": [
+    1,
+    1,
+    0,
+  ],
+  "rows": [
+    [
+      "dev",
+      null,
+      "dev",
+    ],
+    [
+      "dev old",
+      null,
+      "prod",
+    ],
+    [
+      "new",
+      null,
+      "staging",
+    ],
+    [
+      "prod 2",
+      "-----BEGIN CERTIFICATE-----",
+      "staging",
+    ],
+  ],
+  "taken": "23505",
+}
+`;
+
+exports[`scenarios: m-r mirthInstances.updateConnectionPermissions: own row only, counted 1`] = `
+[
+  1,
+  0,
+  {
+    "encryptedCredentials": "sealed-2-ann",
+    "permissions": [
+      "x",
+    ],
+    "username": "ann-mirth",
+  },
+]
+`;
+
+exports[`scenarios: m-r mirthInstances.upsertConnection: inserts, replaces 1`] = `
+{
+  "bob": {
+    "encryptedCredentials": "sealed-1-bob",
+    "permissions": [
+      "channels.read",
+    ],
+    "username": "bob-mirth",
+  },
+  "four": {
+    "encryptedCredentials": "sealed-x",
+    "permissions": [
+      "a",
+      "b",
+    ],
+    "username": "u",
+  },
+  "one": {
+    "encryptedCredentials": "sealed-x",
+    "permissions": [],
+    "username": "u",
+  },
+}
+`;
+
+exports[`scenarios: m-r notifications.countUnread: per person 1`] = `
+[
+  5,
+  1,
+  0,
+]
+`;
+
+exports[`scenarios: m-r notifications.delete: by id or all, own rows only 1`] = `
+[
+  1,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+  ],
+  5,
+  [
+    "00000000-0000-4000-8000-000000000007",
+  ],
+]
+`;
+
+exports[`scenarios: m-r notifications.deleteChatPresenceBefore: strictly older rows go 1`] = `
+[
+  1,
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r notifications.deletePushSubscription: own endpoint only 1`] = `
+[
+  0,
+  1,
+  [
+    {
+      "auth": "a2",
+      "endpoint": "https://push.test/ann-2",
+      "p256dh": "p2",
+    },
+    {
+      "auth": "a0",
+      "endpoint": "https://push.test/ann-0",
+      "p256dh": "p0",
+    },
+  ],
+  [
+    {
+      "auth": "ab",
+      "endpoint": "https://push.test/bob-1",
+      "p256dh": "pb",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r notifications.deletePushSubscriptionByEndpoint: whoever holds it; an unknown endpoint deletes nothing 1`] = `
+[
+  1,
+  0,
+  [],
+]
+`;
+
+exports[`scenarios: m-r notifications.find: own row only; another person or an unknown id reads null 1`] = `
+[
+  {
+    "agentId": null,
+    "agentName": null,
+    "category": null,
+    "connector": "jira",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "entity": null,
+    "headline": "at 1",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "kind": "agent_run",
+    "meta": {
+      "counts": {
+        "done": 1,
+      },
+    },
+    "readAt": null,
+    "refUrl": null,
+    "runId": null,
+    "subject": "ann",
+    "tool": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r notifications.insert: given time and read state 1`] = `
+{
+  "rows": [
+    {
+      "agentId": null,
+      "agentName": "Bot",
+      "category": "jira",
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "entity": "ABC-1",
+      "headline": "made",
+      "id": "00000000-0000-4000-8000-000000000009",
+      "kind": "act",
+      "meta": {
+        "a": [
+          1,
+        ],
+      },
+      "readAt": null,
+      "refUrl": "https://example.test/ABC-1",
+      "runId": null,
+      "subject": "ann",
+      "tool": "create_issue",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: m-r notifications.insert: with the step that acted 1`] = `
+[
+  {
+    "agentId": null,
+    "agentName": "Bot",
+    "category": "mail",
+    "connector": "outlook",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "entity": null,
+    "headline": "sent",
+    "id": "00000000-0000-4000-8000-000000000041",
+    "kind": "act",
+    "meta": null,
+    "readAt": null,
+    "refUrl": null,
+    "runId": null,
+    "subject": "ann",
+    "tool": "outlook_send_mail",
+  },
+]
+`;
+
+exports[`scenarios: m-r notifications.list: newest first, ties by id, bounded and filtered 1`] = `
+[
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 5",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 3",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 2",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "agent_run",
+      "meta": {
+        "counts": {
+          "done": 1,
+        },
+      },
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+  ],
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 5",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+  ],
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 5",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+  ],
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 2",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "agent_run",
+      "meta": {
+        "counts": {
+          "done": 1,
+        },
+      },
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+  ],
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 5",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 3",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "agent_run",
+      "meta": {
+        "counts": {
+          "done": 1,
+        },
+      },
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r notifications.listPushSubscriptions: oldest first, ties by endpoint, per person 1`] = `
+[
+  [
+    {
+      "auth": "a1",
+      "endpoint": "https://push.test/ann-1",
+      "p256dh": "p1",
+    },
+    {
+      "auth": "a2",
+      "endpoint": "https://push.test/ann-2",
+      "p256dh": "p2",
+    },
+    {
+      "auth": "a0",
+      "endpoint": "https://push.test/ann-0",
+      "p256dh": "p0",
+    },
+  ],
+  [
+    {
+      "auth": "ab",
+      "endpoint": "https://push.test/bob-1",
+      "p256dh": "pb",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r notifications.mark: read and unread, counting only changes, own rows only 1`] = `
+{
+  "bob": 1,
+  "counts": [
+    1,
+    0,
+    1,
+    1,
+  ],
+  "unread": [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+}
+`;
+
+exports[`scenarios: m-r notifications.markReadByRef: own unread rows of the kind and ref only; a repeat changes nothing 1`] = `
+{
+  "again": 0,
+  "ann": [
+    "ask 5",
+    "ask 3",
+    "ask 2",
+  ],
+  "bob": [
+    "ask 4",
+  ],
+  "first": 1,
+}
+`;
+
+exports[`scenarios: m-r notifications.pingChatPresence: inserts, then moves the one row forward 1`] = `
+[
+  true,
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r notifications.pruneBefore: oldest first across people, bounded, ties by id; read or not 1`] = `
+[
+  4,
+  [
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000006",
+  ],
+  1,
+  [
+    "00000000-0000-4000-8000-000000000004",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000007",
+  ],
+  0,
+]
+`;
+
+exports[`scenarios: m-r notifications.savePushSubscription: insert, then a repeat endpoint re-points the row in place 1`] = `
+{
+  "ann": [
+    [
+      "https://push.test/ann-1",
+      "p1",
+      "a1",
+    ],
+    [
+      "https://push.test/ann-2",
+      "p2",
+      "a2",
+    ],
+    [
+      "https://push.test/bob-1",
+      "p-moved",
+      "a-moved",
+    ],
+    [
+      "https://push.test/ann-0",
+      "p0",
+      "a0",
+    ],
+    [
+      "https://push.test/new",
+      "p-new",
+      "a-new",
+    ],
+  ],
+  "bob": [],
+}
+`;
+
+exports[`scenarios: m-r notifications.setHeadline: one row re-headlined, still unread; others and unknown ids untouched 1`] = `
+[
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 5",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 4",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 3 ×4",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 2",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 1",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "agent_run",
+      "meta": {
+        "counts": {
+          "done": 1,
+        },
+      },
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "ann",
+      "tool": null,
+    },
+  ],
+  [
+    {
+      "agentId": null,
+      "agentName": null,
+      "category": null,
+      "connector": "jira",
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "entity": null,
+      "headline": "at 6",
+      "id": "00000000-0000-4000-8000-000000000007",
+      "kind": "agent_run",
+      "meta": null,
+      "readAt": null,
+      "refUrl": null,
+      "runId": null,
+      "subject": "bob",
+      "tool": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r notifications.wasWatchingChat: strictly after the cutoff, own row only 1`] = `
+[
+  true,
+  false,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.createRequest: readable after 1`] = `
+{
+  "read": {
+    "clientCreatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "clientId": "cli-a",
+    "clientName": "Desktop client",
+    "codeChallenge": "c",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000007",
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "scope": "openid profile email",
+    "sessionId": "00000000-0000-4000-8000-000000000050",
+    "state": "s",
+    "subject": "ann",
+  },
+}
+`;
+
+exports[`scenarios: m-r oauthConsents.deleteAuthorizationCode: once; gone after, other codes kept 1`] = `
+[
+  1,
+  0,
+  null,
+  "c2",
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.getAuthorizationCode: by code, expired or not; unknown is null 1`] = `
+[
+  {
+    "clientId": "cli-a",
+    "code": "c1",
+    "codeChallenge": null,
+    "codeChallengeMethod": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "replayedAt": null,
+    "roles": [
+      "renkei-user",
+    ],
+    "scope": null,
+    "subject": "ann",
+    "usedAt": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.getClient: by client id 1`] = `
+[
+  {
+    "clientId": "cli-a",
+    "clientName": "Desktop client",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "redirectUris": [
+      "http://127.0.0.1:3000/cb",
+    ],
+  },
+  {
+    "clientId": "cli-b",
+    "clientName": null,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "redirectUris": [],
+  },
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.getClientCredentials: the digest by client id; unknown client is null 1`] = `
+[
+  {
+    "clientId": "cli-a",
+    "secretHash": "h",
+  },
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.getRequest: with the client name and registration; unknown ids 1`] = `
+[
+  {
+    "clientCreatedAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "clientId": "cli-a",
+    "clientName": "Desktop client",
+    "codeChallenge": "challenge",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "scope": "openid",
+    "sessionId": "00000000-0000-4000-8000-000000000050",
+    "state": "state-1",
+    "subject": "ann",
+  },
+  {
+    "clientCreatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "clientId": "cli-b",
+    "clientName": null,
+    "codeChallenge": "challenge",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000002",
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "scope": null,
+    "sessionId": "00000000-0000-4000-8000-000000000050",
+    "state": "state-2",
+    "subject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.insertAuthorizationCode: stored, then readable by its code 1`] = `
+{
+  "clientId": "cli-a",
+  "code": "code_1",
+  "codeChallenge": "c",
+  "codeChallengeMethod": "S256",
+  "expiresAt": {
+    "$date": "2026-01-01T01:00:00.000Z",
+  },
+  "redirectUri": "http://127.0.0.1:3000/cb",
+  "replayedAt": null,
+  "roles": [
+    "renkei-user",
+  ],
+  "scope": "openid",
+  "subject": "ann",
+  "usedAt": null,
+}
+`;
+
+exports[`scenarios: m-r oauthConsents.markAuthorizationCodeReplayed: stamps a spent code; an unknown code is false 1`] = `
+[
+  true,
+  false,
+  {
+    "clientId": "cli-a",
+    "code": "c1",
+    "codeChallenge": "x",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "replayedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "roles": [
+      "renkei-user",
+    ],
+    "scope": "openid",
+    "subject": "ann",
+    "usedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.registerClient: readable after with the default timestamps left out 1`] = `
+{
+  "credentials": {
+    "clientId": "client_new",
+    "secretHash": "digest",
+  },
+  "read": {
+    "clientId": "client_new",
+    "clientName": "Fresh",
+    "redirectUris": [
+      "http://127.0.0.1:9/cb",
+    ],
+  },
+}
+`;
+
+exports[`scenarios: m-r oauthConsents.registerClient: registers a client readable by id 1`] = `
+{
+  "created": {
+    "clientId": "client_new",
+    "clientName": "New tool",
+    "redirectUris": [
+      "http://127.0.0.1:4000/cb",
+      "https://tool.test/cb",
+    ],
+  },
+  "existing": {
+    "clientId": "cli-a",
+    "clientName": "Desktop client",
+    "redirectUris": [
+      "http://127.0.0.1:3000/cb",
+    ],
+  },
+  "unnamed": {
+    "clientId": "client_unnamed",
+    "clientName": null,
+    "redirectUris": [
+      "http://127.0.0.1:4000/cb",
+      "https://tool.test/cb",
+    ],
+  },
+}
+`;
+
+exports[`scenarios: m-r oauthConsents.sweepExpired: strictly before now 1`] = `
+[
+  1,
+  null,
+  "00000000-0000-4000-8000-000000000003",
+  0,
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.takeAuthorizationCode: returned once and kept, marked used; a second take finds nothing, other codes kept 1`] = `
+[
+  {
+    "clientId": "cli-a",
+    "code": "c1",
+    "codeChallenge": "x",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "replayedAt": null,
+    "roles": [
+      "renkei-user",
+    ],
+    "scope": "openid",
+    "subject": "ann",
+    "usedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+  null,
+  {
+    "clientId": "cli-a",
+    "code": "c1",
+    "codeChallenge": "x",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "replayedAt": null,
+    "roles": [
+      "renkei-user",
+    ],
+    "scope": "openid",
+    "subject": "ann",
+    "usedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  {
+    "clientId": "cli-a",
+    "code": "c2",
+    "codeChallenge": "x",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "replayedAt": null,
+    "roles": [
+      "renkei-user",
+    ],
+    "scope": "openid",
+    "subject": "ann",
+    "usedAt": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r oauthConsents.takeRequest: spent on the first answer 1`] = `
+[
+  {
+    "clientId": "cli-a",
+    "codeChallenge": "challenge",
+    "codeChallengeMethod": "S256",
+    "expiresAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000001",
+    "redirectUri": "http://127.0.0.1:3000/cb",
+    "scope": "openid",
+    "sessionId": "00000000-0000-4000-8000-000000000050",
+    "state": "state-1",
+    "subject": "ann",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r oauthTokens.deleteAccessToken: one digest, once 1`] = `
+[
+  1,
+  0,
+  null,
+  "a2",
+]
+`;
+
+exports[`scenarios: m-r oauthTokens.findAccessToken: by digest and application only 1`] = `
+[
+  {
+    "agentId": null,
+    "application": "jira",
+    "clientId": "cli-a",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [
+      "renkei-user",
+    ],
+    "sandboxScope": null,
+    "scope": "openid",
+    "subject": "ann",
+    "tokenHash": "a1",
+    "toolNames": null,
+  },
+  null,
+  {
+    "agentId": null,
+    "application": "agent",
+    "clientId": "cli-a",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [
+      "renkei-user",
+    ],
+    "sandboxScope": null,
+    "scope": "openid",
+    "subject": "ann",
+    "tokenHash": "a2",
+    "toolNames": null,
+  },
+  {
+    "agentId": null,
+    "application": "jira",
+    "clientId": "cli-a",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [
+      "renkei-user",
+    ],
+    "sandboxScope": null,
+    "scope": "openid",
+    "subject": "bob",
+    "tokenHash": "a3",
+    "toolNames": [
+      "x",
+    ],
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r oauthTokens.insertAccessToken: readable after 1`] = `
+{
+  "read": {
+    "agentId": null,
+    "application": "widget",
+    "clientId": "cli-a",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "fresh",
+    "toolNames": null,
+  },
+}
+`;
+
+exports[`scenarios: m-r oauthTokens.insertRefreshToken: a fresh family that rotates 1`] = `
+{
+  "first": {
+    "outcome": "rotated",
+    "roles": [
+      "r",
+    ],
+    "scope": null,
+    "subject": "ann",
+  },
+  "replay": "reused",
+}
+`;
+
+exports[`scenarios: m-r oauthTokens.revokeClientTokens: every token of that client and subject goes; other clients and subjects stay 1`] = `
+[
+  null,
+  null,
+  "a3",
+  "a4",
+  "not_found",
+  "rotated",
+]
+`;
+
+exports[`scenarios: m-r oauthTokens.rotateRefreshToken: reuse revokes the family and the jira tokens of that client 1`] = `
+[
+  {
+    "familyId": "00000000-0000-4000-8000-000000000101",
+    "outcome": "reused",
+    "subject": "ann",
+  },
+  "not_found",
+  null,
+  "a2",
+  "a4",
+  "rotated",
+]
+`;
+
+exports[`scenarios: m-r oauthTokens.rotateRefreshToken: rotation takes the newest live session roles; a session-less subject keeps its own 1`] = `
+{
+  "bob": {
+    "outcome": "rotated",
+    "roles": [
+      "frozen",
+    ],
+    "scope": "openid",
+    "subject": "bob",
+  },
+  "replay": "reused",
+  "rotated": {
+    "outcome": "rotated",
+    "roles": [
+      "newest",
+    ],
+    "scope": "openid",
+    "subject": "ann",
+  },
+  "successor": {
+    "outcome": "rotated",
+    "roles": [
+      "newest",
+    ],
+    "scope": "openid",
+    "subject": "ann",
+  },
+  "token": {
+    "agentId": null,
+    "application": "jira",
+    "clientId": "cli-a",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:20:00.000Z",
+    },
+    "roles": [
+      "newest",
+    ],
+    "sandboxScope": null,
+    "scope": "openid",
+    "subject": "ann",
+    "tokenHash": "a-next",
+    "toolNames": null,
+  },
+}
+`;
+
+exports[`scenarios: m-r oauthTokens.rotateRefreshToken: unknown, wrong client and expired (the family goes) 1`] = `
+[
+  {
+    "outcome": "not_found",
+  },
+  {
+    "outcome": "client_mismatch",
+  },
+  {
+    "familyId": "00000000-0000-4000-8000-000000000102",
+    "outcome": "expired",
+  },
+  "not_found",
+]
+`;
+
+exports[`scenarios: m-r oauthTokens.rotateRefreshToken: with no live session the frozen operator role is dropped, the rest kept 1`] = `
+[
+  {
+    "outcome": "rotated",
+    "roles": [
+      "renkei-user",
+    ],
+    "scope": "openid",
+    "subject": "dan",
+  },
+  [
+    "renkei-user",
+  ],
+]
+`;
+
+exports[`scenarios: m-r oidcConfig.createIfAbsent: first write wins 1`] = `
+[
+  true,
+  false,
+  {
+    "clientId": "renkei-2",
+    "clientSecret": "sealed-2",
+    "groupsClaim": null,
+    "issuer": "https://other.example.test",
+    "operatorIdpValue": null,
+    "roleClaim": "roles",
+    "userIdpValue": "users",
+  },
+]
+`;
+
+exports[`scenarios: m-r oidcConfig.get: nothing configured 1`] = `null`;
+
+exports[`scenarios: m-r oidcConfig.get: the configured row 1`] = `
+{
+  "clientId": "renkei",
+  "clientSecret": "sealed-1",
+  "groupsClaim": "groups",
+  "issuer": "https://idp.example.test",
+  "operatorIdpValue": "ops",
+  "roleClaim": "roles",
+  "userIdpValue": null,
+}
+`;
+
+exports[`scenarios: m-r oidcConfig.getRoleMapping: exact, case-sensitive role names 1`] = `
+[
+  "renkei-operator",
+  "renkei-user",
+  null,
+]
+`;
+
+exports[`scenarios: m-r oidcConfig.save: inserts, then replaces fields; an undefined role claim keeps the stored one 1`] = `
+[
+  {
+    "clientId": "renkei-2",
+    "clientSecret": "sealed-2",
+    "groupsClaim": null,
+    "issuer": "https://other.example.test",
+    "operatorIdpValue": null,
+    "roleClaim": null,
+    "userIdpValue": "users",
+  },
+  {
+    "clientId": "renkei-2",
+    "clientSecret": "sealed-2",
+    "groupsClaim": null,
+    "issuer": "https://x.example.test",
+    "operatorIdpValue": null,
+    "roleClaim": "roles",
+    "userIdpValue": "users",
+  },
+  {
+    "clientId": "renkei-2",
+    "clientSecret": "sealed-3",
+    "groupsClaim": null,
+    "issuer": "https://other.example.test",
+    "operatorIdpValue": null,
+    "roleClaim": "roles",
+    "userIdpValue": "users",
+  },
+]
+`;
+
+exports[`scenarios: m-r oidcConfig.setRoleMapping: adds a role, replaces an existing one 1`] = `
+[
+  "renkei-user",
+  "renkei-user",
+]
+`;
+
+exports[`scenarios: m-r oidcConfig.updateClaims: nothing to update 1`] = `false`;
+
+exports[`scenarios: m-r oidcConfig.updateClaims: replaces the mapping only; false with no row 1`] = `
+[
+  true,
+  {
+    "clientId": "renkei",
+    "clientSecret": "sealed-1",
+    "groupsClaim": "grp",
+    "issuer": "https://idp.example.test",
+    "operatorIdpValue": "operators",
+    "roleClaim": null,
+    "userIdpValue": "users",
+  },
+]
+`;
+
+exports[`scenarios: m-r orgAccess.firstGrantOf: first by provider, and a stranger 1`] = `
+[
+  "Ann A",
+  null,
+]
+`;
+
+exports[`scenarios: m-r orgAccess.grantsForAccounts: every provider’s grant of these accounts; none asked 1`] = `
+[
+  [
+    [
+      "atlassian",
+      "acct-1",
+      "ann",
+    ],
+    [
+      "atlassian-jsm",
+      "acct-1",
+      "ann",
+    ],
+    [
+      "zoom",
+      "acct-3",
+      null,
+    ],
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r orgAccess.listContentWatches: by provider then id, defaults filled 1`] = `
+[
+  {
+    "enabled": false,
+    "provider": "atlassian",
+    "scopeKey": "ENG",
+    "scopeLabel": null,
+    "scopeType": "space",
+    "syncStatus": "idle",
+  },
+  {
+    "enabled": true,
+    "provider": "atlassian",
+    "scopeKey": "OPS",
+    "scopeLabel": null,
+    "scopeType": "project",
+    "syncStatus": "idle",
+  },
+  {
+    "enabled": true,
+    "provider": "microsoft",
+    "scopeKey": "d1",
+    "scopeLabel": "Shared",
+    "scopeType": "drive",
+    "syncStatus": "idle",
+  },
+]
+`;
+
+exports[`scenarios: m-r orgAccess.listGrants: by provider then account, ownerless included 1`] = `
+[
+  {
+    "accountId": "acct-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "displayName": "Ann A",
+    "expiresAt": {
+      "$date": "2026-06-01T00:00:00.000Z",
+    },
+    "metadata": {
+      "cloudId": "c1",
+    },
+    "provider": "atlassian",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-9",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "displayName": "Bob",
+    "expiresAt": {
+      "$date": "2026-06-01T00:00:00.000Z",
+    },
+    "metadata": {
+      "cloudId": "c1",
+      "siteUrl": "https://x.atlassian.net",
+    },
+    "provider": "atlassian",
+    "subject": "bob",
+  },
+  {
+    "accountId": "acct-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "displayName": "Ann J",
+    "expiresAt": {
+      "$date": "2026-06-01T00:00:00.000Z",
+    },
+    "metadata": {},
+    "provider": "atlassian-jsm",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-2",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "displayName": "Ann M",
+    "expiresAt": {
+      "$date": "2026-06-01T00:00:00.000Z",
+    },
+    "metadata": {},
+    "provider": "microsoft",
+    "subject": "ann",
+  },
+  {
+    "accountId": "acct-3",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "displayName": "Legacy",
+    "expiresAt": {
+      "$date": "2026-06-01T00:00:00.000Z",
+    },
+    "metadata": {},
+    "provider": "zoom",
+    "subject": null,
+  },
+]
+`;
+
+exports[`scenarios: m-r orgAccess.listGrants: none 1`] = `[]`;
+
+exports[`scenarios: m-r orgAccess.listGrantsOfProviders: only the asked providers; none asked 1`] = `
+[
+  [
+    [
+      "atlassian",
+      "acct-1",
+      {
+        "cloudId": "c1",
+      },
+    ],
+    [
+      "atlassian",
+      "acct-9",
+      {
+        "cloudId": "c1",
+        "siteUrl": "https://x.atlassian.net",
+      },
+    ],
+    [
+      "atlassian-jsm",
+      "acct-1",
+      {},
+    ],
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r orgAccess.listKeyHolders: by subject, mode defaulted 1`] = `
+[
+  {
+    "mode": "managed",
+    "subject": "ann",
+  },
+  {
+    "mode": "held",
+    "subject": "zed",
+  },
+]
+`;
+
+exports[`scenarios: m-r orgAccess.revokeGrant: the grant and its owner’s tokens go; a miss and an ownerless grant 1`] = `
+{
+  "again": null,
+  "ann": {
+    "accessTokens": 0,
+    "refreshTokens": 0,
+    "sessions": 0,
+  },
+  "bob": {
+    "accessTokens": 1,
+    "refreshTokens": 0,
+    "sessions": 0,
+  },
+  "left": [
+    [
+      "atlassian",
+      "acct-9",
+    ],
+    [
+      "atlassian-jsm",
+      "acct-1",
+    ],
+    [
+      "microsoft",
+      "acct-2",
+    ],
+  ],
+  "legacy": null,
+  "revoked": {
+    "accountId": "acct-1",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "displayName": "Ann A",
+    "expiresAt": {
+      "$date": "2026-06-01T00:00:00.000Z",
+    },
+    "metadata": {
+      "cloudId": "c1",
+    },
+    "provider": "atlassian",
+    "subject": "ann",
+  },
+}
+`;
+
+exports[`scenarios: m-r pendingSignins.create: optional fields default to null 1`] = `
+{
+  "bare": {
+    "codeVerifier": null,
+    "connectorKey": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:13:00.000Z",
+    },
+    "nonce": "nonce-4",
+    "provider": null,
+    "scopes": null,
+    "state": "state-bare",
+    "subject": null,
+  },
+  "created": {
+    "codeVerifier": null,
+    "connectorKey": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:12:00.000Z",
+    },
+    "nonce": "nonce-3",
+    "provider": "github",
+    "scopes": "repo",
+    "state": "state-new",
+    "subject": "bob",
+  },
+  "untouched": {
+    "codeVerifier": "verifier",
+    "connectorKey": "org-a",
+    "expiresAt": {
+      "$date": "2026-01-01T00:11:00.000Z",
+    },
+    "nonce": "nonce-2",
+    "provider": "salesforce",
+    "scopes": "read write",
+    "state": "state-connect",
+    "subject": "ann",
+  },
+}
+`;
+
+exports[`scenarios: m-r pendingSignins.deleteByState: spends one state, leaves the other; a second spend removes nothing 1`] = `
+[
+  1,
+  0,
+  0,
+  null,
+  "nonce-1",
+]
+`;
+
+exports[`scenarios: m-r pendingSignins.findByState: a sign-in, a connect, and an unknown state 1`] = `
+[
+  {
+    "codeVerifier": null,
+    "connectorKey": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "nonce": "nonce-1",
+    "provider": null,
+    "scopes": null,
+    "state": "state-sign-in",
+    "subject": null,
+  },
+  {
+    "codeVerifier": "verifier",
+    "connectorKey": "org-a",
+    "expiresAt": {
+      "$date": "2026-01-01T00:11:00.000Z",
+    },
+    "nonce": "nonce-2",
+    "provider": "salesforce",
+    "scopes": "read write",
+    "state": "state-connect",
+    "subject": "ann",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r personalAccount.grantScopes: own grants of the asked providers, ordered 1`] = `
+[
+  [
+    {
+      "grantedScopes": null,
+      "provider": "microsoft",
+      "providerAccountId": "m-1",
+    },
+    {
+      "grantedScopes": [
+        "Mail.Send",
+      ],
+      "provider": "microsoft",
+      "providerAccountId": "m-2",
+    },
+    {
+      "grantedScopes": [
+        "spark:messages_write",
+      ],
+      "provider": "webex-user",
+      "providerAccountId": "w-1",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r personalAccount.ownedAgentNames: by name under collation 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "alpha",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "beta",
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "beta 2",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r personalAccount.providerAccountId: the lowest own account id, or null 1`] = `
+[
+  "a-3",
+  "a-1",
+  null,
+]
+`;
+
+exports[`scenarios: m-r phiAccess.list: newest first, ties by id descending; by subject, before and limit 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [
+    {
+      "action": "read",
+      "agentId": null,
+      "channelId": "ch",
+      "connector": "mirth",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "documentId": null,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "instanceId": null,
+      "messageId": "5",
+      "pathHash": null,
+      "runId": null,
+      "subject": "ann",
+      "toolName": "mirth_get_message",
+    },
+    {
+      "action": "read",
+      "agentId": null,
+      "channelId": "ch",
+      "connector": "mirth",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "documentId": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "instanceId": null,
+      "messageId": "4",
+      "pathHash": null,
+      "runId": null,
+      "subject": "ann",
+      "toolName": "mirth_get_message",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r phiAccess.record: appended and listed, with the generated id and time left out 1`] = `
+{
+  "rows": [
+    {
+      "action": "download",
+      "agentId": null,
+      "channelId": null,
+      "connector": "fileshare",
+      "documentId": null,
+      "instanceId": "00000000-0000-4000-8000-000000000009",
+      "messageId": null,
+      "pathHash": "abababababababababababababababababababababababababababababababab",
+      "runId": null,
+      "subject": "cy",
+      "toolName": "fileshare_read_file",
+    },
+  ],
+}
+`;
+
+exports[`scenarios: m-r platformSettings.get: stored JSON as it is; a missing key reads null 1`] = `
+[
+  {
+    "value": {
+      "encryptedPrivateKey": "enc",
+      "publicKey": "pub",
+    },
+  },
+  {
+    "value": false,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r platformSettings.insertIfAbsent: writes once; the first value stays 1`] = `
+[
+  true,
+  false,
+  false,
+  {
+    "value": {
+      "a": 1,
+    },
+  },
+  {
+    "value": {
+      "encryptedPrivateKey": "enc",
+      "publicKey": "pub",
+    },
+  },
+]
+`;
+
+exports[`scenarios: m-r platformSettings.update: replaces a stored value; a missing key changes nothing 1`] = `
+[
+  1,
+  0,
+  {
+    "value": {
+      "encryptedPrivateKey": "v2",
+      "publicKey": "pub",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.create: read back 1`] = `
+[
+  "ann",
+  "New",
+  null,
+  "any",
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.create: with a code scope 1`] = `"code"`;
+
+exports[`scenarios: m-r promptLibraries.createPrompt: after the last position, library bumped 1`] = `
+{
+  "prompts": [
+    [
+      "p3",
+      1,
+      "ann",
+    ],
+    [
+      "p2",
+      1,
+      "ann",
+    ],
+    [
+      "p1",
+      2,
+      "ann",
+    ],
+    [
+      "t",
+      3,
+      "bob",
+    ],
+    [
+      "t2",
+      4,
+      "ann",
+    ],
+  ],
+  "touched": {
+    "description": null,
+    "name": "Mine",
+    "scope": "any",
+    "touched": true,
+  },
+  "untouched": {
+    "description": null,
+    "name": "Bob",
+    "scope": "any",
+    "touched": false,
+  },
+}
+`;
+
+exports[`scenarios: m-r promptLibraries.delete: owner only; prompts go with it 1`] = `
+[
+  false,
+  true,
+  null,
+  [],
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.deletePrompt: within its library only 1`] = `
+[
+  false,
+  true,
+  [
+    "00000000-0000-4000-8000-000000000453",
+    "00000000-0000-4000-8000-000000000452",
+  ],
+  {
+    "description": null,
+    "name": "Mine",
+    "scope": "any",
+    "touched": true,
+  },
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.get: found and missing 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "description": "d",
+    "id": "00000000-0000-4000-8000-000000000402",
+    "name": "Two",
+    "ownerSubject": "ann",
+    "scope": "code",
+    "updatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.listByIds: known ids only 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000403",
+    "00000000-0000-4000-8000-000000000401",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.listOwned: newest first with id ties 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000401",
+    "00000000-0000-4000-8000-000000000402",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.listPrompts: position, then age 1`] = `
+[
+  [
+    {
+      "body": "body 3",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "createdBySubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000453",
+      "libraryId": "00000000-0000-4000-8000-000000000401",
+      "position": 1,
+      "title": "p3",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "updatedBySubject": "ann",
+    },
+    {
+      "body": "body 2",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "createdBySubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000452",
+      "libraryId": "00000000-0000-4000-8000-000000000401",
+      "position": 1,
+      "title": "p2",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "updatedBySubject": "ann",
+    },
+    {
+      "body": "body 1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "createdBySubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000451",
+      "libraryId": "00000000-0000-4000-8000-000000000401",
+      "position": 2,
+      "title": "p1",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "updatedBySubject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.listPromptsIn: by library then position 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000452",
+    "00000000-0000-4000-8000-000000000453",
+    "00000000-0000-4000-8000-000000000451",
+    "00000000-0000-4000-8000-000000000455",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.update: fields and missing 1`] = `
+[
+  true,
+  true,
+  true,
+  false,
+  {
+    "description": "now",
+    "name": "Renamed",
+    "scope": "code",
+    "touched": true,
+  },
+  {
+    "description": null,
+    "name": "Two",
+    "scope": "code",
+    "touched": true,
+  },
+]
+`;
+
+exports[`scenarios: m-r promptLibraries.updatePrompt: within its library only; library bumped 1`] = `
+{
+  "bob": {
+    "description": null,
+    "name": "Bob",
+    "scope": "any",
+    "touched": false,
+  },
+  "library": {
+    "description": null,
+    "name": "Mine",
+    "scope": "any",
+    "touched": true,
+  },
+  "prompts": [
+    [
+      "00000000-0000-4000-8000-000000000451",
+      "yes",
+      "new",
+      0,
+      "bob",
+    ],
+    [
+      "00000000-0000-4000-8000-000000000453",
+      "p3",
+      "body 3",
+      1,
+      "ann",
+    ],
+    [
+      "00000000-0000-4000-8000-000000000452",
+      "p2",
+      "body 2",
+      1,
+      "ann",
+    ],
+  ],
+  "results": [
+    false,
+    true,
+  ],
+}
+`;
+
+exports[`scenarios: m-r providerGrants.acquireRefreshLock: one holder at a time, per grant 1`] = `
+[
+  true,
+  false,
+  true,
+  {
+    "$date": "2026-01-01T00:00:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: m-r providerGrants.delete: one grant; the others stay 1`] = `
+[
+  1,
+  0,
+  [
+    "b2",
+  ],
+]
+`;
+
+exports[`scenarios: m-r providerGrants.deleteForProvider: everyone’s grants on that provider, exactly 1`] = `
+[
+  2,
+  0,
+  [
+    "atlassian",
+    "atlassian",
+    "mcp:00000000-0000-4000-8000-000000000001",
+    "mcpx",
+    "zoom",
+  ],
+]
+`;
+
+exports[`scenarios: m-r providerGrants.deleteIfStale: only a still-stale grant goes; a fresh one and an unknown one stay 1`] = `
+[
+  1,
+  0,
+  0,
+  [
+    {
+      "accountId": "old-2",
+      "provider": "atlassian",
+    },
+    {
+      "accountId": "old-3",
+      "provider": "microsoft",
+    },
+  ],
+  "fresh",
+]
+`;
+
+exports[`scenarios: m-r providerGrants.disconnectWithMcpTokens: one person on one provider, with all their MCP tokens 1`] = `
+[
+  {
+    "accessTokens": 2,
+    "grants": 2,
+    "refreshTokens": 1,
+  },
+  {
+    "accessTokens": 0,
+    "grants": 0,
+    "refreshTokens": 0,
+  },
+  [
+    "zoom",
+  ],
+  [
+    "atlassian",
+  ],
+  {
+    "accessTokens": 1,
+    "grants": 1,
+    "refreshTokens": 0,
+  },
+]
+`;
+
+exports[`scenarios: m-r providerGrants.find: by provider and account, whoever holds it 1`] = `
+[
+  {
+    "accountId": "ms1",
+    "displayName": "microsoft ms1",
+    "grantedScopes": null,
+    "metadata": {
+      "indexing": {
+        "mail": false,
+      },
+      "tenant": "t",
+    },
+    "provider": "microsoft",
+    "requestedScopes": [],
+    "subject": "ann",
+  },
+  {
+    "accountId": "ms2",
+    "displayName": "microsoft ms2",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "microsoft",
+    "requestedScopes": [],
+    "subject": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.findByAccount: by account id on any provider, the first provider by name when shared 1`] = `
+[
+  {
+    "accountId": "shared",
+    "displayName": "atlassian shared",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "atlassian",
+    "requestedScopes": [],
+    "subject": "bob",
+  },
+  {
+    "accountId": "solo",
+    "displayName": "microsoft solo",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "microsoft",
+    "requestedScopes": [],
+    "subject": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.findByHolderEmail: the holder's grant on that provider, first by account id; others and unknown emails miss 1`] = `
+[
+  {
+    "accountId": "w2",
+    "displayName": "webex-user w2",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "webex-user",
+    "requestedScopes": [],
+    "subject": "ann",
+  },
+  {
+    "accountId": "w5",
+    "displayName": "webex-user w5",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "webex-user",
+    "requestedScopes": [],
+    "subject": "bob",
+  },
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.findByMetadataText: exact match on one provider, first by account id; misses and other keys 1`] = `
+[
+  {
+    "accountId": "z2",
+    "displayName": "zoom z2",
+    "grantedScopes": null,
+    "metadata": {
+      "email": "host@x.test",
+    },
+    "provider": "zoom",
+    "requestedScopes": [],
+    "subject": "bob",
+  },
+  {
+    "accountId": "z3",
+    "displayName": "zoom z3",
+    "grantedScopes": null,
+    "metadata": {
+      "email": "Host@x.test",
+    },
+    "provider": "zoom",
+    "requestedScopes": [],
+    "subject": "carol",
+  },
+  null,
+  {
+    "accountId": "w1",
+    "displayName": "webex w1",
+    "grantedScopes": null,
+    "metadata": {
+      "email": "solo@x.test",
+    },
+    "provider": "webex",
+    "requestedScopes": [],
+    "subject": "erin",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.findRefreshLock: the lock time, or null 1`] = `
+[
+  {
+    "$date": "2026-01-01T00:05:00.000Z",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.findSealed: tokens as stored; another provider or account reads null 1`] = `
+[
+  {
+    "accountId": "z1",
+    "clientId": "client",
+    "displayName": "zoom z1",
+    "encryptedAccessToken": "sealed-a",
+    "encryptedRefreshToken": "sealed-r",
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "grantedScopes": [
+      "a",
+    ],
+    "metadata": {
+      "allSpaces": true,
+    },
+    "provider": "zoom",
+    "requestedScopes": [
+      "a",
+      "b",
+    ],
+    "subject": "ann",
+  },
+  {
+    "accountId": "ms2",
+    "clientId": "client",
+    "displayName": "microsoft ms2",
+    "encryptedAccessToken": "sealed-a",
+    "encryptedRefreshToken": "sealed-r",
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "microsoft",
+    "requestedScopes": [],
+    "subject": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.latestOf: newest update first, ties by provider then account, optionally one person 1`] = `
+[
+  "j2",
+  "a-tie",
+  "j1",
+  {
+    "accountId": "j1",
+    "displayName": "atlassian-jsm j1",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "atlassian-jsm",
+    "requestedScopes": [],
+    "subject": "ann",
+  },
+  {
+    "accountId": "x1",
+    "displayName": "atlassian-admin x1",
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "atlassian-admin",
+    "requestedScopes": [],
+    "subject": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.listForSubject: own grants by provider then account, filtered by provider or prefix 1`] = `
+[
+  [
+    {
+      "accountId": "a1",
+      "displayName": "atlassian a1",
+      "grantedScopes": null,
+      "metadata": {},
+      "provider": "atlassian",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+    {
+      "accountId": "b2",
+      "displayName": "atlassian b2",
+      "grantedScopes": null,
+      "metadata": {},
+      "provider": "atlassian",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+    {
+      "accountId": "m1",
+      "displayName": "mcp:00000000-0000-4000-8000-000000000001 m1",
+      "grantedScopes": null,
+      "metadata": {},
+      "provider": "mcp:00000000-0000-4000-8000-000000000001",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+    {
+      "accountId": "m2",
+      "displayName": "mcpx m2",
+      "grantedScopes": null,
+      "metadata": {},
+      "provider": "mcpx",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+    {
+      "accountId": "ms1",
+      "displayName": "microsoft ms1",
+      "grantedScopes": null,
+      "metadata": {
+        "indexing": {
+          "mail": false,
+        },
+        "tenant": "t",
+      },
+      "provider": "microsoft",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+    {
+      "accountId": "z1",
+      "displayName": "zoom z1",
+      "grantedScopes": [
+        "a",
+      ],
+      "metadata": {
+        "allSpaces": true,
+      },
+      "provider": "zoom",
+      "requestedScopes": [
+        "a",
+        "b",
+      ],
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "accountId": "ms1",
+      "displayName": "microsoft ms1",
+      "grantedScopes": null,
+      "metadata": {
+        "indexing": {
+          "mail": false,
+        },
+        "tenant": "t",
+      },
+      "provider": "microsoft",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+  ],
+  [
+    "mcp:00000000-0000-4000-8000-000000000001",
+  ],
+  0,
+  [],
+]
+`;
+
+exports[`scenarios: m-r providerGrants.listStaleExpired: expired past the horizon, any provider, by provider then account; limited 1`] = `
+[
+  [
+    {
+      "accountId": "old-1",
+      "provider": "atlassian",
+    },
+    {
+      "accountId": "old-2",
+      "provider": "atlassian",
+    },
+    {
+      "accountId": "old-3",
+      "provider": "microsoft",
+    },
+  ],
+  [
+    {
+      "accountId": "old-1",
+      "provider": "atlassian",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r providerGrants.listWithMetadata: one provider, metadata equal/missing, by account or newest first; limited; none 1`] = `
+[
+  [
+    {
+      "accountId": "w-a",
+      "displayName": "webex w-a",
+      "grantedScopes": null,
+      "metadata": {
+        "allSpaces": true,
+      },
+      "provider": "webex",
+      "requestedScopes": [],
+      "subject": "bob",
+    },
+    {
+      "accountId": "w-b",
+      "displayName": "webex w-b",
+      "grantedScopes": null,
+      "metadata": {
+        "allSpaces": "true",
+        "windowsBackfilledAt": "x",
+      },
+      "provider": "webex",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+    {
+      "accountId": "w-c",
+      "displayName": "webex w-c",
+      "grantedScopes": null,
+      "metadata": {
+        "allSpaces": "true",
+        "windowsBackfilledAt": null,
+      },
+      "provider": "webex",
+      "requestedScopes": [],
+      "subject": "carol",
+    },
+    {
+      "accountId": "w-d",
+      "displayName": "webex w-d",
+      "grantedScopes": null,
+      "metadata": {
+        "allSpaces": false,
+      },
+      "provider": "webex",
+      "requestedScopes": [],
+      "subject": "dan",
+    },
+    {
+      "accountId": "w-e",
+      "displayName": "webex w-e",
+      "grantedScopes": null,
+      "metadata": {
+        "other": 1,
+      },
+      "provider": "webex",
+      "requestedScopes": [],
+      "subject": null,
+    },
+  ],
+  [
+    "w-a",
+    "w-b",
+    "w-c",
+  ],
+  [
+    "w-a",
+    "w-c",
+  ],
+  [
+    "w-a",
+    "w-c",
+    "w-b",
+  ],
+  [
+    "w-a",
+  ],
+  [
+    "w-a",
+    "w-b",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r providerGrants.mergeMetadata: merges keys over the stored object, one row only 1`] = `
+[
+  1,
+  0,
+  [
+    {
+      "accountId": "ms1",
+      "displayName": "microsoft ms1",
+      "grantedScopes": null,
+      "metadata": {
+        "extra": [
+          1,
+        ],
+        "indexing": {
+          "mail": true,
+        },
+        "tenant": "t",
+      },
+      "provider": "microsoft",
+      "requestedScopes": [],
+      "subject": "ann",
+    },
+  ],
+  [
+    {
+      "accountId": "z1",
+      "displayName": "zoom z1",
+      "grantedScopes": [
+        "a",
+      ],
+      "metadata": {
+        "allSpaces": true,
+      },
+      "provider": "zoom",
+      "requestedScopes": [
+        "a",
+        "b",
+      ],
+      "subject": "ann",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r providerGrants.mergeMetadata: touch: false merges the keys but leaves updated_at (latestOf order unchanged) 1`] = `
+[
+  1,
+  {
+    "accountId": "a-old",
+    "displayName": "atlassian a-old",
+    "grantedScopes": null,
+    "metadata": {
+      "checkedAt": "x",
+    },
+    "provider": "atlassian",
+    "requestedScopes": [],
+    "subject": "ann",
+  },
+  "a-tie",
+]
+`;
+
+exports[`scenarios: m-r providerGrants.releaseRefreshLock: released, then free to take again 1`] = `
+[
+  null,
+  {
+    "$date": "2026-01-01T00:05:00.000Z",
+  },
+  true,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.updateSealedTokens: scopes kept when left out, replaced when given, cleared by null; a missing grant changes nothing 1`] = `
+[
+  1,
+  {
+    "accountId": "z1",
+    "clientId": "client",
+    "displayName": "zoom z1",
+    "encryptedAccessToken": "a2",
+    "encryptedRefreshToken": "r2",
+    "expiresAt": {
+      "$date": "2026-03-01T00:00:00.000Z",
+    },
+    "grantedScopes": [
+      "a",
+    ],
+    "metadata": {
+      "allSpaces": true,
+    },
+    "provider": "zoom",
+    "requestedScopes": [
+      "a",
+      "b",
+    ],
+    "subject": "ann",
+  },
+  1,
+  {
+    "accountId": "a1",
+    "clientId": "client",
+    "displayName": "atlassian a1",
+    "encryptedAccessToken": "a3",
+    "encryptedRefreshToken": "r3",
+    "expiresAt": {
+      "$date": "2026-03-01T00:00:00.000Z",
+    },
+    "grantedScopes": [
+      "read",
+    ],
+    "metadata": {},
+    "provider": "atlassian",
+    "requestedScopes": [],
+    "subject": "ann",
+  },
+  1,
+  {
+    "accountId": "a1",
+    "clientId": "client",
+    "displayName": "atlassian a1",
+    "encryptedAccessToken": "a4",
+    "encryptedRefreshToken": "r4",
+    "expiresAt": {
+      "$date": "2026-03-01T00:00:00.000Z",
+    },
+    "grantedScopes": null,
+    "metadata": {},
+    "provider": "atlassian",
+    "requestedScopes": [],
+    "subject": "ann",
+  },
+  0,
+]
+`;
+
+exports[`scenarios: m-r providerGrants.upsertSealed: insert, reconnect replacing or keeping the refresh token 1`] = `
+{
+  "first": {
+    "accountId": "n1",
+    "clientId": "client-n",
+    "displayName": "New",
+    "encryptedAccessToken": "acc-1",
+    "encryptedRefreshToken": "ref-1",
+    "expiresAt": {
+      "$date": "2026-02-01T00:00:00.000Z",
+    },
+    "grantedScopes": null,
+    "metadata": {
+      "site": "a",
+    },
+    "provider": "github",
+    "requestedScopes": [
+      "x",
+    ],
+    "subject": "ann",
+  },
+  "kept": {
+    "accountId": "n1",
+    "clientId": "client-n",
+    "displayName": "New",
+    "encryptedAccessToken": "acc-2",
+    "encryptedRefreshToken": "ref-1",
+    "expiresAt": {
+      "$date": "2026-02-01T00:00:00.000Z",
+    },
+    "grantedScopes": [
+      "x",
+    ],
+    "metadata": {
+      "site": "a",
+    },
+    "provider": "github",
+    "requestedScopes": [
+      "x",
+    ],
+    "subject": "bob",
+  },
+  "replaced": {
+    "accountId": "n1",
+    "clientId": "client-n",
+    "displayName": "New",
+    "encryptedAccessToken": "acc-3",
+    "encryptedRefreshToken": "ref-3",
+    "expiresAt": {
+      "$date": "2026-02-01T00:00:00.000Z",
+    },
+    "grantedScopes": null,
+    "metadata": {
+      "site": "a",
+    },
+    "provider": "github",
+    "requestedScopes": [
+      "x",
+    ],
+    "subject": "ann",
+  },
+}
+`;
+
+exports[`scenarios: m-r queues.claim: a lease that expired on its last allowed delivery is dead-lettered, freeing its key 1`] = `
+{
+  "claims": [
+    {
+      "attempts": 1,
+      "id": "00000000-0000-4000-8000-130000000142",
+      "payload": {
+        "n": 142,
+      },
+      "source": "agents:a",
+      "type": "msg",
+    },
+    {
+      "attempts": 3,
+      "id": "00000000-0000-4000-8000-130000000143",
+      "payload": {
+        "n": 143,
+      },
+      "source": "agents:b",
+      "type": "msg",
+    },
+    null,
+  ],
+  "dead": [
+    {
+      "attempts": 3,
+      "id": "00000000-0000-4000-8000-130000000141",
+      "lastError": "The consumer holding this message stopped responding: its lease expired on its last allowed delivery.",
+      "orderingKey": "agent:a",
+      "payload": {
+        "n": 141,
+      },
+      "source": "agents:a",
+      "type": "msg",
+    },
+  ],
+  "outsideSources": {
+    "attempts": 3,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 144,
+    },
+    "status": "processing",
+  },
+  "unbudgeted": {
+    "attempts": 4,
+    "id": "00000000-0000-4000-8000-130000000144",
+    "payload": {
+      "n": 144,
+    },
+    "source": "agents:c",
+    "type": "msg",
+  },
+}
+`;
+
+exports[`scenarios: m-r queues.claim: fair across sources: a key-blocked pick falls back, nothing due is null 1`] = `
+[
+  {
+    "attempts": 1,
+    "id": "00000000-0000-4000-8000-130000000053",
+    "payload": {
+      "n": 53,
+    },
+    "source": "agents:b",
+    "type": "msg",
+  },
+  null,
+  null,
+  {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 53,
+    },
+    "status": "processing",
+  },
+]
+`;
+
+exports[`scenarios: m-r queues.claim: oldest deliverable first: keys serial, leases honoured, ties by id, sources 1`] = `
+{
+  "after": {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 41,
+    },
+    "status": "processed",
+  },
+  "claims": [
+    {
+      "attempts": 3,
+      "id": "00000000-0000-4000-8000-130000000044",
+      "payload": {
+        "n": 44,
+      },
+      "source": "github",
+      "type": "msg",
+    },
+    null,
+    {
+      "attempts": 1,
+      "id": "00000000-0000-4000-8000-130000000041",
+      "payload": {
+        "n": 41,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    {
+      "attempts": 1,
+      "id": "00000000-0000-4000-8000-130000000048",
+      "payload": {
+        "n": 48,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    {
+      "attempts": 1,
+      "id": "00000000-0000-4000-8000-130000000049",
+      "payload": {
+        "n": 49,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    null,
+    {
+      "attempts": 1,
+      "id": "00000000-0000-4000-8000-130000000042",
+      "payload": {
+        "n": 42,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    null,
+  ],
+}
+`;
+
+exports[`scenarios: m-r queues.complete: processed or skipped, unlocked, payload blanked only when asked 1`] = `
+[
+  {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 61,
+    },
+    "status": "processed",
+  },
+  {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {},
+    "status": "skipped",
+  },
+  {
+    "attempts": 0,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "keep": "me",
+    },
+    "status": "pending",
+  },
+  {
+    "attempts": 1,
+    "id": "00000000-0000-4000-8000-130000000063",
+    "payload": {
+      "keep": "me",
+    },
+    "source": "webex",
+    "type": "msg",
+  },
+]
+`;
+
+exports[`scenarios: m-r queues.complete: with attempts, only the delivery still holding the lease is acked 1`] = `
+[
+  true,
+  false,
+  false,
+  false,
+  {
+    "attempts": 2,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 151,
+    },
+    "status": "processed",
+  },
+  {
+    "attempts": 3,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 152,
+    },
+    "status": "processing",
+  },
+  {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 153,
+    },
+    "status": "pending",
+  },
+]
+`;
+
+exports[`scenarios: m-r queues.deadLetter: the live row moves with its key and attempts, unblocking its key-mate 1`] = `
+{
+  "blocked": null,
+  "dead": [
+    {
+      "attempts": 5,
+      "id": "00000000-0000-4000-8000-130000000091",
+      "lastError": "gave up",
+      "orderingKey": "k",
+      "payload": {
+        "n": 91,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+  ],
+  "live": null,
+  "next": {
+    "attempts": 1,
+    "id": "00000000-0000-4000-8000-130000000092",
+    "payload": {
+      "n": 92,
+    },
+    "source": "webex",
+    "type": "msg",
+  },
+}
+`;
+
+exports[`scenarios: m-r queues.deadLetter: with attempts, a consumer that lost its lease cannot move the row or free its key 1`] = `
+[
+  false,
+  true,
+  {
+    "attempts": 3,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 181,
+    },
+    "status": "processing",
+  },
+  [
+    [
+      "00000000-0000-4000-8000-130000000183",
+      "gave up",
+    ],
+  ],
+  null,
+]
+`;
+
+exports[`scenarios: m-r queues.discardAgentRunJobs: the run's live rows skipped, its dead letters gone, other runs untouched 1`] = `
+[
+  {
+    "deadLetters": 1,
+    "skipped": 2,
+  },
+  {
+    "deadLetters": 0,
+    "skipped": 0,
+  },
+  {
+    "deadLetters": 0,
+    "skipped": 0,
+  },
+  [
+    {
+      "runId": "r2",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r queues.discardPending: pending rows matching every path, nested and top level 1`] = `
+[
+  1,
+  1,
+  0,
+  "refused",
+  [
+    {
+      "runId": "r",
+    },
+    {
+      "metadata": {
+        "project": "OPS",
+      },
+      "provider": "jira",
+    },
+    {
+      "metadata": {
+        "project": "ENG",
+      },
+      "provider": "confluence",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r queues.enqueue: plain and coalesced messages 1`] = `
+{
+  "agents": [
+    [
+      "run",
+      {
+        "runId": "x",
+      },
+      "agent:a",
+    ],
+  ],
+  "embedding": [
+    [
+      "reindex.batch",
+      {
+        "runId": "r",
+      },
+      "reindex/r",
+    ],
+    [
+      "reindex.batch",
+      {
+        "runId": "s",
+      },
+      "reindex/s",
+    ],
+  ],
+  "events": [
+    [
+      "push",
+      [
+        1,
+        2,
+      ],
+      null,
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: m-r queues.extendLease: renewed only while held at that attempt count; a renewed lease is not reclaimed 1`] = `
+[
+  true,
+  false,
+  false,
+  false,
+  {
+    "attempts": 2,
+    "dueNow": false,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 163,
+    },
+    "status": "pending",
+  },
+  {
+    "attempts": 4,
+    "id": "00000000-0000-4000-8000-130000000162",
+    "payload": {
+      "n": 162,
+    },
+    "source": "webex",
+    "type": "msg",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r queues.find: every column of one live message; unknown is null 1`] = `
+[
+  {
+    "attempts": 2,
+    "createdAt": {
+      "$date": "2026-01-01T00:07:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-130000000101",
+    "lastError": "once",
+    "lockedAt": null,
+    "orderingKey": "agent:a",
+    "payload": {
+      "n": 101,
+    },
+    "runAfter": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "source": "agents:a",
+    "status": "pending",
+    "type": "msg",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r queues.hasLiveAgentRunJob: pending or processing rows of the run only 1`] = `
+[
+  false,
+  true,
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r queues.listAgentDeadLetters: one agent’s dead letters, most recently dead first, ties by id descending 1`] = `
+[
+  [
+    {
+      "attempts": 5,
+      "batchId": "b-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "deadAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000212",
+      "lastError": "gave up",
+      "runId": null,
+      "type": "actions",
+    },
+    {
+      "attempts": 3,
+      "batchId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "deadAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000211",
+      "lastError": "key service unavailable",
+      "runId": "run-1",
+      "type": "run",
+    },
+    {
+      "attempts": 3,
+      "batchId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "deadAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000213",
+      "lastError": null,
+      "runId": "run-2",
+      "type": "run",
+    },
+  ],
+  [
+    {
+      "attempts": 5,
+      "batchId": "b-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "deadAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000212",
+      "lastError": "gave up",
+      "runId": null,
+      "type": "actions",
+    },
+    {
+      "attempts": 3,
+      "batchId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "deadAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000211",
+      "lastError": "key service unavailable",
+      "runId": "run-1",
+      "type": "run",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r queues.listAgentJobs: one agent’s pending and processing jobs, oldest first, ties by id, limited 1`] = `
+[
+  [
+    {
+      "attempts": 47,
+      "batchId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000201",
+      "lastError": "stuck",
+      "lockedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "runAfter": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "runId": "run-1",
+      "status": "processing",
+      "type": "run",
+    },
+    {
+      "attempts": 0,
+      "batchId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000202",
+      "lastError": null,
+      "lockedAt": null,
+      "runAfter": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "runId": "run-2",
+      "status": "pending",
+      "type": "run",
+    },
+    {
+      "attempts": 0,
+      "batchId": "b-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000203",
+      "lastError": null,
+      "lockedAt": null,
+      "runAfter": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "runId": null,
+      "status": "pending",
+      "type": "actions",
+    },
+  ],
+  [
+    {
+      "attempts": 47,
+      "batchId": null,
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000201",
+      "lastError": "stuck",
+      "lockedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "runAfter": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+      "runId": "run-1",
+      "status": "processing",
+      "type": "run",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r queues.listDeadLetters: most recently dead first, ties by id descending, limited, per queue 1`] = `
+[
+  [
+    {
+      "attempts": 5,
+      "deadAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000113",
+      "lastError": "boom 113",
+      "orderingKey": null,
+      "payload": {
+        "n": 113,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    {
+      "attempts": 5,
+      "deadAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000112",
+      "lastError": "boom 112",
+      "orderingKey": "k",
+      "payload": {
+        "n": 112,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    {
+      "attempts": 5,
+      "deadAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000111",
+      "lastError": "boom 111",
+      "orderingKey": null,
+      "payload": {
+        "n": 111,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    {
+      "attempts": 5,
+      "deadAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000114",
+      "lastError": "boom 114",
+      "orderingKey": null,
+      "payload": {
+        "n": 114,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+  ],
+  [
+    {
+      "attempts": 5,
+      "deadAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000113",
+      "lastError": "boom 113",
+      "orderingKey": null,
+      "payload": {
+        "n": 113,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+    {
+      "attempts": 5,
+      "deadAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-130000000112",
+      "lastError": "boom 112",
+      "orderingKey": "k",
+      "payload": {
+        "n": 112,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r queues.listPending: pending only, oldest first, ties by id 1`] = `
+[
+  [
+    {
+      "orderingKey": null,
+      "payload": {
+        "metadata": {
+          "project": "ENG",
+        },
+        "provider": "jira",
+      },
+      "source": "knowledge:jira",
+      "type": "ingest.object",
+    },
+    {
+      "orderingKey": "reindex/r",
+      "payload": {
+        "runId": "r",
+      },
+      "source": "knowledge:jira",
+      "type": "reindex.batch",
+    },
+    {
+      "orderingKey": null,
+      "payload": {
+        "metadata": {
+          "project": "OPS",
+        },
+        "provider": "jira",
+      },
+      "source": "knowledge:jira",
+      "type": "ingest.object",
+    },
+    {
+      "orderingKey": null,
+      "payload": {
+        "n": 7,
+        "provider": "sharepoint",
+        "scopeKey": "drive-1",
+      },
+      "source": "knowledge:jira",
+      "type": "ingest.document",
+    },
+    {
+      "orderingKey": null,
+      "payload": {
+        "metadata": {
+          "project": "ENG",
+        },
+        "provider": "confluence",
+      },
+      "source": "knowledge:jira",
+      "type": "ingest.object",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r queues.pruneDeadLetters: dead letters older than the cut go oldest first within the limit; newer and other tables stay 1`] = `
+[
+  1,
+  [
+    "00000000-0000-4000-8000-130000000053",
+    "00000000-0000-4000-8000-130000000051",
+  ],
+  1,
+  [
+    "00000000-0000-4000-8000-130000000053",
+  ],
+  0,
+  [
+    "00000000-0000-4000-8000-130000000054",
+  ],
+]
+`;
+
+exports[`scenarios: m-r queues.pruneSettled: settled rows before the cut go oldest first within the limit; live rows stay however old 1`] = `
+[
+  1,
+  [
+    "00000000-0000-4000-8000-130000000042",
+    "00000000-0000-4000-8000-130000000043",
+    "00000000-0000-4000-8000-130000000044",
+    "00000000-0000-4000-8000-130000000045",
+  ],
+  1,
+  [
+    "00000000-0000-4000-8000-130000000043",
+    "00000000-0000-4000-8000-130000000044",
+    "00000000-0000-4000-8000-130000000045",
+  ],
+  0,
+  "processed",
+]
+`;
+
+exports[`scenarios: m-r queues.purgeDeadLetters: gone for good; unknown and empty count nothing 1`] = `
+[
+  0,
+  1,
+  [
+    "00000000-0000-4000-8000-130000000132",
+  ],
+  [
+    "00000000-0000-4000-8000-130000000133",
+  ],
+]
+`;
+
+exports[`scenarios: m-r queues.release: back to pending uncounted, only while still held at that attempt count 1`] = `
+[
+  {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 71,
+    },
+    "status": "pending",
+  },
+  {
+    "attempts": 3,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 72,
+    },
+    "status": "processing",
+  },
+  {
+    "attempts": 1,
+    "dueNow": false,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 73,
+    },
+    "status": "pending",
+  },
+]
+`;
+
+exports[`scenarios: m-r queues.requeueDeadLetters: known ids move back pending with a fresh budget; unknown ones are skipped 1`] = `
+[
+  0,
+  1,
+  {
+    "attempts": 0,
+    "dueNow": true,
+    "lastError": null,
+    "locked": false,
+    "payload": {
+      "n": 121,
+    },
+    "status": "pending",
+  },
+  [
+    {
+      "orderingKey": "k",
+      "payload": {
+        "n": 121,
+      },
+      "source": "webex",
+      "type": "msg",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-130000000122",
+  ],
+  {
+    "attempts": 1,
+    "id": "00000000-0000-4000-8000-130000000121",
+    "payload": {
+      "n": 121,
+    },
+    "source": "webex",
+    "type": "msg",
+  },
+]
+`;
+
+exports[`scenarios: m-r queues.retry: pending again with the error, not due until the delay passes 1`] = `
+[
+  {
+    "attempts": 1,
+    "dueNow": false,
+    "lastError": "upstream 503",
+    "locked": false,
+    "payload": {
+      "n": 81,
+    },
+    "status": "pending",
+  },
+  {
+    "attempts": 1,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 82,
+    },
+    "status": "processing",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r queues.retry: with attempts, a consumer that lost its lease cannot put the row back to pending 1`] = `
+[
+  true,
+  false,
+  {
+    "attempts": 2,
+    "dueNow": false,
+    "lastError": "slow upstream",
+    "locked": false,
+    "payload": {
+      "n": 171,
+    },
+    "status": "pending",
+  },
+  {
+    "attempts": 3,
+    "dueNow": true,
+    "lastError": null,
+    "locked": true,
+    "payload": {
+      "n": 172,
+    },
+    "status": "processing",
+  },
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.activeGrantees: expired grantees left out 1`] = `
+[
+  [
+    "bob",
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.activeRole: unexpired only, per grantee and kind 1`] = `
+[
+  "viewer",
+  "editor",
+  null,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.countActive: per resource, unexpired, empty input 1`] = `
+[
+  [
+    {
+      "count": 1,
+      "resourceId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "count": 1,
+      "resourceId": "00000000-0000-4000-8000-000000000103",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.deleteForResource: every grant on the resource, of that kind only 1`] = `
+[
+  0,
+  2,
+  [],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:14:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeSubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000301",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-000000000206",
+      "resourceKind": "chat",
+      "role": "viewer",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.deleteForResources: every grant on the listed resources of that kind; an empty list deletes nothing 1`] = `
+[
+  3,
+  0,
+  0,
+  [],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:14:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeSubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000301",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-000000000206",
+      "resourceKind": "chat",
+      "role": "viewer",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.listForGrantee: unexpired, oldest first, of one kind 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:14:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeSubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000301",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-000000000206",
+      "resourceKind": "chat",
+      "role": "viewer",
+    },
+  ],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2099-01-01T00:00:00.000Z",
+      },
+      "granteeSubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000302",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-000000000103",
+      "resourceKind": "chat_project",
+      "role": "editor",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.listForOwner: expired included, newest first, with names; owner only 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "expiresAt": {
+        "$date": "2001-01-01T00:00:00.000Z",
+      },
+      "granteeEmail": null,
+      "granteeName": null,
+      "granteeSubject": "cat",
+      "id": "00000000-0000-4000-8000-000000000305",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-000000000101",
+      "resourceKind": "chat_project",
+      "role": "viewer",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeEmail": "bob@example.test",
+      "granteeName": null,
+      "granteeSubject": "bob",
+      "id": "00000000-0000-4000-8000-000000000303",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-000000000101",
+      "resourceKind": "chat_project",
+      "role": "viewer",
+    },
+  ],
+  [],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:14:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeEmail": "ann@example.test",
+      "granteeName": "Ann",
+      "granteeSubject": "ann",
+      "id": "00000000-0000-4000-8000-000000000301",
+      "ownerSubject": "bob",
+      "resourceId": "00000000-0000-4000-8000-000000000206",
+      "resourceKind": "chat",
+      "role": "viewer",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.ownerOf: per kind, missing ids 1`] = `
+[
+  "bob",
+  "ann",
+  "cat",
+  null,
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.pruneOrphans: grants naming a missing resource go, per kind 1`] = `
+[
+  4,
+  0,
+  [],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeSubject": "bob",
+      "id": "00000000-0000-4000-8000-000000000303",
+      "ownerSubject": "ann",
+      "resourceId": "00000000-0000-4000-8000-000000000101",
+      "resourceKind": "chat_project",
+      "role": "viewer",
+    },
+  ],
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "expiresAt": null,
+      "granteeSubject": "bob",
+      "id": "00000000-0000-4000-8000-000000000313",
+      "ownerSubject": "cat",
+      "resourceId": "00000000-0000-4000-8000-000000000401",
+      "resourceKind": "prompt_library",
+      "role": "viewer",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.removeGrantee: one grantee's grant, expired or not 1`] = `
+[
+  1,
+  0,
+  0,
+  [
+    "bob",
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.revoke: the owner's own grant only; returns the grantee 1`] = `
+[
+  null,
+  null,
+  "bob",
+  null,
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceGrants.upsert: insert, then refresh role and expiry in place 1`] = `
+{
+  "first": "editor",
+  "rows": [
+    [
+      "dan",
+      "editor",
+      {
+        "$date": "2001-01-01T00:00:00.000Z",
+      },
+    ],
+    [
+      "cat",
+      "viewer",
+      null,
+    ],
+    [
+      "bob",
+      "viewer",
+      null,
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: m-r resourceKeys.delete: the key and its wrappings go; nothing to delete is zero 1`] = `
+[
+  1,
+  null,
+  [],
+  0,
+  [
+    {
+      "holder": "bob",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000002",
+      "wrappedKey": "w-2-user-bob",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.deleteWrappings: the holder's wrappings of the kinds asked; others stay 1`] = `
+[
+  1,
+  0,
+  0,
+  [
+    {
+      "holder": "ann",
+      "holderKind": "automation",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-automation-ann",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "public",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-public-bob",
+    },
+    {
+      "holder": "00000000-0000-4000-8000-130000000003",
+      "holderKind": "resource",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-resource-00000000-0000-4000-8000-130000000003",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.find: by kind and resource; another kind or a keyless resource is null 1`] = `
+[
+  "00000000-0000-4000-8000-130000000001",
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.findMany: only resources with a key, by resource id; empty in, empty out 1`] = `
+[
+  [
+    {
+      "id": "00000000-0000-4000-8000-130000000001",
+      "resourceId": "00000000-0000-4000-8000-130000000051",
+    },
+    {
+      "id": "00000000-0000-4000-8000-130000000002",
+      "resourceId": "00000000-0000-4000-8000-130000000061",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.findWithWrapping: the key with the holder's wrapping, without one, or no key 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-130000000001",
+    "wrappedKey": "w-1-user-ann",
+  },
+  {
+    "id": "00000000-0000-4000-8000-130000000001",
+    "wrappedKey": null,
+  },
+  {
+    "id": "00000000-0000-4000-8000-130000000001",
+    "wrappedKey": "w-1-public-bob",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.holders: oldest first, ties by kind then holder; a key without wrappings is empty 1`] = `
+[
+  [
+    {
+      "grantedBy": null,
+      "holder": "00000000-0000-4000-8000-130000000003",
+      "holderKind": "resource",
+      "kekVersion": 1,
+    },
+    {
+      "grantedBy": null,
+      "holder": "ann",
+      "holderKind": "automation",
+      "kekVersion": 2,
+    },
+    {
+      "grantedBy": null,
+      "holder": "ann",
+      "holderKind": "user",
+      "kekVersion": 2,
+    },
+    {
+      "grantedBy": "ann",
+      "holder": "bob",
+      "holderKind": "public",
+      "kekVersion": 3,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.holdsWrapping: the kinds asked only, the holder asked only 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.insertIfAbsent: a fresh resource gets a row; an existing one answers null 1`] = `
+[
+  true,
+  true,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.insertWrappingIfAbsent: writes a new wrapping; an existing one stays as it was 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "holder": "ann",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000003",
+      "wrappedKey": "w-3-user-ann",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000003",
+      "wrappedKey": "new",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.pruneOrphans: keys of vanished resources go, with their wrappings; live ones stay 1`] = `
+[
+  4,
+  [
+    {
+      "id": "00000000-0000-4000-8000-130000000001",
+      "resourceId": "00000000-0000-4000-8000-130000000051",
+    },
+  ],
+  [
+    {
+      "id": "00000000-0000-4000-8000-130000000003",
+      "resourceId": "00000000-0000-4000-8000-130000000052",
+    },
+  ],
+  null,
+  null,
+  [],
+  0,
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.upsertWrapping: inserts, then replaces the wrapping, version and granter in place 1`] = `
+[
+  [
+    {
+      "holder": "ann",
+      "holderKind": "automation",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-automation-ann",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "public",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-public-bob",
+    },
+    {
+      "holder": "00000000-0000-4000-8000-130000000003",
+      "holderKind": "resource",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-resource-00000000-0000-4000-8000-130000000003",
+    },
+    {
+      "holder": "ann",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "rewrapped",
+    },
+    {
+      "holder": "cy",
+      "holderKind": "public",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000002",
+      "wrappedKey": "first",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000002",
+      "wrappedKey": "w-2-user-bob",
+    },
+  ],
+  [
+    {
+      "grantedBy": null,
+      "holder": "00000000-0000-4000-8000-130000000003",
+      "holderKind": "resource",
+      "kekVersion": 1,
+    },
+    {
+      "grantedBy": null,
+      "holder": "ann",
+      "holderKind": "automation",
+      "kekVersion": 2,
+    },
+    {
+      "grantedBy": null,
+      "holder": "ann",
+      "holderKind": "user",
+      "kekVersion": 9,
+    },
+    {
+      "grantedBy": "ann",
+      "holder": "bob",
+      "holderKind": "public",
+      "kekVersion": 3,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r resourceKeys.wrappings: every wrapping of the keys asked, by key, kind, holder 1`] = `
+[
+  [
+    {
+      "holder": "ann",
+      "holderKind": "automation",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-automation-ann",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "public",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-public-bob",
+    },
+    {
+      "holder": "00000000-0000-4000-8000-130000000003",
+      "holderKind": "resource",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-resource-00000000-0000-4000-8000-130000000003",
+    },
+    {
+      "holder": "ann",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000001",
+      "wrappedKey": "w-1-user-ann",
+    },
+    {
+      "holder": "bob",
+      "holderKind": "user",
+      "resourceKeyId": "00000000-0000-4000-8000-130000000002",
+      "wrappedKey": "w-2-user-bob",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r runTokens.delete: by digest only 1`] = `
+[
+  1,
+  0,
+  null,
+  {
+    "agentId": null,
+    "application": "widget",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "bob",
+    "tokenHash": "hash-b",
+    "toolNames": [
+      "jira_confirm",
+    ],
+  },
+]
+`;
+
+exports[`scenarios: m-r runTokens.ensureClient: creates once; an existing client is left alone 1`] = `
+{
+  "agentId": null,
+  "application": "agent",
+  "clientId": "agent-runner",
+  "connectorInstances": null,
+  "expiresAt": {
+    "$date": "2026-01-01T01:00:00.000Z",
+  },
+  "roles": [],
+  "sandboxScope": null,
+  "scope": null,
+  "subject": "ann",
+  "tokenHash": "hash-new",
+  "toolNames": [
+    "a",
+    "b",
+  ],
+}
+`;
+
+exports[`scenarios: m-r runTokens.find: as stored; an unknown digest reads null 1`] = `
+[
+  {
+    "agentId": null,
+    "application": "agent",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [
+      "renkei-user",
+    ],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-a",
+    "toolNames": null,
+  },
+  {
+    "agentId": null,
+    "application": "widget",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "bob",
+    "tokenHash": "hash-b",
+    "toolNames": [
+      "jira_confirm",
+    ],
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r runTokens.insert: with and without roles 1`] = `
+{
+  "plain": {
+    "agentId": null,
+    "application": "agent",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-new",
+    "toolNames": [
+      "a",
+      "b",
+    ],
+  },
+  "roles": {
+    "agentId": null,
+    "application": "agent",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [
+      "renkei-operator",
+    ],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-roles",
+    "toolNames": [
+      "a",
+      "b",
+    ],
+  },
+  "scoped": {
+    "agentId": null,
+    "application": "agent",
+    "clientId": "agent-runner",
+    "connectorInstances": null,
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": "chat:00000000-0000-4000-8000-0000000000c1",
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-scope",
+    "toolNames": [
+      "a",
+      "b",
+    ],
+  },
+  "servers": {
+    "agentId": null,
+    "application": "agent",
+    "clientId": "agent-runner",
+    "connectorInstances": [
+      "mirth:test",
+      "salesforce:uat",
+    ],
+    "expiresAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "roles": [],
+    "sandboxScope": null,
+    "scope": null,
+    "subject": "ann",
+    "tokenHash": "hash-servers",
+    "toolNames": [
+      "a",
+      "b",
+    ],
+  },
+}
+`;

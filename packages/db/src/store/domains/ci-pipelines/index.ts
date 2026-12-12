@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryCiPipelines } from './memory';
 import { postgresCiPipelines } from './postgres';
 
-export const ciPipelines = defineDomain({
-  postgres: postgresCiPipelines,
-  memory: memoryCiPipelines,
-});
+export const ciPipelines = defineDomain({ postgres: postgresCiPipelines });
 export type * from './types';

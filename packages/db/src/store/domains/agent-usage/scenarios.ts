@@ -5,9 +5,8 @@ const id = (n: number) => `00000000-0000-4000-8000-d${String(n).padStart(11, '0'
 const DAY_MS = 86_400_000;
 /**
  * Calendar buckets are relative to today, so these fixtures are too: one
- * instant taken when the module loads, and rows that many days before it.
- * (A run that straddles UTC midnight could see the two stores cut on
- * different days; the suite takes seconds.)
+ * instant taken when the module loads, and rows that many days before it
+ * (so the bucket scenarios are `relativeToNow`, held to no snapshot).
  */
 const NOW = Date.now();
 const daysAgo = (days: number, minutes = 0) => new Date(NOW - days * DAY_MS - minutes * 60_000);
@@ -115,6 +114,7 @@ const runLog = {
 export const agentUsageScenarios: Scenario<DataStore>[] = [
   {
     method: 'agentUsage.tokenBuckets',
+    relativeToNow: true,
     name: 'one agent, several summed, everyone, and none',
     fixture: ledger,
     run: async (store) => [
@@ -127,12 +127,14 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentUsage.tokenBucketsByAgent',
+    relativeToNow: true,
     name: 'every agent with ledger rows, by id; chat spend left out',
     fixture: ledger,
     run: async (store) => store.agentUsage.tokenBucketsByAgent(),
   },
   {
     method: 'agentUsage.tokenBucketsByModel',
+    relativeToNow: true,
     name: 'largest spend first, the unrecorded model as one row',
     fixture: ledger,
     run: async (store) => [
@@ -170,6 +172,7 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentUsage.usageSummaries',
+    relativeToNow: true,
     name: 'per agent by name, zero when idle; one owner or everyone',
     fixture: tools,
     run: async (store) => [
@@ -180,6 +183,7 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentUsage.tokenTrend',
+    relativeToNow: true,
     name: 'per day in the zone, from the window start',
     fixture: ledger,
     run: async (store) => [
@@ -212,6 +216,7 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentUsage.invocationCounts',
+    relativeToNow: true,
     name: "one agent's run buckets and the org's runs today",
     fixture: runLog,
     run: async (store) => [
@@ -221,6 +226,7 @@ export const agentUsageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentUsage.runLogBuckets',
+    relativeToNow: true,
     name: 'totals and per agent, failures apart',
     fixture: runLog,
     run: async (store) => store.agentUsage.runLogBuckets(),

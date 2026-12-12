@@ -1,8 +1,8 @@
 /**
- * An agent run, end to end on the in-memory app: the agent created through
+ * An agent run, end to end on the suite's app: the agent created through
  * the agent builder's own route (POST /api/agents), "Run now" pressed on
- * its overview, and the run carried out by the agents worker the memory
- * server runs in-process (lib/memory-workers.ts) — claimed the moment the
+ * its overview, and the run carried out by the agents worker the
+ * suite's server runs in-process (lib/embedded-workers.ts) — claimed the moment the
  * button enqueued it, its one model call answered by the stand-in model
  * (e2e/llm-stub.mjs) — until its page shows it finished, with the
  * summary the model gave.

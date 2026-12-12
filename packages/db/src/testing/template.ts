@@ -14,12 +14,27 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { Client } from 'pg';
 import { isMigrationFile } from '../migrations/migration-files';
 
-const PACKAGE_DIR = resolve(__dirname, '..', '..');
+/**
+ * packages/db, found from the working directory up: Jest runs from a
+ * package of the workspace and the browser suite from apps/web, under
+ * CommonJS and ES modules alike, where neither __dirname nor
+ * import.meta is there for both.
+ */
+function packageDir(): string {
+  for (let dir = resolve(process.cwd()); ; dir = dirname(dir)) {
+    const candidate = join(dir, 'packages', 'db');
+    if (existsSync(join(candidate, 'src', 'migrations'))) return candidate;
+    if (existsSync(join(dir, 'src', 'migrations', 'runner.ts'))) return dir;
+    if (dirname(dir) === dir) throw new Error('packages/db was not found above ' + process.cwd());
+  }
+}
+
+const PACKAGE_DIR = packageDir();
 const MIGRATIONS_DIR = join(PACKAGE_DIR, 'src', 'migrations');
 const LOCK_KEY = 0x72656e6b; // "renk": one template build at a time on the server
 
@@ -142,4 +157,23 @@ async function dropOldTemplates(admin: Client, keep: string): Promise<void> {
     await admin.query(`ALTER DATABASE ${datname} IS_TEMPLATE false`).catch(() => undefined);
     await admin.query(`DROP DATABASE IF EXISTS ${datname}`).catch(() => undefined);
   }
+}
+
+/**
+ * A database named `name`, made afresh from the template: dropped first if
+ * it exists, connections and all. For a long-lived server's database (the
+ * browser suite's, one per server: scripts/e2e-database.ts) rather than a
+ * test's own, which createTestDatabase makes and drops.
+ */
+export async function recreateFromTemplate(name: string): Promise<string> {
+  if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`not a database name for a test: ${name}`);
+  const template = await ensureTemplate();
+  const admin = await connectAdmin();
+  try {
+    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE ${name} TEMPLATE ${template} STRATEGY FILE_COPY`);
+  } finally {
+    await admin.end();
+  }
+  return databaseUrl(name);
 }

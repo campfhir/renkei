@@ -22,7 +22,7 @@
  *    ever on, a schedule's zone), the tool count and its limit, a refused
  *    save's issues — are app/(app)/agents/builder/agent-builder.model.test.ts
  *    and tool-picker.model.test.ts. Drafting itself is the agents worker's
- *    draft sweep, which the memory server does not run.
+ *    draft sweep, which the suite's server does not run.
  *  - What Save stores and reads back, and the 422/400/404 answers, are
  *    app/api/agents/route.test.ts.
  *  - The run timeline's wording (a batch's verdict, how a run finished,

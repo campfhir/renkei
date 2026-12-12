@@ -15,7 +15,7 @@
  * beside the review page for the button).
  *
  * The person connects Jira Administration through its real connect flow
- * (the in-memory app's fake OAuth, e2e/support/jira-admin.ts), and the
+ * (the suite's fake OAuth, e2e/support/jira-admin.ts), and the
  * proposal is their assistant's: a chat turn on the stand-in model calling
  * jira_admin_propose_automation_rule_state, which reads the rules on the
  * token.

@@ -140,73 +140,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The data store against a real, migrated Postgres. `pnpm test` above
-  # holds the memory store to itself (every repository method has a
-  # differential scenario, answered deterministically); this job runs each
-  # scenario against a freshly truncated contract database AND the memory
-  # store (seeded with the same rows, as Postgres stored them) and requires
-  # equal answers, and runs the older contract cases. Scenarios use values
-  # that sort alike under the database's collation and the memory store's
-  # plain string compare.
-  db-contract:
-    name: data store (postgres vs memory)
-    if: github.event_name != 'push'
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
-        env:
-          POSTGRES_USER: renkei
-          POSTGRES_PASSWORD: renkei
-          POSTGRES_DB: renkei
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U renkei -d renkei"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgres://renkei:renkei@localhost:5432/renkei
-      CONTRACT_DATABASE_URL: postgres://renkei:renkei@localhost:5432/renkei_contract
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Create the contract database
-        run: >-
-          psql "$DATABASE_URL" -c "CREATE DATABASE renkei_contract TEMPLATE template0
-          LOCALE_PROVIDER icu ICU_LOCALE 'en-US' LOCALE 'C.UTF-8'"
-
-      - name: Migrate
-        run: |
-          pnpm --filter @renkei/db migrate
-          DATABASE_URL="$CONTRACT_DATABASE_URL" pnpm --filter @renkei/db migrate
-
-      - name: Differential and contract
-        run: pnpm --filter @renkei/db test:contract
-
   # The browser suite (apps/web/playwright.config.ts): a production build of
-  # the web app on the in-memory data store (RENKEI_DATA_STORE=memory, no
-  # Postgres), its delegate and workers in-process, beside the sandbox, MCP and
-  # model stubs. Built once here with the suite's environment
-  # (apps/web/e2e/server-env.ts), then started (E2E_PREBUILT) by each of the
-  # three shards of the suite instead of building again.
+  # the web app, started once per Playwright worker on a database of its own
+  # (renkei_e2e_w<i> on the RAM-disk test Postgres, scripts/test-db.mjs), its
+  # delegate and workers in-process, beside the sandbox, MCP and model stubs.
+  # Built once here with the suite's environment (apps/web/e2e/server-env.ts),
+  # then started (E2E_PREBUILT) by each of the three shards of the suite
+  # instead of building again.
   #
   # Behaviour is gated by the unit tests in `checks` (a screen's rules live in
   # its *.model.ts, tested beside it: AGENTS.md, "UI models"); the whole
   # browser suite gates the pull request and the merge queue beside them.
   e2e-build:
-    name: e2e build (memory store)
+    name: e2e build
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
@@ -247,7 +193,7 @@ jobs:
   # three shards on the one build. (The @smoke tier, `pnpm --filter renkei
   # e2e:smoke`, stays a quick local run; CI runs it as part of the whole.)
   e2e-shard:
-    name: e2e shard ${{ matrix.shard }}/3 (memory store)
+    name: e2e shard ${{ matrix.shard }}/3
     needs: e2e-build
     runs-on: ubuntu-latest
     strategy:
@@ -307,7 +253,7 @@ jobs:
 
   # The one browser check to require: every shard passed (a skipped or
   # cancelled shard, or a failed build, fails it). Its name stays as branch
-  # protection knows it.
+  # protection knows it, from when the suite ran on the in-memory store.
   e2e-memory:
     name: e2e (memory store)
     needs: e2e-shard
@@ -456,7 +402,7 @@ jobs:
   # audit list).
   docker:
     name: docker (${{ matrix.image }})
-    needs: [checks, db-contract, e2e-memory, security, codeql, compose-secrets]
+    needs: [checks, e2e-memory, security, codeql, compose-secrets]
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     # The smoke start boots the image against a database at this build's

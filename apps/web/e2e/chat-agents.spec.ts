@@ -1,5 +1,5 @@
 /**
- * Agents in chat, end to end on the in-memory app: the person picks one
+ * Agents in chat, end to end on the suite's app: the person picks one
  * of their agents with `@` in a chat's composer, the message goes out
  * addressed to it (the turn request names the agent), the chat hands it
  * the task (`chat_ask_agent`, scripted on the stand-in model) without a

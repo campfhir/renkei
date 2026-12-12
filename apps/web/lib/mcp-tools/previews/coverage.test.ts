@@ -63,7 +63,6 @@ jest.mock('@renkei/db', () => ({
       ],
     },
   }),
-  memoryDataStoreRequested: () => false,
 }));
 
 jest.mock('@renkei/settings', () => ({

@@ -1,5 +1,5 @@
 /**
- * The app shell on the in-memory data store: signed-in chrome (the
+ * The app shell on the suite's own database: signed-in chrome (the
  * person's name from the identity spine, the unread badge from the
  * notification poll — a colleague shared an agent with them, through the
  * agent's own access route), moving between pages from the menu, the

@@ -18,7 +18,7 @@
  *
  * Power BI is the sandbox stub's stand-in (e2e/sandbox-stub.mjs,
  * handlePowerBi, reached through POWERBI_API_BASE_URL): one workspace, the
- * same for everyone. The connect flow is the in-memory app's fake OAuth.
+ * same for everyone. The connect flow is the suite's fake OAuth.
  * The Power BI registration is organization-wide and only this spec writes
  * it; it is switched on and left on, as every registration is.
  */

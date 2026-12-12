@@ -1,6 +1,5 @@
 /**
- * The window predicates and bucket keys, in SQL (the Postgres side) — the
- * memory side's equivalents are in ./zone.ts.
+ * The window predicates and bucket keys, in SQL.
  */
 
 import { sql, type RawBuilder } from 'kysely';

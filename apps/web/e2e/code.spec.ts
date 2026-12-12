@@ -29,7 +29,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { devices, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { signIn, type Person } from './support/person';
 import { toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
@@ -113,7 +113,7 @@ async function phonePage(browser: Browser, person: Person): Promise<Page> {
   const context = await browser.newContext({
     reducedMotion: 'reduce',
     ...devices['Pixel 7'],
-    baseURL: MEMORY_BASE_URL,
+    baseURL: APP_BASE_URL,
   });
   await signIn(context, person);
   return context.newPage();

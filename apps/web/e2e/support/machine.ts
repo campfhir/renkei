@@ -7,7 +7,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { MEMORY_BASE_URL } from '../constants';
+import { APP_BASE_URL } from '../constants';
 
 export interface MachineCall {
   id: string;
@@ -31,13 +31,13 @@ export async function connectMachine(
   projectId: string,
   machine: { label: string; root: string }
 ): Promise<ConnectedMachine> {
-  const cookies = await page.context().cookies(MEMORY_BASE_URL);
+  const cookies = await page.context().cookies(APP_BASE_URL);
   const headers = {
     'content-type': 'application/json',
     cookie: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; '),
   };
   const line = new AbortController();
-  const response = await fetch(`${MEMORY_BASE_URL}/api/code/local/projects/${projectId}/machine`, {
+  const response = await fetch(`${APP_BASE_URL}/api/code/local/projects/${projectId}/machine`, {
     method: 'POST',
     headers,
     body: JSON.stringify(machine),
@@ -89,7 +89,7 @@ export async function connectMachine(
     },
     answer: async (call, text, isError = false) =>
       (
-        await fetch(`${MEMORY_BASE_URL}/api/code/local/machines/${id}/calls/${call.id}`, {
+        await fetch(`${APP_BASE_URL}/api/code/local/machines/${id}/calls/${call.id}`, {
           method: 'POST',
           headers,
           body: JSON.stringify({ text, isError }),

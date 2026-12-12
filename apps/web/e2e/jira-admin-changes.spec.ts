@@ -6,7 +6,7 @@
  * this machine.
  *
  * The person connects Jira Administration through its real connect flow
- * (the in-memory app's fake OAuth, e2e/support/jira-admin.ts) and their
+ * (the suite's fake OAuth, e2e/support/jira-admin.ts) and their
  * assistant proposes: a chat turn on the stand-in model calling
  * jira_admin_propose_option_changes, which reads the field, its contexts
  * and their options from the stand-in Jira (its "Source" select list, with

@@ -1,5 +1,5 @@
 import type { Scenario } from '../../domain';
-import { toJson } from '../../memory/tables';
+import { toJson } from '../../rows';
 import type { DataStore } from '../../types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

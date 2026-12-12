@@ -8,7 +8,7 @@
  * the provider it belongs to.
  */
 
-import { getDataStore, memoryDataStoreRequested } from '@renkei/db';
+import { e2eDatabaseActive, getDataStore } from '@renkei/db';
 import { readConnectorConfigCached, type ConnectorConfig } from '@renkei/connector-config';
 import {
   getServer,
@@ -417,13 +417,13 @@ export function standInViolations(env: NodeJS.ProcessEnv = process.env): string[
 }
 
 /**
- * A stand-in's origin, honoured outside production — and on the in-memory
- * data store, which is never a deployment (nothing is persisted): the
- * browser suite runs a production build on it in CI, its delegate in
- * the web app's own process (apps/web/lib/memory-delegate.ts).
+ * A stand-in's origin, honoured outside production — and on the browser
+ * suite's own database (@renkei/db's e2eDatabaseActive), which is never a
+ * deployment's: the suite runs a production build in CI, its delegate in
+ * the web app's own process (apps/web/lib/embedded-delegate.ts).
  */
 function standInOrigin(provider: string): string | null {
-  if (process.env.NODE_ENV === 'production' && !memoryDataStoreRequested()) return null;
+  if (process.env.NODE_ENV === 'production' && !e2eDatabaseActive()) return null;
   const name = Object.prototype.hasOwnProperty.call(STAND_IN_ENV, provider)
     ? STAND_IN_ENV[provider]
     : null;

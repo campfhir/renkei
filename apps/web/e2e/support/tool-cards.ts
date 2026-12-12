@@ -1,7 +1,7 @@
 /**
  * A chat whose reply carries preview cards (act previews, the email
  * composer, the ADManager card): what a vendor tool — Jira, Graph,
- * ADManager — answers the model with, which the memory server has no way
+ * ADManager — answers the model with, which the suite's server has no way
  * to produce (the tools need the person's grant on that vendor).
  *
  * Everything else is real. The chat is made through the chat's own

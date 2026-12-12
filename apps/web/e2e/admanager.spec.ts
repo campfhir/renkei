@@ -19,7 +19,7 @@
  * reachability test failing closed with no worker) is
  * app/api/admin/admanager/route.test.ts.
  *
- * The memory server runs no apps/worker-admanager and sets no delegate
+ * The suite's server runs no apps/worker-admanager and sets no delegate
  * worker — so `admanagerWorkerConfigured()` is really false here, the same
  * as a deployment that hasn't stood the worker up yet. The "connect with
  * an authtoken" flow is exercised against that REAL, unmocked "service not

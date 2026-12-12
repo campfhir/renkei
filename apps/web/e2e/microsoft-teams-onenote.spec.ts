@@ -2,7 +2,7 @@
  * The Teams and OneNote panels on the Microsoft 365 card, in a browser:
  * the admin's Microsoft connector page renders the two scope groups; the
  * person's card renders just the panels they added; one press goes end to
- * end — Connect through the real flow (the in-memory app's fake OAuth, the
+ * end — Connect through the real flow (the suite's fake OAuth, the
  * callback storing the grant as production does) and each panel drawing
  * what was granted ("5 of 5 on", "4 of 4 on") and how it is read. Then the card at phone width.
  *

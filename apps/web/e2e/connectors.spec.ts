@@ -24,7 +24,7 @@
  * test made it — the admin routes have no delete).
  *
  * The walk: the card's Connect link runs the authorize route, which on the
- * in-memory app consents at once (fake OAuth,
+ * suite's app consents at once (fake OAuth,
  * packages/provider-grants/src/fake-oauth.ts) and lands on the callback,
  * which stores the grant as production does — and the page, re-rendered on
  * the server, draws Zoom under "Connected".

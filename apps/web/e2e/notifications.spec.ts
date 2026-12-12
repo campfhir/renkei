@@ -1,5 +1,5 @@
 /**
- * The notifications page on the in-memory data store: the feed renders on
+ * The notifications page on the suite's own database: the feed renders on
  * the real server, and one press goes end to end — "Mark all as read" in,
  * the POST through the real route to the store, and a reload that shows
  * it stuck.

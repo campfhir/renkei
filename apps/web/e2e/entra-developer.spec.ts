@@ -16,7 +16,7 @@
  * what the save route stores and refuses, and that GET never shows the
  * secret, are app/api/admin/connectors/entra-developer/route.test.ts.
  *
- * Nothing here reaches Microsoft: on the in-memory app the authorize
+ * Nothing here reaches Microsoft: on the suite's app the authorize
  * route's consent is the app's own fake OAuth
  * (packages/provider-grants/src/fake-oauth.ts), which sends the browser
  * straight back to the callback with a code carrying the request

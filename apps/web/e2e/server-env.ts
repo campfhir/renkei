@@ -1,18 +1,18 @@
 /**
- * The memory server's environment: what playwright.config.ts starts the
- * web app with, and what `pnpm e2e:build` (e2e/build.ts) builds it with,
- * so the build CI makes once and hands to each shard is the one a local
- * `CI=1` run makes.
+ * The suite's servers' environment: what playwright.config.ts starts
+ * each app server with, and what `pnpm e2e:build` (e2e/build.ts) builds
+ * the app with, so the build CI makes once and hands to each shard is the
+ * one a local `CI=1` run makes.
  */
 
 import path from 'node:path';
 import {
+  appPort,
+  E2E_DELEGATE_API_KEY,
+  E2E_LOG_ENCRYPTION_KEY,
+  E2E_SEED_TOKEN,
   E2E_SETUP_SECRET,
-  MEMORY_BASE_URL,
-  MEMORY_DELEGATE_API_KEY,
-  MEMORY_DELEGATE_URL,
-  MEMORY_SEED_TOKEN,
-  MEMORY_TOKEN_ENCRYPTION_KEY,
+  E2E_TOKEN_ENCRYPTION_KEY,
   SANDBOX_STUB_URL,
 } from './constants';
 
@@ -24,10 +24,46 @@ const WEB = path.join(import.meta.dirname, '..');
  */
 export const E2E_CLI_DIST = path.join(WEB, 'e2e', '.cli-dist');
 
-export function memoryServerEnv(): Record<string, string> {
+/** The test Postgres (scripts/test-db.mjs), whose databases the servers use. */
+const TEST_SERVER_URL =
+  process.env.TEST_DATABASE_URL ?? 'postgres://renkei:renkei@127.0.0.1:54329/postgres';
+
+/** Server `index`'s own database: always a renkei_e2e_ one (@renkei/db's E2E_DATABASE_PREFIX). */
+export function e2eDatabaseName(index: number): string {
+  return `renkei_e2e_w${index}`;
+}
+
+export function e2eDatabaseUrl(index: number): string {
+  const url = new URL(TEST_SERVER_URL);
+  url.pathname = `/${e2eDatabaseName(index)}`;
+  return url.toString();
+}
+
+/** The environment app server `index` starts with. */
+export function appServerEnv(index: number): Record<string, string> {
+  const base = `http://127.0.0.1:${appPort(index)}`;
   return {
-    RENKEI_DATA_STORE: 'memory',
-    RENKEI_MEMORY_SEED_TOKEN: MEMORY_SEED_TOKEN,
+    ...e2eBuildEnv(),
+    DATABASE_URL: e2eDatabaseUrl(index),
+    // The server starts its own delegate (lib/embedded-delegate.ts) at
+    // this URL: named here, never made up at boot, since `next dev`
+    // rebuilds and reloads every page when the environment changes under
+    // it.
+    DELEGATE_WORKER_URL: `http://127.0.0.1:${appPort(index) + 1}`,
+    // The in-process agents worker runs tools through this server's
+    // own MCP endpoint (lib/embedded-workers.ts).
+    RENKEI_WEB_INTERNAL_URL: base,
+  };
+}
+
+/** What every server shares, and all a build needs. */
+export function e2eBuildEnv(): Record<string, string> {
+  return {
+    // The suite's servers: with DATABASE_URL on a renkei_e2e_ database,
+    // this opens the test-only sign-in route and the fake connector
+    // grants (@renkei/db's e2eDatabaseActive).
+    RENKEI_E2E: '1',
+    RENKEI_E2E_SEED_TOKEN: E2E_SEED_TOKEN,
     // The org's settings and connector configs are read fresh on every
     // request (production caches them for a minute in each server
     // bundle), so a switch a spec flips shows at once.
@@ -36,17 +72,11 @@ export function memoryServerEnv(): Record<string, string> {
     // production), so a spec sends a file of a few parts without sending
     // a file of tens of megabytes (lib/uploads/plan.ts).
     RENKEI_UPLOAD_PART_BYTES: '1048576',
-    // The server starts its own delegate (lib/memory-delegate.ts) at
-    // this URL with this key: named here, never made up at boot, since
-    // `next dev` rebuilds and reloads every page when the environment
-    // changes under it. The secrets key is the suite's fixed one,
-    // which specs seal with too.
-    DELEGATE_WORKER_URL: MEMORY_DELEGATE_URL,
-    DELEGATE_WORKER_API_KEY: MEMORY_DELEGATE_API_KEY,
-    TOKEN_ENCRYPTION_KEY: MEMORY_TOKEN_ENCRYPTION_KEY,
-    // The in-process agents worker runs tools through this server's
-    // own MCP endpoint (lib/memory-workers.ts).
-    RENKEI_WEB_INTERNAL_URL: MEMORY_BASE_URL,
+    // The key the app presents to its delegate, and the suite's fixed
+    // secrets key, which specs seal with too.
+    DELEGATE_WORKER_API_KEY: E2E_DELEGATE_API_KEY,
+    TOKEN_ENCRYPTION_KEY: E2E_TOKEN_ENCRYPTION_KEY,
+    LOG_ENCRYPTION_KEY: E2E_LOG_ENCRYPTION_KEY,
     // The sandbox stub stands in for the sandbox worker and the hosts' APIs.
     SANDBOX_WORKER_URL: SANDBOX_STUB_URL,
     SANDBOX_WORKER_API_KEY: 'e2e-sandbox-key',

@@ -20,7 +20,7 @@
  *   - the removal route (operator-only, never one's own key, the person's
  *     sessions end, the key service down): app/api/admin/access/[subject]/keys/route.test.ts.
  *
- * Driven against the real delegate the memory server runs in-process and
+ * Driven against the real delegate the suite's server runs in-process and
  * the real key routes. Each test's person is its own and signs in
  * unenrolled (`enroll: false`), so the browser enrolls them exactly as on
  * a first sign-in and the key the page shows is the one the test types

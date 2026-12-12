@@ -59,22 +59,24 @@ vendor call answered with `page.route`, a real save, a saved-state
 screenshot, a phone-width pass); its form's rules are
 `admin/llm-models/model-forms.model.test.ts`'s.
 
-- **The suite** (`apps/web/playwright.config.ts`) runs the web app on the
-  in-memory data store (`RENKEI_DATA_STORE=memory`, no Postgres) with its
-  delegate and the background consumers a UI flow waits on in-process
-  (`lib/memory-delegate.ts`, `lib/memory-workers.ts`), beside three
+- **The suite** (`apps/web/playwright.config.ts`) runs the web app once
+  per Playwright worker, each server on a database of its own
+  (`renkei_e2e_w<i>`, copied from the migrated test template as it
+  starts, on the RAM-disk test Postgres) with its delegate and the
+  background consumers a UI flow waits on in-process
+  (`lib/embedded-delegate.ts`, `lib/embedded-workers.ts`), beside three
   stateless stubs: the sandbox worker, which also stands in for the hosts'
   APIs (`e2e/sandbox-stub.mjs`), an MCP server (`e2e/mcp-stub.mjs`) and a
   model (`e2e/llm-stub.mjs`). From `apps/web`:
   `npx playwright test <spec> [--project=desktop-light]` starts them all
-  (a dev server, reused while it is up; `E2E_MEMORY_PORT` moves it), on
-  four workers. It runs in CI as a production build, as
-  `env -u DATABASE_URL CI=1 npx playwright test` does locally: CI builds
-  once (`pnpm e2e:build`, with the server's environment from
-  `e2e/server-env.ts`) and runs the `@smoke` tier on that build
-  (`E2E_PREBUILT=1` starts `.next` as it is), which `e2e (memory store)`
-  requires; on a push to main the full suite runs too, in three
-  `--shard=i/3` jobs on the same build. The suite runs Playwright's full
+  and the test Postgres (one dev server for the four workers, reused while
+  it is up; `E2E_APP_PORT` moves it). It runs in CI as a production
+  build, one server per worker, as `CI=1 npx playwright test` does
+  locally: CI builds once (`pnpm e2e:build`, with the servers'
+  environment from `e2e/server-env.ts`) and runs the whole suite on that
+  build in three `--shard=i/3` jobs (`E2E_PREBUILT=1` starts `.next` as
+  it is), which `e2e (memory store)` — the check's name from before —
+  requires. The suite runs Playwright's full
   Chromium build headless (`channel: 'chromium'`), never its headless
   shell, which routes a redirected navigation past `page.route` and
   denies notifications. On a box whose Chromium doesn't match
@@ -116,11 +118,12 @@ screenshot, a phone-width pass); its form's rules are
   needs one (`voice-webkit.spec.ts`) skips without it.
 - **Isolate what you create.** Per-person rows need no cleanup: nobody
   else has the subject. Organization-wide rows are shared by every test
-  and both projects on the one server — models, connector configs, org
-  settings, file shares, MCP servers — and agent names are unique
-  org-wide: tag yours (`${testInfo.project.name}-${randomUUID().slice(0, 6)}`),
-  scope assertions to them, delete them through the UI's own route
-  afterwards, and never assert an org-wide list is empty from real data
+  and both projects on a server (the one dev server serves all four
+  workers) — models, connector configs, org settings, file shares, MCP
+  servers — and agent names are unique org-wide: tag yours
+  (`${testInfo.project.name}-${randomUUID().slice(0, 6)}`), scope
+  assertions to them, delete them through the UI's own route afterwards,
+  and never assert an org-wide list is empty from real data
   (answer it with `page.route`). A registration other specs connect
   through is switched on and left on, written the same by everyone.
 - **Wait on the page, not the clock.** The org's settings, connector
@@ -279,20 +282,11 @@ returns `chartToolResult`, plus its name in that list.
 # The data store seam: pages read through `getDataStore()`
 
 `@renkei/db` exposes a data store (`packages/db/src/store/`): domain-shaped
-repositories under `store/domains/<name>/` (types, `postgres.ts`,
-`memory.ts`, `scenarios.ts`), each with a Postgres implementation and an
-in-memory JavaScript one. The memory store is a mock, not a database:
-per-table arrays of rows shaped as Postgres returns them
-(`store/memory/tables.ts`), stored, then returned filtered and in each
-method's documented order. It knows no columns, keys or references, and
-it does not replicate foreign keys, cascades, constraint error codes or
-collation (strings sort by plain code-unit order). A domain's `memory.ts`
-fills the fields its records show (ids, timestamps, status defaults)
-where it inserts, refuses a duplicate only where a caller turns that into
-behaviour (agent names "name taken", the running-turn and run-executor
-tripwires, a taken connector or template name), and removes or unlinks
-the dependent rows a delete visibly takes with it, in a few explicit
-lines.
+repositories under `store/domains/<name>/` (`types.ts`, `postgres.ts`,
+`scenarios.ts`), one Postgres implementation behind the `DataStore`
+interface. Code depends on the interface, through `getDataStore()`, so a
+test can hand it a store of its own: a real database of the test's own,
+or a fake that answers the few calls the test is about (below).
 
 - **Nothing outside `packages/db` touches the database.** The connection
   never leaves the package: `@renkei/db` exports no `getDatabase()`,
@@ -304,8 +298,7 @@ lines.
   fails any module that imports `kysely` or `pg`, builds a query, or
   deep-imports past `@renkei/db`; `e2e/` directories may not import
   `@renkei/db` or write SQL at all. The crawl spec
-  (`apps/web/e2e/crawl.spec.ts`) loads, on the memory store alone, the
-  pages no other spec opens.
+  (`apps/web/e2e/crawl.spec.ts`) loads the pages no other spec opens.
 - **Tests seed with the application's own code**: a unit or database test
   creates a row the way the app creates it (`agents.create`,
   `chats.create`, `agentRuns.createQueued` then `updateExecution`, …),
@@ -317,19 +310,15 @@ lines.
   connection. A Playwright spec goes one step further out and stages
   through the app's REST routes ("UI changes", above); it never calls
   the store.
-- **A new or changed repository method** changes `types.ts`, `postgres.ts`
-  and `memory.ts` together and gets at least one differential scenario in
-  `scenarios.ts`: fixture rows plus a call, run against a freshly
-  truncated Postgres and a fresh memory store seeded with the same rows
-  (the fixture as Postgres stored it), answers required equal.
+- **A new or changed repository method** changes `types.ts` and
+  `postgres.ts` together and gets at least one scenario in
+  `scenarios.ts`: fixture rows plus a call, run on a database of its own
+  and its answer held to a Jest snapshot (`store/scenarios/`).
   `coverage.test.ts` fails any method without one. Lists have a defined
-  order (ties broken explicitly); scenario values sort alike under a
-  plain compare and the database's collation (no case or accent ties).
-  Business rules (access, decryption, defaults) stay with the caller. See
-  `packages/db/CLAUDE.md` for running it.
-- **Unit tests run on Postgres or on a fake**, from `@renkei/db/testing`
-  (the memory store is being removed: a test you write or change uses
-  these, not `createMemoryDataStore`):
+  order (ties broken explicitly). Business rules (access, decryption,
+  defaults) stay with the caller. See `packages/db/CLAUDE.md` for writing
+  and reviewing a snapshot.
+- **Unit tests run on Postgres or on a fake**, from `@renkei/db/testing`:
   - `useTestDataStore()` at the top of a file or describe block gives each
     test its own database, a copy of one migrated template (about 20 ms),
     registered as the data store and dropped after; `{ per: 'file' }`
@@ -345,23 +334,23 @@ lines.
     it): Postgres with its data on a RAM disk and fsync off, in Docker
     where Docker answers, else the local Postgres 16 binaries. Each
     package's Jest config maps `@renkei/db/testing` beside `@renkei/db`.
-- **The browser suite** ("UI changes", above) runs the web app on the
-  memory store alone. Everything that has to share that store runs inside
-  the one server, started by `instrumentation.ts`: the real delegate
-  (`lib/memory-delegate.ts`) and the background consumers a UI flow waits
-  on (`lib/memory-workers.ts`: the agents worker's run engine and action
-  executor, and the event dispatcher, each from its worker's
-  `src/embedded.ts`, woken the moment something is enqueued; no sweeps,
-  ingest or schedule loops). The test-only sign-in route answers 404
-  unless the memory store is active and the seed token matches, and
-  connector grants are fake only there
-  (`packages/provider-grants/src/fake-oauth.ts`).
-- Outside the web app's memory mode `getDataStore()` is the Postgres
-  store, so workers and shared packages go through it like the web app.
-  What only Postgres can do stays inside a store method: queue claims
-  (`FOR UPDATE SKIP LOCKED`, `queues.claim`), advisory locks
-  (`advisoryLocks.withTryLock`), pgvector and full-text search; the
-  memory store gives single-process equivalents.
+- **The browser suite** ("UI changes", above) runs each app server as the
+  whole app: started by `instrumentation.ts` when `RENKEI_E2E=1` and
+  `DATABASE_URL` names a `renkei_e2e_` database (`e2eDatabaseActive()`),
+  the real delegate (`lib/embedded-delegate.ts`) and the background
+  consumers a UI flow waits on (`lib/embedded-workers.ts`: the agents
+  worker's run engine and action executor, and the event dispatcher,
+  each from its worker's `src/embedded.ts`, woken the moment this
+  process enqueues something, `queueSignal`; no sweeps, ingest or
+  schedule loops). The test-only sign-in route answers 404 unless both
+  hold and the seed token matches, and connector grants are fake only
+  there (`packages/provider-grants/src/fake-oauth.ts`): a deployment's
+  database never opens them, whatever its flags say.
+- `getDataStore()` is the Postgres store everywhere, so workers and
+  shared packages go through it like the web app. What only Postgres can
+  do stays inside a store method: queue claims (`FOR UPDATE SKIP
+  LOCKED`, `queues.claim`), advisory locks (`advisoryLocks.withTryLock`),
+  pgvector and full-text search.
 
 # Logs: a line names the person, by name and email, and says what happened
 

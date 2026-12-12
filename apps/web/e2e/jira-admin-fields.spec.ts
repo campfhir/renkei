@@ -12,7 +12,7 @@
  * are change-actions.model.test.ts beside it.
  *
  * The person connects Jira Administration through its real connect flow
- * (the in-memory app's fake OAuth, e2e/support/jira-admin.ts), and the
+ * (the suite's fake OAuth, e2e/support/jira-admin.ts), and the
  * proposal is made the way their assistant makes it: a chat turn on the
  * stand-in model calling jira_admin_propose_space_field, which reads the
  * space, the field and the screens from the stand-in Jira.

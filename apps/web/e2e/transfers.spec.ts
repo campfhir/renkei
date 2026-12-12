@@ -3,7 +3,7 @@
  * end to end on the real server (docs/streaming-uploads-design.md,
  * "Transfers"): a file uploaded in parts, a transfer started through the
  * project's route, the worker's handler — in the server's own process
- * here (lib/memory-workers.ts) — opening it from the store and handing
+ * here (lib/embedded-workers.ts) — opening it from the store and handing
  * it to the (stubbed) sandbox worker in pieces, and the checkout's tree
  * showing it. What only this shows is the whole path: route, queue,
  * handler, key, store and sandbox together — and then the list on the

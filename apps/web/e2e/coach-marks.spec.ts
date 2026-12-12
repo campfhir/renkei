@@ -31,7 +31,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { test as base, expect, request as playwrightRequest } from '@playwright/test';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { createPerson, signIn, type Person } from './support/person';
 import { holdShared, type Release } from './support/org-lock';
 import { settled } from './support/settle';
@@ -68,7 +68,7 @@ const test = base.extend<{ signedIn: Person }>({
 // eslint-disable-next-line no-empty-pattern
 base.beforeAll(async ({}, testInfo) => {
   release = await holdShared('tours');
-  api = await playwrightRequest.newContext({ baseURL: MEMORY_BASE_URL });
+  api = await playwrightRequest.newContext({ baseURL: APP_BASE_URL });
   person = await createPerson(api, {
     roles: ['renkei-user', 'renkei-operator'],
     // Unique, so the report's row is this run's person and no earlier one's.

@@ -1,7 +1,7 @@
 /**
  * The audience control on a connector's admin page (admin → Connectors →
  * <connector>, "Who … is for") as it renders on the real server and at a
- * phone's width, in the state the memory server is always in: no identity
+ * phone's width, in the state the suite's server is always in: no identity
  * provider, so no groups claim, so the control says nobody is in any
  * group and a restricted audience closes the connector to everyone.
  * Read-only.

@@ -3627,7 +3627,7 @@ async function handleWebSearchResponses(request, response) {
 
 /**
  * Microsoft Fabric, stood in for (the app is pointed at /fabric with
- * FABRIC_API_BASE_URL; the connect flow is the in-memory app's own fake
+ * FABRIC_API_BASE_URL; the connect flow is the suite's own fake
  * OAuth). Stateless and the same for everyone: one workspace holding a
  * notebook, a data pipeline and a lakehouse with two tables. Asking for a
  * definition starts a long-running operation, as Fabric does: 202 with an
@@ -3783,7 +3783,7 @@ function handleFabric(request, url, response) {
 
 /**
  * Power BI, stood in for (the app is pointed at /powerbi with
- * POWERBI_API_BASE_URL; the connect flow is the in-memory app's own fake
+ * POWERBI_API_BASE_URL; the connect flow is the suite's own fake
  * OAuth). Stateless and the same for everyone: one workspace, Finance,
  * holding the report Revenue (one page, a card of [Total Revenue], and a
  * report filter keeping Sales[Region] to North), a dashboard with one tile
@@ -4014,7 +4014,7 @@ const server = createServer((request, response) => {
   if (url.pathname.startsWith('/bitbucket/2.0/')) return handleBitbucket(request, url, response);
   // GitHub, stood in for (the app is pointed at /github with
   // GITHUB_API_BASE_URL); the connect flow's token and identity are the
-  // in-memory app's own fake OAuth. Only opening a pull request is stood
+  // suite's own fake OAuth. Only opening a pull request is stood
   // in for — #12, on any repository — so a code chat's milestone card has
   // a host's answer to show — and the Actions API of the actions-demo
   // repositories (code-actions.spec.ts).

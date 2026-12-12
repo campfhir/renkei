@@ -1,6 +1,5 @@
 /**
- * `key:value` filters over a knowledge chunk's metadata — compiled to SQL
- * for Postgres, and evaluated in JavaScript for the memory store.
+ * `key:value` filters over a knowledge chunk's metadata, compiled to SQL.
  *
  * The syntax and its parser are bored-logs' — the same thing the activity log
  * search speaks, so anyone who has filtered logs here already knows how to
@@ -20,7 +19,6 @@
  */
 
 import { sql, type RawBuilder } from 'kysely';
-import { compareAsc, like } from '../../memory/order';
 
 export type MetadataFilterOperator = 'contains' | '=' | '>' | '>=' | '<' | '<=';
 
@@ -112,93 +110,4 @@ export function compileMetadataFilter(
 
   const joiner = expr.type === 'and' ? sql` AND ` : sql` OR `;
   return sql<boolean>`(${sql.join(compiled, joiner)})`;
-}
-
-/**
- * jsonb's text rendering of a value (what `->>` returns for a non-string):
- * `, ` and `: ` separators, object keys in jsonb's storage order (shorter
- * first, then bytewise). Numbers render as JavaScript prints them, so a
- * stored `1.50` reads back as `1.5` here where Postgres keeps `1.50` — the
- * memory store's one known departure.
- */
-function jsonbText(value: unknown): string {
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return `[${value.map(jsonbText).join(', ')}]`;
-  if (typeof value === 'object') {
-    const entries = Object.entries(value).sort(([a], [b]) =>
-      a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0
-    );
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}: ${jsonbText(v)}`).join(', ')}}`;
-  }
-  return JSON.stringify(value);
-}
-
-/** `metadata ->> key`: a string as-is, anything else as jsonb text, null when absent or JSON null. */
-export function metadataText(metadata: unknown, key: string): string | null {
-  if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata)) return null;
-  if (!Object.hasOwn(metadata, key)) return null;
-  const value: unknown = Reflect.get(metadata, key);
-  if (value === null || value === undefined) return null;
-  return typeof value === 'string' ? value : jsonbText(value);
-}
-
-const NUMERIC_TEXT = /^-?[0-9]+(\.[0-9]+)?$/;
-
-function holds(order: number, operator: MetadataFilterOperator): boolean {
-  switch (operator) {
-    case '>':
-      return order > 0;
-    case '>=':
-      return order >= 0;
-    case '<':
-      return order < 0;
-    case '<=':
-      return order <= 0;
-    default:
-      return order === 0;
-  }
-}
-
-/** One leaf in SQL's three-valued logic: null where Postgres would say NULL. */
-function leafHolds(metadata: unknown, token: MetadataFilterToken): boolean | null {
-  const text = metadataText(metadata, token.key);
-  let comparison: boolean | null;
-  if (text === null) comparison = null;
-  else if (token.operator === 'contains') {
-    comparison = like(text, `%${escapeLike(token.value)}%`);
-  } else if (token.operator === '=') {
-    comparison = text.toLowerCase() === token.value.toLowerCase();
-  } else {
-    const numeric = Number(token.value);
-    comparison =
-      Number.isFinite(numeric) && NUMERIC_TEXT.test(text)
-        ? holds(Number(text) - numeric, token.operator)
-        : holds(compareAsc(text, token.value), token.operator);
-  }
-  if (!token.negated) return comparison;
-  return text === null ? true : comparison === null ? null : !comparison;
-}
-
-/** The compiled filter's verdict on one row's metadata, in JavaScript. */
-export function metadataMatches(
-  metadata: unknown,
-  expr: MetadataFilterExpr | null | undefined
-): boolean {
-  const evaluate = (node: MetadataFilterExpr): boolean | null | 'skip' => {
-    if (node.type === 'filter') {
-      if (!node.filter.key || node.filter.key === FREE_TEXT_KEY) return 'skip';
-      return leafHolds(metadata, node.filter);
-    }
-    const results = node.nodes.map(evaluate).filter((result) => result !== 'skip');
-    if (results.length === 0) return 'skip';
-    if (node.type === 'and') {
-      if (results.includes(false)) return false;
-      return results.includes(null) ? null : true;
-    }
-    if (results.includes(true)) return true;
-    return results.includes(null) ? null : false;
-  };
-  if (!expr) return true;
-  const verdict = evaluate(expr);
-  return verdict === 'skip' || verdict === true;
 }

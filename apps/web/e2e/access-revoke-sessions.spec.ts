@@ -12,8 +12,8 @@
  *
  * That they really stop working — the target's cookie, the bearer token
  * and the refresh token all refused afterwards — and the audit line are
- * app/api/admin/access/[subject]/revoke-sessions/route.test.ts, on the
- * memory store with the same authorize, consent and token routes.
+ * app/api/admin/access/[subject]/revoke-sessions/route.test.ts, on
+ * Postgres with the same authorize, consent and token routes.
  * Pinned Chromium; mobile is a viewport resize.
  */
 
@@ -22,7 +22,7 @@ import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { createPerson, signIn } from './support/person';
 import { authorizeUrl, exchangeCode, registerClient } from './support/mcp-client';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -48,7 +48,7 @@ test('admin access: sign a person out everywhere', async ({ page, request, brows
   const client = await registerClient(request, operator, `Revoke client ${tag}`, CALLBACK);
   const targetContext = await browser.newContext({
     reducedMotion: 'reduce',
-    baseURL: MEMORY_BASE_URL,
+    baseURL: APP_BASE_URL,
   });
   await signIn(targetContext, target);
   const targetPage = await targetContext.newPage();

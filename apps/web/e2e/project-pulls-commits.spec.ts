@@ -12,7 +12,7 @@
  * (code-actions.spec.ts); the project screen only links there.
  *
  * The project is the test's own person's, who connects GitHub through the
- * real connect flow (e2e/support/code-host.ts: the in-memory app's fake
+ * real connect flow (e2e/support/code-host.ts: the suite's fake
  * OAuth answers the consent, the exchange and the identity read). The no-access case is
  * the same kind of project shared with a second person who never
  * connected GitHub: the host's real reason reaching each card on the real

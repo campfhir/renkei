@@ -1,0 +1,3217 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`scenarios: chats chatAgents.addProjectAgent: added once; a second add is refused and changes nothing 1`] = `
+{
+  "again": false,
+  "chat": [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "createdAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "createdAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+  ],
+  "code": [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "projectId": "00000000-0000-4000-8000-000000000102",
+    },
+  ],
+  "first": true,
+}
+`;
+
+exports[`scenarios: chats chatAgents.findAskByCall: by chat and call id; the same call id in another chat is not it 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000931",
+    "askedBy": "ann",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "runId": "00000000-0000-4000-8000-000000000943",
+    "toolUseId": "toolu_c",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatAgents.findAskByRun: the ask behind a run; a run no chat started has none 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000932",
+    "askedBy": "ann",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "runId": "00000000-0000-4000-8000-000000000942",
+    "toolUseId": "toolu_b",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatAgents.listAsks: oldest first, ties by run id; another chat has none 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "askedBy": "ann",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000941",
+      "toolUseId": "toolu_a",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "askedBy": "ann",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000942",
+      "toolUseId": "toolu_b",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "askedBy": "ann",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "runId": "00000000-0000-4000-8000-000000000943",
+      "toolUseId": "toolu_c",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatAgents.listProjectAgents: in the order added; each project its own 1`] = `
+[
+  [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000932",
+      "createdAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "createdAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatAgents.recordAsk: a recorded ask reads back by run and by call 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000933",
+    "askedBy": "ann",
+    "chatId": "00000000-0000-4000-8000-000000000202",
+    "runId": "00000000-0000-4000-8000-000000000944",
+    "toolUseId": "toolu_z",
+  },
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000933",
+      "askedBy": "ann",
+      "chatId": "00000000-0000-4000-8000-000000000202",
+      "runId": "00000000-0000-4000-8000-000000000944",
+      "toolUseId": "toolu_z",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatAgents.removeProjectAgent: removed from that project only; removing again says so 1`] = `
+[
+  true,
+  false,
+  [
+    {
+      "addedBy": "ann",
+      "agentId": "00000000-0000-4000-8000-000000000931",
+      "createdAt": {
+        "$date": "2026-01-01T00:12:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+  ],
+  [
+    {
+      "addedBy": "bob",
+      "agentId": "00000000-0000-4000-8000-000000000933",
+      "createdAt": {
+        "$date": "2026-01-01T00:11:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000103",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatModels.listChatModels: enabled chat models, default first then label 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-000000001402",
+    "isDefault": true,
+    "label": "default",
+    "model": "m-00000000-0000-4000-8000-000000001402",
+    "provider": "anthropic",
+    "settings": {},
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000001401",
+    "isDefault": false,
+    "label": "alpha",
+    "model": "m-00000000-0000-4000-8000-000000001401",
+    "provider": "openai",
+    "settings": {},
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000001400",
+    "isDefault": false,
+    "label": "beta",
+    "model": "m-00000000-0000-4000-8000-000000001400",
+    "provider": "anthropic",
+    "settings": {
+      "contextWindow": 1000,
+    },
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000001406",
+    "isDefault": false,
+    "label": "chat surface",
+    "model": "m-00000000-0000-4000-8000-000000001406",
+    "provider": "anthropic",
+    "settings": {
+      "apiSurface": "chat",
+    },
+  },
+]
+`;
+
+exports[`scenarios: chats chatModels.listImageModels: enabled image models by label 1`] = `
+[
+  {
+    "id": "00000000-0000-4000-8000-000000001405",
+    "isDefault": false,
+    "label": "flux",
+    "model": "m-00000000-0000-4000-8000-000000001405",
+    "provider": "anthropic",
+    "settings": {
+      "apiSurface": "flux",
+    },
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000001404",
+    "isDefault": false,
+    "label": "images",
+    "model": "m-00000000-0000-4000-8000-000000001404",
+    "provider": "anthropic",
+    "settings": {
+      "apiSurface": "images",
+    },
+  },
+]
+`;
+
+exports[`scenarios: chats chatProjects.appendMemory: appends and trims the oldest entries beyond keep 1`] = `
+{
+  "bob": [
+    "00000000-0000-4000-8000-000000000805",
+  ],
+  "rows": [
+    [
+      "entry",
+      "sealed-new",
+      "00000000-0000-4000-8000-000000000201",
+    ],
+    [
+      "entry",
+      "sealed-2",
+      null,
+    ],
+    [
+      "summary",
+      "sealed-4",
+      null,
+    ],
+  ],
+}
+`;
+
+exports[`scenarios: chats chatProjects.create: chat, code and local code projects 1`] = `
+[
+  {
+    "description": null,
+    "instructions": null,
+    "kind": "chat",
+    "local": false,
+    "name": "n",
+    "repo": [
+      null,
+      null,
+      null,
+    ],
+    "toolConfig": {
+      "connectors": [],
+    },
+    "workspaceId": null,
+  },
+  {
+    "description": "d",
+    "instructions": null,
+    "kind": "code",
+    "local": false,
+    "name": "c",
+    "repo": [
+      "github",
+      "a/b",
+      null,
+    ],
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+  {
+    "description": null,
+    "instructions": null,
+    "kind": "code",
+    "local": true,
+    "name": "l",
+    "repo": [
+      null,
+      null,
+      null,
+    ],
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+]
+`;
+
+exports[`scenarios: chats chatProjects.delete: owner only; memory goes, chats stay outside 1`] = `
+[
+  false,
+  true,
+  null,
+  [],
+  null,
+]
+`;
+
+exports[`scenarios: chats chatProjects.forgetMemory: by id within the project, or all 1`] = `
+[
+  0,
+  1,
+  [
+    "00000000-0000-4000-8000-000000000802",
+    "00000000-0000-4000-8000-000000000803",
+    "00000000-0000-4000-8000-000000000804",
+  ],
+  3,
+  [
+    "00000000-0000-4000-8000-000000000805",
+  ],
+]
+`;
+
+exports[`scenarios: chats chatProjects.get: chat and code projects; missing 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "description": "first",
+    "id": "00000000-0000-4000-8000-000000000101",
+    "instructions": "sealed-instructions",
+    "kind": "chat",
+    "llmModelId": null,
+    "local": false,
+    "name": "alpha",
+    "ownerSubject": "ann",
+    "repoBranch": null,
+    "repoFullName": null,
+    "repoProvider": null,
+    "toolConfig": {
+      "connectors": [
+        "jira",
+      ],
+    },
+    "toolPermissions": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "workspaceId": null,
+  },
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "description": null,
+    "id": "00000000-0000-4000-8000-000000000102",
+    "instructions": null,
+    "kind": "code",
+    "llmModelId": null,
+    "local": false,
+    "name": "beta",
+    "ownerSubject": "ann",
+    "repoBranch": "main",
+    "repoFullName": "acme/beta",
+    "repoProvider": "github",
+    "toolConfig": null,
+    "toolPermissions": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "workspaceId": "00000000-0000-4000-8000-000000000901",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatProjects.listByIds: by update or by name; unknown ids left out 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000101",
+    "00000000-0000-4000-8000-000000000102",
+    "00000000-0000-4000-8000-000000000103",
+  ],
+  [
+    "alpha",
+    "beta",
+    "gamma",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatProjects.listMemory: newest first, ties by id, bounded 1`] = `
+[
+  [
+    {
+      "authorSubject": "bob",
+      "chatId": null,
+      "content": "sealed-2",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000802",
+      "kind": "entry",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "authorSubject": "ann",
+      "chatId": null,
+      "content": "sealed-3",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000803",
+      "kind": "entry",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "authorSubject": "bob",
+      "chatId": null,
+      "content": "sealed-4",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000804",
+      "kind": "summary",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "authorSubject": "ann",
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000000801",
+      "kind": "entry",
+      "projectId": "00000000-0000-4000-8000-000000000101",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000802",
+    "00000000-0000-4000-8000-000000000803",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatProjects.listOwned: newest first with id ties 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000101",
+    "00000000-0000-4000-8000-000000000102",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatProjects.update: a model of its own, set and then cleared 1`] = `
+{
+  "before": null,
+  "cleared": null,
+  "kept": "00000000-0000-4000-8000-000000000901",
+  "set": "00000000-0000-4000-8000-000000000901",
+}
+`;
+
+exports[`scenarios: chats chatProjects.update: fields set, others kept; missing is false 1`] = `
+{
+  "a": {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "description": null,
+    "id": "00000000-0000-4000-8000-000000000102",
+    "instructions": "sealed",
+    "kind": "code",
+    "llmModelId": null,
+    "local": false,
+    "name": "beta",
+    "ownerSubject": "ann",
+    "repoBranch": null,
+    "repoFullName": "acme/gamma",
+    "repoProvider": "github",
+    "toolConfig": null,
+    "toolPermissions": null,
+    "workspaceId": null,
+  },
+  "b": {
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "description": "first",
+    "id": "00000000-0000-4000-8000-000000000101",
+    "instructions": null,
+    "kind": "chat",
+    "llmModelId": null,
+    "local": false,
+    "name": "renamed",
+    "ownerSubject": "ann",
+    "repoBranch": null,
+    "repoFullName": null,
+    "repoProvider": null,
+    "toolConfig": null,
+    "toolPermissions": null,
+    "workspaceId": null,
+  },
+  "results": [
+    true,
+    true,
+    false,
+  ],
+}
+`;
+
+exports[`scenarios: chats chatProjects.update: keepUpdatedAt leaves the timestamp; a plain update moves it 1`] = `
+{
+  "kept": true,
+  "moved": true,
+  "quietDescription": "quiet",
+}
+`;
+
+exports[`scenarios: chats chatProjects.update: tool settings for its chats, set and read back, then cleared, updatedAt kept 1`] = `
+[
+  {
+    "allow": [
+      "jira_create_issue",
+    ],
+    "ask": [
+      "jira_search",
+    ],
+  },
+  true,
+  null,
+]
+`;
+
+exports[`scenarios: chats chatProjects.withGrantCounts: unexpired grants counted, none is zero 1`] = `
+[
+  [
+    {
+      "grants": 1,
+      "id": "00000000-0000-4000-8000-000000000101",
+      "kind": "chat",
+      "name": "alpha",
+    },
+    {
+      "grants": 0,
+      "id": "00000000-0000-4000-8000-000000000102",
+      "kind": "code",
+      "name": "beta",
+    },
+    {
+      "grants": 1,
+      "id": "00000000-0000-4000-8000-000000000103",
+      "kind": "chat",
+      "name": "gamma",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatTasks.clearWait: only the first clear wins 1`] = `
+[
+  true,
+  false,
+  null,
+  "00000000-0000-4000-8000-000000000202",
+]
+`;
+
+exports[`scenarios: chats chatTasks.create: numbered one past the chat’s highest, first in a chat is 1 1`] = `
+{
+  "first": [
+    "00000000-0000-4000-8000-000000000204",
+    null,
+    1,
+    "first",
+    "why",
+    "pending",
+    null,
+    [],
+    "person",
+    null,
+    null,
+  ],
+  "listed": [
+    [
+      1,
+      "sealed-title-1",
+    ],
+    [
+      2,
+      "sealed-title-2",
+    ],
+    [
+      3,
+      "sealed-title-3",
+    ],
+    [
+      4,
+      "sealed-title-4",
+    ],
+    [
+      5,
+      "sealed-title-5",
+    ],
+    [
+      6,
+      "new",
+    ],
+  ],
+  "made": [
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000871",
+    6,
+    "new",
+    null,
+    "in_progress",
+    null,
+    [
+      "00000000-0000-4000-8000-000000000872",
+    ],
+    "subagent",
+    {
+      "$date": "2026-01-01T00:09:00.000Z",
+    },
+    null,
+  ],
+}
+`;
+
+exports[`scenarios: chats chatTasks.delete: takes the subtree and strips the ids from dependencies 1`] = `
+[
+  0,
+  0,
+  3,
+  [
+    [
+      2,
+      [],
+    ],
+    [
+      5,
+      [
+        "00000000-0000-4000-8000-000000000872",
+      ],
+    ],
+  ],
+  [
+    [
+      1,
+      "sealed-title-6",
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: chats chatTasks.get: one task, only through its own chat 1`] = `
+[
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "createdBy": "assistant",
+    "dependsOn": [],
+    "detail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000872",
+    "number": 2,
+    "parentId": null,
+    "progress": 40,
+    "progressNote": "sealed-note",
+    "result": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "status": "in_progress",
+    "title": "sealed-title-2",
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: chats chatTasks.getWait: the chat’s wait, or null 1`] = `
+[
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "deadlineAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "events": [
+      "completed",
+      "failed",
+    ],
+    "mode": "all",
+    "reason": null,
+    "roles": [
+      "user",
+    ],
+    "subject": "ann",
+    "taskIds": [
+      "00000000-0000-4000-8000-000000000872",
+    ],
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatTasks.list: a chat’s tasks by number, its own only 1`] = `
+[
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "createdBy": "assistant",
+      "dependsOn": [],
+      "detail": "sealed-detail",
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000871",
+      "number": 1,
+      "parentId": null,
+      "progress": null,
+      "progressNote": null,
+      "result": null,
+      "startedAt": null,
+      "status": "pending",
+      "title": "sealed-title-1",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "createdBy": "assistant",
+      "dependsOn": [],
+      "detail": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000872",
+      "number": 2,
+      "parentId": null,
+      "progress": 40,
+      "progressNote": "sealed-note",
+      "result": null,
+      "startedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "status": "in_progress",
+      "title": "sealed-title-2",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "createdBy": "assistant",
+      "dependsOn": [
+        "00000000-0000-4000-8000-000000000872",
+      ],
+      "detail": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000873",
+      "number": 3,
+      "parentId": "00000000-0000-4000-8000-000000000871",
+      "progress": null,
+      "progressNote": null,
+      "result": null,
+      "startedAt": null,
+      "status": "pending",
+      "title": "sealed-title-3",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "createdBy": "assistant",
+      "dependsOn": [],
+      "detail": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000874",
+      "number": 4,
+      "parentId": "00000000-0000-4000-8000-000000000873",
+      "progress": null,
+      "progressNote": null,
+      "result": null,
+      "startedAt": null,
+      "status": "pending",
+      "title": "sealed-title-4",
+      "updatedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "createdAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "createdBy": "assistant",
+      "dependsOn": [
+        "00000000-0000-4000-8000-000000000871",
+        "00000000-0000-4000-8000-000000000872",
+      ],
+      "detail": null,
+      "finishedAt": null,
+      "id": "00000000-0000-4000-8000-000000000875",
+      "number": 5,
+      "parentId": null,
+      "progress": null,
+      "progressNote": null,
+      "result": null,
+      "startedAt": null,
+      "status": "pending",
+      "title": "sealed-title-5",
+      "updatedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+    },
+  ],
+  [
+    [
+      1,
+      "sealed-title-6",
+    ],
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatTasks.listDueWaits: deadline passed, earliest first, bounded 1`] = `
+[
+  [],
+  [
+    "00000000-0000-4000-8000-000000000202",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000201",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000202",
+  ],
+]
+`;
+
+exports[`scenarios: chats chatTasks.putWait: adds a wait, or replaces the chat’s one 1`] = `
+{
+  "added": [
+    "00000000-0000-4000-8000-000000000204",
+    [],
+    [
+      "completed",
+      "failed",
+      "cancelled",
+    ],
+    "all",
+    {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "sealed-reason",
+    "ann",
+    [],
+  ],
+  "replaced": [
+    "00000000-0000-4000-8000-000000000201",
+    [
+      "00000000-0000-4000-8000-000000000871",
+      "00000000-0000-4000-8000-000000000875",
+    ],
+    [
+      "cancelled",
+    ],
+    "any",
+    null,
+    null,
+    "ann",
+    [
+      "admin",
+      "user",
+    ],
+  ],
+  "reread": [
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000204",
+  ],
+  "stored": "sealed-reason",
+}
+`;
+
+exports[`scenarios: chats chatTasks.update: sets only what is given, own chat only 1`] = `
+[
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "createdBy": "assistant",
+    "dependsOn": [],
+    "detail": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:12:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000872",
+    "number": 2,
+    "parentId": null,
+    "progress": 100,
+    "progressNote": null,
+    "result": "sealed-result",
+    "startedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+    "status": "completed",
+    "title": "sealed-title-2",
+  },
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "createdBy": "assistant",
+    "dependsOn": [
+      "00000000-0000-4000-8000-000000000875",
+    ],
+    "detail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000871",
+    "number": 1,
+    "parentId": null,
+    "progress": null,
+    "progressNote": null,
+    "result": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:13:00.000Z",
+    },
+    "status": "in_progress",
+    "title": "renamed",
+  },
+  null,
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "createdBy": "assistant",
+    "dependsOn": [
+      "00000000-0000-4000-8000-000000000872",
+    ],
+    "detail": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000873",
+    "number": 3,
+    "parentId": "00000000-0000-4000-8000-000000000871",
+    "progress": null,
+    "progressNote": null,
+    "result": null,
+    "startedAt": null,
+    "status": "pending",
+    "title": "sealed-title-3",
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.claimResumableTurns: suspended or stale replies under the budget, oldest heartbeat first, up to the limit 1`] = `
+[
+  [
+    [
+      "00000000-0000-4000-8000-000000001504",
+      {
+        "canceled": false,
+        "chatId": "00000000-0000-4000-8000-000000000206",
+        "error": null,
+        "finished": false,
+        "inputTokens": 0,
+        "iterations": 0,
+        "kind": "reply",
+        "llmModelId": null,
+        "outputTokens": 0,
+        "resumeCount": 2,
+        "runner": null,
+        "stage": null,
+        "staged": null,
+        "status": "running",
+        "suspended": false,
+        "thinkingBudget": null,
+        "toolPermission": null,
+      },
+    ],
+    [
+      "00000000-0000-4000-8000-000000001507",
+      {
+        "canceled": false,
+        "chatId": "00000000-0000-4000-8000-000000000205",
+        "error": null,
+        "finished": false,
+        "inputTokens": 0,
+        "iterations": 0,
+        "kind": "reply",
+        "llmModelId": null,
+        "outputTokens": 0,
+        "resumeCount": 1,
+        "runner": null,
+        "stage": null,
+        "staged": null,
+        "status": "running",
+        "suspended": false,
+        "thinkingBudget": null,
+        "toolPermission": null,
+      },
+    ],
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000001503",
+      {
+        "canceled": false,
+        "chatId": "00000000-0000-4000-8000-000000000202",
+        "error": null,
+        "finished": false,
+        "inputTokens": 0,
+        "iterations": 0,
+        "kind": "reply",
+        "llmModelId": null,
+        "outputTokens": 0,
+        "resumeCount": 1,
+        "runner": null,
+        "stage": null,
+        "staged": null,
+        "status": "running",
+        "suspended": false,
+        "thinkingBudget": null,
+        "toolPermission": null,
+      },
+    ],
+  ],
+  [],
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 2,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "renkei-user",
+      ],
+      "voice": false,
+    },
+    "stage": "model",
+    "staged": "kept",
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "messageId": "00000000-0000-4000-8000-000000001604",
+      "name": "jira_create",
+      "requestedAt": "2026-01-01T00:03:00.000Z",
+      "toolUseId": "tu-1",
+    },
+  },
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000204",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "compaction",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000207",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 3,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "messageId": "00000000-0000-4000-8000-000000001604",
+      "name": "jira_create",
+      "requestedAt": "2026-01-01T00:03:00.000Z",
+      "toolUseId": "tu-x",
+    },
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.clearToolPermission: gone 1`] = `
+[
+  null,
+  {
+    "messageId": "00000000-0000-4000-8000-000000001604",
+    "name": "jira_create",
+    "requestedAt": "2026-01-01T00:03:00.000Z",
+    "toolUseId": "tu-x",
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.countRunningForOwner: running turns across the person's own chats only 1`] = `
+[
+  2,
+  1,
+  0,
+]
+`;
+
+exports[`scenarios: chats chatThreads.createTurn: a running turn, refused while another runs 1`] = `
+[
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000203",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": "00000000-0000-4000-8000-000000001901",
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "a",
+      ],
+      "timeZone": "UTC",
+      "voice": true,
+    },
+    "stage": null,
+    "staged": null,
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": 1000,
+    "toolPermission": null,
+  },
+  "23505",
+]
+`;
+
+exports[`scenarios: chats chatThreads.decideToolPermission: only the pending ask for that call, once 1`] = `
+[
+  false,
+  false,
+  false,
+  true,
+  false,
+  {
+    "decidedAt": "2026-01-01T00:04:00.000Z",
+    "decision": "once",
+    "messageId": "00000000-0000-4000-8000-000000001604",
+    "name": "jira_create",
+    "requestedAt": "2026-01-01T00:03:00.000Z",
+    "toolUseId": "tu-1",
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.deleteDraft: gone, others kept 1`] = `
+[
+  null,
+  "b",
+]
+`;
+
+exports[`scenarios: chats chatThreads.deleteMessage: that one row 1`] = `
+[
+  [
+    {
+      "content": "sealed-1-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-2-201",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 2,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-3-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 3,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001502",
+      "usage": null,
+    },
+  ],
+  {
+    "blobKey": "blob/00000000-0000-4000-8000-000000001701",
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "contentType": "text/plain",
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "digestStatus": "none",
+    "extractStatus": "none",
+    "filename": "1701.txt",
+    "id": "00000000-0000-4000-8000-000000001701",
+    "keyKind": "artifact",
+    "keyRef": null,
+    "keywords": [],
+    "messageId": null,
+    "ocrFinishedAt": null,
+    "ocrMillis": null,
+    "ocrPages": null,
+    "ocrStartedAt": null,
+    "origin": "model",
+    "ownerSubject": "ann",
+    "sizeBytes": 10,
+    "summary": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.deleteQueue: gone 1`] = `null`;
+
+exports[`scenarios: chats chatThreads.finishSubagentRun: its ending, transcript and report 1`] = `
+[
+  "completed",
+  4,
+  3,
+  "sealed-transcript",
+  "sealed-r",
+  true,
+]
+`;
+
+exports[`scenarios: chats chatThreads.finishTurn: a running turn ends, its ask cleared; a settled one stays 1`] = `
+[
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": "boom",
+    "finished": true,
+    "inputTokens": 7,
+    "iterations": 5,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 8,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "renkei-user",
+      ],
+      "voice": false,
+    },
+    "stage": "model",
+    "staged": "kept",
+    "status": "failed",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": true,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "completed",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getActiveTurn: the running one, or null 1`] = `
+[
+  {
+    "cancelRequestedAt": null,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000502",
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "subject": "ann",
+    },
+    "stage": null,
+    "stageAt": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "status": "running",
+    "suspendedAt": null,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "decision": null,
+      "toolUseId": "t",
+    },
+    "updatedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getDraft: saved or none 1`] = `
+[
+  "sealed-draft",
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getMessage: only the chat's own 1`] = `
+[
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "content": "sealed-3-201",
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "error": null,
+    "id": "00000000-0000-4000-8000-000000001603",
+    "kind": "prompt",
+    "llmModelId": null,
+    "model": null,
+    "provider": null,
+    "role": "user",
+    "seq": 3,
+    "status": "complete",
+    "stopReason": null,
+    "summaryId": null,
+    "timing": null,
+    "turnId": "00000000-0000-4000-8000-000000001502",
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "usage": null,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getQueue: parsed JSON or null 1`] = `
+[
+  [
+    {
+      "id": 1,
+      "kind": "compact",
+    },
+  ],
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getSubagentRunByCall: with the model's label as it reads now; per chat 1`] = `
+[
+  {
+    "background": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000001801",
+    "inputTokens": 5,
+    "instructions": "sealed-instr",
+    "lastTool": null,
+    "llmModelId": "00000000-0000-4000-8000-000000001901",
+    "maxSteps": 10,
+    "model": "m-fast",
+    "modelLabel": "Fast",
+    "outputTokens": 6,
+    "provider": "anthropic",
+    "readOnly": false,
+    "report": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "status": "running",
+    "steps": 2,
+    "task": "sealed-task",
+    "taskId": null,
+    "toolCalls": 0,
+    "toolUseId": "tu-sub",
+    "transcript": null,
+    "turnId": "00000000-0000-4000-8000-000000001502",
+    "updatedAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+  },
+  {
+    "background": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finishedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001802",
+    "inputTokens": 0,
+    "instructions": null,
+    "lastTool": null,
+    "llmModelId": null,
+    "maxSteps": 4,
+    "model": null,
+    "modelLabel": null,
+    "outputTokens": 0,
+    "provider": null,
+    "readOnly": false,
+    "report": "sealed-report",
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "completed",
+    "steps": 0,
+    "task": "sealed-old",
+    "taskId": null,
+    "toolCalls": 0,
+    "toolUseId": "tu-old",
+    "transcript": null,
+    "turnId": "00000000-0000-4000-8000-000000001501",
+    "updatedAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getToolPermission: the ask as stored, or null 1`] = `
+[
+  {
+    "messageId": "00000000-0000-4000-8000-000000001604",
+    "name": "jira_create",
+    "requestedAt": "2026-01-01T00:03:00.000Z",
+    "toolUseId": "tu-1",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.getTurn: only the chat's own turn 1`] = `
+[
+  {
+    "cancelRequestedAt": null,
+    "chatId": "00000000-0000-4000-8000-000000000202",
+    "error": "boom",
+    "finishedAt": null,
+    "id": "00000000-0000-4000-8000-000000000503",
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "stageAt": null,
+    "startedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "status": "failed",
+    "suspendedAt": null,
+    "thinkingBudget": null,
+    "toolPermission": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+  },
+  null,
+  {
+    "$date": "2026-01-01T00:02:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.getWidgetDecision: by key 1`] = `
+[
+  {
+    "headline": "Other",
+    "icon": "cancelled",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.heartbeatTurn: stage time moves only on a new stage; a cancel shows; a settled turn says no 1`] = `
+[
+  false,
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 3,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "renkei-user",
+      ],
+      "voice": false,
+    },
+    "stage": "model",
+    "staged": "kept",
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "messageId": "00000000-0000-4000-8000-000000001604",
+      "name": "jira_create",
+      "requestedAt": "2026-01-01T00:03:00.000Z",
+      "toolUseId": "tu-1",
+    },
+  },
+  true,
+  {
+    "canceled": true,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 4,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "renkei-user",
+      ],
+      "voice": false,
+    },
+    "stage": "tool:jira",
+    "staged": "moved",
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "messageId": "00000000-0000-4000-8000-000000001604",
+      "name": "jira_create",
+      "requestedAt": "2026-01-01T00:03:00.000Z",
+      "toolUseId": "tu-1",
+    },
+  },
+  false,
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": true,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "completed",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.insertMessage: at the next seq; first in an empty chat 1`] = `
+[
+  5,
+  1,
+  [
+    {
+      "content": "sealed-1-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-2-201",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 2,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-3-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 3,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001502",
+      "usage": null,
+    },
+    {
+      "content": "sealed-4-201",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 4,
+      "status": "streaming",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001502",
+      "usage": null,
+    },
+    {
+      "content": "r",
+      "error": null,
+      "kind": "tool_results",
+      "role": "user",
+      "seq": 5,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001502",
+      "usage": null,
+    },
+  ],
+  [
+    {
+      "content": "n",
+      "error": null,
+      "kind": "note",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": null,
+      "usage": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.insertMessageWhenIdle: refused while a turn runs, appended otherwise 1`] = `
+[
+  null,
+  1,
+  [
+    {
+      "content": "n",
+      "error": null,
+      "kind": "note",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": null,
+      "usage": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.insertSummary: the newest summary, its messages attributed 1`] = `
+[
+  true,
+  "sealed-summary",
+  2,
+  [
+    true,
+    true,
+    false,
+    false,
+  ],
+  "user",
+]
+`;
+
+exports[`scenarios: chats chatThreads.interruptExhaustedTurns: only orphans past the budget, with their streaming rows 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000001504",
+    "00000000-0000-4000-8000-000000001505",
+  ],
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000207",
+    "error": "gave up",
+    "finished": true,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 3,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "interrupted",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000202",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "running",
+    "suspended": true,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  [
+    {
+      "content": "sealed-1-207",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 1,
+      "status": "interrupted",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001505",
+      "usage": null,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.interruptIdleSubagentRuns: running runs of finished turns not touched since, never a running turn’s 1`] = `
+[
+  [],
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "toolUseId": "tu-bg-a",
+      "turnId": "00000000-0000-4000-8000-000000001501",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "toolUseId": "tu-bg-b",
+      "turnId": "00000000-0000-4000-8000-000000001501",
+    },
+  ],
+  [],
+  [
+    "interrupted",
+    "process died",
+    true,
+  ],
+  [
+    "running",
+    null,
+    false,
+  ],
+  [
+    "completed",
+    null,
+    true,
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.interruptStaleTurns: running turns past the cutoff, with their streaming messages; as they were 1`] = `
+[
+  [],
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "id": "00000000-0000-4000-8000-000000000502",
+      "stage": null,
+      "staleSince": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000202",
+      "id": "00000000-0000-4000-8000-000000000511",
+      "stage": "tool:search",
+      "staleSince": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+    },
+  ],
+  [],
+  [
+    "interrupted",
+    "stopped",
+    true,
+  ],
+  [
+    "interrupted",
+    "stopped",
+    true,
+  ],
+  [
+    "complete",
+    null,
+    true,
+  ],
+  [
+    "interrupted",
+    "complete",
+  ],
+  [
+    "interrupted",
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.interruptSubagentRuns: the turn's running runs only 1`] = `
+[
+  [
+    "interrupted",
+    "turn ended",
+    true,
+  ],
+  [
+    "completed",
+    null,
+    true,
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.latestSummary: newest only 1`] = `
+[
+  {
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "content": "new",
+    "createdAt": {
+      "$date": "2026-01-01T00:06:00.000Z",
+    },
+    "createdBy": "user",
+    "foldedCount": 2,
+    "id": "00000000-0000-4000-8000-000000000702",
+    "throughSeq": 2,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.listBackgroundSubagentRuns: background runs still running or lately failed, oldest first; per chat 1`] = `
+[
+  [
+    {
+      "error": "model unavailable",
+      "finishedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "lastTool": "code_read_file",
+      "maxSteps": 8,
+      "readOnly": false,
+      "startedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "status": "failed",
+      "steps": 3,
+      "task": "sealed-tu-bg-failed",
+      "taskId": "00000000-0000-4000-8000-000000001852",
+      "toolCalls": 5,
+      "toolUseId": "tu-bg-failed",
+    },
+    {
+      "error": null,
+      "finishedAt": null,
+      "lastTool": "code_read_file",
+      "maxSteps": 8,
+      "readOnly": false,
+      "startedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "status": "running",
+      "steps": 3,
+      "task": "sealed-tu-bg-a",
+      "taskId": "00000000-0000-4000-8000-000000001851",
+      "toolCalls": 5,
+      "toolUseId": "tu-bg-a",
+    },
+    {
+      "error": null,
+      "finishedAt": null,
+      "lastTool": "code_read_file",
+      "maxSteps": 8,
+      "readOnly": false,
+      "startedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "status": "running",
+      "steps": 3,
+      "task": "sealed-tu-bg-b",
+      "taskId": "00000000-0000-4000-8000-000000001850",
+      "toolCalls": 5,
+      "toolUseId": "tu-bg-b",
+    },
+  ],
+  [
+    "tu-bg-failed-old",
+    "tu-bg-failed",
+    "tu-bg-a",
+    "tu-bg-b",
+  ],
+  [
+    "tu-bg-other-chat",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.listMessages: in seq order, JSON parsed, per chat 1`] = `
+[
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000601",
+      "kind": "prompt",
+      "llmModelId": null,
+      "model": null,
+      "provider": null,
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summaryId": null,
+      "timing": null,
+      "turnId": "00000000-0000-4000-8000-000000000501",
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "usage": null,
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-2",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000602",
+      "kind": "assistant",
+      "llmModelId": null,
+      "model": null,
+      "provider": null,
+      "role": "assistant",
+      "seq": 2,
+      "status": "complete",
+      "stopReason": null,
+      "summaryId": null,
+      "timing": {
+        "durationMs": 10,
+      },
+      "turnId": "00000000-0000-4000-8000-000000000501",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "usage": {
+        "inputTokens": 5,
+        "outputTokens": 7,
+      },
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-3",
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "error": null,
+      "id": "00000000-0000-4000-8000-000000000603",
+      "kind": "prompt",
+      "llmModelId": null,
+      "model": null,
+      "provider": null,
+      "role": "user",
+      "seq": 3,
+      "status": "complete",
+      "stopReason": null,
+      "summaryId": null,
+      "timing": null,
+      "turnId": "00000000-0000-4000-8000-000000000502",
+      "updatedAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "usage": null,
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000604",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.listTurnMessages: one turn's messages in order 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000601",
+    "00000000-0000-4000-8000-000000000602",
+  ],
+  [
+    3,
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.listWidgetDecisions: per chat by key, with the decision and who made it 1`] = `
+[
+  [
+    {
+      "decidedBy": "ann-on-her-phone",
+      "decision": "cancelled",
+      "state": {
+        "headline": "No",
+        "icon": "cancelled",
+      },
+      "stateKey": "a-key",
+    },
+    {
+      "decidedBy": "ann",
+      "decision": "confirmed",
+      "state": {
+        "headline": "Sent",
+        "icon": "sent",
+      },
+      "stateKey": "b-key",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.openTurn: turn, messages at the next seqs and the owner’s files linked 1`] = `
+[
+  "23505",
+  4,
+  [
+    1,
+    2,
+    3,
+  ],
+  [
+    {
+      "content": "p1",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "new",
+      "usage": null,
+    },
+    {
+      "content": "p2",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 2,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "new",
+      "usage": null,
+    },
+    {
+      "content": "a",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 3,
+      "status": "streaming",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "new",
+      "usage": null,
+    },
+  ],
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000203",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": "00000000-0000-4000-8000-000000001901",
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [],
+    },
+    "stage": null,
+    "staged": null,
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  [
+    1,
+  ],
+  [
+    {
+      "content": "with files",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "new",
+      "usage": null,
+    },
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000001703",
+      true,
+    ],
+    [
+      "00000000-0000-4000-8000-000000001704",
+      false,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.progressSubagentRun: counters set, tokens added, a finished run left alone 1`] = `
+[
+  [
+    3,
+    2,
+    "code_read",
+    15,
+    7,
+  ],
+  [
+    0,
+    0,
+    null,
+    0,
+    0,
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.recordWidgetDecision: the first decision for a key wins 1`] = `
+[
+  {
+    "headline": "Sent",
+    "icon": "sent",
+  },
+  [
+    {
+      "decidedBy": "ann",
+      "decision": "confirmed",
+      "state": {
+        "headline": "Sent",
+        "icon": "sent",
+      },
+      "stateKey": "card-1",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.requestTurnCancel: the chat's running turn only 1`] = `
+[
+  false,
+  false,
+  true,
+  {
+    "canceled": true,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 2,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "renkei-user",
+      ],
+      "voice": false,
+    },
+    "stage": "model",
+    "staged": "kept",
+    "status": "running",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "messageId": "00000000-0000-4000-8000-000000001604",
+      "name": "jira_create",
+      "requestedAt": "2026-01-01T00:03:00.000Z",
+      "toolUseId": "tu-1",
+    },
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.saveDraft: insert then replace 1`] = `
+[
+  "two",
+  "three",
+]
+`;
+
+exports[`scenarios: chats chatThreads.saveQueue: insert and replace 1`] = `
+[
+  [
+    {
+      "id": 2,
+      "input": {
+        "text": "hi",
+      },
+      "kind": "message",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.searchMessages: newest chat first (ties by id), newest message first, paged, kinds filtered 1`] = `
+[
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-4-201",
+      "id": "00000000-0000-4000-8000-000000001604",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-3-201",
+      "id": "00000000-0000-4000-8000-000000001603",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-2-201",
+      "id": "00000000-0000-4000-8000-000000001602",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-1-201",
+      "id": "00000000-0000-4000-8000-000000001601",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000202",
+      "content": "sealed-1-202",
+      "id": "00000000-0000-4000-8000-000000001606",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000207",
+      "content": "sealed-1-207",
+      "id": "00000000-0000-4000-8000-000000001605",
+    },
+  ],
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "content": "sealed-1-201",
+      "id": "00000000-0000-4000-8000-000000001601",
+    },
+    {
+      "chatId": "00000000-0000-4000-8000-000000000202",
+      "content": "sealed-1-202",
+      "id": "00000000-0000-4000-8000-000000001606",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: chats chatThreads.setToolPermission: on a running turn only 1`] = `
+[
+  {
+    "decidedAt": null,
+    "decision": null,
+    "messageId": "00000000-0000-4000-8000-000000001604",
+    "name": "jira_create",
+    "requestedAt": "2026-01-01T00:03:00.000Z",
+    "toolUseId": "tu-2",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.settleStreamingMessages: only the turn's streaming rows 1`] = `
+[
+  [
+    {
+      "content": "sealed-1-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-2-201",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 2,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-3-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 3,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001502",
+      "usage": null,
+    },
+    {
+      "content": "sealed-4-201",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 4,
+      "status": "canceled",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001502",
+      "usage": null,
+    },
+  ],
+  [
+    {
+      "content": "sealed-1-207",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 1,
+      "status": "streaming",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001505",
+      "usage": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.startSubagentRun: a new run, and a retried call starting its row over 1`] = `
+[
+  {
+    "background": true,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finishedAt": null,
+    "inputTokens": 0,
+    "instructions": null,
+    "lastTool": null,
+    "llmModelId": null,
+    "maxSteps": 3,
+    "model": null,
+    "modelLabel": null,
+    "outputTokens": 0,
+    "provider": null,
+    "readOnly": true,
+    "report": null,
+    "status": "running",
+    "steps": 0,
+    "task": "sealed-new",
+    "taskId": "00000000-0000-4000-8000-000000001851",
+    "toolCalls": 0,
+    "toolUseId": "tu-new",
+    "transcript": null,
+    "turnId": "00000000-0000-4000-8000-000000001502",
+  },
+  true,
+  {
+    "background": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finishedAt": null,
+    "inputTokens": 0,
+    "instructions": null,
+    "lastTool": null,
+    "llmModelId": null,
+    "maxSteps": 3,
+    "model": null,
+    "modelLabel": null,
+    "outputTokens": 0,
+    "provider": null,
+    "readOnly": true,
+    "report": null,
+    "status": "running",
+    "steps": 0,
+    "task": "sealed-new",
+    "taskId": null,
+    "toolCalls": 0,
+    "toolUseId": "tu-old",
+    "transcript": null,
+    "turnId": "00000000-0000-4000-8000-000000001502",
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.stopSubagentRun: a running run of this chat only; a finished one is left as it is 1`] = `
+[
+  [
+    false,
+    true,
+    false,
+    false,
+    false,
+  ],
+  [
+    "interrupted",
+    "stopped by Ann",
+    true,
+  ],
+  [
+    "completed",
+    null,
+    true,
+  ],
+]
+`;
+
+exports[`scenarios: chats chatThreads.suspendTurn: marked, no stage 1`] = `
+[
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": false,
+    "inputTokens": 0,
+    "iterations": 6,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": {
+      "roles": [
+        "renkei-user",
+      ],
+      "voice": false,
+    },
+    "stage": null,
+    "staged": null,
+    "status": "running",
+    "suspended": true,
+    "thinkingBudget": null,
+    "toolPermission": {
+      "messageId": "00000000-0000-4000-8000-000000001604",
+      "name": "jira_create",
+      "requestedAt": "2026-01-01T00:03:00.000Z",
+      "toolUseId": "tu-1",
+    },
+  },
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": true,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "completed",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+]
+`;
+
+exports[`scenarios: chats chatThreads.truncateFrom: messages from the seq on, the model's files on them, and their turns 1`] = `
+[
+  [],
+  [
+    {
+      "blobKey": "blob/00000000-0000-4000-8000-000000001701",
+      "id": "00000000-0000-4000-8000-000000001701",
+    },
+  ],
+  [
+    {
+      "content": "sealed-1-201",
+      "error": null,
+      "kind": "prompt",
+      "role": "user",
+      "seq": 1,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+    {
+      "content": "sealed-2-201",
+      "error": null,
+      "kind": "assistant",
+      "role": "assistant",
+      "seq": 2,
+      "status": "complete",
+      "stopReason": null,
+      "summary": null,
+      "timing": null,
+      "turn": "00000000-0000-4000-8000-000000001501",
+      "usage": null,
+    },
+  ],
+  [
+    [
+      "00000000-0000-4000-8000-000000001702",
+      null,
+    ],
+  ],
+  null,
+  {
+    "canceled": false,
+    "chatId": "00000000-0000-4000-8000-000000000201",
+    "error": null,
+    "finished": true,
+    "inputTokens": 0,
+    "iterations": 0,
+    "kind": "reply",
+    "llmModelId": null,
+    "outputTokens": 0,
+    "resumeCount": 0,
+    "runner": null,
+    "stage": null,
+    "staged": null,
+    "status": "completed",
+    "suspended": false,
+    "thinkingBudget": null,
+    "toolPermission": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.turnForSend: a send’s id names the turn it opened, once per chat 1`] = `
+[
+  null,
+  {
+    "isOpened": true,
+    "messages": [
+      [
+        true,
+        "user",
+        "prompt",
+      ],
+      [
+        true,
+        "assistant",
+        "assistant",
+      ],
+    ],
+    "status": "running",
+  },
+  "completed",
+  "23505",
+  "accepted",
+  null,
+]
+`;
+
+exports[`scenarios: chats chatThreads.updateMessage: only the fields given 1`] = `
+[
+  {
+    "content": "sealed-1-201",
+    "error": null,
+    "kind": "prompt",
+    "role": "user",
+    "seq": 1,
+    "status": "complete",
+    "stopReason": null,
+    "summary": null,
+    "timing": null,
+    "turn": "00000000-0000-4000-8000-000000001501",
+    "usage": null,
+  },
+  {
+    "content": "sealed-2-201",
+    "error": "late",
+    "kind": "assistant",
+    "role": "assistant",
+    "seq": 2,
+    "status": "complete",
+    "stopReason": null,
+    "summary": null,
+    "timing": null,
+    "turn": "00000000-0000-4000-8000-000000001501",
+    "usage": null,
+  },
+  {
+    "content": "sealed-3-201",
+    "error": null,
+    "kind": "prompt",
+    "role": "user",
+    "seq": 3,
+    "status": "complete",
+    "stopReason": null,
+    "summary": null,
+    "timing": null,
+    "turn": "00000000-0000-4000-8000-000000001502",
+    "usage": null,
+  },
+  {
+    "content": "flushed",
+    "error": null,
+    "kind": "assistant",
+    "role": "assistant",
+    "seq": 4,
+    "status": "complete",
+    "stopReason": "end_turn",
+    "summary": null,
+    "timing": {
+      "durationMs": 5,
+      "firstTokenMs": null,
+    },
+    "turn": "00000000-0000-4000-8000-000000001502",
+    "usage": null,
+  },
+]
+`;
+
+exports[`scenarios: chats chats.archiveIdle: the owner's idle unarchived chats without a running turn 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+  ],
+  [],
+  [],
+  [
+    [
+      "00000000-0000-4000-8000-000000000201",
+      true,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000202",
+      true,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000208",
+      false,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000204",
+      false,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000206",
+      false,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: chats chats.claimAutoTitle: once per chat 1`] = `
+[
+  {
+    "placeholder": "A",
+  },
+  null,
+  {
+    "placeholder": null,
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chats.create: defaults and given fields 1`] = `
+{
+  "chat": {
+    "archived": null,
+    "autoMode": true,
+    "autoTitleAsked": false,
+    "lastMessageAt": null,
+    "llmModelId": null,
+    "owner": "cat",
+    "projectId": "00000000-0000-4000-8000-000000000103",
+    "temporary": true,
+    "thinkingEnabled": true,
+    "title": null,
+    "toolConfig": {
+      "connectors": [
+        "jira",
+      ],
+    },
+    "workspaceId": null,
+  },
+  "count": 2,
+}
+`;
+
+exports[`scenarios: chats chats.delete: owner only; rows that hang off it go too 1`] = `
+[
+  false,
+  true,
+  null,
+  null,
+  false,
+]
+`;
+
+exports[`scenarios: chats chats.deleteAbandoned: never written in, old enough, holding nothing; ids sorted 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000251",
+    "00000000-0000-4000-8000-000000000252",
+  ],
+  [],
+  [
+    "00000000-0000-4000-8000-000000000255",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000208",
+    "00000000-0000-4000-8000-000000000253",
+    "00000000-0000-4000-8000-000000000254",
+  ],
+]
+`;
+
+exports[`scenarios: chats chats.deleteMany: the listed chats, whoever owns them; unknown ids and an empty list delete nothing 1`] = `
+[
+  2,
+  0,
+  [
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000208",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000205",
+  ],
+]
+`;
+
+exports[`scenarios: chats chats.get: whole record, JSON parsed; missing is null 1`] = `
+[
+  {
+    "archivedAt": null,
+    "autoMode": false,
+    "autoTitleAsked": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000202",
+    "lastMessageAt": {
+      "$date": "2026-01-01T00:15:00.000Z",
+    },
+    "llmModelId": null,
+    "ownerSubject": "ann",
+    "projectId": null,
+    "temporary": false,
+    "thinkingEnabled": false,
+    "title": null,
+    "toolConfig": {
+      "connectors": [
+        "slack",
+      ],
+    },
+    "toolPermissions": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "workspaceId": null,
+  },
+  {
+    "archivedAt": null,
+    "autoMode": true,
+    "autoTitleAsked": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:07:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000000208",
+    "lastMessageAt": {
+      "$date": "2026-01-01T00:08:00.000Z",
+    },
+    "llmModelId": null,
+    "ownerSubject": "ann",
+    "projectId": "00000000-0000-4000-8000-000000000102",
+    "temporary": false,
+    "thinkingEnabled": false,
+    "title": "code chat",
+    "toolConfig": null,
+    "toolPermissions": null,
+    "updatedAt": {
+      "$date": "2026-01-01T00:08:00.000Z",
+    },
+    "workspaceId": "00000000-0000-4000-8000-000000000902",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: chats chats.getRequestOverhead: set, unset and missing 1`] = `
+[
+  1234,
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: chats chats.hasOwnedBefore: only chats with a message count 1`] = `
+[
+  false,
+  false,
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: chats chats.listByIds: known ids only, newest first 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000207",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listIdsUpdatedBefore: anyone’s, oldest first, ties by id, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000208",
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000205",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000208",
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000205",
+    "00000000-0000-4000-8000-000000000206",
+    "00000000-0000-4000-8000-000000000207",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listInProjects: unarchived, excluding an owner, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000205",
+    "00000000-0000-4000-8000-000000000208",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000205",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000201",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000201",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listOwned: newest first with id ties, archived, windows and limit 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000208",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000208",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000201",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000208",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listOwnedInProject: the owner's unarchived chats in one project, newest first, limited 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000250",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000201",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000205",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listTemporaryIdleIds: temporary chats only, idle before the cut, no running turn, oldest first, bounded 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000207",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000207",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.move: into and out of projects; owner only 1`] = `
+[
+  true,
+  false,
+  true,
+  {
+    "archived": false,
+    "autoMode": false,
+    "llmModelId": null,
+    "projectId": "00000000-0000-4000-8000-000000000101",
+    "thinkingEnabled": false,
+    "title": null,
+    "toolConfig": {
+      "connectors": [
+        "slack",
+      ],
+    },
+    "workspaceId": null,
+  },
+  {
+    "archived": false,
+    "autoMode": false,
+    "llmModelId": null,
+    "projectId": null,
+    "thinkingEnabled": false,
+    "title": "A",
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+]
+`;
+
+exports[`scenarios: chats chats.renameIfTitledAs: only while the title is as expected, null included 1`] = `
+[
+  false,
+  true,
+  true,
+  false,
+  "Alpha chat",
+  "named",
+]
+`;
+
+exports[`scenarios: chats chats.setRequestOverhead: read back 1`] = `77`;
+
+exports[`scenarios: chats chats.setToolPermissions: set, read back, clear, and leave updatedAt alone 1`] = `
+[
+  {
+    "allow": [
+      "jira_create_issue",
+    ],
+    "deny": [
+      "outlook_send_mail",
+    ],
+  },
+  true,
+  null,
+]
+`;
+
+exports[`scenarios: chats chats.setWorkspace: set and clear 1`] = `
+[
+  "00000000-0000-4000-8000-000000000903",
+  null,
+]
+`;
+
+exports[`scenarios: chats chats.touch: title only while missing, model when given 1`] = `
+[
+  {
+    "archived": false,
+    "autoMode": false,
+    "llmModelId": null,
+    "projectId": "00000000-0000-4000-8000-000000000101",
+    "thinkingEnabled": false,
+    "title": "A",
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+  {
+    "archived": false,
+    "autoMode": false,
+    "llmModelId": null,
+    "projectId": null,
+    "thinkingEnabled": false,
+    "title": "first words",
+    "toolConfig": {
+      "connectors": [
+        "slack",
+      ],
+    },
+    "workspaceId": null,
+  },
+  null,
+  true,
+]
+`;
+
+exports[`scenarios: chats chats.update: owner's chat only; fields, archive and unarchive 1`] = `
+{
+  "a": {
+    "archived": true,
+    "autoMode": true,
+    "llmModelId": null,
+    "projectId": "00000000-0000-4000-8000-000000000101",
+    "thinkingEnabled": true,
+    "title": "renamed",
+    "toolConfig": null,
+    "workspaceId": null,
+  },
+  "archived": {
+    "archived": false,
+    "autoMode": false,
+    "llmModelId": null,
+    "projectId": null,
+    "thinkingEnabled": false,
+    "title": "old",
+    "toolConfig": {
+      "a": 1,
+    },
+    "workspaceId": null,
+  },
+  "results": [
+    false,
+    true,
+    true,
+    false,
+  ],
+}
+`;

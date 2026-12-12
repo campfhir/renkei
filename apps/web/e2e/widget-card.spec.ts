@@ -24,7 +24,7 @@
  *     issue-preview.model.test.ts;
  *   - a stale card refusing to re-run its confirm tool: widget/tool-call/
  *     route.test.ts; two cards from one reply opening exactly one turn:
- *     widget/model-context/route.test.ts (both on the memory store).
+ *     widget/model-context/route.test.ts (both on Postgres).
  */
 
 import { randomUUID } from 'node:crypto';

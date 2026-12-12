@@ -48,7 +48,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
 import { createChat, readChat, send, settled, startTurn } from './support/chat';
 import { createPerson, type Person } from './support/person';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 // The roster and the image tool are an operator's to stage.
@@ -546,13 +546,13 @@ async function usage(request: APIRequestContext, outside: APIRequestContext): Pr
   const mine = await createChat(request, { llmModelId: chatModel, title: 'Two pictures' });
   await send(request, mine, TWO, chatModel, { allow: true });
   const other = await createPerson(outside, { displayName: `Another Person ${tag}` });
-  const theirs = await outside.post(`${MEMORY_BASE_URL}/api/chat/chats`, {
+  const theirs = await outside.post(`${APP_BASE_URL}/api/chat/chats`, {
     headers: other.headers,
     data: { llmModelId: chatModel },
   });
   expect(theirs.status(), await theirs.text()).toBe(201);
   const { chatId } = await theirs.json();
-  const asked = await outside.post(`${MEMORY_BASE_URL}/api/chat/chats/${chatId}/turns`, {
+  const asked = await outside.post(`${APP_BASE_URL}/api/chat/chats/${chatId}/turns`, {
     headers: other.headers,
     data: { text: ONE, llmModelId: chatModel },
   });
@@ -561,13 +561,13 @@ async function usage(request: APIRequestContext, outside: APIRequestContext): Pr
   await expect
     .poll(
       async () => {
-        const view = await outside.get(`${MEMORY_BASE_URL}/api/chat/chats/${chatId}`, {
+        const view = await outside.get(`${APP_BASE_URL}/api/chat/chats/${chatId}`, {
           headers: other.headers,
         });
         const turn = (await view.json()).chat.activeTurn;
         if (turn?.pendingPermission) {
           await outside.post(
-            `${MEMORY_BASE_URL}/api/chat/chats/${chatId}/turns/${turn.id}/permission`,
+            `${APP_BASE_URL}/api/chat/chats/${chatId}/turns/${turn.id}/permission`,
             {
               headers: other.headers,
               data: { toolUseId: turn.pendingPermission.toolUseId, decision: 'once' },

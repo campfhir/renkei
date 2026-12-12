@@ -4,7 +4,7 @@
  * from the real built bundle. The person asks in a chat on the stand-in
  * model and the turn runs for real; what ADManager's preview tool would
  * have answered the model with — it needs an ADManager connection the
- * memory server cannot make — is handed to the page as that turn's rows
+ * suite's server cannot make — is handed to the page as that turn's rows
  * at the stream's browser edge (e2e/support/tool-cards.ts). The confirm
  * button's `tools/call` is answered there too (for real it would reach
  * ADManager); the note and the model's reply after it are real.

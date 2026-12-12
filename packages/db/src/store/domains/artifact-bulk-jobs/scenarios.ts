@@ -1,5 +1,5 @@
 import type { Scenario } from '../../domain';
-import type { NewRow } from '../../memory/tables';
+import type { NewRow } from '../../rows';
 import type { DataStore } from '../../types';
 import type { ArtifactBulkJobRecord } from './types';
 
@@ -57,7 +57,7 @@ const fixture = {
   ],
 };
 
-/** A record without the times "now" stamps, which the two stores' clocks cannot agree on. */
+/** A record without the times "now" stamps, which differ from run to run. */
 function settled(job: ArtifactBulkJobRecord | null) {
   if (!job) return null;
   const { updatedAt, finishedAt, dismissedAt, createdAt, ...rest } = job;

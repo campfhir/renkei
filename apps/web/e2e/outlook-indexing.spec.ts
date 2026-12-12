@@ -17,7 +17,7 @@
  * app/api/microsoft/indexing/route.test.ts, which replaced this spec's two
  * polls of the route.
  *
- * On the in-memory app the consent is the app's own fake OAuth
+ * On the suite's app the consent is the app's own fake OAuth
  * (packages/provider-grants/src/fake-oauth.ts), and the callback stores the
  * grant as production does. The org's app registration is left on: other
  * specs connect through it too. Pinned Chromium; "mobile" is a resized

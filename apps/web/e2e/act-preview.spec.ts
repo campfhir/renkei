@@ -4,7 +4,7 @@
  * layout per kind of act (act-card.ts).
  *
  * All of it real: the person connects each vendor through its Connect
- * link (the in-memory app's fake OAuth), a chat turn on the stand-in model
+ * link (the suite's fake OAuth), a chat turn on the stand-in model
  * calls the previews — which write nothing and reach no vendor, so every
  * card is the app's own builder's — and the real widget route serves the
  * built bundle. Only the confirm button's `tools/call` is answered at the
@@ -191,8 +191,8 @@ const GALLERY: GalleryCard[] = [
 ];
 
 /**
- * The comment card as a person meets it: Jira connected (the in-memory
- * app's fake OAuth), and a real turn whose model calls
+ * The comment card as a person meets it: Jira connected (the suite's
+ * fake OAuth), and a real turn whose model calls
  * jira_add_comment_preview — a preview writes nothing and reaches no
  * vendor, so its card is the app's own builder's.
  */
@@ -222,7 +222,7 @@ async function openCommentChat(
 
 /**
  * Every vendor the gallery's cards act on, connected for the person the
- * way their Connect links do it (the in-memory app's fake OAuth), and one
+ * way their Connect links do it (the suite's fake OAuth), and one
  * real turn whose model calls each preview: their cards are the builders'.
  */
 async function openGalleryChat(

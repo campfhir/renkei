@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
+import { wakeQueue } from '../../signals';
 import {
   LEASE_EXPIRED_ERROR,
   type QueueClaimOptions,
@@ -94,7 +95,32 @@ async function claimOne(
   return result.rows[0] ?? null;
 }
 
+/**
+ * The queue on Postgres. What makes a row claimable — an enqueue, a
+ * release, a requeue from the dead letters — also wakes a consumer waiting
+ * in this process (../../signals.ts); one in another process polls.
+ */
 export function postgresQueues(db: () => Kysely<DB>): QueueStore {
+  const statements = postgresQueueStatements(db);
+  return {
+    ...statements,
+    async enqueue(table, message) {
+      await statements.enqueue(table, message);
+      wakeQueue(table);
+    },
+    async release(table, id, attempts) {
+      await statements.release(table, id, attempts);
+      wakeQueue(table);
+    },
+    async requeueDeadLetters(table, ids) {
+      const moved = await statements.requeueDeadLetters(table, ids);
+      if (moved > 0) wakeQueue(table);
+      return moved;
+    },
+  };
+}
+
+function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
   return {
     async enqueue(table, message) {
       const key = message.orderingKey ?? null;

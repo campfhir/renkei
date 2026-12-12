@@ -25,7 +25,7 @@
  *
  * Two people of one organization (their email addresses share a domain,
  * so they work in one Jira site), each connected to Jira Administration
- * through the real connect flow (the in-memory app's fake OAuth,
+ * through the real connect flow (the suite's fake OAuth,
  * e2e/support/jira-admin.ts); every request is made the way their
  * assistant makes it: a chat turn on the stand-in model calling
  * jira_admin_request_change or jira_admin_propose_option_changes.

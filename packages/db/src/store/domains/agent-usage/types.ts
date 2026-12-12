@@ -1,9 +1,7 @@
 /**
  * Calendar buckets: today, yesterday, this week (from Monday), month,
  * quarter, year, and all time. Cut on the database session's calendar
- * (CURRENT_DATE) by Postgres; the memory store cuts on UTC, which is what
- * the session calendar is wherever the server runs in UTC (the contract
- * database included).
+ * (CURRENT_DATE), which is UTC wherever the server runs in UTC.
  */
 export interface UsageBucketsRecord {
   today: number;

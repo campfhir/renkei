@@ -40,6 +40,34 @@ describe('a seed', () => {
     expect(await db.store.userPreferences.get(SUBJECT, 'layout')).toEqual({ theme: 'dark' });
     expect(await db.store.userPreferences.get(SUBJECT, 'pins')).toEqual(['a', 'b']);
   });
+
+  it('writes the tables parents first, whatever order they are named in', async () => {
+    const project = '00000000-0000-4000-8000-000000000001';
+    await db.seed({
+      chats: [
+        { id: '00000000-0000-4000-8000-000000000002', owner_subject: SUBJECT, project_id: project },
+      ],
+      chat_projects: [{ id: project, owner_subject: SUBJECT, name: 'p' }],
+    });
+    expect((await db.store.chatProjects.get(project))?.name).toBe('p');
+  });
+
+  it('takes a string as JSON text, or with json: values as a JSON string', async () => {
+    await db.seed({ settings: [{ key: 'as_text', value: '"text"' }] });
+    await db.seed({ settings: [{ key: 'as_value', value: 'text' }] }, { json: 'values' });
+    expect(await db.store.settings.get('as_text')).toBe('text');
+    expect(await db.store.settings.get('as_value')).toBe('text');
+  });
+});
+
+describe('emptying a database', () => {
+  const db = useTestDataStore();
+
+  it('removes the rows the migrations seeded', async () => {
+    expect((await db.store.settings.all()).size).toBeGreaterThan(0);
+    await db.empty();
+    expect((await db.store.settings.all()).size).toBe(0);
+  });
 });
 
 describe('two databases at once', () => {

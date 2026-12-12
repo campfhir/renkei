@@ -1,11 +1,11 @@
 /**
  * First-run setup (app/setup): the page a deployment with no identity
  * provider shows, and the SETUP_SECRET from the app's environment that
- * gates the first configuration (lib/setup-secret.ts; the memory config
+ * gates the first configuration (lib/setup-secret.ts; the suite config
  * starts the server with e2e/setup-secret.ts's value).
  *
  * What decides "first run" is whether an identity provider is stored
- * (`identityProviderConfigured()`, the `oidc_config` row). The memory
+ * (`identityProviderConfigured()`, the `oidc_config` row). The suite's
  * server starts with none, and nothing in the suite can write one: the
  * only route that does (POST /api/oidc) first fetches the provider's
  * discovery document from the server, and no provider answers in e2e. So

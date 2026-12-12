@@ -73,8 +73,6 @@ export interface KnowledgeChunkUpsert {
   /**
    * The lexical index's inputs, in plaintext: title (weight A), keywords
    * (B), chunk text (C), under the text search configuration `config`.
-   * Postgres builds the tsvector; memory keeps the words lower-cased,
-   * which is all its lexical arm reads.
    */
   search: { title: string; keywords: string; content: string; config: string };
   sourceAt: Date | null;
@@ -89,8 +87,8 @@ export interface KnowledgeChunkStore {
   /**
    * The newest DATED chunks, newest first, at most `limit` — per source
    * when more than one source is named (one branch each, merged newest
-   * first), so a quiet source still contributes. Memory breaks ties on
-   * `source_at` by id; Postgres leaves them unordered.
+   * first), so a quiet source still contributes. Ties on `source_at` come
+   * back unordered.
    */
   listRecent(filters: ChunkFilters, limit: number): Promise<ChunkCandidate[]>;
   /**
@@ -99,15 +97,7 @@ export interface KnowledgeChunkStore {
    * `overfetch`, fused by reciprocal rank (`rrfK`), best first, at most
    * `overfetch`.
    *
-   * Postgres runs pgvector and `websearch_to_tsquery` as before. Memory
-   * approximates both: an exact cosine distance in double precision
-   * (pgvector accumulates in single precision, so distances agree to
-   * about six digits), and a lexical arm that matches a row when every
-   * word of the query, lower-cased, appears in its stored `search_text`,
-   * ranked by how many times they do — no stemming, phrases or operators.
-   * The two agree on rows with no `search_text` (neither arm-two matches)
-   * and on well-separated distances, which is what the differential
-   * scenarios use.
+   * pgvector for the semantic arm, `websearch_to_tsquery` for the lexical one.
    */
   searchHybrid(
     filters: ChunkFilters,
@@ -158,9 +148,7 @@ export interface KnowledgeChunkStore {
   /**
    * The smallest cosine distance from `vector` to a chunk under
    * `refIdPrefix`, created at or after `since`, other than `excludeRefId`
-   * and its `#` chunks; null when there is none. Postgres asks pgvector;
-   * memory computes the distance in JavaScript, agreeing to about six
-   * digits (see searchHybrid).
+   * and its `#` chunks; null when there is none, by pgvector.
    */
   nearestDistance(
     vector: readonly number[],
@@ -177,8 +165,6 @@ export interface KnowledgeChunkStore {
    * replaced, and the lexical entry rebuilt from PLAINTEXT `lexical` — the
    * title weighted A, the keywords (joined ", ") B, the text C, under the
    * text search configuration `lexical.config`, NUL bytes dropped.
-   * Postgres builds that tsvector; memory stores the three parts joined by
-   * spaces, which is what its lexical arm searches.
    */
   rewriteChunk(
     id: string,

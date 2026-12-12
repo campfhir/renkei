@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryCodeServiceImageRules } from './memory';
 import { postgresCodeServiceImageRules } from './postgres';
 
-export const codeServiceImageRules = defineDomain({
-  postgres: postgresCodeServiceImageRules,
-  memory: memoryCodeServiceImageRules,
-});
+export const codeServiceImageRules = defineDomain({ postgres: postgresCodeServiceImageRules });
 export type * from './types';

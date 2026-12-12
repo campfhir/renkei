@@ -6,8 +6,8 @@
  *      cannot run in a test): a fresh identity and session, with the
  *      roles asked for.
  *   2. Enrollment the way the person's browser does it
- *      (docs/delegate-key-design.md), against the delegate the memory
- *      server runs in its own process (lib/memory-delegate.ts):
+ *      (docs/delegate-key-design.md), against the delegate the
+ *      suite's server runs in its own process (lib/embedded-delegate.ts):
  *      GET /api/keys for the live instances, then POST /api/keys/enroll
  *      with a user key sealed to each instance for this session and an
  *      automation key for the automation window.
@@ -20,7 +20,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
-import { MEMORY_BASE_URL, MEMORY_SEED_TOKEN } from '../constants';
+import { APP_BASE_URL, E2E_SEED_TOKEN } from '../constants';
 import { sealToPublicKey, secretbox, x25519Pair } from './crypto';
 
 export interface Person {
@@ -64,7 +64,7 @@ async function liveInstances(
   headers: Record<string, string>
 ): Promise<{ id: string; publicKey: Buffer }[]> {
   const body = await expectOk(
-    await request.get(`${MEMORY_BASE_URL}/api/keys`, { headers }),
+    await request.get(`${APP_BASE_URL}/api/keys`, { headers }),
     'GET /api/keys'
   );
   const listed =
@@ -82,7 +82,7 @@ async function liveInstances(
     if (id && key) instances.push({ id, publicKey: Buffer.from(key, 'base64') });
   }
   if (instances.length === 0) {
-    throw new Error('No delegate instance is alive: the memory server starts one at boot.');
+    throw new Error("No delegate instance is alive: the suite's server starts one at boot.");
   }
   return instances;
 }
@@ -102,7 +102,7 @@ async function enroll(
       sealedKey: sealToPublicKey(instance.publicKey, key),
     }));
   await expectOk(
-    await request.post(`${MEMORY_BASE_URL}/api/keys/enroll`, {
+    await request.post(`${APP_BASE_URL}/api/keys/enroll`, {
       headers,
       data: {
         publicKey: publicKey.toString('base64'),
@@ -126,8 +126,8 @@ export async function createPerson(
   const roles = options.roles ?? ['renkei-user'];
   const displayName = options.displayName ?? `Tester ${randomBytes(4).toString('hex')}`;
   const body = await expectOk(
-    await request.post(`${MEMORY_BASE_URL}/api/test/session`, {
-      headers: { 'x-renkei-seed-token': MEMORY_SEED_TOKEN },
+    await request.post(`${APP_BASE_URL}/api/test/session`, {
+      headers: { 'x-renkei-seed-token': E2E_SEED_TOKEN },
       data: { roles, displayName, ...(options.email ? { email: options.email } : {}) },
     }),
     'POST /api/test/session'
@@ -144,7 +144,7 @@ export async function createPerson(
   const userKey = options.enroll !== false ? await enroll(request, headers) : null;
   if (!options.coachMarks) {
     await expectOk(
-      await request.patch(`${MEMORY_BASE_URL}/api/preferences`, {
+      await request.patch(`${APP_BASE_URL}/api/preferences`, {
         headers,
         data: { coachMarks: { autoStart: false } },
       }),

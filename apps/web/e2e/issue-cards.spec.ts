@@ -5,7 +5,7 @@
  * drawn on the project page and at phone width.
  *
  * The project is the test's own person's, a GitHub one: they connect
- * GitHub through the real connect flow (the in-memory app's fake OAuth,
+ * GitHub through the real connect flow (the suite's fake OAuth,
  * e2e/support/code-host.ts) and create the project and its chat through
  * the routes the UI calls.
  *

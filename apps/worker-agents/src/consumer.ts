@@ -2,7 +2,7 @@
  * The agent_jobs consumer: the run engine, the action executor, drafting,
  * optimization and Home briefings, behind one claim loop. index.ts runs it as this
  * process's whole job, beside the sweeps; embedded.ts runs it inside the
- * web server on the in-memory data store.
+ * browser suite's web servers.
  */
 
 import { agentJobsQueue, webhookEventsQueue } from '@renkei/queue';
@@ -36,7 +36,7 @@ export function createAgentJobsConsumer(options: {
   webBaseUrl: string;
   /**
    * What an idle loop waits on instead of its poll interval, when it
-   * shares a process with its producers (the memory store's queue notify).
+   * shares a process with its producers (the store's in-process queue notify, @renkei/db's queueSignal).
    */
   wake?: LoopWake;
 }): AgentJobsConsumer {

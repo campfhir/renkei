@@ -28,15 +28,10 @@ export {
 } from './actors';
 export type * from './db.types';
 // The data store: the seam pages and routes read through instead of
-// querying directly, with a Postgres and an in-memory implementation held
-// to one contract (store/types.ts says which areas are behind it).
-export {
-  getDataStore,
-  getMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-} from './store/registry';
-export { MEMORY_DATA_STORE, memoryDataStoreRequested } from './store/selection';
+// querying directly (store/types.ts says which areas are behind it).
+export { getDataStore, registerDataStore, resetDataStore } from './store/registry';
+export { e2eDatabaseActive, E2E_DATABASE_PREFIX } from './store/e2e';
+export { queueSignal, type QueueSignal } from './store/signals';
 // A store with no database behind it, for a sandbox: its calls go to the
 // orchestrator, which runs the ones a sandbox may make (store/remote.ts).
 export {
@@ -53,23 +48,12 @@ export {
   type StoreCall,
   type StoreTransport,
 } from './store/remote';
-export { createMemoryDataStore, type MemoryDataStore, type MemorySeed } from './store/memory';
-export type { QueueSignal } from './store/memory/signals';
-export {
-  MemoryTables,
-  MemoryStoreError,
-  toJson,
-  type Row,
-  type NewRow,
-  type TableName,
-  type TableRows,
-} from './store/memory/tables';
-export { compareAsc, orderBy, like, page } from './store/memory/order';
+// A JSON column's value as Postgres hands it back (for a test's seed rows).
+export { toJson } from './store/rows';
 // The knowledge search's metadata filter, compiled by the store's Postgres
 // side and re-exported by @renkei/knowledge beside its query splitter.
 export {
   compileMetadataFilter,
-  metadataMatches,
   FREE_TEXT_KEY,
 } from './store/domains/knowledge-chunks/metadata-filter';
 export type * from './store/types';

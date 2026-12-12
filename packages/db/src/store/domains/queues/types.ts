@@ -7,9 +7,7 @@ import type { Json } from '../../../db.types';
  * store's list/requeue/purge).
  *
  * Postgres claims with FOR UPDATE SKIP LOCKED, so any number of consumer
- * processes compete safely. The memory store is one process: its claim is
- * a plain filter, sort and update over the same rows, which gives the same
- * answer for the same rows because nothing else can hold a lock there.
+ * processes compete safely.
  */
 
 /** The queues' live tables (migrations 013/030/036/077). */

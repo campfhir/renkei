@@ -5,7 +5,7 @@
  * (lib/chat/subagent-runs.ts, migration 118) names the model that
  * actually answered, by the config's label, with where its time went.
  *
- * All of it runs for real on the in-memory app: the project and chat are
+ * All of it runs for real on the suite's app: the project and chat are
  * the test's own person's (e2e/support/code-host.ts), the org's two models
  * are the stand-in (e2e/llm-stub.mjs) under two labels, and the stand-in
  * calls the tools the prompt scripts — the orchestrator `code_delegate`

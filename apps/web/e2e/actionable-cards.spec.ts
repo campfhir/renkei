@@ -103,8 +103,9 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
 
     await expect(card.getByText('[object Object]')).toHaveCount(0);
     await expect(card.getByText('evidence:')).toBeVisible();
+    // The arguments as stored: jsonb keeps an object's keys shorter first.
     await expect(
-      card.getByText('{"channelIds":["channel-a","channel-b"],"options":{"force":true}}')
+      card.getByText('{"options":{"force":true},"channelIds":["channel-a","channel-b"]}')
     ).toBeVisible();
     await shot(page, testInfo, 'actionable-cards-generic');
 

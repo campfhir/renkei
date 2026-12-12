@@ -16,8 +16,8 @@
  * (an agent's page, its runs, a project, a prompt library) stage that
  * record for the test's own person through the routes the UI uses — a
  * code project's chat among them, on a Bitbucket the person connects
- * through the in-memory app's fake OAuth (e2e/support/code-host.ts). A
- * tour whose page needs data the memory server has no way to make (a
+ * through the suite's fake OAuth (e2e/support/code-host.ts). A
+ * tour whose page needs data the suite's server has no way to make (a
  * pending permission ask) is walked anyway — every step then falls back
  * to the centred card — and says so in `spotlight`.
  *
@@ -114,7 +114,7 @@ interface Walk {
    */
   open?: (page: Page) => Promise<void>;
   /**
-   * Why the tour cannot start on anything the memory server can stage: it
+   * Why the tour cannot start on anything the suite's server can stage: it
    * needs an anchor that only mounts on a record a vendor's grant makes.
    */
   unreachable?: string;
@@ -254,7 +254,7 @@ const WALKS: Record<string, Walk> = {
     open: (page) => page.getByRole('button', { name: 'Add connector' }).click(),
   },
   // The card tours of the products a person connects with a sign-in of
-  // their own: connected first (the in-memory app's fake OAuth), so the
+  // their own: connected first (the suite's fake OAuth), so the
   // card is on the page for the tour to light up.
   'connect-jira': { path: onConnectors((page) => connectJira(page)), spotlight: true },
   'connect-jsm': { path: onConnectors(atlassianApp('atlassian-jsm')), spotlight: true },

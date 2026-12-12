@@ -1,9 +1,5 @@
 import { defineDomain } from '../../domain';
-import { memoryTokenLimits } from './memory';
 import { postgresTokenLimits } from './postgres';
 
-export const tokenLimits = defineDomain({
-  postgres: postgresTokenLimits,
-  memory: memoryTokenLimits,
-});
+export const tokenLimits = defineDomain({ postgres: postgresTokenLimits });
 export type * from './types';

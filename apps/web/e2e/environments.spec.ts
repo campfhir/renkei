@@ -205,6 +205,15 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
       timeout: 30_000,
     });
     const deploys = main.getByRole('region', { name: 'Environment dev' });
+    // The suggestion may already deploy with a starter block the migrations
+    // seed into every organization's catalog; this run deploys with its own.
+    const starters = deploys.getByRole('button', {
+      name: new RegExp(`^(?!${deployName}, ).*, Deploy$`),
+    });
+    while ((await starters.count()) > 0) {
+      await starters.first().click();
+      await deploys.getByRole('button', { name: 'Remove step' }).click();
+    }
     await deploys.getByRole('button', { name: '+ Add block' }).click();
     await deploys.getByRole('button', { name: new RegExp(`^Deploy\\s*${deployName}`) }).click();
     const editor = deploys.getByRole('group', { name: new RegExp(`^${deployName}, dev, step`) });

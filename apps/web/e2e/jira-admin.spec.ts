@@ -18,7 +18,7 @@
  * what the save route stores and that GET never shows the secret are
  * app/api/admin/connectors/atlassian-admin/route.test.ts.
  *
- * Nothing here reaches Atlassian: on the in-memory app the consent is the
+ * Nothing here reaches Atlassian: on the suite's app the consent is the
  * app's own fake OAuth (packages/provider-grants/src/fake-oauth.ts), whose
  * code carries the request Atlassian would have been sent (read with
  * `fakeConsentRequest`); the delegate trades it for a fake token set, and

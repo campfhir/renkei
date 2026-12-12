@@ -75,9 +75,10 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'single-use OAuth state row bound to the pending authorization, to the starting ' +
     'browser (connect_state_ cookie) and to its session subject (lib/connect-flow-binding.ts)',
   'api/test/session/route.ts':
-    '404 unless this process runs on the in-memory data store (RENKEI_DATA_STORE=memory) AND ' +
-    'the x-renkei-seed-token header matches RENKEI_MEMORY_SEED_TOKEN; it is the memory UI ' +
-    "suite's sign-in, and on Postgres it never answers",
+    '404 unless RENKEI_E2E=1 AND the database is named renkei_e2e_… (the browser suite\'s own; ' +
+    '@renkei/db e2eDatabaseActive) AND the x-renkei-seed-token header matches ' +
+    "RENKEI_E2E_SEED_TOKEN; it is the browser suite's sign-in, and on a deployment's " +
+    'database it never answers',
   'api/upload/[slotId]/route.ts': 'opaque per-slot bearer, single-use claim, expiring',
   'api/upload/[slotId]/parts/route.ts':
     'the same per-slot bearer, checked against its hash (lib/uploads/slot-uploads.ts): it starts ' +

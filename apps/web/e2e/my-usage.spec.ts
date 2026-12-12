@@ -7,7 +7,7 @@
  *
  * That the report is the session's alone — another person's millions of
  * tokens reach no figure, no name and no ranking, even for an operator —
- * is app/(app)/utilization/actions.test.ts on the memory store.
+ * is app/(app)/utilization/actions.test.ts on Postgres.
  */
 
 import { randomUUID } from 'node:crypto';

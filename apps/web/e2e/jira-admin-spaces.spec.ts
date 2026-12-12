@@ -15,7 +15,7 @@
  * beside the review page (Apply off, saying why).
  *
  * The person connects Jira Administration through its real connect flow
- * (the in-memory app's fake OAuth, e2e/support/jira-admin.ts), and the
+ * (the suite's fake OAuth, e2e/support/jira-admin.ts), and the
  * template and the proposal are their assistant's: chat turns on the
  * stand-in model calling jira_admin_save_space_template (which reads OPS's
  * schemes, roles and components from the stand-in Jira) and

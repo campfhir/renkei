@@ -7,7 +7,7 @@
  *
  * A request without an S256 PKCE challenge never reaching the consent
  * page (sent back to the client with invalid_request, nothing recorded) is
- * app/api/mcp/oauth/authorize/route.test.ts on the memory store.
+ * app/api/mcp/oauth/authorize/route.test.ts on Postgres.
  *
  * The client registers itself the way an MCP client does (dynamic
  * registration, e2e/support/mcp-client.ts — the org setting that opens it
@@ -22,7 +22,7 @@ import path from 'node:path';
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { createPerson, signIn } from './support/person';
 import { authorizeUrl, exchangeCode, registerClient, type McpClient } from './support/mcp-client';
-import { MEMORY_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants';
 import { test, expect } from './fixtures';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
@@ -142,7 +142,7 @@ test('an MCP client must be allowed on the consent page before it gets a code @s
   // Both answers are on the audit trail, as this person.
   const operatorPage = await browser.newContext({
     reducedMotion: 'reduce',
-    baseURL: MEMORY_BASE_URL,
+    baseURL: APP_BASE_URL,
   });
   await signIn(operatorPage, operator);
   const audit = await operatorPage.newPage();

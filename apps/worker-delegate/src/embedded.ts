@@ -1,11 +1,10 @@
 /**
  * The delegate inside another process: the same server, instance
  * registration and signing key index.ts boots, listening on a loopback
- * port of the host process's choosing. For the web app on the in-memory
- * data store (apps/web/lib/memory-delegate.ts), where the delegate has to
- * share the host's store — the memory store lives in one process — and
- * for nothing in a real deployment, which runs the delegate as its own
- * process (index.ts).
+ * port of the host process's choosing. For the browser suite's app
+ * servers (apps/web/lib/embedded-delegate.ts), where one server is the
+ * whole app a spec drives, and for nothing in a real deployment, which
+ * runs the delegate as its own process (index.ts).
  */
 
 import type { Server } from 'node:http';

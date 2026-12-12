@@ -1,10 +1,11 @@
 /**
- * The browser suite's sign-in: a fresh identity and session on the memory
- * store, the cookie set — and a 404 for anything else.
+ * The browser suite's sign-in: a fresh identity and session, the cookie
+ * set — on the suite's own database only, and a 404 for anything else.
  */
 
 import { NextRequest } from 'next/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { POST } from './route';
 
 const TOKEN = 'route-test-seed-token';
@@ -26,14 +27,28 @@ async function signedIn(response: Response): Promise<{ subject: string; sessionI
   return { subject, sessionId };
 }
 
+useTestDataStore();
+
+// The gate reads the flag and the database's name; the store itself is the
+// test's own database, registered above.
+const SUITE_DATABASE = 'postgres://renkei@127.0.0.1:54329/renkei_e2e_route_test';
+const saved = { flag: process.env.RENKEI_E2E, url: process.env.DATABASE_URL };
+
 beforeEach(() => {
-  process.env.RENKEI_MEMORY_SEED_TOKEN = TOKEN;
-  registerDataStore(createMemoryDataStore());
+  process.env.RENKEI_E2E_SEED_TOKEN = TOKEN;
+  process.env.RENKEI_E2E = '1';
+  process.env.DATABASE_URL = SUITE_DATABASE;
 });
 
 afterEach(() => {
-  delete process.env.RENKEI_MEMORY_SEED_TOKEN;
-  resetDataStore();
+  delete process.env.RENKEI_E2E_SEED_TOKEN;
+  for (const [key, value] of [
+    ['RENKEI_E2E', saved.flag],
+    ['DATABASE_URL', saved.url],
+  ] as const) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });
 
 describe('POST /api/test/session', () => {
@@ -62,12 +77,17 @@ describe('POST /api/test/session', () => {
   });
 
   it('is a 404 without a seed token configured', async () => {
-    delete process.env.RENKEI_MEMORY_SEED_TOKEN;
+    delete process.env.RENKEI_E2E_SEED_TOKEN;
     expect((await POST(post({}, ''))).status).toBe(404);
   });
 
-  it('is a 404 when the process is not on the memory store', async () => {
-    registerDataStore({ ...createMemoryDataStore(), kind: 'postgres' });
+  it("is a 404 on a database that is not the suite's, flag or not", async () => {
+    process.env.DATABASE_URL = 'postgres://renkei@db:5432/renkei';
+    expect((await POST(post({}))).status).toBe(404);
+  });
+
+  it('is a 404 without the flag, even on a suite-named database', async () => {
+    delete process.env.RENKEI_E2E;
     expect((await POST(post({}))).status).toBe(404);
   });
 });

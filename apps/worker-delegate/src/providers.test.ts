@@ -113,16 +113,28 @@ describe('hostAllowed', () => {
     });
   });
 
-  it('honors it in a production build on the in-memory store, which is never a deployment', () => {
+  it("honors it in a production build on the browser suite's own database, never a deployment's", () => {
     const standIn = new URL('http://127.0.0.1:8092/github/api/user');
     withEnv(
       {
         NODE_ENV: 'production',
-        RENKEI_DATA_STORE: 'memory',
+        RENKEI_E2E: '1',
+        DATABASE_URL: 'postgres://renkei@127.0.0.1:54329/renkei_e2e_w0',
         GITHUB_API_BASE_URL: 'http://127.0.0.1:8092/github',
       },
       () => {
         expect(hostAllowed(github, standIn, GITHUB)).toBe(true);
+      }
+    );
+    withEnv(
+      {
+        NODE_ENV: 'production',
+        RENKEI_E2E: '1',
+        DATABASE_URL: 'postgres://renkei@db:5432/renkei',
+        GITHUB_API_BASE_URL: 'http://127.0.0.1:8092/github',
+      },
+      () => {
+        expect(hostAllowed(github, standIn, GITHUB)).toBe(false);
       }
     );
   });

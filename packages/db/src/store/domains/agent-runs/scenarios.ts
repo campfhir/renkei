@@ -823,6 +823,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'agentRuns.optimizationEvidence',
+    relativeToNow: true,
     name: 'failures, settled-run stats and the tool profile within the window',
     fixture: evidence,
     run: async (store) => [

@@ -1,5 +1,5 @@
 /**
- * The agents page's "In flight" overview, end to end on the in-memory app:
+ * The agents page's "In flight" overview, end to end on the suite's app:
  * an agent whose run is parked on a question shows above the cards as
  * waiting on you, an agent that never ran shows idle, and the waiting
  * row's link opens that agent's runs — now a table — filtered to the

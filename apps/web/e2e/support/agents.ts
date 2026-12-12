@@ -1,7 +1,7 @@
 /**
  * Agents for a spec, made and run the way the app does it: the builder's
  * route (POST /api/agents) and "Run now"'s (POST /api/agents/:id/invoke).
- * The run itself is carried out by the agents worker the memory server
+ * The run itself is carried out by the agents worker the suite's server
  * runs in-process, against the stand-in model (e2e/llm-stub.mjs).
  *
  * `stubScript` (./stub-model.ts) in an agent's instructions has the

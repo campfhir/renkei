@@ -22,7 +22,7 @@ import {
   type VoiceChat,
 } from './support/voice';
 
-// The memory config's launch options name a Chromium binary; WebKit takes none.
+// The suite config's launch options name a Chromium binary; WebKit takes none.
 test.use({
   roles: ['renkei-user', 'renkei-operator'],
   browserName: 'webkit',

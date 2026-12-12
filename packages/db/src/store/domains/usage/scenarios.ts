@@ -267,6 +267,7 @@ async function perWindow<T>(call: (window: UsageWindow) => Promise<T>) {
 export const usageScenarios: Scenario<DataStore>[] = [
   {
     method: 'usage.surfaceTokens',
+    relativeToNow: true,
     name: 'chat / project / code split, agents, images, documents, by window and owner',
     fixture,
     run: (store) => grid((w, o) => store.usage.surfaceTokens(w, o)),
@@ -278,12 +279,14 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.activityTotals',
+    relativeToNow: true,
     name: 'runs, failures, calls, errors, reach',
     fixture,
     run: (store) => grid((w, o) => store.usage.activityTotals(w, o)),
   },
   {
     method: 'usage.dailySeries',
+    relativeToNow: true,
     name: 'buckets by local day and hour, ascending',
     fixture,
     run: async (store) => [
@@ -294,12 +297,14 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.spendBySubject',
+    relativeToNow: true,
     name: 'chat and agent spend per person, by subject',
     fixture,
     run: (store) => perWindow((w) => store.usage.spendBySubject(w)),
   },
   {
     method: 'usage.topAgentsByTokens',
+    relativeToNow: true,
     name: 'largest first, ties by id, bounded, with runs',
     fixture,
     run: async (store) => [
@@ -309,6 +314,7 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.succeededAgentRuns',
+    relativeToNow: true,
     name: 'succeeded runs per agent, at or over the minimum',
     fixture,
     run: async (store) => [
@@ -319,6 +325,7 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.topTools',
+    relativeToNow: true,
     name: 'most called first, ties by tool then connector, bounded',
     fixture,
     run: async (store) => [
@@ -328,6 +335,7 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.tokensByModel',
+    relativeToNow: true,
     name: 'largest first, null model grouped, cached tokens summed',
     fixture,
     run: async (store) => [
@@ -337,30 +345,35 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.voiceByKind',
+    relativeToNow: true,
     name: 'speech and transcription',
     fixture,
     run: (store) => grid((w, o) => store.usage.voiceByKind(w, o)),
   },
   {
     method: 'usage.voiceBySubject',
+    relativeToNow: true,
     name: 'per person and kind',
     fixture,
     run: (store) => perWindow((w) => store.usage.voiceBySubject(w)),
   },
   {
     method: 'usage.imageTotals',
+    relativeToNow: true,
     name: 'pictures, int8 bytes and tokens',
     fixture,
     run: (store) => grid((w, o) => store.usage.imageTotals(w, o)),
   },
   {
     method: 'usage.imageBySubject',
+    relativeToNow: true,
     name: 'per person',
     fixture,
     run: (store) => perWindow((w) => store.usage.imageBySubject(w)),
   },
   {
     method: 'usage.documentByKind',
+    relativeToNow: true,
     name: 'ocr, summary and describe',
     fixture,
     run: (store) => grid((w, o) => store.usage.documentByKind(w, o)),
@@ -445,12 +458,14 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.personTotals',
+    relativeToNow: true,
     name: 'one person across ledgers, chat share',
     fixture,
     run: (store) => grid((w, o) => store.usage.personTotals(o ?? 'cat', w)),
   },
   {
     method: 'usage.personSeries',
+    relativeToNow: true,
     name: 'one person by day and hour',
     fixture,
     run: async (store) => [
@@ -460,12 +475,14 @@ export const usageScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'usage.personAgents',
+    relativeToNow: true,
     name: 'own agents by name, newest failure each',
     fixture,
     run: (store) => grid((w, o) => store.usage.personAgents(o ?? 'cat', w)),
   },
   {
     method: 'usage.failureSignatures',
+    relativeToNow: true,
     name: 'grouped, most frequent then newest, enabled agents only, bounded',
     fixture,
     run: async (store) => [

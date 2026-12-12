@@ -1,5 +1,5 @@
 /**
- * The org's model roster in a browser, on the in-memory data store: one
+ * The org's model roster in a browser, on the suite's own database: one
  * walk of the page end to end, and the form's fit at a phone's width.
  *
  * Where the rules went:
@@ -19,7 +19,7 @@
  *     app/api/admin/llm-models/route.test.ts and [modelId]/route.test.ts.
  *
  * What stays is what only a browser shows. The first test is the worked
- * example of a spec on the memory store (AGENTS.md, "UI changes"):
+ * example of a spec on the suite's servers (AGENTS.md, "UI changes"):
  *   - each test signs in as a person of its own (`person`,
  *     e2e/fixtures.ts: signed in through the test sign-in route,
  *     enrolled through the real delegate) — here an operator;

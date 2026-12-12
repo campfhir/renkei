@@ -26,10 +26,10 @@ import { connectBitbucket, prepareCodeHost } from './support/code-host';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 /**
- * What migration 114 seeds for a real organization. The in-memory store
- * starts from the schema alone, so an operator adds them through the
- * catalog's own route when they are missing (and they stay, as the
- * migration's rows would).
+ * What migration 114 seeds for a real organization. The suite's
+ * database is migrated, so they are there; an operator adds any that are
+ * missing through the catalog's own route (one an earlier test renamed
+ * or removed), and they stay, as the migration's rows would.
  */
 const SEED_TEMPLATES = [
   {

@@ -1,5 +1,5 @@
 /**
- * The window and bucketing every usage read shares, in both stores.
+ * The window and bucketing every usage read shares.
  *
  * A window is a half-open range of instants — `since` inclusive, `until`
  * exclusive, or open-ended when `until` is null/absent (a row written a
@@ -8,8 +8,7 @@
  *
  * A bucket is a row's local calendar day (`YYYY-MM-DD`) or hour
  * (`YYYY-MM-DDTHH`) in the viewer's IANA zone — `to_char(ts AT TIME ZONE
- * tz, …)` in Postgres, Intl in memory. Both read the same tz database, so
- * they agree for any zone Intl knows.
+ * tz, …)` in Postgres.
  */
 
 import { sql, type RawBuilder } from 'kysely';

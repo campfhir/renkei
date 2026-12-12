@@ -31,7 +31,7 @@
  *   request in words has nothing to approve, 409; withdraw and decline):
  *   app/api/salesforce-admin/changes/[changeId]/apply/route.test.ts.
  *
- * Connects are the in-memory app's fake OAuth
+ * Connects are the suite's fake OAuth
  * (packages/provider-grants/src/fake-oauth.ts): the consent answers at
  * once with a code, and the callback stores the grant as production does.
  *

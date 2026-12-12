@@ -28,7 +28,7 @@
  *   tools-dialog.model.test.ts and agent-builder.model.test.ts; that a call
  *   to an org left out is refused: lib/mcp-tools/salesforce/open-orgs.test.ts.
  *
- * Nothing here reaches Salesforce: on the in-memory app the consent is the
+ * Nothing here reaches Salesforce: on the suite's app the consent is the
  * app's own fake OAuth (packages/provider-grants/src/fake-oauth.ts); the
  * delegate trades its code for a fake token set naming the sandbox's own
  * instance, and the callback stores the grant as production does.
