@@ -6,12 +6,13 @@
 import type { ConnectorEntry } from '@/lib/connector-catalog';
 import {
   addRequestOf,
+  afterConnect,
+  benefitOfItem,
   emptyNote,
   initOffers,
   listedOffers,
   moreOffers,
   offersReducer,
-  rowAddressOf,
   starterOffers,
   type CatalogItem,
   type OffersAction,
@@ -36,20 +37,30 @@ function entry(capabilityKey: string, label: string, keywords: string[] = []): C
 function item(
   capabilityKey: string,
   label: string,
-  where: Partial<Pick<CatalogItem, 'added' | 'connected' | 'row'>> & { keywords?: string[] } = {}
+  where: Partial<Pick<CatalogItem, 'added' | 'connected' | 'row' | 'signIn'>> & {
+    keywords?: string[];
+  } = {}
 ): CatalogItem {
   return {
     entry: entry(capabilityKey, label, where.keywords),
     added: where.added ?? false,
     connected: where.connected ?? false,
     row: where.row ?? capabilityKey,
+    signIn: where.signIn ?? null,
   };
 }
 
-const OUTLOOK = item('microsoft', 'Outlook', { row: 'microsoft', keywords: ['email'] });
+const OUTLOOK = item('microsoft', 'Outlook', {
+  row: 'microsoft',
+  signIn: '/api/microsoft/authorize',
+  keywords: ['email'],
+});
 const SHAREPOINT = item('sharepoint', 'SharePoint', { row: 'microsoft' });
 const JIRA = item('jira', 'Jira', { keywords: ['tickets'] });
-const JSM = item('jsm', 'Jira Service Management', { keywords: ['tickets'] });
+const JSM = item('jsm', 'Jira Service Management', {
+  signIn: '/api/atlassian-jsm/authorize',
+  keywords: ['tickets'],
+});
 const ZOOM = item('zoom', 'Zoom', { keywords: ['meetings'] });
 const GITHUB = item('github', 'GitHub');
 const EVERYTHING = [JIRA, JSM, OUTLOOK, SHAREPOINT, ZOOM, GITHUB];
@@ -132,7 +143,6 @@ describe('Connect', () => {
       url: '/api/connector-selections',
       body: { connector: 'jsm' },
     });
-    expect(rowAddressOf('microsoft')).toBe('/connectors#connector-microsoft');
   });
 
   it('takes one press at a time', () => {
@@ -150,5 +160,24 @@ describe('Connect', () => {
     ]);
     expect(refused).toEqual({ query: 'zo', busy: null, error: 'Zoom is not offered to you.' });
     expect(fold([{ type: 'connectPressed', offer: 'zoom' }], refused).error).toBeNull();
+  });
+
+  it('goes straight to the sign-in of a product that has one, else opens its row', () => {
+    expect(afterConnect(OUTLOOK)).toEqual({ kind: 'signIn', address: '/api/microsoft/authorize' });
+    expect(afterConnect(GITHUB)).toEqual({ kind: 'row', row: 'github' });
+  });
+
+  it('a starter of two products goes where its first missing one goes', () => {
+    const [, both] = starterOffers(EVERYTHING);
+    // Jira's own sign-in could not be gone to here, so its row opens.
+    expect(afterConnect(both)).toEqual({ kind: 'row', row: 'jira' });
+    const [half] = starterOffers([{ ...JIRA, connected: true }, JSM]);
+    expect(afterConnect(half)).toEqual({ kind: 'signIn', address: '/api/atlassian-jsm/authorize' });
+  });
+
+  it('a row says what the person gets, not what the catalog tells an admin', () => {
+    expect(benefitOfItem(ZOOM)).toMatch(/^Find what was said in a meeting/);
+    // Nobody wrote a sentence for a server an admin added: its own words stand.
+    expect(benefitOfItem(item('mcp-acme', 'Acme'))).toBe('Acme things.');
   });
 });

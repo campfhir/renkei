@@ -16,6 +16,7 @@ import {
   microsoftShownKeys,
   pageSections,
   rowOf,
+  signInOf,
   splitDeveloperCards,
   removableProducts,
   storedScopes,
@@ -351,18 +352,56 @@ describe('what the cards are handed', () => {
     ).toEqual([{ capabilityKey: 'jira', label: 'JIRA' }]);
   });
 
-  it('what the page offers marks each entry added and connected, and names its row', () => {
+  const CONSENT = { jiraEnabled: true, jiraCeiling: ['read:jira-work', 'write:jira-work'] };
+
+  it('what the page offers marks each entry added and connected, and names its row and sign-in', () => {
     expect(
-      catalogItems({
-        available: [{ capabilityKey: 'zoom' }, { capabilityKey: 'webex' }],
-        shown: new Set(['zoom']),
-        connected: new Set(['webex']),
-        added: ['zoom'],
-      })
+      catalogItems(
+        {
+          available: [{ capabilityKey: 'zoom' }, { capabilityKey: 'mirth:east' }],
+          shown: new Set(['zoom']),
+          connected: new Set(['mirth:east']),
+          added: ['zoom'],
+        },
+        CONSENT
+      )
     ).toEqual([
-      { entry: { capabilityKey: 'zoom' }, added: true, connected: false, row: 'zoom' },
-      { entry: { capabilityKey: 'webex' }, added: false, connected: true, row: 'webex' },
+      {
+        entry: { capabilityKey: 'zoom' },
+        added: true,
+        connected: false,
+        row: 'zoom',
+        signIn: '/api/zoom/authorize',
+      },
+      {
+        entry: { capabilityKey: 'mirth:east' },
+        added: false,
+        connected: true,
+        row: 'mirth:east',
+        signIn: null,
+      },
     ]);
+  });
+
+  it('Connect goes to the consent of a product that has one, asking for everything allowed', () => {
+    // No `scopes` on the address: the route asks for the organization's whole ceiling.
+    expect(signInOf('microsoft', CONSENT)).toBe('/api/microsoft/authorize');
+    expect(signInOf('sharepoint', CONSENT)).toBe('/api/microsoft/authorize');
+    expect(signInOf('jira', CONSENT)).toBe('/api/mcp/authorize');
+    expect(signInOf('jsm', CONSENT)).toBe('/api/atlassian-jsm/authorize');
+  });
+
+  it('a product for admins, or one that signs in with a token or a password, opens its row', () => {
+    for (const key of ['jira-admin', 'onbase-admin', 'entra-developer', 'fileshares', 'mirth:east'])
+      expect(signInOf(key, CONSENT)).toBeNull();
+    expect(signInOf('salesforce:prod', CONSENT)).toBeNull();
+    expect(signInOf('mcp-acme', CONSENT)).toBeNull();
+  });
+
+  it('Jira opens its row while its app is not registered, or when everything is too much to ask at once', () => {
+    expect(signInOf('jira', { ...CONSENT, jiraEnabled: false })).toBeNull();
+    const many = Array.from({ length: 200 }, (_, n) => `read:something-long-${n}:jira`);
+    expect(signInOf('jira', { ...CONSENT, jiraCeiling: many })).toBeNull();
   });
 
   it('the Microsoft 365 products share one row; everything else has its own', () => {

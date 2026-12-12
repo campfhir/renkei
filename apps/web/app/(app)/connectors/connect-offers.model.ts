@@ -5,9 +5,12 @@
  * by what a person would type ("email", "tickets").
  *
  * An offer is something the person has neither added nor connected. Connect
- * puts its row on the page, open, where its own Connect button and its
- * choices are: the sign-in differs by product (a consent screen, an API
- * token, a share's password), so this only leads there.
+ * puts its row on the page and, where the product signs in with one
+ * consent screen, goes straight there asking for everything the
+ * organization allows: most people want all of it, and the row is where
+ * they come back to narrow it. A product that signs in another way (an API
+ * token, a share's password) or is for admins has its row opened instead.
+ * Each offer says in a sentence what the person gets (connector-benefits.ts).
  *
  * The list arrives from the server already narrowed to what the
  * organization offers this person; nothing here decides availability.
@@ -15,6 +18,7 @@
  */
 
 import type { ConnectorEntry } from '@/lib/connector-catalog';
+import { benefitOf } from '@/lib/connector-benefits';
 import { searchConnectors } from '@/lib/connector-search';
 
 /** A catalog entry, where this person stands with it, and where its row is. */
@@ -24,6 +28,11 @@ export interface CatalogItem {
   connected: boolean;
   /** The key of the page's row that holds it (`#connector-<row>`). */
   row: string;
+  /**
+   * Where its sign-in is, asking for everything the organization allows;
+   * null when its row has to be opened instead (connectors-page.model.ts).
+   */
+  signIn: string | null;
 }
 
 /** One of the three most people start with, as the page's owner chose them. */
@@ -69,8 +78,10 @@ export interface StarterOffer {
   icon: ConnectorEntry;
   /** What Connect adds: its entries the person has not added or connected. */
   add: string[];
-  /** The row Connect leads to. */
+  /** The row Connect leads to when there is no sign-in to go to. */
   row: string;
+  /** The sign-in Connect goes to: the first missing entry's. */
+  signIn: string | null;
 }
 
 function isOffer(item: CatalogItem): boolean {
@@ -97,6 +108,7 @@ export function starterOffers(items: readonly CatalogItem[]): StarterOffer[] {
       icon: offered[0].entry,
       add: missing.map((item) => item.entry.capabilityKey),
       row: missing[0].row,
+      signIn: missing[0].signIn,
     });
   }
   return offers;
@@ -176,7 +188,25 @@ export function addRequestOf(capabilityKey: string): {
   return { method: 'PUT', url: '/api/connector-selections', body: { connector: capabilityKey } };
 }
 
-/** Where the page goes once an offer is added: its row, which opens to be set up. */
-export function rowAddressOf(row: string): string {
-  return `/connectors#connector-${row}`;
+/** What a row of the list says under the product's name. */
+export function benefitOfItem(item: CatalogItem): string {
+  return benefitOf(item.entry);
+}
+
+/** Where the page goes once an offer is on it. */
+export type AfterConnect =
+  /** The vendor's consent screen, by way of the product's authorize route. */
+  | { kind: 'signIn'; address: string }
+  /** The product's row, which opens to be set up. */
+  | { kind: 'row'; row: string };
+
+/**
+ * Where Connect leads once the offer is added: its sign-in where it has
+ * one, else its row. A starter of two products signs in to the first; the
+ * other waits under "Needs setup" for when the person is back.
+ */
+export function afterConnect(offer: { row: string; signIn: string | null }): AfterConnect {
+  return offer.signIn === null
+    ? { kind: 'row', row: offer.row }
+    : { kind: 'signIn', address: offer.signIn };
 }

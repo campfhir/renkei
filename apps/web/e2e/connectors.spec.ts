@@ -93,15 +93,6 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
     await page.goto(`/connectors`);
     await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
 
-    // Zoom is among what can still be connected: found by what a person
-    // would type, and Connect puts its row on the page, named in the address.
-    await hydrated(page);
-    const offers = page.getByRole('main').getByRole('region', { name: /you can connect$/ });
-    await offers.getByRole('textbox', { name: 'Search connectors' }).fill('meetings');
-    await offers.getByRole('button', { name: 'Connect Zoom' }).click();
-    await expect(page).toHaveURL(/#connector-zoom$/);
-    await expect(offers.getByRole('button', { name: 'Connect Zoom' })).toHaveCount(0);
-
     const zoomCard = page.locator('[data-coach="card-zoom"]').filter({ visible: true });
     const webexCard = page.locator('[data-coach="card-webex"]').filter({ visible: true });
     // The sections, by their headings. Organization-wide features another
@@ -113,8 +104,15 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
     const connected = page
       .locator('xpath=//h2[normalize-space()="Connected"]/..')
       .filter({ visible: true });
-    await expect(needsSetup.locator('[data-coach="card-zoom"]')).toBeVisible();
+    await expect(needsSetup.locator('[data-coach="card-webex"]')).toBeVisible();
     await expect(webexCard.getByText('Not connected')).toBeVisible();
+
+    // Zoom is among what can still be connected: found by what a person
+    // would type, with a sentence on what they get.
+    await hydrated(page);
+    const offers = page.getByRole('main').getByRole('region', { name: /you can connect$/ });
+    await offers.getByRole('textbox', { name: 'Search connectors' }).fill('meetings');
+    await expect(offers.getByText(/^Find what was said in a meeting/)).toBeVisible();
     await shot(page, testInfo, 'connectors-01-needs-setup');
     if (SCREENS) {
       await page.emulateMedia({ colorScheme: 'dark' });
@@ -122,9 +120,11 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
       await page.emulateMedia({ colorScheme: 'light' });
     }
 
-    // Connect: the authorize route, the fake consent, the callback, and back
-    // here, where the server draws Zoom connected.
-    await zoomCard.getByRole('link', { name: 'Connect Zoom' }).click();
+    // Connect puts Zoom on the page and goes straight to its sign-in,
+    // asking for everything the organization allows: the authorize route,
+    // the fake consent, the callback, and back here, where the server
+    // draws Zoom connected.
+    await offers.getByRole('button', { name: 'Connect Zoom' }).click();
     await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
     await expect(connected.locator('[data-coach="card-zoom"]')).toBeVisible();
     await expect(zoomCard.getByText('Connected', { exact: true })).toBeVisible();

@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'Connect what you use',
         detail:
-          'The Connectors page is now “Connect what you use”. What you started and what you have connected come first; under them are the three most people start with (Outlook, Jira with Jira Service Management, SharePoint), each saying what you get from it, and a searchable list of everything else your organization offers. Connect puts the product’s row at the top of the page, open, ready to sign in; the separate Add connector dialog is gone. The MCP endpoint, the command-line tool and browser secrets moved to “For developers” at the foot of the page.',
+          'The Connectors page is now “Connect what you use”. What you started and what you have connected come first; under them are the three most people start with (Outlook, Jira with Jira Service Management, SharePoint), and a searchable list of everything else your organization offers, each saying in a sentence what you get from it. Connect takes you straight to the product’s sign-in, asking for everything your organization allows; afterwards its row under Connected is where you narrow that. A product that signs in with a token or a password, or is for admins, has its row opened instead. The separate Add connector dialog is gone. The MCP endpoint, the command-line tool and browser secrets moved to “For developers” at the foot of the page.',
       },
       {
         kind: 'added',

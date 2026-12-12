@@ -314,7 +314,10 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
 
   const enabledConfig = new Set(configs.map((c) => c.connector));
   const products = atlassianProducts(shown, enabledConfig);
-  const catalogItems: CatalogItem[] = catalogItemsOf(catalog);
+  const catalogItems: CatalogItem[] = catalogItemsOf(catalog, {
+    jiraEnabled: enabledConfig.has('atlassian'),
+    jiraCeiling: atlassianCeiling,
+  });
 
   // Remote MCP servers: each one this person added (or signed in to) is a
   // card of its own, under its own name. The server owns sign-in, so

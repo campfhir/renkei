@@ -15,7 +15,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
   {
     id: 'connectors',
     area: 'Connectors',
-    version: 2,
+    version: 3,
     title: 'Connectors',
     description: 'Connecting your own accounts, and the endpoint your LLM app talks to.',
     startPath: '/connectors',
@@ -40,7 +40,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
       {
         id: 'cards',
         title: 'One row per product',
-        body: 'Connect puts the product’s row at the top of the page, open, with what Renkei may do in it and its own Connect button. A row you never connect can be removed again from its foot. Every product has a tour of its own under Tutorials, in the account menu.',
+        body: 'Connect takes you to the product’s sign-in, asking for everything your organization allows. Back here, its row holds what Renkei may do in it: open it to narrow that. A row you never connect can be removed again from its foot. Every product has a tour of its own under Tutorials, in the account menu.',
       },
       {
         id: 'endpoint',

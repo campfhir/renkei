@@ -11,6 +11,7 @@
  */
 
 import { isRecord } from '@renkei/guards';
+import { ATLASSIAN_CONSENT_BUDGET, consentAddressFits } from '@/lib/atlassian-scopes';
 import {
   ATLASSIAN,
   ATLASSIAN_ADMIN,
@@ -62,18 +63,68 @@ export interface PageCatalog<Entry extends { capabilityKey: string }> {
 
 /**
  * What the page offers to connect: every entry the organization offers
- * this person, marked added and connected, with the row that holds it
- * (connect-offers.model.ts keeps the ones on neither list).
+ * this person, marked added and connected, with the row that holds it and
+ * where its Connect button goes (connect-offers.model.ts keeps the ones on
+ * neither list).
  */
 export function catalogItems<Entry extends { capabilityKey: string }>(
-  catalog: PageCatalog<Entry>
-): { entry: Entry; added: boolean; connected: boolean; row: string }[] {
+  catalog: PageCatalog<Entry>,
+  consent: ConsentInput
+): { entry: Entry; added: boolean; connected: boolean; row: string; signIn: string | null }[] {
   return catalog.available.map((entry) => ({
     entry,
     added: catalog.added.includes(entry.capabilityKey),
     connected: catalog.connected.has(entry.capabilityKey),
     row: rowOf(entry.capabilityKey),
+    signIn: signInOf(entry.capabilityKey, consent),
   }));
+}
+
+/** What decides whether Jira's sign-in can be gone to directly, as the page read it. */
+export interface ConsentInput {
+  /** Whether the organization has registered its Atlassian app. */
+  jiraEnabled: boolean;
+  /** Everything the organization lets a person grant Jira. */
+  jiraCeiling: readonly string[];
+}
+
+/**
+ * The products whose sign-in is one consent screen at the vendor, and the
+ * route that sends a person there. Asked with no `scopes`, a route asks
+ * for everything the organization allows.
+ */
+const CONSENT_ROUTES: Readonly<Record<string, string>> = {
+  jira: '/api/mcp/authorize',
+  jsm: '/api/atlassian-jsm/authorize',
+  'atlassian-confluence': '/api/atlassian-confluence/authorize',
+  'atlassian-bitbucket': '/api/atlassian-bitbucket/authorize',
+  webex: '/api/webex/authorize',
+  microsoft: '/api/microsoft/authorize',
+  fabric: '/api/fabric/authorize',
+  powerbi: '/api/powerbi/authorize',
+  zoom: '/api/zoom/authorize',
+  github: '/api/github/authorize',
+  onbase: '/api/onbase/authorize',
+};
+
+/**
+ * Where Connect sends a person for a product: straight to the vendor's
+ * consent, asking for everything the organization allows, since most
+ * people want all of it and the row lets them narrow it afterwards. Null
+ * is a product whose row has to be opened instead: one that signs in with
+ * a token, a password or a server of its own, one for admins and
+ * developers, whose permissions are worth reading first, and Jira when its
+ * app is not registered or everything at once is more than Atlassian's
+ * consent address can carry.
+ */
+export function signInOf(capabilityKey: string, consent: ConsentInput): string | null {
+  const route = CONSENT_ROUTES[rowOf(capabilityKey)];
+  if (route === undefined) return null;
+  if (capabilityKey === 'jira') {
+    if (!consent.jiraEnabled) return null;
+    if (!consentAddressFits(ATLASSIAN_CONSENT_BUDGET, consent.jiraCeiling.join(' '))) return null;
+  }
+  return route;
 }
 
 /**

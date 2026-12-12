@@ -5,9 +5,10 @@
  * people start with as cards, and under them the rest of what the
  * organization offers, searched by name or by what a person would type.
  *
- * Connect puts the product's row on the page and brings it into view,
- * open: the row holds the sign-in itself and what goes with it. Which
- * offers there are, what a search lists and what Connect sends are
+ * Connect puts the product's row on the page and goes to its sign-in,
+ * asking for everything the organization allows; a product with no plain
+ * sign-in has its row brought into view, open, instead. Which offers there
+ * are, what a search lists, what Connect sends and where it leads are
  * connect-offers.model.ts's; this makes the calls and draws.
  */
 
@@ -21,6 +22,8 @@ import { isRecord, isString } from '@renkei/guards';
 import { Button, cardClass, fieldClass } from '@renkei/ui';
 import {
   addRequestOf,
+  afterConnect,
+  benefitOfItem,
   emptyNote,
   initOffers,
   listedOffers,
@@ -68,7 +71,11 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
   const listed = listedOffers(state, more);
   const note = emptyNote(state, more);
 
-  async function connect(offer: string, keys: readonly string[], row: string) {
+  async function connect(
+    offer: string,
+    keys: readonly string[],
+    target: { row: string; signIn: string | null }
+  ) {
     if (state.busy !== null) return;
     dispatch({ type: 'connectPressed', offer });
     for (const key of keys) {
@@ -93,7 +100,13 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
         return;
       }
     }
-    added.current = row;
+    const next = afterConnect(target);
+    if (next.kind === 'signIn') {
+      // The button stays busy until the vendor's page takes over.
+      window.location.assign(next.address);
+      return;
+    }
+    added.current = next.row;
     dispatch({ type: 'connectDone' });
     // The row's props (ceilings, grant state) are the server's to derive.
     router.refresh();
@@ -135,7 +148,7 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
                   variant="primary"
                   size="lg"
                   disabled={state.busy !== null}
-                  onClick={() => void connect(starter.id, starter.add, starter.row)}
+                  onClick={() => void connect(starter.id, starter.add, starter)}
                   aria-label={`Connect ${starter.title}`}
                 >
                   {state.busy === starter.id ? 'Adding…' : 'Connect'}
@@ -182,34 +195,39 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
           </p>
         ) : (
           <ul className="divide-y divide-gray-200 border-t border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-            {listed.map(({ entry, row }) => (
-              <li
-                key={`${entry.configKey}:${entry.capabilityKey}`}
-                className="flex items-center gap-3 py-3"
-              >
-                <span className="flex w-12 shrink-0 items-center justify-center">
-                  <ConnectorIcon
-                    capabilityKey={entry.capabilityKey}
-                    label={entry.label}
-                    size={24}
-                    maxWidth={44}
-                  />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{entry.label}</p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{entry.summary}</p>
-                </div>
-                <Button
-                  variant="secondary"
-                  disabled={state.busy !== null}
-                  onClick={() => void connect(entry.capabilityKey, [entry.capabilityKey], row)}
-                  aria-label={`Connect ${entry.label}`}
-                  className="shrink-0"
+            {listed.map((item) => {
+              const { entry } = item;
+              return (
+                <li
+                  key={`${entry.configKey}:${entry.capabilityKey}`}
+                  className="flex items-center gap-3 py-3"
                 >
-                  {state.busy === entry.capabilityKey ? 'Adding…' : 'Connect'}
-                </Button>
-              </li>
-            ))}
+                  <span className="flex w-12 shrink-0 items-center justify-center">
+                    <ConnectorIcon
+                      capabilityKey={entry.capabilityKey}
+                      label={entry.label}
+                      size={24}
+                      maxWidth={44}
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{entry.label}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {benefitOfItem(item)}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    disabled={state.busy !== null}
+                    onClick={() => void connect(entry.capabilityKey, [entry.capabilityKey], item)}
+                    aria-label={`Connect ${entry.label}`}
+                    className="shrink-0"
+                  >
+                    {state.busy === entry.capabilityKey ? 'Adding…' : 'Connect'}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
