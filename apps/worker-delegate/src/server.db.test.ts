@@ -223,6 +223,26 @@ describeDb('worker-delegate', () => {
     expect(JSON.stringify(events)).not.toContain(leaver);
   });
 
+  it('gives an admin the organization key at the web app’s word, and takes it back', async () => {
+    // The database is shared with other suites, so another admin may hold the key already.
+    const joined = await op('org-key/join', { subject: owner });
+    expect(joined.status).toBe(200);
+    expect(['created', 'joined', 'waiting']).toContain(joined.json.outcome);
+    if (joined.json.outcome !== 'waiting') {
+      expect((await op('org-key/join', { subject: owner })).json.outcome).toBe('held');
+      const status = await op('org-key/status', {});
+      expect(status.json.exists).toBe(true);
+      expect(status.json.holders).toContain(owner);
+      expect(status.json.available).toContain(owner);
+      expect(JSON.stringify(status.json)).not.toMatch(/"key"/);
+    }
+    expect((await op('org-key/join', { subject: friend }, AGENTS_KEY)).status).toBe(403);
+    expect((await op('org-key/join', { subject: `nobody-${randomUUID()}` })).status).toBe(423);
+    const left = await op('org-key/leave', { subject: owner });
+    expect(left.json.left).toBe(joined.json.outcome !== 'waiting');
+    expect((await op('org-key/status', {})).json.holders).not.toContain(owner);
+  });
+
   it("binds an op to the session it names: another session of the same person, or anyone else's, is refused", async () => {
     const chatId = randomUUID();
     const ref = { kind: 'chat', resourceId: chatId };

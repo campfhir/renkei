@@ -56,6 +56,14 @@ describe('callerMayRun', () => {
     expect(CALLER_OPS.worker).not.toContain('keys/shred');
     expect(callerMayRun('worker', 'keys/shred')).toBe(false);
   });
+
+  it('lets only the web app say who holds the organization key', () => {
+    expect(callerMayRun('web', 'org-key/join')).toBe(true);
+    for (const caller of ['worker', 'agents', 'sandbox']) {
+      expect(callerMayRun(caller, 'org-key/join')).toBe(false);
+      expect(callerMayRun(caller, 'org-key/leave')).toBe(false);
+    }
+  });
 });
 
 describe('developmentKeyRefusal', () => {

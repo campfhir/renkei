@@ -32,6 +32,8 @@ export interface AccessEvent {
 export const PERSISTED_OPS: ReadonlySet<string> = new Set([
   'keys/shred',
   'keys/rotate',
+  'org-key/join',
+  'org-key/leave',
   'resource-key/share',
   'grant/git-ticket',
 ]);

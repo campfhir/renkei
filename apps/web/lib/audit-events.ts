@@ -125,6 +125,14 @@ export type AuditAction =
   | 'cli.sign-in-accepted'
   | 'cli.sign-in-denied'
   | 'encryption-key.shredded'
+  /**
+   * The organization's key (user-keys, organization-key.ts): made by the
+   * first admin to sign in, given to a later admin through one who holds
+   * it, and taken from a person who is no longer an admin.
+   */
+  | 'organization-key.created'
+  | 'organization-key.joined'
+  | 'organization-key.left'
   | 'sandbox.secret.created'
   | 'sandbox.secret.unlocked'
   | 'sandbox.secret.locked'

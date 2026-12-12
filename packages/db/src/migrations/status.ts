@@ -253,6 +253,7 @@ export const EXPECTED_MIGRATIONS = [
   '227-chat-members-and-teammates',
   '228-agent-run-title',
   '229-agent-share-kinds',
+  '230-organization-key',
 ];
 
 export interface MigrationStatus {
