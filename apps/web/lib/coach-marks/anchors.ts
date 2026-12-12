@@ -40,14 +40,14 @@ export const COACH_ANCHORS = [
   'chat-model',
   /** The Send button. */
   'chat-send',
-  /** The Add connector button on the Connectors page. */
+  /** What the Connectors page offers to connect: the starter cards, or the list when there are none. */
   'connectors-add',
   /** The MCP endpoint block on the Connectors page. */
   'connectors-endpoint',
   /** The Organization page's grid of console areas. */
   'admin-sections',
 
-  // The agent builder (agents/new/full, agents/[id]/edit).
+  // The agent builder (agents/new/full).
   /** The name field. */
   'builder-name',
   /** The instructions editor. */
@@ -60,7 +60,7 @@ export const COACH_ANCHORS = [
   'builder-save',
 
   // An agent's own page and its runs.
-  /** The Edit link in the header. */
+  /** The About card, where its job is changed. */
   'agent-edit',
   /** The Share button (the owner's). */
   'agent-share',
@@ -169,16 +169,14 @@ export const COACH_ANCHORS = [
   /** The auto-start switch card on Tutorials. */
   'tutorials-switch',
 
-  // The Connectors page: the add-connector modal and each product's card.
+  // The Connectors page: what it offers to connect and each product's card.
   // A card anchor sits on the whole card (or the product's panel inside a
   // suite card); the others on the controls inside it that a first
   // connection goes through. A control only there before connecting (the
   // capability picker, the Connect button) is absent once connected, and
   // its step then shows centred.
-  /** The search box in the Add a connector modal. */
+  /** The search box over what else can be connected, on the Connectors page. */
   'connectors-search',
-  /** The catalog rows in the modal, each with its Add. */
-  'connectors-catalog',
   /** The Jira panel of the Atlassian card. */
   'card-jira',
   /** Jira's "What Renkei may do" picker (or the authorized list, once connected). */

@@ -11,7 +11,8 @@
  * bot-page.model.ts.
  *
  * The About card comes first in the page so that on a phone it sits above
- * the tab's content; on a wide screen the grid puts it on the right.
+ * the tab's content; on a wide screen the grid puts it on the right. The
+ * Usage tab has the whole width and no card beside it.
  */
 
 import { useEffect, useId, type ReactNode } from 'react';
@@ -20,6 +21,7 @@ import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { scrollToHash } from '@/lib/hash-scroll';
 import {
   botTabs,
+  showsAbout,
   tabForHash,
   tabForKey,
   tabFromParam,
@@ -67,7 +69,7 @@ export default function BotTabs({
       <div
         role="tablist"
         aria-label="Bot sections"
-        className="mb-5 flex gap-5 overflow-x-auto border-b border-gray-200 dark:border-gray-800"
+        className="mb-5 flex gap-5 overflow-x-auto overflow-y-hidden border-b border-gray-200 dark:border-gray-800"
         onKeyDown={(event) => {
           const next = tabForKey(event.key, tab, tabs);
           if (!next) return;
@@ -88,7 +90,7 @@ export default function BotTabs({
               aria-controls={`${tabsId}-panel`}
               tabIndex={current ? 0 : -1}
               onClick={() => showTab(item.id)}
-              className={`-mb-px border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap ${
+              className={`border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap ${
                 current
                   ? 'border-blue-600 text-blue-700 dark:text-blue-400'
                   : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
@@ -101,17 +103,28 @@ export default function BotTabs({
         })}
       </div>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
-        <div className="mb-5 lg:col-start-2 lg:row-start-1 lg:mb-0">{about}</div>
+      {showsAbout(tab) ? (
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
+          <div className="mb-5 lg:col-start-2 lg:row-start-1 lg:mb-0">{about}</div>
+          <div
+            role="tabpanel"
+            id={`${tabsId}-panel`}
+            aria-labelledby={`${tabsId}-${tab}`}
+            className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1"
+          >
+            {panels[tab]}
+          </div>
+        </div>
+      ) : (
         <div
           role="tabpanel"
           id={`${tabsId}-panel`}
           aria-labelledby={`${tabsId}-${tab}`}
-          className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1"
+          className="min-w-0 space-y-4"
         >
           {panels[tab]}
         </div>
-      </div>
+      )}
     </>
   );
 }

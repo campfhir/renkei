@@ -197,7 +197,7 @@ test('user: an ADManager Plus card offers the instance, and connecting fails clo
   await addConnectors(page.request, [`admanager:${id}`]);
 
   await page.goto(`/connectors`);
-  await expect(page.getByRole('heading', { name: 'Connectors' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
   // Each server is a row of its own; this test's is the one with its name.
   const card = page
     .getByRole('main')

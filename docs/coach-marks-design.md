@@ -138,7 +138,7 @@ as a silently untargeted step.
 | `chat-tools`          | the Tools button                       |
 | `chat-model`          | the model picker                       |
 | `chat-send`           | the Send button                        |
-| `connectors-add`      | the Add connector button               |
+| `connectors-add`      | what the page offers to connect        |
 | `connectors-endpoint` | the MCP endpoint block                 |
 | `admin-sections`      | the Organization page's area grid      |
 

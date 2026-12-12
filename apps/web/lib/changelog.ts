@@ -49,6 +49,36 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'changed',
+        title: "A bot's Usage tab shows what My usage shows, and who used it",
+        detail:
+          "Pick a period to see the bot's tokens, tasks, tool calls and active days, its tokens by model and the tools it used most. Who used it lists the people who asked it, the bots that handed it tasks and what it started on by itself. Someone a bot is shared with sees only their own asks.",
+      },
+      {
+        kind: 'added',
+        title: 'A Watches tab on every bot',
+        detail:
+          'Each connector a bot can watch is a card that says whether it is watching. Open a card to switch a watch on and narrow it: which mail, from whom, which spaces. The clock, another bot and another system have cards of their own.',
+      },
+      {
+        kind: 'changed',
+        title: 'A bot is edited on its own page',
+        detail:
+          "There is no separate edit screen any more. Rename a bot with the pencil beside its name, change its job in the About card, choose what it watches on the new Watches tab, and edit its instructions, guardrails and accounts on What it knows and What it may do. Saving a new job has the bot's instructions written again for it.",
+      },
+      {
+        kind: 'fixed',
+        title: 'Tabs no longer scroll up and down on a phone',
+        detail:
+          "The row of tabs on a bot's page, a project and a code environment could be dragged a pixel up and down on an iPhone. It now only moves sideways, when there are more tabs than fit.",
+      },
+      {
+        kind: 'changed',
+        title: 'Connect what you use',
+        detail:
+          'The Connectors page is now “Connect what you use”. What you started and what you have connected come first; under them are the three most people start with (Outlook, Jira with Jira Service Management, SharePoint), and a searchable list of everything else your organization offers, each saying in a sentence what you get from it. Connect takes you straight to the product’s sign-in, asking for everything your organization allows; afterwards its row under Connected is where you narrow that. A product that signs in with a token or a password, or is for admins, has its row opened instead. The separate Add connector dialog is gone. The MCP endpoint, the command-line tool and browser secrets moved to “For developers” at the foot of the page.',
+      },
+      {
         kind: 'added',
         title: 'Bots the organization owns',
         detail:

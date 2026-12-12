@@ -247,12 +247,6 @@ const WALKS: Record<string, Walk> = {
     },
   },
   'code-new': { path: `/code`, spotlight: false },
-  // The catalog greets its first opening; the walk opens it.
-  'add-connector': {
-    path: `/connectors`,
-    spotlight: true,
-    open: (page) => page.getByRole('button', { name: 'Add connector' }).click(),
-  },
   // The card tours of the products a person connects with a sign-in of
   // their own: connected first (the suite's fake OAuth), so the
   // card is on the page for the tour to light up.

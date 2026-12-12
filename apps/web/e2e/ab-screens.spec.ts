@@ -131,9 +131,13 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
       ready: (p) => p.getByRole('textbox', { name: 'Message' }),
     },
     { name: '10-home', path: '/home', ready: (p) => p.getByRole('main') },
-    { name: '11-connectors', path: '/connectors', ready: heading('Connectors') },
+    { name: '11-connectors', path: '/connectors', ready: heading('Connect what you use') },
     { name: '12-preferences', path: '/preferences', ready: (p) => p.getByRole('main') },
     { name: '13-chat-projects', path: '/chat/projects', ready: (p) => p.getByRole('main') },
-    { name: '14-agent-edit', path: `/agents/${agentId}/edit`, ready: (p) => p.getByRole('main') },
+    {
+      name: '14-agent-watches',
+      path: `/agents/${agentId}?tab=watches`,
+      ready: (p) => p.getByRole('main'),
+    },
   ]);
 });

@@ -18,9 +18,9 @@ import {
   type TriggerDraft,
 } from '@renkei/agents';
 import ChipListInput from '@/components/chip-list-input';
-import { ScheduleEditor, type CalendarOption } from './schedule-picker';
+import { ScheduleEditor, type CalendarOption } from '@/components/schedule-picker';
 import { providesOf, type AgentChoice, type BuilderTrigger } from './trigger-node';
-import TriggerFilterPanel from './trigger-filter-panel';
+import TriggerFilterPanel from '@/components/trigger-filter-panel';
 import { fieldClass } from '@renkei/ui';
 
 const inputClass = fieldClass('sm', true);

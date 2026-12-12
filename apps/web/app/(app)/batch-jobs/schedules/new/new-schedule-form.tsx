@@ -23,7 +23,7 @@ import {
   afterProcessingPayload,
   type AfterProcessingValue,
 } from '@/lib/batch-jobs/pipeline-form-value';
-import { ScheduleEditor, type CalendarOption } from '../../../agents/builder/schedule-picker';
+import { ScheduleEditor, type CalendarOption } from '@/components/schedule-picker';
 import { buttonClass } from '@renkei/ui';
 
 function defaultTimezone(): string {

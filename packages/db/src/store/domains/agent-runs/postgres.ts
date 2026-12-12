@@ -39,6 +39,15 @@ const RUN_COLUMNS = [
  * a failed run — a CASE, so content an admin may not see never leaves the
  * database.
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The bot that handed a run its task: the nearest ancestor in its lineage, when it has one. */
+function handedOnBy(lineage: unknown): string | null {
+  if (!Array.isArray(lineage)) return null;
+  const last: unknown = lineage[lineage.length - 1];
+  return typeof last === 'string' && UUID.test(last) ? last : null;
+}
+
 // Built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
 const FAILED_INITIAL_STATE = () =>
@@ -603,6 +612,8 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           owner_subject: entry.ownerSubject,
           trigger_kind: entry.triggerKind,
           status: entry.status,
+          asked_by_subject: entry.askedBySubject,
+          asked_by_agent_id: entry.askedByAgentId,
         })
         .execute();
     },
@@ -687,7 +698,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
       const [run, spend, lastFailed] = await Promise.all([
         db()
           .selectFrom('agent_runs')
-          .select(['trigger_kind', 'created_at'])
+          .select(['trigger_kind', 'created_at', 'triggered_by_subject', 'lineage'])
           .where('id', '=', outcome.runId)
           .executeTakeFirst(),
         db()
@@ -724,12 +735,14 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
         INSERT INTO agent_run_log (
           run_id, agent_id, owner_subject, trigger_kind, status, created_at, finished_at,
           step_id, step_name, error_kind, outcome_code, error,
-          input_tokens, output_tokens, tool_calls, attempts, steps_version
+          input_tokens, output_tokens, tool_calls, attempts, steps_version,
+          asked_by_subject, asked_by_agent_id
         ) VALUES (
           ${outcome.runId}, ${outcome.agentId}, ${outcome.ownerSubject},
           ${run?.trigger_kind ?? 'manual'}, ${outcome.status}, ${run?.created_at ?? sql`NOW()`}, NOW(),
           ${null}, ${null}, ${outcome.errorKind}, ${outcomeCode}, ${outcome.error},
-          ${inputTokens}, ${outputTokens}, ${toolCalls}, ${attempts}, ${null}
+          ${inputTokens}, ${outputTokens}, ${toolCalls}, ${attempts}, ${null},
+          ${run?.triggered_by_subject ?? null}, ${handedOnBy(run?.lineage)}
         )
         ON CONFLICT (run_id) DO UPDATE SET
           status = excluded.status,

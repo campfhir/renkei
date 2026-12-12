@@ -709,3 +709,21 @@ function usableCeiling(
     .filter((scope) => known.has(scope));
   return kept.length > 0 ? kept : fallback.split(' ');
 }
+
+/** How long a vendor's consent address may be: what it carries besides the scopes, and the most in all. */
+export interface ConsentBudget {
+  baseChars: number;
+  limit: number;
+}
+
+/**
+ * Atlassian enforces every documented granular scope per endpoint, and its
+ * CDN answers 414 when the consent redirect chain re-encodes a long
+ * authorize URL (the cliff was seen at about 3.1k characters).
+ */
+export const ATLASSIAN_CONSENT_BUDGET: ConsentBudget = { baseChars: 250, limit: 2900 };
+
+/** Whether a consent address asking for these scopes stays within the budget. */
+export function consentAddressFits(budget: ConsentBudget, scopes: string): boolean {
+  return budget.baseChars + encodeURIComponent(scopes).length <= budget.limit;
+}

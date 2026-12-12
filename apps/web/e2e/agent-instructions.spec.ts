@@ -5,7 +5,8 @@
  *
  *  1. The builder: name an agent, write its instructions, pick a tool,
  *     Save through the real route, land on the overview showing the saved
- *     instructions and tools; then the edit page at phone width.
+ *     instructions and tools; then, at phone width, the instructions
+ *     changed where the page shows them.
  *  2. A run that staged a batch of changes, produced for real by the
  *     in-process engine driving the stand-in model (e2e/llm-stub.mjs): the
  *     run page shows the batch waiting; the card under "Needs you" lists the
@@ -116,17 +117,42 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await expect(page.getByRole('region', { name: 'Tools' }).locator('li')).toHaveCount(1);
   await shot(page, testInfo, '03-saved-overview');
 
-  // Phone width: the edit page stacks, nothing scrolls sideways.
+  // Phone width: the row of tabs scrolls sideways when it must, never up
+  // and down (a finger on it would drag the tabs instead of the page).
   await page.setViewportSize(MOBILE_VIEWPORT);
+  const tabsRow = page.getByRole('tablist', { name: 'Bot sections' });
+  expect(await tabsRow.evaluate((row) => row.scrollHeight - row.clientHeight)).toBe(0);
+  expect(await tabsRow.evaluate((row) => getComputedStyle(row).overflowY)).toBe('hidden');
+
+  // The old edit screen is gone: its address lands on the bot's page.
   await page.goto(`/agents/${agentId}/edit`);
-  await expect(page.getByRole('textbox', { name: 'Instructions' })).toHaveValue(INSTRUCTIONS);
-  // What it may run without asking sits on the editor too.
-  await expect(page.getByRole('group', { name: 'Runs without asking' })).toBeVisible();
+  await page.waitForURL(new RegExp(`/agents/${agentId}$`));
+
+  // The instructions are changed where they are shown: each part a box
+  // under its heading, and Save sends the bot with them put back together.
+  await page.goto(`/agents/${agentId}?tab=knows`);
+  await hydrated(page);
+  const editor = page.getByRole('region', { name: 'Its instructions' });
+  await editor.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(editor.getByRole('textbox', { name: 'Done when' })).toHaveValue(
+    'Every idle bot is listed — or there were none.'
+  );
+  await editor.getByRole('textbox', { name: 'Goal' }).fill('Each morning, list the idle bots.');
+  // The boxes stack, nothing scrolls sideways.
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(1);
   await shot(page, testInfo, '04-edit-mobile');
+  const saved = page.waitForRequest(
+    (request) => request.url().endsWith(`/api/agents/${agentId}`) && request.method() === 'PUT'
+  );
+  await editor.getByRole('button', { name: 'Save' }).click();
+  expect((await saved).postDataJSON().instructions).toBe(
+    '## Goal\n\nEach morning, list the idle bots.\n\n## Done when\n\nEvery idle bot is listed — or there were none.'
+  );
+  await expect(editor.getByText('Each morning, list the idle bots.')).toBeVisible();
+  await expect(editor.getByRole('textbox')).toHaveCount(0);
 });
 
 /** Waits on the feed's own route — not page reloads — until the run has raised its card. */

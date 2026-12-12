@@ -32,7 +32,7 @@ import { GuardrailsPanel } from './guardrails-panel';
 import { FieldIssues, fieldClass } from './field-issues';
 import { TriggerList, summaryOf, type AgentChoice } from './trigger-node';
 import { TriggerChooser, TriggerEditor } from './trigger-editor';
-import type { CalendarOption } from './schedule-picker';
+import type { CalendarOption } from '@/components/schedule-picker';
 import { SaveConfirmPanel } from './review-panel';
 import { ToolPicker } from './tool-picker';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';

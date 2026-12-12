@@ -278,17 +278,13 @@ test('bot overview — usage', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}?tab=usage`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   const main = page.getByRole('main');
-  // How many tasks, with the way to all of them, then what they took.
-  await expect(main.getByRole('heading', { name: 'Tasks it has done' })).toBeVisible();
-  await expect(main.getByRole('term').filter({ hasText: 'All time' })).toBeVisible();
-  await expect(main.getByText('per-day cap', { exact: false })).toBeVisible();
+  // What My usage shows, for this bot: the figures, who used it, what it took.
+  await expect(main.getByRole('region', { name: 'Totals' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Who used it' })).toBeVisible();
   await expect(main.getByRole('link', { name: 'See every task' })).toHaveAttribute(
     'href',
     `/agents/${sweep.richId}/runs`
   );
-  await expect(main.getByText('Overall · this month').filter({ visible: true })).toBeVisible();
-  await hydrated(page);
-  await main.getByRole('button', { name: 'All time' }).click();
   await expect(main.getByText('stub-model', { exact: false }).first()).toBeVisible();
   await shot(page, testInfo, 'agent-overview-usage');
 });
@@ -316,32 +312,33 @@ test('builder — new bot', async ({ page, sweep: _sweep }, testInfo) => {
   await shot(page, testInfo, 'builder-new');
 });
 
-test('builder — edit rich bot', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}/edit`);
+test('bot — what it knows, rich bot', async ({ page, sweep }, testInfo) => {
+  await page.goto(`/agents/${sweep.richId}?tab=knows`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await shot(page, testInfo, 'builder-edit');
+  await shot(page, testInfo, 'bot-knows');
 });
 
-test('builder — tool picker filtered', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}/edit`);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.getByLabel('Search tools').filter({ visible: true }).fill('card');
-  await expect(page.getByText('card_create', { exact: true }).first()).toBeVisible();
-  await shot(page, testInfo, 'builder-tool-picker');
+test('bot — watches', async ({ page, sweep }, testInfo) => {
+  await page.goto(`/agents/${sweep.richId}?tab=watches`);
+  await expect(page.getByRole('list', { name: 'What it can watch' })).toBeVisible();
+  await shot(page, testInfo, 'bot-watches');
 });
 
-test('builder — schedule editor open (wide panel)', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}/edit`);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: /Every weekday/ }).click();
+test('bot — the clock opened (schedule editor)', async ({ page, sweep }, testInfo) => {
+  await page.goto(`/agents/${sweep.richId}?tab=watches`);
+  await hydrated(page);
+  await page
+    .getByRole('list', { name: 'What it can watch' })
+    .getByRole('button', { name: /The clock/ })
+    .click();
   await expect(page.getByText('Blackout dates', { exact: false })).toBeVisible();
-  await shot(page, testInfo, 'builder-schedule-editor');
+  await shot(page, testInfo, 'bot-watch-clock');
 });
 
-test('builder — edit plain bot', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.plainId}/edit`);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await shot(page, testInfo, 'builder-edit-plain');
+test('bot — usage', async ({ page, sweep }, testInfo) => {
+  await page.goto(`/agents/${sweep.plainId}?tab=usage`);
+  await expect(page.getByRole('heading', { name: 'Who used it' })).toBeVisible();
+  await shot(page, testInfo, 'bot-usage');
 });
 
 test('run timeline with a staged batch', async ({ page, sweep }, testInfo) => {
@@ -405,7 +402,7 @@ test('admin — cleaner script editor with types', async ({ page, sweep: _sweep 
 
 test('connectors — grid', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/connectors`);
-  await expect(page.getByRole('heading', { name: 'Connectors', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect what you use', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'MCP endpoint' })).toBeVisible();
   await shot(page, testInfo, 'connectors-grid');
 });
@@ -535,11 +532,8 @@ test('about — changelog', async ({ page, sweep: _sweep }, testInfo) => {
   await shot(page, testInfo, 'about-changelog');
 });
 
-test('builder — trigger editor with header remove', async ({ page, sweep }, testInfo) => {
-  await page.goto(`/agents/${sweep.richId}/edit`);
-  // Trigger cards are named by their own summary text, so anchor on the
-  // "gives:" line every one of them carries and let the click bubble.
-  await page.getByText('gives:').first().click();
-  await expect(page.getByRole('button', { name: 'Remove watch' })).toBeVisible();
-  await shot(page, testInfo, 'builder-trigger-editor', { fullPage: false });
+test('bot — what it may do', async ({ page, sweep }, testInfo) => {
+  await page.goto(`/agents/${sweep.richId}?tab=may`);
+  await expect(page.getByRole('heading', { name: 'Its limits' })).toBeVisible();
+  await shot(page, testInfo, 'bot-may', { fullPage: false });
 });

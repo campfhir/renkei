@@ -7,13 +7,12 @@
  * The pass is a job — start it, poll the latest, show what came back. A
  * report's findings are grouped by what they cost the owner (accuracy,
  * reliability, tokens) and each one says what to change. "Draft these
- * fixes" hands the report's brief to the builder's drafting pipeline;
- * this panel then watches THAT job too, and links to the builder once the
- * draft is ready — where it is offered, never applied on its own.
+ * fixes" hands the report's brief to the drafting pipeline; this panel
+ * then watches THAT job too, and once the draft is ready offers it to be
+ * read and used (revised-instructions.tsx). It is never applied on its own.
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import type { AgentOptimization } from '@/lib/agents/optimization-store';
 import type {
@@ -21,7 +20,9 @@ import type {
   FindingSeverity,
   OptimizationFinding,
 } from '@/lib/agents/optimization-report';
+import type { StoredAgent } from '@/lib/agents/store';
 import { badgeToneClass, buttonClass, insetClass } from '@renkei/ui';
+import RevisedInstructions from './revised-instructions';
 
 const POLL_MS = 3_000;
 
@@ -75,12 +76,13 @@ function Finding({ finding }: { finding: OptimizationFinding }) {
 type DraftState = 'queued' | 'running' | 'succeeded' | 'failed' | null;
 
 export default function ImprovePanel({
-  agentId,
+  agent,
   initial,
 }: {
-  agentId: string;
+  agent: StoredAgent;
   initial: AgentOptimization | null;
 }) {
+  const agentId = agent.id;
   const [optimization, setOptimization] = useState(initial);
   const [starting, setStarting] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -108,7 +110,7 @@ export default function ImprovePanel({
   }, [inFlight, refresh]);
 
   // Watch a drafting job started from this report, so the panel can say
-  // "ready — open the builder" rather than sending the owner to look.
+  // "ready" rather than sending the owner to look.
   useEffect(() => {
     if (!draftId) return;
     let cancelled = false;
@@ -126,7 +128,7 @@ export default function ImprovePanel({
       ) {
         setDraftState(status);
       } else if (result.data && !result.data.draft) {
-        // Pruned, or already loaded into the builder and gone. Nothing to watch.
+        // Pruned, or already used and gone. Nothing to watch.
         setDraftState(null);
       }
     };
@@ -178,7 +180,7 @@ export default function ImprovePanel({
     <div>
       <p className="text-xs text-gray-600 dark:text-gray-400">
         Your org&rsquo;s model reads this bot&rsquo;s recent failures and token spend and says what
-        to change. Nothing is edited until you accept a draft in the builder.
+        to change. Nothing is edited until you use a draft.
       </p>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -261,38 +263,20 @@ export default function ImprovePanel({
               {draftId ? (
                 <div className="text-xs">
                   {draftState === 'succeeded' ? (
-                    <>
-                      <p className="text-gray-800 dark:text-gray-200">
-                        The revised steps are ready. The builder will offer them when it opens —
-                        review, then save or discard.
-                      </p>
-                      <Link
-                        href={`/agents/${agentId}/edit`}
-                        className={`${buttonClass()} mt-1.5 inline-block`}
-                      >
-                        Review in the builder
-                      </Link>
-                    </>
+                    <RevisedInstructions agent={agent} draftId={draftId} />
                   ) : draftState === 'failed' ? (
                     <p className="text-red-700 dark:text-red-300">
-                      Drafting the revision failed. Open the builder and try describing the fixes
-                      there, or analyze again.
+                      Drafting the revision failed. Analyze again, or change the instructions
+                      yourself above.
                     </p>
                   ) : draftState === null ? (
                     <p className="text-gray-600 dark:text-gray-400">
-                      A draft was made from this report.{' '}
-                      <Link
-                        href={`/agents/${agentId}/edit`}
-                        className="text-blue-600 hover:underline dark:text-blue-400"
-                      >
-                        Open the builder
-                      </Link>
-                      .
+                      A draft was made from this report and has since been used or cleared away.
                     </p>
                   ) : (
                     <p className="text-gray-600 dark:text-gray-400">
-                      Drafting the revised steps… this takes a minute or two. You can leave the
-                      page.
+                      Drafting the revised instructions… this takes a minute or two. You can leave
+                      the page.
                     </p>
                   )}
                 </div>

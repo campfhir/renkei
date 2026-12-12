@@ -76,7 +76,7 @@ test('Outlook opt-in: Mail wakes bots, saved for real', async ({
   await addConnectors(page.request, ['microsoft']);
   await connectThrough(page, '/api/microsoft/authorize');
 
-  await expect(page.getByRole('heading', { name: 'Connectors' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
   const card = page.locator('[data-coach="card-microsoft"]').filter({ visible: true });
   await expect(card.getByText('Connected', { exact: true })).toBeVisible();
   await withDetails(page, card);

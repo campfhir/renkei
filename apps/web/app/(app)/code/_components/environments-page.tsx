@@ -497,7 +497,7 @@ export default function EnvironmentsPage({
                 <div
                   role="tablist"
                   aria-label={`${branch.name}`}
-                  className="flex items-end gap-4 overflow-x-auto border-b border-gray-200 dark:border-gray-800"
+                  className="flex items-end gap-4 overflow-x-auto overflow-y-hidden border-b border-gray-200 dark:border-gray-800"
                 >
                   <span className="flex items-center gap-1.5 pb-2 text-sm text-gray-500">
                     <Icon path={ICONS.gitBranch} className="h-3.5 w-3.5" />
@@ -514,7 +514,7 @@ export default function EnvironmentsPage({
                         role="tab"
                         aria-selected={current}
                         onClick={() => dispatch({ type: 'tabPicked', tab: tab.id })}
-                        className={`-mb-px border-b-2 px-1 pb-2 text-sm font-semibold whitespace-nowrap ${
+                        className={`border-b-2 px-1 pb-2 text-sm font-semibold whitespace-nowrap ${
                           current
                             ? 'border-blue-600 text-blue-700 dark:text-blue-400'
                             : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'

@@ -8,7 +8,6 @@
  */
 
 import {
-  anyConnectorCard,
   atlassianProducts,
   suiteOf,
   catalogItems,
@@ -16,6 +15,9 @@ import {
   connectorCards,
   microsoftShownKeys,
   pageSections,
+  rowOf,
+  signInOf,
+  splitDeveloperCards,
   removableProducts,
   storedScopes,
   webexAllSpaces,
@@ -61,10 +63,10 @@ describe('the connectors page sections', () => {
     });
   });
 
-  it('with nothing to set up the connected cards carry no heading', () => {
+  it('what is connected is headed "Connected", with or without something to set up above it', () => {
     expect(
       sections({ shown: new Set(['zoom', 'webex']), grants: new Set(['zoom', 'webex']) })
-    ).toEqual({ needsSetup: [], settled: ['webex', 'zoom'], settledHeading: null });
+    ).toEqual({ needsSetup: [], settled: ['webex', 'zoom'], settledHeading: 'Connected' });
   });
 
   it('draws nothing when nothing is added or connected', () => {
@@ -133,12 +135,12 @@ describe('the connectors page sections', () => {
     );
   });
 
-  it('the browser secrets card is never something to set up', () => {
-    expect(sections({ browserSecrets: true })).toEqual({
-      needsSetup: [],
-      settled: ['browser-secrets'],
-      settledHeading: null,
-    });
+  it('the browser secrets card is never something to set up, and sits with the developer tools', () => {
+    const cards = connectorCards(input({ shown: new Set(['zoom']), browserSecrets: true }));
+    expect(cards.every((card) => card.key === 'zoom' || !card.needsAttention)).toBe(true);
+    const { connections, developer } = splitDeveloperCards(cards);
+    expect(keys(connections)).toEqual(['zoom']);
+    expect(keys(developer)).toEqual(['browser-secrets']);
   });
 });
 
@@ -324,23 +326,6 @@ describe('the Salesforce cards', () => {
   });
 });
 
-describe('whether the page has any connector card', () => {
-  it('is false with nothing added, so the page offers "Nothing added yet"', () => {
-    expect(anyConnectorCard(new Set(), 0)).toBe(false);
-  });
-
-  it('counts one Salesforce org or one server', () => {
-    expect(anyConnectorCard(new Set(['salesforce-admin:prod']), 0)).toBe(true);
-    expect(anyConnectorCard(new Set(['mirth:abc']), 0)).toBe(true);
-  });
-
-  it('counts an offered MCP server, and any single product', () => {
-    expect(anyConnectorCard(new Set(), 1)).toBe(true);
-    expect(anyConnectorCard(new Set(['zoom']), 0)).toBe(true);
-    expect(anyConnectorCard(new Set(['sharepoint']), 0)).toBe(true);
-  });
-});
-
 describe('what the cards are handed', () => {
   it('the ceiling is the org saved scopes, or the catalog defaults', () => {
     expect(ceilingFrom({ scopes: 'a b  c' }, 'x y')).toEqual(['a', 'b', 'c']);
@@ -367,18 +352,65 @@ describe('what the cards are handed', () => {
     ).toEqual([{ capabilityKey: 'jira', label: 'JIRA' }]);
   });
 
-  it('the Add connector catalog marks each offered entry added and connected', () => {
+  const CONSENT = { jiraEnabled: true, jiraCeiling: ['read:jira-work', 'write:jira-work'] };
+
+  it('what the page offers marks each entry added and connected, and names its row and sign-in', () => {
     expect(
-      catalogItems({
-        available: [{ capabilityKey: 'zoom' }, { capabilityKey: 'webex' }],
-        shown: new Set(['zoom']),
-        connected: new Set(['webex']),
-        added: ['zoom'],
-      })
+      catalogItems(
+        {
+          available: [{ capabilityKey: 'zoom' }, { capabilityKey: 'mirth:east' }],
+          shown: new Set(['zoom']),
+          connected: new Set(['mirth:east']),
+          added: ['zoom'],
+        },
+        CONSENT
+      )
     ).toEqual([
-      { entry: { capabilityKey: 'zoom' }, added: true, connected: false },
-      { entry: { capabilityKey: 'webex' }, added: false, connected: true },
+      {
+        entry: { capabilityKey: 'zoom' },
+        added: true,
+        connected: false,
+        row: 'zoom',
+        signIn: '/api/zoom/authorize',
+      },
+      {
+        entry: { capabilityKey: 'mirth:east' },
+        added: false,
+        connected: true,
+        row: 'mirth:east',
+        signIn: null,
+      },
     ]);
+  });
+
+  it('Connect goes to the consent of a product that has one, asking for everything allowed', () => {
+    // No `scopes` on the address: the route asks for the organization's whole ceiling.
+    expect(signInOf('microsoft', CONSENT)).toBe('/api/microsoft/authorize');
+    expect(signInOf('sharepoint', CONSENT)).toBe('/api/microsoft/authorize');
+    expect(signInOf('jira', CONSENT)).toBe('/api/mcp/authorize');
+    expect(signInOf('jsm', CONSENT)).toBe('/api/atlassian-jsm/authorize');
+  });
+
+  it('a product for admins, or one that signs in with a token or a password, opens its row', () => {
+    for (const key of ['jira-admin', 'onbase-admin', 'entra-developer', 'fileshares', 'mirth:east'])
+      expect(signInOf(key, CONSENT)).toBeNull();
+    expect(signInOf('salesforce:prod', CONSENT)).toBeNull();
+    expect(signInOf('mcp-acme', CONSENT)).toBeNull();
+  });
+
+  it('Jira opens its row while its app is not registered, or when everything is too much to ask at once', () => {
+    expect(signInOf('jira', { ...CONSENT, jiraEnabled: false })).toBeNull();
+    const many = Array.from({ length: 200 }, (_, n) => `read:something-long-${n}:jira`);
+    expect(signInOf('jira', { ...CONSENT, jiraCeiling: many })).toBeNull();
+  });
+
+  it('the Microsoft 365 products share one row; everything else has its own', () => {
+    expect(rowOf('microsoft')).toBe('microsoft');
+    expect(rowOf('sharepoint')).toBe('microsoft');
+    expect(rowOf('onenote')).toBe('microsoft');
+    expect(rowOf('jsm')).toBe('jsm');
+    expect(rowOf('mirth:east')).toBe('mirth:east');
+    expect(rowOf('mcp-acme')).toBe('mcp-acme');
   });
 
   it('WebEx reads every space only when the grant says so', () => {
@@ -409,7 +441,6 @@ describe('Mirth and ADManager Plus, a connector for each server', () => {
     expect(keys(connectorCards(input({ shown: new Set(['mirth:test']), mirth: servers })))).toEqual(
       ['mirth:test']
     );
-    expect(anyConnectorCard(new Set(['mirth:test']), 0)).toBe(true);
   });
 
   it('the first row of a product carries its tour', () => {

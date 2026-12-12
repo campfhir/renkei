@@ -120,6 +120,8 @@ export function runLogFromRow(row: Selectable<AgentRunLog>): AgentRunLogRecord {
     outputTokens: row.output_tokens,
     toolCalls: row.tool_calls,
     attempts: row.attempts,
+    askedBySubject: row.asked_by_subject,
+    askedByAgentId: row.asked_by_agent_id,
   };
 }
 

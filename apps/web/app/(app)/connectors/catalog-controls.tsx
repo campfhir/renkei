@@ -1,9 +1,7 @@
 'use client';
 
 /**
- * The two controls the catalog adds to the connectors page: the button that
- * opens it, and the "remove" affordance under a card that was added but
- * never connected.
+ * The "remove" affordance under a card that was added but never connected.
  *
  * Remove is offered only where nothing is connected. A connected card
  * already has Disconnect, and hiding a card over a live grant is precisely
@@ -11,59 +9,9 @@
  * page must never show less than the MCP endpoint can do.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Icon, ICONS } from '@/components/icons';
-import AddConnectorModal, { type CatalogItem } from './add-connector-modal';
-import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { reportFetchFailure } from '@/lib/fetch-json';
-import { buttonClass } from '@renkei/ui';
-
-export function AddConnectorButton({
-  items,
-  emphasis = false,
-}: {
-  items: CatalogItem[];
-  /** The empty-state rendering: a primary button rather than a quiet one. */
-  emphasis?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [initialQuery, setInitialQuery] = useState('');
-  const addAnchor = useCoachAnchor('connectors-add');
-  // A top-bar result for a connector that is not on the page: its card
-  // is not there to scroll to, so the catalog opens, searched for it.
-  useEffect(() => {
-    const find = new URLSearchParams(window.location.search).get('find');
-    const card = window.location.hash.slice(1);
-    if (!find || !card || document.getElementById(card)) return;
-    setInitialQuery(find);
-    setOpen(true);
-  }, []);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        {...addAnchor}
-        className={
-          emphasis
-            ? `${buttonClass('primary', 'lg')} inline-flex items-center gap-1.5`
-            : `${buttonClass('secondary')} inline-flex items-center gap-1.5`
-        }
-      >
-        <Icon path={ICONS.plus} />
-        Add connector
-      </button>
-      {open && (
-        <AddConnectorModal
-          items={items}
-          initialQuery={initialQuery}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
-  );
-}
 
 /**
  * Under a card: which of its products are on the page without a

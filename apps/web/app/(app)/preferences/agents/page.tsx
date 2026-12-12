@@ -62,7 +62,7 @@ export default async function AgentsPreferencesPage(): Promise<React.ReactNode> 
                     className="border-b border-gray-100 last:border-b-0 dark:border-gray-900"
                   >
                     <Link
-                      href={`/agents/${agent.id}/edit`}
+                      href={`/agents/${agent.id}?tab=may`}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-900"
                     >
                       <Icon path={ICONS.agent} className="h-4 w-4 shrink-0 text-gray-500" />

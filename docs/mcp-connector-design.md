@@ -1,6 +1,6 @@
 # Remote MCP servers as connectors — design
 
-Written alongside the change that built it. An admin lists remote MCP servers, and each one is a **connector of its own**: a person finds it by its name and icon under Add connector, adds it, and switches it on in a chat like Jira or Confluence. MCP is how a server is reached, not what people look for. A server signs each person in itself, is reached on one credential the organization holds, or is open; what a person can do is whatever the server lists for the credential used. Renkei adds no authorization of its own and removes none.
+Written alongside the change that built it. An admin lists remote MCP servers, and each one is a **connector of its own**: a person finds it by its name and icon among what they can connect, adds it, and switches it on in a chat like Jira or Confluence. MCP is how a server is reached, not what people look for. A server signs each person in itself, is reached on one credential the organization holds, or is open; what a person can do is whatever the server lists for the credential used. Renkei adds no authorization of its own and removes none.
 
 ## What the admin does
 
@@ -93,7 +93,7 @@ Because `mcp-<slug>` is a capability key, the existing gates apply per server: t
 ## Not done / follow-ups
 
 - No per-server audience screen: `connectorAudiences` already accepts `mcp-<slug>` keys and the connectors page honours them, but the audience editor lists only catalog entries.
-- A server's name is shown on the Connectors page, in Add connector and in the chat Tools dialog. The agent builder's tool picker, the usage page and the permissions list still show the tool prefix.
+- A server's name is shown on the Connectors page and in the chat Tools dialog. The agent builder's tool picker, the usage page and the permissions list still show the tool prefix.
 - Only tools are supported for now. A server's resources and prompts (and their own list-changed notices) are not surfaced; the client and watch are shaped so they can be added.
 - Acts have no preview card. Cards are drawn per known tool; a generic card that merely prints arguments is exactly what `act-preview.ts` rules out.
 - A registration is made for one redirect URI. If the deployment's public address changes, clear the client ID in the form (Remove the stored secret) and Check again to register afresh.

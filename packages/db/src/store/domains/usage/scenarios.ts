@@ -52,13 +52,26 @@ function run(
   owner: string,
   at: Date,
   status: string,
-  extra: { step?: string | null; kind?: string | null; error?: string | null; tools?: number } = {}
+  extra: {
+    step?: string | null;
+    kind?: string | null;
+    error?: string | null;
+    tools?: number;
+    /** What started it; a task somebody asked for is 'manual'. */
+    trigger?: string;
+    /** The person who asked. */
+    asked?: string;
+    /** The bot that handed it on. */
+    by?: number;
+  } = {}
 ) {
   return {
     run_id: next('f1'),
     agent_id: agent(agentN),
     owner_subject: owner,
-    trigger_kind: 'manual',
+    trigger_kind: extra.trigger ?? 'manual',
+    asked_by_subject: extra.asked ?? null,
+    asked_by_agent_id: extra.by ? agent(extra.by) : null,
     status,
     created_at: at,
     input_tokens: 100 * agentN,
@@ -219,12 +232,17 @@ const fixture = {
     llm('cat', ago(50), 999, 999),
   ],
   agent_run_log: [
-    run(1, 'ann', ago(0), 'succeeded'),
-    run(1, 'ann', ago(1), 'succeeded', { tools: 5 }),
+    run(1, 'ann', ago(0), 'succeeded', { asked: 'ann' }),
+    run(1, 'ann', ago(1), 'succeeded', { tools: 5, asked: 'bob' }),
     run(1, 'ann', ago(1, 6), 'failed', { step: 'Find', kind: 'tool', error: 'older' }),
-    run(1, 'ann', ago(1, 18), 'failed', { step: 'Find', kind: 'tool', error: 'newer' }),
-    run(1, 'ann', ago(2), 'failed', { step: null, kind: 'timeout', error: 'slow' }),
-    run(1, 'ann', ago(2), 'succeeded'),
+    run(1, 'ann', ago(1, 18), 'failed', {
+      step: 'Find',
+      kind: 'tool',
+      error: 'newer',
+      asked: 'bob',
+    }),
+    run(1, 'ann', ago(2), 'failed', { step: null, kind: 'timeout', error: 'slow', by: 4 }),
+    run(1, 'ann', ago(2), 'succeeded', { trigger: 'event' }),
     run(2, 'ann', ago(1), 'failed', { step: 'Send', kind: 'tool', error: 'off agent' }),
     run(3, 'bob', ago(1), 'succeeded', { tools: 0 }),
     run(3, 'bob', ago(2), 'succeeded', { tools: 0 }),
@@ -529,6 +547,53 @@ export const usageScenarios: Scenario<DataStore>[] = [
     name: 'one person across ledgers, chat share',
     fixture,
     run: (store) => grid((w, o) => store.usage.personTotals(o ?? 'cat', w)),
+  },
+  {
+    method: 'usage.botTotals',
+    name: "one bot across ledgers, whoever asked; another's rows left out",
+    fixture,
+    run: async (store) => [
+      await grid((w) => store.usage.botTotals(agent(1), w)),
+      await store.usage.botTotals(agent(3), week),
+    ],
+  },
+  {
+    method: 'usage.botSeries',
+    name: 'one bot by day and hour',
+    fixture,
+    run: async (store) => [
+      await grid((w) => store.usage.botSeries(agent(1), w, 'day')),
+      await store.usage.botSeries(agent(1), week, 'hour'),
+    ],
+  },
+  {
+    method: 'usage.botTopTools',
+    name: "one bot's tools, most called first, bounded",
+    fixture,
+    run: async (store) => [
+      await store.usage.botTopTools(agent(1), week, 5),
+      await store.usage.botTopTools(agent(1), york, 1),
+      await store.usage.botTopTools(agent(2), week, 5),
+    ],
+  },
+  {
+    method: 'usage.botTokensByModel',
+    name: "one bot's models, largest first, bounded",
+    fixture,
+    run: async (store) => [
+      await store.usage.botTokensByModel(agent(1), week, 5),
+      await store.usage.botTokensByModel(agent(1), york, 1),
+      await store.usage.botTokensByModel(agent(4), week, 5),
+    ],
+  },
+  {
+    method: 'usage.botAskers',
+    name: 'a row per person who asked, per bot that handed on, per kind of start nobody asked for',
+    fixture,
+    run: async (store) => [
+      await grid((w) => store.usage.botAskers(agent(1), w)),
+      await store.usage.botAskers(agent(4), week),
+    ],
   },
   {
     method: 'usage.personSeries',

@@ -162,6 +162,10 @@ export interface AgentRunLogRecord {
   outputTokens: number;
   toolCalls: number;
   attempts: number;
+  /** The person who asked for the task; null when nobody did. */
+  askedBySubject: string | null;
+  /** The bot that handed it the task; null when none did. */
+  askedByAgentId: string | null;
 }
 
 /** How a run ended, for its durable run-log row (agent_run_log). */
@@ -363,6 +367,10 @@ export interface AgentRunStore extends AgentRunSweepStore {
     ownerSubject: string;
     triggerKind: string;
     status: string;
+    /** The person who asked for the task; null when nobody did (a watch, the clock, another system). */
+    askedBySubject: string | null;
+    /** The bot that handed it the task, when one did. */
+    askedByAgentId: string | null;
   }): Promise<void>;
   /** The agent's newest run still queued or running (ties by id, descending). */
   findInProgress(agentId: string): Promise<{ id: string; status: string } | null>;

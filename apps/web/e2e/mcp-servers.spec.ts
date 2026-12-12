@@ -5,7 +5,7 @@
  *
  *   1. an admin lists a server on /admin/mcp, with the context that helps
  *      people and the model find it, and "Check" runs discovery;
- *   2. a person finds it by its name under Add connector, adds it, and it
+ *   2. a person finds it by its name among what they can connect, adds it, and it
  *      is a card of its own on the Connectors page;
  *   3. they connect it: the delegate discovers the authorization server,
  *      registers Renkei there (dynamic registration), the browser signs in
@@ -163,20 +163,17 @@ test('an admin lists a server, a person connects it through the server’s own s
     expect(registered).toBeLessThanOrEqual(1);
     await shot(page, testInfo, 'mcp-02-admin-checked');
 
-    // ── 2. A person finds it by name under Add connector, and adds it ────
+    // ── 2. A person finds it by name among what they can connect ─────────
     await page.goto('/connectors');
     await hydrated(page);
     await expect(page.getByRole('main').getByTestId(`mcp-server-${SLUG}`)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add connector' }).click();
-    const catalog = page.getByRole('dialog', { name: 'Add a connector' });
-    await catalog.getByRole('textbox', { name: 'Search connectors' }).fill('acme docs');
-    const offered = catalog.getByRole('listitem').filter({ hasText: SERVER_NAME });
+    const offers = page.getByRole('main').getByRole('region', { name: /you can connect$/ });
+    await offers.getByRole('textbox', { name: 'Search connectors' }).fill('acme docs');
+    const offered = offers.getByRole('listitem').filter({ hasText: SERVER_NAME });
     await expect(offered).toHaveCount(1);
     await expect(offered.getByText(CONTEXT)).toBeVisible();
     await shot(page, testInfo, 'mcp-03a-add-connector');
-    await offered.getByRole('button', { name: 'Add' }).click();
-    // A first connector redraws the page around the dialog, which goes with
-    // the empty page's button; the card is the fact that stays.
+    await offered.getByRole('button', { name: `Connect ${SERVER_NAME}` }).click();
 
     // ── 3. It is a card of its own; the server signs them in ─────────────
     const card = page.getByRole('main').getByTestId(`mcp-server-${SLUG}`);

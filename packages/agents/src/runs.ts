@@ -247,6 +247,8 @@ export async function createAgentRun(
         ownerSubject: input.ownerSubject,
         triggerKind: input.triggerKind,
         status: 'queued',
+        askedBySubject: input.triggeredBySubject ?? null,
+        askedByAgentId: lineage[lineage.length - 1] ?? null,
       }),
     'DB_ERROR' as const
   );

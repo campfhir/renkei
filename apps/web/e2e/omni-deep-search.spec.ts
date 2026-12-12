@@ -50,15 +50,21 @@ test('a connector is found by a product inside it and opens its card or the cata
   await expect(option).toContainText('Connectors');
   await option.click();
   await expect(page).toHaveURL(/\/connectors\?find=sharepoint#connector-microsoft$/);
-  // A connector already on the page is scrolled to; one that is not is
-  // searched for in the catalog, so the person can add it there.
+  // A connector already on the page is scrolled to. One that is not is
+  // offered: by the card that connects it, or by the list searched for it.
+  // Where the organization offers this person nothing, the page says so.
+  const main = page.getByRole('main');
   const card = page.locator('#connector-microsoft');
+  const offer = main.getByRole('button', { name: 'Connect Outlook' });
+  const searchBox = main.getByRole('textbox', { name: 'Search connectors' });
+  const nothing = main.getByText('Nothing is available to connect yet.');
+  await expect(card.or(offer).or(searchBox).or(nothing).first()).toBeVisible();
   if (await card.count()) {
     await expect(card).toBeInViewport();
-  } else {
-    await expect(page.getByRole('textbox', { name: 'Search connectors' })).toHaveValue(
-      'sharepoint'
-    );
+  } else if (await offer.count()) {
+    await expect(offer).toBeInViewport();
+  } else if (await searchBox.count()) {
+    await expect(searchBox).toHaveValue('sharepoint');
   }
 });
 

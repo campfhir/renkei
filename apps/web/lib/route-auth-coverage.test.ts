@@ -75,7 +75,7 @@ const NON_SESSION_AUTH: Record<string, string> = {
     'single-use OAuth state row bound to the pending authorization, to the starting ' +
     'browser (connect_state_ cookie) and to its session subject (lib/connect-flow-binding.ts)',
   'api/test/session/route.ts':
-    '404 unless RENKEI_E2E=1 AND the database is named renkei_e2e_… (the browser suite\'s own; ' +
+    "404 unless RENKEI_E2E=1 AND the database is named renkei_e2e_… (the browser suite's own; " +
     '@renkei/db e2eDatabaseActive) AND the x-renkei-seed-token header matches ' +
     "RENKEI_E2E_SEED_TOKEN; it is the browser suite's sign-in, and on a deployment's " +
     'database it never answers',
@@ -157,6 +157,8 @@ const REDIRECT_ONLY: Record<string, string> = {
   '(app)/home/page.tsx': 'redirects to /',
   '(app)/library/page.tsx': 'redirects to /knowledge, the first of the Library’s pages',
   '(app)/admin/grants/page.tsx': 'redirects to /admin/access',
+  '(app)/agents/[agentId]/edit/page.tsx':
+    'redirects to /agents/[agentId], which checks the session',
   '(app)/code/[projectId]/pipelines/page.tsx': 'redirects to /code/[projectId]/environments',
   '(app)/code/[projectId]/actions/page.tsx': 'redirects to /code/[projectId]/environments',
   '(app)/code/[projectId]/pipeline-builder/page.tsx': 'redirects to /code/[projectId]/environments',

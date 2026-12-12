@@ -32,6 +32,7 @@ import {
 import { createAgent } from './support/agents';
 import { createPerson, signIn } from './support/person';
 import { addStubModel } from './support/stub-model';
+import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
@@ -105,14 +106,16 @@ test('deployment notifications: the settings, a failing application in the feed,
     });
 
     // The trigger says which changes are worth waking for: it was made for
-    // an error alone, and the builder adds failed and stopped beside it.
-    await page.goto(`/agents/${agentId}/edit`);
+    // an error alone, and its card on the Watches tab adds failed and
+    // stopped beside it.
+    await page.goto(`/agents/${agentId}?tab=watches`);
+    await hydrated(page);
     await page
+      .getByRole('list', { name: 'What it can watch' })
       .getByRole('button', { name: /A deployed application’s health changes/ })
-      .filter({ visible: true })
-      .first()
       .click();
-    const filters = page.getByRole('group', { name: 'Only when the application is' });
+    const watchDialog = page.getByRole('dialog');
+    const filters = watchDialog.getByRole('group', { name: 'Only when the application is' });
     await expect(filters.getByLabel('Error')).toBeChecked({ timeout: 30_000 });
     await expect(filters.getByLabel('Healthy')).not.toBeChecked();
     await filters.getByLabel('Failed').check();
@@ -125,8 +128,7 @@ test('deployment notifications: the settings, a failing application in the feed,
     const agentSaved = page.waitForRequest(
       (r) => r.url().endsWith(`/api/agents/${agentId}`) && r.method() !== 'GET'
     );
-    await page.getByRole('button', { name: 'Update', exact: true }).click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await watchDialog.getByRole('button', { name: 'Save', exact: true }).click();
     expect((await agentSaved).postDataJSON().triggers[0].draft).toMatchObject({
       kind: 'event',
       eventId: 'deployments/health.changed',

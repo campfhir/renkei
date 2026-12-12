@@ -13,6 +13,7 @@
  */
 
 import { optionWithin, scopesOfOptions, type ScopeOption } from '@/lib/scope-catalog';
+import { consentAddressFits, type ConsentBudget } from '@/lib/atlassian-scopes';
 import { pickableWithin } from './microsoft-product-card.model';
 
 /** What the server knows: the catalog, the org's ceiling, and the person's prior grant. */
@@ -109,12 +110,10 @@ export function selectionSummary(
  * limit (Atlassian's granular scopes come dozens to a capability).
  */
 export function overUrlBudget(
-  budget: { baseChars: number; limit: number } | undefined,
+  budget: ConsentBudget | undefined,
   state: ScopeSelectionState,
   context: ScopeSelectionContext
 ): boolean {
   if (!budget) return false;
-  return (
-    budget.baseChars + encodeURIComponent(selectedScopeString(state, context)).length > budget.limit
-  );
+  return !consentAddressFits(budget, selectedScopeString(state, context));
 }

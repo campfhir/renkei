@@ -5,7 +5,11 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import AuthorizedPermissions from '@/components/authorized-permissions';
 import DisconnectControl from './disconnect-control';
 import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
-import { ATLASSIAN_SCOPE_GROUPS, ATLASSIAN_SCOPE_OPTIONS } from '@/lib/atlassian-scopes';
+import {
+  ATLASSIAN_CONSENT_BUDGET,
+  ATLASSIAN_SCOPE_GROUPS,
+  ATLASSIAN_SCOPE_OPTIONS,
+} from '@/lib/atlassian-scopes';
 
 /**
  * The user's Jira grant: status, connect, disconnect. Disconnecting talks to
@@ -62,14 +66,11 @@ export default function JiraConnector({
           connectLabel="Connect Jira"
           scopesAnchor="jira-scopes"
           connectAnchor="jira-connect"
-          // Atlassian enforces every documented granular scope per endpoint
-          // AND its CDN 414s when the consent redirect chain re-encodes a
-          // long authorize URL (observed cliff ≈ 3.1k chars). Some checkbox
-          // combinations cannot satisfy both — warn before the user finds
-          // out as a CloudFront error page.
+          // Some checkbox combinations ask for more than Atlassian's consent
+          // address can carry: warn before the person finds out as a
+          // CloudFront error page.
           urlBudget={{
-            baseChars: 250,
-            limit: 2900,
+            ...ATLASSIAN_CONSENT_BUDGET,
             message: (
               <>
                 This combination likely exceeds Atlassian&apos;s consent-URL limit (their CDN
