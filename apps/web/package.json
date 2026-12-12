@@ -24,7 +24,7 @@
     "@campfhir/bored-logs": "^0.7.1",
     "@modelcontextprotocol/server": "^2.3.1",
     "@monaco-editor/react": "^4.7.0",
-    "@noble/hashes": "1.8.0",
+    "@noble/hashes": "2.4.0",
     "@renkei/agent-llm": "workspace:*",
     "@renkei/agents": "workspace:*",
     "@renkei/batch-jobs-store": "workspace:*",
