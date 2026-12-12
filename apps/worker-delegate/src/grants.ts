@@ -28,6 +28,7 @@ import {
   getGrant,
   refreshGrantTokens,
   scopesFromAccessToken,
+  tokenNamesScopes,
   setGrant,
   ONBASE,
   ONBASE_ADMIN,
@@ -750,7 +751,9 @@ export class Grants {
       expiresAt: refreshed.expiresAt.toISOString(),
       scope: scopeEcho,
       idToken: typeof tokens.id_token === 'string' ? tokens.id_token : null,
-      grantedScopes: scopesFromAccessToken(refreshed.accessToken),
+      grantedScopes: tokenNamesScopes(provider)
+        ? scopesFromAccessToken(refreshed.accessToken)
+        : null,
       hasRefreshToken: refreshed.refreshToken !== '',
       // Salesforce names the org's API host and the user's identity URL in
       // the token answer; neither is secret, and the callback needs both to
@@ -787,11 +790,14 @@ export class Grants {
       requestedScopes,
       // Decoded from the token when it is a JWT; for an opaque token the
       // caller may pass what the provider's exchange answer said was granted.
-      grantedScopes:
-        scopesFromAccessToken(pending.accessToken) ??
-        (Array.isArray(body.grantedScopes)
-          ? body.grantedScopes.filter((scope): scope is string => typeof scope === 'string')
-          : null),
+      // None for Atlassian, whose tokens no longer name their scopes
+      // (tokenNamesScopes): its tools go by what was asked for.
+      grantedScopes: !tokenNamesScopes(provider)
+        ? null
+        : (scopesFromAccessToken(pending.accessToken) ??
+          (Array.isArray(body.grantedScopes)
+            ? body.grantedScopes.filter((scope): scope is string => typeof scope === 'string')
+            : null)),
       metadata: isRecord(body.metadata) ? body.metadata : {},
       subject,
     });

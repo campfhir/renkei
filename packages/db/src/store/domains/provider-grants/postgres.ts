@@ -1,6 +1,11 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
-import { grantSummaryFromRow, prefixPattern, sealedGrantFromRow, sealedGrantValues } from './record';
+import {
+  grantSummaryFromRow,
+  prefixPattern,
+  sealedGrantFromRow,
+  sealedGrantValues,
+} from './record';
 import type { ProviderGrantStore } from './types';
 
 const SUMMARY_COLUMNS = [
@@ -154,7 +159,7 @@ export function postgresProviderGrants(db: () => Kysely<DB>): ProviderGrantStore
           encrypted_refresh_token: tokens.encryptedRefreshToken,
           expires_at: tokens.expiresAt,
           updated_at: new Date(),
-          ...(tokens.grantedScopes ? { granted_scopes: tokens.grantedScopes } : {}),
+          ...(tokens.grantedScopes !== undefined ? { granted_scopes: tokens.grantedScopes } : {}),
         })
         .where('provider', '=', provider)
         .where('provider_account_id', '=', accountId)
