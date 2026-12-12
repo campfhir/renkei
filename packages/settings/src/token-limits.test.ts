@@ -3,12 +3,8 @@
  * boost and an exemption change, and which limit stops new work.
  */
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import type { DataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { DEFAULT_ORG_SETTINGS, invalidateSettingsCache, isTimeZone, setOrgSettings } from './index';
 import {
   buildTokenLimitStatus,
@@ -387,7 +383,8 @@ describe('what a refusal says', () => {
 });
 
 describe('read from the store', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore();
+  let store: DataStore;
 
   async function spend(subject: string, tokens: number, llmModelId: string | null = MODEL) {
     await store.usage.recordLlmCall({
@@ -408,12 +405,10 @@ describe('read from the store', () => {
   }
 
   beforeEach(() => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+    store = db.store;
     invalidateSettingsCache();
   });
   afterEach(() => {
-    resetDataStore();
     invalidateSettingsCache();
   });
 

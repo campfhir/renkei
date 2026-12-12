@@ -47,11 +47,13 @@ actually run it — don't just write the spec and assume it passes. A rule
 ("Save is off until both fields say something") goes in the model test,
 not a press.
 
-Two tiers (`.github/workflows/ci.yml`): the tests tagged `@smoke` in their
-title (`pnpm --filter renkei e2e:smoke`), one critical path per area and
-the page crawl, gate a pull request as `e2e (memory store)`; the full
-suite runs when a change merges (every push to main).
-Tag a test `@smoke` only for a new critical path no smoke test walks.
+The whole suite, in three shards, gates every pull request and merge
+queue entry as `e2e (memory store)` (`.github/workflows/ci.yml`); nothing
+that can fail runs after a change reaches main, which only releases
+("CI and releases", below). The tests tagged `@smoke` in their title
+(`pnpm --filter renkei e2e:smoke`), one critical path per area and the
+page crawl, are the quick local run. Tag a test `@smoke` only for a new
+critical path no smoke test walks.
 `llm-models.spec.ts` shows the harness end to end (empty state, a form, a
 vendor call answered with `page.route`, a real save, a saved-state
 screenshot, a phone-width pass); its form's rules are
@@ -325,14 +327,24 @@ lines.
   plain compare and the database's collation (no case or accent ties).
   Business rules (access, decryption, defaults) stay with the caller. See
   `packages/db/CLAUDE.md` for running it.
-- **Unit tests** register a memory store (`registerDataStore(createMemoryDataStore())`,
-  `resetDataStore()` after) instead of hand-building Kysely chains — see
-  `apps/web/lib/session.test.ts`. Seeding it with table rows
-  (`store.seed({ table: [rows] })`) is for state the application cannot
-  write any more, such as a legacy row from before a migration. A seed is
-  a plain insert: rows go in as given (Dates for timestamps, parsed JSON,
-  strings for int8), with no defaults filled, so a seeded row carries
-  every field the test reads back.
+- **Unit tests run on Postgres or on a fake**, from `@renkei/db/testing`
+  (the memory store is being removed: a test you write or change uses
+  these, not `createMemoryDataStore`):
+  - `useTestDataStore()` at the top of a file or describe block gives each
+    test its own database, a copy of one migrated template (about 20 ms),
+    registered as the data store and dropped after; `{ per: 'file' }`
+    shares one across a file whose tests use their own ids. A test sees
+    the schema and what the migrations seed, and nothing another test
+    wrote. `db.seed({ table: [rows] })` is for state the application
+    cannot write any more (a legacy row from before a migration): rows go
+    in as given, with the database's own defaults filled.
+  - `fakeDataStore({ sessions: { get: … } })` is a store that answers
+    only what the test gives it and throws, naming the method, on any
+    other call: for a test about something else that reads a row or two.
+  - The server is `node scripts/test-db.mjs up` (root `pnpm test` starts
+    it): Postgres with its data on a RAM disk and fsync off, in Docker
+    where Docker answers, else the local Postgres 16 binaries. Each
+    package's Jest config maps `@renkei/db/testing` beside `@renkei/db`.
 - **The browser suite** ("UI changes", above) runs the web app on the
   memory store alone. Everything that has to share that store runs inside
   the one server, started by `instrumentation.ts`: the real delegate
@@ -367,3 +379,18 @@ warn or error with what did not happen (`…; nothing was saved`). An
 attribute is searchable without being in the message; a placeholder with
 no attribute prints literally, so a message only references keys that
 are always set. The helpers never throw and cache for five minutes.
+
+# CI and releases
+
+Everything that can fail runs on the pull request and again in the merge
+queue (`merge_group`), on the change as it will land: lint, typecheck, the
+unit tests on Postgres, the whole browser suite, the data store contract,
+the audit, CodeQL, and every image built, smoke-started and scanned. A
+push to main runs none of it. Main releases: `release` tags the merge with
+the next version and `publish` builds and pushes every image with it.
+
+Every merge to main is a minor release. The version is the git tag
+(`scripts/release-version.mjs`: the highest `vX.Y.Z` with its minor raised,
+`v0.2.0` first), stamped into the images as `APP_VERSION`; package.json's
+version is not read. A major release (`v1.0.0`) is a tag pushed by hand,
+and the merges after it go on from there.

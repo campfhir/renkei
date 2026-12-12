@@ -12,8 +12,10 @@
     "build": "pnpm -r build",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r --if-present test",
-    "changelog": "node scripts/changelog.mjs"
+    "test": "node scripts/test-db.mjs up && pnpm -r --if-present test",
+    "changelog": "node scripts/changelog.mjs",
+    "test:db": "node scripts/test-db.mjs",
+    "release-version": "node scripts/release-version.mjs"
   },
   "devDependencies": {
     "@campfhir/safe-functions": "^0.2.0",

@@ -8,6 +8,7 @@ export default {
   transformIgnorePatterns: ['/node_modules/(?!.*kysely)'],
   moduleNameMapper: {
     '^@renkei/db$': '<rootDir>/../../packages/db/src/index.ts',
+    '^@renkei/db/testing$': '<rootDir>/../../packages/db/src/testing/index.ts',
   },
   transform: {
     '^.+\\.(t|j)sx?$': [

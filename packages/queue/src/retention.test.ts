@@ -4,7 +4,8 @@
  * stay; it says what it did.
  */
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createSettledRetentionSweep } from './retention';
 
 const NOW = Date.parse('2026-11-09T12:00:00Z');
@@ -41,11 +42,10 @@ function dead(n: number, ageDays: number) {
   };
 }
 
-afterEach(() => resetDataStore());
+const db = useTestDataStore();
 
 test('deletes settled rows past the window and leaves the rest', async () => {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     agent_jobs: [
       row(1, 'processed', 30),
       row(2, 'skipped', 15),
@@ -57,7 +57,6 @@ test('deletes settled rows past the window and leaves the rest', async () => {
     agent_jobs_dead_letters: [dead(7, 45), dead(8, 29)],
     events_dead_letters: [dead(9, 45)],
   });
-  registerDataStore(store);
   const lines: string[] = [];
   const sweep = createSettledRetentionSweep({
     tables: ['agent_jobs'],
