@@ -4,8 +4,8 @@
  * them "needs setup" (something added but never connected) and so floats
  * into its own section above the rest, which Atlassian and Hyland products
  * a card hosts, the org's scope ceiling each connect card narrows within,
- * the products a person may take back off, what the Add connector catalog
- * lists, and Zoom's scope drift. Pure; tested in
+ * the products a person may take back off, what the page offers to
+ * connect, and Zoom's scope drift. Pure; tested in
  * connectors-page.model.test.ts. The page reads the store, calls these, and
  * renders a card per entry.
  */
@@ -30,7 +30,6 @@ import {
 import {
   SERVER_PRODUCTS,
   instanceKey,
-  parseInstanceKey,
   type OrgProduct,
   type ServerProduct,
 } from '@/lib/connectors/instance-keys';
@@ -61,15 +60,29 @@ export interface PageCatalog<Entry extends { capabilityKey: string }> {
   added: readonly string[];
 }
 
-/** The Add connector dialog's rows: every entry offered, marked added and connected. */
+/**
+ * What the page offers to connect: every entry the organization offers
+ * this person, marked added and connected, with the row that holds it
+ * (connect-offers.model.ts keeps the ones on neither list).
+ */
 export function catalogItems<Entry extends { capabilityKey: string }>(
   catalog: PageCatalog<Entry>
-): { entry: Entry; added: boolean; connected: boolean }[] {
+): { entry: Entry; added: boolean; connected: boolean; row: string }[] {
   return catalog.available.map((entry) => ({
     entry,
     added: catalog.added.includes(entry.capabilityKey),
     connected: catalog.connected.has(entry.capabilityKey),
+    row: rowOf(entry.capabilityKey),
   }));
+}
+
+/**
+ * The row a product is on (`#connector-<row>`). The Microsoft 365 products
+ * share one consent and one row; every other product, org and server is a
+ * row under its own key.
+ */
+export function rowOf(capabilityKey: string): string {
+  return MICROSOFT_KEYS.some((key) => key === capabilityKey) ? 'microsoft' : capabilityKey;
 }
 
 /**
@@ -112,42 +125,6 @@ export function atlassianProducts(
     confluence: shown.has('atlassian-confluence'),
     bitbucket: shown.has('atlassian-bitbucket'),
   };
-}
-
-function atlassianCardShown(shown: ReadonlySet<string>): boolean {
-  return (
-    shown.has('jira') ||
-    shown.has('jsm') ||
-    shown.has('jira-admin') ||
-    shown.has('atlassian-confluence') ||
-    shown.has('atlassian-bitbucket')
-  );
-}
-
-function hylandCardShown(shown: ReadonlySet<string>): boolean {
-  return shown.has('onbase') || shown.has('onbase-admin');
-}
-
-/**
- * Whether the page has any connector card. With none, it shows the
- * "Nothing added yet" prompt in place of the header's Add button. The
- * browser secrets card does not count: nothing is added there.
- */
-export function anyConnectorCard(shown: ReadonlySet<string>, mcpServerCount: number): boolean {
-  return (
-    atlassianCardShown(shown) ||
-    shown.has('webex') ||
-    microsoftShownKeys(shown).length > 0 ||
-    shown.has('entra-developer') ||
-    shown.has('fabric') ||
-    shown.has('powerbi') ||
-    shown.has('zoom') ||
-    shown.has('github') ||
-    hylandCardShown(shown) ||
-    shown.has('fileshares') ||
-    [...shown].some((key) => parseInstanceKey(key) !== null) ||
-    mcpServerCount > 0
-  );
 }
 
 /** Whether a WebEx grant reads every space, not only the ones the person picks. */
@@ -337,10 +314,26 @@ export function connectorCards(input: CardsInput): ConnectorCard[] {
 }
 
 /**
+ * The cards a person connects, apart from the one a developer keeps:
+ * browser secrets are no connection, and sit with the endpoint and the
+ * command-line tool at the foot of the page.
+ */
+export function splitDeveloperCards(cards: readonly ConnectorCard[]): {
+  connections: ConnectorCard[];
+  developer: ConnectorCard[];
+} {
+  const isDeveloper = (card: ConnectorCard) =>
+    card.kind === 'single' && card.key === 'browser-secrets';
+  return {
+    connections: cards.filter((card) => !isDeveloper(card)),
+    developer: cards.filter(isDeveloper),
+  };
+}
+
+/**
  * The page's two sections, each keeping the cards' order: "Needs setup"
- * first, then the rest. The second section is headed "Connected" only when
- * there is a "Needs setup" above it; with nothing to set up the page does
- * not insist on a heading for a distinction that is not live.
+ * first, then the rest, headed "Connected": the page goes on to what else
+ * can be connected, so what already is says so.
  */
 export function pageSections<Card extends { needsAttention: boolean }>(
   cards: readonly Card[]
@@ -350,6 +343,6 @@ export function pageSections<Card extends { needsAttention: boolean }>(
   return {
     needsSetup,
     settled,
-    settledHeading: needsSetup.length > 0 && settled.length > 0 ? 'Connected' : null,
+    settledHeading: settled.length > 0 ? 'Connected' : null,
   };
 }

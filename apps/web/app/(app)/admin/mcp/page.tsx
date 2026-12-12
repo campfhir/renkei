@@ -21,9 +21,9 @@ export default async function AdminMcpPage(): Promise<React.ReactNode> {
       <h1 className="mb-1 text-xl font-bold">MCP servers</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         Remote MCP servers your organization offers. Each one is a connector of its own: people find
-        it by its name and icon under Add connector, and switch it on in a chat like any other. A
-        server signs each person in itself, uses one credential the organization holds, or is open.
-        The context you write here helps the model and people pick the right server.
+        it by its name and icon among what they can connect, and switch it on in a chat like any
+        other. A server signs each person in itself, uses one credential the organization holds, or
+        is open. The context you write here helps the model and people pick the right server.
       </p>
       <ServerManager />
     </div>

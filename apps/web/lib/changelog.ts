@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'changed',
+        title: 'Connect what you use',
+        detail:
+          'The Connectors page is now “Connect what you use”. What you started and what you have connected come first; under them are the three most people start with (Outlook, Jira with Jira Service Management, SharePoint), each saying what you get from it, and a searchable list of everything else your organization offers. Connect puts the product’s row at the top of the page, open, ready to sign in; the separate Add connector dialog is gone. The MCP endpoint, the command-line tool and browser secrets moved to “For developers” at the foot of the page.',
+      },
+      {
         kind: 'added',
         title: 'Bots the organization owns',
         detail:

@@ -36,8 +36,9 @@ import McpServerCard from './mcp-server-card';
 import MirthConnector from './mirth-connector';
 import AdManagerConnector from './admanager-connector';
 import SandboxSecrets from './sandbox-secrets';
-import { AddConnectorButton, RemovableProducts } from './catalog-controls';
-import type { CatalogItem } from './add-connector-modal';
+import { RemovableProducts } from './catalog-controls';
+import ConnectOffers from './connect-offers';
+import type { CatalogItem } from './connect-offers.model';
 import { listSharesWithConnection } from '@renkei/connector-fileshares';
 import { listInstancesWithConnection } from '@renkei/connector-mirth';
 import { getToolLists, mcpCapabilityKey } from '@renkei/connector-mcp';
@@ -96,13 +97,13 @@ import { resolveAudienceAllows } from '@/lib/connectors/audience';
 import { connectorEntryFor } from '@/lib/connector-catalog';
 import { availableCliDownloads } from '@/lib/cli/downloads';
 import {
-  anyConnectorCard,
   atlassianProducts,
   catalogItems as catalogItemsOf,
   ceilingFrom,
   connectorCards,
   microsoftShownKeys,
   pageSections,
+  splitDeveloperCards,
   suiteOf,
   removableProducts,
   storedScopes,
@@ -348,11 +349,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const removable = (keys: readonly string[]) => removableProducts(catalog, keys, labelOf);
 
   const microsoftKeys = microsoftShownKeys(shown);
-  const anyCard =
-    anyConnectorCard(shown, mcpServerViews.length) ||
-    // A connection to an org since removed still has a card to clear it from.
-    salesforceKinds.some(({ connections }) => connections.some((c) => c.connector === null));
-
   /**
    * Each card, tagged with whether it has something a person added but
    * never finished connecting (connectors-page.model.ts). Those float to
@@ -647,7 +643,8 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     }
   }
 
-  const { needsSetup, settled, settledHeading } = pageSections(cards);
+  const { connections, developer } = splitDeveloperCards(cards);
+  const { needsSetup, settled, settledHeading } = pageSections(connections);
   const cliBuilds = await availableCliDownloads();
   // A link to a product whose servers are rows of their own lands on its first.
   const firstSalesforce = new Map<string, string>();
@@ -674,62 +671,31 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="mb-1 text-xl font-bold">Connectors</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            Your connected accounts, and the endpoint your LLM app talks to.
-          </p>
-        </div>
-        {anyCard && <AddConnectorButton items={catalogItems} />}
+      <div className="mb-6">
+        <h1 className="mb-1 text-xl font-bold">Connect what you use</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          Renkei can only help with what it can see. Each connection uses your own sign-in and sees
+          only what you can.
+        </p>
       </div>
 
       {/*
-        Two bands, because the endpoint and the connectors are different
-        kinds of thing. The endpoint is one URL you copy once; the connectors
-        are a set you scan and pick from. Its own full-width row gives the
-        URL room to sit on one line, and stops it competing with the cards
-        for a place in the packing order.
-
-        `order-last` keeps the phone ordering the column flow used to carry:
-        below `lg` the connect buttons are what you came for, and nobody
-        pastes an MCP URL from a phone. From `lg` up it leads, which is where
-        a first-time visitor should meet it.
-      */}
-      <div className="flex flex-col gap-6">
-        <div className="order-last lg:order-first">
-          <McpEndpoint />
-        </div>
-        <div className="order-last">
-          <CliCard builds={cliBuilds} />
-        </div>
-
-        {!anyCard && (
-          <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-700">
-            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
-              Nothing added yet. Pick the tools you work with; each one connects with your own
-              account.
-            </p>
-            <AddConnectorButton items={catalogItems} emphasis />
-          </div>
-        )}
-
-        {/*
-        Two passes over the same card list rather than one flat pass: a
-        connector that is added but not connected is the one thing on this
-        page actually blocking someone, so `needsSetup` gets its own heading
-        and comes first, its rows open; `settled` follows, unlabeled when
-        nothing needed setup (the common case, once someone has finished
-        onboarding).
+        Top to bottom, what a person came for: what they started and did not
+        finish, what they have, what else there is, and last what only
+        somebody wiring up another app needs (the endpoint, the
+        command-line tool, a browser's secrets).
 
         One list of rows, not columns of cards: a connected connector is a
         line saying so, and its permissions and controls open under it when
         asked for (connector-shell.tsx), so the page is scanned top to
-        bottom and nothing working has to be scrolled past.
+        bottom and nothing working has to be scrolled past. A connector
+        added but not connected is the one thing here actually blocking
+        someone, so it comes first, its row open.
       */}
+      <div className="flex flex-col gap-6">
         {needsSetup.length > 0 && (
-          <div>
-            <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
+          <section aria-labelledby="connectors-needs-setup">
+            <h2 id="connectors-needs-setup" className="mb-3 text-base font-semibold">
               Needs setup
             </h2>
             <div className="space-y-2">
@@ -744,16 +710,14 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 </ConnectorRow>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         {settled.length > 0 && (
-          <div>
-            {settledHeading && (
-              <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                {settledHeading}
-              </h2>
-            )}
+          <section aria-labelledby="connectors-connected">
+            <h2 id="connectors-connected" className="mb-3 text-base font-semibold">
+              {settledHeading}
+            </h2>
             <div className="space-y-2">
               {settled.map((card) => (
                 <ConnectorRow
@@ -766,8 +730,28 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
                 </ConnectorRow>
               ))}
             </div>
-          </div>
+          </section>
         )}
+
+        <ConnectOffers items={catalogItems} />
+
+        <section aria-labelledby="connectors-developers">
+          <h2 id="connectors-developers" className="mb-1 text-base font-semibold">
+            For developers
+          </h2>
+          <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+            The same tools, with the same permissions, from another app or a terminal.
+          </p>
+          <div className="flex flex-col gap-4">
+            <McpEndpoint />
+            <CliCard builds={cliBuilds} />
+            {developer.map((card) => (
+              <ConnectorRow key={card.key} id={`connector-${card.key}`} needsSetup={false}>
+                {renderCard(card)}
+              </ConnectorRow>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

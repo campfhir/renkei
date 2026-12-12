@@ -16,8 +16,9 @@
  *     app/api/zoom/grant/route.test.ts.
  *
  * Zoom and WebEx are registered through their admin routes (what the admin
- * connector page's Save sends) and added from the catalog
- * (e2e/support/connectors.ts). Connector configs are organization-wide,
+ * connector page's Save sends); WebEx is added as the page's Connect adds
+ * (e2e/support/connectors.ts) and Zoom by pressing it: which offers there
+ * are and what a search lists is connect-offers.model.test.ts's. Connector configs are organization-wide,
  * one row per connector for the whole server, so the flow runs once, in
  * desktop-light, with the dark theme as an `emulateMedia` screenshot in a
  * review run (`E2E_SCREENS`), and
@@ -43,6 +44,7 @@ import {
 } from './support/connectors';
 import { test, expect } from './fixtures';
 import { reviewShot, SCREENS } from './support/screens';
+import { hydrated } from './support/settle';
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -86,10 +88,19 @@ test('connectors page: renders, connects Zoom for real, fits a phone', async ({
   try {
     restores.push(await register(page, 'zoom'));
     restores.push(await register(page, 'webex-user'));
-    await addConnectors(page.request, ['zoom', 'webex']);
+    await addConnectors(page.request, ['webex']);
 
     await page.goto(`/connectors`);
-    await expect(page.getByRole('heading', { name: 'Connectors' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connect what you use' })).toBeVisible();
+
+    // Zoom is among what can still be connected: found by what a person
+    // would type, and Connect puts its row on the page, named in the address.
+    await hydrated(page);
+    const offers = page.getByRole('main').getByRole('region', { name: /you can connect$/ });
+    await offers.getByRole('textbox', { name: 'Search connectors' }).fill('meetings');
+    await offers.getByRole('button', { name: 'Connect Zoom' }).click();
+    await expect(page).toHaveURL(/#connector-zoom$/);
+    await expect(offers.getByRole('button', { name: 'Connect Zoom' })).toHaveCount(0);
 
     const zoomCard = page.locator('[data-coach="card-zoom"]').filter({ visible: true });
     const webexCard = page.locator('[data-coach="card-webex"]').filter({ visible: true });

@@ -1,8 +1,7 @@
 import type { CoachMarkTour } from '../types';
 
 /**
- * The Connectors page, the catalog behind Add connector, and one tour per
- * product card.
+ * The Connectors page and one tour per product card.
  *
  * The card tours do not start unasked: a page with six cards would
  * otherwise greet every visit with the next one. They run from the
@@ -16,7 +15,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
   {
     id: 'connectors',
     area: 'Connectors',
-    version: 1,
+    version: 2,
     title: 'Connectors',
     description: 'Connecting your own accounts, and the endpoint your LLM app talks to.',
     startPath: '/connectors',
@@ -32,45 +31,23 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
         body: 'Pick the tools you work with. Each one connects with your own credentials, so everything Renkei does in it happens as you and sees only what you can see.',
       },
       {
-        id: 'endpoint',
-        title: 'Your MCP endpoint',
-        target: 'connectors-endpoint',
-        placement: 'bottom',
-        body: 'Paste this URL into an LLM app that speaks MCP and it gains the same tools, with the same permissions, as your chat here.',
-      },
-      {
-        id: 'cards',
-        title: 'One card per product',
-        body: 'Each product you add gets a card below, with what Renkei may do in it and a Connect button. Every card has a tour of its own under Tutorials, in the account menu.',
-      },
-    ],
-  },
-  {
-    id: 'add-connector',
-    area: 'Connectors',
-    version: 1,
-    title: 'Adding a connector',
-    description: 'The catalog behind Add connector. Starts the first time you open it.',
-    startPath: '/connectors',
-    // Greets the first opening of the catalog — the anchor exists only
-    // while the modal is up, so that is the only time it can.
-    autoStart: true,
-    requires: ['connectors-search'],
-    audience: 'everyone',
-    steps: [
-      {
         id: 'search',
         title: 'Find the tool',
         target: 'connectors-search',
         placement: 'bottom',
-        body: 'Search by name or by what you want to do — “email”, “tickets”, “meetings”. What is listed is what your organization has set up for you.',
+        body: 'Search by name or by what you want to do: “email”, “tickets”, “meetings”. What is listed is what your organization has set up for you.',
       },
       {
-        id: 'add',
-        title: 'Add puts the card on your page',
-        target: 'connectors-catalog',
-        placement: 'auto',
-        body: 'Add only places the card. Nothing connects until you press Connect on it, and a card you never connect can be removed again from its foot.',
+        id: 'cards',
+        title: 'One row per product',
+        body: 'Connect puts the product’s row at the top of the page, open, with what Renkei may do in it and its own Connect button. A row you never connect can be removed again from its foot. Every product has a tour of its own under Tutorials, in the account menu.',
+      },
+      {
+        id: 'endpoint',
+        title: 'Your MCP endpoint',
+        target: 'connectors-endpoint',
+        placement: 'top',
+        body: 'Paste this URL into an LLM app that speaks MCP and it gains the same tools, with the same permissions, as your chat here.',
       },
     ],
   },

@@ -405,7 +405,7 @@ test('admin — cleaner script editor with types', async ({ page, sweep: _sweep 
 
 test('connectors — grid', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/connectors`);
-  await expect(page.getByRole('heading', { name: 'Connectors', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect what you use', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'MCP endpoint' })).toBeVisible();
   await shot(page, testInfo, 'connectors-grid');
 });

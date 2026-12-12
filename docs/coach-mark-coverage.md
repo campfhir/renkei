@@ -61,9 +61,9 @@ it in passing (a step in the welcome tour, say) but nothing walks through it.
 
 ## Connecting a connector (as yourself)
 
-The `connectors` tour covers the page — Add connector, the MCP endpoint, and
-that every card has a tour — and `add-connector` greets the catalog the first
-time it opens. Each product below is a card on `/[slug]/connectors` with a
+The `connectors` tour covers the page: what it offers to connect, the search
+over the rest, the MCP endpoint, and that every card has a tour. Each product
+below is a card on `/[slug]/connectors` with a
 tour of its own, pinned to that card (`requires: ['card-…']`), so a person
 whose organization does not offer the product is not offered its tour
 either. The card tours start only on request — from Tutorials or a
@@ -72,7 +72,7 @@ with the next one.
 
 | Connector               | Notes                                            | Tour                       | Status  |
 | ----------------------- | ------------------------------------------------ | -------------------------- | ------- |
-| The catalog             | Add connector → search, Add                      | `add-connector`            | Covered |
+| What can be connected   | the starter cards, the search, Connect           | `connectors`               | Covered |
 | Jira                    | Atlassian OAuth; scope picker                    | `connect-jira`             | Covered |
 | Jira Service Management | own Atlassian consent; Operations group          | `connect-jsm`              | Covered |
 | Confluence              | Atlassian; space watches once connected          | `connect-confluence`       | Covered |
