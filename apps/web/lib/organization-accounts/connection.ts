@@ -11,6 +11,7 @@
  * "no organization account", never on one that was not meant for them.
  */
 
+import { isOrganizationBot } from '@renkei/agents';
 import { getDataStore } from '@renkei/db';
 import { idpGroupsFor } from '@/lib/identity';
 import { grantRow } from '@/lib/mcp-tools/grant-row';
@@ -47,12 +48,19 @@ export interface ProductConnection {
 }
 
 async function userOf(subject: string): Promise<AccountUser> {
+  if (isOrganizationBot(subject)) return { subject, groups: [], organization: true };
   const groups = await idpGroupsFor(subject);
   return { subject, groups: groups.ok ? groups.val : [] };
 }
 
-/** Everyone the work is for: the person the bot works as, then whoever asked when that is somebody else. */
+/**
+ * Everyone the work is for: the person the bot works as, then whoever
+ * asked when that is somebody else. A bot the organization owns works as
+ * nobody: for the person who asked it alone, and with nobody asking, for
+ * the organization itself (rules.ts, `organization`).
+ */
 export async function usersOf(work: WorkFor): Promise<AccountUser[]> {
+  if (isOrganizationBot(work.subject) && work.askedBy) return [await userOf(work.askedBy)];
   const users = [await userOf(work.subject)];
   if (work.askedBy && work.askedBy !== work.subject) users.push(await userOf(work.askedBy));
   return users;

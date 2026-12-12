@@ -21,7 +21,7 @@
 
 import { agentAttrs, getDataStore } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
-import { agentDefinitionOf } from '@renkei/agents';
+import { agentDefinitionOf, isOrganizationBot } from '@renkei/agents';
 import { createAgentRun } from '@renkei/agents/runs';
 import type { FinalizedRun } from './engine';
 import { logger } from './logger';
@@ -86,6 +86,11 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
       );
       return;
     }
+
+    // The failure notice is mailed from the owner's own mailbox, and the
+    // organization's bot has no owner and no mailbox: whoever it worked
+    // for has the notice in their feed, and the admins see it on its page.
+    if (run.status === 'failed' && isOrganizationBot(run.ownerSubject)) return;
 
     if (run.status === 'failed') {
       const enqueued = await eventsProducer.enqueue({

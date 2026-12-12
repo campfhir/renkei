@@ -15,6 +15,9 @@ import type { AgentAdminRecord, AgentStore, AgentTriggerRecord } from './types';
 
 const active = sql<Date>`NOW()`;
 
+/** A list of names as it is stored and read back: unique, in order. */
+const sorted = (values: readonly string[]): string[] => [...new Set(values)].sort();
+
 export function postgresAgents(db: () => Kysely<DB>): AgentStore {
   async function triggersOf(agentIds: string[]): Promise<Map<string, AgentTriggerRecord[]>> {
     const byAgent = new Map<string, AgentTriggerRecord[]>();
@@ -98,6 +101,45 @@ export function postgresAgents(db: () => Kysely<DB>): AgentStore {
       if (!row) return null;
       const triggers = await triggersOf([row.id]);
       return agentFromRow(row, triggers.get(row.id) ?? []);
+    },
+    async findAudience(ownerSubject, agentId) {
+      const row = await db()
+        .selectFrom('agents')
+        .select(['subjects', 'idp_groups'])
+        .where('owner_subject', '=', ownerSubject)
+        .where('id', '=', agentId)
+        .executeTakeFirst();
+      return row ? { subjects: sorted(row.subjects), groups: sorted(row.idp_groups) } : null;
+    },
+    async setAudience(ownerSubject, agentId, audience) {
+      const result = await db()
+        .updateTable('agents')
+        .set({
+          subjects: sorted(audience.subjects),
+          idp_groups: sorted(audience.groups),
+          updated_at: sql`NOW()`,
+        })
+        .where('owner_subject', '=', ownerSubject)
+        .where('id', '=', agentId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0) > 0;
+    },
+    async listOpenTo(ownerSubject, person) {
+      const rows = await db()
+        .selectFrom('agents')
+        .selectAll()
+        .where('owner_subject', '=', ownerSubject)
+        .where((eb) =>
+          eb.or([
+            sql<boolean>`${person.subject} = ANY(subjects)`,
+            sql<boolean>`idp_groups && ${[...person.groups]}::text[]`,
+          ])
+        )
+        .orderBy('name')
+        .orderBy('id')
+        .execute();
+      const triggers = await triggersOf(rows.map((row) => row.id));
+      return rows.map((row) => agentFromRow(row, triggers.get(row.id) ?? []));
     },
     async listNames(ownerSubject) {
       return db()

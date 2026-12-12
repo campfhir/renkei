@@ -8,6 +8,7 @@ import {
   mayUse,
   mostCapableFirst,
   type AccountAccess,
+  type AccountUser,
 } from './rules';
 
 function account(patch: Partial<AccountAccess> & { id: string }): AccountAccess {
@@ -31,6 +32,12 @@ describe('who may use an organization account', () => {
     expect(mayUse(account({ id: 'a', subjects: ['ada'] }), ada)).toBe(true);
     expect(mayUse(account({ id: 'a', groups: ['Support'] }), ada)).toBe(true);
     expect(mayUse(account({ id: 'a', subjects: ['grace'], groups: ['Sales'] }), ada)).toBe(false);
+  });
+
+  it('is the organization’s own bot with nobody asking it, whoever is named', () => {
+    const itself: AccountUser = { subject: 'org:bots', groups: [], organization: true };
+    expect(mayUse(account({ id: 'a', subjects: ['grace'] }), itself)).toBe(true);
+    expect(mayUse(account({ id: 'a' }), itself)).toBe(true);
   });
 
   it('is nobody when the admin has named nobody', () => {

@@ -414,10 +414,13 @@ export interface AgentRunStore extends AgentRunSweepStore {
   findCancelState(
     runId: string
   ): Promise<{ status: string; cancelRequestedAt: Date | null } | null>;
-  /** How the run was started and by which parent (its lineage as stored), or null. */
-  findChainLink(
-    runId: string
-  ): Promise<{ triggerKind: string; parentRunId: string | null; lineage: Json } | null>;
+  /** How the run was started and by which parent (its lineage as stored), and whose bot ran it; or null. */
+  findChainLink(runId: string): Promise<{
+    triggerKind: string;
+    parentRunId: string | null;
+    lineage: Json;
+    ownerSubject: string;
+  } | null>;
   /** The run's rows of `stepId`, by attempt (ties by id). */
   listTurns(runId: string, stepId: string): Promise<AgentRunTurnRecord[]>;
   /**

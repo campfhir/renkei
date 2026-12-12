@@ -48,6 +48,10 @@ import {
   readOnlyAskerText,
   type AskerStanding,
   otherAsker,
+  deciderOf,
+  isOrganizationBot,
+  personAskedFor,
+  spenderOf,
   batchReportForAgent,
   friendlyToolName,
   isExternallyTriggered,
@@ -731,44 +735,33 @@ export function createAgentRunHandler(deps: EngineDeps) {
     // The owner's key must be delegated for anything of theirs to open
     // (docs/delegate-key-design.md). Without it the run is PARKED —
     // 'waiting', error_kind 'needs-sign-in' — and the owner's next sign-in
-    // re-queues it.
-    const owner = await delegateClient().forRun(runId).keyStatus(run.ownerSubject);
-    if (!owner.ok) throw new TransientFailure('key service unavailable');
-    const delegated =
-      owner.val.enrolled &&
-      (owner.val.automationInstances.length > 0 || owner.val.sessionInstances.length > 0);
-    if (!delegated && !run.cancelRequestedAt) {
+    // re-queues it. What the organization's bot keeps is under the
+    // organization's key, which opens through any admin whose key is
+    // held: with none, it is parked the same way until an admin signs in.
+    const locked = isOrganizationBot(run.ownerSubject)
+      ? await organizationKeyPause(agentRow.name)
+      : await ownerKeyPause(runId, run.ownerSubject, agentRow.name);
+    if (locked && !run.cancelRequestedAt) {
       await store().agentRuns.updateExecution(runId, {
         status: 'waiting',
         waitingUntil: null,
         errorKind: 'needs-sign-in',
-        error: owner.val.enrolled
-          ? 'Paused: your encryption key is not available to your bots. Sign in to resume.'
-          : 'Paused: finish setting up your encryption key by signing in, then this run resumes.',
+        error: locked.error,
       });
-      logger.info(
-        'run {runId} of agent "{agent}" of {owner} is parked: the owner\'s encryption key is not delegated to the agents; it resumes when they next sign in',
-        {
-          component: 'worker-agents/engine',
-          ...agent,
-          runId,
-          enrolled: owner.val.enrolled,
-        }
-      );
+      logger.info('run {runId} of agent "{agent}" of {owner} is parked: {why}', {
+        component: 'worker-agents/engine',
+        ...agent,
+        runId,
+        why: locked.why,
+      });
       // Told once, when the run first parks — not again each time a sweep
       // re-drives it and it parks the same way. The row is the record in
       // their feed; the push it triggers is what reaches a person who is
       // not in the app, which is exactly who this is for.
       if (run.errorKind !== 'needs-sign-in') {
         await writeNotificationRow(
-          { subject: run.ownerSubject, agentId: run.agentId, agentName: agentRow.name, runId },
-          {
-            kind: 'run_paused',
-            headline: owner.val.enrolled
-              ? `“${agentRow.name}” is paused until you sign in`
-              : `“${agentRow.name}” is paused until you finish setting up your encryption key`,
-            refUrl: runPagePath(run),
-          }
+          { subject: deciderOf(run), agentId: run.agentId, agentName: agentRow.name, runId },
+          { kind: 'run_paused', headline: locked.headline, refUrl: runPagePath(run) }
         );
       }
       return;
@@ -832,7 +825,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       ttlSeconds: tokenTtl,
       tools: [...new Set([...definition.tools, ...NOTIFIER_TOOLS])],
       connectorInstances,
-      askedBy: otherAsker(run),
+      askedBy: personAskedFor(run) ?? otherAsker(run),
     });
     const minted = [probeToken];
     try {
@@ -872,7 +865,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
           ...(context.knowledgeText ? [KNOWLEDGE_TOOL] : []),
         ],
         connectorInstances,
-        askedBy: otherAsker(run),
+        askedBy: personAskedFor(run) ?? otherAsker(run),
       });
       minted.push(agentToken);
       const mcp = createClient(agentToken, deps.webBaseUrl, run.id);
@@ -884,7 +877,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
 
       const vars = await baseVariables(run);
       const notifier = await notifierFor({
-        subject: run.ownerSubject,
+        subject: deciderOf(run),
         agentId: run.agentId,
         agentName: agentRow.name,
         runId: run.id,
@@ -2306,7 +2299,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         // A snapshot: what a person is looking at keeps showing what it
         // showed. The executor reads the BATCH row, never this.
         suggestedAction: { batchId, summary, actions },
-        ownerSubject: this.runRow.ownerSubject,
+        ownerSubject: deciderOf(this.runRow),
         agentId: this.runRow.agentId,
         runId: this.runRow.id,
         stepId: TURN_STEP_ID,
@@ -2316,14 +2309,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const heading = `Bot “${agentName}” wants your go-ahead`;
       await writeNotificationRow(
         {
-          subject: this.runRow.ownerSubject,
+          subject: deciderOf(this.runRow),
           agentId: this.runRow.agentId,
           agentName,
           runId: this.runRow.id,
         },
         { kind: 'approval', headline: heading, stepId: null, refUrl: path }
       );
-      const prefs = await getNotificationPrefs(this.runRow.ownerSubject);
+      const prefs = await getNotificationPrefs(deciderOf(this.runRow));
       const { deliverOwnerNotifications } = notificationDeliverer(
         this.input.probe,
         this.input.toolsByName
@@ -2493,7 +2486,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         title: `${agentName} — has a question`,
         summary: clip(message, PREVIEW_CHARS),
         suggestedAction: { message, form },
-        ownerSubject: this.runRow.ownerSubject,
+        ownerSubject: deciderOf(this.runRow),
         agentId: this.runRow.agentId,
         runId: this.runRow.id,
         stepId: TURN_STEP_ID,
@@ -2503,14 +2496,14 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const heading = `Bot “${agentName}” has a question`;
       await writeNotificationRow(
         {
-          subject: this.runRow.ownerSubject,
+          subject: deciderOf(this.runRow),
           agentId: this.runRow.agentId,
           agentName,
           runId: this.runRow.id,
         },
         { kind: 'question', headline: heading, stepId: null, refUrl: path }
       );
-      const prefs = await getNotificationPrefs(this.runRow.ownerSubject);
+      const prefs = await getNotificationPrefs(deciderOf(this.runRow));
       const { deliverOwnerNotifications } = notificationDeliverer(
         this.input.probe,
         this.input.toolsByName
@@ -2666,6 +2659,53 @@ export function createAgentRunHandler(deps: EngineDeps) {
     }
   }
 
+  /** Why a run cannot start for want of a key, in the words each reader gets; null when the key is there. */
+  interface KeyPause {
+    /** The run's own line, on its page. */
+    error: string;
+    /** The notice in the feed of whoever waits on it. */
+    headline: string;
+    /** The rest of the log's sentence. */
+    why: string;
+  }
+
+  async function ownerKeyPause(
+    runId: string,
+    ownerSubject: string,
+    agentName: string
+  ): Promise<KeyPause | null> {
+    const owner = await delegateClient().forRun(runId).keyStatus(ownerSubject);
+    if (!owner.ok) throw new TransientFailure('key service unavailable');
+    const delegated =
+      owner.val.enrolled &&
+      (owner.val.automationInstances.length > 0 || owner.val.sessionInstances.length > 0);
+    if (delegated) return null;
+    return {
+      error: owner.val.enrolled
+        ? 'Paused: your encryption key is not available to your bots. Sign in to resume.'
+        : 'Paused: finish setting up your encryption key by signing in, then this run resumes.',
+      headline: owner.val.enrolled
+        ? `“${agentName}” is paused until you sign in`
+        : `“${agentName}” is paused until you finish setting up your encryption key`,
+      why: owner.val.enrolled
+        ? "the owner's encryption key is not delegated to the agents; it resumes when they next sign in"
+        : 'the owner has not finished setting up an encryption key; it resumes when they sign in and do',
+    };
+  }
+
+  async function organizationKeyPause(agentName: string): Promise<KeyPause | null> {
+    const key = await delegateClient().organizationKeyStatus();
+    if (!key.ok) throw new TransientFailure('key service unavailable');
+    if (key.val.available.length > 0) return null;
+    return {
+      error: 'Paused: this bot is the organization’s, and it needs an admin to sign in.',
+      headline: `“${agentName}” is paused until an admin signs in`,
+      why: key.val.exists
+        ? "no admin's encryption key is held, so the organization's key does not open; it resumes when an admin next signs in"
+        : 'the organization has no key yet; it resumes when an admin signs in and one is made',
+    };
+  }
+
   /** Model spend for one turn, on the token ledger. Best effort. */
   async function recordUsage(
     run: RunRow,
@@ -2675,7 +2715,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   ): Promise<void> {
     if (usage.inputTokens === 0 && usage.outputTokens === 0) return;
     const ledger = await recordLlmCall({
-      subject: run.ownerSubject,
+      // An organization's bot spends as the person who asked, and as the
+      // organization alone when nobody did (organization-bot.ts).
+      subject: spenderOf(run),
       agentId: run.agentId,
       runId: run.id,
       purpose: 'run',
@@ -2774,7 +2816,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
    * it may only look things up for them.
    */
   async function askerOf(run: RunRow): Promise<{ standing: AskerStanding; rule: string | null }> {
-    const other = otherAsker(run);
+    // The organization's bot has no owner for a share to come from: who
+    // may ask it is its audience, and for them its own permissions apply.
+    const other = isOrganizationBot(run.ownerSubject) ? null : otherAsker(run);
     if (!other) return { standing: 'owner', rule: null };
     const grant = await store().agents.findActiveGrant(run.agentId, other);
     const standing = askerStanding({
@@ -2805,6 +2849,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
    * was never a decision about what a grantee asks for.
    */
   async function runIsExternallyTriggered(run: RunRow): Promise<boolean> {
+    // A person asking the organization's bot is who it works for, not an
+    // outsider on somebody's accounts: what it may run without asking is
+    // the admins' decision about exactly this.
+    if (personAskedFor(run) !== null) return false;
     if (
       (run.triggerKind === 'manual' || run.triggerKind === 'chat') &&
       run.triggeredBySubject !== null &&
@@ -2826,7 +2874,9 @@ export function createAgentRunHandler(deps: EngineDeps) {
   /** Builtins + trigger.* from initial_state. */
   async function baseVariables(run: RunRow): Promise<Record<string, string>> {
     const vars: Record<string, string> = { today: new Date(now()).toISOString().slice(0, 10) };
-    const identity = await store().identities.get(run.ownerSubject);
+    // Whose bot it is; for the organization's, the person it is working
+    // for, and nobody on a schedule.
+    const identity = await store().identities.get(deciderOf(run));
     if (identity?.displayName) vars['user.name'] = identity.displayName;
     if (identity?.email) vars['user.email'] = identity.email;
     if (isRecord(run.initialState)) {
@@ -2877,7 +2927,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
     };
     if (status === 'succeeded' || status === 'failed') {
       const notifier = await notifierFor({
-        subject: run.ownerSubject,
+        subject: deciderOf(run),
         agentId: run.agentId,
         agentName,
         runId: run.id,

@@ -128,6 +128,19 @@ maybe('the connection a person’s work goes through', () => {
     expect(forBo).toBeUndefined();
   });
 
+  it('the organization’s bot works for whoever asked it, and for the organization when nobody did', async () => {
+    await person('ada');
+    await person('bo');
+    await account('Robot', { subjects: ['ada'] });
+
+    const onASchedule = await organizationConnectionFor('jira', { subject: 'org:bots' });
+    const forAda = await organizationConnectionFor('jira', { subject: 'org:bots', askedBy: 'ada' });
+    const forBo = await organizationConnectionFor('jira', { subject: 'org:bots', askedBy: 'bo' });
+    expect(onASchedule?.organization?.name).toBe('Robot');
+    expect(forAda?.organization?.name).toBe('Robot');
+    expect(forBo).toBeUndefined();
+  });
+
   it('with several open, it is one open to both that can do the most', async () => {
     await person('ada');
     await person('cy');

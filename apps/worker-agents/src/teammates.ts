@@ -25,6 +25,14 @@
  * A teammate runs with its OWN tools on its OWN owner's accounts — being
  * handed a task gives it nothing it did not have. What one bot tells
  * another is the task text alone.
+ *
+ * The organization's bots (@renkei/agents' organization-bot.ts) join in
+ * both places under their own rule. One is a teammate of a person's bot,
+ * or of a chat, when it is open to the person the work is for, and it
+ * then works for that person. One hands work to another of the
+ * organization's freely, and to a person's bot only when its own task
+ * came from that person's bot: set going by a schedule, an event or a
+ * person asking it directly, it never puts a person's bot to work.
  */
 
 import {
@@ -35,7 +43,14 @@ import {
   type ChatAgentAskRecord,
 } from '@renkei/db';
 import type { QueueProducer } from '@renkei/queue';
-import { agentDefinitionOf } from '@renkei/agents';
+import {
+  agentDefinitionOf,
+  isOpenTo,
+  isOrganizationBot,
+  mayHandTo,
+  otherAsker,
+  personAskedFor,
+} from '@renkei/agents';
 import {
   HANDOFF_TASK_CHARS,
   type HandOffReplyTo,
@@ -60,32 +75,92 @@ export interface RunTeam {
   chat: RunChat | null;
 }
 
+/** The part of a run the team's rules read. */
+export type TeamRun = Pick<
+  AgentRunExecutionRecord,
+  'id' | 'agentId' | 'ownerSubject' | 'triggerKind' | 'triggeredBySubject' | 'parentRunId'
+>;
+
+/** How far up a chain of hand-offs to look for the person's bot that began it. */
+const MAX_CHAIN_WALK = 16;
+
+/**
+ * The person the run's work is for: who asked the organization's bot
+ * (nobody, on a schedule), and for a person's bot whoever started the
+ * task when that was not its owner, else its owner.
+ */
+export function workingFor(run: TeamRun): string | null {
+  if (isOrganizationBot(run.ownerSubject)) return personAskedFor(run);
+  return otherAsker(run) ?? run.ownerSubject;
+}
+
+/**
+ * The person whose bot handed this task to the organization's bot: the
+ * nearest person's bot up the chain of hand-offs. Null when the chain
+ * starts at an organization's bot, or cannot be walked.
+ */
+async function handedOnFor(run: TeamRun): Promise<string | null> {
+  const runs = getDataStore().agentRuns;
+  let parentId = run.parentRunId;
+  for (let hops = 0; parentId && hops < MAX_CHAIN_WALK; hops += 1) {
+    const parent = await runs.findChainLink(parentId);
+    if (!parent) return null;
+    if (!isOrganizationBot(parent.ownerSubject)) return parent.ownerSubject;
+    parentId = parent.parentRunId;
+  }
+  return null;
+}
+
 /** The run's teammates, the chat's first, then its own; each once. */
-export async function loadRunTeam(
-  run: Pick<AgentRunExecutionRecord, 'id' | 'agentId' | 'ownerSubject'>,
-  ownTeammates: readonly string[]
-): Promise<RunTeam> {
+export async function loadRunTeam(run: TeamRun, ownTeammates: readonly string[]): Promise<RunTeam> {
   const store = getDataStore();
   const ask = await store.chatAgents.findAskByRun(run.id);
   const chatRow = ask ? await store.chats.get(ask.chatId) : null;
   const chat = ask ? { ask, title: chatRow?.title ?? null } : null;
+  const fromPersonsBot = isOrganizationBot(run.ownerSubject) ? await handedOnFor(run) : null;
+  const person = workingFor(run);
+
+  /** Whether the admins opened one of the organization's bots to a person. */
+  const openTo = async (record: AgentRecord, subject: string | null): Promise<boolean> => {
+    if (subject === null) return false;
+    const audience = await store.agents.findAudience(record.ownerSubject, record.id);
+    if (!audience) return false;
+    const identity = await store.identities.get(subject);
+    return isOpenTo(audience, { subject, groups: identity?.idpGroups ?? [] });
+  };
+  /** The rule between owners, then the audience of an organization's bot a person's work reaches. */
+  const mayHand = async (record: AgentRecord): Promise<boolean> => {
+    const allowed = mayHandTo({
+      fromOwner: run.ownerSubject,
+      toOwner: record.ownerSubject,
+      handedOnFor: fromPersonsBot,
+    });
+    if (!allowed || !isOrganizationBot(record.ownerSubject)) return allowed;
+    // Between two of the organization's, with nobody asking, the admins' say-so is enough.
+    if (isOrganizationBot(run.ownerSubject) && person === null) return true;
+    if (!(await openTo(record, person))) return false;
+    // A shared bot is no way round the list: its owner must be on it too.
+    return isOrganizationBot(run.ownerSubject) || (await openTo(record, run.ownerSubject));
+  };
 
   const teammates: Teammate[] = [];
   const add = async (agentId: string, allowed: (record: AgentRecord) => Promise<boolean>) => {
     if (agentId === run.agentId || teammates.some((mate) => mate.id === agentId)) return;
     const record = await store.agents.find(agentId);
     if (!record || !record.enabled || !(await allowed(record))) return;
+    const theirs = record.ownerSubject === run.ownerSubject;
     const owner =
-      record.ownerSubject === run.ownerSubject
+      theirs || isOrganizationBot(record.ownerSubject)
         ? null
         : await store.identities.get(record.ownerSubject);
     teammates.push({
       id: record.id,
       name: record.name,
       description: record.description,
-      ownerName:
-        record.ownerSubject === run.ownerSubject
-          ? null
+      ownerName: theirs
+        ? null
+        : isOrganizationBot(record.ownerSubject)
+          ? 'the organization'
           : (owner?.displayName ?? owner?.email ?? 'someone else'),
       record,
     });
@@ -93,19 +168,24 @@ export async function loadRunTeam(
 
   if (ask) {
     for (const member of await store.chatAgents.listMembers(ask.chatId)) {
-      // Whoever asked must be able to ask this one too: their own, or shared with them.
-      await add(
-        member.agentId,
-        async (record) =>
+      // Whoever asked must be able to ask this one too: their own, shared
+      // with them, or one of the organization's that is open to them. The
+      // organization's bot working in the chat keeps its own rule as well.
+      await add(member.agentId, async (record) => {
+        if (isOrganizationBot(run.ownerSubject) && !(await mayHand(record))) return false;
+        if (isOrganizationBot(record.ownerSubject)) return openTo(record, ask.askedBy);
+        return (
           record.ownerSubject === ask.askedBy ||
           (await store.agents.findActiveGrant(record.id, ask.askedBy)) !== null
-      );
+        );
+      });
     }
   }
   for (const agentId of ownTeammates) {
-    // The owner's say-so covers only their own bots (the save checks it; a
-    // bot whose owner changed since is dropped here).
-    await add(agentId, async (record) => record.ownerSubject === run.ownerSubject);
+    // The say-so of whoever set the bot up covers their own bots and the
+    // organization's (the save checks it; one whose owner changed since,
+    // or that is no longer open to them, is dropped here).
+    await add(agentId, mayHand);
   }
   return { teammates, chat };
 }
@@ -131,7 +211,7 @@ export const AWAITING_TEAMMATE = 'awaiting-teammate';
  */
 export async function handToTeammate(input: {
   producer: QueueProducer;
-  run: Pick<AgentRunExecutionRecord, 'id' | 'agentId' | 'ownerSubject'>;
+  run: TeamRun;
   agentName: string;
   team: RunTeam;
   teammateId: string;
@@ -208,6 +288,11 @@ export async function handToTeammate(input: {
           }
         : {
             triggerKind: 'agent' as const,
+            // The organization's bot works for a person or for nobody, and
+            // is told which: the person this task has been for all along.
+            ...(isOrganizationBot(mate.record.ownerSubject)
+              ? { triggeredBySubject: workingFor(run) ?? undefined }
+              : {}),
             initialState: {
               task: input.task,
               handedBy: input.agentName,

@@ -108,6 +108,18 @@ export {
   type ShareAccess,
   type ShareChanges,
 } from './asked-by';
+export {
+  ORGANIZATION_BOT_SUBJECT,
+  deciderOf,
+  isOpenTo,
+  isOrganizationBot,
+  mayHandTo,
+  personAskedFor,
+  spenderOf,
+  type BotAsker,
+  type BotAudience,
+  type RunOwnership,
+} from './organization-bot';
 export { UNTRUSTED_RULE, UNTRUSTED_TAG, unfenceUntrusted, untrustedBlock } from './untrusted';
 export {
   computeNextRun,

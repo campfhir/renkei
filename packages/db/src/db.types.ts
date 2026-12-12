@@ -298,6 +298,7 @@ export interface Agents {
   enabled: Generated<boolean>;
   guardrails: string | null;
   id: string;
+  idp_groups: Generated<string[]>;
   instructions: Generated<string>;
   legacy_steps: Json | null;
   llm_model_id: string | null;
@@ -305,6 +306,7 @@ export interface Agents {
   owner_subject: string;
   review_notes: Json | null;
   steps_version: Generated<number>;
+  subjects: Generated<string[]>;
   teammates: Generated<Json>;
   tools: Generated<Json>;
   updated_at: Generated<Timestamp>;

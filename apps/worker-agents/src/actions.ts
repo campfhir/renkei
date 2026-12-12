@@ -29,6 +29,8 @@ import {
   ACTION_RESULT_CHARS,
   clipActionResult,
   otherAsker,
+  deciderOf,
+  personAskedFor,
   parseStoredActions,
   parseStoredResults,
   type ActionResult,
@@ -181,6 +183,10 @@ export function createActionsHandler(deps: ActionsDeps) {
       // before its owner narrowed them is refused like any other call.
       const keptTo =
         (await store().agents.findRunSettings(batch.agentId))?.connectorInstances ?? [];
+      const asked = {
+        ownerSubject: batch.ownerSubject,
+        triggeredBySubject: batch.runTriggeredBySubject,
+      };
       const token = await mint({
         subject: batch.ownerSubject,
         agentId: batch.agentId,
@@ -189,18 +195,15 @@ export function createActionsHandler(deps: ActionsDeps) {
         ...(keptTo.length > 0 ? { connectorInstances: keptTo } : {}),
         // Who the task was for: the gateway offers an organization's
         // account to this token only if that person may use it too.
-        askedBy: otherAsker({
-          triggerKind: batch.runTriggerKind,
-          triggeredBySubject: batch.runTriggeredBySubject,
-          ownerSubject: batch.ownerSubject,
-        }),
+        askedBy:
+          personAskedFor(asked) ?? otherAsker({ ...asked, triggerKind: batch.runTriggerKind }),
       });
       try {
         const mcp = createClient(token, deps.webBaseUrl, batch.runId);
         await mcp.initialize();
         const toolsByName = new Map((await mcp.listTools()).map((tool) => [tool.name, tool]));
         const notifier = await notifierFor({
-          subject: batch.ownerSubject,
+          subject: deciderOf(asked),
           agentId: batch.agentId,
           agentName: batch.agentName,
           runId: batch.runId,

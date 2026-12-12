@@ -801,11 +801,16 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
     async findChainLink(runId) {
       const row = await db()
         .selectFrom('agent_runs')
-        .select(['trigger_kind', 'parent_run_id', 'lineage'])
+        .select(['trigger_kind', 'parent_run_id', 'lineage', 'owner_subject'])
         .where('id', '=', runId)
         .executeTakeFirst();
       return row
-        ? { triggerKind: row.trigger_kind, parentRunId: row.parent_run_id, lineage: row.lineage }
+        ? {
+            triggerKind: row.trigger_kind,
+            parentRunId: row.parent_run_id,
+            lineage: row.lineage,
+            ownerSubject: row.owner_subject,
+          }
         : null;
     },
     async listTurns(runId, stepId) {

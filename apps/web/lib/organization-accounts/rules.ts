@@ -87,10 +87,18 @@ export const CEILING_CHOICES: readonly {
  */
 export const ORGANIZATION_GRANT_SUBJECT = 'org:accounts';
 
-/** Who is asking: the person, and the groups their last sign-in carried. */
+/**
+ * Who is asking: the person, and the groups their last sign-in carried.
+ *
+ * `organization` is nobody at all: a bot the organization owns, working
+ * on a schedule or an event with no person behind the task. The admins
+ * who made the accounts made the bot, so every account is open to it,
+ * among those it is kept to.
+ */
 export interface AccountUser {
   subject: string;
   groups: readonly string[];
+  organization?: true;
 }
 
 /** The part of an account the rules read. */
@@ -111,6 +119,7 @@ export function mayUse(
   account: Pick<AccountAccess, 'subjects' | 'groups'>,
   user: AccountUser
 ): boolean {
+  if (user.organization) return true;
   if (account.subjects.includes(user.subject)) return true;
   return account.groups.some((group) => user.groups.includes(group));
 }

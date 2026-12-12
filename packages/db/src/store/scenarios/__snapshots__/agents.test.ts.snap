@@ -955,11 +955,13 @@ exports[`scenarios: agents agentRuns.findChainLink: trigger kind, parent and lin
       "00000000-0000-4000-8000-b00000000001",
       "older",
     ],
+    "ownerSubject": "ann",
     "parentRunId": "00000000-0000-4000-8000-b00000000012",
     "triggerKind": "agent",
   },
   {
     "lineage": [],
+    "ownerSubject": "ann",
     "parentRunId": null,
     "triggerKind": "event",
   },
@@ -4759,6 +4761,17 @@ exports[`scenarios: agents agents.findActiveGrant: unexpired grants only; the ow
 ]
 `;
 
+exports[`scenarios: agents agents.findAudience: nobody until it is said; another owner's agent and a missing one are null 1`] = `
+[
+  {
+    "groups": [],
+    "subjects": [],
+  },
+  null,
+  null,
+]
+`;
+
 exports[`scenarios: agents agents.findForAdmin: one agent, any owner; unknown is null 1`] = `
 [
   {
@@ -5301,6 +5314,22 @@ exports[`scenarios: agents agents.listNoteChunks: members of this agent with thi
 ]
 `;
 
+exports[`scenarios: agents agents.listOpenTo: an owner's agents a person is named on or reaches through a group, by name; nobody else's 1`] = `
+[
+  [
+    "alpha",
+    "gamma",
+  ],
+  [
+    "gamma",
+  ],
+  [
+    "beta",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: agents agents.listPlaintextMemory: unsealed rows of every agent by id, paged after an id 1`] = `
 [
   [
@@ -5788,6 +5817,23 @@ exports[`scenarios: agents agents.saveMemorySummary: replaces the one summary in
   "one": "sum-2",
   "two": "first",
 }
+`;
+
+exports[`scenarios: agents agents.setAudience: one owner's agent, stored sorted and once each; another owner's is false and untouched 1`] = `
+[
+  true,
+  false,
+  {
+    "groups": [
+      "billing",
+      "support",
+    ],
+    "subjects": [
+      "bob",
+      "dee",
+    ],
+  },
+]
 `;
 
 exports[`scenarios: agents agents.setEnabled: any owner's agent, by id; a missing one is null; a read after shows it 1`] = `

@@ -18,6 +18,7 @@ import {
   organizationKeyStatus,
   sealForOrganization,
 } from './organization-key';
+import { openForSubject, sealForSubject } from './user-sealed';
 import { withKeyRequestScope } from './request-scope';
 import { setKeyVault } from './vault';
 import {
@@ -106,6 +107,39 @@ describe('the organization key', () => {
     expect(await openForOrganization(sealed.val)).toMatchObject({
       ok: true,
       val: 'service-account-token',
+    });
+  });
+
+  it("what an organization's bot writes goes under the organization's key, and waits for an admin without one", async () => {
+    const ada = await admin('ada');
+    await joinOrganizationKey(ada.subject);
+    const sealed = await sealForSubject('org:bots', 'what the bot remembered');
+    if (!sealed.ok) throw new Error('did not seal');
+    expect(sealed.val.startsWith('oenc1:')).toBe(true);
+    expect(await openForSubject('org:bots', sealed.val)).toMatchObject({
+      ok: true,
+      val: 'what the bot remembered',
+    });
+    // Nothing of the organization's is a person's own: there is no session scope.
+    expect(await sealForSubject('org:bots', 'x', 'session')).toMatchObject({
+      ok: false,
+      err: { type: 'NEEDS_SESSION' },
+    });
+    // A person's value is not the organization's, whoever asks for it by that name.
+    const hers = await sealForSubject(ada.subject, 'hers');
+    if (!hers.ok) throw new Error('did not seal');
+    expect(await openForSubject('org:bots', hers.val)).toMatchObject({
+      ok: false,
+      err: { type: 'DECRYPTION_ERROR' },
+    });
+    await away(ada);
+    expect(await sealForSubject('org:bots', 'later')).toMatchObject({
+      ok: false,
+      err: { type: 'NEEDS_DELEGATION' },
+    });
+    expect(await openForSubject('org:bots', sealed.val)).toMatchObject({
+      ok: false,
+      err: { type: 'NEEDS_DELEGATION' },
     });
   });
 

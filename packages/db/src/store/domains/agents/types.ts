@@ -140,6 +140,15 @@ export interface AgentSharedWithRecord {
   changes: AgentGrantChanges;
 }
 
+/**
+ * Who a bot the organization owns is open to (migration 233): the people
+ * named and the members of the groups named, both sorted.
+ */
+export interface AgentAudienceRecord {
+  subjects: string[];
+  groups: string[];
+}
+
 /** One agent as the operator's oversight pages list it. */
 export interface AgentAdminRecord {
   id: string;
@@ -254,6 +263,23 @@ export interface AgentStore extends AgentSweepStore {
   listSharedWith(granteeSubject: string): Promise<AgentSharedWithRecord[]>;
   /** How many unexpired grants the agent has. */
   countActiveGrants(agentId: string): Promise<number>;
+
+  /** Who one owner's agent is open to, or null when that owner has no such agent. */
+  findAudience(ownerSubject: string, agentId: string): Promise<AgentAudienceRecord | null>;
+  /** Say who one owner's agent is open to; false when that owner has no such agent. */
+  setAudience(
+    ownerSubject: string,
+    agentId: string,
+    audience: AgentAudienceRecord
+  ): Promise<boolean>;
+  /**
+   * One owner's agents open to a person: named in `subjects`, or in a
+   * group the agent names. By name, then id.
+   */
+  listOpenTo(
+    ownerSubject: string,
+    person: { subject: string; groups: readonly string[] }
+  ): Promise<AgentRecord[]>;
 
   /** Every agent (or one owner's), by name then id, with the owner's email and last run. */
   listForAdmin(options: { ownerSubject: string | null }): Promise<AgentAdminRecord[]>;
