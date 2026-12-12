@@ -68,7 +68,7 @@ jest.mock('@/lib/file-shares/service-client', () => {
   };
 });
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { authedFetch, type AuthedFetch } from '@renkei/delegate-client';
 import {
   executeUpload,
@@ -675,10 +675,11 @@ describe('fileshare-file', () => {
 
 const SLOT_ID = '00000000-0000-4000-8000-000000000001';
 
-/** A memory data store holding one claimed slot, as the route leaves it before finishing. */
+const db = useTestDataStore();
+
+/** The test's store holding one claimed slot, as the route leaves it before finishing. */
 async function storeWithClaimedSlot(expiresAt = new Date(Date.now() + 60_000)) {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     upload_slots: [
       {
         id: SLOT_ID,
@@ -695,13 +696,8 @@ async function storeWithClaimedSlot(expiresAt = new Date(Date.now() + 60_000)) {
       },
     ],
   });
-  registerDataStore(store);
-  return store;
+  return db.store;
 }
-
-afterAll(() => {
-  resetDataStore();
-});
 
 describe('finalizeUploadSlot', () => {
   it('marks a successful outcome completed with its detail as the result', async () => {

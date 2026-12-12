@@ -2,16 +2,12 @@
  * The card tools' contract: MCP cards are info-kind and owner-scoped;
  * update/dismiss/archive guard entirely in the one write (zero rows =
  * refusal, whatever the reason); provenance is stamped from the context.
- * Run against a memory data store, so the guards are the store's own.
+ * Run against a database of the test's own, so the guards are the store's
+ * own.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type TableRows,
-} from '@renkei/db';
+import { useTestDataStore, type SeedRows } from '@renkei/db/testing';
 import { registerCardTools } from './index';
 import type { MCPToolContext } from '../common';
 
@@ -73,11 +69,10 @@ function item(n: number, fields: Record<string, unknown> = {}) {
   };
 }
 
-let store: ReturnType<typeof createMemoryDataStore>;
+const db = useTestDataStore();
 
-async function seed(rows: NonNullable<TableRows['actionable_items']> = []): Promise<void> {
-  store = createMemoryDataStore();
-  await store.seed({
+async function seed(rows: NonNullable<SeedRows['actionable_items']> = []): Promise<void> {
+  await db.seed({
     agents: [{ id: AGENT, name: 'Refund triage', owner_subject: ALICE }],
     agent_runs: [
       {
@@ -94,19 +89,14 @@ async function seed(rows: NonNullable<TableRows['actionable_items']> = []): Prom
     ],
     actionable_items: rows,
   });
-  registerDataStore(store);
 }
 
-const read = (n: number) => store.actionableItems.findVisible(ALICE, card(n));
+const read = (n: number) => db.store.actionableItems.findVisible(ALICE, card(n));
 const handle = (handlers: Map<string, Handler>, name: string) => {
   const handler = handlers.get(name);
   if (!handler) throw new Error(`${name} was not registered`);
   return handler;
 };
-
-afterAll(() => {
-  resetDataStore();
-});
 
 test('card_create stamps owner, kind info, and agent provenance', async () => {
   await seed();
@@ -122,7 +112,7 @@ test('card_create stamps owner, kind info, and agent provenance', async () => {
   expect(result.isError).toBeUndefined();
   const id = /cardId: (\S+)/.exec(result.content[0]?.text ?? '')?.[1] ?? '';
 
-  const created = await store.actionableItems.findVisible(ALICE, id);
+  const created = await db.store.actionableItems.findVisible(ALICE, id);
   expect(created).toMatchObject({
     kind: 'info',
     ownerSubject: ALICE,
@@ -132,7 +122,7 @@ test('card_create stamps owner, kind info, and agent provenance', async () => {
     evidence: {},
   });
   // Owned: nobody else sees it.
-  expect(await store.actionableItems.findVisible('auth0|bob', id)).toBeNull();
+  expect(await db.store.actionableItems.findVisible('auth0|bob', id)).toBeNull();
 });
 
 test('a user call (no agent context) stamps source mcp and no agent id', async () => {
@@ -140,7 +130,7 @@ test('a user call (no agent context) stamps source mcp and no agent id', async (
   const handlers = registerAll({});
   const result = await handle(handlers, 'card_create')({ title: 'T', summary: 'S' });
   const id = /cardId: (\S+)/.exec(result.content[0]?.text ?? '')?.[1] ?? '';
-  expect(await store.actionableItems.findVisible(ALICE, id)).toMatchObject({
+  expect(await db.store.actionableItems.findVisible(ALICE, id)).toMatchObject({
     source: 'mcp',
     agentId: null,
   });
@@ -202,7 +192,7 @@ test('every card tool fails closed without a subject', async () => {
     const result = await handle(handlers, name)({ cardId: card(1), title: 'T', summary: 'S' });
     expect(result.isError).toBe(true);
   }
-  const all = await store.actionableItems.listVisible(ALICE, {
+  const all = await db.store.actionableItems.listVisible(ALICE, {
     limit: 10,
     includeArchived: true,
   });

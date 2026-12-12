@@ -1,6 +1,6 @@
 /**
- * A code project's environments on the server, on the memory store with
- * the host's branch list scripted: the list a project starts with and the
+ * A code project's environments on the server, on a database of the test's
+ * own with the host's branch list scripted: the list a project starts with and the
  * one it keeps; saving it against the branches the remote has (asked only
  * when a branch is newly assigned); and the Environments page's data —
  * each branch with what the builder keeps for it, and what the pipelines'
@@ -10,7 +10,8 @@
 jest.mock('@/lib/code/repo-host-github', () => ({ githubHostAdapter: jest.fn() }));
 jest.mock('@/lib/code/repo-host-bitbucket', () => ({ bitbucketHostAdapter: jest.fn() }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { ProjectEnvironment } from './environment-rules';
 import {
   environmentChanges,
@@ -57,11 +58,25 @@ const usual: ProjectEnvironment[] = [
   { name: 'dev', production: false, branches: ['develop'] },
 ];
 
-beforeEach(() => {
+const db = useTestDataStore();
+
+beforeEach(async () => {
   jest.clearAllMocks();
-  registerDataStore(createMemoryDataStore());
+  // What a project keeps belongs to its row, which the database requires.
+  await db.seed({
+    chat_projects: [
+      {
+        id: project.id,
+        owner_subject: caller.subject,
+        name: project.name,
+        kind: 'code',
+        repo_provider: 'github',
+        repo_full_name: project.repo.fullName,
+        repo_branch: project.repo.branch,
+      },
+    ],
+  });
 });
-afterEach(() => resetDataStore());
 
 describe('a project’s environments', () => {
   it('start as its production environment, with no branch', async () => {

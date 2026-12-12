@@ -70,7 +70,8 @@ jest.mock('@/lib/fabric/pipeline', () => ({
 }));
 
 import type { McpServer } from '@modelcontextprotocol/server';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { MCPToolContext } from '../common';
 import { registerFabricTools } from './index';
 import type { FabricAuth } from './fabric-auth';
@@ -131,8 +132,9 @@ const stubAuth: FabricAuth = {
   }),
 };
 
+const db = useTestDataStore();
+
 beforeEach(() => {
-  registerDataStore(createMemoryDataStore());
   requests = [];
   fabric = {
     'GET /workspaces': [
@@ -175,7 +177,6 @@ beforeEach(() => {
     });
   }) as unknown as typeof fetch;
 });
-afterEach(() => resetDataStore());
 
 async function tools(scopes: string[] = ALL_SCOPES): Promise<Map<string, ToolHandler>> {
   const handlers = new Map<string, ToolHandler>();
@@ -452,6 +453,17 @@ describe('changes are pull requests', () => {
 
   it('workspaces go through the pipeline: an environment’s workspace and capacity become its deploy step', async () => {
     // The project's environments: dev deploys from develop; production has no branch yet.
+    // They belong to the project's row, which the database requires.
+    await db.seed({
+      chat_projects: [
+        {
+          id: '99999999-9999-4999-8999-999999999999',
+          owner_subject: 'ann',
+          name: 'Fabric',
+          kind: 'code',
+        },
+      ],
+    });
     await getDataStore().ciEnvironments.replace(
       '99999999-9999-4999-8999-999999999999',
       [

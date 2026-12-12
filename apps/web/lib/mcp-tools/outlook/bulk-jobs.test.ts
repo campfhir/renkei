@@ -4,7 +4,7 @@
  * selection mode, writes the row + queue message as an atomic-feeling pair
  * (an enqueue failure fails the row rather than leaving a zombie), and the
  * status tool's lookup is scoped by subject — a foreign job id reads as
- * nonexistent. Rows live in a memory data store.
+ * nonexistent. Rows live in a database of the test's own.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -19,13 +19,8 @@ jest.mock('@renkei/connector-microsoft', () => ({
   BATCH_CHUNK_SIZE: 20,
 }));
 
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type NewMailBulkJob,
-  type TableRows,
-} from '@renkei/db';
+import { registerDataStore, type NewMailBulkJob } from '@renkei/db';
+import { useTestDataStore, type SeedRows } from '@renkei/db/testing';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 import type { GraphAuth } from '../graph/graph-auth';
@@ -40,13 +35,13 @@ type ToolResult = {
 };
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
-let store: ReturnType<typeof createMemoryDataStore>;
+const db = useTestDataStore();
 let inserted: NewMailBulkJob[] = [];
 
-/** A memory store holding these job rows, recording what the tool created. */
-async function withJobs(rows: NonNullable<TableRows['mail_bulk_jobs']> = []): Promise<void> {
-  store = createMemoryDataStore();
-  await store.seed({ mail_bulk_jobs: rows });
+/** The test's store holding these job rows too, recording what the tool created. */
+async function withJobs(rows: NonNullable<SeedRows['mail_bulk_jobs']> = []): Promise<void> {
+  const store = db.store;
+  if (rows.length > 0) await db.seed({ mail_bulk_jobs: rows });
   inserted = [];
   registerDataStore({
     ...store,
@@ -96,10 +91,6 @@ beforeEach(async () => {
   enqueueMock.mockResolvedValue({ ok: true, val: undefined });
 });
 
-afterAll(() => {
-  resetDataStore();
-});
-
 describe('outlook_start_bulk_mail_job', () => {
   it('rejects both-or-neither selection modes', async () => {
     const submit = tools().get('outlook_start_bulk_mail_job')!;
@@ -130,7 +121,7 @@ describe('outlook_start_bulk_mail_job', () => {
       selection: { messageIds: ['m1', 'm2'] },
     });
     const jobId = String(inserted[0].id);
-    expect((await store.mailBulkJobs.getOwned(jobId, 'user-1'))?.status).toBe('queued');
+    expect((await db.store.mailBulkJobs.getOwned(jobId, 'user-1'))?.status).toBe('queued');
     expect(textOf(result)).toContain(jobId);
     expect(enqueueMock).toHaveBeenCalledWith({
       source: 'mailjobs',
@@ -147,7 +138,7 @@ describe('outlook_start_bulk_mail_job', () => {
 
     expect(result.isError).toBe(true);
     expect(inserted).toHaveLength(1);
-    const job = await store.mailBulkJobs.getOwned(inserted[0].id, 'user-1');
+    const job = await db.store.mailBulkJobs.getOwned(inserted[0].id, 'user-1');
     expect(job).toMatchObject({ status: 'failed', lastError: 'could not enqueue the job' });
   });
 

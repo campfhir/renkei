@@ -10,12 +10,13 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { registerDataStore, resetDataStore } from '@renkei/db';
+import { fakeDataStore } from '@renkei/db/testing';
 import { powerbiScopeFor } from './powerbi/scopes';
 import { listSetupTools } from './tool-catalog';
 
 beforeAll(() => {
-  registerDataStore(createMemoryDataStore());
+  registerDataStore(fakeDataStore({}));
   global.fetch = jest.fn(() => Promise.reject(new Error('the listing reaches no provider')));
 });
 afterAll(() => resetDataStore());

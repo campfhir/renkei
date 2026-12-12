@@ -6,12 +6,11 @@
 jest.mock('@renkei/knowledge', () => ({ deleteChunksByMetadata: jest.fn() }));
 jest.mock('@renkei/queue', () => ({ embeddingJobsQueue: jest.fn() }));
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { disableWatch, upsertWatch } from '@/lib/mcp-tools/content-watches';
 import { memberScopesFor, memberScopesOf } from './knowledge-sources';
 
-beforeEach(() => registerDataStore(createMemoryDataStore()));
-afterEach(() => resetDataStore());
+useTestDataStore();
 
 describe('memberScopesOf', () => {
   it('names all three providers, each with the key its items carry and the sources held', () => {

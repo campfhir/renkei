@@ -5,51 +5,41 @@
  * rows carry names for the leaderboard; and a row outside the span is not
  * counted.
  *
- * Against a fresh memory store, so the organization-wide totals are this
- * suite's alone (the differential suite holds the store's aggregation to
- * Postgres's). The picture from long ago is recorded the app's way, with
- * the clock set back while it is written.
+ * Against a database of this suite's own, so the organization-wide totals
+ * are this suite's alone. The picture from long ago is a row put in dated
+ * back, since the database stamps a row with its own clock when it is
+ * written.
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { registerDataStore, type DataStore, type NewImageUsage } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { recordImageUsage } from '@/lib/image/usage';
 import { getImageTotals, getImageUsers } from './image-usage';
 import { getOrgDailySeries, getSurfaceTokenTotals } from './org-usage';
 
-/** Only `Date` is faked: promises, timers and the rest stay real. */
-const ONLY_DATE = [
-  'hrtime',
-  'nextTick',
-  'performance',
-  'queueMicrotask',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-  'requestIdleCallback',
-  'cancelIdleCallback',
-  'setImmediate',
-  'clearImmediate',
-  'setInterval',
-  'clearInterval',
-  'setTimeout',
-  'clearTimeout',
-] as const;
-
 describe('image usage ledger', () => {
-  let store: MemoryDataStore;
+  const db = useTestDataStore({ per: 'file' });
+  let store: DataStore;
+  /** What the recorder handed the store to write, in order. */
+  const written: NewImageUsage[] = [];
   const runId = randomUUID();
   const ann = `ann-${runId.slice(0, 8)}`;
   const bo = `bo-${runId.slice(0, 8)}`;
   const span = { days: 7, endOffsetDays: 0 };
 
   beforeAll(async () => {
-    store = createMemoryDataStore();
-    registerDataStore(store);
+    store = db.store;
+    registerDataStore({
+      ...store,
+      usage: {
+        ...store.usage,
+        recordImage: (usage) => {
+          written.push(usage);
+          return store.usage.recordImage(usage);
+        },
+      },
+    });
     await store.identities.upsert({
       subject: ann,
       displayName: 'Ann Example',
@@ -86,30 +76,27 @@ describe('image usage ledger', () => {
       height: 1024,
     });
     // A picture from long ago (60 days back) is outside the span.
-    jest.useFakeTimers({ now: Date.now() - 60 * 86_400_000, doNotFake: [...ONLY_DATE] });
-    try {
-      await recordImageUsage({ ...base, subject: ann, imageBytes: 7_000_000 });
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  afterAll(() => {
-    resetDataStore();
+    await db.seed({
+      image_usage: [
+        {
+          ...base,
+          subject: ann,
+          image_bytes: 7_000_000,
+          created_at: new Date(Date.now() - 60 * 86_400_000),
+        },
+      ],
+    });
   });
 
   it('stores one content-free row per picture', async () => {
-    // Nothing of the prompt or the picture is a column at all.
-    expect(Object.keys(store.tables.select('image_usage')[0] ?? {}).sort()).toEqual(
+    // Nothing of the prompt or the picture is handed to the store at all.
+    expect(Object.keys(written[0] ?? {}).sort()).toEqual(
       [
-        'created_at',
         'height',
-        'id',
-        'image_bytes',
-        'images',
-        'input_tokens',
+        'imageBytes',
+        'inputTokens',
         'model',
-        'output_tokens',
+        'outputTokens',
         'provider',
         'subject',
         'surface',
