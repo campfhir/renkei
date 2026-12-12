@@ -4,7 +4,8 @@
  * deadline — and leaves everything that still has a way forward alone.
  */
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { createDeadRunSweep } from './dead-run-sweep';
 
 const NOW = Date.parse('2026-11-09T12:00:00Z');
@@ -27,9 +28,10 @@ function run(n: number, status: string, extra: Record<string, unknown> = {}) {
   };
 }
 
+const db = useTestDataStore();
+
 beforeEach(async () => {
-  const store = createMemoryDataStore();
-  await store.seed({
+  await db.seed({
     agents: [{ id: AGENT, owner_subject: 'ann', name: 'Zoom summary' }],
     agent_runs: [
       run(11, 'queued'),
@@ -61,10 +63,7 @@ beforeEach(async () => {
       },
     ],
   });
-  registerDataStore(store);
 });
-
-afterEach(() => resetDataStore());
 
 const statusOf = async (n: number) =>
   (await getDataStore().agentRuns.findCancelState(id(n)))?.status;

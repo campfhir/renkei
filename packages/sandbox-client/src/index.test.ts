@@ -8,7 +8,7 @@ jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));
  * same way for every caller.
  */
 
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   sandboxConfig,
   sbFetchUrl,
@@ -101,20 +101,20 @@ const WIRE_FILE = {
 
 const ORIGINAL_ENV = process.env;
 
+// No instance has registered: every call goes to the shared address,
+// which is what these tests are about (routing.test.ts has the rest).
+const db = useTestDataStore();
+
 beforeEach(() => {
   process.env = {
     ...ORIGINAL_ENV,
     SANDBOX_WORKER_URL: 'http://sandbox.internal:8092',
     SANDBOX_WORKER_API_KEY: 'test-key',
   };
-  // No instance has registered: every call goes to the shared address,
-  // which is what these tests are about (routing.test.ts has the rest).
-  registerDataStore(createMemoryDataStore());
 });
 
 afterEach(() => {
   process.env = ORIGINAL_ENV;
-  resetDataStore();
 });
 
 describe('sandboxConfig', () => {
@@ -1527,7 +1527,6 @@ describe('previews', () => {
   describe('with several instances registered', () => {
     const { resetPreviewTokenHoldersForTests, resetSandboxRoutingForTests } =
       jest.requireActual<typeof import('./index')>('./index');
-    const { getMemoryDataStore } = jest.requireActual<typeof import('@renkei/db')>('@renkei/db');
     const A = 'http://10.0.0.1:8092';
     const B = 'http://10.0.0.2:8092';
     const TOKEN = 't'.repeat(43);
@@ -1536,8 +1535,7 @@ describe('previews', () => {
       resetPreviewTokenHoldersForTests();
       resetSandboxRoutingForTests();
       const now = new Date();
-      const store = getMemoryDataStore();
-      if (!store) throw new Error('the memory store is not registered');
+      const store = db.store;
       for (const [id, address] of [
         ['sandbox-a', A],
         ['sandbox-b', B],
@@ -1571,8 +1569,7 @@ describe('previews', () => {
         calls.push({ url, body: String(init?.body ?? '') });
         return new Response(JSON.stringify({ files: [] }), { status: 200 });
       }) as unknown as typeof fetch;
-      const store = getMemoryDataStore();
-      if (!store) throw new Error('the memory store is not registered');
+      const store = db.store;
       // The owner is served by one instance, their agent by the other.
       const now = new Date();
       await store.sandboxInstances.assign({
@@ -1601,8 +1598,7 @@ describe('previews', () => {
       global.fetch = jest.fn(
         async () => new Response(JSON.stringify({ ok: true, files: [] }), { status: 200 })
       ) as unknown as typeof fetch;
-      const store = getMemoryDataStore();
-      if (!store) throw new Error('the memory store is not registered');
+      const store = db.store;
       await sbListFiles({ subject: 'ann', route: 'agent:agent-9' });
       expect(await store.sandboxInstances.assignment('agent:agent-9')).not.toBeNull();
       expect(await store.sandboxInstances.assignment('ann')).toBeNull();

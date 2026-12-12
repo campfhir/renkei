@@ -1,12 +1,12 @@
 /**
  * Discovery never follows a redirect into an address the guard refuses: a
  * hostile public MCP server that answers 30x (to the cloud metadata
- * address, localhost) is stopped before the delegate dials it. Memory
- * store, scripted network.
+ * address, localhost) is stopped before the delegate dials it. Test
+ * database, scripted network.
  */
 
 import type { ServerResponse } from 'node:http';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { parseEncryptionKey } from '@renkei/crypto';
 import { createServer } from '@renkei/connector-mcp';
 import { McpPreparer } from './mcp';
@@ -43,11 +43,10 @@ describe('mcp/prepare redirects', () => {
   const key = parseEncryptionKey(Buffer.alloc(32, 7).toString('base64'));
   if (!key.ok) throw new Error('key');
 
+  useTestDataStore();
   beforeEach(() => {
-    registerDataStore(createMemoryDataStore());
     requests.length = 0;
   });
-  afterEach(() => resetDataStore());
 
   async function prepareAgainst(script: (url: string) => Response) {
     const fetchImpl: typeof fetch = async (input) => {

@@ -1,10 +1,11 @@
 /**
- * The briefing sweep on the memory store: who gets a row, whose briefing
+ * The briefing sweep on a test database: who gets a row, whose briefing
  * is queued when it comes due, and who is left alone.
  */
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { BRIEFING_JOB_TYPE } from '@renkei/briefing';
 import { recordLlmCall } from '@renkei/agents/runs';
 import { isRecord, isString } from '@renkei/guards';
@@ -49,8 +50,7 @@ async function queued(queue: InMemoryQueue): Promise<string[]> {
 }
 
 describe('briefing sweep', () => {
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('gives everyone a row, due at the first of their times, and queues nothing yet', async () => {
     const subject = await person();

@@ -6,14 +6,14 @@
  * second run finds nothing left to do.
  *
  * The sweep walks every sealed column of the deployment, and its counts
- * are exact, so it runs over a memory store holding only this test's rows
- * (the paging itself is the sealedEnvelopes domain's, covered by its
- * differential scenarios against Postgres). Rows are written with the
+ * are exact, so it runs over a test database holding only this file's
+ * rows and what the migrations seed. Rows are written with the
  * calls the settings pages make; the ciphertext stays opaque to the store.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import {
   decrypt,
   encrypt,
@@ -38,8 +38,9 @@ describe('rewrap under the current key of the ring', () => {
   const ruleIds: string[] = [];
   let mcpServerId = '';
 
+  useTestDataStore({ per: 'file' });
+
   beforeAll(async () => {
-    registerDataStore(createMemoryDataStore());
     const store = getDataStore();
     // v1 under the old key (a bare key writes v1, as every row from before rings is).
     await store.oidcConfig.save({
@@ -115,8 +116,6 @@ describe('rewrap under the current key of the ring', () => {
       ruleIds.push(rule.id);
     }
   });
-
-  afterAll(() => resetDataStore());
 
   async function stored() {
     const store = getDataStore();

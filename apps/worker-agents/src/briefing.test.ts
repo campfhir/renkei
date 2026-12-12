@@ -1,5 +1,5 @@
 /**
- * The briefing job on the memory store, with a scripted model and tool
+ * The briefing job on a test database, with a scripted model and tool
  * server. What must hold:
  *
  *  - each connector is read under a token that names its read tools only;
@@ -10,7 +10,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { err, ok } from '@campfhir/safe-functions/helpers';
 import type { LlmRequest, LlmResponse, ResolvedLlm } from '@renkei/agent-llm';
 import { NOTHING_NEW, WRITE_BRIEFING_TOOL, parseBriefingDocument } from '@renkei/briefing';
@@ -203,9 +204,8 @@ const ZOOM_TOOLS = ['zoom_list_recordings', 'zoom_get_transcript'];
 describe('briefing job', () => {
   beforeEach(() => {
     delegated = true;
-    registerDataStore(createMemoryDataStore());
   });
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('reads each connector with its own read tools and writes one sealed briefing', async () => {
     const subject = await person();

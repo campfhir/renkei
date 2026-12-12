@@ -11,13 +11,8 @@ import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createLocalBlobStore, type BlobStore } from '@renkei/blob-store';
 import { newSealedFileHeader, openFileStream } from '@renkei/crypto';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-  type UploadRecord,
-} from '@renkei/db';
+import type { UploadRecord } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { commitUploadBlocks, sealPartWith, storeUploadPart } from './parts';
 import { partCountFor, partLength } from './plan';
 
@@ -25,18 +20,15 @@ const MIB = 1_048_576;
 const KEY = randomBytes(32);
 const KEY_ID = 'key-1';
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 let blobs: BlobStore;
 let dir: string;
 
 beforeEach(() => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
   dir = mkdtempSync(path.join(tmpdir(), 'uploads-'));
   blobs = createLocalBlobStore({ provider: 'local', dir });
 });
 afterEach(() => {
-  resetDataStore();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -47,7 +39,7 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
 /** An open upload of `sizeBytes` in megabyte parts. */
 async function started(sizeBytes: number): Promise<UploadRecord> {
   const id = randomUUID();
-  await store.uploads.start({
+  await db.store.uploads.start({
     id,
     ownerSubject: 'ann',
     artifactId: randomUUID(),
@@ -64,7 +56,7 @@ async function started(sizeBytes: number): Promise<UploadRecord> {
     header: newSealedFileHeader(KEY_ID).bytes.toString('base64'),
     expiresAt: new Date(Date.now() + 60_000),
   });
-  const upload = await store.uploads.get(id);
+  const upload = await db.store.uploads.get(id);
   if (!upload) throw new Error('the upload was not kept');
   return upload;
 }
@@ -91,7 +83,7 @@ it('parts stored in any order, one of them twice, commit to the file that was se
       await storeUploadPart(blobs, upload, index, bytes.byteLength, once(bytes), seal)
     ).toEqual({ ok: true });
   }
-  expect(await store.uploads.parts(upload.id)).toEqual([0, 1, 2]);
+  expect(await db.store.uploads.parts(upload.id)).toEqual([0, 1, 2]);
   expect(await commitUploadBlocks(blobs, upload)).toEqual({ ok: true });
   expect((await opened(upload.blobKey)).equals(plain)).toBe(true);
   // A second commit finds no blocks and the blob there: still done.
@@ -112,7 +104,7 @@ it('a part of the wrong length, or of no such number, stores nothing', async () 
   expect(await storeUploadPart(blobs, upload, 1, 10, null, seal)).toMatchObject({
     why: 'part-size',
   });
-  expect(await store.uploads.parts(upload.id)).toEqual([]);
+  expect(await db.store.uploads.parts(upload.id)).toEqual([]);
 });
 
 it('a body shorter than it said is the sender’s fault, and is not recorded', async () => {
@@ -121,7 +113,7 @@ it('a body shorter than it said is the sender’s fault, and is not recorded', a
     ok: false,
     why: 'cut-short',
   });
-  expect(await store.uploads.parts(upload.id)).toEqual([]);
+  expect(await db.store.uploads.parts(upload.id)).toEqual([]);
 });
 
 it('no key, or the key of another file, seals nothing', async () => {
@@ -138,7 +130,7 @@ it('no key, or the key of another file, seals nothing', async () => {
 
 it('a part for an upload given up meanwhile says so', async () => {
   const upload = await started(10);
-  await store.uploads.abandon(upload.id);
+  await db.store.uploads.abandon(upload.id);
   expect(await storeUploadPart(blobs, upload, 0, 10, once(Buffer.alloc(10)), seal)).toEqual({
     ok: false,
     why: 'abandoned',

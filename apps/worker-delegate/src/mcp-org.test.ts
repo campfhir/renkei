@@ -1,11 +1,11 @@
 /**
- * The organization's credential on a remote MCP server, on the in-memory
- * store: what a request carries for each kind, when an OAuth sign-in is
+ * The organization's credential on a remote MCP server, on a test
+ * database: what a request carries for each kind, when an OAuth sign-in is
  * refreshed, and what a withdrawn sign-in leaves behind.
  */
 
 import { randomBytes } from 'node:crypto';
-import { createMemoryDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { decrypt, encrypt } from '@renkei/crypto';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import {
@@ -72,8 +72,7 @@ describe("the organization's credential on an MCP server", () => {
   const credentials = new OrgCredentials(key, silentDelegateLogger);
   const noRefresh = { clientId: 'client', adapter: null };
 
-  beforeEach(() => registerDataStore(createMemoryDataStore()));
-  afterEach(() => resetDataStore());
+  useTestDataStore();
 
   it('sends a token as a bearer', async () => {
     const keeper = await server('bearer', 'tok_123');

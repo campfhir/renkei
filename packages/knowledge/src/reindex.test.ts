@@ -2,8 +2,8 @@
  * A null cursor (the first batch of a run) used to reach the database as
  * `id > ''` — `id` is a uuid column, so Postgres rejected the empty string
  * before any row could be read. The cursor filter must be omitted entirely
- * on the first batch, not defaulted to an empty string. Runs on the memory
- * store, which refuses a malformed uuid the way Postgres does.
+ * on the first batch, not defaulted to an empty string. Runs on a test
+ * database, so a malformed uuid is refused as it would be in production.
  */
 
 jest.mock('@renkei/crypto', () => ({
@@ -11,12 +11,7 @@ jest.mock('@renkei/crypto', () => ({
 }));
 
 import { ok } from '@campfhir/safe-functions/helpers';
-import {
-  createMemoryDataStore,
-  registerDataStore,
-  resetDataStore,
-  type MemoryDataStore,
-} from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import { reembedBatch } from './reindex';
 import type { EmbeddingProvider } from './embeddings';
 
@@ -37,16 +32,10 @@ const embedder: EmbeddingProvider = {
   embed: jest.fn(async (texts: string[]) => ok(texts.map(() => [0, 1, 0]))),
 };
 
-let store: MemoryDataStore;
+const db = useTestDataStore();
 
 beforeEach(async () => {
-  store = createMemoryDataStore();
-  registerDataStore(store);
-  await store.seed({ knowledge_chunks: [chunk(1, 2), chunk(2, 1), chunk(3, 3), chunk(4, 2)] });
-});
-
-afterEach(() => {
-  resetDataStore();
+  await db.seed({ knowledge_chunks: [chunk(1, 2), chunk(2, 1), chunk(3, 3), chunk(4, 2)] });
 });
 
 describe('reembedBatch cursor filter', () => {
@@ -61,18 +50,11 @@ describe('reembedBatch cursor filter', () => {
   });
 
   it('continues after the cursor on a later batch, and re-embeds only multi-chunk rows', async () => {
+    // No store read returns an embedding, so the writes are watched instead.
+    const written = jest.spyOn(db.store.knowledgeChunks, 'setEmbedding');
     const result = await reembedBatch(embedder, Buffer.alloc(32), id(3), 64);
 
     expect(result.ok && result.val).toMatchObject({ processed: 1, done: true, cursor: id(4) });
-    const vectors = store.tables
-      .select('knowledge_chunks')
-      .map((row) => [row.id, row.embedding] as const)
-      .sort();
-    expect(vectors).toEqual([
-      [id(1), '[1,0,0]'],
-      [id(2), '[1,0,0]'],
-      [id(3), '[1,0,0]'],
-      [id(4), '[0,1,0]'],
-    ]);
+    expect(written.mock.calls).toEqual([[id(4), [0, 1, 0]]]);
   });
 });

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The run guards beside the org's daily cap, on the memory store: one
+ * The run guards beside the org's daily cap, on a test database: one
  * owner and one event/API trigger have ceilings of their own, so neither
  * can use up the day for everyone else.
  */
@@ -16,7 +16,8 @@ jest.mock('@renkei/settings', () => ({
   tokenLimitMessage: () => '',
 }));
 
-import { createMemoryDataStore, getDataStore, registerDataStore, resetDataStore } from '@renkei/db';
+import { getDataStore } from '@renkei/db';
+import { useTestDataStore } from '@renkei/db/testing';
 import type { QueueProducer } from '@renkei/queue';
 import { ok } from '@campfhir/safe-functions/helpers';
 import type { AgentDefinition } from '@renkei/agents';
@@ -44,11 +45,23 @@ function input(overrides: Partial<CreateAgentRunInput>): CreateAgentRunInput {
 }
 
 describe('per-owner and per-trigger run ceilings', () => {
-  beforeEach(() => {
-    registerDataStore(createMemoryDataStore());
+  useTestDataStore();
+  beforeEach(async () => {
     orgCap = 200;
+    // Every run here is the one agent's, so it must exist.
+    await getDataStore().agents.create({
+      id: AGENT,
+      ownerSubject: 'ann',
+      name: 'Ceilings',
+      instructions: 'do',
+      tools: [],
+      llmModelId: null,
+      enabled: true,
+      guardrails: null,
+      canAskQuestions: false,
+      allowedActions: [],
+    });
   });
-  afterEach(() => resetDataStore());
 
   it('scales with the org cap and never falls below a usable floor', () => {
     expect(ownerDailyRunCap(200)).toBe(100);
@@ -72,6 +85,21 @@ describe('per-owner and per-trigger run ceilings', () => {
   it('stops an event trigger at its share, but not a schedule or a manual run', async () => {
     orgCap = 40; // trigger ceiling 10, owner ceiling 20
     const trigger = '00000000-0000-4000-8000-0000000000aa';
+    await getDataStore().agents.applyTriggerChanges(AGENT, {
+      update: [],
+      insert: [
+        {
+          id: trigger,
+          kind: 'api',
+          eventSource: null,
+          eventType: null,
+          config: '{}',
+          enabled: true,
+          nextRunAt: null,
+        },
+      ],
+      remove: [],
+    });
     await getDataStore().agentRuns.createQueued({
       id: '00000000-0000-4000-8000-0000000000b0',
       agentId: AGENT,
