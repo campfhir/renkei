@@ -153,3 +153,44 @@ test('a bot’s usage says who used it', async ({ page, person: _person }, testI
   );
   await expect(mine).toBeVisible();
 });
+
+test('a bot is deleted from its own page, after a dialog asks', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = tagOf(testInfo);
+  const name = `Short-lived ${tag}`;
+  const agentId = await createAgent(page.request, {
+    name,
+    instructions: '## Goal\n\nNothing for long.',
+  });
+
+  await page.goto(`/agents/${agentId}`);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
+  await hydrated(page);
+
+  // Delete is the last row of the page's "more" menu, and only asks.
+  await main.getByRole('button', { name: `More for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog', { name: `Delete “${name}”?` });
+  await expect(dialog).toContainText('This cannot be undone.');
+
+  // Backing out deletes nothing.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect((await page.request.get(`/api/agents/${agentId}`)).status()).toBe(200);
+
+  // Confirming deletes it and leaves the person on their bots.
+  await main.getByRole('button', { name: `More for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/agents/${agentId}`) && response.request().method() === 'DELETE'
+  );
+  await dialog.getByRole('button', { name: 'Delete bot' }).click();
+  expect((await deleted).status()).toBe(200);
+  await expect(page).toHaveURL(/\/agents$/);
+  await expect(page.getByRole('main').getByText(name)).toHaveCount(0);
+  expect((await page.request.get(`/api/agents/${agentId}`)).status()).toBe(404);
+});

@@ -3,18 +3,39 @@
 /**
  * The "more" menu at the end of a bot's header, after Message and Edit:
  * the things done to a bot now and then. Start a task now (the bot's old
- * Run now), Share for its owner, and Copy as Markdown.
+ * Run now), Share for its owner, Copy as Markdown, and, last and in red,
+ * Delete for its owner.
  *
  * A row that leads somewhere closes the menu, and what it led to is drawn
  * beside the button, not in the menu: the link to the task that started.
  * Share goes to the bot's Team tab. Copy stays open so its row can say "Copied".
+ * Delete asks in a dialog before anything is deleted (delete-bot.model.ts);
+ * a bot that was deleted leaves the person on their list of bots.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import Modal from '@/components/modal';
+import { sendJsonFull } from '@/lib/fetch-json';
 import { Icon, ICONS } from '@/components/icons';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
-import { MenuItem, buttonClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
+import {
+  Button,
+  MenuItem,
+  Notice,
+  buttonClass,
+  menuClass,
+  menuItemClass,
+  useMenu,
+} from '@renkei/ui';
+import {
+  DELETE_WARNING,
+  canPress,
+  confirmLabel,
+  deleteBotReducer,
+  initialDeleteBot,
+} from './delete-bot.model';
 import CopyMarkdownButton from './copy-markdown-button';
 import { StartTaskOutcome, useStartTask } from './run-now-button';
 
@@ -24,6 +45,7 @@ export default function BotActions({
   markdown,
   canStart,
   canShare,
+  canDelete,
 }: {
   agentId: string;
   agentName: string;
@@ -33,12 +55,26 @@ export default function BotActions({
   canStart: boolean;
   /** Sharing is the owner's. */
   canShare: boolean;
+  /** Deleting is the owner's. */
+  canDelete: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
   useMenu(open, root, close);
   const task = useStartTask(agentId);
+  const [removal, dispatch] = useReducer(deleteBotReducer, initialDeleteBot);
+  const router = useRouter();
+  // The bot is gone: its page has nothing left to show.
+  useEffect(() => {
+    if (removal.deleted) router.replace('/agents');
+  }, [removal.deleted, router]);
+
+  const remove = async () => {
+    dispatch({ type: 'sent' });
+    const result = await sendJsonFull(`/api/agents/${agentId}`, 'DELETE');
+    dispatch({ type: 'answered', error: result.error });
+  };
   // The tour's "start it by hand" step points at the menu that holds it.
   const menuAnchor = useCoachAnchor('agent-run-now');
 
@@ -90,9 +126,52 @@ export default function BotActions({
               </Link>
             ) : null}
             <CopyMarkdownButton markdown={markdown} />
+            {canDelete ? (
+              <MenuItem
+                onClick={() => {
+                  close();
+                  dispatch({ type: 'asked' });
+                }}
+                className="whitespace-nowrap text-sm text-red-600 dark:text-red-400"
+              >
+                <Icon path={ICONS.trash} className="h-4 w-4" />
+                Delete
+              </MenuItem>
+            ) : null}
           </div>
         ) : null}
       </div>
+      {removal.asking ? (
+        <Modal
+          title={`Delete “${agentName}”?`}
+          size="sm"
+          dismissible={canPress(removal)}
+          onClose={() => dispatch({ type: 'cancelled' })}
+        >
+          <p className="text-sm text-gray-600 dark:text-gray-400">{DELETE_WARNING}</p>
+          {removal.error ? (
+            <Notice tone="error" className="mt-3">
+              {removal.error}
+            </Notice>
+          ) : null}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              disabled={!canPress(removal)}
+              onClick={() => dispatch({ type: 'cancelled' })}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="dangerSolid"
+              disabled={!canPress(removal)}
+              onClick={() => void remove()}
+            >
+              {confirmLabel(removal)}
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
       <StartTaskOutcome agentId={agentId} agentName={agentName} task={task} />
       {task.busy && !task.confirmMessage ? (
         <span role="status" className="text-xs text-gray-500 dark:text-gray-400">

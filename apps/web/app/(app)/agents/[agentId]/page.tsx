@@ -425,6 +425,7 @@ export default async function AgentOverviewPage({
               markdown={markdown}
               canStart={canStartByHand(agent.triggers.map((trigger) => trigger.draft.kind))}
               canShare={isOwner}
+              canDelete={isOwner}
             />
           </div>
           {message.reason ? (

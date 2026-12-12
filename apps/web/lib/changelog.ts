@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'added',
+        title: 'Delete a bot from its own page',
+        detail:
+          "A bot's page has Delete at the end of its ⋯ menu, for its owner. A dialog names the bot and asks before anything is deleted; its task history goes with it, and you land back on your bots.",
+      },
+      {
         kind: 'changed',
         title: "Stuck and queued tasks show on a bot's Tasks tab",
         detail:
