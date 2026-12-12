@@ -1,0 +1,105 @@
+import {
+  accountsOpenTo,
+  audienceLine,
+  ceilingAllowsChanges,
+  chooseAccount,
+  mayUse,
+  type AccountAccess,
+} from './rules';
+
+function account(patch: Partial<AccountAccess> & { id: string }): AccountAccess {
+  return {
+    product: 'jira',
+    connectorKey: null,
+    name: patch.id,
+    ceiling: 'read',
+    subjects: [],
+    groups: [],
+    provider: 'atlassian',
+    providerAccountId: 'svc',
+    ...patch,
+  };
+}
+
+const ada = { subject: 'ada', groups: ['Support'] };
+
+describe('who may use an organization account', () => {
+  it('is the people named and the members of the groups named', () => {
+    expect(mayUse(account({ id: 'a', subjects: ['ada'] }), ada)).toBe(true);
+    expect(mayUse(account({ id: 'a', groups: ['Support'] }), ada)).toBe(true);
+    expect(mayUse(account({ id: 'a', subjects: ['grace'], groups: ['Sales'] }), ada)).toBe(false);
+  });
+
+  it('is nobody when the admin has named nobody', () => {
+    expect(mayUse(account({ id: 'a' }), ada)).toBe(false);
+  });
+});
+
+describe('which account a person’s work goes through', () => {
+  const accounts = [
+    account({ id: 'writer', name: 'Service desk', ceiling: 'write', groups: ['Support'] }),
+    account({ id: 'reader', name: 'reporting', subjects: ['ada'] }),
+    account({ id: 'sales', name: 'A sales account', subjects: ['grace'] }),
+    account({ id: 'wiki', product: 'confluence', name: 'Wiki', subjects: ['ada'] }),
+  ];
+
+  it('is the first by name of those open to them, so it does not move between tasks', () => {
+    expect(chooseAccount(accounts, 'jira', ada)?.id).toBe('reader');
+    expect(accountsOpenTo(accounts, 'jira', ada).map((one) => one.id)).toEqual([
+      'reader',
+      'writer',
+    ]);
+  });
+
+  it('is the one a bot named, when that one is open to the person', () => {
+    expect(chooseAccount(accounts, 'jira', ada, ['writer'])?.id).toBe('writer');
+  });
+
+  it('is never one closed to the person, even when a bot names it', () => {
+    expect(chooseAccount(accounts, 'jira', ada, ['sales'])?.id).toBe('reader');
+    expect(chooseAccount(accounts, 'jira', { subject: 'linus', groups: [] }, ['writer'])).toBe(
+      null
+    );
+  });
+
+  it('is never one whose service account has not been signed in', () => {
+    const pending = [
+      account({ id: 'new', subjects: ['ada'], provider: null, providerAccountId: null }),
+    ];
+    expect(chooseAccount(pending, 'jira', ada)).toBe(null);
+  });
+
+  it('keeps to the product, and to the Salesforce org asked for', () => {
+    expect(chooseAccount(accounts, 'confluence', ada)?.id).toBe('wiki');
+    expect(chooseAccount(accounts, 'jsm', ada)).toBe(null);
+    const orgs = [
+      account({ id: 'uat', product: 'salesforce', connectorKey: 'uat', subjects: ['ada'] }),
+      account({ id: 'prod', product: 'salesforce', connectorKey: 'production', subjects: ['ada'] }),
+    ];
+    expect(chooseAccount(orgs, 'salesforce', ada, [], 'production')?.id).toBe('prod');
+  });
+});
+
+describe('the ceiling', () => {
+  it('lets changes through only on an account that may make them', () => {
+    expect(ceilingAllowsChanges('read')).toBe(false);
+    expect(ceilingAllowsChanges('write')).toBe(true);
+  });
+});
+
+describe('the line saying who an account is open to', () => {
+  const name = (subject: string) => subject.toUpperCase();
+
+  it('names people and groups, and says so when there is nobody', () => {
+    expect(audienceLine({ subjects: [], groups: [] }, name)).toBe('Nobody yet');
+    expect(audienceLine({ subjects: ['ada'], groups: ['Support'] }, name)).toBe(
+      'ADA, everyone in Support'
+    );
+  });
+
+  it('counts the rest past three', () => {
+    expect(audienceLine({ subjects: ['a', 'b', 'c'], groups: ['G'] }, name)).toBe(
+      'A, B and 2 more'
+    );
+  });
+});

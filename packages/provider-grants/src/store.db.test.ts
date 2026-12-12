@@ -131,7 +131,7 @@ describe('a provider grant with no owner', () => {
  */
 describe('a provider grant the organization holds', () => {
   useTestDataStore();
-  const account = `org:account:${randomUUID()}`;
+  const account = `org:accounts:${randomUUID()}`;
   const grant = {
     clientId: 'client-1',
     displayName: 'Service desk robot',

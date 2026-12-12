@@ -133,6 +133,15 @@ export type AuditAction =
   | 'organization-key.created'
   | 'organization-key.joined'
   | 'organization-key.left'
+  /**
+   * The organization's connector accounts (lib/organization-accounts): a
+   * service account added, signed in, changed (its ceiling, or who may
+   * use it) or taken away.
+   */
+  | 'organization-account.created'
+  | 'organization-account.connected'
+  | 'organization-account.changed'
+  | 'organization-account.removed'
   | 'sandbox.secret.created'
   | 'sandbox.secret.unlocked'
   | 'sandbox.secret.locked'

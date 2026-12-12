@@ -895,6 +895,23 @@ describeDb('worker-delegate', () => {
       });
       expect(committed.status).toBe(200);
 
+      // The same Salesforce user signed in as the organization's account
+      // would take Ada's own connection from her: refused, hers unchanged.
+      const taken = await op('grant/commit', {
+        provider: SALESFORCE,
+        handle: 'any',
+        subject: 'org:accounts',
+        accountId,
+        displayName: 'Ada Admin',
+        requestedScopes: [],
+        metadata: {},
+      });
+      expect(taken.status).toBe(409);
+      expect(errorType(taken.json)).toBe('ACCOUNT_TAKEN');
+      expect((await op('grant/describe', { provider: SALESFORCE, accountId })).json.subject).toBe(
+        owner
+      );
+
       const grant = { provider: SALESFORCE, accountId };
       const proxied = await proxy(grant, `https://${UAT}/services/data/v68.0/sobjects`);
       expect(proxied.status).toBe(200);

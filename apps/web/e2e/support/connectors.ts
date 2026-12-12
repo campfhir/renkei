@@ -136,17 +136,26 @@ export async function registerConnector(
 }
 
 /**
+ * Everyday Jira's app registered for the org, the way every spec writes
+ * it: what a person connects through, and what an organization account
+ * of Jira signs its service account in through.
+ */
+export async function registerJira(request: APIRequestContext): Promise<void> {
+  await registerConnector(request, 'atlassian', {
+    clientId: 'e2e-jira-client',
+    clientSecret: 'e2e-jira-secret',
+    scopes: `${DEFAULT_ATLASSIAN_SCOPES} write:board-scope:jira-software write:sprint:jira-software`,
+  });
+}
+
+/**
  * Everyday Jira registered for the org and connected for the page's
  * person, through the card's Connect link. Every spec registers it with
  * the same scopes — the defaults and the board writes a sprint card acts
  * with — since the registration is organization-wide and left on.
  */
 export async function connectJira(page: Page): Promise<void> {
-  await registerConnector(page.request, 'atlassian', {
-    clientId: 'e2e-jira-client',
-    clientSecret: 'e2e-jira-secret',
-    scopes: `${DEFAULT_ATLASSIAN_SCOPES} write:board-scope:jira-software write:sprint:jira-software`,
-  });
+  await registerJira(page.request);
   await addConnectors(page.request, ['jira']);
   await connectThrough(page, '/api/mcp/authorize');
 }

@@ -6,7 +6,7 @@ import { Kysely, sql } from 'kysely';
  *
  * Until now every connection to Jira, Confluence or Salesforce was one
  * person's own. An organization account is a row here plus a grant in
- * `provider_grants` held by `org:account:<id>` instead of a person, its
+ * `provider_grants` held by `org:accounts` instead of a person, its
  * tokens sealed under the organization's key (230). A product may have
  * several, so that one can read and another may change things:
  *
@@ -47,6 +47,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`DELETE FROM provider_grants WHERE subject LIKE 'org:account:%'`.execute(db);
+  await sql`DELETE FROM provider_grants WHERE subject = 'org:accounts'`.execute(db);
   await sql`DROP TABLE organization_accounts`.execute(db);
 }

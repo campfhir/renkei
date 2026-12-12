@@ -57,6 +57,7 @@ import {
   tokenEndpointFor,
   type ProviderSpec,
 } from './providers';
+import { getDataStore } from '@renkei/db';
 import { isRecord } from '@renkei/guards';
 import { isOrganizationSubject } from '@renkei/user-keys';
 import { getServer, serverIdOfProvider } from '@renkei/connector-mcp';
@@ -152,6 +153,8 @@ export type GrantError =
   | 'NEEDS_DELEGATION'
   /** An organization's account, and no admin's key is delegated to open the organization's key with. */
   | 'NEEDS_ADMIN'
+  /** The provider account is already connected as somebody else's, or as the organization's. */
+  | 'ACCOUNT_TAKEN'
   | 'GRANT_REVOKED'
   | 'REFRESH_FAILED'
   | 'NOT_CONFIGURED'
@@ -172,6 +175,8 @@ export function statusForGrantError(type: GrantError): number {
     case 'NO_GRANT':
     case 'NO_PENDING':
       return 404;
+    case 'ACCOUNT_TAKEN':
+      return 409;
     case 'too_large':
       return 413;
     case 'NEEDS_DELEGATION':
@@ -781,6 +786,32 @@ export class Grants {
     if (!provider || !handle || !subject || !accountId) return fail('bad_request');
     const spec = await resolveProviderSpec(this.encryptionKey, provider);
     if (!spec) return fail('unknown_provider');
+    // A grant is one row per provider account, so a sign-in replaces the
+    // row's owner. Between a person and the organization that would hand
+    // one's connection to the other: an admin who signs in as themself
+    // where the service account was meant would lose their own Jira to
+    // everybody, and a person signing in as the service account would
+    // take the organization's away. Refused both ways, before the tokens
+    // behind the handle are spent.
+    const existing = await getDataStore().providerGrants.find(provider, accountId);
+    if (
+      existing?.subject &&
+      isOrganizationSubject(existing.subject) !== isOrganizationSubject(subject)
+    ) {
+      this.logger.warn(
+        '{actor} signed in to {provider} as an account that is already connected {heldAs}; the sign-in was refused and the stored grant is unchanged',
+        {
+          component: COMPONENT,
+          ...pseudonym(subject),
+          provider,
+          accountId,
+          heldAs: isOrganizationSubject(existing.subject)
+            ? "as the organization's"
+            : 'as a person’s own',
+        }
+      );
+      return fail('ACCOUNT_TAKEN');
+    }
     const pending = this.takePending(handle, provider, true);
     if (!pending) return fail('NO_PENDING');
     const config = await providerConfig(spec, this.encryptionKey);

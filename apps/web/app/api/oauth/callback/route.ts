@@ -14,6 +14,8 @@
  * Zoom, GitHub, Bitbucket and OnBase tokens are opaque and record null —
  * unknown, honestly), so nothing here assumes granted equals requested.
  */
+import { PROVIDER_OF_PRODUCT, accountIdOfPending } from '@/lib/organization-accounts/accounts';
+import { ORGANIZATION_GRANT_SUBJECT, PRODUCT_LABELS } from '@/lib/organization-accounts/rules';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getAtlassianApp,
@@ -419,6 +421,18 @@ async function handleCallback(
     const stateExpiresAt = pendingSignIn.expiresAt;
     if (stateExpiresAt < new Date()) {
       return NextResponse.json({ error: 'State expired' }, { status: 400 });
+    }
+
+    // A service account's sign-in, started from the admin page: the same
+    // providers as a person's own connect, sealed for the organization.
+    const organizationAccountId = accountIdOfPending(pendingSignIn.connectorKey);
+    if (organizationAccountId) {
+      return handleOrganizationAccountCallback(
+        request,
+        pendingSignIn.subject,
+        code,
+        organizationAccountId
+      );
     }
 
     // Dispatch on the provider the authorize step recorded. Null predates
@@ -968,6 +982,147 @@ async function handleAtlassianJsmCallback(
   });
   invalidateToolCatalogCache(subject);
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
+}
+
+/**
+ * A service account signed in for one of the organization's accounts
+ * (lib/organization-accounts). The exchange and the site are a person's
+ * connect over again, on the product's own app; what differs is whose the
+ * grant is and who it names:
+ *
+ * - It is sealed for the organization (`ORGANIZATION_GRANT_SUBJECT`),
+ *   under the organization's key, never for the admin who sat through the
+ *   consent screen.
+ * - The Atlassian account is the one the CODE names, or the token's own
+ *   answer — never borrowed from the admin's grants, which is where a
+ *   person's connect looks when both are closed: that would file the
+ *   admin's own Jira as the service account.
+ * - The delegate refuses an Atlassian account already connected as a
+ *   person's own (ACCOUNT_TAKEN). That is an admin who was signed in to
+ *   Atlassian as themself; they are sent back to be told so.
+ */
+async function handleOrganizationAccountCallback(
+  request: NextRequest,
+  adminSubject: string,
+  code: string,
+  organizationAccountId: string
+): Promise<NextResponse> {
+  const actor = await whoIs(adminSubject);
+  const store = getDataStore();
+  const account = await store.organizationAccounts.get(organizationAccountId);
+  if (!account) {
+    logger.warn(
+      '{actor} finished a service account sign-in for an organization account that no longer exists; nothing was stored',
+      { component: 'auth/oauth', ...actor, accountId: organizationAccountId }
+    );
+    return NextResponse.json({ error: 'That account was removed' }, { status: 404 });
+  }
+  const label = `the organization's ${PRODUCT_LABELS[account.product]} account "${account.name}"`;
+  const provider = PROVIDER_OF_PRODUCT[account.product];
+
+  const originResult = await getOrigin(request);
+  if (!originResult.ok) return originFailed(label, actor, originResult.err);
+  const app =
+    account.product === 'jira'
+      ? await getAtlassianApp(originResult.val)
+      : account.product === 'jsm'
+        ? await getAtlassianJsmApp(originResult.val)
+        : account.product === 'confluence'
+          ? await getAtlassianConfluenceApp(originResult.val)
+          : null;
+  if (!app) {
+    return NextResponse.json(
+      { error: `${PRODUCT_LABELS[account.product]} connector not configured` },
+      { status: 503 }
+    );
+  }
+  const back = (problem?: string): NextResponse => {
+    const url = new URL('/admin/organization-accounts', originResult.val);
+    if (problem) url.searchParams.set('problem', problem);
+    return NextResponse.redirect(url);
+  };
+
+  const connect = await exchangeAtlassianCode(label, provider, code, app.redirectUri, actor);
+  if (connect instanceof NextResponse) return connect;
+  const { handle, pending, resources } = connect;
+
+  const cloudId =
+    resources[0]?.id ??
+    cloudIdFromCodeClaims(code) ??
+    (await priorCloudId([ATLASSIAN, ATLASSIAN_JSM, ATLASSIAN_CONFLUENCE]));
+  if (!cloudId) {
+    logger.error(
+      '{actor} signed in the service account of {label}, but no site could be resolved for the token; the grant was not stored',
+      { component: 'auth/oauth', ...actor, label, accountId: account.id }
+    );
+    return back('no-site');
+  }
+  const myself = await atlassianMyself(pending, cloudId, actor);
+  const serviceAccountId = subFromCodeClaims(code) ?? myself?.accountId ?? null;
+  if (!serviceAccountId) {
+    logger.warn(
+      '{actor} signed in the service account of {label}, but the token names no Atlassian account; the grant was not stored',
+      { component: 'auth/oauth', ...actor, label, accountId: account.id, cloudId }
+    );
+    return back('no-identity');
+  }
+  const displayName = myself?.displayName || serviceAccountId;
+
+  const stored = await delegateGrants().commit({
+    provider,
+    handle,
+    subject: ORGANIZATION_GRANT_SUBJECT,
+    accountId: serviceAccountId,
+    displayName,
+    clientId: app.clientId,
+    requestedScopes: app.scopes.split(' '),
+    metadata: { cloudId, siteUrl: resources[0]?.url ?? '' },
+  });
+  if (!stored.ok) {
+    if (stored.err.type === 'ACCOUNT_TAKEN') {
+      logger.warn(
+        '{actor} was signed in to Atlassian as "{atlassianUser}", which is already connected as a person’s own, when signing in the service account of {label}; nothing was stored and they were sent back to try as the service account',
+        {
+          component: 'auth/oauth',
+          ...actor,
+          label,
+          accountId: account.id,
+          atlassianUser: displayName,
+        }
+      );
+      return back('personal-account');
+    }
+    logger.error(
+      '{actor} signed in the service account of {label}, but the grant was not stored ({reason}); they were sent back to the accounts page: {error}',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        reason: stored.err.type,
+        error: stored.err.message ?? stored.err.type,
+      }
+    );
+    return back('not-stored');
+  }
+  await store.organizationAccounts.setGrant(account.id, provider, serviceAccountId);
+
+  logger.info('{actor} signed in the service account of {label} as "{atlassianUser}"', {
+    component: 'auth/oauth',
+    ...actor,
+    label,
+    accountId: account.id,
+    atlassianUser: displayName,
+    cloudId,
+  });
+  recordAuditEvent({
+    actorSubject: adminSubject,
+    action: 'organization-account.connected',
+    targetKind: 'organization account',
+    targetLabel: account.name,
+    details: { product: account.product, connectedAs: displayName },
+  });
+  return back();
 }
 
 /**

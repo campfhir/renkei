@@ -65,6 +65,13 @@ export function adminSections(): AdminSection[] {
           detail: 'Enable connectors and hold their app registrations and credentials.',
         },
         {
+          href: `${admin}/organization-accounts`,
+          icon: 'plug',
+          label: 'Organization accounts',
+          detail:
+            'Service accounts for bots whose owner has not connected a product: who can use each, and the most it can do.',
+        },
+        {
           href: `${admin}/file-shares`,
           icon: 'folder',
           label: 'File shares',

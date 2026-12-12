@@ -49,7 +49,7 @@ export const ORGANIZATION_ENVELOPE_PREFIX = 'oenc1:';
 
 /**
  * What stands where a person's subject would for something the
- * organization holds: a service account's grant is `org:account:<id>`.
+ * organization holds: every service account's grant is held by `org:accounts`.
  * No identity provider issues such a subject, and the sign-in callback
  * refuses one that claims to, so nobody can sign in as the organization.
  */

@@ -154,7 +154,11 @@ export type GrantOpError =
   | 'REFRESH_FAILED'
   | 'NOT_CONFIGURED'
   | 'EXCHANGE_FAILED'
-  | 'NO_PENDING';
+  | 'NO_PENDING'
+  /** An organization's account, and no admin's key is held to open it with. */
+  | 'NEEDS_ADMIN'
+  /** The provider account is already connected as somebody else's, or as the organization's. */
+  | 'ACCOUNT_TAKEN';
 
 const GRANT_OP_ERRORS: readonly GrantOpError[] = [
   'DELEGATE_UNCONFIGURED',
@@ -166,6 +170,8 @@ const GRANT_OP_ERRORS: readonly GrantOpError[] = [
   'REFRESH_FAILED',
   'NOT_CONFIGURED',
   'EXCHANGE_FAILED',
+  'NEEDS_ADMIN',
+  'ACCOUNT_TAKEN',
   'NO_PENDING',
 ];
 
