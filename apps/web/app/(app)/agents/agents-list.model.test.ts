@@ -83,7 +83,7 @@ describe('a card’s menu', () => {
 
   it('offers everything on the viewer’s own bot', () => {
     expect(labels({ enabled: true, shared: false, watchKinds: ['schedule'] })).toEqual([
-      'Start a task now',
+      'Check for work now',
       'Edit',
       'Turn off',
       'Delete',
@@ -114,7 +114,7 @@ describe('a card’s menu', () => {
 
   it('leaves Delete to the owner: a bot shared with you has none', () => {
     expect(labels({ enabled: true, shared: true, watchKinds: [] })).toEqual([
-      'Start a task now',
+      'Check for work now',
       'Edit',
       'Turn off',
     ]);

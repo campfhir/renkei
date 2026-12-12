@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Start a task now" on a bot's page: the way to see it work once without
+ * "Check for work now" on a bot's page: the way to see it work once without
  * waiting for what it watches ("does this thing actually work before 8am
  * tomorrow?"). The press itself is a row of the header's menu
  * (bot-actions.tsx), and a menu closes when pressed, so what the press led

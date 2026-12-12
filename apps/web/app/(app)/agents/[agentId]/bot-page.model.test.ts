@@ -124,7 +124,7 @@ describe('the Message button', () => {
   });
 });
 
-describe('Start a task now', () => {
+describe('Check for work now', () => {
   it('is offered for a bot that watches nothing, or has a schedule or another way in', () => {
     expect(canStartByHand([])).toBe(true);
     expect(canStartByHand(['schedule'])).toBe(true);

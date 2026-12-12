@@ -1,6 +1,6 @@
 /**
  * An agent run, end to end on the suite's app: the agent created through
- * the agent builder's own route (POST /api/agents), "Start a task now" pressed
+ * the agent builder's own route (POST /api/agents), "Check for work now" pressed
  * in its page's menu, and the run carried out by the agents worker the
  * suite's server runs in-process (lib/embedded-workers.ts) — claimed the moment the
  * button enqueued it, its one model call answered by the stand-in model
@@ -25,7 +25,7 @@ const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 // Adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-test('Start a task now runs the bot to the end, and its page shows the finished task @smoke', async ({
+test('Check for work now runs the bot to the end, and its page shows the finished task @smoke', async ({
   page,
   person: _person,
 }, testInfo) => {
@@ -50,8 +50,32 @@ test('Start a task now runs the bot to the end, and its page shows the finished 
     await expect(page.getByRole('heading', { name: `Stub runner ${tag}` })).toBeVisible();
     await hydrated(page);
     await page.getByRole('button', { name: /^More for / }).click();
-    await page.getByRole('menuitem', { name: 'Start a task now' }).click();
-    await page.getByRole('link', { name: 'Task started — open it' }).click();
+    await page.getByRole('menuitem', { name: 'Check for work now' }).click();
+    // What the press led to sits under the buttons: on a phone it does not
+    // push the menu's button away from Message.
+    const started = page.getByRole('link', { name: 'Task started — open it' });
+    await expect(started).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const messageBox = await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Message' })
+      .boundingBox();
+    const moreBox = await page.getByRole('button', { name: /^More for / }).boundingBox();
+    const startedBox = await started.boundingBox();
+    if (!messageBox || !moreBox || !startedBox)
+      throw new Error('the header’s buttons are not drawn');
+    expect(moreBox.x - (messageBox.x + messageBox.width)).toBeLessThan(16);
+    expect(startedBox.y).toBeGreaterThanOrEqual(moreBox.y + moreBox.height);
+    await reviewShot(page, {
+      path: path.join(
+        'test-results',
+        'screens',
+        testInfo.project.name,
+        'agent-run-00-started-phone.png'
+      ),
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await started.click();
     await expect(page).toHaveURL(new RegExp(`/agents/${agentId}/runs/[0-9a-f-]+$`));
 
     // The run page follows the run live; reload until it is no longer in flight.

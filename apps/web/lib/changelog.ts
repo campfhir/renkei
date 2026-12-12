@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'changed',
+        title: '“Start a task now” is “Check for work now”',
+        detail:
+          "The row in a bot's ⋯ menu that has it work without waiting for what it watches now reads Check for work now. On a phone, the line that says a task started sits under the buttons instead of pushing the ⋯ button away from Message. Saving a bot's job right after changing what it watches no longer drops the change.",
+      },
+      {
         kind: 'added',
         title: 'Delete a bot from its own page',
         detail:

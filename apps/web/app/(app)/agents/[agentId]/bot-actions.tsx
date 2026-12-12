@@ -2,12 +2,13 @@
 
 /**
  * The "more" menu at the end of a bot's header, after Message and Edit:
- * the things done to a bot now and then. Start a task now (the bot's old
+ * the things done to a bot now and then. Check for work now (the bot's old
  * Run now), Share for its owner, Copy as Markdown, and, last and in red,
  * Delete for its owner.
  *
  * A row that leads somewhere closes the menu, and what it led to is drawn
- * beside the button, not in the menu: the link to the task that started.
+ * under the buttons on a line of its own, not in the menu: the link to the
+ * task that started.
  * Share goes to the bot's Team tab. Copy stays open so its row can say "Copied".
  * Delete asks in a dialog before anything is deleted (delete-bot.model.ts);
  * a bot that was deleted leaves the person on their list of bots.
@@ -79,7 +80,7 @@ export default function BotActions({
   const menuAnchor = useCoachAnchor('agent-run-now');
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <>
       <div ref={root} className="relative">
         <button
           type="button"
@@ -102,7 +103,7 @@ export default function BotActions({
             {canStart ? (
               <MenuItem
                 disabled={task.busy}
-                title="Start a task now, without waiting for what it watches."
+                title="Have it look for work now, without waiting for what it watches."
                 onClick={() => {
                   close();
                   void task.start();
@@ -110,7 +111,7 @@ export default function BotActions({
                 className="whitespace-nowrap text-sm"
               >
                 <Icon path={ICONS.play} className="h-4 w-4 text-gray-400" />
-                Start a task now
+                Check for work now
               </MenuItem>
             ) : null}
             {canShare ? (
@@ -172,12 +173,15 @@ export default function BotActions({
           </div>
         </Modal>
       ) : null}
-      <StartTaskOutcome agentId={agentId} agentName={agentName} task={task} />
-      {task.busy && !task.confirmMessage ? (
-        <span role="status" className="text-xs text-gray-500 dark:text-gray-400">
-          Starting…
-        </span>
-      ) : null}
-    </div>
+      {/* Under the buttons, on a line of its own, so it never pushes them apart. */}
+      <div className="flex basis-full flex-col gap-1 empty:hidden sm:items-end">
+        <StartTaskOutcome agentId={agentId} agentName={agentName} task={task} />
+        {task.busy && !task.confirmMessage && !task.startedRunId ? (
+          <span role="status" className="text-xs text-gray-500 dark:text-gray-400">
+            Starting…
+          </span>
+        ) : null}
+      </div>
+    </>
   );
 }

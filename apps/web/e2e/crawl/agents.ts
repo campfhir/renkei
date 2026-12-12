@@ -6,7 +6,7 @@ import { agentOf, field, send, type CrawlPage, type CrawlStage } from './types';
 /**
  * The agent pages: one agent of the crawl's person, made through the
  * builder's route, and — for the pages that show runs — one run of it,
- * started the way "Start a task now" starts one and carried out by the agents
+ * started the way "Check for work now" starts one and carried out by the agents
  * worker the suite's server runs in-process, on the stand-in model (staged
  * on the roster, tagged, and removed again afterwards).
  */

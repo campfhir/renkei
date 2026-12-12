@@ -9,7 +9,7 @@
  * edit, turn on or off, delete.
  *
  * The rules:
- * - "Start a task now" is not offered on a bot whose only watches are
+ * - "Check for work now" is not offered on a bot whose only watches are
  *   events: starting one without its event leaves every detail the event
  *   would have brought unfilled, which is a confusing failure, not a test.
  * - A bot that is off cannot be messaged; the button stays, greyed, and
@@ -123,7 +123,7 @@ export function canStartTask(watchKinds: readonly string[]): boolean {
 export function menuEntries(bot: CardBot): MenuEntry[] {
   if (bot.askOnly) return [];
   const entries: (MenuEntry | null)[] = [
-    canStartTask(bot.watchKinds) ? { action: 'start', label: 'Start a task now' } : null,
+    canStartTask(bot.watchKinds) ? { action: 'start', label: 'Check for work now' } : null,
     { action: 'edit', label: 'Edit' },
     { action: 'toggle', label: bot.enabled ? 'Turn off' : 'Turn on' },
     bot.shared ? null : { action: 'delete', label: 'Delete' },

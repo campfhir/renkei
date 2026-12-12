@@ -398,7 +398,7 @@ export default async function AgentOverviewPage({
           </div>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <div className="flex items-start gap-2 text-sm">
+          <div className="flex flex-wrap items-start gap-2 text-sm sm:justify-end">
             {message.href ? (
               <Link
                 href={message.href}

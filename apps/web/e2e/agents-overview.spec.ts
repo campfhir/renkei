@@ -95,7 +95,7 @@ test('the bots page shows who is waiting for you and who is working, and opens t
     await hydrated(page);
     await idleCard.getByRole('button', { name: `More for ${idle}` }).click();
     const menu = idleCard.getByRole('menu');
-    await expect(menu.getByRole('menuitem', { name: 'Start a task now' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Check for work now' })).toBeVisible();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === 'PUT' &&

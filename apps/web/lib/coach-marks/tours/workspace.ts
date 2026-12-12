@@ -112,10 +112,10 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
       },
       {
         id: 'run-now',
-        title: 'Start a task by hand',
+        title: 'Have it check for work',
         target: 'agent-run-now',
         placement: 'bottom',
-        body: 'This menu holds Start a task now, for when you do not want to wait for what the bot watches. The task shows up under Tasks as it happens.',
+        body: 'This menu holds Check for work now, for when you do not want to wait for what the bot watches. The task shows up under Tasks as it happens.',
       },
       {
         id: 'runs',

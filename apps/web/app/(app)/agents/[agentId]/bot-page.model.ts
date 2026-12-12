@@ -141,7 +141,7 @@ export function messageButton(
 }
 
 /**
- * Whether "Start a task now" is offered. A bot that only ever starts from
+ * Whether "Check for work now" is offered. A bot that only ever starts from
  * something it watches expects what arrived, and started by hand it has
  * none of it: a confusing failure rather than a try-out, so the menu
  * leaves it out there.
