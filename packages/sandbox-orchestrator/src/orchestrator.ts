@@ -414,8 +414,7 @@ export class Orchestrator {
    * a code space's serves the space's checkout, from the start.
    */
   static servedBy(row: SandboxRecord): string[] {
-    const own =
-      row.kind === 'user' || row.routeKey.startsWith('code-space:') ? [row.routeKey] : [];
+    const own = row.kind === 'user' || row.routeKey.startsWith('code-space:') ? [row.routeKey] : [];
     return [...new Set([...own, ...row.subjects])];
   }
 
