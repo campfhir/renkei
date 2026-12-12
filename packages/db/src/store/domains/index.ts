@@ -83,6 +83,7 @@ import { oauthTokens } from './oauth-tokens';
 import { phiAccess } from './phi-access';
 import { mailBulkJobs } from './mail-bulk-jobs';
 import { webexSentMessages } from './webex-sent-messages';
+import { organizationAccounts } from './organization-accounts';
 import { webexDirtyWindows } from './webex-dirty-windows';
 import { toolSurface } from './tool-surface';
 import { contentWatches } from './content-watches';
@@ -187,6 +188,7 @@ export const DOMAINS = {
   phiAccess,
   mailBulkJobs,
   webexSentMessages,
+  organizationAccounts,
   toolSurface,
   contentWatches,
   sandboxFiles,

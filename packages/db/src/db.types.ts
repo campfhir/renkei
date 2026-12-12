@@ -1521,6 +1521,21 @@ export interface PrSubscriptions {
   watch_reviews: Generated<boolean>;
 }
 
+export interface OrganizationAccounts {
+  ceiling: Generated<string>;
+  connector_key: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  id: Generated<string>;
+  idp_groups: Generated<string[]>;
+  name: string;
+  product: string;
+  provider: string | null;
+  provider_account_id: string | null;
+  subjects: Generated<string[]>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PendingOidcSignin {
   code_verifier: string | null;
   connector_key: string | null;
@@ -2168,6 +2183,7 @@ export interface DB {
   oauth_refresh_tokens: OauthRefreshTokens;
   oidc_role_mappings: OidcRoleMappings;
   operator_sessions: OperatorSessions;
+  organization_accounts: OrganizationAccounts;
   pending_oidc_signin: PendingOidcSignin;
   platform_audit_log: PlatformAuditLog;
   platform_settings: PlatformSettings;
