@@ -5,11 +5,11 @@
  * question). Either puts a card wherever the person meets the bot: in the
  * chat that asked it, on its task's row and on the task's page.
  *
- * The card leads with a summary, not the calls: the bot's own headline for
- * what it wants to do, then one line per change saying what it is and who
- * or what it is about ("Send mail · to grace@example.com · “Vendor
- * call”"). The arguments laid out in full sit behind Details, for the
- * person whose decision it is.
+ * The card leads with a summary, not the calls, and the summary is the
+ * bot's own: its headline for what it wants to do, then the line it wrote
+ * for each change when it prepared it ("Tell Grace the call moved to
+ * Thursday"). What it will actually call, tool by tool with the arguments
+ * it gave, sits behind Details, for the person whose decision it is.
  *
  * Whose decision it is rides on the ask: theirs (`cardId` is set and the
  * card has its buttons) or someone else's (`cardId` is null, and the card
@@ -26,14 +26,6 @@ import {
   type ProposedCallView,
 } from '@/app/(app)/cards.model';
 
-/** One change the bot wants to make, as a line of the summary. */
-export interface AskLine {
-  /** What it would do: "Send mail", "Create issue". */
-  label: string;
-  /** Who or what it is about; null when the call's arguments do not say. */
-  about: string | null;
-}
-
 export type PendingAsk =
   | {
       kind: 'approval';
@@ -43,8 +35,9 @@ export type PendingAsk =
       decider: string;
       /** The bot's own words for what the changes do and why. */
       headline: string;
-      lines: AskLine[];
-      /** Each change in full; only for the person who decides. */
+      /** The bot's own line for each change, in the order they would run. */
+      lines: string[];
+      /** Each change as the call it is, with its arguments; only for the person who decides. */
       details: ProposedAction[];
     }
   | {
@@ -87,6 +80,17 @@ export function aboutOf(call: ProposedCallView): string | null {
 }
 
 /**
+ * The line a change gets on the card: what the bot wrote for it. A change
+ * staged with no words of the bot's (a card from before it had to write
+ * them) is named by its tool and what it is about instead.
+ */
+function lineOf(action: ProposedAction): string {
+  if (action.reason.trim()) return action.reason.trim();
+  const about = aboutOf(action.call);
+  return about ? `${action.label} · ${about}` : action.label;
+}
+
+/**
  * A pause card as the ask a person reads. `mine` is whether the viewer
  * decides it; when they do not, the changes in full and the form are left
  * off: they are for the person who answers.
@@ -108,7 +112,7 @@ export function pendingAskOf(card: PauseCard, mine: boolean, decider: string): P
     cardId: mine ? card.id : null,
     decider: mine ? 'you' : decider,
     headline: card.summary,
-    lines: actions.map((action) => ({ label: action.label, about: aboutOf(action.call) })),
+    lines: actions.map(lineOf),
     details: mine ? actions : [],
   };
 }

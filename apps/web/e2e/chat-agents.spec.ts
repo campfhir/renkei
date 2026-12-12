@@ -405,11 +405,13 @@ test('a bot that needs a go-ahead asks in the thread, and Approve there lets it 
     const ask = card.getByRole('region', { name: 'Needs your OK' });
     await expect(ask).toBeVisible({ timeout: 60_000 });
     await expect(ask).toContainText('Reply on the VPN ticket.');
-    await expect(ask.getByRole('list', { name: 'What it will do' })).toContainText(`OPS-7 ${tag}`);
-    // The change in full is one press away, laid out, not as a call.
+    await expect(ask.getByRole('list', { name: 'What it will do' })).toContainText(
+      'OPS-7 has no reply yet.'
+    );
+    // What it will call, with the arguments it gave, is one press away.
     await ask.getByRole('button', { name: 'Details' }).click();
-    const details = page.getByRole('dialog', { name: 'What it will do' });
-    await expect(details).toContainText('OPS-7 has no reply yet.');
+    const details = page.getByRole('dialog', { name: 'Details' });
+    await expect(details).toContainText(`OPS-7 ${tag}`);
     await reviewShot(page, { path: shot(testInfo.project.name, 'chat-agents-05-approval.png') });
     await page.keyboard.press('Escape');
     await expect(details).toHaveCount(0);

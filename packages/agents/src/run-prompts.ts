@@ -193,7 +193,7 @@ export function buildStageActionsDef(stageable: readonly StageableToolInfo[]): P
     description:
       'Propose changes — the only way you can create, update, send or delete anything. You ' +
       'cannot call these tools yourself: list the actions here, in the order they should run, ' +
-      'each with its args and the reason it is needed. The batch is accepted (by the owner, or ' +
+      'each with its args and a line saying what it does and why. The batch is accepted (by the owner, or ' +
       'automatically if they allow it) and run for you by a separate process, in order, ' +
       'stopping at the first failure; this call then returns each action’s outcome. Your ' +
       'clock is stopped while you wait. Put everything that belongs together into ONE batch ' +
@@ -219,7 +219,14 @@ export function buildStageActionsDef(stageable: readonly StageableToolInfo[]): P
                 ...(stageable.length > 0 ? { enum: stageable.map((tool) => tool.name) } : {}),
               },
               args: { type: 'object', description: "The tool's arguments, per its schema above." },
-              reason: { type: 'string', description: 'Why this action is part of the plan.' },
+              reason: {
+                type: 'string',
+                description:
+                  'One plain sentence to the person approving: what this action does and why ' +
+                  '("Tell Grace the call moved to Thursday, since she has not seen the invite"). ' +
+                  'It is the line they read for this action on the approval card, so name the ' +
+                  'people and things by what they are called, never the tool or its arguments.',
+              },
             },
             required: ['tool', 'args', 'reason'],
           },

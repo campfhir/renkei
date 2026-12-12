@@ -159,7 +159,7 @@ describe('a bot’s card in the thread', () => {
       cardId: 'card-1',
       decider: 'you',
       headline: 'Send the follow-up',
-      lines: [{ label: 'Send mail', about: 'to grace@example.com' }],
+      lines: ['Tell Grace the call moved to Thursday.'],
       details: [],
     };
     const state = fold([

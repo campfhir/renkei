@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: "Stuck and queued tasks show on a bot's Tasks tab",
         detail:
-          "A bot's Tasks tab now says when tasks have been stuck for over two hours, with the button that halts them, and shows its queue: what is up next, how many wait behind it, and what the queue gave up on. Both used to be only on the page of everything it has looked at. On an approval card, Details is now a link in the card's top corner that opens the changes in a dialog.",
+          "A bot's Tasks tab now says when tasks have been stuck for over two hours, with the button that halts them, and shows its queue: what is up next, how many wait behind it, and what the queue gave up on. Both used to be only on the page of everything it has looked at. On an approval card, Details is now a link in the card's top corner that opens the calls it will make, with their arguments, in a dialog.",
       },
       {
         kind: 'changed',
@@ -64,7 +64,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'A bot asks for your OK in the chat',
         detail:
-          "When a bot you asked in a chat needs a go-ahead or an answer, the card is in the thread: what it wants to do in a line or two, with Approve and Decline there. Details, in the card's corner, opens each change laid out in full. When the decision is someone else's, the card says who it is waiting for.",
+          "When a bot you asked in a chat needs a go-ahead or an answer, the card is in the thread: what it wants to do, in the bot's own words with a line for each change, and Approve and Decline there. Details, in the card's corner, opens the calls it will make with their arguments. When the decision is someone else's, the card says who it is waiting for.",
       },
       {
         kind: 'added',

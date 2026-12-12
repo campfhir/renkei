@@ -7,8 +7,8 @@
  * and on the task's page, so nobody is sent somewhere else to decide.
  *
  * The card says whose move it is, then what is asked: the bot's headline
- * and a line per change. Details, in the card's top corner, opens a dialog
- * with each change laid out in full. The
+ * and the line it wrote for each change. Details, in the card's top corner,
+ * opens a dialog with the calls themselves and their arguments. The
  * person whose decision it is gets Approve and Decline (or the question's
  * form) right on it; anyone else sees the same summary and who it is
  * waiting for, with nothing to press.
@@ -83,11 +83,8 @@ export default function PendingAskCard({
                 <span aria-hidden="true" className="text-gray-400">
                   •
                 </span>
-                <span className="min-w-0 break-words">
-                  <span className="font-medium text-gray-900 dark:text-gray-100">{line.label}</span>
-                  {line.about ? (
-                    <span className="text-gray-600 dark:text-gray-400"> · {line.about}</span>
-                  ) : null}
+                <span className="min-w-0 whitespace-pre-wrap break-words text-gray-900 dark:text-gray-100">
+                  {line}
                 </span>
               </li>
             ))}
@@ -112,8 +109,8 @@ export default function PendingAskCard({
       </div>
       {detailsOpen && ask.kind === 'approval' ? (
         <Modal
-          title="What it will do"
-          subtitle={ask.headline}
+          title="Details"
+          subtitle="What it will call, with the arguments it gave."
           size="lg"
           onClose={() => setDetailsOpen(false)}
         >
@@ -124,11 +121,6 @@ export default function PendingAskCard({
                 className="rounded-md border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900"
               >
                 <p className="font-medium">{action.label}</p>
-                {action.reason ? (
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-gray-400">
-                    {action.reason}
-                  </p>
-                ) : null}
                 <ProposedCall call={action.call} />
               </li>
             ))}

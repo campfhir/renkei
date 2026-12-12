@@ -42,12 +42,33 @@ describe('an approval, as the person who decides it reads it', () => {
     expect(ask ? askHeading(ask) : null).toBe('Needs your OK');
   });
 
-  it('gives one line per change: what it is, and who or what it is about', () => {
+  it('gives one line per change, in the bot’s own words', () => {
     expect(ask && ask.kind === 'approval' ? ask.lines : []).toEqual([
-      { label: 'Send mail', about: 'to grace@example.com, ada@example.com · “Vendor call”' },
-      { label: 'Create issue', about: '“Confirm the start date” · OPS · Task' },
-      // Its arguments name nothing a person would call it by.
-      { label: expect.any(String), about: null },
+      'The follow-up you asked for.',
+      'Nobody owns the start date yet.',
+      'Keep a note.',
+    ]);
+  });
+
+  it('names a change the bot wrote nothing for by its tool and what it is about', () => {
+    const silent = pendingAskOf(
+      {
+        ...approval,
+        suggestedAction: {
+          actions: [
+            {
+              tool: 'jira_create_issue',
+              args: { projectKey: 'OPS', issueType: 'Task', summary: 'Confirm the start date' },
+              reason: '',
+            },
+          ],
+        },
+      },
+      true,
+      'Ada Lovelace'
+    );
+    expect(silent && silent.kind === 'approval' ? silent.lines : []).toEqual([
+      'Create issue · “Confirm the start date” · OPS · Task',
     ]);
   });
 

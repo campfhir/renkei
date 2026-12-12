@@ -29,7 +29,7 @@ const approval: PendingAsk = {
   cardId: 'card-1',
   decider: 'you',
   headline: 'Send the follow-up to Grace',
-  lines: [{ label: 'Send mail', about: 'to grace@example.com' }],
+  lines: ['Tell Grace the call moved to Thursday.'],
   details: [],
 };
 
