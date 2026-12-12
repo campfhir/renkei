@@ -69,12 +69,18 @@ export interface OAuthConsentStore {
   registerClient(client: NewOAuthClient): Promise<void>;
   /** The client's secret digest, or null when no such client is registered. */
   getClientCredentials(clientId: string): Promise<OAuthClientCredentialRecord | null>;
-  /** A minted code, expired or not, or null. */
+  /** A minted code, expired or spent or not, or null. */
   getAuthorizationCode(code: string): Promise<AuthorizationCodeRecord | null>;
-  /** Spend a code; returns how many rows went (0 or 1). */
+  /** Burn a code that was refused; returns how many rows went (0 or 1). */
   deleteAuthorizationCode(code: string): Promise<number>;
-  /** Spend a code and return it, in one statement: of two callers, one gets it and the other null. */
-  takeAuthorizationCode(code: string): Promise<AuthorizationCodeRecord | null>;
+  /**
+   * Spend a code and return it, in one statement: it is marked used at
+   * `now` and kept, and of two callers one gets it and the other null (as
+   * does any caller after the first).
+   */
+  takeAuthorizationCode(code: string, now: Date): Promise<AuthorizationCodeRecord | null>;
+  /** Mark a code as presented again after it was spent; returns whether it exists. */
+  markAuthorizationCodeReplayed(code: string, now: Date): Promise<boolean>;
 }
 
 /** A client's stored secret digest, for the token endpoint to check a presented secret against. */
@@ -95,4 +101,8 @@ export interface AuthorizationCodeRecord {
   codeChallengeMethod: string | null;
   roles: string[];
   expiresAt: Date;
+  /** When a token request spent it; null while it may still be exchanged. */
+  usedAt: Date | null;
+  /** When it was presented again after it was spent. */
+  replayedAt: Date | null;
 }

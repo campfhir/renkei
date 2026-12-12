@@ -199,6 +199,9 @@ async function redeemCode(
       );
     }
 
+    // Spent already: whoever presents it now is the second party to hold it.
+    if (authCode.usedAt) return refuseReplay(code, client_id, authCode.subject);
+
     if (new Date() > authCode.expiresAt) {
       await getDataStore().oauthConsents.deleteAuthorizationCode(code);
       return NextResponse.json(
@@ -246,23 +249,11 @@ async function redeemCode(
       );
     }
 
-    // Spend the code before anything is issued: the delete is one statement,
-    // so of two concurrent redemptions only one gets the row back. The loser
-    // is a replay; whatever the winner was just given is revoked, since the
-    // code has been presented by more than one party.
-    const spent = await getDataStore().oauthConsents.takeAuthorizationCode(code);
-    if (!spent) {
-      await getDataStore().oauthTokens.revokeClientTokens(client_id, authCode.subject);
-      logger.warn('Authorization code replayed; tokens of client {clientId} revoked for subject', {
-        component: 'auth/oauth-token',
-        clientId: client_id,
-        subject: authCode.subject,
-      });
-      return NextResponse.json(
-        { error: 'invalid_grant', error_description: 'Authorization code already used' },
-        { status: 400 }
-      );
-    }
+    // Spend the code before anything is issued: marking it used is one
+    // statement, so of two concurrent redemptions only one gets the row
+    // back. The loser is a replay (refuseReplay, below).
+    const spent = await getDataStore().oauthConsents.takeAuthorizationCode(code, new Date());
+    if (!spent) return refuseReplay(code, client_id, authCode.subject);
 
     // Generate tokens
     const accessToken = generateSecret(32);
@@ -300,6 +291,12 @@ async function redeemCode(
       ttlSeconds: tokenExpiresIn,
     });
 
+    // A replay that marked the code while these tokens were being written
+    // may have revoked before they existed; it marks before it revokes, so
+    // looking now catches every order of the two.
+    const after = await getDataStore().oauthConsents.getAuthorizationCode(code);
+    if (after?.replayedAt) return refuseReplay(code, client_id, authCode.subject);
+
     return NextResponse.json({
       access_token: accessToken,
       token_type: 'Bearer',
@@ -318,6 +315,34 @@ async function redeemCode(
     );
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
+}
+
+/**
+ * A code presented after it was spent has more than one holder: it is
+ * marked replayed, then every token the client holds for the person is
+ * revoked, those issued from this code included (RFC 6749 §4.1.2). The
+ * mark comes first, so a redemption still writing its tokens finds it
+ * once they exist and revokes them itself.
+ */
+async function refuseReplay(
+  code: string,
+  client_id: string,
+  subject: string
+): Promise<NextResponse> {
+  await getDataStore().oauthConsents.markAuthorizationCodeReplayed(code, new Date());
+  await getDataStore().oauthTokens.revokeClientTokens(client_id, subject);
+  logger.warn(
+    "an authorization code for OAuth client {client_id} was presented after it had been spent; {actor}'s tokens for that client were revoked and the request refused",
+    {
+      component: 'auth/oauth-token',
+      ...(await whoIs(subject)),
+      client_id,
+    }
+  );
+  return NextResponse.json(
+    { error: 'invalid_grant', error_description: 'Authorization code already used' },
+    { status: 400 }
+  );
 }
 
 async function exchangeRefreshToken(

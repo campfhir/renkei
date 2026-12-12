@@ -43,7 +43,12 @@ export function memoryOAuthConsents(tables: MemoryTables): OAuthConsentStore {
       return row ? requestFromRow(row) : null;
     },
     async insertAuthorizationCode(code) {
-      tables.insert('oauth_authorization_codes', { ...codeValues(code), created_at: new Date() });
+      tables.insert('oauth_authorization_codes', {
+        ...codeValues(code),
+        created_at: new Date(),
+        used_at: null,
+        replayed_at: null,
+      });
     },
     async registerClient(client) {
       const now = new Date();
@@ -60,9 +65,22 @@ export function memoryOAuthConsents(tables: MemoryTables): OAuthConsentStore {
     async deleteAuthorizationCode(code) {
       return tables.delete('oauth_authorization_codes', (r) => r.code === code).length;
     },
-    async takeAuthorizationCode(code) {
-      const [row] = tables.delete('oauth_authorization_codes', (r) => r.code === code);
+    async takeAuthorizationCode(code, now) {
+      const [row] = tables.update(
+        'oauth_authorization_codes',
+        (r) => r.code === code && r.used_at == null,
+        () => ({ used_at: now })
+      );
       return row ? authorizationCodeFromRow(row) : null;
+    },
+    async markAuthorizationCodeReplayed(code, now) {
+      return (
+        tables.update(
+          'oauth_authorization_codes',
+          (r) => r.code === code,
+          () => ({ replayed_at: now })
+        ).length > 0
+      );
     },
   };
 }

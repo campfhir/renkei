@@ -228,7 +228,7 @@ export const oauthConsentScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'oauthConsents.takeAuthorizationCode',
-    name: 'returned once; a second take finds nothing, other codes kept',
+    name: 'returned once and kept, marked used; a second take finds nothing, other codes kept',
     fixture: {
       ...fixture,
       oauth_authorization_codes: ['c1', 'c2'].map((code) => ({
@@ -244,11 +244,37 @@ export const oauthConsentScenarios: Scenario<DataStore>[] = [
       })),
     },
     run: async (store) => [
-      await store.oauthConsents.takeAuthorizationCode('c1'),
-      await store.oauthConsents.takeAuthorizationCode('c1'),
-      await store.oauthConsents.takeAuthorizationCode('nope'),
+      await store.oauthConsents.takeAuthorizationCode('c1', at(1)),
+      await store.oauthConsents.takeAuthorizationCode('c1', at(2)),
+      await store.oauthConsents.takeAuthorizationCode('nope', at(1)),
       await store.oauthConsents.getAuthorizationCode('c1'),
-      (await store.oauthConsents.getAuthorizationCode('c2'))?.code ?? null,
+      await store.oauthConsents.getAuthorizationCode('c2'),
+    ],
+  },
+  {
+    method: 'oauthConsents.markAuthorizationCodeReplayed',
+    name: 'stamps a spent code; an unknown code is false',
+    fixture: {
+      ...fixture,
+      oauth_authorization_codes: [
+        {
+          code: 'c1',
+          client_id: 'cli-a',
+          subject: 'ann',
+          scope: 'openid',
+          redirect_uri: 'http://127.0.0.1:3000/cb',
+          code_challenge: 'x',
+          code_challenge_method: 'S256',
+          roles: ['renkei-user'],
+          expires_at: at(5),
+          used_at: at(1),
+        },
+      ],
+    },
+    run: async (store) => [
+      await store.oauthConsents.markAuthorizationCodeReplayed('c1', at(2)),
+      await store.oauthConsents.markAuthorizationCodeReplayed('nope', at(2)),
+      await store.oauthConsents.getAuthorizationCode('c1'),
     ],
   },
 ];

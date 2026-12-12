@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-12',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'A reused MCP sign-in code revokes its tokens',
+        detail:
+          "When an MCP client's authorization code is presented a second time, the tokens issued from it are now revoked however the two requests arrive, including when the second comes after the first has finished. Before, a late or overlapping reuse could leave the first client's tokens working.",
+      },
+    ],
+  },
+  {
     date: '2026-12-11',
     entries: [
       {

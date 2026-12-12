@@ -83,13 +83,23 @@ export function postgresOAuthConsents(db: () => Kysely<DB>): OAuthConsentStore {
         .executeTakeFirst();
       return Number(result.numDeletedRows ?? 0);
     },
-    async takeAuthorizationCode(code) {
+    async takeAuthorizationCode(code, now) {
       const row = await db()
-        .deleteFrom('oauth_authorization_codes')
+        .updateTable('oauth_authorization_codes')
+        .set({ used_at: now })
         .where('code', '=', code)
+        .where('used_at', 'is', null)
         .returningAll()
         .executeTakeFirst();
       return row ? authorizationCodeFromRow(row) : null;
+    },
+    async markAuthorizationCodeReplayed(code, now) {
+      const result = await db()
+        .updateTable('oauth_authorization_codes')
+        .set({ replayed_at: now })
+        .where('code', '=', code)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0) > 0;
     },
   };
 }
