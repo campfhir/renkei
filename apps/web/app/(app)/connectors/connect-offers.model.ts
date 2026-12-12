@@ -114,6 +114,15 @@ export function starterOffers(items: readonly CatalogItem[]): StarterOffer[] {
   return offers;
 }
 
+/**
+ * The starter a search result for a row leads to, when the row is not on
+ * the page yet: the first one whose Connect would put it there. Null when
+ * no starter does, and the list below is searched instead.
+ */
+export function starterForRow(starters: readonly StarterOffer[], row: string): StarterOffer | null {
+  return starters.find((starter) => starter.row === row) ?? null;
+}
+
 /** Everything else on offer, in the catalog's order: not a starter's, not on the page. */
 export function moreOffers(items: readonly CatalogItem[]): CatalogItem[] {
   const starters = new Set(starterOffers(items).flatMap((offer) => offer.add));

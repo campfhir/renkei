@@ -13,6 +13,7 @@ import {
   listedOffers,
   moreOffers,
   offersReducer,
+  starterForRow,
   starterOffers,
   type CatalogItem,
   type OffersAction,
@@ -93,6 +94,17 @@ describe('the three most people start with', () => {
   it('what the organization does not offer this person is not a starter', () => {
     expect(starterOffers([ZOOM, GITHUB])).toEqual([]);
     expect(starterOffers([JSM]).map((offer) => offer.add)).toEqual([['jsm']]);
+  });
+});
+
+describe('a search result for a connector not on the page', () => {
+  it('leads to the starter that would connect it', () => {
+    expect(starterForRow(starterOffers(EVERYTHING), 'microsoft')?.id).toBe('outlook');
+  });
+
+  it('leads to no starter when none would, so the list is searched', () => {
+    expect(starterForRow(starterOffers(EVERYTHING), 'zoom')).toBeNull();
+    expect(starterForRow(starterOffers([ZOOM]), 'microsoft')).toBeNull();
   });
 });
 

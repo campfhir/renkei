@@ -29,15 +29,17 @@ import {
   listedOffers,
   moreOffers,
   offersReducer,
+  starterForRow,
   starterOffers,
   type CatalogItem,
 } from './connect-offers.model';
 
 /** The search the address carries, when a top-bar result led here for a connector not on the page. */
-function findInAddress(): string | null {
+function findInAddress(): { find: string; row: string } | null {
   const find = new URLSearchParams(window.location.search).get('find');
-  const row = window.location.hash.slice(1);
-  return find && row && !document.getElementById(row) ? find : null;
+  const anchor = window.location.hash.slice(1);
+  if (!find || !anchor || document.getElementById(anchor)) return null;
+  return { find, row: anchor.replace(/^connector-/, '') };
 }
 
 export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
@@ -45,17 +47,27 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
   const [state, dispatch] = useReducer(offersReducer, null, initOffers);
   /** The row an offer just added, until the redrawn page has it to show. */
   const added = useRef<string | null>(null);
+  /** Whether the address has been read for a search: once, as the page arrives. */
+  const sought = useRef(false);
   const offersAnchor = useCoachAnchor('connectors-add');
   const searchAnchor = useCoachAnchor('connectors-search');
 
   // A top-bar result for a connector that is not on the page: its row is
-  // not there to scroll to, so the list is searched for it and shown.
+  // not there to scroll to. A starter that would connect it is shown;
+  // failing one, the list is searched for it and shown.
   useEffect(() => {
-    const find = findInAddress();
-    if (!find) return;
-    dispatch({ type: 'queryTyped', query: find });
+    if (sought.current) return;
+    sought.current = true;
+    const found = findInAddress();
+    if (!found) return;
+    const starter = starterForRow(starterOffers(items), found.row);
+    if (starter) {
+      document.getElementById(`starter-${starter.id}`)?.scrollIntoView({ block: 'center' });
+      return;
+    }
+    dispatch({ type: 'queryTyped', query: found.find });
     document.getElementById('connect-more')?.scrollIntoView({ block: 'start' });
-  }, []);
+  }, [items]);
 
   // The page redrew with the new row: name it in the address, which
   // brings it into view and opens it (connector-shell.tsx).
@@ -133,7 +145,11 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
           </h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {starters.map((starter) => (
-              <li key={starter.id} className={`${cardClass('lg')} flex flex-col gap-3`}>
+              <li
+                key={starter.id}
+                id={`starter-${starter.id}`}
+                className={`${cardClass('lg')} flex flex-col gap-3`}
+              >
                 <div className="flex items-center gap-3">
                   <ConnectorIcon
                     capabilityKey={starter.icon.capabilityKey}

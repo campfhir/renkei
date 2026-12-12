@@ -278,17 +278,13 @@ test('bot overview — usage', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}?tab=usage`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   const main = page.getByRole('main');
-  // How many tasks, with the way to all of them, then what they took.
-  await expect(main.getByRole('heading', { name: 'Tasks it has done' })).toBeVisible();
-  await expect(main.getByRole('term').filter({ hasText: 'All time' })).toBeVisible();
-  await expect(main.getByText('per-day cap', { exact: false })).toBeVisible();
+  // What My usage shows, for this bot: the figures, who used it, what it took.
+  await expect(main.getByRole('region', { name: 'Totals' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Who used it' })).toBeVisible();
   await expect(main.getByRole('link', { name: 'See every task' })).toHaveAttribute(
     'href',
     `/agents/${sweep.richId}/runs`
   );
-  await expect(main.getByText('Overall · this month').filter({ visible: true })).toBeVisible();
-  await hydrated(page);
-  await main.getByRole('button', { name: 'All time' }).click();
   await expect(main.getByText('stub-model', { exact: false }).first()).toBeVisible();
   await shot(page, testInfo, 'agent-overview-usage');
 });
