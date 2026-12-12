@@ -2,7 +2,7 @@ import type { Selectable } from 'kysely';
 import type { Sandboxes } from '../../../db.types';
 import type { SandboxKind, SandboxRecord, SandboxState } from './types';
 
-const KINDS: readonly SandboxKind[] = ['user', 'agent', 'project', 'system'];
+const KINDS: readonly SandboxKind[] = ['user', 'agent', 'space', 'system'];
 const STATES: readonly SandboxState[] = [
   'provisioning',
   'running',

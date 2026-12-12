@@ -203,7 +203,7 @@ export interface MCPToolContext {
   /**
    * The sandbox scratch space this caller stages in and reads from
    * (migration 169): a chat turn's token names its chat (`chat:<id>`) or
-   * its code space (`project:<id>`), so one chat never lists another's
+   * its code space (`space:<id>`), so one chat never lists another's
    * files. Absent = the person's own scratch space ('').
    */
   sandboxScope?: string;

@@ -99,7 +99,7 @@ export interface SandboxTarget {
   subject: string;
   /**
    * The scratch space within the subject's (migration 169): `chat:<id>`,
-   * `project:<id>`, or '' / absent for the person's own. Staged files are
+   * `space:<id>`, or '' / absent for the person's own. Staged files are
    * listed and read back only in the scope they were staged in.
    */
   scope?: string;

@@ -14,7 +14,7 @@ import type { DataStore } from './types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ANN: StoreCaller = { kind: 'user', subjects: ['ann'] };
-const SPACE: StoreCaller = { kind: 'project', subjects: ['code-project:p1', 'ann', 'bob'] };
+const SPACE: StoreCaller = { kind: 'space', subjects: ['code-space:p1', 'ann', 'bob'] };
 const SYSTEM: StoreCaller = { kind: 'system', subjects: [] };
 
 /**
@@ -159,9 +159,9 @@ describe('a sandbox’s store', () => {
     await space.sandboxFiles.insert(file(1, 'ann'));
     await space.sandboxFiles.insert(file(2, 'bob'));
     expect(await space.sandboxFiles.list('bob', '')).toHaveLength(1);
-    await space.sandboxWorkspaces.list('code-project:p1');
+    await space.sandboxWorkspaces.list('code-space:p1');
     await expect(space.sandboxFiles.list('cy', '')).rejects.toThrow(REFUSED);
-    await expect(space.sandboxWorkspaces.list('code-project:p2')).rejects.toThrow(REFUSED);
+    await expect(space.sandboxWorkspaces.list('code-space:p2')).rejects.toThrow(REFUSED);
     expect(await real.sandboxFiles.list('ann', '')).toHaveLength(1);
   });
 

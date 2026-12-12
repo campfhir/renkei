@@ -76,7 +76,7 @@ describe('GET …/previews/[name]/open', () => {
     const response = await open('?email=mallory@evil.example&port=app');
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('https://az-1-10000.example/');
-    expect(sandbox.exposeSandboxPort).toHaveBeenCalledWith(`code-project:${SPACE}`, 10000, [
+    expect(sandbox.exposeSandboxPort).toHaveBeenCalledWith(`code-space:${SPACE}`, 10000, [
       'ada@contoso.com',
     ]);
     expect(recordAuditEvent).toHaveBeenCalledWith(

@@ -114,7 +114,7 @@ const workspaceStore = jest.requireMock<Record<string, jest.Mock>>('./workspace-
 const envStore = jest.requireMock<Record<string, jest.Mock>>('./env-secrets-store');
 
 const API_KEY = 'test-worker-key';
-const TARGET = { subject: 'code-project:p1' };
+const TARGET = { subject: 'code-space:p1' };
 const NETWORK = 'renkei-sandbox-services';
 const STORAGE_KEY = 'tenant-1/hash/ws-1';
 
@@ -644,7 +644,7 @@ describe('a running service and the space’s commands', () => {
   it('another space never sees it', async () => {
     await post(enabledBase, 'services/start', { ...TARGET, name: 'db', image: 'postgres' });
     const other = await post(enabledBase, 'services/list', {
-      subject: 'code-project:p2',
+      subject: 'code-space:p2',
     });
     expect(other.json.services).toEqual([]);
   });

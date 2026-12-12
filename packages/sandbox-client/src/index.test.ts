@@ -1505,16 +1505,16 @@ describe('previews', () => {
 
   it('names the worker proxy path for a member, a named port and a share token, and nothing when unconfigured', async () => {
     expect(
-      await sbPreviewProxyTarget({ subject: 'code-project:p1', name: 'web' }, '/a/b?x=1')
+      await sbPreviewProxyTarget({ subject: 'code-space:p1', name: 'web' }, '/a/b?x=1')
     ).toEqual({
       url: 'http://sandbox.internal:8092/v1/previews/proxy/web/a/b?x=1',
-      headers: { authorization: 'Bearer test-key', 'x-sandbox-subject': 'code-project:p1' },
+      headers: { authorization: 'Bearer test-key', 'x-sandbox-subject': 'code-space:p1' },
     });
     expect(
-      await sbPreviewProxyTarget({ subject: 'code-project:p1', name: 'web', port: 'api' }, 'x')
+      await sbPreviewProxyTarget({ subject: 'code-space:p1', name: 'web', port: 'api' }, 'x')
     ).toEqual({
       url: 'http://sandbox.internal:8092/v1/previews/port/web/api/x',
-      headers: { authorization: 'Bearer test-key', 'x-sandbox-subject': 'code-project:p1' },
+      headers: { authorization: 'Bearer test-key', 'x-sandbox-subject': 'code-space:p1' },
     });
     expect(await sbPreviewProxyTarget({ token: 't'.repeat(43) }, '')).toEqual({
       url: `http://sandbox.internal:8092/v1/previews/public/${'t'.repeat(43)}/`,
@@ -1554,8 +1554,8 @@ describe('previews', () => {
       global.fetch = jest.fn(
         async () => new Response('{"ok":true}', { status: 200 })
       ) as unknown as typeof fetch;
-      const first = await sbPreviewProxyTarget({ subject: 'code-project:p1', name: 'web' }, 'x');
-      const again = await sbPreviewProxyTarget({ subject: 'code-project:p1', name: 'web' }, 'y');
+      const first = await sbPreviewProxyTarget({ subject: 'code-space:p1', name: 'web' }, 'x');
+      const again = await sbPreviewProxyTarget({ subject: 'code-space:p1', name: 'web' }, 'y');
       expect([`${A}/v1/previews/proxy/web/x`, `${B}/v1/previews/proxy/web/x`]).toContain(
         first?.url
       );

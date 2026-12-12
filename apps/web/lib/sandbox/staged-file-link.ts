@@ -9,11 +9,11 @@
  * the link.
  */
 
-const SCOPE = /^(chat|project):[A-Za-z0-9-]{1,64}$/;
+const SCOPE = /^(chat|space):[A-Za-z0-9-]{1,64}$/;
 const AGENT = /^[A-Za-z0-9-]{1,64}$/;
 
 export interface StagedFilePlace {
-  /** The scratch space within the person's: `chat:<id>` or `project:<id>`; absent for their own. */
+  /** The scratch space within the person's: `chat:<id>` or `space:<id>`; absent for their own. */
   scope?: string;
   /** The agent whose runs staged it, when one did. */
   agentId?: string;

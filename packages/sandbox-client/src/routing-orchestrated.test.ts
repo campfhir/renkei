@@ -100,30 +100,30 @@ describe('with an orchestrator', () => {
   it('a person, a bot and a code space are each asked for by their own scope', async () => {
     await sandboxEndpointFor('ann', T0);
     await sandboxEndpointFor('agent:a1', T0);
-    await sandboxEndpointFor('code-project:p1', T0);
-    expect(asked.map(keyOf)).toEqual(['ann', 'agent:a1', 'code-project:p1']);
+    await sandboxEndpointFor('code-space:p1', T0);
+    expect(asked.map(keyOf)).toEqual(['ann', 'agent:a1', 'code-space:p1']);
   });
 
   it('the orchestrator is told whom the call is for, so the sandbox’s own data calls can be held to them', async () => {
-    await sandboxEndpointFor('code-project:p1', T0, 'ann');
-    expect(asked[0]?.body).toEqual({ key: 'code-project:p1', subject: 'ann' });
+    await sandboxEndpointFor('code-space:p1', T0, 'ann');
+    expect(asked[0]?.body).toEqual({ key: 'code-space:p1', subject: 'ann' });
     // Another member in the same space is asked for separately: each is named once.
-    await sandboxEndpointFor('code-project:p1', T0, 'bob');
-    await sandboxEndpointFor('code-project:p1', T0 + 1_000, 'ann');
+    await sandboxEndpointFor('code-space:p1', T0, 'bob');
+    await sandboxEndpointFor('code-space:p1', T0 + 1_000, 'ann');
     expect(asked.map((request) => request.body)).toEqual([
-      { key: 'code-project:p1', subject: 'ann' },
-      { key: 'code-project:p1', subject: 'bob' },
+      { key: 'code-space:p1', subject: 'ann' },
+      { key: 'code-space:p1', subject: 'bob' },
     ]);
   });
 
   it('a call that did not connect forgets the scope’s sandbox whoever it was asked for', async () => {
-    await sandboxEndpointFor('code-project:p1', T0, 'ann');
-    await sandboxEndpointFor('code-project:p1', T0, 'bob');
-    forgetSandboxEndpoint('code-project:p1');
-    await sandboxEndpointFor('code-project:p1', T0 + 1_000, 'ann');
-    await sandboxEndpointFor('code-project:p1', T0 + 1_000, 'bob');
+    await sandboxEndpointFor('code-space:p1', T0, 'ann');
+    await sandboxEndpointFor('code-space:p1', T0, 'bob');
+    forgetSandboxEndpoint('code-space:p1');
+    await sandboxEndpointFor('code-space:p1', T0 + 1_000, 'ann');
+    await sandboxEndpointFor('code-space:p1', T0 + 1_000, 'bob');
     expect(asked).toHaveLength(4);
-    expect(asked[2]?.body).toEqual({ key: 'code-project:p1', subject: 'ann', verify: true });
+    expect(asked[2]?.body).toEqual({ key: 'code-space:p1', subject: 'ann', verify: true });
   });
 
   it('a call made for no caller goes to the system sandbox', async () => {
@@ -189,11 +189,11 @@ describe('with an orchestrator', () => {
 
   it('a call in a code space’s scratch space is served by the space’s sandbox; a bot’s by the bot’s', async () => {
     expect(await sandboxRouteKey({ subject: 'ann' })).toBe('ann');
-    expect(await sandboxRouteKey({ subject: 'ann', scope: 'project:p1' })).toBe('code-project:p1');
-    expect(await sandboxRouteKey({ subject: 'code-project:p1', scope: 'project:p1' })).toBe(
-      'code-project:p1'
+    expect(await sandboxRouteKey({ subject: 'ann', scope: 'space:p1' })).toBe('code-space:p1');
+    expect(await sandboxRouteKey({ subject: 'code-space:p1', scope: 'space:p1' })).toBe(
+      'code-space:p1'
     );
-    expect(await sandboxRouteKey({ subject: 'ann', scope: 'project:p1', route: 'agent:a1' })).toBe(
+    expect(await sandboxRouteKey({ subject: 'ann', scope: 'space:p1', route: 'agent:a1' })).toBe(
       'agent:a1'
     );
   });
@@ -239,17 +239,17 @@ describe('a chat, with an orchestrator', () => {
     const hers = await chatIn('ann', space);
     const his = await chatIn('bob', space);
     expect(await sandboxRouteKey({ subject: 'ann', scope: `chat:${hers}` })).toBe(
-      `chat-project:${space}`
+      `chat-space:${space}`
     );
     expect(await sandboxRouteKey({ subject: 'bob', scope: `chat:${his}` })).toBe(
-      `chat-project:${space}`
+      `chat-space:${space}`
     );
   });
 
   it('in a code space is served by that space’s sandbox, beside its checkout', async () => {
     const chat = await chatIn('ann', codeSpace);
     expect(await sandboxRouteKey({ subject: 'ann', scope: `chat:${chat}` })).toBe(
-      `code-project:${codeSpace}`
+      `code-space:${codeSpace}`
     );
   });
 
@@ -266,7 +266,7 @@ describe('a chat, with an orchestrator', () => {
     expect(await sandboxRouteKey(target, T0)).toBe('ann');
     await db.store.chats.move('ann', chat, space);
     expect(await sandboxRouteKey(target, T0 + 30_000)).toBe('ann');
-    expect(await sandboxRouteKey(target, T0 + 61_000)).toBe(`chat-project:${space}`);
+    expect(await sandboxRouteKey(target, T0 + 61_000)).toBe(`chat-space:${space}`);
   });
 
   it('that cannot be found is served as its person’s own', async () => {
@@ -282,25 +282,25 @@ describe('a chat, with an orchestrator', () => {
 describe('a port opened to people’s own browsers', () => {
   it('is asked of the orchestrator with the people the server names, and answers its address', async () => {
     answer = () => json({ url: 'https://az-1-5173.example' });
-    expect(await exposeSandboxPort('code-project:p1', 5173, ['ada@contoso.com'])).toEqual({
+    expect(await exposeSandboxPort('code-space:p1', 5173, ['ada@contoso.com'])).toEqual({
       ok: true,
       url: 'https://az-1-5173.example',
     });
     expect(asked[0]).toEqual({
       url: `${ORCHESTRATOR}/v1/expose`,
       authorization: 'Bearer orchestrator-key',
-      body: { key: 'code-project:p1', port: 5173, emails: ['ada@contoso.com'] },
+      body: { key: 'code-space:p1', port: 5173, emails: ['ada@contoso.com'] },
     });
   });
 
   it('has no address where the provider has no such door, and says why when it is refused', async () => {
     answer = () => json({ url: null });
-    expect(await exposeSandboxPort('code-project:p1', 5173, ['a@b.c'])).toEqual({
+    expect(await exposeSandboxPort('code-space:p1', 5173, ['a@b.c'])).toEqual({
       ok: true,
       url: null,
     });
     answer = () => json({ error: { type: 'bad_request', message: 'name the people' } }, 400);
-    expect(await exposeSandboxPort('code-project:p1', 5173, [])).toEqual({
+    expect(await exposeSandboxPort('code-space:p1', 5173, [])).toEqual({
       ok: false,
       message: 'name the people',
     });
@@ -310,8 +310,8 @@ describe('a port opened to people’s own browsers', () => {
 describe('without an orchestrator', () => {
   it('a code space’s scratch space stays with the caller, as it always was, and no port is opened', async () => {
     delete process.env.SANDBOX_ORCHESTRATOR_URL;
-    expect(await sandboxRouteKey({ subject: 'ann', scope: 'project:p1' })).toBe('ann');
-    expect(await exposeSandboxPort('code-project:p1', 5173, ['a@b.c'])).toEqual({
+    expect(await sandboxRouteKey({ subject: 'ann', scope: 'space:p1' })).toBe('ann');
+    expect(await exposeSandboxPort('code-space:p1', 5173, ['a@b.c'])).toEqual({
       ok: true,
       url: null,
     });

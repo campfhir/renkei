@@ -260,6 +260,7 @@ export const EXPECTED_MIGRATIONS = [
   '234-run-log-asked-by',
   '235-photos',
   '236-spaces',
+  '237-space-sandbox-keys',
 ];
 
 export interface MigrationStatus {

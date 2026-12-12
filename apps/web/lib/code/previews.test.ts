@@ -64,7 +64,7 @@ describe('previewRelay', () => {
     );
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/api/code/spaces/p1/chats/c1/previews/web/app/', path: ['page', 'a'] }
     );
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -74,7 +74,7 @@ describe('previewRelay', () => {
     expect(init).toEqual(expect.objectContaining({ duplex: 'half', redirect: 'manual' }));
     const sent = new Headers(init?.headers);
     expect(sent.get('authorization')).toBe('Bearer test-key');
-    expect(sent.get('x-sandbox-subject')).toBe('code-project:p1');
+    expect(sent.get('x-sandbox-subject')).toBe('code-space:p1');
     expect(sent.get('cookie')).toBe('theme=dark');
     expect(sent.get('accept-encoding')).toBe('identity');
     expect(sent.get('connection')).toBeNull();
@@ -108,7 +108,7 @@ describe('previewRelay', () => {
     );
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/api/code/spaces/p1/chats/c1/previews/web/app/', path: [] }
     );
     const [, init] = fetchSpy.mock.calls[0]!;
@@ -144,7 +144,7 @@ describe('previewRelay', () => {
     const request = new NextRequest('https://r.example/api/code/spaces/p1/previews/web/app/');
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/api/code/spaces/p1/previews/web/app/', path: undefined }
     );
     expect(response.status).toBe(302);
@@ -156,7 +156,7 @@ describe('previewRelay', () => {
     const request = new NextRequest('https://r.example/api/code/spaces/p1/previews/web/app/x');
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/api/code/spaces/p1/previews/web/app/', path: ['..', 'env', 'list'] }
     );
     expect(response.status).toBe(404);
@@ -168,7 +168,7 @@ describe('previewRelay', () => {
     const request = new NextRequest('https://r.example/api/code/spaces/p1/previews/web/app/');
     const unconfigured = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/p/', path: undefined }
     );
     expect(unconfigured.status).toBe(503);
@@ -176,7 +176,7 @@ describe('previewRelay', () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
     const down = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/p/', path: undefined }
     );
     expect(down.status).toBe(502);

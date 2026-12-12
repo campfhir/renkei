@@ -50,7 +50,7 @@ const workspaceStore = jest.requireMock<Record<string, jest.Mock>>('./workspace-
 const envStore = jest.requireMock<Record<string, jest.Mock>>('./env-secrets-store');
 
 const API_KEY = 'test-worker-key';
-const TARGET = { subject: 'code-project:preview' };
+const TARGET = { subject: 'code-space:preview' };
 const STORAGE_KEY = 'tenant-1/hash/ws-preview';
 const TOKEN = 'a'.repeat(43);
 /**

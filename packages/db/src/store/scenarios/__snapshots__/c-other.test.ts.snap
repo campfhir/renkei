@@ -2709,7 +2709,7 @@ exports[`scenarios: c-other codeSpaces.countPrWakes: pending and woken ones of t
 exports[`scenarios: c-other codeSpaces.createSizeRequest: one pending per subject 1`] = `
 [
   [
-    "code-project:00000000-0000-4000-8000-000000000102",
+    "code-space:00000000-0000-4000-8000-000000000102",
     "bob",
     5000000000,
     "big",
@@ -2734,7 +2734,7 @@ exports[`scenarios: c-other codeSpaces.decideSizeRequest: pending only; approvin
     "requestedBy": "ann",
     "requestedBytes": 7000000000,
     "status": "approved",
-    "subject": "code-project:00000000-0000-4000-8000-000000000999",
+    "subject": "code-space:00000000-0000-4000-8000-000000000999",
   },
   null,
   null,
@@ -2839,7 +2839,7 @@ exports[`scenarios: c-other codeSpaces.latestSizeRequest: newest whatever its st
     "requestedBy": "ann",
     "requestedBytes": 2000000000,
     "status": "approved",
-    "subject": "code-project:00000000-0000-4000-8000-000000000102",
+    "subject": "code-space:00000000-0000-4000-8000-000000000102",
   },
   null,
 ]
@@ -3217,7 +3217,7 @@ exports[`scenarios: c-other codeSpaces.listSizeRequests: pending first, newest, 
       "requestedBytes": 3000000000,
       "spaceName": null,
       "status": "pending",
-      "subject": "code-project:00000000-0000-4000-8000-000000000999",
+      "subject": "code-space:00000000-0000-4000-8000-000000000999",
     },
     {
       "createdAt": {
@@ -3234,7 +3234,7 @@ exports[`scenarios: c-other codeSpaces.listSizeRequests: pending first, newest, 
       "requestedBytes": 4000000000,
       "spaceName": "alpha",
       "status": "denied",
-      "subject": "code-project:00000000-0000-4000-8000-000000000101",
+      "subject": "code-space:00000000-0000-4000-8000-000000000101",
     },
     {
       "createdAt": {
@@ -3251,7 +3251,7 @@ exports[`scenarios: c-other codeSpaces.listSizeRequests: pending first, newest, 
       "requestedBytes": 2000000000,
       "spaceName": "beta",
       "status": "approved",
-      "subject": "code-project:00000000-0000-4000-8000-000000000102",
+      "subject": "code-space:00000000-0000-4000-8000-000000000102",
     },
     {
       "createdAt": {
@@ -3268,7 +3268,7 @@ exports[`scenarios: c-other codeSpaces.listSizeRequests: pending first, newest, 
       "requestedBytes": 1000000000,
       "spaceName": "beta",
       "status": "denied",
-      "subject": "code-project:00000000-0000-4000-8000-000000000102",
+      "subject": "code-space:00000000-0000-4000-8000-000000000102",
     },
   ],
   [

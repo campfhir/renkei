@@ -120,7 +120,7 @@ describe('a member’s preview', () => {
     expect(mayView).toHaveBeenCalledWith('auth0|ann', SPACE, null);
     expect(relay).toHaveBeenCalledWith(
       expect.anything(),
-      { subject: `code-project:${SPACE}`, name: 'web' },
+      { subject: `code-space:${SPACE}`, name: 'web' },
       { prefix: `/p/${SPACE}/web/app/`, path: ['page'] }
     );
   });

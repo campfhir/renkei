@@ -31,10 +31,10 @@ const onDisk = (): { op: string }[] => JSON.parse(readFileSync(file, 'utf8'));
 describe('while it runs', () => {
   it('a request is on disk before it is handled, and off it once answered', async () => {
     const inflight = new Inflight(file);
-    const done = inflight.begin('workspaces/find', 'code-project:p1', { id: 'ws-1', glob: '**/*' });
+    const done = inflight.begin('workspaces/find', 'code-space:p1', { id: 'ws-1', glob: '**/*' });
     // Synchronously: a request that ends the process at once is already written.
     expect(onDisk()).toMatchObject([
-      { op: 'workspaces/find', subject: 'code-project:p1', detail: 'id: ws-1, glob: **/*' },
+      { op: 'workspaces/find', subject: 'code-space:p1', detail: 'id: ws-1, glob: **/*' },
     ]);
     done();
     await inflight.settled();
@@ -124,11 +124,11 @@ describe('the next run', () => {
   it('finds what the last one was doing when it ended without a word, once', () => {
     // The last run: two requests under way, then killed — no end, no clear.
     const last = new Inflight(file);
-    last.begin('workspaces/kernel/execute', 'code-project:p1', {
+    last.begin('workspaces/kernel/execute', 'code-space:p1', {
       id: 'ws-1',
       path: 'notebooks/xcure_pipeline.ipynb',
     });
-    last.begin('workspaces/git-diff', 'code-project:p1', { id: 'ws-1' });
+    last.begin('workspaces/git-diff', 'code-space:p1', { id: 'ws-1' });
 
     const found = takePreviousInflight(file);
     expect(found.map((entry) => entry.op)).toEqual([
@@ -136,7 +136,7 @@ describe('the next run', () => {
       'workspaces/git-diff',
     ]);
     expect(describeInflight(found[0]!)).toMatch(
-      /^workspaces\/kernel\/execute for code-project:p1 \(id: ws-1, path: notebooks\/xcure_pipeline\.ipynb\) since \d{4}-/
+      /^workspaces\/kernel\/execute for code-space:p1 \(id: ws-1, path: notebooks\/xcure_pipeline\.ipynb\) since \d{4}-/
     );
     // Said once: the note is cleared for this run.
     expect(takePreviousInflight(file)).toEqual([]);

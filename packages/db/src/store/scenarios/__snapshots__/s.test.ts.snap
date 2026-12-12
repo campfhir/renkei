@@ -1104,7 +1104,7 @@ exports[`scenarios: s sandboxArchives.listOlderThan: strictly before the cut, ol
       "createdAt": {
         "$date": "2026-01-01T00:10:00.000Z",
       },
-      "routeKey": "code-project:p1",
+      "routeKey": "code-space:p1",
       "sandboxId": "00000000-0000-4000-8000-000000000013",
       "sizeBytes": 0,
     },
@@ -2226,7 +2226,7 @@ exports[`scenarios: s sandboxFiles.list: one scope, newest first, ties by id; a 
       },
       "filename": "file-7.txt",
       "id": "00000000-0000-4000-8000-000000000007",
-      "scope": "project:00000000-0000-4000-8000-0000000000d1",
+      "scope": "space:00000000-0000-4000-8000-0000000000d1",
       "sizeBytes": 70,
       "source": "upload",
       "storageKey": "key-7",
@@ -2436,7 +2436,7 @@ exports[`scenarios: s sandboxInstances.assignment: a caller’s instance with it
       },
     },
     "instanceId": "sandbox-b",
-    "subject": "code-project:p1",
+    "subject": "code-space:p1",
   },
   {
     "assignedAt": {
@@ -3593,19 +3593,19 @@ exports[`scenarios: s sandboxes.allowSubject: a subject is added once, in the or
     },
     "error": null,
     "id": "00000000-0000-4000-8000-000000000003",
-    "kind": "project",
+    "kind": "space",
     "lastActiveAt": {
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "provider": "docker",
     "providerId": "c-space",
-    "routeKey": "code-project:p1",
+    "routeKey": "code-space:p1",
     "state": "running",
     "stateChangedAt": {
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "subjects": [
-      "code-project:p1",
+      "code-space:p1",
       "ann",
       "bob",
     ],
@@ -3705,19 +3705,19 @@ exports[`scenarios: s sandboxes.get: by id, deleted ones included 1`] = `
     },
     "error": null,
     "id": "00000000-0000-4000-8000-000000000003",
-    "kind": "project",
+    "kind": "space",
     "lastActiveAt": {
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "provider": "docker",
     "providerId": "c-space",
-    "routeKey": "code-project:p1",
+    "routeKey": "code-space:p1",
     "state": "running",
     "stateChangedAt": {
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "subjects": [
-      "code-project:p1",
+      "code-space:p1",
       "ann",
     ],
     "verifiedAt": {
@@ -3787,19 +3787,19 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
       },
       "error": null,
       "id": "00000000-0000-4000-8000-000000000003",
-      "kind": "project",
+      "kind": "space",
       "lastActiveAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
       "providerId": "c-space",
-      "routeKey": "code-project:p1",
+      "routeKey": "code-space:p1",
       "state": "running",
       "stateChangedAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
       "subjects": [
-        "code-project:p1",
+        "code-space:p1",
         "ann",
       ],
       "verifiedAt": {
@@ -3890,19 +3890,19 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
       },
       "error": null,
       "id": "00000000-0000-4000-8000-000000000003",
-      "kind": "project",
+      "kind": "space",
       "lastActiveAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
       "providerId": "c-space",
-      "routeKey": "code-project:p1",
+      "routeKey": "code-space:p1",
       "state": "running",
       "stateChangedAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
       "subjects": [
-        "code-project:p1",
+        "code-space:p1",
         "ann",
       ],
       "verifiedAt": {
@@ -3969,19 +3969,19 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
       },
       "error": null,
       "id": "00000000-0000-4000-8000-000000000003",
-      "kind": "project",
+      "kind": "space",
       "lastActiveAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
       "providerId": "c-space",
-      "routeKey": "code-project:p1",
+      "routeKey": "code-space:p1",
       "state": "running",
       "stateChangedAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
       "subjects": [
-        "code-project:p1",
+        "code-space:p1",
         "ann",
       ],
       "verifiedAt": {
@@ -4023,19 +4023,19 @@ exports[`scenarios: s sandboxes.list: by state, strictly before either cut, by a
       },
       "error": null,
       "id": "00000000-0000-4000-8000-000000000003",
-      "kind": "project",
+      "kind": "space",
       "lastActiveAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
       "providerId": "c-space",
-      "routeKey": "code-project:p1",
+      "routeKey": "code-space:p1",
       "state": "running",
       "stateChangedAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
       "subjects": [
-        "code-project:p1",
+        "code-space:p1",
         "ann",
       ],
       "verifiedAt": {
@@ -4164,19 +4164,19 @@ exports[`scenarios: s sandboxes.purgeDeleted: deleted rows strictly before the c
       },
       "error": null,
       "id": "00000000-0000-4000-8000-000000000003",
-      "kind": "project",
+      "kind": "space",
       "lastActiveAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
       "provider": "docker",
       "providerId": "c-space",
-      "routeKey": "code-project:p1",
+      "routeKey": "code-space:p1",
       "state": "running",
       "stateChangedAt": {
         "$date": "2026-01-01T00:04:00.000Z",
       },
       "subjects": [
-        "code-project:p1",
+        "code-space:p1",
         "ann",
       ],
       "verifiedAt": {
@@ -4269,19 +4269,19 @@ exports[`scenarios: s sandboxes.touch: last activity moves forward, never back 1
     },
     "error": null,
     "id": "00000000-0000-4000-8000-000000000003",
-    "kind": "project",
+    "kind": "space",
     "lastActiveAt": {
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "provider": "docker",
     "providerId": "c-space",
-    "routeKey": "code-project:p1",
+    "routeKey": "code-space:p1",
     "state": "running",
     "stateChangedAt": {
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "subjects": [
-      "code-project:p1",
+      "code-space:p1",
       "ann",
     ],
     "verifiedAt": {

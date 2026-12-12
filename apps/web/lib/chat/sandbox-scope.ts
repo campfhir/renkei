@@ -9,5 +9,5 @@ export function sandboxScopeOf(
   chat: { id: string },
   space: { id: string; kind: string } | null
 ): string {
-  return space?.kind === 'code' ? `project:${space.id}` : `chat:${chat.id}`;
+  return space?.kind === 'code' ? `space:${space.id}` : `chat:${chat.id}`;
 }

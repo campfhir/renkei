@@ -127,7 +127,7 @@ describe('POST …/previews', () => {
       chatId: 'chat-1',
     });
     expect(sandbox.sbPreviewStart).toHaveBeenCalledWith(
-      { subject: `code-project:${SPACE}` },
+      { subject: `code-space:${SPACE}` },
       {
         id: 'ws-chat',
         name: 'web',
@@ -280,7 +280,7 @@ describe('GET …/previews, and one by name', () => {
     );
     expect(logs.status).toBe(200);
     expect(sandbox.sbPreviewLogs).toHaveBeenCalledWith(
-      { subject: `code-project:${SPACE}` },
+      { subject: `code-space:${SPACE}` },
       { name: 'web', lines: 50 }
     );
     sandbox.sbPreviewStop.mockResolvedValue({ ok: true, val: PREVIEW });

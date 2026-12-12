@@ -5,7 +5,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
 const BATCH = '00000000-0000-4000-8000-0000000000b1';
 const CHAT = 'chat:00000000-0000-4000-8000-0000000000c1';
-const SPACE = 'project:00000000-0000-4000-8000-0000000000d1';
+const SPACE = 'space:00000000-0000-4000-8000-0000000000d1';
 
 function row(
   n: number,

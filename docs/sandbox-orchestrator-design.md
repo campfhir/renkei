@@ -18,8 +18,8 @@ machine of its own, made the first time it is needed:
 | ------------ | -------------------- | --------------------------------------------------------- |
 | a person     | their subject        | their own chats' scratch space, browser, scripts          |
 | an agent     | `agent:<id>`         | that agent's runs (acting as its owner)                   |
-| a chat space | `chat-project:<id>`  | every chat in the space, whoever in the space is chatting |
-| a code space | `code-project:<id>`  | the checkout, and every chat in the space                 |
+| a chat space | `chat-space:<id>`    | every chat in the space, whoever in the space is chatting |
+| a code space | `code-space:<id>`    | the checkout, and every chat in the space                 |
 | nobody       | `system`             | calls made for no caller (image rules, capability asks)   |
 
 A chat that is in a space is served by the **space's** sandbox, not

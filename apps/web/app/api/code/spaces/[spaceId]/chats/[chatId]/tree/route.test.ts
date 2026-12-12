@@ -137,7 +137,7 @@ describe('two chats in one code space', () => {
     const base = await treeOf();
     expect(base.paths).toEqual(['README.md']);
     expect(sandbox.sbWorkspaceLs).toHaveBeenCalledWith(
-      { subject: `code-project:${spaceId}` },
+      { subject: `code-space:${spaceId}` },
       { id: BASE, path: '' }
     );
   });
@@ -165,7 +165,7 @@ describe('two chats in one code space', () => {
     expect(response.status).toBe(200);
     expect(sandbox.sbWorkspaceDelete).toHaveBeenCalledTimes(1);
     expect(sandbox.sbWorkspaceDelete).toHaveBeenCalledWith(
-      { subject: `code-project:${spaceId}` },
+      { subject: `code-space:${spaceId}` },
       FIRST
     );
     // The other chat still reads its worktree.

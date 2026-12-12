@@ -5,8 +5,8 @@ describe('a sandbox scope', () => {
   it('is a person unless its key says otherwise', () => {
     expect(sandboxKindOf('auth0|ann')).toBe('user');
     expect(sandboxKindOf('agent:7')).toBe('agent');
-    expect(sandboxKindOf('code-project:7')).toBe('project');
-    expect(sandboxKindOf('chat-project:7')).toBe('project');
+    expect(sandboxKindOf('code-space:7')).toBe('space');
+    expect(sandboxKindOf('chat-space:7')).toBe('space');
     expect(sandboxKindOf('system')).toBe('system');
   });
 

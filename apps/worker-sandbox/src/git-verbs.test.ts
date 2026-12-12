@@ -51,7 +51,7 @@ const workspaceStore = jest.requireMock<Record<string, jest.Mock>>('./workspace-
 const envStore = jest.requireMock<Record<string, jest.Mock>>('./env-secrets-store');
 
 const API_KEY = 'test-worker-key';
-const TARGET = { subject: 'code-project:git' };
+const TARGET = { subject: 'code-space:git' };
 const STORAGE_KEY = 'tenant-1/hash/ws-git';
 const PROXY = { base: 'http://delegate/git/ticket/', insteadOf: 'https://github.com/' };
 

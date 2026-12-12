@@ -403,8 +403,8 @@ const SPACE_CACHE_MS = 60_000;
 const spaces = new Map<string, { route: string | null; until: number }>();
 
 /**
- * The sandbox of the space a chat is in — `chat-project:<id>`, or
- * `code-project:<id>` for a code space — or null when the chat is in
+ * The sandbox of the space a chat is in — `chat-space:<id>`, or
+ * `code-space:<id>` for a code space — or null when the chat is in
  * none (or cannot be read: it is then served as its person's own).
  */
 async function spaceRouteOfChat(chatId: string, now: number): Promise<string | null> {
@@ -415,7 +415,7 @@ async function spaceRouteOfChat(chatId: string, now: number): Promise<string | n
     const store = getDataStore();
     const chat = await store.chats.get(chatId);
     const space = chat?.spaceId ? await store.spaces.get(chat.spaceId) : null;
-    if (space) route = `${space.kind === 'code' ? 'code' : 'chat'}-project:${space.id}`;
+    if (space) route = `${space.kind === 'code' ? 'code' : 'chat'}-space:${space.id}`;
   } catch {
     return null;
   }
@@ -431,8 +431,8 @@ async function spaceRouteOfChat(chatId: string, now: number): Promise<string | n
  * done in a space is served there rather than in the sandbox of
  * whoever is doing it:
  *
- *  - a call in a code space's scratch space (`project:<id>`) goes to
- *    `code-project:<id>`, beside the checkout;
+ *  - a call in a code space's scratch space (`space:<id>`) goes to
+ *    `code-space:<id>`, beside the checkout;
  *  - a call in a chat's scratch space (`chat:<id>`) goes to the sandbox
  *    of the space that chat is in, when it is in one — so a space
  *    shared with others never works inside one member's personal
@@ -449,10 +449,10 @@ export async function sandboxRouteKey(
 ): Promise<string> {
   if (target.route) return target.route;
   const scope = target.scope ?? '';
-  if (!scope || target.subject.startsWith('code-project:') || !sandboxOrchestratorConfig()) {
+  if (!scope || target.subject.startsWith('code-space:') || !sandboxOrchestratorConfig()) {
     return target.subject;
   }
-  if (scope.startsWith('project:')) return `code-project:${scope.slice('project:'.length)}`;
+  if (scope.startsWith('space:')) return `code-space:${scope.slice('space:'.length)}`;
   if (scope.startsWith('chat:')) {
     return (await spaceRouteOfChat(scope.slice('chat:'.length), now)) ?? target.subject;
   }

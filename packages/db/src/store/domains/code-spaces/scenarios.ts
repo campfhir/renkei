@@ -2,7 +2,7 @@ import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
 import { ANN, BOB, CHAT, SPACE, at, chatWorld, uid } from '../chats/fixtures';
 
-const PREFIX = 'code-project:';
+const PREFIX = 'code-space:';
 const SUBJECT = `${PREFIX}${SPACE.annCode}`;
 
 function workspace(id: string, status: string, branch: string) {

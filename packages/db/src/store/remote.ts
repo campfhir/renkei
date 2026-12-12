@@ -173,7 +173,7 @@ export function createRemoteDataStore(transport: StoreTransport): DataStore {
 /** The sandbox that is calling: what it is for, and whom it serves. */
 export interface StoreCaller {
   /** `system` is the sandbox of calls made for no caller; it serves no subject. */
-  kind: 'user' | 'agent' | 'project' | 'system';
+  kind: 'user' | 'agent' | 'space' | 'system';
   /**
    * The subjects whose rows it may touch: the people, and the code
    * space, it has been asked to work for (`sandboxes.subjects`).

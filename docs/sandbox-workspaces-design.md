@@ -99,7 +99,7 @@ the workspace.
 
 The clone and the environment belong to the **space**, not to
 whoever is chatting: the worker scopes them — and every worktree of the
-clone — by the subject `code-project:<id>`, so every member works from one
+clone — by the subject `code-space:<id>`, so every member works from one
 clone with one environment, and the worker's per-caller isolation becomes
 per-space isolation. What is personal is the credential: a push or pull spends the
 chatting person's own Bitbucket grant, and a commit is authored as them.

@@ -27,7 +27,7 @@ const fixture = {
       created_at: at(5),
     },
     {
-      route_key: 'code-project:p1',
+      route_key: 'code-space:p1',
       sandbox_id: SANDBOX.space,
       blob_key: 'sandbox-archives/c/three.tar.zst',
       size_bytes: '0',

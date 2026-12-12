@@ -358,7 +358,7 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
 
   it('serves, in a space’s sandbox, each member a caller named — and no member it was not asked to', async () => {
     const space = await record(
-      await running.post('/v1/ensure', { key: 'code-project:p1', subject: 'ann' })
+      await running.post('/v1/ensure', { key: 'code-space:p1', subject: 'ann' })
     );
     const store = createRemoteDataStore(
       createHttpStoreTransport({
@@ -368,10 +368,10 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
       })
     );
     expect(await store.sandboxFiles.list('ann', '')).toEqual([]);
-    expect(await store.sandboxWorkspaces.list('code-project:p1')).toEqual([]);
+    expect(await store.sandboxWorkspaces.list('code-space:p1')).toEqual([]);
     await expect(store.sandboxFiles.list('bob', '')).rejects.toThrow(/does not serve/);
     // Once the web app, having checked bob may work in the space, asks on his behalf:
-    await running.post('/v1/ensure', { key: 'code-project:p1', subject: 'bob' });
+    await running.post('/v1/ensure', { key: 'code-space:p1', subject: 'bob' });
     expect(await store.sandboxFiles.list('bob', '')).toEqual([]);
   });
 

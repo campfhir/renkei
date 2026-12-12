@@ -3,7 +3,7 @@
  * (sandboxWorkspaceMaxBytes), and the admin's decision on each.
  *
  * A request belongs to a code space — the worker's subject for its
- * checkout is `code-project:<id>` (./scope.ts) — and an approved one
+ * checkout is `code-space:<id>` (./scope.ts) — and an approved one
  * raises that checkout's limit and nothing else; `getWorkspaceLimitBytes`
  * (@renkei/settings) is what the worker consults. One request may be
  * pending per space, so a second click while the first waits is refused
@@ -34,7 +34,7 @@ export interface SizeRequestView {
   createdAt: string;
 }
 
-const SPACE_PREFIX = 'code-project:';
+const SPACE_PREFIX = 'code-space:';
 
 function statusOf(value: string): SizeRequestStatus {
   return value === 'approved' || value === 'denied' ? value : 'pending';

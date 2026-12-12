@@ -12,7 +12,7 @@ const fixture = {
   sandbox_assignments: [
     { subject: 'ann', instance_id: 'sandbox-a', assigned_at: at(5) },
     { subject: 'bob', instance_id: 'sandbox-a', assigned_at: at(6) },
-    { subject: 'code-project:p1', instance_id: 'sandbox-b', assigned_at: at(7) },
+    { subject: 'code-space:p1', instance_id: 'sandbox-b', assigned_at: at(7) },
     { subject: 'cy', instance_id: 'sandbox-gone', assigned_at: at(8) },
   ],
 };
@@ -72,7 +72,7 @@ export const sandboxInstanceScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.sandboxInstances.assignment('ann'),
-      await store.sandboxInstances.assignment('code-project:p1'),
+      await store.sandboxInstances.assignment('code-space:p1'),
       await store.sandboxInstances.assignment('cy'),
       await store.sandboxInstances.assignment('nobody'),
     ],

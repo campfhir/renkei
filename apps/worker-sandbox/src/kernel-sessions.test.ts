@@ -18,8 +18,8 @@ import {
 } from './kernel-sessions';
 import { appears } from './test-support/appears';
 
-const OWNER = { subject: 'code-project:p1' };
-const OTHER = { subject: 'code-project:p2' };
+const OWNER = { subject: 'code-space:p1' };
+const OTHER = { subject: 'code-space:p2' };
 
 let root: string;
 let sessions: KernelSessions;
@@ -232,7 +232,7 @@ withPython('a kernel on a real Python', () => {
     // Another caller's interrupt or close does not reach this one.
     expect(
       sessions.close({
-        owner: { subject: 'code-project:p3' },
+        owner: { subject: 'code-space:p3' },
         workspaceId: 'ws-1',
         path: input().path,
       })

@@ -12,7 +12,7 @@ describe('sandbox file store scopes', () => {
   const subject = `store-test-${randomUUID()}`;
   const chatA = { subject, scope: `chat:${randomUUID()}` };
   const chatB = { subject, scope: `chat:${randomUUID()}` };
-  const space = { subject, scope: `project:${randomUUID()}` };
+  const space = { subject, scope: `space:${randomUUID()}` };
   const personal = { subject };
 
   useTestDataStore({ per: 'file' });

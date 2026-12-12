@@ -131,7 +131,7 @@ describe('downloading a code space', () => {
       'src/index.ts',
     ]);
     expect(sandbox.sbWorkspaceDownload).toHaveBeenCalledWith(
-      { subject: `code-project:${SPACE}` },
+      { subject: `code-space:${SPACE}` },
       { id: 'ws-base', path: '' }
     );
     expect(recordAuditEvent).toHaveBeenCalledWith(

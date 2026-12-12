@@ -11,5 +11,5 @@
 import type { SandboxTarget } from '@renkei/sandbox-client';
 
 export function codeSpaceTarget(spaceId: string): SandboxTarget {
-  return { subject: `code-project:${spaceId}` };
+  return { subject: `code-space:${spaceId}` };
 }

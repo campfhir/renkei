@@ -71,14 +71,14 @@ const fixture = {
     ),
     row(
       ID.space,
-      'code-project:p1',
-      'project',
+      'code-space:p1',
+      'space',
       'running',
       { created: 3, active: 20, changed: 4 },
       {
         provider_id: 'c-space',
         address: 'http://10.0.0.3:8092',
-        subjects: ['code-project:p1', 'ann'],
+        subjects: ['code-space:p1', 'ann'],
       }
     ),
     row(

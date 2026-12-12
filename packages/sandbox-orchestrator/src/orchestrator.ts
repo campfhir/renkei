@@ -415,7 +415,7 @@ export class Orchestrator {
    */
   static servedBy(row: SandboxRecord): string[] {
     const own =
-      row.kind === 'user' || row.routeKey.startsWith('code-project:') ? [row.routeKey] : [];
+      row.kind === 'user' || row.routeKey.startsWith('code-space:') ? [row.routeKey] : [];
     return [...new Set([...own, ...row.subjects])];
   }
 

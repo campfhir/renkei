@@ -22,7 +22,7 @@ describe('stagedFileLink', () => {
   });
 
   it('says a place the route reads back the same', () => {
-    const place = { scope: 'project:p-1', agentId: 'a-1' };
+    const place = { scope: 'space:p-1', agentId: 'a-1' };
     expect(placeOf(stagedFileLink('https://renkei.example', 'f1', place))).toEqual(place);
     expect(placeOf(stagedFileLink('https://renkei.example', 'f1', {}))).toEqual({});
   });

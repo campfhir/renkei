@@ -469,7 +469,7 @@ const defaults: FileTransferDeps = {
       return sent.ok ? sent : { ok: false, ...shareFailure(sent.err) };
     }
     const sent = await sbWorkspaceUploadPart(
-      { subject: `code-project:${destination.spaceId}` },
+      { subject: `code-space:${destination.spaceId}` },
       { id: destination.workspaceId, path: destination.path, offset, total, body }
     );
     return sent.ok ? sent : { ok: false, ...clientFailure(sent.err) };
@@ -496,7 +496,7 @@ const defaults: FileTransferDeps = {
       return;
     }
     await sbWorkspaceUploadCancel(
-      { subject: `code-project:${destination.spaceId}` },
+      { subject: `code-space:${destination.spaceId}` },
       { id: destination.workspaceId, path: destination.path }
     );
   },

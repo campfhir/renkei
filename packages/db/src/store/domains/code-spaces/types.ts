@@ -8,7 +8,7 @@
 
 export interface SizeRequestRecord {
   id: string;
-  /** The worker's subject for the checkout, `code-project:<id>`. */
+  /** The worker's subject for the checkout, `code-space:<id>`. */
   subject: string;
   requestedBy: string;
   requestedBytes: number;
