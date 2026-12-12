@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-12',
     entries: [
       {
+        kind: 'changed',
+        title: 'A task is what was asked and what came of it',
+        detail:
+          "A bot's Tasks tab says each task's outcome in a line, with filters and a search over the list, and a waiting task can be approved on its row. A task's page shows what was asked and the outcome; the steps it took are behind How it did it, with each call laid out to read. Do it again is gone: message the bot to ask again.",
+      },
+      {
+        kind: 'changed',
+        title: 'A bot asks for your OK in the chat',
+        detail:
+          "When a bot you asked in a chat needs a go-ahead or an answer, the card is in the thread: what it wants to do in a line or two, with Approve and Decline there. Details opens each change laid out in full. When the decision is someone else's, the card says who it is waiting for.",
+      },
+      {
         kind: 'added',
         title: 'A photo for a bot, and one for you',
         detail:

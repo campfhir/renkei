@@ -19,6 +19,7 @@ import {
   type AgentAskView,
   type AskableAgent,
 } from '@/lib/chat/agent-ask-view';
+import type { PendingAsk } from '@/lib/bots/pending-ask';
 
 /** How the call itself stands in the thread (message-list.model.ts's MilestoneState). */
 export type AskCallState = 'waiting' | 'pending' | 'done' | 'failed';
@@ -29,13 +30,22 @@ export interface AgentAskCardState {
   error: string | null;
   /** The server has no ask for this call (its run is gone). */
   missing: boolean;
+  /** The person just decided an ask on the card: look at the bot now, not in a few seconds. */
+  checkNow: boolean;
 }
 
 export type AgentAskCardAction =
   | { type: 'loaded'; ask: AgentAskView }
-  | { type: 'loadFailed'; message: string; notFound: boolean };
+  | { type: 'loadFailed'; message: string; notFound: boolean }
+  /** The person approved, declined or answered on the card. */
+  | { type: 'decided' };
 
-export const initialAgentAskCard: AgentAskCardState = { ask: null, error: null, missing: false };
+export const initialAgentAskCard: AgentAskCardState = {
+  ask: null,
+  error: null,
+  missing: false,
+  checkNow: false,
+};
 
 export function agentAskCardReducer(
   state: AgentAskCardState,
@@ -43,11 +53,13 @@ export function agentAskCardReducer(
 ): AgentAskCardState {
   switch (action.type) {
     case 'loaded':
-      return { ask: action.ask, error: null, missing: false };
+      return { ask: action.ask, error: null, missing: false, checkNow: false };
     case 'loadFailed':
       return action.notFound
-        ? { ...state, missing: true, error: null }
-        : { ...state, error: action.message };
+        ? { ...state, missing: true, error: null, checkNow: false }
+        : { ...state, error: action.message, checkNow: false };
+    case 'decided':
+      return { ...state, checkNow: true };
   }
 }
 
@@ -59,6 +71,16 @@ export function shouldPoll(call: AskCallState, state: AgentAskCardState): boolea
   return state.ask.handoffs.some((handoff) => askIsLive(handoff.phase));
 }
 
+/**
+ * How long until the card next asks the server, given how often it asks a
+ * bot at work: at once the first time and right after the person decided
+ * an ask on it, otherwise after the usual wait.
+ */
+export function nextCheckDelay(state: AgentAskCardState, everyMs: number): number {
+  const first = state.ask === null && state.error === null;
+  return first || state.checkNow ? 0 : everyMs;
+}
+
 /** One bot it handed part of the task to, as a smaller message under its own. */
 export interface HandoffView {
   runId: string;
@@ -68,6 +90,8 @@ export interface HandoffView {
   busy: boolean;
   tone: 'neutral' | 'waiting' | 'done' | 'failed';
   reply: string | null;
+  /** What it is waiting on a person for, while it is. */
+  pending: PendingAsk | null;
   /** Null for a viewer who may not open the task. */
   runPath: string | null;
 }
@@ -87,6 +111,8 @@ export interface AgentAskCardView {
   /** The task as the agent got it. */
   task: string;
   reply: string | null;
+  /** What it is waiting on a person for, while it is: drawn as a card under its line. */
+  pending: PendingAsk | null;
   /** The task's page, once there is one. */
   runPath: string | null;
   /** "Reply to …": address the composer to this agent. */
@@ -138,6 +164,7 @@ export function agentAskCardView(
     agentId: agentIdOf(call.input),
     task,
     reply: null,
+    pending: null,
     runPath: null,
     replyTo: null,
     joined: null,
@@ -194,6 +221,7 @@ export function agentAskCardView(
     tone: toneOf(ask.phase),
     joined: adding ? `${ask.agentName} joined the chat` : null,
     reply: ask.reply,
+    pending: ask.pending,
     runPath: ask.runPath,
     // Once it has answered (or given up), the person can write back to it.
     replyTo: live
@@ -214,6 +242,7 @@ export function agentAskCardView(
       busy: handoff.phase === 'queued' || handoff.phase === 'working',
       tone: toneOf(handoff.phase),
       reply: handoff.reply,
+      pending: handoff.pending,
       runPath: handoff.runPath,
     })),
   };

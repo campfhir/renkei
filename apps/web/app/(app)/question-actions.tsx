@@ -38,13 +38,19 @@ import { buttonClass } from '@renkei/ui';
  * A 502 still refreshes: the answer is durably recorded and the worker's
  * sweep resumes the run on its own — the warning is about latency, not
  * loss.
+ *
+ * On a server-rendered page an answer refreshes the page. A card that
+ * keeps itself current (the one a bot's ask puts in a chat) passes
+ * `onDecided` instead.
  */
 export default function QuestionActions({
   itemId,
   form,
+  onDecided,
 }: {
   itemId: string;
   form: FormNode[];
+  onDecided?: () => void;
 }): React.ReactNode {
   const { refresh, pending } = useRefresh();
   const fields = flattenFormFields(form);
@@ -80,7 +86,8 @@ export default function QuestionActions({
         reportFetchFailure('POST', url, response.status, outcome.error);
         return;
       }
-      refresh();
+      if (onDecided) onDecided();
+      else refresh();
     } finally {
       dispatch({ type: 'settled' });
     }

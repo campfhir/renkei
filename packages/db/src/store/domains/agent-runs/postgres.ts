@@ -837,6 +837,20 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
         .execute();
       return rows.map(turnFromRow);
     },
+    async listLastTurns(runIds) {
+      if (runIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('agent_run_steps')
+        .distinctOn('run_id')
+        .select(['run_id', 'detail'])
+        .where('run_id', 'in', [...runIds])
+        .where('step_id', '=', 'turn')
+        .orderBy('run_id')
+        .orderBy('attempt', 'desc')
+        .orderBy('id', 'desc')
+        .execute();
+      return rows.map((row) => ({ runId: row.run_id, detail: row.detail }));
+    },
     async openTurn(turn) {
       await db()
         .insertInto('agent_run_steps')

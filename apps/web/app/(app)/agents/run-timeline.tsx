@@ -4,7 +4,10 @@
  * timeline is its TURNS: what the agent said, which tools it called and
  * what came back, the batches of changes it staged (shown at the turn that
  * staged them, with who accepted them and how each action went), and how
- * it finished.
+ * it finished. A call is named by what it does, with the tool's own name
+ * on hover, and its arguments are laid out for a person
+ * (components/proposed-call.tsx), not printed as JSON; a call recorded cut
+ * short keeps its text as recorded.
  *
  * What it says (finish and batch wording, the times line, when a detail is
  * clamped) is run-timeline.model.ts, tested in node.
@@ -32,6 +35,9 @@ import {
   runTimesLine,
 } from './run-timeline.model';
 import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
+import ProposedCall from '@/components/proposed-call';
+import { proposedCallView } from '@/app/(app)/cards.model';
+import { callViewOf } from '@/lib/bots/task-story';
 
 function statusTone(status: string): string {
   switch (status) {
@@ -100,6 +106,16 @@ function ClampedText({ label, text }: { label: string; text: string }) {
   );
 }
 
+/** A call's arguments, laid out; as recorded when the record was cut short. */
+function CallArguments({ tool, argsPreview }: { tool: string; argsPreview: string }) {
+  const call = callViewOf(tool, argsPreview);
+  return call ? (
+    <ProposedCall call={call} />
+  ) : (
+    <p className="mt-0.5 break-all font-mono text-[0.65rem]">{argsPreview}</p>
+  );
+}
+
 function outcomeTone(outcome: string): string {
   if (outcome === 'succeeded') return 'text-green-700 dark:text-green-400';
   if (outcome === 'failed') return 'text-red-600 dark:text-red-400';
@@ -144,11 +160,11 @@ export function BatchBlock({ batch }: { batch: ActionBatchView }) {
                   <p className="text-gray-500">{action.reason}</p>
                   <details>
                     <summary className="cursor-pointer text-blue-600 dark:text-blue-400">
-                      Arguments
+                      Details
                     </summary>
-                    <p className="mt-0.5 break-all font-mono text-[0.65rem]">
-                      {JSON.stringify(action.args)}
-                    </p>
+                    <div className="mt-0.5">
+                      <ProposedCall call={proposedCallView(action.tool, action.args)} />
+                    </div>
                   </details>
                   {result?.text ? <ClampedText label="Result" text={result.text} /> : null}
                 </li>
@@ -225,8 +241,8 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
                 key={index}
                 className={`rounded p-2 ${free ? 'bg-gray-50/60 opacity-70 dark:bg-gray-900/40' : 'bg-gray-50 dark:bg-gray-900'}`}
               >
-                <p className="font-mono">
-                  <span title={tool}>{tool}</span>
+                <p className="font-medium text-gray-800 dark:text-gray-200">
+                  <span title={tool}>{friendlyToolName(tool, null)}</span>
                   {free ? (
                     <span className="ml-1 rounded bg-gray-200 px-1 font-sans text-[0.65rem] text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                       built-in
@@ -242,8 +258,11 @@ function TurnDetail({ turn, batches }: { turn: AttemptView; batches: ActionBatch
                     <span className="ml-1 text-gray-400">{call.durationMs}ms</span>
                   ) : null}
                 </p>
-                {typeof call.argsPreview === 'string' && call.argsPreview !== '{}' ? (
-                  <p className="mt-0.5 break-all font-mono text-[0.65rem]">{call.argsPreview}</p>
+                {/* What it staged is drawn as its batch, just below. */}
+                {typeof call.argsPreview === 'string' &&
+                call.argsPreview !== '{}' &&
+                tool !== 'stage_actions' ? (
+                  <CallArguments tool={tool} argsPreview={call.argsPreview} />
                 ) : null}
                 {resultText ? <ClampedText label="" text={resultText} /> : null}
               </li>

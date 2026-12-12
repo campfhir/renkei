@@ -17,12 +17,14 @@ import BotFace from '@/components/bot-face';
 import { chatClient } from '@/lib/chat/client';
 import type { AskableAgent } from '@/lib/chat/agent-ask-view';
 import { badgeClass } from '@renkei/ui';
+import PendingAskCard from '@/components/pending-ask';
 import Markdown from './markdown';
 import {
   agentAskCardReducer,
   agentAskCardView,
   agentIdOf,
   initialAgentAskCard,
+  nextCheckDelay,
   shouldPoll,
   type AgentAskCardView,
   type AskCallState,
@@ -74,9 +76,9 @@ export default function AgentAskCard({
         });
       }
     };
-    // The first check right away; then every few seconds while it is live.
-    const first = state.ask === null && state.error === null;
-    const timer = setTimeout(() => void check(), first ? 0 : POLL_MS);
+    // The first check right away, and one right after the person decided
+    // an ask on the card; otherwise every few seconds while it is live.
+    const timer = setTimeout(() => void check(), nextCheckDelay(state, POLL_MS));
     return () => {
       live = false;
       clearTimeout(timer);
@@ -139,6 +141,15 @@ export default function AgentAskCard({
               <Markdown text={view.reply} />
             </div>
           ) : null}
+          {view.pending ? (
+            <div className="mt-2">
+              <PendingAskCard
+                key={view.pending.cardId ?? 'waiting'}
+                ask={view.pending}
+                onDecided={() => dispatch({ type: 'decided' })}
+              />
+            </div>
+          ) : null}
           {view.task ? (
             <details className="chat-fold mt-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 dark:border-gray-800">
               <summary className="text-xs text-gray-500">
@@ -184,6 +195,15 @@ export default function AgentAskCard({
                     {handoff.reply ? (
                       <div className="mt-0.5">
                         <Markdown text={handoff.reply} />
+                      </div>
+                    ) : null}
+                    {handoff.pending ? (
+                      <div className="mt-1.5">
+                        <PendingAskCard
+                          key={handoff.pending.cardId ?? 'waiting'}
+                          ask={handoff.pending}
+                          onDecided={() => dispatch({ type: 'decided' })}
+                        />
                       </div>
                     ) : null}
                   </div>

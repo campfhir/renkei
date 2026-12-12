@@ -152,7 +152,7 @@ export function canStartByHand(watchKinds: readonly string[]): boolean {
 
 /** How many of the bot's latest pieces of work the page reads to fill the Tasks tab. */
 export const RECENT_WINDOW = 50;
-/** How many tasks the tab lists before it sends the person to the full history. */
+/** How many tasks make the tab's list worth having without reading further back. */
 export const TASK_ROWS = 10;
 
 /**
@@ -167,32 +167,29 @@ export function needsOlderTasks(recent: readonly { status: string }[]): boolean 
 }
 
 export interface TasksView<Run> {
-  /** The tasks listed, newest first. */
+  /** The tasks the tab holds, newest first; it shows a handful and gives more when asked. */
   rows: Run[];
   /** How much it looked at against how much became a task, when some of it needed nothing. */
   line: string | null;
-  /** Whether there may be more tasks than the rows show. */
+  /** Whether there may be older work than the page read: the full history has it. */
   more: boolean;
 }
 
 /**
- * What the Tasks tab shows. `recent` is the bot's latest work of every
+ * What the Tasks tab holds. `recent` is the bot's latest work of every
  * kind, newest first; what needed nothing is left out of the rows and
  * counted in the quiet line instead. `latestTasks` is the latest tasks
  * alone, read when `needsOlderTasks` said the window was short of them.
+ * What the tab then shows of the rows is tasks-list.model.ts.
  */
 export function tasksView<Run extends { status: string }>(
   recent: readonly Run[],
   latestTasks: readonly Run[] | null = null
 ): TasksView<Run> {
   const inWindow = recent.filter((run) => isTask(run.status));
-  const tasks = latestTasks ?? inWindow;
   return {
-    rows: tasks.slice(0, TASK_ROWS),
+    rows: [...(latestTasks ?? inWindow)],
     line: lookedAtLine(recent.length, inWindow.length),
-    more: tasks.length > TASK_ROWS || recent.length >= RECENT_WINDOW,
+    more: recent.length >= RECENT_WINDOW,
   };
 }
-
-/** What the Tasks tab says when the bot has done no task yet. */
-export const NO_TASKS = 'No tasks yet. Message it, or give it something to watch.';

@@ -13,7 +13,7 @@ import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
  * The decision controls of an APPROVAL card — a batch of actions an agent
- * staged, waiting on a person. Accept hands the whole batch to the action
+ * staged, waiting on a person. Approve hands the whole batch to the action
  * executor, which makes the calls in order and reports each outcome back
  * to the agent; decline makes none of them. Either may carry a short
  * comment the agent reads with the outcome ("not this project — use OPS").
@@ -25,8 +25,18 @@ import { buttonClass, fieldClass } from '@renkei/ui';
  * A 502 still refreshes: the decision is durably recorded and the
  * worker's sweep resumes the run on its own — the warning is about
  * latency, not loss.
+ *
+ * On a server-rendered page a decision refreshes the page. A card that
+ * keeps itself current (the one a bot's ask puts in a chat) passes
+ * `onDecided` instead, and is told which way the person decided.
  */
-export default function ApprovalActions({ itemId }: { itemId: string }): React.ReactNode {
+export default function ApprovalActions({
+  itemId,
+  onDecided,
+}: {
+  itemId: string;
+  onDecided?: (decision: 'approve' | 'decline') => void;
+}): React.ReactNode {
   const { refresh, pending } = useRefresh();
   const [{ comment, busy, notice, error }, dispatch] = useReducer(approvalReducer, initialApproval);
 
@@ -50,7 +60,9 @@ export default function ApprovalActions({ itemId }: { itemId: string }): React.R
         );
       }
       dispatch({ type: 'answered', outcome });
-      if (outcome.kind !== 'refused') refresh();
+      if (outcome.kind === 'refused') return;
+      if (onDecided) onDecided(decision);
+      else refresh();
     } catch (failure) {
       reportFetchFailure('POST', path, 0, 'Could not reach the server', failure);
       dispatch({ type: 'unreachable' });
@@ -74,7 +86,7 @@ export default function ApprovalActions({ itemId }: { itemId: string }): React.R
           disabled={busy || pending}
           className={buttonClass()}
         >
-          Accept
+          Approve
         </button>
         <button
           onClick={() => void decide('decline')}

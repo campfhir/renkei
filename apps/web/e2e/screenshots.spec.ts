@@ -299,10 +299,12 @@ test('runs list', async ({ page, sweep }, testInfo) => {
 test('failed run detail', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.failedId}/runs/${sweep.failedRunId}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // Failed runs carry a copy-to-clipboard of the full debug context, for
-  // pasting into Claude Code or another dev tool.
-  await expect(page.getByRole('button', { name: 'Copy for debugging' })).toBeVisible();
+  // What happened is said on the page; how it got there, and the record to
+  // copy when asking for help, are behind "How it did it".
   await expect(page.getByText('The activity feed could not be read.').first()).toBeVisible();
+  await hydrated(page);
+  await page.getByText('How it did it').click();
+  await expect(page.getByRole('button', { name: 'Copy for support' })).toBeVisible();
   await shot(page, testInfo, 'run-detail-failed');
 });
 
@@ -344,6 +346,9 @@ test('bot — usage', async ({ page, sweep }, testInfo) => {
 test('run timeline with a staged batch', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}/runs/${sweep.richRunId}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await hydrated(page);
+  await page.getByText('How it did it').click();
+  await page.getByText('The whole conversation, turn by turn').click();
   await expect(page.getByRole('main').getByTestId('staged-batch')).toBeVisible();
   await expect(page.getByRole('main').getByText('Accepted and carried out.')).toBeVisible();
   await shot(page, testInfo, 'run-timeline-batch');

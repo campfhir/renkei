@@ -13,7 +13,13 @@ import { messageHref } from '../agents-list.model';
 import { getIdentityDisplay, listIdentities } from '@/lib/identity';
 import { isOrganizationBot } from '@renkei/agents';
 import { audienceOf } from '@/lib/agents/organization-bots';
-import { RUN_STATUSES, listLiveRunCounts, listRunsForOwner } from '@/lib/agents/runs-view';
+import {
+  RUN_STATUSES,
+  listLastTurnsForOwner,
+  listLiveRunCounts,
+  listRunsForOwner,
+} from '@/lib/agents/runs-view';
+import { listPendingAsks } from '@/lib/agents/pending-ask';
 import { listAgents } from '@/lib/agents/store';
 import { parseReviewNotes } from '@/lib/agents/notes';
 import { agentMarkdown } from '@/lib/agents/export-markdown';
@@ -42,6 +48,7 @@ import ImprovePanel from './improve-panel';
 import BotActions from './bot-actions';
 import BotTabs from './bot-tabs';
 import TasksList from './tasks-list';
+import { taskRows } from './tasks-list.model';
 import WorksWith from './works-with';
 import SharedWithTab from './shared-with-tab';
 import OpenToTab from './open-to-tab';
@@ -173,6 +180,16 @@ export default async function AgentOverviewPage({
       })
     : null;
   const tasks = tasksView(recentRuns, latestTasks);
+  // Each row says what came of its task, and a waiting one what it asks:
+  // the answers are sealed with the owner's key, so they are opened here.
+  const [lastTurns, pendingAsks] = await Promise.all([
+    listLastTurnsForOwner(
+      access.ownerSubject,
+      tasks.rows.map((run) => run.id)
+    ),
+    listPendingAsks(agentId, access.ownerSubject, isOwner),
+  ]);
+  const rows = taskRows(tasks.rows, lastTurns, pendingAsks);
 
   const reviewNotes = parseReviewNotes(agent.reviewNotes);
   const status = botStatus(agent.enabled, liveCounts);
@@ -423,7 +440,7 @@ export default async function AgentOverviewPage({
 
       <BotTabs
         panels={{
-          tasks: <TasksList agentId={agentId} view={tasks} />,
+          tasks: <TasksList agentId={agentId} rows={rows} line={tasks.line} older={tasks.more} />,
           watches: (
             <WatchesTab
               agent={agent}

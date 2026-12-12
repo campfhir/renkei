@@ -1940,6 +1940,24 @@ exports[`scenarios: agents agentRuns.listDueWaiting: waiting runs due by now, so
 ]
 `;
 
+exports[`scenarios: agents agentRuns.listLastTurns: the highest turn of each run asked for, by run id; a run with no turn is left out 1`] = `
+[
+  [
+    {
+      "detail": {
+        "assistant": [],
+      },
+      "runId": "00000000-0000-4000-8000-b00000000011",
+    },
+    {
+      "detail": null,
+      "runId": "00000000-0000-4000-8000-b00000000013",
+    },
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: agents agentRuns.listLiveForOrg: live runs of every agent, oldest first, with agent name and owner email; paged and filtered 1`] = `
 [
   [

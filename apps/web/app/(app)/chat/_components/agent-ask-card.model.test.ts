@@ -3,6 +3,7 @@ import {
   agentAskCardReducer,
   agentAskCardView,
   initialAgentAskCard,
+  nextCheckDelay,
   shouldPoll,
   type AgentAskCardAction,
 } from './agent-ask-card.model';
@@ -14,6 +15,7 @@ const ask = (patch: Partial<AgentAskView> = {}): AgentAskView => ({
   phase: 'working',
   status: 'Triage is working on it',
   reply: null,
+  pending: null,
   runPath: '/agents/agent-1/runs/run-1',
   askedAt: '2026-11-17T10:00:00.000Z',
   finishedAt: null,
@@ -144,9 +146,38 @@ describe('a bot’s card in the thread', () => {
         busy: true,
         tone: 'neutral',
         reply: null,
+        pending: null,
         runPath: '/agents/agent-2/runs/run-2',
       },
     ]);
     expect(shouldPoll('done', state)).toBe(true);
+  });
+
+  it('what it is waiting on a person for rides on the card, to be decided in the thread', () => {
+    const pending = {
+      kind: 'approval' as const,
+      cardId: 'card-1',
+      decider: 'you',
+      headline: 'Send the follow-up',
+      lines: [{ label: 'Send mail', about: 'to grace@example.com' }],
+      details: [],
+    };
+    const state = fold([
+      { type: 'loaded', ask: ask({ phase: 'waiting', status: 'Waiting for you', pending }) },
+    ]);
+    expect(agentAskCardView(done, state).pending).toEqual(pending);
+    expect(agentAskCardView(done, state).tone).toBe('waiting');
+  });
+
+  it('checks at once the first time, then every few seconds', () => {
+    expect(nextCheckDelay(initialAgentAskCard, 5000)).toBe(0);
+    expect(nextCheckDelay(fold([{ type: 'loaded', ask: ask() }]), 5000)).toBe(5000);
+  });
+
+  it('a decision made on the card has it look at the bot right away, once', () => {
+    const decided = fold([{ type: 'loaded', ask: ask({ phase: 'waiting' }) }, { type: 'decided' }]);
+    expect(nextCheckDelay(decided, 5000)).toBe(0);
+    const looked = agentAskCardReducer(decided, { type: 'loaded', ask: ask() });
+    expect(nextCheckDelay(looked, 5000)).toBe(5000);
   });
 });

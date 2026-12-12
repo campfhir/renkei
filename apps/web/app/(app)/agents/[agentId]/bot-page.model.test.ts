@@ -1,5 +1,4 @@
 import {
-  NO_TASKS,
   RECENT_WINDOW,
   TASK_ROWS,
   botStatus,
@@ -141,7 +140,6 @@ describe('Start a task now', () => {
 describe('the Tasks tab', () => {
   it('a bot that has done nothing has no rows and no quiet line', () => {
     expect(tasksView([])).toEqual({ rows: [], line: null, more: false });
-    expect(NO_TASKS).toBe('No tasks yet. Message it, or give it something to watch.');
   });
 
   it('lists the tasks in the order they came, newest first', () => {
@@ -169,11 +167,11 @@ describe('the Tasks tab', () => {
     expect(view.line).toBe('It looked at 4 things and found nothing to do; 4 needed nothing.');
   });
 
-  it(`shows ${TASK_ROWS} tasks and says there are more`, () => {
-    const view = tasksView(work('succeeded', TASK_ROWS + 3));
-    expect(view.rows).toHaveLength(TASK_ROWS);
-    expect(view.rows[0]).toEqual({ id: 'succeeded-0', status: 'succeeded' });
-    expect(view.more).toBe(true);
+  it('holds every task the page read, and says there is older work only when the window is full', () => {
+    const some = tasksView(work('succeeded', TASK_ROWS + 3));
+    expect(some.rows).toHaveLength(TASK_ROWS + 3);
+    expect(some.more).toBe(false);
+    expect(tasksView(work('succeeded', RECENT_WINDOW)).more).toBe(true);
   });
 
   it('a full window of mostly nothing-to-do asks for the latest tasks by themselves', () => {

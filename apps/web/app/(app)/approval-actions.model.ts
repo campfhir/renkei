@@ -1,6 +1,6 @@
 /**
  * An approval card's decision controls (approval-actions.tsx): the note
- * for the agent, what Accept and Decline send, and what the server's
+ * for the agent, what Approve and Decline send, and what the server's
  * answer leaves on the card. Tested in approval-actions.model.test.ts.
  */
 
@@ -50,7 +50,7 @@ export function approvalReducer(state: ApprovalState, action: ApprovalAction): A
   }
 }
 
-/** What Accept or Decline POSTs: the decision and the note, trimmed. */
+/** What Approve or Decline POSTs: the decision and the note, trimmed. */
 export function approvalRequest(
   decision: 'approve' | 'decline',
   comment: string

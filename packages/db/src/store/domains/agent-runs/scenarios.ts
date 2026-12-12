@@ -1372,6 +1372,15 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'agentRuns.listLastTurns',
+    name: 'the highest turn of each run asked for, by run id; a run with no turn is left out',
+    fixture: execution,
+    run: async (store) => [
+      await store.agentRuns.listLastTurns([id(13), id(11), id(12), id(99)]),
+      await store.agentRuns.listLastTurns([]),
+    ],
+  },
+  {
     method: 'agentRuns.openTurn',
     name: 'a running row at iteration 0; the same attempt twice is refused',
     fixture: execution,
