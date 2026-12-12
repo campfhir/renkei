@@ -67,6 +67,7 @@ jest.mock('@/lib/logger', () => ({
 
 import { registerOutlookTools } from './index';
 import { oauthGraphAuth } from '../graph/graph-auth';
+import { settle } from '@/lib/test-support/fake-clock';
 
 type ToolResult = {
   content: { type: string; text?: string }[];
@@ -100,6 +101,14 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
+// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+beforeAll(() => {
+  jest.useFakeTimers();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
 async function outlookTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
   const registered = new Map<string, ToolHandler>();
   const server = {
@@ -111,7 +120,7 @@ async function outlookTool(name: string, args: Record<string, unknown>): Promise
   await registerOutlookTools(server, context, oauthGraphAuth(context));
   const handler = registered.get(name);
   if (!handler) throw new Error(`${name} was not registered`);
-  return handler(args);
+  return settle(handler(args));
 }
 
 const textOf = (result: ToolResult) => result.content[0]?.text ?? '';
