@@ -9,10 +9,22 @@
  * key. A grant row is therefore unusable without a subject — the owner is
  * the key — and a row from before per-user keys opens only once the
  * rekey sweep has moved it (`pnpm rekey-chats --connectors`).
+ *
+ * One kind of grant is nobody's: a service account an admin connected for
+ * the organization, whose subject is `org:…` and whose tokens go under
+ * the organization's key (`oenc1:`), which any admin's key opens
+ * (@renkei/user-keys, organization-key.ts). Everything else about the row
+ * is the same.
  */
 
 import { getDataStore } from '@renkei/db';
-import { openForSubject, sealForSubject } from '@renkei/user-keys';
+import {
+  isOrganizationSubject,
+  openForOrganization,
+  openForSubject,
+  sealForOrganization,
+  sealForSubject,
+} from '@renkei/user-keys';
 import { ok, err, wrapAsync } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { NewProviderGrant, ProviderGrant } from './types';
@@ -27,7 +39,9 @@ export async function sealGrantToken(
   subject: string,
   token: string
 ): Promise<Result<string, 'SEAL_ERROR'>> {
-  const sealed = await sealForSubject(subject, token);
+  const sealed = isOrganizationSubject(subject)
+    ? await sealForOrganization(token)
+    : await sealForSubject(subject, token);
   if (!sealed.ok) return err('SEAL_ERROR' as const, { message: sealed.err.type });
   return ok(sealed.val);
 }
@@ -45,7 +59,9 @@ async function openGrantToken(
   if (!subject) {
     return err('DECRYPTION_ERROR' as const, { message: 'grant has no owner, so no key' });
   }
-  const opened = await openForSubject(subject, stored);
+  const opened = isOrganizationSubject(subject)
+    ? await openForOrganization(stored)
+    : await openForSubject(subject, stored);
   if (!opened.ok) return err('DECRYPTION_ERROR' as const, { message: opened.err.type });
   return ok(opened.val);
 }

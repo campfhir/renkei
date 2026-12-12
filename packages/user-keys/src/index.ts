@@ -87,6 +87,8 @@ export {
   openForOrganization,
   isOrganizationSealed,
   ORGANIZATION_ENVELOPE_PREFIX,
+  ORGANIZATION_SUBJECT_PREFIX,
+  isOrganizationSubject,
   type OrganizationKeyError,
   type OrganizationKeyStatus,
   type OpenedOrganizationKey,

@@ -18,6 +18,8 @@ export function grantRefusalText(error: string, label: string): string {
       return `Could not read the ${label} grant.`;
     case 'NEEDS_DELEGATION':
       return `Your encryption key is not available to Renkei right now, so ${label} cannot act for you. Sign in again to continue.`;
+    case 'NEEDS_ADMIN':
+      return `${label} here uses your organization's account, which is paused until an admin signs in to Renkei. Ask an admin to sign in, then try again.`;
     case 'GRANT_REVOKED':
       return `Your ${label} authorization was revoked. Reconnect it on the Connectors page.`;
     case 'REFRESH_FAILED':

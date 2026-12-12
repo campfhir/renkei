@@ -47,6 +47,18 @@ export const ORGANIZATION_KEY_RESOURCE_ID = '00000000-0000-4000-8000-00000000c0d
 /** What a value sealed under the organization key starts with. */
 export const ORGANIZATION_ENVELOPE_PREFIX = 'oenc1:';
 
+/**
+ * What stands where a person's subject would for something the
+ * organization holds: a service account's grant is `org:account:<id>`.
+ * No identity provider issues such a subject, and the sign-in callback
+ * refuses one that claims to, so nobody can sign in as the organization.
+ */
+export const ORGANIZATION_SUBJECT_PREFIX = 'org:';
+
+export function isOrganizationSubject(subject: string): boolean {
+  return subject.startsWith(ORGANIZATION_SUBJECT_PREFIX);
+}
+
 export type OrganizationKeyError =
   /** Nobody has set anything up yet: there is no organization key. */
   | 'NO_KEY'

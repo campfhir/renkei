@@ -9,7 +9,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { decrypt, encrypt, isUserSealed } from '@renkei/crypto';
-import { setKeyVault } from '@renkei/user-keys';
+import { joinOrganizationKey, revokeAutomation, setKeyVault } from '@renkei/user-keys';
 import { enrollTestPerson, registerTestInstance } from '@renkei/user-keys/test-support';
 import { getGrant, setGrant } from './store';
 
@@ -121,5 +121,56 @@ describe('a provider grant with no owner', () => {
     });
     const got = await getGrant('atlassian', 'acct-ownerless');
     expect(!got.ok && got.err.type).toBe('DECRYPTION_ERROR');
+  });
+});
+
+/**
+ * A service account's grant: the organization's, not a person's. Its
+ * tokens go under the organization's key, which opens through any admin
+ * whose key the delegate holds, and for nobody when it holds none.
+ */
+describe('a provider grant the organization holds', () => {
+  useTestDataStore();
+  const account = `org:account:${randomUUID()}`;
+  const grant = {
+    clientId: 'client-1',
+    displayName: 'Service desk robot',
+    expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    requestedScopes: ['read:jira-work'],
+    grantedScopes: ['read:jira-work'],
+    metadata: { cloudId: 'cloud-1' },
+    accountId: 'svc-1',
+    subject: account,
+    accessToken: 'svc-access',
+    refreshToken: 'svc-refresh',
+  };
+
+  afterEach(() => setKeyVault(null));
+
+  it('cannot be stored before the organization has a key', async () => {
+    await registerTestInstance();
+    expect((await setGrant('atlassian', grant)).ok).toBe(false);
+  });
+
+  it('is sealed under the organization’s key and opens while an admin’s key is held', async () => {
+    const instance = await registerTestInstance();
+    const admin = `admin-${randomUUID().slice(0, 8)}`;
+    const enrolled = await enrollTestPerson({
+      subject: admin,
+      instances: [{ id: instance.id, publicKey: instance.pair.publicKey }],
+    });
+    await joinOrganizationKey(admin);
+    expect((await setGrant('atlassian', grant)).ok).toBe(true);
+    const row = await getDataStore().providerGrants.findSealed('atlassian', 'svc-1');
+    expect(row?.encryptedAccessToken.startsWith('oenc1:')).toBe(true);
+    expect(row?.encryptedRefreshToken.startsWith('oenc1:')).toBe(true);
+    const got = await getGrant('atlassian', 'svc-1');
+    expect(got.ok && got.val?.accessToken).toBe('svc-access');
+
+    // The admin is gone from the app and their background window is over.
+    await getDataStore().sessions.delete(enrolled.sessionId);
+    await revokeAutomation(admin);
+    const paused = await getGrant('atlassian', 'svc-1');
+    expect(!paused.ok && paused.err.message).toBe('NEEDS_ADMIN');
   });
 });

@@ -58,6 +58,7 @@ import {
   type ProviderSpec,
 } from './providers';
 import { isRecord } from '@renkei/guards';
+import { isOrganizationSubject } from '@renkei/user-keys';
 import { getServer, serverIdOfProvider } from '@renkei/connector-mcp';
 import { OrgCredentials, type OrgCredential } from './mcp-org';
 
@@ -149,6 +150,8 @@ export type GrantError =
   | 'GRANT_UNREADABLE'
   /** The owner's key is not delegated to this instance: nothing of theirs opens until they sign in. */
   | 'NEEDS_DELEGATION'
+  /** An organization's account, and no admin's key is delegated to open the organization's key with. */
+  | 'NEEDS_ADMIN'
   | 'GRANT_REVOKED'
   | 'REFRESH_FAILED'
   | 'NOT_CONFIGURED'
@@ -172,6 +175,7 @@ export function statusForGrantError(type: GrantError): number {
     case 'too_large':
       return 413;
     case 'NEEDS_DELEGATION':
+    case 'NEEDS_ADMIN':
       return 423;
     case 'GRANT_UNREADABLE':
     case 'REFRESH_FAILED':
@@ -270,6 +274,9 @@ export class Grants {
       // The store names the key verdict in its message; the one a caller
       // can act on is "the owner must sign in", which travels as its own tag.
       const reason = read.err.message ?? '';
+      if (/NEEDS_ADMIN|NO_KEY/.test(reason) && isOrganizationSubject(row.subject ?? '')) {
+        return { ok: false, error: 'NEEDS_ADMIN' };
+      }
       if (/NEEDS_DELEGATION|NEEDS_SESSION|NOT_ENROLLED/.test(reason)) {
         return { ok: false, error: 'NEEDS_DELEGATION' };
       }
